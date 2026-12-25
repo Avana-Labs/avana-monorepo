@@ -11,7 +11,7 @@ import type { Address } from "viem"
  * - `signature`: the Permit2 batch signature of the pull, or what `purpose` names (no gas);
  * - `transaction`: the router call itself, always last and always one.
  *
- * Never a wallet batch (`wallet_sendCalls`): every batch made wallets warn (S7-54).
+ * Never a wallet batch (`wallet_sendCalls`): every batch made wallets warn.
  */
 export type WalletStepKind = "reset" | "approve" | "permit" | "signature" | "transaction"
 

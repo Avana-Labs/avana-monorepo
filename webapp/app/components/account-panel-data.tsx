@@ -49,7 +49,7 @@ export function portfolioDayChange(
   return { text: pct == null ? abs : `${abs} (${fixedDigits(Math.abs(pct), 2)}%)`, tone: resolveSeriesTone(points) }
 }
 
-/** The day's net values the change is measured on, for the wallet card's little chart (UX30). */
+/** The day's net values the change is measured on, for the wallet card's little chart. */
 export function portfolioDaySeries(history: readonly ChartPoint[], today: number, nowMs: number): number[] {
   return portfolioChartFeed({ history, today, valueFormat: "usd", nowMs }).rangeData["1D"].map((point) => point.value)
 }
@@ -146,7 +146,7 @@ export function useSettledValue(value: number, ready: boolean, settleMs = BALANC
 /**
  * The last settled total per wallet. The panel mounts afresh on every open, so without it each open waited out the
  * settle again behind the placeholder; with it, a reopen shows the last total at once and moves to the live one once
- * that has settled. It is kept in localStorage, so a reload or a new tab opens on it too (UX8), and it is a store, so a
+ * that has settled. It is kept in localStorage, so a reload or a new tab opens on it too, and it is a store, so a
  * total settled ahead of the open (the trigger's warm-up) reaches a panel already showing.
  */
 const lastSettledTotals = new Map<string, number>()
@@ -205,7 +205,7 @@ export function resetSettledTotalsForTests(): void {
  * settled sum is remembered for the next open.
  */
 function usePanelTotal(walletId: string, walletAddress?: string | null): number | undefined {
-  // The one net value, as the Portfolio hero and Ask AI show it (SM-8: this left out the Umbrella stake).
+  // The one net value, as the Portfolio hero and Ask AI show it (this left out the Umbrella stake).
   const { netValueUsd, ready } = usePortfolioNetValue(walletId)
   const settled = useSettledValue(netValueUsd, ready)
   const remembered = useRememberedTotal(walletId)
@@ -219,7 +219,7 @@ function usePanelTotal(walletId: string, walletAddress?: string | null): number 
 }
 
 /**
- * The total settling with the panel closed, once the account trigger has been reached (UX8): the click then opens the
+ * The total settling with the panel closed, once the account trigger has been reached: the click then opens the
  * panel on it, with no placeholder. It draws nothing.
  */
 function AccountPanelTotalWarmer({ walletId, walletAddress }: { walletId: string; walletAddress?: string | null }) {
@@ -228,7 +228,7 @@ function AccountPanelTotalWarmer({ walletId, walletAddress }: { walletId: string
 }
 
 /**
- * The panel's balance (H18): the portfolio value at 22px in the app's normal figures, its cents muted, and its 24h
+ * The panel's balance: the portfolio value at 22px in the app's normal figures, its cents muted, and its 24h
  * change small under it. It is Portfolio's own summary, read on every page (the session providers widen their scope to
  * Portfolio's while the panel is open). Until a total has ever settled a fixed-size placeholder holds its place, so a
  * partial sum never shows (AN-11); after that the panel opens on the last settled total and moves to the live one.
@@ -296,7 +296,7 @@ function AccountPanelValue({ walletId, walletAddress }: { walletId: string; wall
           </p>
         ) : null}
       </div>
-      {/* UX30: the day's net value in small, as a Hot markets row draws its trend. */}
+      {/* The day's net value in small, as a Hot markets row draws its trend. */}
       {showDollarAmounts && series && change ? (
         <span className="mb-0.5 shrink-0" data-account-trend="">
           <HotMarketTrend series={series} up={change.tone === "positive"} width={96} height={36} />

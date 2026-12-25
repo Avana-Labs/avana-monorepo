@@ -2791,7 +2791,7 @@ const dict: TranslationDictionary = {
   "Amount too small": "Monto muy pequeño",
   "New chat": "Nuevo chat",
   "Recents": "Recientes",
-  // Ask AI projects (F25): named groups of chats in the sidebar.
+  // Ask AI projects: named groups of chats in the sidebar.
   "Projects": "Proyectos",
   "New project": "Nuevo proyecto",
   "Project options": "Opciones del proyecto",

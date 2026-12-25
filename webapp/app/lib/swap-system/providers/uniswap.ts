@@ -7,13 +7,13 @@ import type { SwapQuoteProvider } from "./types"
 import { encodeV3Path, type OutputFee, type V4PathKey } from "./universal-router"
 
 /**
- * Swap quotes on Ethereum Sepolia from Uniswap (A11): CoW's Sepolia solvers do not quote the tokens minted for
+ * Swap quotes on Ethereum Sepolia from Uniswap: CoW's Sepolia solvers do not quote the tokens minted for
  * the testnet, so there the swap form routes through the Universal Router and the pools Avana deployed. Mainnet stays
  * on CoW (`cow-swap.ts`), and Sandbox keeps its own engine.
  *
  * A quote is read on chain: the V4Quoter for v4 pools, QuoterV2 for v3 pools, over every route the manifest's pools
  * give for the pair (direct, or through one other token in the same venue). The best output wins. Its minimum is the
- * output less the Settings slippage (A1), and Avana's front-end fee is a portion of the output taken by the router.
+ * output less the Settings slippage, and Avana's front-end fee is a portion of the output taken by the router.
  */
 
 /** What runs the swap: Uniswap's Universal Router on chain (not UniswapX), named so on the review. */
@@ -25,7 +25,7 @@ export const UNISWAP_SWAP_CHAIN_IDS: readonly number[] = [11155111]
 /** v4's currency for native ETH. */
 export const NATIVE_CURRENCY: Address = zeroAddress
 
-/** #4: a testnet "WETH" may be a plain test token with no deposit(), so wrapping would revert the whole batch.
+/** A testnet "WETH" may be a plain test token with no deposit(), so wrapping would revert the whole batch.
  * A zero-value deposit() call succeeds on real WETH and reverts on such a token. Cached per address. */
 const wrapSupport = new Map<string, Promise<boolean>>()
 const WETH_DEPOSIT_ABI = [{ type: "function", name: "deposit", stateMutability: "payable", inputs: [], outputs: [] }] as const

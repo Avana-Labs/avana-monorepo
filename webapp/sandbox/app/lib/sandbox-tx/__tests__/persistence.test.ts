@@ -38,7 +38,7 @@ describe("lendResultToRecordArgs", () => {
 
     const args = lendResultToRecordArgs(result, WALLET)
     expect(args.amountUsd).toBe(2_000)
-    // The review's 10 bps fee travels with it, so the ledger takes the fee shown (F2).
+    // The review's 10 bps fee travels with it, so the ledger takes the fee shown.
     expect(args.feeUsd).toBeCloseTo(2, 9)
     expect(args.position?.earnedUsd6).toBe("1000000000")
     expect(args.position?.supplyApyPct).toBe(5)

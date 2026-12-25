@@ -42,7 +42,7 @@ export function mapRewardsRedeemPreviewToActionUi(options: {
     balanceLabel: "Redeemable",
     balanceValue: labels.points,
     maxAmount: options.points,
-    // A12: the discount, when it ends and the fees always show; the points left under "Show more".
+    // The discount, when it ends and the fees always show; the points left under "Show more".
     metrics: options.allowed
       ? [
           { id: "redeem-valid-until", label: "Valid until", value: labels.validUntil },

@@ -69,7 +69,7 @@ beforeAll(async () => {
 
 afterEach(cleanup)
 
-// A11: on Ethereum Sepolia the swap UI is unchanged and only the provider differs.
+// On Ethereum Sepolia the swap UI is unchanged and only the provider differs.
 describe("the Swap review on Ethereum Sepolia", () => {
   it("quotes through Uniswap and names it as the provider", async () => {
     render(

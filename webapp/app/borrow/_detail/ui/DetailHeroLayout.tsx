@@ -33,7 +33,7 @@ function titleSecondPart(title: string): string | null {
 
 /**
  * A title in two parts, the Loop page's "USDC / GHO · Borrow GHO", inside the hero's h1. From sm up it is one line; a
- * phone keeps only the pair on the title line (C25: one line, never two) and shows the part after
+ * phone keeps only the pair on the title line (one line, never two) and shows the part after
  * the dot muted on the chip row (HeroTitlePhoneTag). The page's hero and its loading shell both draw it, so the shell's
  * title block is the page's. A title without the dot is drawn as it is.
  */
@@ -51,11 +51,11 @@ export function HeroTwoPartTitle({ title }: { title: string }) {
   )
 }
 
-/** The muted text a phone's chip row starts with: a two-part title's part after the dot (C25). */
+/** The muted text a phone's chip row starts with: a two-part title's part after the dot. */
 export const HERO_TITLE_PHONE_TAG_CLASS =
   "inline-flex h-6 shrink-0 items-center text-[13px] text-muted-foreground sm:hidden"
 
-/** A phone's "Borrow GHO" on the chip row, beside the address (C25); nothing for a one-part title or from sm up. */
+/** A phone's "Borrow GHO" on the chip row, beside the address; nothing for a one-part title or from sm up. */
 export function HeroTitlePhoneTag({ title }: { title: string }) {
   const second = titleSecondPart(title)
   if (second === null) return null
@@ -73,7 +73,7 @@ export const ASSET_SHORT_LABEL_CLASS = "text-[13px] font-medium"
 
 /**
  * The identity row's round links, from `lg` up on every detail page; below lg the page's back row carries them instead
- * (C40, DetailPageFrame's `crumbLinks`). They sit on the chips' line (UX20): the 36px buttons end 6px under
+ * (DetailPageFrame's `crumbLinks`). They sit on the chips' line: the 36px buttons end 6px under
  * the 24px chips, so both share one centre line.
  */
 const LINKS_CLASS = "hidden shrink-0 items-center gap-2 self-end -mb-1.5 pl-5 lg:flex"
@@ -100,7 +100,7 @@ export function HeroIdentityFrame({
   links: ReactNode
   actions?: ReactNode
   /**
-   * The morph key of the title row (T4): the title and the symbol after it fly as one part ("title"), so the symbol
+   * The morph key of the title row: the title and the symbol after it fly as one part ("title"), so the symbol
    * never sits off the title's baseline while the title moves.
    */
   titleMorphKey?: string
@@ -148,9 +148,9 @@ export function HeroAvatarPair({ children }: { children: ReactNode }) {
 }
 
 /**
- * The icon box: 48px at every width, the Borrow page's Trending cards' size (C45: C25's 36px phone icon was too small). It is inline, so in the identity row's icon cell it sits on a text line, and the cell is that
+ * The icon box: 48px at every width, the Borrow page's Trending cards' size (C25's 36px phone icon was too small). It is inline, so in the identity row's icon cell it sits on a text line, and the cell is that
  * line's height (53.6px with the 14px body text), not 48px. The loading shell's grey circle sits in the same box, so
- * the cell is the same height before and after the page comes in (T3).
+ * the cell is the same height before and after the page comes in.
  */
 export const HERO_AVATAR_CLASS = "inline-flex size-12 items-center justify-center"
 
@@ -171,7 +171,7 @@ export function HeroTokenAvatar({
   textClass?: string
   shortLabelClassName?: string
 }) {
-  // A file that fails to load draws the token's letter, never a broken image (C12).
+  // A file that fails to load draws the token's letter, never a broken image.
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const showIcon = Boolean(iconUrl) && failedUrl !== iconUrl
   return (
@@ -199,7 +199,7 @@ export function HeroTokenAvatar({
 export const HERO_LINK_BUTTON_CLASS =
   "flex size-10 items-center justify-center rounded-full text-foreground transition-colors hover:bg-hover md:size-9"
 
-/** A learn-more link's mark: the site's own logo at 18px (C36: real logos only), X's mark for X. */
+/** A learn-more link's mark: the site's own logo at 18px (real logos only), X's mark for X. */
 function LearnLinkIcon({ link }: { link: LearnLink }) {
   if (link.logoSrc) {
     return (
@@ -217,7 +217,7 @@ function LearnLinkIcon({ link }: { link: LearnLink }) {
 }
 
 /**
- * The identity row's three round links, each opening its page in a new tab (C36: no menu, no
+ * The identity row's three round links, each opening its page in a new tab (no menu, no
  * copy-link button). Pool pages: the pool on its DEX, X, DeFiLlama; token pages: CoinGecko, X, Google News
  * (lib/detail-page/learn-links.ts). `links` null is the loading shell: `slots` empty round slots of the same size (a
  * testnet pool page has two, X and DeFiLlama).

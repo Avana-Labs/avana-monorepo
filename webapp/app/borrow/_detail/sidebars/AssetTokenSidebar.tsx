@@ -120,7 +120,7 @@ function TokenRail({
   const waitingPool = useTransactAccess() === "guest" ? null : rememberedPool
 
   if ((!session || awaitingPositions) && embedActions) {
-    // In the sidebar's card, as the loaded action and the loading shell draw it, so the card keeps its boxes (T3).
+    // In the sidebar's card, as the loaded action and the loading shell draw it, so the card keeps its boxes.
     return (
       <ActionLoadingSymbolsContext.Provider value={[detail.hero.symbol]}>
       <ActionLoadingPoolContext.Provider value={tab === "borrow" ? waitingPool : null}>

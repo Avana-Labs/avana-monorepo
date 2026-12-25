@@ -17,7 +17,7 @@ import { UnreadNotificationsSource, useUnreadNotifications } from "./unread-noti
 /*
  * Each header panel is a plain trigger until the user shows intent: hover or focus downloads the panel's code,
  * a click mounts it already open. The loading state renders the same trigger, so nothing shifts. Quick actions live in
- * the wallet's account panel (H16), so the header has no panel of its own for them.
+ * the wallet's account panel, so the header has no panel of its own for them.
  */
 
 const loadLanguage = () => import("./language-menu").then((mod) => mod.LanguageMenu)

@@ -101,7 +101,7 @@ describe("NotificationsPanel", () => {
     expect(screen.getByTestId("notifications-title").textContent).toBe("Notifications")
   })
 
-  // S7-69: a failed read fell into the empty digest's branch and told the wallet that nothing was wrong.
+  // A failed read fell into the empty digest's branch and told the wallet that nothing was wrong.
   it("says the read failed, never that nothing needs the visitor", () => {
     digest = null
     render(<NotificationsPanel onClose={() => {}} />)

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
-// T2: going back from a detail page to its list left the detail's title and icon painted over the
+// Going back from a detail page to its list left the detail's title and icon painted over the
 // list's hero ("USD Coin" over "Total Pledged" on /borrow). A morph part whose partner is not on the list (its row sits
 // behind a tab, out of view or not rendered) has only an old image; it must leave with the old page and never hang over
 // the new one. Run against a production build: PLAYWRIGHT_BASE_URL=http://localhost:3001 npx playwright test morph-back
@@ -43,7 +43,7 @@ async function unpairedOldMorphLayers(page: Page): Promise<string[]> {
   })
 }
 
-/** Morph names that showed both an old and a new layer: the detail part flew into its list row (T4). */
+/** Morph names that showed both an old and a new layer: the detail part flew into its list row. */
 async function pairedMorphLayers(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const seen = [...((window as unknown as { __layers?: Set<string> }).__layers ?? new Set<string>())]
@@ -108,7 +108,7 @@ for (const flow of flows) {
       await page.waitForTimeout(1200)
 
       expect(await unpairedOldMorphLayers(page), `${flow.name} (${back}): a detail part had no partner and stayed painted`).toEqual([])
-      // T4: going back morphs: the hero's title flies back into its row (an old and a new layer under one name).
+      // Going back morphs: the hero's title flies back into its row (an old and a new layer under one name).
       expect(
         (await pairedMorphLayers(page)).some((layer) => layer.startsWith("morph-title-")),
         `${flow.name} (${back}): the detail title did not morph back into its row`,

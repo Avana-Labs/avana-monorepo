@@ -527,7 +527,7 @@ function adapterLegs(
 
 /**
  * A Uniswap swap (Sepolia's Universal Router, no Avana or CoW event): the sender paid one token and received another,
- * with no NFT moved. Its receipt reads as a swap ("Swap 0.001 WBTC → 6.1667 LINK") instead of a bare transaction (#49).
+ * with no NFT moved. Its receipt reads as a swap ("Swap 0.001 WBTC → 6.1667 LINK") instead of a bare transaction.
  */
 function tokenSwapAction(tx: ReceiptTx, logs: readonly ReceiptLog[]): DecodedAction | null {
   const { erc20, nfts } = transfersOf(logs)

@@ -356,7 +356,7 @@ async function trackOnce(ctx: ActionCtx, chainId: number, intents: readonly Open
     await ctx.runMutation(internal.intents.apply, { id: i._id, expected: i.status, expectedCheckedAt: i.checkedAt, fullBatch: intents.length >= TRACK_BATCH, next: next === state ? null : fields });
     // Points are credited on the run that first finds the transaction on chain, and again when it settles in case that
     // call failed; each award counts once. Settling alone takes over 25 minutes for a swap or an Umbrella action (the
-    // indexer never exports them), so a wallet that had just swapped still read "not earned" (S7-63).
+    // indexer never exports them), so a wallet that had just swapped still read "not earned".
     const mined = i.status === "pending" && next.status === "included";
     const credit = receipt?.success && attributed && (mined || next.status === "confirmed" || next.status === "indexed");
     // A confirmed borrow, repay, deposit or pledge completes its quest: the router's calls emit Spoke events the log

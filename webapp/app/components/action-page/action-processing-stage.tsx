@@ -29,7 +29,7 @@ export function ActionProcessingStage({
   const lastWord = preview?.amountLabel.split(" ").slice(-1)[0] ?? ""
   const symbol = /^[A-Za-z][A-Za-z0-9.-]*$/.test(lastWord) ? lastWord : (preview?.assetSymbol ?? "Asset")
   // An LP pair's action (a Loop, a pledge) shows the pair's two icons, as its receipt does. Its amount is in dollars,
-  // and the circle drew "$1." from it (M19).
+  // and the circle drew "$1." from it.
   const pair =
     preview?.assetSymbol && preview.borrowSymbol ? { first: preview.assetSymbol, second: preview.borrowSymbol } : null
 

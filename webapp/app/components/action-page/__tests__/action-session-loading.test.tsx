@@ -32,7 +32,7 @@ describe("ActionSessionLoading", () => {
     expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Get Started")
   })
 
-  // A13: the form waiting on its data is the form itself: its label, the amount at "0", "$0.00" and the
+  // The form waiting on its data is the form itself: its label, the amount at "0", "$0.00" and the
   // action's own button, disabled. No grey bars and no "Loading…" button.
   it("draws the form with 0, $0.00 and its own disabled button, never bars or Loading…", () => {
     render(
@@ -45,7 +45,7 @@ describe("ActionSessionLoading", () => {
     expect(screen.getByRole("textbox", { name: "Deposit amount" })).toHaveAttribute("placeholder", "0")
     expect(screen.getByText("$0.00")).toBeInTheDocument()
     expect(screen.getByText("Deposit", { selector: "[data-testid='action-amount-card'] *" })).toBeInTheDocument()
-    // The label the form reads at 0, so it never reads one word and then another (S7-103).
+    // The label the form reads at 0, so it never reads one word and then another.
     expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Enter amount")
     expect(screen.getByTestId("action-footer-primary")).toBeDisabled()
     expect(screen.queryByRole("button", { name: "Loading…" })).not.toBeInTheDocument()
@@ -60,7 +60,7 @@ describe("ActionSessionLoading", () => {
     expect(screen.getByTestId("action-footer-primary")).toBeDisabled()
   })
 
-  // T3: in a detail sidebar the loading card holds the loaded card's boxes, so nothing there moves when
+  // In a detail sidebar the loading card holds the loaded card's boxes, so nothing there moves when
   // the panel loads (the card dropped 12px under the spoken line and was 16px shorter without the token pill).
   it("keeps the loaded card's boxes in a detail sidebar: the card first, with the token pill's box", () => {
     render(

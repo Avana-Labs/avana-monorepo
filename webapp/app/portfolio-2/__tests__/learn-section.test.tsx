@@ -4,7 +4,7 @@ import { LearnSection } from "../learn-section"
 
 afterEach(cleanup)
 
-// M3: on phones Learn Avana's six cards are one swipe row of compact cards reaching the screen edges; from sm the grid.
+// On phones Learn Avana's six cards are one swipe row of compact cards reaching the screen edges; from sm the grid.
 describe("Learn Avana", () => {
   it("is one edge-to-edge swipe row of 260px cards below sm, and the grid from sm", () => {
     render(<LearnSection />)

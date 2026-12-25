@@ -316,7 +316,7 @@ export function HomeSwapAction() {
         const stated = swapNetworkCostLabel(quote, inputPriceUsd, exact)
         return stated === "—" && gasCostLabel ? gasCostLabel : stated
       })(),
-      // High impact: the amber button names it and Review keeps the "I understand" tick; no red box (reasons on the button, #12).
+      // High impact: the amber button names it and Review keeps the "I understand" tick; no red box (reasons on the button).
       risk: null,
       blockedReason: networkGuard.blockedReason,
       validationErrors: [],
@@ -362,7 +362,7 @@ export function HomeSwapAction() {
       return
     }
     // Safety parity with /swap: never submit on the wrong network, and require an
-    // explicit acknowledgement for a high price-impact swap. (#24)
+    // explicit acknowledgement for a high price-impact swap.
     // On another chain the same click asks the wallet to switch first; a rejected switch just stops, like a cancel.
     if (networkGuard.isWrongNetwork && !(await networkGuard.switchToTarget())) return
     if (priceImpactPct >= HIGH_PRICE_IMPACT_PCT && !acceptedPriceImpact) return
@@ -406,7 +406,7 @@ export function HomeSwapAction() {
         receiptHash: transaction.swapTransactionHash ?? null,
         receiptChainId: SWAP_CHAIN_ID,
         metrics: swapSuccessMetrics(previewUi.metrics, transaction, t),
-        // One small swap receipt: Sold, Received and the hash; no second rows card or barcode (S7, S46).
+        // One small swap receipt: Sold, Received and the hash; no second rows card or barcode.
         compactReceipt: true,
         primaryCtaLabel: t("View wallet"),
         primaryCtaHref: "/portfolio?tab=wallet",
@@ -554,10 +554,10 @@ export function HomeSwapAction() {
       {stage === "review" && (reviewPreviewUi ?? previewUi) ? (
         <ActionReviewStage
           title={t("Review swap")}
-          // No title inside the action card (B21).
+          // No title inside the action card.
           hideHeader
           preview={(reviewPreviewUi ?? previewUi)!}
-          // Both sides of the swap, as on /swap and the Swap tabs (C14).
+          // Both sides of the swap, as on /swap and the Swap tabs.
           buy={
             quote && outputAsset
               ? {
@@ -777,7 +777,7 @@ function HomeSwapAssetField({
             inputMode="decimal"
             // h-[1em] makes the <input> size to its line box exactly like the borrow tab's
             // amount <div>, so the Sell/Buy cards are the SAME height as the borrow cards and
-            // there's no card-size shift when toggling home tabs. (#9)
+            // there's no card-size shift when toggling home tabs.
             className={`h-[1em] w-full min-w-0 border-0 bg-transparent p-0 text-[clamp(1.5rem,4vw,2rem)] font-normal leading-none tracking-[-0.02em] outline-none placeholder:text-muted-foreground/80 ${
               amount && amount !== "0" ? "text-foreground" : "text-muted-foreground/80"
             }`}

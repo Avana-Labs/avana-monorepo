@@ -92,7 +92,7 @@ describe("usePortfolioHistory on a chain", () => {
     expect(state.record).not.toHaveBeenCalled()
   })
 
-  // S7-16: a point taken before the loops or the Umbrella stake were in stayed on the chart as a false jump.
+  // A point taken before the loops or the Umbrella stake were in stayed on the chart as a false jump.
   it("records nothing until the headline itself has settled", async () => {
     const view = renderHook(({ settled }) => usePortfolioHistory(WALLET, figures, label, settled), {
       initialProps: { settled: false },

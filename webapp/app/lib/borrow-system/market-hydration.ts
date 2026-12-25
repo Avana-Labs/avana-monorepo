@@ -94,7 +94,7 @@ function pairVisuals(snap: ConvexMarketSnapshot): [BorrowVisual, BorrowVisual] {
   const listed = snap.visuals ?? []
   if (listed.length >= 2) {
     const [a, b] = listed
-    // The app's icon file wins over the snapshot's URL, which can name a file the app does not ship (C12).
+    // The app's icon file wins over the snapshot's URL, which can name a file the app does not ship.
     return [
       { ...a, iconUrl: titleIconUrl(a.symbol, a.iconUrl) },
       { ...b, iconUrl: titleIconUrl(b.symbol, b.iconUrl) },

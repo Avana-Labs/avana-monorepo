@@ -89,7 +89,7 @@ export function ActionPageClient({
     return <RewardsActionPageClient closeHref={closeHref} />
   }
 
-  // A full-page action is the action alone (C16): no tab row and no Swap tab. Swap stays a tab of
+  // A full-page action is the action alone: no tab row and no Swap tab. Swap stays a tab of
   // the detail pages' panels only.
   if (product === "borrow") {
     return (

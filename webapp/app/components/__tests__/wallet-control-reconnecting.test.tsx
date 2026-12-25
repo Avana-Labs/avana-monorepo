@@ -28,7 +28,7 @@ import { ConnectedWalletControl } from "../wallet-control-connected"
 
 afterEach(cleanup)
 
-// S7-07: after a full page load the header read "Connect" for about 3 s, though the wallet was signed in.
+// After a full page load the header read "Connect" for about 3 s, though the wallet was signed in.
 describe("the header while the wallet is being restored", () => {
   it("keeps the signed-in wallet's pill", () => {
     state.token = { wallet: WALLET }

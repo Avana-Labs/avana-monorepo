@@ -15,8 +15,8 @@ type MultiplyLiquidHolding = {
 /**
  * Per-market collateral budget (USD), keyed by market id: the wallet's liquid holding of that
  * market's collateral token, matched by symbol case-insensitively, plus the market's explicit
- * `multiplyBalances` "available" bucket. A bucket used to replace the holding, so $180 parked by
- * an old deleverage capped a wallet holding $15K of the token at $180.
+ * `multiplyBalances` "available" bucket. The bucket adds to the holding, never replaces it, so a
+ * small amount parked by an old deleverage does not cap a larger holding.
  */
 export function deriveMultiplyCollateralBudgetUsd({
   explicitBucketsUsd,

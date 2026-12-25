@@ -1,8 +1,8 @@
 /**
  * Wallet token balances behind the dashboard "Wallet" tab, the sidebar amount pickers and
  * every action page's "Available" line. Mirrors UserAssetBalance in
- * app/lib/swap-system/contracts.ts. Every read is gated by requireSandboxWallet — a wallet's
- * holdings are NOT public data, so there are no public reads here.
+ * app/lib/swap-system/contracts.ts. A wallet's holdings are not public data, so nothing here
+ * is a public read.
  */
 
 import { v, type Infer } from "../values"

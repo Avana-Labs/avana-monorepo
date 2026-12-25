@@ -30,7 +30,7 @@ export function spokeSectionLabel(spokeName: string | undefined): string {
  * Single source of truth for a borrowable asset's displayed/paid borrow APR:
  * the base borrow rate PLUS the risk premium. The borrow list, the dashboard debt
  * rows, and the action page all resolve the headline rate through this one helper so
- * they can never drift to base-only on one surface and base+premium on another (C2).
+ * they can never drift to base-only on one surface and base+premium on another.
  */
 export function resolveBorrowAprPct(baseBorrowAprWad: bigint, riskPremiumWad: bigint): number {
   return fixedToNumber(baseBorrowAprWad + riskPremiumWad, 18) * 100
@@ -209,7 +209,7 @@ export function selectBorrowableAssets(
           )
       // In a market, the rate the borrow will pay: that market's premium, not another position's. With no market
       // picked, the base rate alone: the wallet's own weighted premium made the picker read 5.13% for the 4.80% every
-      // other page shows, with no green "+X%" (R2#2).
+      // other page shows, with no green "+X%".
       const borrowApr = market
         ? debtBorrowAprPct(
             asset.borrowConfig.baseBorrowAprWad,

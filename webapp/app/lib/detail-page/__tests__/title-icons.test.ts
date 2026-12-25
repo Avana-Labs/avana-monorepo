@@ -13,7 +13,7 @@ import { visual as loopVisual } from "@/app/lib/loop-system/detail"
 import { SWAP_ASSETS } from "@/app/lib/swap-system/catalog"
 
 /**
- * C12: /borrow/assets/uni-v3-stable:dai drew a broken image. The Sandbox snapshots name `/asset-icons/dai.svg`, which
+ * /borrow/assets/uni-v3-stable:dai drew a broken image. The Sandbox snapshots name `/asset-icons/dai.svg`, which
  * the app does not ship, and the Borrow builders trusted it over the app's own dai.png. This walks every detail
  * route's assets (Lend, Borrow asset, Borrow pool, Loop) and fails if a title icon names a file the app does not have.
  */

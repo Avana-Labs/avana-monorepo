@@ -49,7 +49,7 @@ export function useAccountPanelSlotRef(kind: AccountPanelSlotKind) {
 }
 
 /**
- * Set when the pointer or focus reaches the account trigger (UX8): the panel's total starts loading and settling then,
+ * Set when the pointer or focus reaches the account trigger: the panel's total starts loading and settling then,
  * so the first open shows it at once instead of a placeholder. It stays set for the page's life once reached.
  */
 let warm = false

@@ -101,7 +101,7 @@ beforeEach(() => {
 })
 afterEach(() => cleanup())
 
-// R9: a list page ranks every kind without hydrating the other products' sessions.
+// A list page ranks every kind without hydrating the other products' sessions.
 describe("useHotMarkets on a chain", () => {
   it("ranks the rows of the pages' CDN copies, asking Convex only for the stored trends", async () => {
     copies.answer = "loading"
@@ -131,7 +131,7 @@ describe("useHotMarkets on a chain", () => {
     expect(markets.find((entry) => entry.product === "loop")?.tvlUsd).toBe(3e6)
   })
 
-  // S7-93: on a test network the rail shows the lists' own figures (lib/market-fixtures), with a line that ends on them.
+  // On a test network the rail shows the lists' own figures (lib/market-fixtures), with a line that ends on them.
   it("shows the test network's fee APY and a line that ends on it, in APY order", async () => {
     vi.stubEnv("NEXT_PUBLIC_MARKET_FIXTURES", "on")
     try {

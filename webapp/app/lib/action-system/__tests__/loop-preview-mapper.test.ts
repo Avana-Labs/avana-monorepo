@@ -102,7 +102,7 @@ describe("loop preview mappers", () => {
     const ui = mapLoopPreviewToActionUi(lowering, { ...options, leverage: 1.1, t: (key: string) => key })
     expect(ui.risk).toEqual({
       level: "warning",
-      // A note on the rate, not a risk to the position: the button keeps its word (S7-114).
+      // A note on the rate, not a risk to the position: the button keeps its word.
       about: "rate",
       title: "Looping lowers your Net APY",
       message: "Borrow cost exceeds yield — leverage is reducing your return, not increasing it.",
@@ -130,13 +130,13 @@ describe("loop preview mappers", () => {
     })
     const mapped = mapLoopPreviewToActionUi(held, options)
     const raised = withLoopExistingPositionAmount(mapped, held, null, identity)
-    // S11: the collateral it leaves is the first row; the headline is the debt added (74,536.76 − 13,400.50).
+    // The collateral it leaves is the first row; the headline is the debt added (74,536.76 − 13,400.50).
     expect(raised.amountTitle).toBe("Debt added")
     expect(raised.amountValue).toBe("$61,136.26")
     expect(raised.amountUsd).toBeCloseTo(61_136.26, 2)
     expect(raised.metrics).toBe(mapped.metrics)
 
-    // S7-24: with the debt token known it reads in that token, never as the LP's collateral.
+    // With the debt token known it reads in that token, never as the LP's collateral.
     const inToken = withLoopExistingPositionAmount(mapped, held, null, identity, { symbol: "GHO", priceUsd: 1 })
     expect(inToken).toMatchObject({ leadsWithDebt: true, amountValue: "61,136.26", assetSymbol: "GHO", borrowSymbol: undefined })
 
@@ -202,7 +202,7 @@ describe("loop preview mappers", () => {
     expect(power?.tone).toBe("default")
     expect(ui.metrics.find((row) => row.id === "position-leverage")?.value).toBe("1.00× → 2.50×")
     expect(ui.metrics.find((row) => row.id === "net-apy")?.value).toBe("8.00% → 12.00%")
-    // Each cost has its own row (S7-115): the platform fee the batch sends and the one-time execution cost.
+    // Each cost has its own row: the platform fee the batch sends and the one-time execution cost.
     expect(ui.metrics.find((row) => row.id === "execution-cost")?.value).toBe("$0.75")
     expect(ui.platformFeeLabel).toBe("$15.00")
     expect(ui.metrics.find((row) => row.id === "buying")?.value).toBe("7,499.00 USDT")

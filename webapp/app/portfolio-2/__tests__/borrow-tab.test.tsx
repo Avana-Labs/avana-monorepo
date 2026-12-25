@@ -188,7 +188,7 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(card.className).toContain("rounded-radius-card")
     expect(screen.queryByText("Credit Health")).toBeNull()
     expect(screen.queryByText("Borrowing Power")).toBeNull()
-    // The card repeats no action (C23): they are the row's button and menu, and on a phone the page's pinned bar.
+    // The card repeats no action: they are the row's button and menu, and on a phone the page's pinned bar.
     expect(within(card).queryAllByRole("link")).toHaveLength(0)
     expect(within(card).queryAllByRole("button")).toHaveLength(0)
     fireEvent.click(row)

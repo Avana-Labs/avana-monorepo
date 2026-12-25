@@ -34,7 +34,7 @@ describe("the detail pages' learn-more links (C36)", () => {
     expect(slug("Curve Stable LPs")).toBe("https://defillama.com/protocol/curve-dex")
   })
 
-  // B8: a Sepolia Uniswap v4 pool linked DeFiLlama's Uniswap V3 and Uniswap's Ethereum (mainnet) pools list.
+  // A Sepolia Uniswap v4 pool linked DeFiLlama's Uniswap V3 and Uniswap's Ethereum (mainnet) pools list.
   it("names the DEX's version on DeFiLlama and gives a testnet pool no DEX pool link", () => {
     const slug = (venue: string) =>
       poolLearnLinks({ venue, chainLabel: "Ethereum", realNetwork: false, symbols: ["A", "B"] }).find((link) => link.kind === "defillama")?.href

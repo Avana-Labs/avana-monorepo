@@ -15,7 +15,7 @@ describe("splitBeforeAfterRows", () => {
     expect(rest.map((row) => row.id)).toEqual(["liquidation-threshold"])
   })
 
-  // R2#20: a pledge with no debt leaves the health factor as it was ("∞ → ∞"); Review still shows it, as configure did.
+  // A pledge with no debt leaves the health factor as it was ("∞ → ∞"); Review still shows it, as configure did.
   it("keeps the health factor even when the action leaves it unchanged", () => {
     const { lead } = splitBeforeAfterRows([
       { id: "collateral", label: "Collateral", value: "", before: "$0", after: "$1,000" },

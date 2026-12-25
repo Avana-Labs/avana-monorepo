@@ -252,7 +252,7 @@ describe("Activity: in-flight transactions are rows", () => {
   })
 })
 
-// S7-76: the Swap tab was empty beside a swap in All, and the Trade page's Repay and Remove were under
+// The Swap tab was empty beside a swap in All, and the Trade page's Repay and Remove were under
 // no tab: rows the indexer has not stored were dropped by every filter.
 describe("Activity: in-flight rows under a tab", () => {
   const show = (filter: (row: PortfolioActivityRow) => boolean) =>

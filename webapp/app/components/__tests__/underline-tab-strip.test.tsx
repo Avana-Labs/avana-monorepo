@@ -103,7 +103,7 @@ describe("Underline tabs", () => {
     expect(screen.getByRole("tablist").parentElement!.scrollLeft).toBe(0)
   })
 
-  // V13: the summary beside the strip ("Equity…", "Collateral…", "Supplied…") is gone; each tab opens on its own figures.
+  // The summary beside the strip ("Equity…", "Collateral…", "Supplied…") is gone; each tab opens on its own figures.
   it("keeps Portfolio's tab strip to its tabs, with no summary beside it", () => {
     const client = read("portfolio-2/portfolio-2-client.tsx")
     expect(client).not.toContain("tabSummary")

@@ -499,7 +499,7 @@ export function NotificationsPanel({
           // Read before the drawer opens; in the moment it is still on its way the drawer stays blank, never "Loading…".
           <div aria-busy="true" className="h-full" />
         ) : digest === null ? (
-          // The read failed (S7-69): never "Nothing needs you right now" for a wallet that may be near liquidation.
+          // The read failed: never "Nothing needs you right now" for a wallet that may be near liquidation.
           <p role="status" data-testid="notifications-failed" className="mb-0 px-4 py-10 text-center text-[13px] text-muted-foreground">
             {t("Notifications did not load. Try again in a moment.")}
           </p>

@@ -20,7 +20,7 @@ const IDLE_FALLBACK_MS = 3_000
 /**
  * Sits in the page tree, below the product sessions, prices and the display currency, and draws the open account
  * panel's live parts into its slots (`account-panel-slots.ts`). Once a signed-in page is idle (or sooner, when the
- * account trigger is reached) the panel's total starts settling, so the first click opens the panel on it (UX8).
+ * account trigger is reached) the panel's total starts settling, so the first click opens the panel on it.
  */
 export function AccountPanelDataHost() {
   const slots = useAccountPanelSlots()

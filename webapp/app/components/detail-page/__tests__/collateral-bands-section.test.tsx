@@ -34,7 +34,7 @@ const band = (overrides: Partial<CollateralBand>): CollateralBand => ({
 const full = (overrides: Partial<CollateralBand>) =>
   band({ kind: "full", tickLower: -887200, tickUpper: 887200, priceLower: null, priceUpper: null, priceInside: true, ...overrides })
 
-/** Three fee tiers, two ranges each: what the page drew as six cards (S7-104). */
+/** Three fee tiers, two ranges each: what the page drew as six cards. */
 const threeTiers = [
   full({ slug: "a-full", marketId: "1", feeTier: "0.05%", tvlUsd: 100 }),
   band({ slug: "a-custom", marketId: "2", feeTier: "0.05%", tvlUsd: 100 }),
@@ -81,7 +81,7 @@ describe("CollateralBandsSection", () => {
     expect(screen.getByText("Only these fee tiers can be pledged")).toBeInTheDocument()
   })
 
-  // R2#19 / B17: every pool opens on its lowest fee tier's Full range, whichever holds more, so the section opens the
+  // Every pool opens on its lowest fee tier's Full range, whichever holds more, so the section opens the
   // same way everywhere.
   it("opens on the lowest tier's Full range, and changes tier and range on a click", () => {
     show(threeTiers)

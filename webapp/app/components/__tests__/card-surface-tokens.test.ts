@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import { DASHBOARD_SNAPSHOT_SURFACE_CLASS } from "@/app/components/card-surface-tokens"
 
 describe("Dashboard snapshot surfaces", () => {
-  // B1: on the one card corner (6px).
+  // On the one card corner (6px).
   it("uses one borderless, shadowless card surface", () => {
     expect(DASHBOARD_SNAPSHOT_SURFACE_CLASS).toBe("rounded-radius-card border-0 bg-card shadow-none")
   })

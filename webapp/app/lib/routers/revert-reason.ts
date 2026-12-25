@@ -3,7 +3,7 @@ import { hexToString, type Hex } from "viem"
 /**
  * Why the chain refused a call, in words a user can act on. A simulated action carries the revert data somewhere in its
  * error's causes: the custom error's selector (contracts/src/interfaces, Aave V4's Hub and Spoke, Uniswap, OpenZeppelin)
- * or `Error(string)`. "Rejected by the chain" told nobody anything (S7-113).
+ * or `Error(string)`. "Rejected by the chain" told nobody anything.
  */
 
 export const REVERT_REASONS = {

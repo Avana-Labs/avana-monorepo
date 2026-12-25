@@ -176,10 +176,9 @@ export function TokenPricesProvider({
 
 /**
  * The page renders here once, at a stable position. The lazy Convex subscriber is a SIBLING
- * behind `<Suspense fallback={null}>` that publishes prices up through state. It used to wrap
- * the page with `<Suspense fallback={children}>`, which made SSR stream the whole page twice
- * (fallback copy + hidden resolved copy — two <main> elements, ~2x HTML) and remounted the page
- * subtree when the chunk loaded.
+ * behind `<Suspense fallback={null}>` that publishes prices up through state. Wrapping the page in
+ * `<Suspense fallback={children}>` instead would make SSR stream the page twice (fallback copy + hidden
+ * resolved copy) and remount the page subtree when the chunk loads.
  */
 function RealtimeTokenPrices({ seed, children }: { seed: Record<string, number>; children: React.ReactNode }) {
   const [live, setLive] = React.useState<LivePrices | null>(null)

@@ -184,7 +184,7 @@ export function lendRatesOf(
 }
 
 /**
- * The Earn list at the tab's own rates (X54): each row's headline and green "+X%" from `earnMarketApyFigures`, the one
+ * The Earn list at the tab's own rates: each row's headline and green "+X%" from `earnMarketApyFigures`, the one
  * function Portfolio's Earn tab and the deposit form use, on the same market row. Rows without a rate stay as served.
  */
 export function withLendRates(page: LendPageData, rates: ReadonlyMap<string, LendRate>): LendPageData {
@@ -219,7 +219,7 @@ export function withLendRates(page: LendPageData, rates: ReadonlyMap<string, Len
   return { ...page, assetGroups, ...(featuredGho !== undefined ? { featuredGho } : {}) }
 }
 
-/** A market's Earn page at the tab's own rate (X54): Key Statistics' Deposit APY and its "+X%", and the risk card's. */
+/** A market's Earn page at the tab's own rate: Key Statistics' Deposit APY and its "+X%", and the risk card's. */
 export function withLendRateDetail(detail: LendMarketDetail, rate: LendRate | undefined): LendMarketDetail {
   if (!rate) return detail
   const row = { ...detail.row, supplyApy: rate.supplyApy, totalApy: rate.supplyApy + detail.row.rewardsApy }

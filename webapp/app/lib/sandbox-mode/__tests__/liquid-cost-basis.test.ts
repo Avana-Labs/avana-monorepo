@@ -8,7 +8,7 @@ import { liquidCostAfterMove } from "@sandbox/app/lib/sandbox-engine/wallet/bala
 import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
 
 /**
- * M31: a swap into a token the wallet already held kept the row's first cost per unit, so every later buy was booked
+ * A swap into a token the wallet already held kept the row's first cost per unit, so every later buy was booked
  * at the old price and the Wallet tab's P/L ignored it. Tokens in now average in at the price paid:
  * (held × cost per unit + received × price paid) / new amount. Tokens out keep the cost per unit.
  */

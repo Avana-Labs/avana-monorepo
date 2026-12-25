@@ -90,7 +90,7 @@ export function truncateAddress(address: string): string {
   return shortAddress(address)
 }
 
-/** The pre-connect CTA's shared Button: the secondary (outline) variant at sm, which the button tokens style (B1). */
+/** The pre-connect CTA's shared Button: the secondary (outline) variant at sm, which the button tokens style. */
 export const WALLET_CTA_BUTTON = { variant: "outline", size: "sm" } as const
 
 /** Shared button footprints so every wallet state (and translated label) keeps the same size: WALLET_TRIGGER_WIDTH. */
@@ -115,7 +115,7 @@ export function walletButtonClasses(size: WalletControlSize) {
   // round buttons (header B); the account panel names it.
   const avatarOnly =
     "group/account inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-foreground outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-brand/40 data-[state=open]:bg-hover"
-  // A connected wallet (H16): its avatar, short address and a small chevron, with no box or border, turning Avana
+  // A connected wallet: its avatar, short address and a small chevron, with no box or border, turning Avana
   // cyan on hover and while its account panel is open, as the header's icon buttons do. It ends where the Connect
   // button ends, and the rare address wider than the control truncates.
   const account = cn(
@@ -127,7 +127,7 @@ export function walletButtonClasses(size: WalletControlSize) {
   return {
     base,
     cta,
-    // The Sandbox's control (H17): its avatar, "Sandbox" and the chevron with no frame or fill, like the connected
+    // The Sandbox's control: its avatar, "Sandbox" and the chevron with no frame or fill, like the connected
     // wallet, at the wallet control's width. Hover (and an open panel) lays the light gray surface hover behind it,
     // never cyan, in both themes.
     chip:

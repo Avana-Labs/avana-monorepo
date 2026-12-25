@@ -1,9 +1,9 @@
 // @vitest-environment edge-runtime
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// A detail page's Activity History pages through every stored log of its market (B7: it stopped at the newest
+// A detail page's Activity History pages through every stored log of its market (it stopped at the newest
 // 25 rows, so deposits of two weeks ago could not be reached), and a rewind reads one chain's own logs, changes and
-// accounts on their indexes (B10: it read the newest logs of every chain, then filtered by chain).
+// accounts on their indexes (it read the newest logs of every chain, then filtered by chain).
 
 import { convexTest } from "convex-test"
 import { describe, expect, test } from "vitest"

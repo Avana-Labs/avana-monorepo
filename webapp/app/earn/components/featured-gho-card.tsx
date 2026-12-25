@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils"
 
 /**
  * The card's numbers: the GHO market's own live ones on every network, so its APY is the one the Earn table and the
- * Deposit page show (B3: the card read a fixed 5.80% on Sepolia while the deposit read 0.00%).
+ * Deposit page show (the card read a fixed 5.80% on Sepolia while the deposit read 0.00%).
  */
 export function ghoSavingsShown(gho: LendFeaturedGho, _mode?: NetworkModeId | null): LendFeaturedGho {
   return gho
@@ -75,7 +75,7 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
         width={490}
         height={232}
         unoptimized
-        // The phone's largest paint on Earn: fetched at once, not lazily after hydration (Lighthouse 14 Dec: 0.9s late).
+        // The phone's largest paint on Earn: fetched at once, not lazily after hydration.
         loading="eager"
         fetchPriority="high"
         className="pointer-events-none relative mx-auto -mt-1 mb-3 block h-auto w-full max-w-[380px] lg:hidden"

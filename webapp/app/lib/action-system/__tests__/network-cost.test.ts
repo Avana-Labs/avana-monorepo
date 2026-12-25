@@ -20,7 +20,7 @@ describe("Sandbox network cost", () => {
 })
 
 describe("gasPriceNow", () => {
-  // S7-25: a withdraw was sent at 0.05 gwei while a fixed 1.5 gwei tip read 27 times that.
+  // A withdraw was sent at 0.05 gwei while a fixed 1.5 gwei tip read 27 times that.
   it("is the base fee plus the node's own tip, with no floor", () => {
     expect(gasPriceNow({ maxFeePerGas: 60_000_000n + 1_000n, maxPriorityFeePerGas: 1_000n })).toBe(50_001_000n)
     expect(gasPriceNow({ maxFeePerGas: 12_000_000_000n + 3_000_000_000n, maxPriorityFeePerGas: 3_000_000_000n })).toBe(13_000_000_000n)

@@ -250,7 +250,7 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
     const sequence = sequenceRef.current
     if (!wholeCards || !parent || !sequence) return
     const fit = () => {
-      // S45: whole cards fill the row with no gap: as many as fit at ~340px, each stretched to share the width.
+      // Whole cards fill the row with no gap: as many as fit at ~340px, each stretched to share the width.
       const gap = Number.parseFloat(getComputedStyle(sequence).columnGap || "12") || 12
       const style = getComputedStyle(parent)
       const width = parent.clientWidth - (Number.parseFloat(style.paddingLeft) || 0) - (Number.parseFloat(style.paddingRight) || 0)

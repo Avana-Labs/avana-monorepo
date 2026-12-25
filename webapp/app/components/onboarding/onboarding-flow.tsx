@@ -93,7 +93,7 @@ const SOME_FUNDS_MISSING = "Some of your test funds did not arrive."
 
 /**
  * Where the grant this card asked for stands: "funding" while it is sent, then the faucet's answer; "partial" when the
- * gas and tokens arrived and some LPs did not, which stops nobody from entering (S7-03).
+ * gas and tokens arrived and some LPs did not, which stops nobody from entering.
  */
 type GrantPhase = Exclude<TestnetFunding["status"], "idle"> | "partial"
 

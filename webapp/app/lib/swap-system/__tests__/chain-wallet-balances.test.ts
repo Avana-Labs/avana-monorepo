@@ -327,7 +327,7 @@ describe("readWalletLpPositions on a Uniswap v4 market", () => {
     expect(positions[0]!.market).toMatchObject({ poolSlug: "usdc-usdt-v4", units: 21_656_250_000n })
   })
 
-  // D5: on Sepolia an NFT minted on app.uniswap.org is found by its Transfer to the wallet, like one Avana minted. A
+  // On Sepolia an NFT minted on app.uniswap.org is found by its Transfer to the wallet, like one Avana minted. A
   // provider that caps eth_getLogs' block range refuses the scan from block 0; the recent blocks are read in windows.
   it("finds an NFT minted outside Avana in recent windows when the RPC refuses a scan from block 0", async () => {
     const calls: { fromBlock: bigint; toBlock?: bigint }[] = []

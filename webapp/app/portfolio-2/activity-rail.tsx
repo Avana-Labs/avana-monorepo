@@ -14,10 +14,10 @@ import { cn } from "@/lib/utils"
 const RAIL_PAGE_ROWS = 6
 
 /**
- * The current Portfolio's Activity feed (pending rows included) as a flat rail section (V27): its title and More
+ * The current Portfolio's Activity feed (pending rows included) as a flat rail section: its title and More
  * (the full Activity page), then the newest six rows split by hairlines, with no card around it. A row reads its
  * action's icon, "Supply WBTC" over its age, and the amount; it opens its receipt. Older rows are on further pages,
- * under the detail pages' transaction table pager (UX6): reaching the last page reads the feed's next one, so the rail
+ * under the detail pages' transaction table pager: reaching the last page reads the feed's next one, so the rail
  * never grows past six rows.
  */
 export function ActivityRail() {

@@ -93,7 +93,7 @@ function basePreviewFields(
 > {
   const moved = { symbol: options.symbol, amount: options.amount, usd: options.amountUsd }
   const feeUsd = frontendFeeUsd(options.feeAction, options.amountUsd)
-  // Under a cent the review reads "<0.0001 USDC" and "$0.00", and the fee rounds to nothing: no such action (F13).
+  // Under a cent the review reads "<0.0001 USDC" and "$0.00", and the fee rounds to nothing: no such action.
   const dust = preview.allowed && options.amount > 0 && options.amountUsd < A_CENT
   const overDeposit = Boolean(options.overDeposit) && !preview.allowed
   const blockedReason = dust
@@ -103,7 +103,7 @@ function basePreviewFields(
       : overDeposit
         ? OVER_DEPOSIT
         : (preview.validationErrors[0] ?? "Action unavailable")
-  // The button's two words (R1#9): "Not available" and "Insufficient USDT" said neither what was wrong.
+  // The button's two words: "Not available" and "Insufficient USDT" said neither what was wrong.
   const blockedCta = dust ? STATUS_LINES.amountBelowMinimum : overDeposit ? STATUS_LINES.exceedsDeposit : null
   const fee = {
     symbol: options.symbol,
@@ -130,7 +130,7 @@ function basePreviewFields(
     balanceLabel: options.balanceLabel,
     balanceValue: formatActionAmount(options.balanceAmount, options.symbol, 4),
     maxAmount: options.maxAmount ?? options.balanceAmount,
-    // A deposit's fee goes on top of it; a withdrawal's comes out of what arrives (S7-45).
+    // A deposit's fee goes on top of it; a withdrawal's comes out of what arrives.
     ...feeFields,
     ...(allowed && walletSends ? { walletSends } : {}),
     ...(allowed && walletReceives ? { walletReceives } : {}),
@@ -142,7 +142,7 @@ function basePreviewFields(
   }
 }
 
-/** An earnings figure under this reads "$0.00": no row. An amount under it is dust (F13). */
+/** An earnings figure under this reads "$0.00": no row. An amount under it is dust. */
 export const A_CENT = 0.01
 
 /** The reason a dust amount cannot be sent: under a cent, every figure on the review reads zero. */
@@ -157,7 +157,7 @@ const OVER_DEPOSIT = "The amount exceeds your deposit."
 
 /**
  * The most a wallet can deposit, the fee pulled on top: the amount whose deposit and fee add up to the balance,
- * balance ÷ (1 + rate). Balance less the fee on the whole balance left 0.03 USDC behind on 25,000 (R1#10).
+ * balance ÷ (1 + rate). Balance less the fee on the whole balance left 0.03 USDC behind on 25,000.
  * A fee held at its dollar cap leaves balance − cap, which is then more.
  */
 export function lendDepositMax(balance: number, priceUsd: number, feeAction: "supply" | "repay" = "supply"): number {
@@ -240,7 +240,7 @@ export function mapLendDepositPreviewToActionUi(
       maxAmount: lendDepositMax(options.balanceAmount, options.assetPriceUsd ?? 0),
     }),
     // The supplied value and the wallet before → after. Rewards and earnings only once there are any: a first deposit
-    // read "Rewards APY 0.00%" and "Lifetime earnings $0.00" (S7-11).
+    // read "Rewards APY 0.00%" and "Lifetime earnings $0.00".
     metrics: [
       annualEarningsRow(
         { usd: beforeSupplied, apy: preview.before.currentApy },
@@ -295,7 +295,7 @@ export function mapLendWithdrawPreviewToActionUi(
     marketLabel: string
     balanceAmount: number
     assetPriceUsd?: number
-    /** The market's preview total APY while nobody borrows its token, the figure the Earn table shows (S7-45). */
+    /** The market's preview total APY while nobody borrows its token, the figure the Earn table shows. */
     accrualSinceMs?: number | null
     liveAccrual?: boolean
     /** The market's Deposit APY (a fraction, rewards apart): what the interest earned grows at, as on Portfolio. */
@@ -321,7 +321,7 @@ export function mapLendWithdrawPreviewToActionUi(
   const afterRate = depositRate(afterApy, options.riskPremiumApy)
   const apyChanges = beforeRate.base !== afterRate.base
   const maxWithdrawable = preview.maxWithdrawable ?? options.balanceAmount
-  // Portfolio's Earned figure (R1#8): the interest the deposit has earned, rewards apart, in dollars, growing
+  // Portfolio's Earned figure: the interest the deposit has earned, rewards apart, in dollars, growing
   // at the Deposit APY. The review read "$10.8249 → $10.8249" (interest and rewards, 4 decimals) beside Portfolio's $6.42.
   const priceUsd =
     options.assetPriceUsd && options.assetPriceUsd > 0
@@ -357,14 +357,14 @@ export function mapLendWithdrawPreviewToActionUi(
       // An unchanged APY reads once ("4.58%"), not "4.58% -> 4.58%".
       rateValue: apyChanges ? formatActionBeforeAfter(beforeRate.base, afterRate.base) : afterRate.base,
       // A blocked withdrawal (more than is deposited) leaves the position as is: the typed amount keeps its value, so
-      // "Withdraw 5,000" read "$999.78" beside "Insufficient USDC" (F13).
+      // "Withdraw 5,000" read "$999.78" beside "Insufficient USDC".
       amountUsd:
         preview.allowed || !(options.assetPriceUsd && options.assetPriceUsd > 0)
           ? Math.max(0, beforeSupplied - afterSupplied)
           : options.amount * options.assetPriceUsd,
       maxAmount: maxWithdrawable,
     }),
-    // The position after, its APY, and the interest it earned when there is any to the cent (S7-45): the liquidity, the
+    // The position after, its APY, and the interest it earned when there is any to the cent: the liquidity, the
     // withdrawable balance and "interest included" said nothing the Supplied row does not.
     metrics: [
       annualEarningsRow(

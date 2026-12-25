@@ -300,7 +300,7 @@ function publishSteps(wallet: string, steps: unknown) {
   }
 }
 
-/** A grant starts: the lines the wallet has stay received, the others wait their turn again (S7-05). */
+/** A grant starts: the lines the wallet has stay received, the others wait their turn again. */
 function startLines(wallet: string) {
   const kept = linesWallet === wallet ? lines : []
   linesWallet = wallet

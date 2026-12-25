@@ -10,7 +10,7 @@ import {
 import { cn } from "@/lib/utils"
 
 /**
- * Every table's asset cell (DS1, the Loop table's): the 32px icon (one token, or an overlapped pair for an LP), then
+ * Every table's asset cell (the Loop table's): the 32px icon (one token, or an overlapped pair for an LP), then
  * two lines.
  *
  * - Primary line: the token's name or the pair ("USD Coin", "WETH / USDC"), 15px in the foreground colour.

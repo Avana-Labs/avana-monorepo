@@ -381,8 +381,7 @@ export const HOME_DEFAULT_SELECTIONS = {
 }
 
 export function formatUsd(value: number) {
-  // Currency-aware (matches the sibling formatCompactUsd and the header switcher);
-  // previously hardcoded "$", so "Claim $X in fees" stayed USD under EUR/etc.
+  // Currency-aware (matches the sibling formatCompactUsd and the header switcher).
   const { symbol, rate } = getActiveCurrency()
   const converted = value * rate
   return `${symbol}${converted.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`

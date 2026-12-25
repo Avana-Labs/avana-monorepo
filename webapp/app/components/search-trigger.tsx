@@ -10,7 +10,7 @@ import { HEADER_ICON_BUTTON_CLASS } from "./site-chrome/chrome-styles"
 
 /**
  * The header's search field: as tall as the header's icon buttons, on the muted input background and the hairline
- * border tokens, on the buttons' corner (`rounded-radius-control`, B1). It is a button that opens the palette, not an
+ * border tokens, on the buttons' corner (`rounded-radius-control`). It is a button that opens the palette, not an
  * input that searches by itself. No hover change: the darker border and text it took on hover read as a dark flash.
  */
 export const HEADER_SEARCH_FIELD_CLASS =
@@ -51,7 +51,7 @@ export function SearchTrigger({
     // The desktop header's search: a field from 1440px as beUI's header has, the icon button below it.
     // At 1440px the English header leaves ~317px between the menu and the icons; Portuguese, Spanish and French menus
     // are up to ~190px longer, so the field is at least 140px there (108px more than the icon), as wide as its label up
-    // to 180px (French "Rechercher" whole beside Ctrl K: ~163px, T10), and 180px from 1600px. Both open
+    // to 180px (French "Rechercher" whole beside Ctrl K: ~163px), and 180px from 1600px. Both open
     // the same palette; CSS shows one, so only one is ever focusable.
     return (
       <>

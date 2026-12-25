@@ -1,7 +1,7 @@
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 
 /*
- * The Portfolio's phone bar (C23): one bar pinned at the bottom with the open tab's main
+ * The Portfolio's phone bar: one bar pinned at the bottom with the open tab's main
  * action and Manage, as on every detail page. No row carries a button on a phone. An action the wallet cannot take yet
  * is left out; one position opens its action on it, several open the action page's own picker.
  */

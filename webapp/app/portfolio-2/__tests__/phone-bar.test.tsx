@@ -16,7 +16,7 @@ const bar = (tab: PortfolioTabId, input: Partial<PhoneBarInput>) => portfolioPho
 const labels = (model: ReturnType<typeof bar>) => [model.main.label, ...model.more.map((action) => action.label)]
 const query = (href: string) => new URLSearchParams(href.split("?")[1] ?? "")
 
-// C23: one bar pinned at the bottom, the tab's main action and Manage. "Loop | Manage" and
+// One bar pinned at the bottom, the tab's main action and Manage. "Loop | Manage" and
 // "Borrow | Manage" were repeated under every position.
 describe("the Portfolio's phone bar, by tab", () => {
   it("Borrow: only Borrow with nothing pledged, and Pledge beside it once the wallet holds an LP", () => {

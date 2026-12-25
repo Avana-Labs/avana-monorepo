@@ -38,7 +38,7 @@ function ActionTokenIconBase({
           .slice(0, 2)
       : symbol.slice(0, 3)
 
-  // Avana's own points are no listed token: they carry the app's mark (S7-74).
+  // Avana's own points are no listed token: they carry the app's mark.
   if (symbol === "AVA") {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- tiny local icon at a fixed box: the image optimizer adds a request for nothing.

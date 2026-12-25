@@ -201,7 +201,7 @@ async function upsertLiquidBalance(
 /**
  * Moves `delta` tokens of a market's liquid balance, keeping its cost basis (`liquidCostAfterMove`): tokens in (an
  * unstake, a reward payout) cost `priceUsd`, averaged into the row's cost per unit; tokens out (a stake) leave the
- * cost per unit as it was. Both used to re-price the whole balance at the action's price.
+ * cost per unit as it was; neither re-prices the whole balance at the action's price.
  */
 async function moveLiquidBalance(
   ctx: MutationCtx,
@@ -672,7 +672,7 @@ export const recordAction = mutation({
     amount: v.number(),
     /**
      * The Avana fee rate the review showed (bps; `frontendFeeBps` of the action), so the fee shown is the fee charged
-     * (F2): on top of a stake, out of what an unstake or a claim pays, in the token moved. At most
+     *: on top of a stake, out of what an unstake or a claim pays, in the token moved. At most
      * `MAX_UMBRELLA_FEE_BPS`; absent for a cooldown, which moves nothing.
      */
     feeBps: v.optional(v.number()),

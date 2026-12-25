@@ -464,7 +464,7 @@ export function useLendSession({
         })
       const walletBalances: LendSystemState["walletBalances"] = { [walletId]: {} }
       // By asset id, else by symbol: a Lend withdraw can book its tokens under another id than the seeded row
-      // ("Balance: 0" on Deposit while Portfolio showed 49.99 USDC, #20). Rows for one market add up.
+      // ("Balance: 0" on Deposit while Portfolio showed 49.99 USDC). Rows for one market add up.
       for (const row of data.balances ?? []) {
         const marketId = [row.assetId, row.symbol]
           .filter((key): key is string => Boolean(key))

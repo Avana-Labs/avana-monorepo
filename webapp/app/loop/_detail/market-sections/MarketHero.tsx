@@ -32,8 +32,8 @@ type MarketHeroProps = {
 }
 
 /**
- * The pool's three links (C36): the pool on Uniswap (its own v4 page on a real chain, else the pools list), X on the
- * pair and DeFiLlama; the page also puts them on a phone's back row (C40).
+ * The pool's three links: the pool on Uniswap (its own v4 page on a real chain, else the pools list), X on the
+ * pair and DeFiLlama; the page also puts them on a phone's back row.
  */
 export function MarketHeroLinks({ detail }: { detail: LoopMarketDetail }) {
   const [first, second] = detail.hero.visuals
@@ -43,7 +43,7 @@ export function MarketHeroLinks({ detail }: { detail: LoopMarketDetail }) {
     chainLabel: detail.hero.chain,
     poolKey: detail.market.poolId,
     realNetwork: mode === null,
-    // A testnet's pools are on no DEX list (B8).
+    // A testnet's pools are on no DEX list.
     testnet: isTestnetMode(mode),
     symbols: [first?.symbol ?? "", second?.symbol ?? ""],
   })
@@ -66,7 +66,7 @@ export function MarketHeroIdentity({
   const contract = detail.hero.contract
   const title = translateLoopMarketTitle(t, detail.market.pairLabel, detail.market.debt.symbol)
   const [first, second] = detail.hero.visuals
-  // The identity row's chips, also handed to this page's next loading shell (T4). UX19: two, the
+  // The identity row's chips, also handed to this page's next loading shell. Two, the
   // network and the market's address; the venue and fee tier are in About.
   const identity = {
     chainLabel: detail.hero.chain,
@@ -96,7 +96,7 @@ export function MarketHeroIdentity({
       }
       titleMorphKey={heroMorphKey}
       title={
-        // Phones: only the pair on the title line; "Borrow GHO" sits on the chip row (C25).
+        // Phones: only the pair on the title line; "Borrow GHO" sits on the chip row.
         <h1 className={HERO_TITLE_CLASS}>
           <HeroTwoPartTitle title={title} />
         </h1>
@@ -148,7 +148,7 @@ function MarketHeroView({ detail, leading, actions, className, hideIdentity = fa
         <MarketHeroChart
           feed={feed}
           defaultRange="1M"
-          // The ranges Borrow's pool page offers, 1D included, on the pool's own lines (B18); the Draw cap and
+          // The ranges Borrow's pool page offers, 1D included, on the pool's own lines; the Draw cap and
           // Utilization lines are the Spoke's, read as the Borrow asset page reads them, without 1D.
           showEmptyRanges
           hideIntradayRange={activeMetricTab === metricTabs[2] || activeMetricTab === metricTabs[3]}

@@ -4,8 +4,8 @@
  * degrade gracefully instead of crashing the page.
  *
  * Backed by sessionStorage: a sandbox session belongs to one browser tab and resets when the
- * tab closes, so product state must never outlive it (it used to live in localStorage, which
- * resurfaced a previous visit's rewards and balances on the next one).
+ * tab closes, so product state must never outlive it (localStorage would bring a previous
+ * visit's rewards and balances back on the next one).
  */
 
 function sessionStore(): Storage | null {

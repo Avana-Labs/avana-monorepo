@@ -53,7 +53,7 @@ const tabs = [
 ] as const
 const titles: Record<UmbrellaTransaction["action"], string> = {
   stake: "Stake",
-  // One word, as the tab: no title text in the card (B21).
+  // One word, as the tab: no title text in the card.
   claim: "Claim",
   cooldown: "Cooldown",
   unstake: "Unstake",
@@ -106,7 +106,7 @@ const RECEIPT_KIND: Readonly<Record<UmbrellaAction, UmbrellaActionKind>> = {
 
 /**
  * The reserve's risk figures, the ones the Coverage panel shows, as summary rows under "Show more": the same plain rows
- * as the rest of the summary, so nothing below the input is a filled box (A12).
+ * as the rest of the summary, so nothing below the input is a filled box.
  */
 export function umbrellaRiskRows(t: (key: string) => string, entry: UmbrellaEntry): ActionMetricRow[] {
   const market = entry.market
@@ -262,7 +262,7 @@ export function UmbrellaSidebar({
   const cooldown = cooldownView(t, market, position)
   const status = cooldown.status
   const canCooldown = plan.canStart
-  // Dust that rounds to $0.00 is no reward: "Claim 0.00 GHO" read as enabled with nothing to claim (B23).
+  // Dust that rounds to $0.00 is no reward: "Claim 0.00 GHO" read as enabled with nothing to claim.
   const hasRewards = (position?.rewards.some((reward) => reward.amount > 0n) ?? false) && (claimValue ?? 0) >= 0.005
   const blockedReason =
     entry.marketError || entry.walletError
@@ -286,8 +286,8 @@ export function UmbrellaSidebar({
                     ? "Enter a positive amount within the token precision."
                     : "Amount exceeds the available balance."
                   : null
-  // Cooldown and Unstake act on the stake, not the wallet: over it reads "Exceeds stake" (#25). A stake below a
-  // millionth of a token was enabled as "Stake <0.000001 GHO" (#27).
+  // Cooldown and Unstake act on the stake, not the wallet: over it reads "Exceeds stake". A stake below a
+  // millionth of a token was enabled as "Stake <0.000001 GHO".
   // While a stake cools none of it can leave: any amount keeps "Wait for cooldown", never "Exceeds stake".
   const dustLimit = decimals > 6 ? 10n ** BigInt(decimals - 6) : 1n
   const amountReason =
@@ -306,7 +306,7 @@ export function UmbrellaSidebar({
   // Why the button can't act and the next useful step (empty-states spec, sections 3 and 4): a read that failed reads
   // again, with its "Can't load" line; Cooldown and Unstake with nothing staked open Stake; Stake with an empty wallet
   // buys the token on /swap. Those two have no line: "No stake yet" and "No {symbol} yet" only repeated the button
-  // (C29). A guest and a wallet on another chain see their own state first (ActionConfigureStage).
+  //. A guest and a wallet on another chain see their own state first (ActionConfigureStage).
   const nextStep: ActionNextStep | null = amountReason
     ? { reason: amountReason }
     : entry.marketError || entry.walletError
@@ -363,7 +363,7 @@ export function UmbrellaSidebar({
       : amount > 0n
         ? [{ symbol, amount: assetAmount(amount, decimals), usd: assetAmount(amount, decimals) * price }]
         : []
-  // A cooldown started while one runs starts the clock again for the whole stake: say from when to when (SM-9).
+  // A cooldown started while one runs starts the clock again for the whole stake: say from when to when.
   const restarts = tab === "cooldown" && canCooldown && status === "cooling" && position
   // A cooldown that replaces a running one says so on its button: "Cooldown 5,000 GHO" read as a second cooldown
   // beside the 2,500 already cooling.
@@ -402,7 +402,7 @@ export function UmbrellaSidebar({
         ? [
             { id: "cooldown-status", label: "Cooldown status", value: cooldown.label },
             // The running cooldown's timer and the stake it covers, up front: stake added since is not covered, and a
-            // new cooldown restarts the timer for all of it (#22).
+            // new cooldown restarts the timer for all of it.
             // A new cooldown on the Cooldown tab: what it starts, the stake it covers and the full period, not the running
             // one's (the review read 9d · 2,500 while the confirmed cooldown was 20d for all 5,005).
             ...(tab === "cooldown" && canCooldown && amount > 0n
@@ -439,13 +439,13 @@ export function UmbrellaSidebar({
             { id: "withdrawal-window", label: cooldown.windowLabel, value: cooldown.window, priority: "detail" as const },
           ]
         : [
-            // A stake is locked for the cooldown before it can leave: its review shows the period up front (U10).
+            // A stake is locked for the cooldown before it can leave: its review shows the period up front.
             tab === "stake"
               ? { id: "cooldown", label: "Cooldown period", value: duration(market.cooldown) }
               : { id: "cooldown", label: "Cooldown period", value: duration(market.cooldown), priority: "detail" as const },
             { id: "withdrawal-window", label: "Unstake window", value: duration(market.window), priority: "detail" as const },
           ]),
-      // The slashing risk is a row with its explanation, not a note box over the buttons (no note boxes; #86).
+      // The slashing risk is a row with its explanation, not a note box over the buttons (no note boxes).
       ...(tab === "stake"
         ? [
             {
@@ -459,7 +459,7 @@ export function UmbrellaSidebar({
         : []),
       ...umbrellaRiskRows(t, entry),
     ],
-    // Q-409: 10 bps of the amount staked, unstaked or claimed in the hub asset; the cooldown moves no tokens and is free.
+    // 10 bps of the amount staked, unstaked or claimed in the hub asset; the cooldown moves no tokens and is free.
     ...walletFlowUi(umbrellaFlow(tab, movedFigures)),
     ...(tab === "cooldown" ? { platformFeeLabel: "" } : {}),
     blockedReason,
@@ -478,7 +478,7 @@ export function UmbrellaSidebar({
                   .replace("{before}", cooldownEnds.before),
         }
       : null,
-    // No note box on review (#32): the locked full-balance field already says what the cooldown covers.
+    // No note box on review: the locked full-balance field already says what the cooldown covers.
     warnings: [],
     ...(walletSteps ? { walletSteps } : {}),
   }
@@ -604,7 +604,7 @@ export function UmbrellaSidebar({
         }}
         amountDecimals={decimals}
         nextStep={nextStep}
-        // The slashing note is Review's banner; the Stake button stays the brand "Stake 1,000 GHO" (B19).
+        // The slashing note is Review's banner; the Stake button stays the brand "Stake 1,000 GHO".
         preview={tab === "stake" ? { ...preview, risk: null } : preview}
         assetSymbol={market.symbol}
         assetOptions={session.entries

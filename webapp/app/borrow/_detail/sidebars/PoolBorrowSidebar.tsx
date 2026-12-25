@@ -59,7 +59,7 @@ export function PoolBorrowActions({ detail, bandSlugs, className }: Props) {
   )
 }
 
-/** The wallet's pledged NFTs in any band of the pool, the largest first (C15), with each one's value in USD. */
+/** The wallet's pledged NFTs in any band of the pool, the largest first, with each one's value in USD. */
 export function useIncreasePositions(detail: PoolDetail, bandSlugs?: readonly string[]) {
   const session = useBorrowSessionContextOptional()
   const { authedWallet } = useSiweAuth()
@@ -112,7 +112,7 @@ function PoolNftPicker({
 }) {
   const { t } = useTranslation()
   const { compact } = useCurrency()
-  // A pledged NFT shows its value too, as every position picker does (C15).
+  // A pledged NFT shows its value too, as every position picker does.
   const label = (option: PoolNftOption) =>
     option.source === "pledged"
       ? `${t("Pledged NFT {id}").replace("{id}", `${option.positionKey?.slice(0, 6)}…${option.positionKey?.slice(-4)}`)}${
@@ -155,7 +155,7 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
   const showPicker =
     tab !== "increase" && band.bands.length > 1 && new Set(tabOptions.map((option) => option.marketId)).size > 1
   // Increase adds tokens to a pledged Uniswap NFT on chain; Sandbox pledges have no NFT, so it showed "Pledge LP" with
-  // an LP pledged (S13). Sandbox adds collateral through Pledge.
+  // an LP pledged. Sandbox adds collateral through Pledge.
   const sandbox = useIsSandbox()
   const tabs: readonly { id: SidebarTab; label: string }[] = poolTabItems(sandbox)
   const closeHref = `/borrow/collateral/${detail.id}`

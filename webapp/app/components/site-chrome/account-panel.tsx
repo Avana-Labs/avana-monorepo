@@ -37,10 +37,10 @@ const ICON_BUTTON_CLASS =
   "inline-flex shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40"
 
 /**
- * A Quick action (H18), drawn like a system quick-settings tile: a gray tile one clear step off the panel (--tile, in
+ * A Quick action, drawn like a system quick-settings tile: a gray tile one clear step off the panel (--tile, in
  * both themes), no border, the 6px control corner, its Avana cyan icon at the top left and its label at the bottom left
  * in the text colour. The first action (Deposit) is the accent tile, solid cyan with white icon and label, as a system
- * panel marks its active tile; every other tile takes that same cyan on hover (UX16). Three fit across the 340px panel and a 390px phone with 4px between them: 12px labels
+ * panel marks its active tile; every other tile takes that same cyan on hover. Three fit across the 340px panel and a 390px phone with 4px between them: 12px labels
  * and 8px side padding leave each label about 84px, and the longest English one ("Pledge LP") takes 54px; a longer
  * translation wraps and the tile grows.
  */
@@ -67,7 +67,7 @@ function useModeBanner(sandbox: boolean): string | null {
 }
 
 /**
- * The account panel (H18), opened by the wallet's header control: the mode banner (Sandbox or testnet), the avatar,
+ * The account panel, opened by the wallet's header control: the mode banner (Sandbox or testnet), the avatar,
  * short address (with copy) and Log out; the portfolio value with its 24h change; the nine Quick actions as soft tiles,
  * three across; a line, the last eight rows of Activity, then View activity. The value and the rows read
  * the page's providers, so the page tree draws them into the panel's slots (`account-panel-slots.ts`). The header's
@@ -171,7 +171,7 @@ function AccountPanelBody({
         </div>
       ) : null}
 
-      {/* UX30, wireframe B's top: the wallet's mark and address on one line, the network and Log out at
+      {/* The top: the wallet's mark and address on one line, the network and Log out at
           its end, then the net value. */}
       <div className={cn("flex items-center justify-between gap-2 pe-2 ps-4", sheet ? "pt-2" : "pt-3")}>
         <div className="flex min-w-0 items-center gap-2.5">
@@ -192,7 +192,7 @@ function AccountPanelBody({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          {/* UX15: the network the panel's account is on (Sandbox, Local, Sepolia), beside Log out. */}
+          {/* The network the panel's account is on (Sandbox, Local, Sepolia), beside Log out. */}
           <span data-testid="account-network-badge" className="inline-flex empty:hidden">
             <NetworkBadge size="compact" />
           </span>

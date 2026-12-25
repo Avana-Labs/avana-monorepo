@@ -1,11 +1,11 @@
 import { BORROW_MARKET_OPTIONS, borrowMarketForSpoke, type BorrowMarketId } from "@/app/lib/markets/filters"
 
 /**
- * Where an LP detail page's globe menu sends people (UX21): the pool on its DEX, the DEX's own website,
+ * Where an LP detail page's globe menu sends people: the pool on its DEX, the DEX's own website,
  * and the pool contract on the explorer (the page's contract chip has that link). The pool page is exact only on a
  * real chain with the pool's own id; a Sandbox pool is not on the real DEX, so its row opens the DEX's pools list
  * instead. A testnet pool (Sepolia, Anvil) has no DEX page at all: the DEX lists mainnet pools only, so no pool link is
- * given (B8: a Sepolia v4 pool linked Uniswap's Ethereum list).
+ * given (a Sepolia v4 pool linked Uniswap's Ethereum list).
  */
 export type DexLinks = {
   dex: BorrowMarketId
@@ -27,7 +27,7 @@ export function isTestnetMode(mode: string | null | undefined): boolean {
 
 /**
  * The venue name that says which DEX version a pool is on: the first of `candidates` naming one ("Uniswap v4 Stable
- * LPs"), else the first given. A Borrow pool's DEX label reads "Uniswap" alone, which read as v3 (B8: a v4
+ * LPs"), else the first given. A Borrow pool's DEX label reads "Uniswap" alone, which read as v3 (a v4
  * pool linked DeFiLlama's Uniswap V3).
  */
 export function versionedVenue(...candidates: ReadonlyArray<string | null | undefined>): string | undefined {

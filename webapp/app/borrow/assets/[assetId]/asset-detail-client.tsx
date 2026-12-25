@@ -89,7 +89,7 @@ export function AssetDetailClient({ detail: serverDetail }: Props) {
   const { walletAddress } = React.useContext(AvanaIdentityContext) ?? {}
   const session = useBorrowSessionContextOptional()
   const closeHref = `/borrow/assets/${detail.row.id}`
-  // UX19: the identity row names the pool family the asset is borrowed against ("Uniswap v3 Stable"),
+  // The identity row names the pool family the asset is borrowed against ("Uniswap v3 Stable"),
   // the name the Borrow list titles its Spoke's section with (its listing name, else its markets' venue, as Sandbox's
   // "Uniswap v3 Stable LPs"), when the asset's own labels carry none.
   const spokeName = React.useMemo(() => {

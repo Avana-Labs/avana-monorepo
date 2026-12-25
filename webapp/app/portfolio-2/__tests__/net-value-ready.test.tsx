@@ -16,7 +16,7 @@ const loop = { markets: [{}], positions: [], marketsLoaded: true, positionsLoade
 
 beforeEach(() => Object.assign(state, { sandbox: true, sessions: null }))
 
-// S7-16: the account sheet showed net value about $250K short until the Sandbox's loops arrived.
+// The account sheet showed net value about $250K short until the Sandbox's loops arrived.
 describe("usePortfolioNetValue", () => {
   it("waits for the Sandbox's loops", () => {
     state.sessions = { loop }

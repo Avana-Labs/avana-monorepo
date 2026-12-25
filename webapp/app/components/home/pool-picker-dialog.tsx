@@ -80,7 +80,7 @@ export function PoolPickerDialog({
     // Two short lines, never cut. The pair alone, then the venue's logo and the pool's kind and fee
     // tier ("v3 · 0.30%", "80/20 weighted"); the Max LTV is on the review step.
     const label = lpPickerLabel({ name: pool.name, venue: pool.venue, feeTier: pool.category })
-    // A pool whose hook sets its fee says so: it read as a second copy of the plain pool of its pair (S7-47).
+    // A pool whose hook sets its fee says so: it read as a second copy of the plain pool of its pair.
     const detail = [formatLpPoolDetail(label.detail, t), row.dynamicFee ? t("Dynamic fee") : ""].filter(Boolean).join(" · ")
     const venueLogo = venueIdentity(pool.venue).logoSrc
 
@@ -99,7 +99,7 @@ export function PoolPickerDialog({
         )}
       >
         <PairVisual visuals={pool.visuals} />
-        {/* The names keep their width; the value takes what is left and fits it (S7-98), never cut. */}
+        {/* The names keep their width; the value takes what is left and fits it, never cut. */}
         <div className="flex shrink-0 flex-col">
           <span className="whitespace-nowrap text-[15px] font-normal leading-6 text-foreground">{label.pair}</span>
           <span className="flex items-center gap-1.5 whitespace-nowrap text-[13px] leading-5 text-muted-foreground">
@@ -114,11 +114,11 @@ export function PoolPickerDialog({
             // The credit shared across the pool's group, not LP held in it: said on hover, so the row keeps two lines.
             title={sharedCredit ? t("Shared credit") : undefined}
           >
-            {/* To the cent, as the token lists beside it state a balance (SM-17: "$10.0K" next to "$999.81"). */}
+            {/* To the cent, as the token lists beside it state a balance ("$10.0K" next to "$999.81"). */}
             {known ? <FitFigure value={exact(row.valueUsd ?? 0)} /> : "—"}
             {sharedCredit ? <span className="sr-only"> {t("Shared credit")}</span> : null}
           </span>
-          {/* A wallet LP has no health factor, and its section says where it is: "Pledge" here read as pledged (S7-53). */}
+          {/* A wallet LP has no health factor, and its section says where it is: "Pledge" here read as pledged. */}
           {isWallet ? null : (
             <span
               className={cn(

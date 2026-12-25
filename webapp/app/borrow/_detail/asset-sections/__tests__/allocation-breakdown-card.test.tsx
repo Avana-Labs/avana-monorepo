@@ -79,7 +79,7 @@ describe("Supported Collateral in the Activity History's look", () => {
     }
     expect(cells[3]!.textContent).toBe("80%")
     expect(cells[4]!.textContent).toBe("62.50%")
-    // C49: a phone shows #, the pair and one figure its header's menu picks, Allocation first.
+    // A phone shows #, the pair and one figure its header's menu picks, Allocation first.
     expect(classesOf(cells[2])).toEqual(expect.arrayContaining(["sm:hidden", "text-right"]))
     expect(cells[2]!.textContent).toBe("62.50%")
     pickFromMenu(table.querySelector("[data-testid=phone-figure-menu]")!, "Max LTV")

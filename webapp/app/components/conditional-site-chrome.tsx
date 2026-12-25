@@ -49,7 +49,7 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
   // Focused routes (Ask AI, swap, every action page) keep their own full-screen chrome on phones; on desktop they
   // sit under the site header and above the footer like every other page.
   const isActionRoute = pathname.startsWith("/actions/") || pathname === "/swap" || pathname === "/ask"
-  // SW5: Ask AI fills the window exactly on desktop, so its thread list ends above the footer whether or not a
+  // Ask AI fills the window exactly on desktop, so its thread list ends above the footer whether or not a
   // network notice sits under the header (a fixed 100dvh − 80px ran the list's footer card under the footer).
   const fillsWindow = pathname === "/ask"
   const treeKey = useNetworkModeTreeKey()
@@ -116,7 +116,7 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
           "outline-none",
           isActionRoute ? "min-h-[100dvh] lg:min-h-0 lg:flex-1" : "flex-1",
           // Ask AI's page is the window less the header on phones (ASK_AI_ROOT_CLASS): a window-tall tree under the
-          // header let the page scroll 56px, and the chat's top row slid under the header (F24).
+          // header let the page scroll 56px, and the chat's top row slid under the header.
           fillsWindow && "max-lg:min-h-0 lg:flex lg:flex-col",
           "transition-opacity duration-200 ease-out",
           switching && "pointer-events-none opacity-40",

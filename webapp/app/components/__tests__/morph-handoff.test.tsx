@@ -160,7 +160,7 @@ describe("detail hero as the morph target of its own page", () => {
   })
 })
 
-// UX5: React forgets a ViewTransition's name only when the part carrying it unmounts. Renamed in place, the shell's part
+// React forgets a ViewTransition's name only when the part carrying it unmounts. Renamed in place, the shell's part
 // left its name behind, and the page's hero taking it was reported as a second ViewTransition under one name.
 describe("a morph part's name change", () => {
   function MountCounter({ mounts }: { mounts: string[] }) {

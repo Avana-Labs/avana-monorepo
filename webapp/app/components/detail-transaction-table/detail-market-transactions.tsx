@@ -111,7 +111,7 @@ function MarketTransactions({
       // reconcile the token quantity to that USD at the live price. Pool/lend carry real
       // recorded amounts and keep the frozen-of-record display.
       reconcileTokenToLiveUsd={scope === "asset"}
-      // Older rows than the first page, a page at a time (B7: the page stopped at its newest 25).
+      // Older rows than the first page, a page at a time (the page stopped at its newest 25).
       {...(hasMore ? { onShowMore: showMore } : {})}
       loadingMore={loadingMore}
     />

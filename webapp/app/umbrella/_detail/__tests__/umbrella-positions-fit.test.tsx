@@ -59,7 +59,7 @@ function sectionPx(viewport: number) {
   return viewport >= 1024 ? content - 360 - 80 : content
 }
 
-// M36: from 1024px to about 1130px the main column beside the action card was narrower than the table's
+// From 1024px to about 1130px the main column beside the action card was narrower than the table's
 // 640px, and its surface cut the Claim column. The table now shows only where its section holds it whole; narrower,
 // the phone cards show.
 describe("Umbrella positions at every width", () => {

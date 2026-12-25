@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test"
  * Market tables share one column layout (`fittedTableLayout`). At desktop widths they must fit
  * their container — no horizontal scroll — and every table on a page must put the pinned
  * asset column's edge in the same place. Below xl they drop the columns that do not fit whole
- * instead of scrolling (M1): no half-cut column and no scroll arrows, and phones keep the asset
+ * instead of scrolling: no half-cut column and no scroll arrows, and phones keep the asset
  * and one figure.
  */
 

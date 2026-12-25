@@ -121,7 +121,7 @@ export const SWAP_ASSETS: SwapAsset[] = [
     maximumSwapAmount: 500,
   },
   // The assets Borrow lends that the tokens above do not cover (`BORROW_ASSET_SWAP_IDS`), so Buy lists every token a
-  // borrower may need (R2#15: "DAI" found nothing). A chain swaps the ones its swap contracts list (`swapPickerAssets`).
+  // borrower may need ("DAI" found nothing). A chain swaps the ones its swap contracts list (`swapPickerAssets`).
   {
     id: "dai",
     chainId: SWAP_CHAIN_ID,

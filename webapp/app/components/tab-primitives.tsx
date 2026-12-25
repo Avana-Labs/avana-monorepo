@@ -34,9 +34,8 @@ export function TabCountLabel({ label, count }: { label: ReactNode; count: numbe
 }
 
 /**
- * Pill tabs use CSS for the active-state and press feedback. Framer-motion used to ship
- * on this path (the home workspace indicator) and pulled ~the motion runtime into the
- * first-load JS for every `/` visitor — a CSS `active:scale` is enough.
+ * Pill tabs use CSS for the active-state and press feedback (`active:scale`), which keeps the motion runtime out
+ * of the home page's first-load JS.
  */
 export function PillTabStrip<T extends string>({
   items,

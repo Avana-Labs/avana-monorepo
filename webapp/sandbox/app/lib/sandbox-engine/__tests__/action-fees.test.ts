@@ -6,7 +6,7 @@ import { MemoryDatabase, type IndexMap } from "../runtime/db"
 import { SandboxEngine } from "../runtime/engine"
 
 /**
- * F2: the Sandbox ledger takes the Avana fee each review shows. Before, an Earn deposit of 1,000 USDC (review: "You
+ * The Sandbox ledger takes the Avana fee each review shows. Before, an Earn deposit of 1,000 USDC (review: "You
  * send 1,001 USDC") moved the wallet −1,000.00, a withdrawal of 400 ("You receive 399.6") +400.00, an Umbrella stake
  * and a Loop open took no fee at all.
  */

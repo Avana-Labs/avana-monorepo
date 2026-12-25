@@ -199,7 +199,7 @@ describe("the grant's lines", () => {
     { step: V2, detail: v2Failed ? "The pool refused it" : "minted", ...(v2Failed ? { failed: true } : {}) },
   ]
 
-  // S7-05: Try again cleared the list, and every row read "Waiting for a block" again.
+  // Try again cleared the list, and every row read "Waiting for a block" again.
   it("keeps received lines received on Retry, and runs only the missing one again", async () => {
     const first = vi.fn(async () =>
       stream(

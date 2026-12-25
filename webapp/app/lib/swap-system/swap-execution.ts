@@ -16,7 +16,7 @@ import { isQuoteUsable, type SwapQuote, type SwapTransactionRecord, type SwapTra
  *    hook); otherwise the wallet approves the VaultRelayer once, for an unlimited amount.
  * 3. The order is placed: signed with EIP-712 (`eth_signTypedData_v4`) and posted to the order book; from a
  *    smart-contract wallet posted as PRESIGN, then `setPreSignature(uid, true)` on GPv2Settlement; for native ETH,
- *    EthFlow's `createOrder` with the amount as value. Never a wallet batch (S7-54).
+ *    EthFlow's `createOrder` with the amount as value. Never a wallet batch.
  * 4. The order is read every 10 s until it is filled, cancelled or expired; a filled order's record carries the amount
  *    received and the settlement transaction.
  *

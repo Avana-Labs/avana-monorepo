@@ -121,7 +121,7 @@ export function slippageValueLabel(bps: number, auto: boolean, t: (key: string) 
 /**
  * The review's Network cost: CoW's network costs, which the order pays from its input (in input-token units), or the
  * Sandbox engine's estimate in USD. "—" when the quote states no cost or its token has no price: the row stays, so
- * nothing below it moves (A12).
+ * nothing below it moves.
  */
 export function swapNetworkCostLabel(
   quote: { networkFeeAmount?: number; networkFeeUsd: number },

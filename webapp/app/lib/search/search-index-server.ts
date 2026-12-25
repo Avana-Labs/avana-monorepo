@@ -30,8 +30,7 @@ export type SearchIndex = {
  * above the session providers (layout.tsx), so it cannot read the session state the pages use.
  */
 export async function buildSearchIndex(): Promise<SearchIndex> {
-  // Each product is optional in the index: one whose read fails leaves the others searchable (a failed Borrow read
-  // used to fail the whole index, so the Loop markets vanished with it).
+  // Each product is optional in the index: one whose read fails leaves the others searchable.
   const [borrow, lendSnapshots, loop, docs, sandbox] = await Promise.all([
     fetchBorrowPage().catch(() => null),
     fetchLendMarketSnapshots().catch(() => []),

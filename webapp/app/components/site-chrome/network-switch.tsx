@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils"
 import { useSlidingIndicator } from "@/app/components/motion/use-sliding-indicator"
 import { networkIconSrc } from "./chrome-triggers"
 
-// The chain tab's mode lives in the network-mode list, shared with onboarding and the Sandbox notice (R7).
+// The chain tab's mode lives in the network-mode list, shared with onboarding and the Sandbox notice.
 export { SWITCH_CHAIN_MODE }
 
 export type NetworkSwitchTab = { id: NetworkModeId; label: string; icon: string }

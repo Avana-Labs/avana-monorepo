@@ -60,7 +60,7 @@ import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 type LoopRow = LoopPageData["rows"][number]
 type LoopSortKey = "protocol" | "asset" | "leverage" | "apy" | "swapFeeApr" | "collateralFactor" | "capacityFilled"
-/** The one figure a phone row shows, picked in the column header's menu (C42). Loop has no size
+/** The one figure a phone row shows, picked in the column header's menu. Loop has no size
  * column, so it starts on Net APY. */
 type LoopPhoneFigure = "apy" | "leverage" | "utilization"
 
@@ -109,13 +109,13 @@ export function loopRowFilterItem(row: LoopRow): FilterableItem {
 }
 
 /**
- * The Loop table's columns (C28). From lg the same even gaps as the market lists (F17, `evenGapColWidths`): the # and
+ * The Loop table's columns. From lg the same even gaps as the market lists (`evenGapColWidths`): the # and
  * the Loop button keep fixed widths, each figure column takes its widest content plus one equal share of the room, and
  * Collateral takes the rest, its pair name on one line. The widths are known before the rows are, so nothing moves when
- * a number arrives. Phones (C42) keep the #, Collateral and one figure their header's menu picks, as the Lend and
+ * a number arrives. Phones keep the #, Collateral and one figure their header's menu picks, as the Lend and
  * Borrow tables do. Literal class names so Tailwind can see them.
  */
-/** The # column: 28px on a phone (C42), 48px from sm. */
+/** The # column: 28px on a phone, 48px from sm. */
 const LOOP_INDEX_COL = "w-7 sm:w-12"
 const LOOP_INDEX_PAD = "pl-1 pr-0 sm:pl-4 sm:pr-2"
 /** A figure column's even width from lg and from xl (`loopColumnVars`). */
@@ -238,7 +238,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
         case "asset":
           return a.asset.localeCompare(b.asset) * direction
         case "leverage":
-          // The figure, not its text: a localized "2,61×" parsed as 2 (R6#15).
+          // The figure, not its text: a localized "2,61×" parsed as 2.
           return ((a.leverage ?? numeric(a.partnerRewards)) - (b.leverage ?? numeric(b.partnerRewards))) * direction
         case "swapFeeApr":
           return (numeric(a.swapFeeApr) - numeric(b.swapFeeApr)) * direction
@@ -486,11 +486,11 @@ const LoopTableRow = React.memo(function LoopTableRow({
     // The detail hero's own title, so the hero-first loading state already shows the final text.
     title: translateLoopMarketTitle(t, row.protocol, row.asset),
     icons: [morphIcon(row.token0Symbol), morphIcon(row.token1Symbol)],
-    // T4: the hero's chips as MarketHero derives them (every Loop pool is a Uniswap v4 pool with the LoopHook) and
+    // The hero's chips as MarketHero derives them (every Loop pool is a Uniswap v4 pool with the LoopHook) and
     // its figure as a number, for the detail page's loading shell on a first visit.
     ...(row.tvlUsd !== undefined ? { figureUsd: row.tvlUsd } : {}),
     identity: {
-      // The page's row is the network and the address only (UX19); venue and fee tier are in About.
+      // The page's row is the network and the address only; venue and fee tier are in About.
       chainLabel: row.chainId ? (chainName(row.chainId) ?? "—") : "—",
     },
   })
@@ -516,7 +516,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
     <td className={cn("p-0", TABLE_CELL_INDEX, TABLE_ROW_HOVER_BG)}>{cell(index + 1, LOOP_INDEX_PAD)}</td>
     <td className={cn("p-0", TABLE_ROW_HOVER_BG)}>
       {cell(
-        // DS1's asset cell (this table's sizes are every table's): the overlapped 32px pair, the protocol over the
+        // The shared asset cell (this table's sizes are every table's): the overlapped 32px pair, the protocol over the
         // collateral factor.
         <AssetCell
           icon={
@@ -567,7 +567,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
     <td className={cn("hidden p-0 sm:table-cell", TABLE_ROW_HOVER_BG)}>
       {cell(
         // The token's name, and under it the ticker flipping to the live price on hover, as on the Earn table (name big, ticker small). A long name is cut on its one line, inside the column: "Wrapped stETH" and its
-        // "wstETH" / price line ran 11-14px past it at 1024 and 768 (T15).
+        // "wstETH" / price line ran 11-14px past it at 1024 and 768.
         <AssetCell
           className="w-full overflow-hidden"
           icon={<TokenIcon symbol={row.asset} size="md" eager={index < 4} />}

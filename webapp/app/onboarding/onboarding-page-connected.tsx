@@ -34,7 +34,7 @@ function OnboardingForWallet({ wallet }: { wallet: string }) {
   }, [leave, router])
   // Don't flash the onboarding card before we know the wallet's state: an already-onboarded wallet hitting
   // /onboarding directly should go straight to the redirect, never briefly re-see onboarding while the query
-  // resolves. (#42)
+  // resolves.
   if (leave) return null
   if (gate === undefined) return <TestnetWelcomeSkeleton />
 

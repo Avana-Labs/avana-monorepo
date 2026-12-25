@@ -212,7 +212,7 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
 
     fireEvent.click(await screen.findByTestId("action-summary-more-toggle"))
     const row = (await screen.findByText("Total collateral")).closest("[data-testid], div")!.parentElement!
-    // Both sides in full, to the cent (F4): never "$40,201.50 → $101.16K".
+    // Both sides in full, to the cent: never "$40,201.50 → $101.16K".
     expect(row).toHaveTextContent("$40,201.50→$101,158.55")
   })
 

@@ -72,7 +72,7 @@ export const SANDBOX_NETWORK_FEE_USD = 0.03
 
 /**
  * The Avana fee on an action's USD amount, at the app's one rate (`front-end-fee`, 10 bps by default). A separate
- * 15 bps constant lived here and showed a fee no action charged (N5).
+ * 15 bps constant lived here and showed a fee no action charged.
  */
 export function avanaPlatformFeeUsd(amountUsd: number) {
   return frontendFeeUsd("loop", amountUsd)

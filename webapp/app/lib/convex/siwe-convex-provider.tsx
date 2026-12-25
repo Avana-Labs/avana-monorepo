@@ -17,10 +17,10 @@ const OFFLINE_CONVEX_URL = "http://127.0.0.1:0"
 
 
 /**
- * The ONE browser Convex client for SIWE-authenticated surfaces. Every provider that used to
- * `new ConvexReactClient(url)` at module scope opened its own WebSocket + auth handshake; the
- * gate, the liquidity ledger and the session tree now share a single socket and a single
- * `setAuth` so the second/third subtree to mount starts already authenticated.
+ * The ONE browser Convex client for SIWE-authenticated surfaces. A `new ConvexReactClient(url)`
+ * per provider would open its own WebSocket + auth handshake; the gate, the liquidity ledger and
+ * the session tree share a single socket and a single `setAuth`, so the second/third subtree to
+ * mount starts already authenticated.
  *
  * Lives in its own lazily-imported module so guests never pull `convex/react` into the layout
  * chunk — only signed-in branches import this file.

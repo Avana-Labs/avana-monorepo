@@ -93,7 +93,7 @@ export function rowCount(lines: readonly LinePhase[], id: GrantRowId): { done: n
 /**
  * The rows by the faucet's own lines, once it has named them: they are ahead of the wallet read and know every line. A
  * row is done when all of its lines arrived, waits while one is on its way, and is failed when it ended with one missing.
- * A row that was received stays received while a retry sends the missing lines of another (S7-05).
+ * A row that was received stays received while a retry sends the missing lines of another.
  */
 export function withGrantLines(rows: GrantRows, lines: readonly LinePhase[]): GrantRows {
   const next = { ...rows }

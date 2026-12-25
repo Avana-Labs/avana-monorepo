@@ -171,7 +171,7 @@ export function buildLendPageData(_walletId: string, state?: LendSystemState): L
     markets: markets.map((market) => ({
       symbol: market.asset.symbol,
       name: market.asset.name,
-      // The base Deposit APY the rows' APY column shows, as the app's read model (E4: this twin still averaged
+      // The base Deposit APY the rows' APY column shows, as the app's read model (this twin still averaged
       // `totalApy`, so a first load could show another Avg APY than the rows give).
       apy: earnMarketApyFigures(market).baseApyPct,
       apyChange24h: 0,
@@ -279,7 +279,7 @@ export function buildPortfolioLendData(
       principalUsd: position.principalAmount * market.assetPriceUsd,
       earnedUsd: position.interestEarned * market.assetPriceUsd + position.rewardsEarnedUsd,
       interestUsd: position.interestEarned * market.assetPriceUsd,
-      // The interest is as of the position's last accrual, not of this read (N4).
+      // The interest is as of the position's last accrual, not of this read.
       ...(position.updatedAt > 0 ? { interestAsOfMs: position.updatedAt } : {}),
       rewardsEarnedUsd: position.rewardsEarnedUsd,
       // What the deposit earns: the base Deposit APY plus the risk premium on top. Rewards are surfaced separately.

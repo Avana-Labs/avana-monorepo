@@ -242,8 +242,8 @@ export function tierBand(
 
 /**
  * The market the section opens on: the wallet's own LP's, else the lowest fee tier's (the first pill) Full range, on
- * every pool, so the section opens the same way everywhere (R2#19: WETH/USDC opened on Custom range and WBTC/WETH on
- * Full range, by which held more; B17: one Sepolia pool opened on 0.01%, another on 0.05%, by which tier held more).
+ * every pool, so the section opens the same way everywhere (WETH/USDC opened on Custom range and WBTC/WETH on
+ * Full range, by which held more; one Sepolia pool opened on 0.01%, another on 0.05%, by which tier held more).
  * The Custom range when the tier lists none.
  */
 export function openingBand(bands: readonly CollateralBand[], ownSlug?: string | null): CollateralBand | null {

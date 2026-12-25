@@ -13,7 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 
-/** The width of the Trade picker (Select a token, Choose collateral), so every small pop-up is one size (S7-66). */
+/** The width of the Trade picker (Select a token, Choose collateral), so every small pop-up is one size. */
 const POPUP_WIDTH = "w-[calc(100vw-24px)] max-w-[380px]"
 
 const rewardsPrimaryButtonClass =

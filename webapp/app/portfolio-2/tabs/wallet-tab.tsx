@@ -70,17 +70,17 @@ import {
 const RETURN_HREF = "/portfolio?tab=wallet"
 const MASK = "••••"
 const DASH = "—"
-/** The value over its P/L at the shared table size (DS1): 15px over 13px. */
+/** The value over its P/L at the shared table size: 15px over 13px. */
 const WALLET_VALUE_CLASS = "text-[15px] md:text-[15px]"
 /**
  * The P/L under the value at every width, phones included: one line, cut with an ellipsis rather than
- * wrapped. A phone's balance is a pick away in the header's menu (C49).
+ * wrapped. A phone's balance is a pick away in the header's menu.
  */
 const WALLET_PNL_CLASS = "mt-0 max-w-full truncate text-[13px]"
 
 /**
- * The token table's value columns, which its loading frame draws too (M1). A phone shows the value first, its header's
- * menu switching to the balance (C49); Balance joins it from sm. From sm to xl the # and below xl the Swap column give
+ * The token table's value columns, which its loading frame draws too. A phone shows the value first, its header's
+ * menu switching to the balance; Balance joins it from sm. From sm to xl the # and below xl the Swap column give
  * way, and the row's tap opens its Swap (or Unstake).
  */
 function tokenColumns(t: (key: string) => string): AccountTableColumn[] {

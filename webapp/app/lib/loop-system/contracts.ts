@@ -21,7 +21,7 @@ export type LoopIntent = {
   requestedAt: number
 }
 
-/** The front-end fee of a Loop action (Q-409): its fee action, token and amount, signed and paid inside the router call. */
+/** The front-end fee of a Loop action: its fee action, token and amount, signed and paid inside the router call. */
 export type LoopFeeLeg = {
   /** `loop` (basis: total borrowed), `deleverage` or `close` (basis: debt repaid). */
   action: string
@@ -113,7 +113,7 @@ export type LoopTransactionPreview = {
   routeCostUsd?: number
   /** The front-end fee the batch sends (USD, 0 without one) and its fee action. */
   platformFee: { action: string; usd: number }
-  /** Every fee the batch pays, in its token: a Loop that pledges the NFT first pays the pledge's too (S7-115). */
+  /** Every fee the batch pays, in its token: a Loop that pledges the NFT first pays the pledge's too. */
   fees?: TokenFigure[]
   /** The tokens the action sends back to the wallet, the fee not yet taken; dust under a cent left out. */
   receives?: TokenFigure[]

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The frontend fee and the total shown before signing (Q-409). The app charges 10 bps on every app action that moves
+// The frontend fee and the total shown before signing. The app charges 10 bps on every app action that moves
 // value: supply, withdraw, pledge, withdraw collateral, borrow, repay, repay with collateral, deleverage (also Loop's
 // reduce leverage), swap, loop (on the total borrowed, in the debt token), close (on the debt repaid), Umbrella stake,
 // unstake and reward claims, and LP fee claims (on each claimed token, in that token). Free: actions that move no

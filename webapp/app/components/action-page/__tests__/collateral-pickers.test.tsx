@@ -136,7 +136,7 @@ describe("C15 Borrow pickers, chain accounts", () => {
     // LP in the wallet but none pledged: kept, and its next step is to pledge it.
     await renderAction(borrowState, "borrow", CHAIN_MARKETS.wallet.slug)
     expect(card()).toHaveTextContent(name(CHAIN_MARKETS.wallet.slug))
-    // The button pledges it; no "No LP pledged" line repeats that (C29).
+    // The button pledges it; no "No LP pledged" line repeats that.
     expect(screen.queryByTestId("action-status-line")).toBeNull()
   })
 

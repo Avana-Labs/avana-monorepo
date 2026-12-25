@@ -115,7 +115,7 @@ const PROVIDER_ICON: Record<string, string> = { Chainlink: "CHAINLINK", Aave: "A
 /** What the Updates column's "24h / 0.25%" means. */
 const UPDATES_HELP = "The feed updates at least this often, or sooner when the price moves by this much."
 
-/** A table cell's text: the Portfolio 2 list text, wrapping when a language needs more room (SM-15: never cut). */
+/** A table cell's text: the Portfolio 2 list text, wrapping when a language needs more room (never cut). */
 const CELL_CLASS = cn(LIST_TEXT_CLASS, "h-8 break-words px-2 align-middle")
 const HEAD_CLASS = cn(
   STAT_LABEL_CLASS,
@@ -221,8 +221,8 @@ type Row = { feed: OracleFeed; provider: string; cadence: string; latest: string
 
 /**
  * The feed table: Feed | Provider | Updates (the heartbeat and the deviation that make the feed update) | Latest price;
- * the price's age is the price column's (C29). No group row naming the market's side: the price's unit above says it
- * (C34). From `sm` a table in 32px rows; on a phone each feed is a stacked block, its name then its
+ * the price's age is the price column's. No group row naming the market's side: the price's unit above says it
+ *. From `sm` a table in 32px rows; on a phone each feed is a stacked block, its name then its
  * values in pairs.
  */
 function FeedTable({ oracle, loading }: { oracle: OracleConfiguration; loading: boolean }) {

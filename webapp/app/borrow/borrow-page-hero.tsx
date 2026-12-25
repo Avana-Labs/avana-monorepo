@@ -70,7 +70,7 @@ function buildHeroCards(
       href: borrowMarketDetailPath(pool.id),
       pool,
       title: formatBorrowPairLabel(pool),
-      // One line under the pair (C9): the LTV, then the pool's own trading-fee APR, short; its tooltip names it in
+      // One line under the pair: the LTV, then the pool's own trading-fee APR, short; its tooltip names it in
       // full, "Fee APR (24h)", the name and window the table and detail page use.
       value: `${formatLtvPct(pool.ltv)} ${labels.maxLtv}`,
       delta: `${formatApy(averageApr(pool))} ${labels.feeApr}`,

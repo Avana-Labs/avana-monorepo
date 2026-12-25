@@ -179,7 +179,7 @@ function AvanaQuestCard({
             "mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 px-3 text-[13px] font-normal transition-colors [&_svg]:size-4",
             // The row buttons' h-8 and 13px, across the card.
             compact && cn(ROW_BUTTON_CLASS, "w-full"),
-            // B2: an open quest's button is the shared gray secondary look, never a cyan tint; only Claim is brand.
+            // An open quest's button is the shared gray secondary look, never a cyan tint; only Claim is brand.
             loading
               ? "animate-pulse rounded-radius-sm bg-muted/60 text-transparent"
               : isClaimable

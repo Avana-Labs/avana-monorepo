@@ -9,9 +9,9 @@ import { resolveSnapshotQuery, setSnapshotLedgerDeltas } from "@sandbox/app/lib/
 import { buildLendCatalogMarketsRecord } from "@sandbox/app/lib/lend-system/catalog"
 import { mergeConvexLendSnapshots as mergeSandboxLendSnapshots } from "@sandbox/app/lib/lend-system/market-hydration"
 
-// X54: Portfolio's Earn tab read rETH 1.60% +0.25% while the Earn list and its page read 1.51% +0.24%. Not a moment in
+// Portfolio's Earn tab read rETH 1.60% +0.25% while the Earn list and its page read 1.51% +0.24%. Not a moment in
 // time: the list was the server's fixed snapshot (no visitor), Portfolio the tab's, which the visitor's own actions move
-// (N3, `hub-spoke-ledger`). Both now print `earnMarketApyFigures` of the tab's market row.
+// (`hub-spoke-ledger`). Both now print `earnMarketApyFigures` of the tab's market row.
 
 type Row = { scope?: string; slug?: string; supplyApyPct?: number; riskPremiumApyPct?: number }
 const WALLET = "0x0000000000000000000000000000000000000a11"

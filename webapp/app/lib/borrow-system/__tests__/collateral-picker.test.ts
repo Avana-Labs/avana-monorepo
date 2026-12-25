@@ -31,7 +31,7 @@ const ids = (rows: readonly { pool: { id: string } }[]) => rows.map((row) => row
 const descending = (values: readonly (number | null)[]) =>
   values.every((value, index) => index === 0 || (values[index - 1] ?? -1) >= (value ?? -1))
 
-// S7-47: a Loop pool and the plain pool of its pair read as the same row twice.
+// A Loop pool and the plain pool of its pair read as the same row twice.
 describe("Pools whose hook sets the fee", () => {
   it("marks them, pledged or in the wallet, and no other row", () => {
     const state = chainBorrowState()

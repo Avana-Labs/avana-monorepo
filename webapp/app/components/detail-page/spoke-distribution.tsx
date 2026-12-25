@@ -54,7 +54,7 @@ export type SpokeDistributionRow = {
   loopMarkets?: readonly string[]
   /** Umbrella: the cover staked on this asset. */
   stakedUsd?: number
-  /** The Hub's borrowing through Spokes no Borrow page lists: named as such, never after a Borrow Spoke (E5). */
+  /** The Hub's borrowing through Spokes no Borrow page lists: named as such, never after a Borrow Spoke. */
   other?: boolean
 }
 
@@ -81,7 +81,7 @@ export function SpokeDistributionSection({
   const borrowed = borrowers.reduce((sum, row) => sum + Math.max(0, row.owedUsd), 0)
   // The sentence counts the Spokes that borrow: a listed Spoke with nothing owed is not "borrowed through".
   const borrowing = borrowers.filter((row) => row.owedUsd > 0).length
-  // Phones keep #, the Spoke and one figure its header's menu picks, as Earn's lists do (C41/C42).
+  // Phones keep #, the Spoke and one figure its header's menu picks, as Earn's lists do.
   const [phoneFigure, setPhoneFigure] = useState<PhoneFigure>("borrowed")
   const phoneFigures = [
     { id: "borrowed", label: t("Borrowed") },
@@ -285,7 +285,7 @@ function ChainSpokeDistribution({ slug, symbol }: { slug: string; symbol: string
           return {
             spoke: row.spoke,
             // Every Spoke reads the name Borrow gives it ("Uniswap v4 Dynamic Blue-chip", never the
-            // listing's "Uniswap v4 Loop Blue-chip" beside it: one Spoke, one name, B13).
+            // listing's "Uniswap v4 Loop Blue-chip" beside it: one Spoke, one name).
             ...(row.name ? { name: borrowSpokeName(row.name) } : {}),
             ...(row.slug ? { slug: row.slug } : {}),
             kind: (row.kind as string) === "umbrella" ? ("umbrella" as const) : ("cdp" as const),

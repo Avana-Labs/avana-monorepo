@@ -86,7 +86,7 @@ describe("account trigger", () => {
     expect(classes(parts[2]!)).toEqual(expect.arrayContaining(["size-3", "group-data-[state=open]/account:rotate-180"]))
   })
 
-  // H17: the Sandbox's control has no frame or fill either, only a light gray surface hover (never cyan).
+  // The Sandbox's control has no frame or fill either, only a light gray surface hover (never cyan).
   it.each(["desktop"] as const)(
     "draws the Sandbox's control frameless at the same width on %s, with a gray hover",
     (size) => {
@@ -125,7 +125,7 @@ describe("account panel", () => {
     expect(classes(panel())).toEqual(expect.arrayContaining([...frame, "w-[340px]", "overflow-y-auto"]))
   })
 
-  // H18: the mode banner, the avatar, address and Log out; the value; nine soft tiles; Activity, then View activity.
+  // The mode banner, the avatar, address and Log out; the value; nine soft tiles; Activity, then View activity.
   it("shows the testnet banner, the address with copy and Log out, then the value, tiles, Activity and View activity", () => {
     const { panel } = open()
     const content = panel()

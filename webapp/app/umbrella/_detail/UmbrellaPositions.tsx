@@ -54,16 +54,16 @@ function Toned({ tone, children }: { tone?: string; children: ReactNode }) {
   return tone ? <span className={tone}>{children}</span> : <>{children}</>
 }
 
-/** The asset's name under its reserve, without a testnet token's "Test" ("Test GHO" reads "GHO", S7-59). */
+/** The asset's name under its reserve, without a testnet token's "Test" ("Test GHO" reads "GHO"). */
 export function reserveCaption(assetName: string | null | undefined): string | null {
   return assetName?.replace(/^Test\s+/i, "") || null
 }
 
 /**
- * M36: each column's narrowest whole width at the type scale, padding included: the #; the reserve's 32px icon by
+ * Each column's narrowest whole width at the type scale, padding included: the #; the reserve's 32px icon by
  * "WETH reserve"; Deposited's "99,999.99 USDC"; In cooldown's and Rewards' headers with their help icons; the h-8 Claim
  * button. The table takes them as shares of its width, so its columns never add up to more than the section. The reserve
- * column has the room the figures' columns spare (R1#20: "USDC rese…" cut by 5px at 1440, where the
+ * column has the room the figures' columns spare ("USDC rese…" cut by 5px at 1440, where the
  * section is the table's 680px). The cells inset 12px rather than the lists' 16px (CELL_X below), and In cooldown has the
  * room "In cooldown ⓘ" needs on one line (P9: it wrapped at 1440), as do the German, French, Portuguese,
  * Russian and Turkish headings; a longer translation still wraps to two lines at most inside its strip. T10:
@@ -74,7 +74,7 @@ export function reserveCaption(assetName: string | null | undefined): string | n
 // column takes its room.
 export const POSITION_COLUMN_MIN_PX = [40, 295, 124, 107, 108] as const
 
-/** The cells' side padding: 12px, so the six columns' headings and figures fit the 680px section (T10, P9). */
+/** The cells' side padding: 12px, so the six columns' headings and figures fit the 680px section (P9). */
 const CELL_X = "px-3"
 
 /**
@@ -225,7 +225,7 @@ export function UmbrellaPositions({
 
 /**
  * A position on a phone: the table's row as a card, its figures alone. Its actions are the page's one bottom bar, Stake
- * and Manage (S7-118): Claim lives in Manage, so no button repeats.
+ * and Manage: Claim lives in Manage, so no button repeats.
  */
 function UmbrellaPositionCard({
   entry,
@@ -242,7 +242,7 @@ function UmbrellaPositionCard({
   const status = cooldownStatus(position)
   return (
     <MarketMobileCard onClick={() => onSelectMarket(entry.id)}>
-      {/* The table's row on a phone, on the same scale: the shared asset cell (DS1). */}
+      {/* The table's row on a phone, on the same scale: the shared asset cell. */}
       <MarketMobileCardHeader
         identity={
           <AssetCell

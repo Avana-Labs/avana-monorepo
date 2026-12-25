@@ -48,7 +48,7 @@ export function pledgeAmountUsd6(typedUsd6: bigint, availableUsd6: bigint): bigi
 /**
  * What picking an LP position fills on Pledge: the wallet's LP value in that market, in USD, rounded to the cent as
  * Portfolio and Borrow show it. Cut instead, one LP read $10,316.20 here and $10,316.21 there. `pledgeAmountUsd6`
- * keeps the pledge at what the wallet holds. From the raw USD6 value, as a float product lost a cent (M26). Nothing
+ * keeps the pledge at what the wallet holds. From the raw USD6 value, as a float product lost a cent. Nothing
  * held fills nothing.
  */
 export function pledgeFillAmount(lpUsd6: bigint): string {
@@ -57,7 +57,7 @@ export function pledgeFillAmount(lpUsd6: bigint): string {
 
 /**
  * Repay's Max in debt tokens, from the raw USD6 debt and the token's USD6 price: the exact quotient cut to about a
- * cent's worth ("500", not "500.001215", S7-37), never above what is owed (M26); `repayUsdForTokenAmount` repays the
+ * cent's worth ("500", not "500.001215"), never above what is owed; `repayUsdForTokenAmount` repays the
  * rest of that cent too. Without a price, the debt in USD, as
  * the Outstanding debt line reads it.
  */
@@ -91,7 +91,7 @@ export function selectionsFromPositions(positions: ReadonlyArray<{ id: string }>
 /**
  * The wallet's LP of the opened pool when the opened market holds none of it: a pool is listed once per Spoke and
  * band, so the LP often sits in a sibling market. One on the opened market's own Spoke comes first; a pick from
- * another Spoke put a "Stable LPs" pledge under "Loop Smart" in the review (S7-13).
+ * another Spoke put a "Stable LPs" pledge under "Loop Smart" in the review.
  */
 export function samePairSupplyItem(
   marketId: string,

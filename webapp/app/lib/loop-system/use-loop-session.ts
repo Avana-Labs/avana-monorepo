@@ -130,7 +130,7 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
   useEffect(() => onPledgeableLpsChange(readAgain), [readAgain])
 
   // The Sandbox rebuilds its adapter on every price and position change: the list empties for a new wallet or another
-  // kind of session only, never for a new adapter (S7-110: the loops blinked to "Open a loop" and back).
+  // kind of session only, never for a new adapter (the loops blinked to "Open a loop" and back).
   const simulated = Boolean(injected)
   useEffect(() => {
     // The positions this device last read stand in until the chain answers. An empty copy says nothing: a loop may

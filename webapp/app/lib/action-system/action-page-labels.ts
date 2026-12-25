@@ -12,7 +12,7 @@ export function getProcessingTitle(verb: string, symbol: string) {
     Pledge: "Pledging",
     Stake: "Staking",
     Unstake: "Unstaking",
-    // The fallback read "Cooldowning" (S7-60).
+    // The fallback read "Cooldowning".
     Cooldown: "Starting cooldown",
     Loop: "Looping",
     Close: "Closing",

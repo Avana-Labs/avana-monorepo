@@ -120,7 +120,7 @@ export function selectBorrowMarketSummaries(state: BorrowSystemState, walletId: 
         .filter((asset): asset is NonNullable<typeof asset> => Boolean(asset))
         .slice(0, 5)
         .map((asset) => visualToUi(asset.display.visual)),
-      // The pool's one fee APR, as its list row and page read it (N8: Hot markets read 35.40% for a 34.80% pool).
+      // The pool's one fee APR, as its list row and page read it (Hot markets read 35.40% for a 34.80% pool).
       aprMin: feeApyPct,
       aprMax: feeApyPct,
       availableUsd: fixedToNumber(market.snapshot.availableUsd6, 6),
@@ -175,7 +175,7 @@ export function selectBorrowableAssets(
       // debt of this asset there (borrowRateWadFor: base × (1 + the market's listed premium), the rate Portfolio's
       // debt row and the repay receipt read), with the premium named apart; with no market picked, the base rate and
       // the "+X%" range across the Spoke's collaterals. The wallet's own weighted premium folded into one figure made
-      // the Borrow picker read "5.13% APY" where every other page read 4.80% +1.48% (R2#2).
+      // the Borrow picker read "5.13% APY" where every other page read 4.80% +1.48%.
       const baseAprPct = fixedToNumber(asset.borrowConfig.baseBorrowAprWad, 18) * 100
       const borrowApr = market
         ? fixedToNumber(borrowRateWadFor(state, walletId, asset.id, marketId, asset.spokeId), 18) * 100

@@ -48,7 +48,7 @@ export function AssetHeroIdentity({
     detail.hero.symbol.trim().length > 0 &&
     detail.hero.symbol.trim().toLowerCase() !== detail.hero.name.trim().toLowerCase()
   const { visual } = detail.hero
-  // The identity row's chips, also handed to this page's next loading shell (T4). The Spoke the asset is borrowed
+  // The identity row's chips, also handed to this page's next loading shell. The Spoke the asset is borrowed
   // from ("Uniswap v4 · Stable"); a raw Spoke id is not a name, nor is a slug (heroVenueLabel skips Sepolia's Hub
   // label "ethereum", so the Spoke's name from its markets shows).
   const identity = {
@@ -88,14 +88,14 @@ export function AssetHeroIdentity({
       contractLine={
         <HeroContractLine {...identity} />
       }
-      // C36: CoinGecko, X and Google News on the token.
+      // CoinGecko, X and Google News on the token.
       links={<AssetHeroLinks detail={detail} />}
       actions={actions}
     />
   )
 }
 
-/** The token's three links (C36): CoinGecko, X and Google News; the page also puts them on a phone's back row (C40). */
+/** The token's three links: CoinGecko, X and Google News; the page also puts them on a phone's back row. */
 export function AssetHeroLinks({ detail }: { detail: AssetDetail }) {
   return <HeroLinks links={tokenLearnLinks({ symbol: detail.hero.symbol, name: detail.hero.name })} />
 }
@@ -116,9 +116,8 @@ function AssetHeroView({ detail, leading, actions, className, hideIdentity = fal
   React.useEffect(() => {
     setActiveMetricTab(metricTabs[0])
   }, [metricTabs])
-  // Prefer Convex-backed feeds for every hero tab (mirrors PoolHero). Borrowed/Utilization
-  // used to read only the PRNG mock series; now they fall back to it only when Convex is
-  // unseeded, so all three tabs agree with the live market size.
+  // Every hero tab prefers the Convex-backed feed (as PoolHero does) and falls back to the PRNG mock series only
+  // when Convex is unseeded, so all three tabs agree with the live market size.
   const feed = React.useMemo(() => {
     const fallback = detail.heroFeed ?? getAssetHeroFeed(detail.id)
     if (activeMetricTab === metricTabs[0]) {

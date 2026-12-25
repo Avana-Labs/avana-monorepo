@@ -58,7 +58,7 @@ describe("Portfolio table columns at 1440 and 1280", () => {
       const total = layout.widths.reduce((sum, width) => sum + Number.parseFloat(width), 0)
       expect(Math.abs(total - 100), table.name).toBeLessThan(0.01)
       expect(pxAtMain(layout.widths[0]), table.name).toBeCloseTo(48, 1)
-      // F17: Asset takes the rest of the row, never under the numbered identity's 204px.
+      // Asset takes the rest of the row, never under the numbered identity's 204px.
       expect(pxAtMain(layout.widths[1]), table.name).toBeGreaterThanOrEqual(204 - 0.05)
       expect(pxAtMain(layout.widths.at(-1)), table.name).toBeCloseTo(ACCOUNT_ACTION_PX, 1)
     }
@@ -120,7 +120,7 @@ describe("Portfolio table columns at 1440 and 1280", () => {
     expect(numbers).toEqual(["1", "2"])
   })
 
-  // SW6: never cut; a name or caption too long for its column wraps onto a further line.
+  // Never cut; a name or caption too long for its column wraps onto a further line.
   it("keeps a row's name and captions to one line each, never a third line", () => {
     render(
       <AccountTable columns={[{ id: "value", label: "Value", kind: "metric", showFrom: "phone" }]}>
@@ -139,7 +139,7 @@ describe("Portfolio table columns at 1440 and 1280", () => {
       expect(classesOf(line), text).toContain("truncate")
       expect(classesOf(line), text).not.toContain("break-words")
     }
-    // The Asset column, after the #: its <col> at least 204px of the main column (F17: it takes the rest of the row).
+    // The Asset column, after the #: its <col> at least 204px of the main column (it takes the rest of the row).
     const assetCol = document.querySelectorAll("colgroup col")[1]
     expect(pxAtMain((assetCol as HTMLElement | undefined)?.style.width)).toBeGreaterThanOrEqual(204 - 0.05)
   })
@@ -189,7 +189,7 @@ describe("AccountAction", () => {
   })
 })
 
-// SW5: from md to xl every column was auto width, so Health factor took as much room as Collateral and Debt and
+// From md to xl every column was auto width, so Health factor took as much room as Collateral and Debt and
 // their sub-lines ("$18,297 available", "USDC · 5.21% APR") truncated. The value columns now keep their xl proportions.
 describe("the table between md and xl", () => {
   it("keeps the value columns' proportional widths and narrows the Asset column", () => {
@@ -200,7 +200,7 @@ describe("the table between md and xl", () => {
   })
 })
 
-// C49: the Portfolio's tables take the list tables' phone look: #, the asset and one figure its
+// The Portfolio's tables take the list tables' phone look: #, the asset and one figure its
 // header's menu picks, the column marked "phone" first.
 describe("a Portfolio table on a phone", () => {
   it("keeps #, the asset and one value column, which its header's menu switches for every row", () => {
@@ -245,7 +245,7 @@ describe("a Portfolio table on a phone", () => {
     expect([0, 1, 2].map(shown)).toEqual([false, true, false])
     expect(classesOf(cells[3])).toContain("max-sm:text-right")
     expect(classesOf(headers[3])).toContain("max-sm:rounded-e-lg")
-    // F30: a phone keeps the caption under its figure, as every width does: one line, cut, never hidden.
+    // A phone keeps the caption under its figure, as every width does: one line, cut, never hidden.
     const caption = classesOf(screen.getByText("$600 available"))
     expect(caption).toContain("truncate")
     expect(caption.some((name) => /^max-(sm|md):hidden$/.test(name) || name === "hidden")).toBe(false)

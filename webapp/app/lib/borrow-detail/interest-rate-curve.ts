@@ -102,7 +102,7 @@ export function buildBorrowInterestRateCurve(
 }
 
 /**
- * The rate model as the card quotes it, every figure an APY (B7: a 5.36% APY base beside 4.00% / 60.00% APR slopes did
+ * The rate model as the card quotes it, every figure an APY (a 5.36% APY base beside 4.00% / 60.00% APR slopes did
  * not add up to the 7.02% current rate). The slopes are the APY each segment of the on-chain APR curve adds, compounded
  * with `aprToApyPct`; the base is then solved so the current point is the APY the page quotes. The line is straight
  * between the kinks, so base + slope below × U / optimal reads the current Borrow APY to the cent.

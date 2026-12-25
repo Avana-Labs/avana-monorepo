@@ -92,7 +92,7 @@ type AccountPanelMenu = typeof import("@/app/components/site-chrome/account-pane
 const loadAccountPanel = () => import("@/app/components/site-chrome/account-panel").then((mod) => mod.AccountPanelMenu)
 
 /**
- * The account panel (H15) before its code loads: the account trigger alone. Hover or focus downloads the panel and
+ * The account panel before its code loads: the account trigger alone. Hover or focus downloads the panel and
  * settles its total, a click mounts it already open; the trigger is the same either way, so nothing moves.
  */
 function DeferredAccountMenu(props: Omit<ComponentProps<AccountPanelMenu>, "initialOpen">) {
@@ -121,7 +121,7 @@ function DeferredAccountMenu(props: Omit<ComponentProps<AccountPanelMenu>, "init
   )
 }
 
-/** Hover or focus on the trigger: the panel's code downloads and its total settles, so a click opens on it (UX8). */
+/** Hover or focus on the trigger: the panel's code downloads and its total settles, so a click opens on it. */
 function preloadAccountPanel() {
   void loadAccountPanel().catch(() => undefined)
   warmAccountPanel()
@@ -190,7 +190,7 @@ function IdleWalletControl({ size }: { size: WalletControlSize }) {
         address={token.wallet}
         onDisconnect={() => {
           // The page forgets the wallet at once; the SDK, mounted for it, then disconnects it. The sign-in itself stays
-          // until it expires, so reconnecting the same address does not ask for a signature again (#40).
+          // until it expires, so reconnecting the same address does not ask for a signature again.
           requestWalletDisconnect()
           activate()
           parkSiweSession()

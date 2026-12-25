@@ -155,7 +155,7 @@ export type ActionNextStep = {
   reason?: string | null
   /** A read failed and reading again can work: the button reads "Try again". */
   retry?: (() => void) | null
-  /** `iconSrc`: a logo before the label (the DEX of "Add on Uniswap", C44); `pending`: the step is running. */
+  /** `iconSrc`: a logo before the label (the DEX of "Add on Uniswap"); `pending`: the step is running. */
   action?: { label: string; onSelect?: () => void; href?: string; iconSrc?: string; pending?: boolean } | null
 }
 

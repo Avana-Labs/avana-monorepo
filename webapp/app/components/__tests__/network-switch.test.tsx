@@ -104,7 +104,7 @@ describe("network switch", () => {
     expect(switchTo).not.toHaveBeenCalled()
   })
 
-  // H14: the black active block looked heavy. The track takes the search field's grey, the active tab a raised pill.
+  // The black active block looked heavy. The track takes the search field's grey, the active tab a raised pill.
   it("fills the active tab with an Avana-cyan pill and white text on the search field's round grey track", () => {
     render(inMode("ethereum-sepolia", <NetworkModeSwitch />))
     const track = screen.getByRole("radiogroup", { name: "Network" }).className.split(" ")
@@ -159,7 +159,7 @@ describe("desktop header across a switch", () => {
     cleanup()
     const sepolia = render(inMode("ethereum-sepolia", <DesktopHeader isSignedIn={false} />))
     expect(beforeNav(sepolia.container)).toBe(sandboxMarkup)
-    // H14: only the logo link and the switch's wrapper come before the nav; the divider after the switch is gone.
+    // Only the logo link and the switch's wrapper come before the nav; the divider after the switch is gone.
     const nav = sepolia.container.querySelector('nav[aria-label="Primary"]')!
     const row = [...nav.parentElement!.children]
     const before = row.slice(0, row.indexOf(nav))

@@ -32,7 +32,7 @@ export function noop() {}
 export const SIDEBAR_CLASS = "flex w-full flex-col gap-12"
 
 /**
- * Where the tab row starts: on the title's divider line, every detail page alike (UX18: the sidebar card
+ * Where the tab row starts: on the title's divider line, every detail page alike (the sidebar card
  * starts where the identity row's line is, as tokens.xyz's). Lend keeps its own name for the same top.
  */
 export const LEND_RAIL_TOP = "mt-0"
@@ -61,7 +61,7 @@ export const ASSET_TAB_ITEMS = [
 ] as const
 
 /**
- * The pool's tab row: four one-word tabs, always the same (B11: at most four tabs, one word each; no
+ * The pool's tab row: four one-word tabs, always the same (at most four tabs, one word each; no
  * Swap tab on a pool). With nothing pledged, Remove, Increase and Collect still show their card: its button pledges.
  */
 export const POOL_TAB_ITEMS = [
@@ -73,14 +73,14 @@ export const POOL_TAB_ITEMS = [
 
 /**
  * The pool's tabs for the page's mode. Sandbox pledges have no Uniswap NFT to add to, so Sandbox has no Increase tab
- * (S13). The loading shell and the loaded sidebar both call this, so the row never jumps from four tabs to three.
+ *. The loading shell and the loaded sidebar both call this, so the row never jumps from four tabs to three.
  */
 export function poolTabItems(sandbox: boolean) {
   return sandbox ? POOL_TAB_ITEMS.filter((item) => item.id !== "increase") : POOL_TAB_ITEMS
 }
 
 /**
- * The detail page's selected sidebar tab, shared by every copy of its sidebar (A13): a guest's sidebar draws a copy
+ * The detail page's selected sidebar tab, shared by every copy of its sidebar: a guest's sidebar draws a copy
  * without a session first and the session's copy then takes its place (DetailSidebarSession), so a tab picked before
  * the swap stays picked. Kept per page while a sidebar shows it; a new visit opens on the default tab.
  */
@@ -178,7 +178,7 @@ const EMPTY_PILL = " "
  * out of the loading shell; the parity test compares them with ActionPageShell.
  *
  * While the shell shows, the code of a guest's sidebar session starts loading (DetailSidebarSession), so the page that
- * replaces the shell finds it there (T3).
+ * replaces the shell finds it there.
  */
 export function SidebarShellPanel({ children, button }: { children: ReactNode; button?: string }) {
   useEffect(() => {
@@ -204,7 +204,7 @@ export function SidebarShellPanel({ children, button }: { children: ReactNode; b
 }
 
 /**
- * One amount card of the panel as the form draws it before its data (A13): its label, the amount at "0", "$0.00" and
+ * One amount card of the panel as the form draws it before its data: its label, the amount at "0", "$0.00" and
  * the token pill. No bars.
  */
 export function SidebarShellAmountCard({
@@ -236,9 +236,9 @@ export function SidebarShellAmountCard({
 }
 
 /**
- * The main button as the panel draws it while its data loads (WaitingButton in action-session-loading.tsx, S7-103): the
+ * The main button as the panel draws it while its data loads (WaitingButton in action-session-loading.tsx): the
  * words the form opens on ("Enter amount", or `button`) on the grey disabled button, or, for a viewer who can't transact
- * yet, the brand access button ("Enter the testnet", as ActionAccessPanel). C33: the shell drew an empty brand bar that then turned grey or gained its
+ * yet, the brand access button ("Enter the testnet", as ActionAccessPanel). The shell drew an empty brand bar that then turned grey or gained its
  * text; it is now the panel's own first frame. Nothing in the shell can be clicked (aria-disabled, no pointer events).
  */
 function SidebarShellButton({ button }: { button?: string }) {
@@ -384,7 +384,7 @@ function useLoopShellShape(path: string): LoopShellShape | null {
 
 /**
  * The Loop sidebar in the loading shell: Loop selected, its two cards (the pledged pair and its debt) and the leverage
- * ruler, which the form always shows (S7-103): at this page's own range when it is known, else at rest without figures,
+ * ruler, which the form always shows: at this page's own range when it is known, else at rest without figures,
  * as the waiting form draws it (LoopLoadingPanel). A Sandbox loop opens on a typed amount, a real one on its leverage.
  * `pair` and `debt` are the market's tokens, when known.
  */

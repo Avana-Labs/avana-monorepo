@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 const SECONDARY_FILL = "border border-border bg-control-secondary text-foreground hover:bg-control-secondary-hover"
 
 /**
- * The one secondary look (B2): a light gray fill with a subtle border on 8px corners, and a darker gray on hover (a
+ * The one secondary look: a light gray fill with a subtle border on 8px corners, and a darker gray on hover (a
  * lighter step in dark mode), never brand cyan. Every small non-brand button shares it. Secondary buttons carry no
  * leading icon; one that opens a menu ends on a small chevron (`chevron`).
  */

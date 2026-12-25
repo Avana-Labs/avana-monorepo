@@ -30,7 +30,7 @@ function useListedFrozenBands(): { slugs: ReadonlySet<string>; loaded: boolean }
 
 /**
  * The main button's reason when a frozen market refuses this action (`MARKET_FROZEN`), else null; `pending` while the
- * flags are still loading, so the button holds instead of letting the action through a frozen market (R2#21).
+ * flags are still loading, so the button holds instead of letting the action through a frozen market.
  * `marketId` is a Borrow pool slug or a Loop market id.
  */
 export function useFrozenMarket(

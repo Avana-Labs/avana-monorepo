@@ -20,7 +20,7 @@ const items = [{ label: "Close", icon: "Close", href: "/actions/close" }]
 
 beforeEach(() => vi.clearAllMocks())
 
-// S7-39: the first click swapped the button for a nameless one while the menu loaded.
+// The first click swapped the button for a nameless one while the menu loaded.
 describe("RowMoreMenu", () => {
   it("keeps its named button while the menu loads, then opens it from that first click", async () => {
     render(<RowMoreMenu items={items} label="More for ETH / GHO" />)

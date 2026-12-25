@@ -69,7 +69,7 @@ export function interestRateModelFromAssetDetail(detail: AssetDetail): Omit<Prop
 
   if (detail.interestRateModel) {
     // The axis is the Hub's utilization, so "Borrow amount to reach" reads the Hub's money, not this Spoke's draw cap
-    // (B7: $2.8M to go from 35.24% to 35.4%): Hub supplied = idle liquidity ÷ (1 − utilization).
+    // ($2.8M to go from 35.24% to 35.4%): Hub supplied = idle liquidity ÷ (1 − utilization).
     const hubLiquidityUsd = detail.interestRateModel.hubLiquidityUsd
     const hubShare = utilizationPct / 100
     const hubSuppliedUsd =
@@ -189,7 +189,7 @@ function InterestRateModelCardBody({
       value: formatPercent(irm.optimalUtilizationPct),
     },
     {
-      // The APY each segment adds (B7: the on-chain APR slopes beside an APY base did not add up).
+      // The APY each segment adds (the on-chain APR slopes beside an APY base did not add up).
       id: "slopeBelowOptimal",
       label: "Slope below optimal",
       value: formatPercent(apyModel.slopeBelowOptimalApyPct),
@@ -200,7 +200,7 @@ function InterestRateModelCardBody({
       value: formatPercent(apyModel.slopeAboveOptimalApyPct),
     },
     {
-      // Read off the anchored line at 0% utilization, so it agrees with the plot and the "Current" marker (R4#15).
+      // Read off the anchored line at 0% utilization, so it agrees with the plot and the "Current" marker.
       id: "baseBorrowRate",
       label: "Base borrow rate",
       value: formatPercent(curve.baseApr),

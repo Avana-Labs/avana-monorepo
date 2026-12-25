@@ -1,7 +1,7 @@
 // @vitest-environment edge-runtime
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// S7-63: a swap and an Umbrella stake earn their quests as soon as the tracker finds them on chain. The indexer never
+// A swap and an Umbrella stake earn their quests as soon as the tracker finds them on chain. The indexer never
 // exports either, so waiting for the intent to settle left them unearned for over 25 minutes. The kind is the client's
 // word, so the transaction itself must be that call: a transfer to oneself named "swap" earns nothing.
 import { avanaActionRouterAbi, avanaBorrowRouterAbi } from "@avana/protocol/abis";

@@ -50,7 +50,7 @@ const featured: LoopFeaturedMarket = {
   series: { values: [10, 11, 12], timestamps: [1, 2, 3], seeded: false },
 }
 
-// C27: on /borrow and /loop, "How it works" sits in the filter row just before the search, as on /lend.
+// On /borrow and /loop, "How it works" sits in the filter row just before the search, as on /lend.
 describe("How it works on Borrow and Loop", () => {
   it("Borrow: in the filter row before the search, and gone from the Trending header and the hero", () => {
     render(

@@ -39,7 +39,7 @@ export function buildBorrowPreviewModel(
 
 /**
  * A repay over the debt by more than rounding. The debt read here is not accrued to now and Max fills a rounded
- * token amount, so repaying exactly the 20 USDC borrowed read "Reduce amount" (#54); a cent or 0.01% over is a full
+ * token amount, so repaying exactly the 20 USDC borrowed read "Reduce amount"; a cent or 0.01% over is a full
  * repay, which the engine caps at the debt.
  */
 export function repayExceedsDebt(amountUsd: number, debtUsd: number) {

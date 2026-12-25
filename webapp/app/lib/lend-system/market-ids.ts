@@ -14,7 +14,7 @@ export function resolveRequestedLendMarketId(
 ): string | undefined {
   if (!requested) return undefined
   if (markets[requested]) return requested
-  // Ask AI may name a market by symbol, or by a scoped id such as "hub:gho" (#37): try the whole id, then each part.
+  // Ask AI may name a market by symbol, or by a scoped id such as "hub:gho": try the whole id, then each part.
   const ids = Object.keys(markets)
   for (const candidate of [requested, ...requested.split(/-|:|\//)]) {
     const wanted = resolveLendMarketId(candidate)

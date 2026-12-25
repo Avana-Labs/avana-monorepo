@@ -1,7 +1,7 @@
 import type { SiweSession } from "./auth-store"
 
 /**
- * Set when a wallet disconnects (#40): it names the wallet whose sign-in is kept for a quick reconnect. The server does
+ * Set when a wallet disconnects: it names the wallet whose sign-in is kept for a quick reconnect. The server does
  * not paint that wallet while it is set, so a page loaded after a disconnect shows no one's figures.
  */
 export const SIWE_PARKED_COOKIE = "avana_siwe_parked"

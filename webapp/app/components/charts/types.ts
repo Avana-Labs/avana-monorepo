@@ -8,7 +8,7 @@ export const CHART_TAB_CLASS =
   "tap-area-y relative flex h-6 min-w-[52px] items-center justify-center rounded-full px-2 text-[12px] font-semibold transition-[color] sm:text-[10.5px]"
 
 /**
- * C19: the row under a hero chart, the ranges at one side and the series tabs at the other. It never wraps: where the row
+ * The row under a hero chart, the ranges at one side and the series tabs at the other. It never wraps: where the row
  * itself is too narrow for both (not only on a phone: beside the Portfolio's summary from 1279px down), the ranges
  * collapse into one pill (ChartRangeSelector's compactOnPhone).
  */

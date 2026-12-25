@@ -109,7 +109,7 @@ export function mergeTransactionRows(
     seen.add(row.id)
     merged.push(row)
   }
-  // Newest first across every source: a session row from 10 days ago sat above one from an hour ago (#40). A row
+  // Newest first across every source: a session row from 10 days ago sat above one from an hour ago. A row
   // without a readable time keeps its place after the dated ones (the sort is stable).
   const time = (row: DetailTransactionRow) => {
     const ms = Date.parse(row.at)
@@ -196,7 +196,7 @@ export function mapLendSessionRows(
   return history
     .filter((item) => detailMarketKeysMatch(item.marketId, marketId))
     .map((item) => {
-      // Unsigned, like the indexed rows beside it (#40): the row's kind already says Withdraw.
+      // Unsigned, like the indexed rows beside it: the row's kind already says Withdraw.
       const signedUsd = priceUsd != null && priceUsd > 0 ? formatCompactUsd(item.amount * priceUsd) : undefined
       return {
         id: item.id,

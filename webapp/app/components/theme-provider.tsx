@@ -47,7 +47,7 @@ function applyThemeWithoutTransitions(resolvedTheme: "light" | "dark") {
   // Transitions only, as next-themes' disableTransitionOnChange. Animations are left alone: `animation: none` here
   // cancelled every CSS animation on the page and lifting it started each one again from its first frame, so the fade
   // of a page tree a network switch mounted (`.network-mode-enter`, from opacity 0) replayed on every theme switch and
-  // the whole page under the header flickered (M32).
+  // the whole page under the header flickered.
   const style = document.createElement("style")
   style.setAttribute("data-avana-theme-transition", "true")
   style.textContent = `

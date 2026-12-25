@@ -126,7 +126,7 @@ export function LiveYieldGeneratedPct({
 
 /**
  * The time a sum of figures, each right as of its own time, is right as of when it grows at their summed rate:
- * `Σ base + (now − asOf) × Σ rate` equals `Σ (base + (now − asOfᵢ) × rateᵢ)`. Null when none carries a time (N4).
+ * `Σ base + (now − asOf) × Σ rate` equals `Σ (base + (now − asOfᵢ) × rateᵢ)`. Null when none carries a time.
  */
 export function blendedAsOfMs(items: ReadonlyArray<{ asOfMs?: number | null; ratePerYearUsd: number }>): number | null {
   let rate = 0
@@ -142,7 +142,7 @@ export function blendedAsOfMs(items: ReadonlyArray<{ asOfMs?: number | null; rat
 /**
  * A figure that grows at `ratePerYearUsd`: interest earned or owed, counting up from the recorded amount. It counts
  * from `asOfMs`, when `baseUsd` was right (the position's last accrual), else from when the figure arrives, so the
- * interest already in `baseUsd` is never counted twice and a reload never reads less than before it (N4: $211.69 fell
+ * interest already in `baseUsd` is never counted twice and a reload never reads less than before it ($211.69 fell
  * to $206.39 on reload when it counted from the page's load). With `monotonic` it never steps back while its rate holds
  * (a new rate is a deposit or a withdrawal, where it may). Portfolio's Earn and Borrow tabs.
  */

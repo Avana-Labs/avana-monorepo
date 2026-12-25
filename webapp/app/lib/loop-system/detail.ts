@@ -251,7 +251,7 @@ export function buildLoopDebtStats(
   // distribution take the place of the reserve's own liquidity and utilization.
   const spoke = detail.debtSpoke
   if (spoke) {
-    // N1: this market's own debt first (its chart's Borrowed tab ends on it), then the Spoke's figures, each named as
+    // This market's own debt first (its chart's Borrowed tab ends on it), then the Spoke's figures, each named as
     // the Spoke's so they reconcile: Spoke borrowed ÷ Draw cap = Utilization, Draw cap − Spoke borrowed = Available.
     const spokeStats: QuickStat[] = [
       ...(spoke.marketBorrowedUsd != null
@@ -362,7 +362,7 @@ export function buildLoopQuickStats(
 export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): QuickStat[] {
   const { market } = detail
   return [
-    // The Loop list's precision ("73.5%", "74%"), so the two never read 74.00% and 74% (N9).
+    // The Loop list's precision ("73.5%", "74%"), so the two never read 74.00% and 74%.
     { id: "maxLtv", label: t("Max LTV"), value: formatLtvPct(market.collateralFactor * 100) },
     // The leverage Net APY is quoted at, as the Loop list's column, so the two figures describe one loop (a max
     // leverage beside an APY at the target read as that APY at max). The slider may open lower (`loopOpeningLeverage`) and
@@ -381,7 +381,7 @@ export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): Qu
       value: pct(market.netApyAtMax),
     },
     // The pool's swap fee with its figure ("Volatile fee 0.30%"); left out when the hook does not report it, never the
-    // mode alone ("Swap fee: Volatile fee", R2#11).
+    // mode alone ("Swap fee: Volatile fee").
     ...(loopBaseFee(market.feeMode, detail.feeConfig) != null
       ? [
           {

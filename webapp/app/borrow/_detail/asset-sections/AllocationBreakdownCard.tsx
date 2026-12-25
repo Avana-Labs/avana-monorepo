@@ -42,7 +42,7 @@ type Props = { detail: AssetDetail; id?: string }
 type SortKey = "pool" | "cf" | "allocation"
 
 /**
- * The # shows on phones (C49: `#` · pair · one figure, the list tables' phone look) and from xl: from sm to xl the
+ * The # shows on phones (`#` · pair · one figure, the list tables' phone look) and from xl: from sm to xl the
  * row has no room to spare beside the sidebar.
  */
 const INDEX_XL_ONLY = "sm:max-xl:hidden"

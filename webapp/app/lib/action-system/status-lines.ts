@@ -9,7 +9,7 @@
  */
 export const STATUS_LINES = {
   // The wallet is on another chain (state 2): the button asks it to switch. Not shown over that button any more, which
-  // names the chain (C29); kept for the translations.
+  // names the chain; kept for the translations.
   wrongNetwork: "Wrong network",
   // A read failed (state 5): the button reads again.
   cantLoad: "Can't load",
@@ -38,7 +38,7 @@ export const STATUS_LINES = {
   noFees: "No fees yet",
   nothingToCollect: "Nothing to collect",
   cantBorrow: "Can't borrow {symbol}",
-  // Sandbox Get LP did not mint (C44): the button offers it again.
+  // Sandbox Get LP did not mint: the button offers it again.
   getLpFailed: "Something went wrong",
 
   // The Swap form's button: no swap on this chain, a pair no venue quotes, an amount it can't swap. A quote that
@@ -50,7 +50,7 @@ export const STATUS_LINES = {
   aboveMaximum: "Maximum {amount}",
   keepGasReserve: "Keep {amount} ETH",
   insufficient: "Insufficient {symbol}",
-  // An Earn withdrawal over what is deposited, and an amount under a cent (R1#9).
+  // An Earn withdrawal over what is deposited, and an amount under a cent.
   exceedsDeposit: "Exceeds deposit",
   // One wording on every action (P11: "Below minimum", "Too small" and "Unavailable" for the same dust amount).
   amountBelowMinimum: "Amount too small",

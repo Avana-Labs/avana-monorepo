@@ -4,7 +4,7 @@ import type { TranslationDictionary } from "@/app/lib/i18n/types"
 
 /**
  * Per-locale lazy loading. Each language is its own chunk (see ./locales/*), so a
- * viewer downloads ONLY their active language (~1/13th of the old ~1MB monolith).
+ * viewer downloads ONLY their active language.
  * English is the source language (t(key) === key), so it ships zero locale data.
  *
  * The page's own language (the one the server rendered, from the language cookie) is in memory before the first

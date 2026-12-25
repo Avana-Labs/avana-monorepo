@@ -16,7 +16,7 @@ export type CollateralPickerRow = {
   valueUsd: number | null
   /** The account's health factor: infinite (or null) without debt, null when it cannot be read. */
   healthFactor: number | null
-  /** The pool's hook sets its fee, so it has no tier to tell it from the plain pool of the same pair (S7-47). */
+  /** The pool's hook sets its fee, so it has no tier to tell it from the plain pool of the same pair. */
   dynamicFee?: boolean
 }
 

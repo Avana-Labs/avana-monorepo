@@ -2657,7 +2657,7 @@ const dict: TranslationDictionary = {
   "Amount too small": "금액이 너무 적음",
   "New chat": "새 채팅",
   "Recents": "최근",
-  // Ask AI projects (F25): named groups of chats in the sidebar.
+  // Ask AI projects: named groups of chats in the sidebar.
   "Projects": "프로젝트",
   "New project": "새 프로젝트",
   "Project options": "프로젝트 옵션",

@@ -32,7 +32,7 @@ vi.mock("@/app/lib/network-mode/client", () => ({
   useNetworkSwitch: () => state.switching,
   networkSwitchState: () => state.switching,
 }))
-// The deployed chain mode the page switches to: Ethereum Sepolia in the Sepolia build (R7: never an undeployed mode).
+// The deployed chain mode the page switches to: Ethereum Sepolia in the Sepolia build (never an undeployed mode).
 vi.mock("@/app/lib/network-mode/try-testnet", () => ({
   testnetInviteMode: () => (state.available ? "ethereum-sepolia" : null),
 }))

@@ -153,7 +153,7 @@ describe("account panel data", () => {
     expect(state.activityProps).toMatchObject({ maxRows: 8, variant: "panel", walletId: WALLET })
   })
 
-  // H18: a 22px balance in the app's normal figures (no tabular spacing), its cents muted, the 24h change small under it.
+  // A 22px balance in the app's normal figures (no tabular spacing), its cents muted, the 24h change small under it.
   it("draws the value at 22px with muted cents and its 24h change", () => {
     const { value, list } = slots()
     renderSettled(list)
@@ -202,7 +202,7 @@ describe("account panel data", () => {
 
 // AN-11: the panel's total never shows a partial sum, and it is the same whatever page it opens on.
 describe("account panel total", () => {
-  // SM-8 (P0): the sheet read $13,095.29 less than Portfolio, the Umbrella stake.
+  // The sheet read $13,095.29 less than Portfolio, the Umbrella stake.
   it("counts the Umbrella stake, as Portfolio and Ask AI do", () => {
     state.stakeUsd = 13_095.29
     const { value, list } = slots()
@@ -262,7 +262,7 @@ describe("account panel total", () => {
     expect(again.value.querySelector("[data-account-balance]")).toHaveTextContent("$120.00")
   })
 
-  // UX8: the first open of a tab still waited behind the placeholder.
+  // The first open of a tab still waited behind the placeholder.
   it("opens on the total settled ahead of the click, once the account trigger was reached", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
     // Reached, not open: no slots, yet the total loads and settles.

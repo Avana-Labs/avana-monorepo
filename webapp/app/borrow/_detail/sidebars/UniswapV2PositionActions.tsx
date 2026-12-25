@@ -70,7 +70,7 @@ export function UniswapV2PositionActions({ marketId, wallet }: { marketId: strin
         if (units <= 0n || units > balance) throw new Error(t("Enter an amount up to {amount} LP tokens.").replace("{amount}", formatUnits(balance, 18)))
         const approve = encodeFunctionData({ abi: lpAbi, functionName: "approve", args: [wrapper, units] })
         const wrap = encodeFunctionData({ abi: wrapperAbi, functionName: "wrap", args: [pair, units, owner] })
-        // Never a wallet batch (S7-54): the approval, then the wrap.
+        // Never a wallet batch: the approval, then the wrap.
         await send(pair, approve)
         await send(wrapper, wrap)
         setAmount("")

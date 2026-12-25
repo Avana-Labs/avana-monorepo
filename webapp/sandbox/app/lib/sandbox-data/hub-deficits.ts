@@ -1,6 +1,6 @@
 /**
  * The Sandbox's recorded deficit of each Hub asset (USD): debt liquidations could not cover, which Umbrella's stake
- * stands behind. One source (N6): Umbrella's markets (`sandbox-engine/sandbox/umbrella.ts`) and every Risk Module's
+ * stands behind. One source: Umbrella's markets (`sandbox-engine/sandbox/umbrella.ts`) and every Risk Module's
  * "Reported deficit" row (`risk-module.ts`) read it, so a reserve never shows a deficit on one page and "None" on another.
  * Keyed by Hub (Earn) slug; Umbrella's WETH market covers the ETH Hub.
  */

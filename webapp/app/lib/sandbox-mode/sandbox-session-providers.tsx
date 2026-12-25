@@ -88,7 +88,7 @@ function SandboxContextBridge({ children }: { children: ReactNode }) {
     } as LendSession
   }, [lendSession])
 
-  // C44: the Pledge card's "Get LP" turns the Sandbox wallet's tokens into the pool's LP (the engine's recordLpMint).
+  // The Pledge card's "Get LP" turns the Sandbox wallet's tokens into the pool's LP (the engine's recordLpMint).
   const recordLpMint = useMutation(api.sandbox.transactions.recordLpMint)
   const borrow = useMemo(() => {
     const session = borrowSession

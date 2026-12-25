@@ -42,10 +42,10 @@ describe("ActionPageShell", () => {
 
     const heading = await screen.findByRole("heading", { name: "Borrow" })
     expect(heading).toBeInTheDocument()
-    // C24: the title stands alone on every step, with no description line or controls beside it.
+    // The title stands alone on every step, with no description line or controls beside it.
     expect(heading.parentElement?.children).toHaveLength(1)
     expect(screen.getByLabelText("Close")).toBeInTheDocument()
-    // M15: Close shows at every width below lg, where the site header is hidden on a full-page action; a
+    // Close shows at every width below lg, where the site header is hidden on a full-page action; a
     // tablet showed no way out. From lg up the site header leads away.
     expect(screen.getByTestId("action-page-close-row")).toHaveClass("lg:hidden")
     expect(screen.getByTestId("action-page-close-row")).not.toHaveClass("md:hidden")
@@ -84,7 +84,7 @@ describe("ActionPageShell", () => {
     )
 
     // Only the phone bar carries the step: from md up the card shows without a stepper, and there is no
-    // desktop step row. Its Close shows at every width the bar does, below lg (M15).
+    // desktop step row. Its Close shows at every width the bar does, below lg.
     // No picker was opened, so it is the first of three steps.
     expect(screen.getAllByText("Step 1 of 3 · Configure")).toHaveLength(1)
     expect(screen.getByTestId("action-flow-step")).toHaveClass("md:hidden")
@@ -95,7 +95,7 @@ describe("ActionPageShell", () => {
     expect(close[0]?.closest("header")).toHaveClass("lg:hidden")
   })
 
-  // M7: the phones' Close was a filled Avana-cyan circle that read as the page's main button. The step bar
+  // The phones' Close was a filled Avana-cyan circle that read as the page's main button. The step bar
   // and the close row draw one shared plain × (ghost, muted icon, 40px).
   it("draws Close as the shared plain × icon button, with or without the step bar", () => {
     renderShell(

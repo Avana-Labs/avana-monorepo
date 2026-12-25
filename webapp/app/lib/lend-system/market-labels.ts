@@ -13,7 +13,7 @@ type LendMarketMeta = {
  * Each Lend asset's market, as the Lend catalog names it (sandbox/app/lib/data/catalog/lend: ETH and BTC "Native",
  * stETH "Liquid Staking", GHO "Prime", …). Kept here, not imported, so the Lend card does not load the Sandbox catalog;
  * market-tiers.test.ts checks every catalog asset against it. Since becd753 ran Sandbox's Lend on this card, every
- * market read "Core" (A12: ETH said "Native" before).
+ * market read "Core" (ETH said "Native" before).
  */
 export const LEND_MARKET_TIERS: Readonly<Record<string, string>> = {
   USDC: "Core",
@@ -101,7 +101,7 @@ const WEIGHTS = /^(\d{1,2}(?:\/\d{1,2})+)\s+/
 
 /**
  * "WETH/AAVE" → "WETH / AAVE"; a trailing " LP" goes. The pair reads as the Borrow list, its pool page and search name it
- * (`formatBorrowPairLabel`: native ETH as WETH), so one pool never reads "weETH / ETH" here and "weETH / WETH" there (R2#18).
+ * (`formatBorrowPairLabel`: native ETH as WETH), so one pool never reads "weETH / ETH" here and "weETH / WETH" there.
  */
 function spacedPair(name: string): string {
   const bare = name.replace(/\s*\bLP$/i, "").trim()
@@ -157,7 +157,7 @@ export function lpPoolLabel({
   if (kind && fee) return { pair, detail: { key: "{kind} · {fee}", vars: { kind, fee } } }
   if (kind) return { pair, detail: { key: kind } }
   if (range) return { pair, detail: { key: range } }
-  // A fee alone is named (T12: "USDC / MSFTc" read a bare "0.05%").
+  // A fee alone is named ("USDC / MSFTc" read a bare "0.05%").
   if (fee) return { pair, detail: { key: "{fee} fee", vars: { fee } } }
   return { pair, detail: null }
 }

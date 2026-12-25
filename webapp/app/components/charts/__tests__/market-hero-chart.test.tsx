@@ -74,7 +74,7 @@ describe("empty state", () => {
     expect(queryByText("Not enough history for this range")).toBeNull()
   })
 
-  // B18: a Spoke nothing was borrowed from read "$0.00 ▲ $0.00" over a flat line on a $0–$6 axis.
+  // A Spoke nothing was borrowed from read "$0.00 ▲ $0.00" over a flat line on a $0–$6 axis.
   it("shows the empty state, and no change, for a line that is zero all along", () => {
     const points = [{ time: 0, value: 0, label: "Start" }, { time: 1, value: 0, label: "Now" }]
     const rangeData = Object.fromEntries(Object.keys(feed.rangeData).map((key) => [key, points])) as ChartFeed["rangeData"]

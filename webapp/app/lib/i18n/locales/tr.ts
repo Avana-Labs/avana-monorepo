@@ -2692,7 +2692,7 @@ const dict: TranslationDictionary = {
   "Amount too small": "Tutar çok küçük",
   "New chat": "Yeni sohbet",
   "Recents": "Son",
-  // Ask AI projects (F25): named groups of chats in the sidebar.
+  // Ask AI projects: named groups of chats in the sidebar.
   "Projects": "Projeler",
   "New project": "Yeni proje",
   "Project options": "Proje seçenekleri",

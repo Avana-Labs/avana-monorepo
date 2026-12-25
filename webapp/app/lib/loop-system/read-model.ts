@@ -52,10 +52,10 @@ export function loopMarketToRow(market: LoopMarket): LoopMarketRow {
     swapFeeApr: pct(market.swapFeeApr),
     assetName: formatTokenDisplaySymbol(market.debt.symbol),
     kind: "Loop",
-    // The Featured cards' figure (#28): without swap fees yet it is the borrow cost at the quoted leverage.
+    // The Featured cards' figure: without swap fees yet it is the borrow cost at the quoted leverage.
     apy: pct(market.netApyAtMax),
     apyLabel: "Net APY",
-    // The leverage that Net APY is quoted at, stated beside it on every surface (N2).
+    // The leverage that Net APY is quoted at, stated beside it on every surface.
     ...(market.targetLeverage != null ? { apyLeverage: formatMultiple(market.targetLeverage) } : {}),
     // The leverage column: the multiple the row's Net APY is quoted at, so the two figures describe one loop (a max
     // multiple beside an APY at the target read as that APY at max). The max stays the slider's end on the action page.
@@ -125,7 +125,7 @@ export function loopNetApySeries(
     // At the headline's leverage, and never below the point's own fee APR, as the headline is (`loopHeadline`).
     const fee = point.swapFeeAprPct / 100
     const leverage = market.targetLeverage ?? market.maxLeverage
-    // The stored point's borrow rate is an APR; the headline's Net APY is built on the APY (F5).
+    // The stored point's borrow rate is an APR; the headline's Net APY is built on the APY.
     const value = Math.max(fee, loopNetApy(fee, aprToApyPct(point.borrowAprPct) / 100, leverage)) * 100
     const key = Math.floor(point.t / DAY_SECONDS)
     if (day && day.key === key) {
@@ -210,7 +210,7 @@ export const EMPTY_LOOP_PAGE: LoopPageData = buildLoopPageData([])
  * Recurring net APY on equity at a leverage: swap fees on the whole NFT minus borrow interest on the debt, over the
  * equity. Donations are one-off and never part of it. The one Net APY helper of every Loop surface (list, detail,
  * action page, Reduce leverage, Portfolio); `borrowApy` is the debt's borrow cost as an APY (`LoopMarket.debt.borrowApy`),
- * never its APR (F5).
+ * never its APR.
  */
 export function loopNetApy(swapFeeApr: number, borrowApy: number, leverage: number) {
   if (!Number.isFinite(leverage) || leverage < 1) return swapFeeApr
@@ -232,7 +232,7 @@ export const LOOP_BAND_FEE_MULTIPLIER: Record<LoopCategory, number> = { stable: 
 /**
  * The headline of a Loop market: the leverage at its target health factor (capped by the market's max) and the Net APY
  * there, fee APR × L − borrow APY × (L − 1). The leverage is always the target's (what the loop offers), and so is the
- * Net APY: a loop whose borrow costs more than its fees earn reads negative, never a clamped 0.00% (B17).
+ * Net APY: a loop whose borrow costs more than its fees earn reads negative, never a clamped 0.00%.
  */
 export function loopHeadline(
   swapFeeApr: number,
@@ -243,7 +243,7 @@ export function loopHeadline(
 ): { targetLeverage: number; netApy: number } {
   const healthFactor = LOOP_TARGET_HEALTH_FACTOR[category ?? "blue-chip"]
   // At the leverage the row shows and the action's slider can be set to, two decimals (floored, so it stays inside the
-  // target health factor): the list quoted 81.66% at 2.5521× beside the action's 81.56% at 2.55× (R2#20).
+  // target health factor): the list quoted 81.66% at 2.5521× beside the action's 81.56% at 2.55×.
   const exact = Math.min(maxLeverageAtHealthFactor(collateralFactor, healthFactor), Math.max(1, maxLeverage))
   const target = Math.max(1, Math.floor(exact * 100 + 1e-9) / 100)
   return { targetLeverage: target, netApy: loopNetApy(swapFeeApr, borrowApy, target) }

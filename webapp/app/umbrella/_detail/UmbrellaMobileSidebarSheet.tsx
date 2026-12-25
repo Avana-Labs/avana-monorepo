@@ -7,7 +7,7 @@ import type { UmbrellaActionKind } from "@/app/lib/umbrella/session"
 import { UmbrellaSidebar } from "./UmbrellaSidebar"
 
 /**
- * Umbrella's actions below lg, in the app's own bottom sheet (S7-117): never over 60% of a phone, it scrolls inside. It
+ * Umbrella's actions below lg, in the app's own bottom sheet: never over 60% of a phone, it scrolls inside. It
  * shares the desktop sidebar and live transaction state.
  */
 export function UmbrellaMobileSidebarSheet({

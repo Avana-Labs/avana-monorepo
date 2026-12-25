@@ -40,11 +40,11 @@ export type PortfolioFigures = {
   lowestHealthWhere: string | null
   availableToBorrowUsd: number
   spokeCount: number
-  /** The LPs pledged on Borrow, the Umbrella stake, and what the wallet's unpledged LPs could borrow (S7-89). */
+  /** The LPs pledged on Borrow, the Umbrella stake, and what the wallet's unpledged LPs could borrow. */
   pledgedUsd?: number
   stakedUsd?: number
   lpBorrowUsd?: number
-  /** The wallet's tokens and unpledged LPs, and the collateral of loops no Borrow account holds (N12): with them the
+  /** The wallet's tokens and unpledged LPs, and the collateral of loops no Borrow account holds: with them the
    * summary's rows add up to net value (Borrowed, which counts those loops' debt, taken off). */
   walletUsd?: number
   loopUsd?: number
@@ -159,7 +159,7 @@ export function PortfolioHero({
   // The balance always follows the net value; the plot draws every line.
   const feed = useMemo(() => {
     const valueFormat: ChartValueFormat = "usd"
-    // UX26: no Net APY tag beside the change.
+    // No Net APY tag beside the change.
     return portfolioChartFeed({ history: history.netValue, today: today.netValue, valueFormat, nowMs })
   }, [history, nowMs, today])
   const seriesFor = (range: ChartRangeOption): { series: PortfolioSeries; domain: { min: number; max: number } } => {
@@ -183,16 +183,16 @@ export function PortfolioHero({
           feed={feed}
           defaultRange="1D"
           showEmptyRanges
-          // C43: a loading frame until the history is in, never a flat line at today's figure; calm skeleton bars, not
+          // A loading frame until the history is in, never a flat line at today's figure; calm skeleton bars, not
           // the detail pages' wave.
           loading={pending}
           loadingLook="skeleton"
           valuePending={pending}
           hideValue={!showDollarAmounts}
           gradientId="portfolio2HeroFill"
-          // The balance one notch over the tab figures' 20px (24px, C30), not a page-sized figure.
+          // The balance one notch over the tab figures' 20px (24px), not a page-sized figure.
           balanceVariant="stat"
-          // UX13: the balance and the position summary on the left, the chart on the right.
+          // The balance and the position summary on the left, the chart on the right.
           height={PORTFOLIO_HERO_CHART_HEIGHT}
           aside={<PortfolioHeroSummary figures={figures} hovered={hoverSummary} hidden={!showDollarAmounts} pending={pending} />}
           asideLabel={t("Net value")}
@@ -274,7 +274,7 @@ export function pendingSummaryRows(): { id: SummaryRowId; label: string; value: 
 function SummaryRow({ line, label, value, pending = false }: { line: ComboLineId; label: string; value: string; pending?: boolean }) {
   return (
     <div className="flex items-center justify-between gap-3 text-[13px] leading-5">
-      {/* The label is never cut: a long amount shrinks beside it (S7-98). */}
+      {/* The label is never cut: a long amount shrinks beside it. */}
       <dt className="flex shrink-0 items-center gap-2 whitespace-nowrap text-muted-foreground">
         <span
           aria-hidden
@@ -294,7 +294,7 @@ function SummaryRow({ line, label, value, pending = false }: { line: ComboLineId
 }
 
 /**
- * UX13: the position under the balance, after Aave Pro's home: the chart's lines at today's figure, or at the hovered
+ * The position under the balance, after Aave Pro's home: the chart's lines at today's figure, or at the hovered
  * time. Amounts mask with the page's hidden amounts; the health factor is not an amount.
  */
 function PortfolioHeroSummary({

@@ -85,7 +85,7 @@ const INVITEE_ACTION_LABELS: Record<string, string> = {
 type LeaderboardRow = { rank: number; owner: string; invited: number; active: number }
 
 /*
- * The page sets the app's type scale (@/app/lib/ui/type-scale, DS1): the claimable points are its one large figure,
+ * The page sets the app's type scale (@/app/lib/ui/type-scale): the claimable points are its one large figure,
  * section titles are 16px medium, tabs 14px medium, stat labels 12px muted, quest cards 13px text over 12px captions,
  * and the tables take every table's format (the Loop table's: a 44px header strip, 15px text in 66px rows), with h-7
  * 13px buttons; only Claim is brand.
@@ -100,7 +100,7 @@ const BODY_ROW_CLASS = cn(TABLE_ROW_CLASS, "group")
 const CELL_CLASS = "border-b border-border px-3 py-2 group-last:border-b-0"
 /** The referral counts: stat figures (20px), under the AVA balance; `FitFigure` steps a long one down. */
 const REFERRAL_STAT_VALUE_CLASS = cn("mt-2 min-w-0 text-foreground", STAT_VALUE_CLASS, "text-[20px]")
-/** A button: the row buttons' h-7 and 13px, in the shared secondary look (B2); only Claim is brand. */
+/** A button: the row buttons' h-7 and 13px, in the shared secondary look; only Claim is brand. */
 const OUTLINE_BUTTON_CLASS = cn(
   "inline-flex items-center transition-colors disabled:pointer-events-none disabled:opacity-50",
   SECONDARY_BUTTON_LOOK_CLASS,
@@ -400,7 +400,7 @@ export function RewardsPageClient() {
   const walletId = avana.walletId
   // The Sandbox wallet on a Sandbox page, else the signed-in wallet: the Sandbox never asks for a wallet.
   const wallet = useRewardsWallet()
-  // The address says which tab is open (S7-70): kept in a state of its own, the tab could stay on Leaderboard under a
+  // The address says which tab is open: kept in a state of its own, the tab could stay on Leaderboard under a
   // link to Referral. A tap shows its tab at once, only until the address moves; from then on the address decides.
   const address = searchParams.toString()
   const [tapped, setTapped] = useState<{ tab: RewardsTab; at: string } | null>(null)
@@ -542,7 +542,7 @@ export function RewardsPageClient() {
               className="mb-6"
               // Portfolio 2's tab strip: its gaps from sm, and 14px medium labels, muted until chosen.
               listClassName={cn(TAB_LIST_CLASS, TAB_FILL_LIST_CLASS)}
-              // Equal columns on a phone (C24), as Portfolio's.
+              // Equal columns on a phone, as Portfolio's.
               tabClassName={cn(TAB_CLASS, TAB_FILL_CLASS)}
             />
             {tab === "rewards" ? (

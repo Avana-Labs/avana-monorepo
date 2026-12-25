@@ -158,7 +158,7 @@ function keepers(slug: string): Factor {
 }
 
 /**
- * The recorded deficit behind a market (N6), from the one table Umbrella reads (`hub-deficits`): a Hub market shows its
+ * The recorded deficit behind a market, from the one table Umbrella reads (`hub-deficits`): a Hub market shows its
  * asset's whole deficit, a Spoke asset its share of it by what it borrowed (`hubBorrowedUsd`, from the ledger), so the
  * Spokes' rows add up to the Hub's. A collateral pool reports none.
  */

@@ -35,7 +35,7 @@ describe("contract addresses", () => {
   it("shortens a base58 address to its first and last four, and keeps the EVM form", () => {
     expect(shortContractAddress(solana)).toBe("EPjF…Dt1v")
     expect(shortContractAddress(evm)).toBe("0x88e6…5640")
-    // T15: one form for every EVM address, checksum case whatever case it came in.
+    // One form for every EVM address, checksum case whatever case it came in.
     expect(shortContractAddress(evm.toLowerCase())).toBe("0x88e6…5640")
   })
 

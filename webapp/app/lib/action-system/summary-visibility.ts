@@ -1,5 +1,5 @@
 /**
- * Which lines of a form's details show, and whether "Show more" is earned (A14): the key lines (the rows not marked
+ * Which lines of a form's details show, and whether "Show more" is earned: the key lines (the rows not marked
  * `priority: "detail"`), topped up to two from the detail rows when there are fewer. The rest collapse under "Show
  * more" only when the list is truly long; a few extra lines show flat, since a toggle costs as much room as a line.
  *
@@ -9,7 +9,7 @@
 
 /** The fewest lines shown. */
 export const SUMMARY_MIN_SHOWN = 2
-/** The fewest hidden lines worth a "Show more" toggle: only a truly long list folds (#34). */
+/** The fewest hidden lines worth a "Show more" toggle: only a truly long list folds. */
 export const SUMMARY_MIN_COLLAPSED = 8
 
 export type SummaryVisibility<T> = { shown: T[]; hidden: T[]; toggle: boolean }

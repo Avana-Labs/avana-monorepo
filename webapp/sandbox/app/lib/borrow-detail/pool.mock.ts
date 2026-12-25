@@ -644,10 +644,8 @@ function buildAbout(row: BorrowPoolRow, fixture: FixtureOverride | undefined): A
     ],
   }
 
-  // Contract-address stats now injected at overlay time by getPoolDetailFromConvex via
-  // api.contractAddresses.listPoolAddresses. The FNV-hashed synthetic addresses that
-  // used to seed this array have been superseded by the Convex table (same values on
-  // disk today, but a single source instead of two).
+  // Contract-address stats are injected at overlay time by getPoolDetailFromConvex via
+  // api.contractAddresses.listPoolAddresses, the single source for them.
   return {
     ...about,
     stats: [],

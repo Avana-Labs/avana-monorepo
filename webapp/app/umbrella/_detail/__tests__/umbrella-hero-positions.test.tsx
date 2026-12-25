@@ -60,7 +60,7 @@ function renderUmbrella(
     </TransactAccessContext.Provider>,
   )
   const hero = screen.getByRole("region", { name: "Umbrella portfolio summary" })
-  // C27: a phone's summary (three figures in one row) and the desktop's four stats both render in jsdom, one hidden by
+  // A phone's summary (three figures in one row) and the desktop's four stats both render in jsdom, one hidden by
   // CSS. The counts below read the desktop row; `phone` holds the phone's.
   return {
     hero,

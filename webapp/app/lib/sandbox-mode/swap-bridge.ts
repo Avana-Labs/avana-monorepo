@@ -35,7 +35,7 @@ export function sandboxSwapCalls(session: SandboxSwapCalls): SandboxSwapCalls {
   const onSandboxChain = (request: any) => ({ ...request, chainId: SANDBOX_SWAP_CHAIN_ID })
   const toApp = (quote: any, appChainId: number) => {
     if (!quote || typeof quote !== "object") return quote
-    // A Sandbox swap is simulated, never sent to CoW or Uniswap: its review and receipt name the Sandbox (C14).
+    // A Sandbox swap is simulated, never sent to CoW or Uniswap: its review and receipt name the Sandbox.
     const onAppChain = { ...quote, chainId: appChainId, provider: SANDBOX_PROVIDER_NAME }
     return typeof quote.feeBps === "number" && typeof quote.inputAmount === "number"
       ? { ...onAppChain, feeAmount: (quote.inputAmount * quote.feeBps) / 10_000, sandboxFeeAmount: quote.feeAmount }

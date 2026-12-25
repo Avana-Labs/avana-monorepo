@@ -4,7 +4,7 @@ import { feeUsdLabel, tokenFigure, walletFlowUi } from "@/app/lib/action-system/
 const usdc = (amount: number) => ({ symbol: "USDC", amount, usd: amount })
 const gho = (amount: number) => ({ symbol: "GHO", amount, usd: amount })
 
-// S7-115, S7-33: the review says what the wallet's balances do, fees counted.
+// The review says what the wallet's balances do, fees counted.
 describe("walletFlowUi", () => {
   it("puts a deposit's fee on top of what is sent", () => {
     const ui = walletFlowUi({ sends: [usdc(1_000)], fees: [usdc(1)] })

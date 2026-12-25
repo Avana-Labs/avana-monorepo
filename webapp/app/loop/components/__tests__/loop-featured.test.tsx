@@ -54,7 +54,6 @@ describe("Loop Featured carousel", () => {
     expect(paths[0]).toMatch(/^M0,64\.000L198,[\d.]+L396,8\.000$/)
   })
 
-  // S7-20
   it("never says Preview", () => {
     const { container } = render(<LoopFeatured markets={[{ ...card("p", true, [12.2, 12.4, 12.1]), fixture: true }]} />)
     expect(container.textContent).toContain("12.10%")

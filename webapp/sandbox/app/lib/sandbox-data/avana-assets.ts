@@ -1,5 +1,5 @@
 /**
- * Avana's assets: the only tokens the Sandbox lends, loops or puts in a starter wallet (C3). They are the tokens the
+ * Avana's assets: the only tokens the Sandbox lends, loops or puts in a starter wallet. They are the tokens the
  * app itself trades on a chain (`app/lib/swap-system/catalog.ts`: ETH, WETH, USDC, USDT, GHO, WBTC, wstETH, AAVE and
  * LINK) and cbBTC, which Avana's Smart Loops pair with WBTC. The seed test keeps this list in step with the app's.
  *

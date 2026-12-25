@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test"
 
-// T3: on a first visit the morph from a list into a detail page glitched: the sidebar and the title
+// On a first visit the morph from a list into a detail page glitched: the sidebar and the title
 // dropped or bounced in, and only looked right after many repeats (worse on Anvil, whose data is slow). The first
 // paint of a detail page must hold its final layout. Each test runs in a fresh browser context (an empty cache, like a
 // new tab after clearing it), opens a detail page the way a person does (its list, then a click on a row) or directly
@@ -96,7 +96,7 @@ const SCREENS = [
 
 type Screen = (typeof SCREENS)[number]
 
-/** What a person reads in the hero and the sidebar card: frame 0 must already say what the loaded page says (T4). */
+/** What a person reads in the hero and the sidebar card: frame 0 must already say what the loaded page says. */
 type HeroSnapshot = {
   title: string
   /** The symbol's text bottom minus the title's text bottom: equal when both sit on one baseline. */
@@ -372,7 +372,7 @@ async function results(page: Page): Promise<Recorded> {
 }
 
 /**
- * T4: what frame 0 of a row-click arrival says is what the loaded page says: the title and the symbol on one baseline,
+ * What frame 0 of a row-click arrival says is what the loaded page says: the title and the symbol on one baseline,
  * the same chips with the same icons, the price at the same place in the same format, and a button of the same size
  * whose label is the page's or not shown at all (the shell cannot know what the wallet allows).
  */

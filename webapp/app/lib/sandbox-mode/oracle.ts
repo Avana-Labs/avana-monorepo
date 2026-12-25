@@ -107,7 +107,7 @@ export const MAINNET_FEEDS: Readonly<Record<"ethereum" | "base", Readonly<Record
  * Ethereum's Chainlink BTC feeds, which the fork tests do not list: each proxy's `description()` and `decimals()` read
  * on mainnet, and its heartbeat and deviation from Chainlink's feed directory
  * (reference-data-directory feeds-mainnet.json). WBTC reads BTC / USD, the leg Aave's WBTC price source ends on
- * (C34: the WBTC row links its feed like USDC / USD).
+ * (the WBTC row links its feed like USDC / USD).
  */
 export const DIRECTORY_FEEDS: Readonly<Record<string, MainnetFeed>> = {
   BTC: {
@@ -158,7 +158,7 @@ export function mainnetFeedFor(symbol: string, chain?: string | null, priceUsd: 
   const mainnet = mainnetOf(chain)
   const feed = mainnet ? recordedFeed(mainnet.key, upper) : undefined
   // No feed recorded for the token: the Sandbox prices it from its own market price, and says so in the cadence
-  // column ("Not on chain"); the provider is Avana (C34: no "Sandbox" in the name).
+  // column ("Not on chain"); the provider is Avana (no "Sandbox" in the name).
   if (!mainnet || !feed) return { pair: `${symbol} / USD`, provider: "Avana", token: symbol, source: "sandbox", priceUsd }
   const plain: OracleFeed = { pair: feed.pair, provider: "Chainlink", token: symbol, source: "feed", priceUsd }
   const explorer = chainExplorerBase(mainnet.chainId, undefined)

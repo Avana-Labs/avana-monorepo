@@ -465,7 +465,7 @@ export const refreshPoolLpPrices = internalMutation({
       await ctx.db.patch(market._id, { priceUsd })
       updated++
     }
-    // Single-token markets (S11): their seeded price is what debt and supply rows are valued at, so it follows the
+    // Single-token markets: their seeded price is what debt and supply rows are valued at, so it follows the
     // live quote too instead of staying at the snapshot's price.
     for (const scope of ["asset", "lend", "multiply"] as const) {
       const tokenMarkets = await ctx.db

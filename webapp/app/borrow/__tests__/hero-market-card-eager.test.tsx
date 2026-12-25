@@ -31,7 +31,7 @@ it("loads the first row's icons at high priority when asked, and none lazily", (
   expect(imgs.some((img) => img.getAttribute("loading") === "lazy")).toBe(false)
 })
 
-// C9: two lines per pool, the pair, then one muted "90% LTV · 4.40% APR" line whose APR names the 24h fee APR in its tooltip.
+// Two lines per pool, the pair, then one muted "90% LTV · 4.40% APR" line whose APR names the 24h fee APR in its tooltip.
 it("shows each pool on two fixed-height lines: the pair, then LTV · APY", () => {
   const pool = { ...row("a"), delta: "4.40% APY", deltaTitle: "Fee APY (24h)", deltaClassName: "text-apy-positive" }
   const { getByRole } = render(<HeroMarketCard rows={[pool]} />)

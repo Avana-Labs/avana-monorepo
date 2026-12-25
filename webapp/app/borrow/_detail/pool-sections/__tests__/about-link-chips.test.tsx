@@ -48,7 +48,7 @@ it("M5: wraps the About link chips onto more lines, each chip whole with its ful
   // The token's address, the explorer, then two contracts: four chips at most, in that order.
   const chips = Array.from(row.children)
   expect(chips.map((chip) => chip.textContent?.replace(/\s+/g, " ").trim())).toEqual([
-    // T15: every address in one form, checksum case and one "…" ("0xe84c…2938").
+    // Every address in one form, checksum case and one "…" ("0xe84c…2938").
     shortAddress(TOKEN),
     "Etherscan",
     `Vault${shortAddress(VAULT)}`,

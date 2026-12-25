@@ -3,7 +3,7 @@
 import { createContext, useContext, useSyncExternalStore } from "react"
 
 /**
- * The amount typed into an action form while it waits for its data (A13). The waiting form's input is a real input:
+ * The amount typed into an action form while it waits for its data. The waiting form's input is a real input:
  * what is typed is kept here, under the action and the card's label, and the form that replaces it takes it over with
  * the caret where it was. Two sides:
  * - the waiting card (a source) writes every keystroke and, when it leaves, the input's selection if it had focus;

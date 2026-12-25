@@ -226,7 +226,7 @@ describe("previewLoopOnChain", () => {
       deadline: 1_600,
       executor: "0x00000000000000000000000000000000000000e0",
     })
-    // The front-end fee (Q-409) on the total borrowed, in the debt token: a real fee leg and fee row.
+    // The front-end fee on the total borrowed, in the debt token: a real fee leg and fee row.
     const borrowedUnits = loose![2].reduce((sum, step) => sum + step.borrowAmount, 0n)
     expect(preview.reviewed!.fee).toMatchObject({ action: "loop", token: USDC })
     expect(preview.reviewed!.fee!.amount).toBe(

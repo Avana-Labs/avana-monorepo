@@ -44,7 +44,7 @@ export function LendHeroIdentity({
   const heroMorphKey = useHereMorphKey()
   const contract = detail.hero.contract ?? null
   const { visual } = detail.hero
-  // The identity row's chips, also handed to this page's next loading shell (T4). UX19: two, the
+  // The identity row's chips, also handed to this page's next loading shell. Two, the
   // network and the market's address.
   const identity = {
     chainLabel: detail.hero.chain,
@@ -78,14 +78,14 @@ export function LendHeroIdentity({
       contractLine={
         <HeroContractLine {...identity} />
       }
-      // C36: CoinGecko, X and Google News on the token.
+      // CoinGecko, X and Google News on the token.
       links={<LendHeroLinks detail={detail} />}
       actions={actions}
     />
   )
 }
 
-/** The token's three links (C36): CoinGecko, X and Google News; the page also puts them on a phone's back row (C40). */
+/** The token's three links: CoinGecko, X and Google News; the page also puts them on a phone's back row. */
 export function LendHeroLinks({ detail }: { detail: LendMarketDetail }) {
   return <HeroLinks links={tokenLearnLinks({ symbol: detail.hero.symbol, name: detail.hero.name })} />
 }
@@ -182,7 +182,7 @@ function withLiveTip(feed: ChartFeed, live: number): ChartFeed {
 /**
  * Borrowed and Utilization from the market's daily series, cut into ranges the way every hero feed is
  * (buildHeroFeedFromConvexSeries): 1W is the last 7 days, not the whole history. There is no hourly series for them,
- * so the page hides their 1D (R1#3: 1D drew the full history).
+ * so the page hides their 1D (1D drew the full history).
  */
 function buildLendMetricFeed(
   series: LendMarketDetail["supplyBorrow"]["supplied"],

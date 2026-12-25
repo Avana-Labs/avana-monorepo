@@ -58,7 +58,7 @@ export function cowSwapConfig(contracts: SwapContracts, assets: readonly SwapAss
 }
 
 /**
- * The Uniswap provider's view of the swap chain (A11, Ethereum Sepolia): the Universal Router and V4Quoter named in
+ * The Uniswap provider's view of the swap chain (Ethereum Sepolia): the Universal Router and V4Quoter named in
  * the manifest's "uniswap-v4" group, the v3 QuoterV2, Permit2 (the routers' when the swap contracts do not name it),
  * the pools, the tokens by symbol (native ETH as v4's currency 0) and the front-end fee. Null while the manifest names
  * no Universal Router or Permit2.
@@ -126,7 +126,7 @@ export function useSwapSession({ walletId, guest = false }: { walletId: string; 
     const source = state.balances.length > 0 ? state.balances : (chainBalances ?? [])
     return source.filter((balance): balance is UserAssetBalance => balance.walletId === walletId)
   }, [chainBalances, state.balances, walletId])
-  // False until the wallet's balances are read: the form never says "Insufficient" for a balance it has not seen (#47).
+  // False until the wallet's balances are read: the form never says "Insufficient" for a balance it has not seen.
   const balancesLoaded = state.balances.length > 0 || chainBalances !== undefined
 
   const contracts = useSwapContracts()

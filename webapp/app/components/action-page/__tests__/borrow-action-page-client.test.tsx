@@ -152,7 +152,7 @@ afterEach(() => {
 })
 
 describe("Borrow pool card with no LP in the wallet", () => {
-  // C44: the button names the DEX and carries its logo.
+  // The button names the DEX and carries its logo.
   it("on mainnet, opens the pool on its venue: Add on Uniswap, with the DEX's logo", async () => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "1")
     vi.stubEnv("NEXT_PUBLIC_AVANA_BASE_CHAIN_ID", "8453")
@@ -162,11 +162,11 @@ describe("Borrow pool card with no LP in the wallet", () => {
 
     const button = await screen.findByRole("button", { name: "Add on Uniswap" })
     expect(button.querySelector("img")?.getAttribute("src")).toMatch(/\/uni\./)
-    // C29: the button alone, no "No LP yet" line over it.
+    // The button alone, no "No LP yet" line over it.
     expect(screen.queryByTestId("action-status-line")).toBeNull()
     expect(screen.queryByText("No LP yet")).toBeNull()
     expect(screen.queryByRole("button", { name: "Get test funds" })).toBeNull()
-    // C20: no "Nothing to pledge" under the amount or on the button.
+    // No "Nothing to pledge" under the amount or on the button.
     expect(screen.queryByText("Nothing to pledge")).toBeNull()
     fireEvent.click(button)
     expect(open).toHaveBeenCalledWith(VENUE, "_blank", "noopener,noreferrer")
@@ -183,7 +183,7 @@ describe("Borrow pool card with no LP in the wallet", () => {
     expect(listing).not.toHaveBeenCalled()
   })
 
-  // C44: in Sandbox, Get LP turns the wallet's tokens into this pool's LP in place.
+  // In Sandbox, Get LP turns the wallet's tokens into this pool's LP in place.
   it("in Sandbox, Get LP mints the pool's LP through the session, then the button waits", async () => {
     state.mode = "sandbox"
     const open = vi.spyOn(window, "open").mockReturnValue(null)
@@ -215,7 +215,7 @@ describe("Borrow pool card with no LP in the wallet", () => {
     expect(getLp).toHaveBeenCalledTimes(2)
   })
 
-  // C20: a Sandbox session without Get LP shows the mainnet step. Its simulated pool has no address, so
+  // A Sandbox session without Get LP shows the mainnet step. Its simulated pool has no address, so
   // the button opens the venue's own pools page.
   it("in Sandbox without Get LP, opens the venue's pools page", async () => {
     state.mode = "sandbox"
@@ -236,7 +236,7 @@ describe("Borrow pool card with no LP in the wallet", () => {
 // SQ19: the Pledge card had a "USD" pill instead of the pool, and no balance or Max.
 describe("Pledge with LP in the wallet", () => {
   // An LP position is pledged whole on a live chain: the amount is filled with the wallet's LP and read-only.
-  // S7-103, S7-110: it opens at 0 like Trade; one tap on the balance fills the whole position.
+  // It opens at 0 like Trade; one tap on the balance fills the whole position.
   it("names the pool, opens at 0, and one tap fills the wallet's whole LP position", async () => {
     const session = sessionWith({ pledged: false })
     session.state.accounts[state.wallet]!.walletLpBalancesUsd6 = { [SLUG]: 32_330_000_000n }
@@ -256,7 +256,7 @@ describe("Pledge with LP in the wallet", () => {
   })
 })
 
-// S7-103: a funded wallet read "Get test funds" for seconds, until its LP had been read.
+// A funded wallet read "Get test funds" for seconds, until its LP had been read.
 describe("Pledge before the wallet's LP is read", () => {
   it.each(["ethereum-sepolia", "sandbox"])("on %s, never asks for funds or LP it may already hold", async (mode) => {
     state.mode = mode
@@ -478,7 +478,7 @@ describe("Borrow asset picker (M22)", () => {
   })
 })
 
-// SW5: the full Pledge page named no pool; it now leads with the Collateral card, as Borrow and Repay do. A pool
+// The full Pledge page named no pool; it now leads with the Collateral card, as Borrow and Repay do. A pool
 // page's sidebar is that pool's page, so it keeps no card.
 describe("Pledge names its pool", () => {
   it("on the full page, in the Collateral card over the amount", async () => {

@@ -76,7 +76,7 @@ export function ActionReviewStage({
   leadBeforeAfter?: boolean
   /**
    * The card between the title and the amount card (Borrow's collateral), at the configure screen's gap from it, so
-   * Review reads title, collateral, amount, as Deposit and Loop read title, amount (M21).
+   * Review reads title, collateral, amount, as Deposit and Loop read title, amount.
    */
   contextCard?: ReactNode
 }) {
@@ -158,7 +158,7 @@ export function ActionReviewStage({
   // A fee claim's card is its collateral (`contextCard`); a claim with no such card (Umbrella's rewards) keeps the amount
   // card its form showed, as every other review does.
   const amountCards = isClaimReview && contextCard ? null : buy ? (
-    // A swap's two sides, Sell then Buy with the arrow between, as Uniswap's "You're swapping" (C14).
+    // A swap's two sides, Sell then Buy with the arrow between, as Uniswap's "You're swapping".
     <SwapStyleFieldStack>
       {sellCard}
       <div data-testid="action-review-buy">
@@ -197,7 +197,7 @@ export function ActionReviewStage({
         amountCards
       )}
 
-      {/* One list, the changed facts first: two lists left a gap between them that read as something missing (S7-45). */}
+      {/* One list, the changed facts first: two lists left a gap between them that read as something missing. */}
       <PositionPreview
         rows={[
           ...(leadRows ?? []),

@@ -41,7 +41,7 @@ function Action({ ready }: { ready: boolean }) {
 
 const amountInput = () => screen.getByRole("textbox", { name: "Deposit amount" }) as HTMLInputElement
 
-// A13: the waiting form takes typing from the first paint, and the real form keeps what was typed.
+// The waiting form takes typing from the first paint, and the real form keeps what was typed.
 describe("the waiting form's amount", () => {
   it("is a real input with its button disabled under its own label", () => {
     render(<Action ready={false} />)
@@ -118,7 +118,7 @@ function Rail({ testId }: { testId: string }) {
   )
 }
 
-// A13: a tab picked on the sidebar drawn before the session stays picked on the session's copy that replaces it.
+// A tab picked on the sidebar drawn before the session stays picked on the session's copy that replaces it.
 describe("the detail sidebar's tab", () => {
   it("switches at once and is shared by every copy of the sidebar on the page", () => {
     navigation.pathname = "/earn/assets/rail-tab"

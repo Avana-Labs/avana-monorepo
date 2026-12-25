@@ -179,7 +179,7 @@ export function useArmedMorph(): Armed | null {
   const here = morphKey(usePathname() ?? "")
   if (!here) return armed
   const entry = readDetailHandoff(here)
-  // The pressed row's morph, with the chips this page left on an earlier visit (T4).
+  // The pressed row's morph, with the chips this page left on an earlier visit.
   if (armed && armed.key === here) {
     const identity = entry?.identity ?? armed.identity
     return identity === armed.identity ? armed : { ...armed, identity }
@@ -314,7 +314,7 @@ export function useMorphPartName(key: string, part: MorphPartName, on = true): s
  * One morphing part. The row and the detail page wrap their matching pieces in the same part; a
  * part with no partner on the other side simply appears or disappears with its page.
  *
- * A part remounts when its name changes rather than being renamed in place (UX5). React forgets a name only when the
+ * A part remounts when its name changes rather than being renamed in place. React forgets a name only when the
  * part carrying it unmounts: renamed in place (the loading shell's parts giving theirs up once the arrival lands, a row
  * no longer pressed), the old name stays on its books, and the next part to take it, the page's own hero, is reported
  * as a second ViewTransition under one name. The parts wrap icons, a title or a figure, so remounting them is cheap,

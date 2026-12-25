@@ -78,7 +78,7 @@ function executionCostUsd(preview: LoopTransactionPreview) {
 
 /**
  * The one-time cost of the swaps inside the loop, apart from the fees: the fee row states every fee the batch pays, in
- * its token. One "Costs" total hid the pledge's fee (S7-115). No row when nothing is swapped.
+ * its token. One "Costs" total hid the pledge's fee. No row when nothing is swapped.
  */
 export function loopSwapCostRows(
   preview: LoopTransactionPreview,
@@ -91,7 +91,7 @@ export function loopSwapCostRows(
 
 /**
  * What the wallet sends and receives and every fee: a Loop on an LP still in the wallet sends the LP and pays the
- * pledge's fee too; a Close returns the LP and the tokens left over (S7-33).
+ * pledge's fee too; a Close returns the LP and the tokens left over.
  */
 function loopFlow(preview: LoopTransactionPreview, pairLabel: string) {
   // Sandbox loops take and return the collateral token itself: "You send USDC / GHO LP ($1,000.00)" named an LP that
@@ -109,7 +109,7 @@ function loopFlow(preview: LoopTransactionPreview, pairLabel: string) {
   return {
     ...walletFlowUi({
       receives: preview.receives,
-      // The LP's value beside its pair: "You sent: USDC / GHO LP" said nothing of how much (F3).
+      // The LP's value beside its pair: "You sent: USDC / GHO LP" said nothing of how much.
       ...(preview.pledges ? { lpSent: pairLabel, lpSentUsd: preview.pledgedUsd ?? null } : {}),
       // A close's LP is what it returns less the tokens listed beside it.
       ...(preview.intent.actionType === "close"
@@ -270,7 +270,7 @@ function riskOf(
   if (loopLowersNetApy(preview)) {
     return {
       level: "warning",
-      // A cost, not a danger to the position: the button stays the plain "Loop" (S7-114).
+      // A cost, not a danger to the position: the button stays the plain "Loop".
       about: "rate",
       title: t("Looping lowers your Net APY"),
       message: t("Borrow cost exceeds yield — leverage is reducing your return, not increasing it."),
@@ -313,7 +313,7 @@ function annualEarningsRow(preview: LoopTransactionPreview, t: Translate): Actio
 }
 
 /**
- * Loop previews. Every label goes through `t()`. The fee row is the front-end fee (Q-409) the batch sends: `loop` on
+ * Loop previews. Every label goes through `t()`. The fee row is the front-end fee the batch sends: `loop` on
  * the total borrowed, `deleverage` and `close` on the debt repaid.
  */
 export function mapLoopPreviewToActionUi(
@@ -394,7 +394,7 @@ export function mapLoopPreviewToActionUi(
       ),
       annualEarningsRow(preview, t),
       metricValue("swap-fee-apr", t("Swap fee APY"), formatActionRatioPercent(preview.rates.swapFeeApr)),
-      // The Loop's borrow cost is an APY (`LoopMarket.debt.borrowApy`), the rate its Net APY is built on (F5). Shown as
+      // The Loop's borrow cost is an APY (`LoopMarket.debt.borrowApy`), the rate its Net APY is built on. Shown as
       // every Borrow APY is: the base rate, and right under it, in green, what the market's collateral risk adds (the
       // Hub's APR × (1 + risk)); the two add up to the rate Net APY uses.
       metricValue(
@@ -461,7 +461,7 @@ export function withLoopExistingPositionAmount(
   preview: LoopTransactionPreview,
   addUsd: number | null,
   t: Translate,
-  /** The debt token, so the debt added reads in it ("4,908.56 USDC") and not as the LP's collateral (S7-24). */
+  /** The debt token, so the debt added reads in it ("4,908.56 USDC") and not as the LP's collateral. */
   debt?: { symbol: string; priceUsd: number | null },
 ): ActionPreviewUi & { leadsWithDebt?: boolean } {
   const adding = addUsd != null && addUsd > 0

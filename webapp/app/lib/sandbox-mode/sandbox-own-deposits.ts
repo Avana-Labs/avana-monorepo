@@ -40,8 +40,8 @@ const NO_RATES: ReadonlyMap<string, LendRate> = new Map()
 
 /**
  * The Sandbox's Earn rates as this tab's engine states them: the market list every session hydrates from, which moves
- * with the visitor's own deposits, withdrawals and borrows (N3). The server's list is the fixed snapshot, so the Earn
- * list and a market's page read their rates here, the figures Portfolio and the forms show (X54: rETH 1.60% +0.25% in
+ * with the visitor's own deposits, withdrawals and borrows. The server's list is the fixed snapshot, so the Earn
+ * list and a market's page read their rates here, the figures Portfolio and the forms show (rETH 1.60% +0.25% in
  * Portfolio beside 1.51% +0.24% on Earn). Empty outside Sandbox.
  */
 export function useSandboxLendRates(sandbox: boolean): ReadonlyMap<string, LendRate> {

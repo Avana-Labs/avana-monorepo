@@ -228,7 +228,7 @@ describe("testnet onboarding: one click", () => {
     fireEvent.click(enterButton())
 
     const retry = await screen.findByRole("button", { name: "Try again" })
-    // The reason is on the card, where a phone shows it too (S7-03), not in the button's title.
+    // The reason is on the card, where a phone shows it too, not in the button's title.
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Not finished yet")
     expect(screen.getByText("Connection lost while the request was in flight")).toBeInTheDocument()
     fireEvent.click(retry)
@@ -544,7 +544,7 @@ describe("testnet onboarding: the questions while the LPs arrive", () => {
     await act(async () => releaseGrant())
   })
 
-  // S7-04: the block sits high on every step. The test page has no layout, so the proof is that
+  // The block sits high on every step. The test page has no layout, so the proof is that
   // everything above the card (the rail, the pills, the title, its line, the moving line) is the same elements with the
   // same classes on the three steps, and the card is the same box in the same place among them.
   it("keeps the card at the same top position from the funding step through the name and DEX questions", async () => {

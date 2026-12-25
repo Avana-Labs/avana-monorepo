@@ -104,7 +104,7 @@ describe("ActionAmountCard", () => {
     expect(onMax).toHaveBeenCalledTimes(1)
   })
 
-  // S7-103: a pledge moves the whole LP, so its amount is not typed; one tap on the balance fills it.
+  // A pledge moves the whole LP, so its amount is not typed; one tap on the balance fills it.
   it("fills a read-only amount from its balance when it can be filled", () => {
     const onMax = vi.fn()
     render(<ActionAmountCard {...baseProps} balanceLabel="Balance" balanceValue="1.28 ETH" onMax={onMax} readOnly />)

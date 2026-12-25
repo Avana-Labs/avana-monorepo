@@ -50,7 +50,7 @@ describe("interest-rate-curve", () => {
     expect(curve.yTicks.at(-1)).toBe(curve.maxApr)
   })
 
-  // R2#3 / B7: the chart, the hover and the card's four figures in one unit, APY, and the figures add up.
+  // The chart, the hover and the card's four figures in one unit, APY, and the figures add up.
   it("borrowApyModel quotes base and slopes in APY that add up to the current Borrow APY", () => {
     const irm90 = { optimalUtilizationPct: 90, slopeBelowOptimalPct: 4, slopeAboveOptimalPct: 60, baseBorrowRatePct: 0 }
     // The reviewed GHO card: Hub at 35.24%, paying 6.787% APR = 7.02% APY.
@@ -74,7 +74,7 @@ describe("interest-rate-curve", () => {
     expect(curve.yTicks.at(-1)).toBe(curve.maxApr)
   })
 
-  // C1: the curve must be anchored to the rate actually paid — the curve value AT the
+  // The curve must be anchored to the rate actually paid — the curve value AT the
   // current utilization has to equal the displayed/paid APR, regardless of the (slug-hashed)
   // base-rate param. Otherwise the "Current" marker points at a curve value that is NOT the
   // headline APR (the marker-vs-headline mismatch this test guards against).

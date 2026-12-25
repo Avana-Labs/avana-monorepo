@@ -133,11 +133,9 @@ export function syncQuickStatsRiskPremium(quickStats: QuickStat[], premiumBps: n
 /**
  * Derive the asset `historicalUtilization` series from the `supplyBorrow` utilization series.
  *
- * `getHistoricalUtilization` used to read a SECOND, identical 1Y window of the same asset's
- * daily rows just to project `utilizationPct` — the exact series `getSupplyBorrow` already
- * builds from those same rows. Convex reported both queries at 16.6 MB: the same bytes,
- * twice, on every asset detail render. The points are identical, so only the id suffix is
- * restated, keeping downstream series keys byte-for-byte what they were.
+ * `getSupplyBorrow` already builds this series from the asset's daily rows, so reading them again through
+ * `getHistoricalUtilization` would fetch the same 1Y window twice on every asset detail render. Only the id suffix
+ * is restated, keeping downstream series keys unchanged.
  */
 export function deriveHistoricalUtilization<T extends { id: string }>(utilization: T | null | undefined): T | null {
   if (!utilization) return null
@@ -540,7 +538,7 @@ export const getAssetDetailFromConvex = cache(getAssetDetailFromConvexUncached)
 
 /**
  * Merge page `preloadQuery` results for quick stats onto a builder detail.
- * Re-applies pool oracle price + risk-premium sync after the Convex merge (C03).
+ * Re-applies pool oracle price + risk-premium sync after the Convex merge.
  */
 export function applyPoolPreloadedOverlays(
   detail: PoolDetail,

@@ -127,7 +127,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
         </DetailSidebarSession>
       }
       mobileBar={
-        // C23: Pledge, then Manage with the sidebar's other actions (Remove, Collect fees, and Increase when the wallet
+        // Pledge, then Manage with the sidebar's other actions (Remove, Collect fees, and Increase when the wallet
         // has a pledged position, which opens its dialog on this page).
         <>
           <DetailMobileActions

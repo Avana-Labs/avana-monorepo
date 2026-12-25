@@ -50,7 +50,7 @@ describe("detail identity row (C13)", () => {
     expect(screen.getByTestId("identity-network-chip").className.split(" ")).toContain("max-sm:hidden")
   })
 
-  // UX19: Sandbox, Anvil and Sepolia all run Ethereum, so their chip wears the real Ethereum token.
+  // Sandbox, Anvil and Sepolia all run Ethereum, so their chip wears the real Ethereum token.
   it("names the Sandbox and Anvil networks, with the Ethereum token's icon", () => {
     render(<HeroContractLine chainLabel="Base" meta={["Aerodrome Slipstream", "0.05%"]} contract={null} />)
     expect(screen.getByTestId("identity-network-chip")).toHaveTextContent("Sandbox")

@@ -102,9 +102,8 @@ export function inferActivityTokenSymbol(row: PortfolioActivityRow): string {
   const marketId = row.marketId?.trim()
   const scopedAsset = marketId?.includes(":") ? marketId.split(":").at(-1) : undefined
   const candidates = [
-    // A scoped asset id (`aero-slipstream-bluechip:usdc`) identifies the traded
-    // token exactly. Checking the whole slug first used to select AERO from the
-    // venue prefix, so USDC debt rows rendered with the Aerodrome logo.
+    // A scoped asset id (`aero-slipstream-bluechip:usdc`) identifies the traded token exactly, so it goes before
+    // the whole slug, whose venue prefix (AERO) is not the token.
     scopedAsset,
     marketId,
     ...(marketId ? marketId.split(/[-_:]/).reverse() : []),
@@ -424,12 +423,12 @@ export function RecentActivity({
   /** The paged and capped rows' size (LIST_ROW_SIZES): "large" on Portfolio's rail. */
   rowSize?: keyof typeof LIST_ROW_SIZES
   /**
-   * "panel" (the header's account panel, H18): the capped rows with no rule between them, the amount as the muted
+   * "panel" (the header's account panel): the capped rows with no rule between them, the amount as the muted
    * caption under the title and the age on the right.
    */
   variant?: "rail" | "panel"
   /**
-   * The paged mode's footer: "numbered" (the shown range beside numbered pages), or "plain" (Portfolio's rail, UX6):
+   * The paged mode's footer: "numbered" (the shown range beside numbered pages), or "plain" (Portfolio's rail):
    * the detail pages' transaction table pager, the current page between ‹ and ›.
    */
   pager?: "numbered" | "plain"
@@ -507,7 +506,7 @@ export function RecentActivity({
 
   // Paged mode: the detail tables' pager over the feed; reaching the last page reads the next indexed page.
   const paged = pageSize !== undefined && pageSize > 0
-  // Capped mode (the header's account panel, H15): the newest few rows in the paged mode's compact rows.
+  // Capped mode (the header's account panel): the newest few rows in the paged mode's compact rows.
   const capped = !paged && maxRows !== undefined && maxRows > 0
   const pagination = useTablePagination(feed, paged ? pageSize : ACTIVITY_PAGE_SIZE)
   const onLastPage = pagination.page >= pagination.pageCount - 1
@@ -908,7 +907,7 @@ export function RecentActivity({
               )
             })}
           </div>
-          {/* 10 rows, then "Show more" (the feed used to scroll through every row). */}
+          {/* 10 rows, then "Show more". */}
           {hasMore || feed.length > limit ? (
             <div className="border-t border-border px-3.5 py-2.5 text-center" aria-live="polite">
               <button

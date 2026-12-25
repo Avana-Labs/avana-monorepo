@@ -7,7 +7,7 @@ const market = { swapFeeApr: 0.03, minHealthFactor: 1.05, debt: { borrowApy: 0.0
 const intent = (over: Partial<LoopIntent>) => ({ actionType: "loop", targetLeverage: 2.23, ...over }) as LoopIntent
 const position = { collateralValueUsd: 1_980, debtValueUsd: 0, collateralFactor: 0.9 }
 
-// S7-27: the form showed the last quote's health factor, 1.83, for a target whose review said 1.63.
+// The form showed the last quote's health factor, 1.83, for a target whose review said 1.63.
 describe("estimateLoopPreview", () => {
   it("gives the target on screen its own health factor", () => {
     const preview = estimateLoopPreview(intent({}), market, position)!

@@ -310,7 +310,7 @@ export function storedReceiptData(
     const before = receipt.multiplierBefore
     // A first loop on the market (no leverage before it).
     const opened = kind === "multiply" && !(isLeverage(before) && before > 1)
-    // The leverage the action stored (starter loops store theirs since R2#21). A row without one states neither
+    // The leverage the action stored (starter loops store theirs ). A row without one states neither
     // leverage nor debt: the position's leverage of today is not what this action did.
     const leverage = isLeverage(receipt.multiplierAfter) ? receipt.multiplierAfter : undefined
     // A loop opened on a deposit borrows the deposit × (leverage − 1), at the leverage the row states (a position's

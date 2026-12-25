@@ -56,7 +56,7 @@ function frameClasses(container: HTMLElement) {
   })
 }
 
-// T3: the detail page's first paint holds its final layout, filled from what the pressed row showed.
+// The detail page's first paint holds its final layout, filled from what the pressed row showed.
 describe("detail hand-over from a list row", () => {
   it("is written when a row is clicked, with no press before the click", () => {
     navigation.pathname = "/earn"
@@ -148,7 +148,7 @@ describe("detail hand-over from a list row", () => {
     expect(filledFigure).toBe(HERO_FIGURE_CLASS)
     expect(empty.container.querySelector(`[data-frame="chart-card"] span[class="${HERO_FIGURE_CLASS}"]`)).not.toBeNull()
     // The icon is the page's inline 48px box either way: in a block box the cell was 48px, the page's 53.6px (its
-    // inline box sits on the cell's text line), and the icon moved 2.8px when the page came in (T3, direct visits).
+    // inline box sits on the cell's text line), and the icon moved 2.8px when the page came in (direct visits).
     const icon = empty.container.querySelector('[data-frame="icons"]')?.firstElementChild
     expect([icon?.tagName, icon?.className]).toEqual(filledIconBox)
     expect(icon?.className).toBe(HERO_AVATAR_CLASS)
@@ -161,7 +161,7 @@ function HereHero({ target }: { target: Omit<MorphTarget, "href"> }) {
   return null
 }
 
-// T4: the shell draws the page's own chips, which the page hands over on its visit (a row has none).
+// The shell draws the page's own chips, which the page hands over on its visit (a row has none).
 describe("the identity chips in the hand-over", () => {
   it("draws the page's chips in the shell of a later visit, after a row press", () => {
     const href = "/earn/assets/handoff-chips"
@@ -207,7 +207,7 @@ function ListRow({ href }: { href: string }) {
   )
 }
 
-// T4: the reverse morph needs the detail hero and its list row both named when going back. The hand-over (keyed cache,
+// The reverse morph needs the detail hero and its list row both named when going back. The hand-over (keyed cache,
 // click capture) must leave that as it was.
 describe("the morph back into the list row", () => {
   it("names the detail hero and the pressed row once the arrival has landed", () => {
@@ -280,8 +280,8 @@ describe("a first visit's shell from the row's data", () => {
   })
 })
 
-// C33: the shell's main button is the loading panel's first frame (A13), never an empty brand bar:
-// the grey disabled button with the words the form opens on ("Enter amount", S7-103: the waiting form shows them too,
+// The shell's main button is the loading panel's first frame, never an empty brand bar:
+// the grey disabled button with the words the form opens on ("Enter amount": the waiting form shows them too,
 // so the button never reads one thing then another), or the brand access button for a viewer who can't transact yet.
 describe("the shell's main button", () => {
   const shellButton = (access: TransactAccess) => {

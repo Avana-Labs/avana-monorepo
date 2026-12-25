@@ -21,7 +21,7 @@ import { UmbrellaSidebar } from "./_detail/UmbrellaSidebar"
 import { UmbrellaSuppliedShares } from "./_detail/SuppliedShares"
 import { UmbrellaMobileSidebarSheet } from "./_detail/UmbrellaMobileSidebarSheet"
 
-/** The phone bar's Manage sheet on Umbrella (C23): every action but Stake, in the sidebar's order. */
+/** The phone bar's Manage sheet on Umbrella: every action but Stake, in the sidebar's order. */
 const UMBRELLA_MORE_ACTIONS: readonly { kind: UmbrellaActionKind; label: string }[] = [
   { kind: "claim", label: "Claim" },
   { kind: "cooldown", label: "Cooldown" },

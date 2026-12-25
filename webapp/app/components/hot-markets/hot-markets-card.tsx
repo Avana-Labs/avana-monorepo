@@ -38,7 +38,7 @@ type HotMarketsCardProps = {
 /**
  * Hot markets, titled For you on Portfolio's rail: the top active markets by APY, each with its icon, its trend and its APY. By
  * default it ranks every product (Loop, Borrow pools, Umbrella and Lend; each product's best first) and lists the top
- * four (P34b). `products` narrows the ranking (`products={["lend"]}`), `limit` changes the count. A flat section (V27): its
+ * four (P34b). `products` narrows the ranking (`products={["lend"]}`), `limit` changes the count. A flat section: its
  * title, then rows split by hairlines, with no card around it. A failing read leaves it empty, never the page broken.
  */
 export function HotMarketsCard(props: HotMarketsCardProps) {

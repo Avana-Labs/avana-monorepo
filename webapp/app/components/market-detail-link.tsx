@@ -6,7 +6,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { useIntentPrefetch } from "@/app/components/navigation-prefetch"
 
-/** Read out while the market opens; nothing is drawn (UX17: the top bar is the app's one loading line). */
+/** Read out while the market opens; nothing is drawn (the top bar is the app's one loading line). */
 function OpeningMarket() {
   const { pending } = useLinkStatus()
   const { t } = useTranslation()

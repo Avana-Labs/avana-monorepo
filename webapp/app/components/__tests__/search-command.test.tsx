@@ -124,7 +124,7 @@ describe("SearchCommand keyboard navigation", () => {
     const { SearchCommand: FreshSearchCommand } = await import("@/app/components/search-command")
     render(<FreshSearchCommand initialOpen />)
     expect(await screen.findByText("USD Coin uni-v2")).toBeInTheDocument()
-    // A Solana Spoke's row is a Borrow → Borrowable row like any other (E1: 5 of Sandbox's 17 GHO rows were hidden).
+    // A Solana Spoke's row is a Borrow → Borrowable row like any other (5 of Sandbox's 17 GHO rows were hidden).
     expect(screen.getByText("USD Coin raydium-clmm")).toBeInTheDocument()
     // 5.31% APR is 5.45% APY, the premium's 0.53% APR its "+0.55%".
     expect(screen.getAllByText("5.45% APY")).toHaveLength(2)
@@ -195,7 +195,7 @@ describe("SearchCommand keyboard navigation", () => {
     expect(screen.getAllByText("80% Max LTV")).toHaveLength(2)
     const { fireEvent } = await import("@testing-library/react")
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "gho" } })
-    // All 17 under a badge of 17 (R4#9: 12 of 17), with no Hub id ("ethereum") in the line (R5#7).
+    // All 17 under a badge of 17 (12 of 17), with no Hub id ("ethereum") in the line.
     expect(await screen.findByText("GHO 16")).toBeInTheDocument()
     const section = screen.getByText("Assets to borrow").parentElement!
     expect(section.textContent).toContain("17")
@@ -234,7 +234,7 @@ describe("SearchCommand keyboard navigation", () => {
     expect(screen.getByRole("listbox").textContent).not.toContain("Max")
   })
 
-  // R5#4: globals.css keeps the header live under the scrim of `[data-search-dialog]`; a search trigger is told from the
+  // Globals.css keeps the header live under the scrim of `[data-search-dialog]`; a search trigger is told from the
   // rest of the header by its wrapper. (jsdom does not run Radix's press-outside listener: checked in the browser.)
   it("marks its dialog and its trigger for the header's one-press rule", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({}), { status: 200 })))

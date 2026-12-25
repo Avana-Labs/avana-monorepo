@@ -146,7 +146,7 @@ function supplyPreviewUi(
     borrowSymbol: market?.display.visuals[1]?.symbol ?? "",
     collateralFactorPct: market ? wadToPercent(market.riskConfig.collateralFactorWad) : 0,
     riskPremiumPct: market?.listPremiumBps != null ? market.listPremiumBps / 100 : null,
-    // What the Borrow form offers next, before and after: the borrowing power itself is more than its Max lends (S7-15).
+    // What the Borrow form offers next, before and after: the borrowing power itself is more than its Max lends.
     availableUsd: [
       availableToBorrowUsd(session.state, walletId, marketId),
       availableToBorrowUsd(session.state, walletId, marketId, pledgeUsd6 > 0n ? pledgeUsd6 : 0n),
@@ -253,7 +253,7 @@ export function BorrowActionPageClient({
   const scopeCollateralToAsset = Boolean(sidebar && initialAssetId && (kind === "borrow" || kind === "repay"))
   // A pool page's sidebar acts on that pool only, held or not.
   const lockedToPage = Boolean(sidebar && initialMarketId && !initialAssetId)
-  // C15: Borrow, Repay, Remove and Collect fees pick one of the wallet's accounts, read as Portfolio reads them
+  // Borrow, Repay, Remove and Collect fees pick one of the wallet's accounts, read as Portfolio reads them
   // (largest first, with value and health factor), then the LP it holds unpledged; never a market it holds nothing in.
   const borrowAccounts = useWalletBorrowAccounts()
   const walletLpBalancesUsd6 = session.state.accounts[walletId]?.walletLpBalancesUsd6
@@ -305,7 +305,7 @@ export function BorrowActionPageClient({
     [picker, session.availableCollateralPools],
   )
   // Not read yet: the wallet's positions and LP, or the catalog itself. The form is drawn as it stays (0, neutral) and
-  // says nothing about the wallet until then: "Get test funds" and the picker showed for seconds first (S7-103).
+  // says nothing about the wallet until then: "Get test funds" and the picker showed for seconds first.
   const walletReading =
     shouldShowActionSessionLoading(session.isHydrated) ||
     (isAddress(walletId) && (!session.positionsLoaded || session.lpBalancesLoaded === false))
@@ -375,7 +375,7 @@ export function BorrowActionPageClient({
           (hasInvalidInitialMarket || kind !== "supply" ? "" : (session.collateralPools[0]?.id ?? ""))),
   )
   // A linked market (`?market=`) checked before the session loaded its pools read as unknown, so Remove opened the
-  // pool picker (#28). Once the pools load and the market is valid, adopt it and leave the picker, once.
+  // pool picker. Once the pools load and the market is valid, adopt it and leave the picker, once.
   const adoptedLinkedMarketRef = useRef(false)
   useLayoutEffect(() => {
     if (adoptedLinkedMarketRef.current || embedded || !initialMarketId || initialAssetId || hasInvalidInitialMarket) return
@@ -383,7 +383,7 @@ export function BorrowActionPageClient({
     // The linked market wins over the largest-account default that may have filled first (Remove for WBTC/WETH opened
     // WBTC/USDC). This runs once, before the user can pick, so it never overrides a choice.
     // The form leaves the picker even when the pool was already set (the Remove link's hold below sets it first, and a
-    // reloaded link sat on the picker, #60).
+    // reloaded link sat on the picker).
     setStage((current) => (current === "select" && kind !== "borrow" && kind !== "repay" ? "configure" : current))
     if (marketId === initialMarketId) return
     setMarketId(initialMarketId)
@@ -396,7 +396,7 @@ export function BorrowActionPageClient({
     invalidLinkSettledRef.current = true
     const unknownAsset = kind === "borrow" && Boolean(initialAssetId) && !resolvedInitialAsset
     if (!hasInvalidInitialMarket && !unknownAsset) return
-    // Remove and Collect open on the wallet's largest account instead (C15): the card holds the others.
+    // Remove and Collect open on the wallet's largest account instead: the card holds the others.
     if (kind === "remove" || kind === "claim") return
     setStage((current) => (current === "configure" ? "select" : current))
   }, [catalogRead, embedded, hasInvalidInitialMarket, initialAssetId, kind, resolvedInitialAsset, walletReading])
@@ -461,7 +461,7 @@ export function BorrowActionPageClient({
           if (!spokeId || !position.marketId) return false
           return session.state.markets[position.marketId]?.spokeId === spokeId
         }) ??
-        // A link to a market with nothing owed opens on the wallet's largest debt (C15); a pool page keeps its pool.
+        // A link to a market with nothing owed opens on the wallet's largest debt; a pool page keeps its pool.
         (lockedToPage ? null : (debtPositions[0] ?? null))
       )
     }
@@ -586,7 +586,7 @@ export function BorrowActionPageClient({
     () => (activeMarketId ? selectHomeRepayTokensForMarket(session.state, walletId, activeMarketId) : []),
     [activeMarketId, session.state, walletId],
   )
-  // SW5: the full Pledge page names its pool in the same collateral card (a pool page's sidebar is that pool).
+  // The full Pledge page names its pool in the same collateral card (a pool page's sidebar is that pool).
   const usesCollateralContext =
     kind === "borrow" || kind === "repay" || kind === "remove" || kind === "claim" || (kind === "supply" && !embedded)
   // With no account to act on yet, the card stays as its "Select pool" placeholder, whose picker lists what the wallet
@@ -682,7 +682,7 @@ export function BorrowActionPageClient({
     ],
   )
 
-  // In Sandbox the asset picker can open before the tab's engine has read the wallet (M22). It then lists every
+  // In Sandbox the asset picker can open before the tab's engine has read the wallet. It then lists every
   // market's borrowable assets, from the catalog the session holds at once, and keeps them: narrowing the list to the
   // wallet's largest account when that lands, seconds later, would pull rows from under the pointer. A picker opened
   // once the wallet is read, and every picker on a live network, lists the largest account's assets as before.
@@ -828,7 +828,7 @@ export function BorrowActionPageClient({
     return options.length > 1 || (options.length === 1 && options[0]!.id !== marketId) ? options : undefined
   }, [kind, marketId, session.state.markets, supplyItems])
 
-  // The wallet holds no LP in the shown market: one status line says so and the main button gets LP (C20), instead of
+  // The wallet holds no LP in the shown market: one status line says so and the main button gets LP, instead of
   // an empty amount that can never pledge.
   const lpMissing = useMemo(() => {
     if (!pinnedSupplyMarketId || !isAddress(walletId) || walletReading) return false
@@ -838,13 +838,13 @@ export function BorrowActionPageClient({
 
   // Where this pool's LP comes from when the wallet has none: the faucet on a test network, the pool's page on its
   // venue on mainnet. Sandbox shows the mainnet step; its simulated pools have no address, so the link opens the
-  // venue's own pools page (C20).
+  // venue's own pools page.
   const lpSource = networkMode === "sandbox" ? "venue-pools" : isTestNetwork(networkMode) ? "faucet" : "venue"
-  // A test wallet that already holds tokens (#39: "Get test funds" to a wallet with $216K) is not sent to the faucet:
+  // A test wallet that already holds tokens ("Get test funds" to a wallet with $216K) is not sent to the faucet:
   // the button says it holds no LP of this pool (the test chain's venue has no page to add liquidity on).
   const walletTokens = useConvexProductWalletBalances(lpSource === "faucet" && lpMissing ? walletId : null)
   // A Sandbox pledge's or Remove's fee leaves the wallet in one of the pool's own tokens it holds (`lpValueFeeToken`):
-  // the review names which, from the same balances the ledger reads (F3). Read through a ref so the previews keep
+  // the review names which, from the same balances the ledger reads. Read through a ref so the previews keep
   // their dependencies.
   const sandboxFeeHoldings = useConvexProductWalletBalances(
     networkMode === "sandbox" && (kind === "supply" || kind === "remove" || kind === "borrow") ? walletId : null,
@@ -878,7 +878,7 @@ export function BorrowActionPageClient({
   const poolHref = usePoolVenueHref(marketId, lpSource === "venue" && lpMissing)
   const venueHref =
     lpSource === "venue-pools" ? venuePoolsPageHref(session.state.markets[marketId]?.display.venue) : poolHref
-  // C44: the mainnet button names its DEX and carries its logo ("Add on Uniswap"); the Sandbox's
+  // The mainnet button names its DEX and carries its logo ("Add on Uniswap"); the Sandbox's
   // turns the wallet's tokens into this pool's LP in place (`session.getLp`, the engine's recordLpMint).
   const lpDex = useMemo(
     () => dexLinksFor({ venue: session.state.markets[marketId]?.display.venue, chainLabel: "", realNetwork: false }),
@@ -928,7 +928,7 @@ export function BorrowActionPageClient({
     [supplyItems],
   )
 
-  // The wallet holds this pair's LP on another Spoke of the venue: Pledge opens on that LP instead of "No LP yet" (S3).
+  // The wallet holds this pair's LP on another Spoke of the venue: Pledge opens on that LP instead of "No LP yet".
   const samePairItemId = useMemo(() => {
     if (!lpMissing) return null
     return samePairSupplyItem(marketId, supplyItems, session.state.markets)
@@ -990,7 +990,7 @@ export function BorrowActionPageClient({
     if (initialDebtId) setDebtPositionId(initialDebtId)
   }, [initialDebtId])
 
-  // One debt is the one to repay, on every Repay form, Trade's included: nothing to pick (S7-56).
+  // One debt is the one to repay, on every Repay form, Trade's included: nothing to pick.
   const onlyDebtId = kind === "repay" && selectItems.length === 1 ? selectItems[0]!.id : null
   useLayoutEffect(() => {
     if (!onlyDebtId || debtPositionId || initialMarketId || initialDebtId || initialAssetId) return
@@ -1118,17 +1118,17 @@ export function BorrowActionPageClient({
     }
   }, [embedded, initialMarketId, kind, marketId, session, walletId])
 
-  // C15: once the wallet's accounts load, a market it holds nothing in (a link's market=, or none yet) gives way to its
+  // Once the wallet's accounts load, a market it holds nothing in (a link's market=, or none yet) gives way to its
   // largest account the action acts on, chosen as a pick would be. An asset page's picker keeps to the markets that
   // lend its asset (never an unrelated one), and a pool page's sidebar keeps its pool.
   const defaultMarketId = picker?.defaultId ?? null
-  // keepsMarket's rule: Remove stays on a linked pool the wallet pledged in even while debt blocks it (#60).
+  // keepsMarket's rule: Remove stays on a linked pool the wallet pledged in even while debt blocks it.
   const marketHeld = Boolean(marketId && picker && keepsMarket(marketId))
   const linkedPoolSettledRef = useRef(false)
   useEffect(() => {
     // Only while the action is being set up: a removal that empties its pool, or a borrow being sent, never moves the
-    // form or the address to another market (SM-13). And only once the wallet's LP is read too: the linked market still
-    // looked empty, and Borrow's address went from 3-1 to 3-104 (S7-111).
+    // form or the address to another market. And only once the wallet's LP is read too: the linked market still
+    // looked empty, and Borrow's address went from 3-1 to 3-104.
     if (stage !== "configure" && stage !== "select") return
     if (!picker || !borrowAccounts.loaded || session.lpBalancesLoaded === false || isHomeZeroState || lockedToPage) return
     // A Remove or Collect link holds its pool until the positions have loaded, and keeps it while the wallet has pledged
@@ -1418,7 +1418,7 @@ export function BorrowActionPageClient({
           marketLabel,
           tokenTotals: claimPreview.tokenTotals,
           networkCostUsd: claimCostUsd,
-          // Nothing earned reads "No fees yet" (#59); "Select fees" only when fees exist but none is picked.
+          // Nothing earned reads "No fees yet"; "Select fees" only when fees exist but none is picked.
           blockedReason:
             claimPreview.hasSelection && claimPreview.effectiveClaimUsd > 0
               ? null
@@ -1772,7 +1772,7 @@ export function BorrowActionPageClient({
       const executedAmountUsd = usd6ToNumber(result.historyItem.executedAmountUsd6)
       const executedPreview = {
         ...executionPreviewUi,
-        // A pledge's review already states its value cut to cents, as the field filled it (SM-11).
+        // A pledge's review already states its value cut to cents, as the field filled it.
         ...(kind === "supply"
           ? {}
           : { amountUsd: executedAmountUsd, amountUsdLabel: formatActionUsd(executedAmountUsd, { exact: true }) }),
@@ -1834,7 +1834,7 @@ export function BorrowActionPageClient({
   // On a chain a pledge moves the whole LP position (one NFT), so the amount is that position's value, filled in and
   // not typed: typing 1,000 of a $1,980 position pledged all $1,980 (B1j).
   const wholePositionPledge = kind === "supply" && networkMode !== "sandbox"
-  // It opens at 0 like every form and one tap on the balance fills the whole position (S7-103). A linked or changed
+  // It opens at 0 like every form and one tap on the balance fills the whole position. A linked or changed
   // amount on a chain is that position's value too, whatever it said.
   const pledgeFill = wholePositionPledge && pledgeAvailableUsd6 > 0n ? pledgeFillAmount(pledgeAvailableUsd6) : null
   useEffect(() => {
@@ -1842,7 +1842,7 @@ export function BorrowActionPageClient({
   }, [pledgeFill])
   const handleActionMax = useCallback(() => {
     // Repay fills the selected debt from its raw USD6 value and price, with or without a preview: the exact amount
-    // owed, floored to 6 dp so it leaves no visible dust and never rounds above the debt (M26).
+    // owed, floored to 6 dp so it leaves no visible dust and never rounds above the debt.
     if (kind === "repay" && debtPosition) {
       const debtUsd6 = currentDebtValueUsd6(debtPosition)
       if (debtUsd6 <= 0n) return
@@ -2027,7 +2027,7 @@ export function BorrowActionPageClient({
     ) : null
 
   // The button's next step when there is nothing to act on (empty-states spec, section 4). Only a missing price keeps a
-  // status line: "No debt yet", "No LP yet", "No LP pledged" and "Nothing to collect" only repeated the button (C29).
+  // status line: "No debt yet", "No LP yet", "No LP pledged" and "Nothing to collect" only repeated the button.
   const actionAssetId = kind === "repay" ? (debtPosition?.assetId ?? resolvedBorrowAssetId) : resolvedBorrowAssetId
   const actionAssetUnpriced =
     (kind === "borrow" || kind === "repay") &&
@@ -2168,7 +2168,7 @@ export function BorrowActionPageClient({
           switchable={!initialMarketId && Boolean(supplyAssetOptions) && (stage === "configure" || stage === "error")}
         />
       ) : stage === "review" || collateralBelow ? null : (
-        // Review shows the collateral under its title instead (M21); Repay shows it under its amount.
+        // Review shows the collateral under its title instead; Repay shows it under its amount.
         collateralContextBar
       )}
 
@@ -2294,7 +2294,7 @@ export function BorrowActionPageClient({
               : undefined
           }
           networkCost={networkCost}
-          // Title, then the collateral, then the amount, as Deposit and Loop's reviews read (M21).
+          // Title, then the collateral, then the amount, as Deposit and Loop's reviews read.
           contextCard={collateralContextBar}
         />
       ) : null}

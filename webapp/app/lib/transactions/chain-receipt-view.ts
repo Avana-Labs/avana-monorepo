@@ -146,7 +146,7 @@ export function chainReceiptView(input: {
     pair !== null &&
     (kind === "pledge" || kind === "add-liquidity" || kind === "remove" || (kind === "collect-fees" && amounts.length === 2))
 
-  // A confirmed action reads as the swap page's receipt (#8): "Swap successful", "50 GHO swapped for 49.96 USDT".
+  // A confirmed action reads as the swap page's receipt: "Swap successful", "50 GHO swapped for 49.96 USDT".
   const confirmed = action !== null && facts.status !== "pending" && facts.status !== "reverted" && kind !== "transaction"
   let title = verb
   if (confirmed) title = `${verb} successful`

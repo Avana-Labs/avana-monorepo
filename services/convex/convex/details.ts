@@ -110,8 +110,7 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
       const listing = await events(manager, "RiskModule.PoolListed").filter((q) => q.eq(q.field(field), market.marketId)).first();
       if (listing) add(listing, "Max LTV", Number(listing.args.ltvBps));
     }
-    // Freezes and unfreezes of every band of the pair's pools on the Spoke (the page covers them all; 22 Dec: the old
-    // wide bands frozen after the relist), named by band ("Custom range": Active → Frozen). From the stored status
+    // Freezes and unfreezes of every band of the pair's pools on the Spoke (the page covers them all), named by band ("Custom range": Active → Frozen). From the stored status
     // changes and, for those imported before they were recorded, the retained `UpdateReserveConfig` logs. When the pair
     // has bands in several pools (two fee tiers), each row names its pool's fee tier: two "Custom range: Active →
     // Frozen" rows read the same.

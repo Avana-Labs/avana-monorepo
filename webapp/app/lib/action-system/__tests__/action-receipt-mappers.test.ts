@@ -85,7 +85,7 @@ describe("borrow summary rows", () => {
   })
 })
 
-// S7-50: the title, the transaction, then rows. The rows carry the amount, what the wallet moved and the fee.
+// The title, the transaction, then rows. The rows carry the amount, what the wallet moved and the fee.
 describe("receipt wording", () => {
   it("has no sentence, and hands on what the wallet moved", () => {
     const success = mapBorrowSuccessToActionUi({
@@ -129,14 +129,14 @@ function lendPreview(beforeApy: number, afterApy: number) {
 const lendOptions = { symbol: "USDC", amount: 1_000, marketLabel: "USDC · Core", balanceAmount: 5_000 }
 
 describe("lend APY rows", () => {
-  // S7-11, S7-46: a first deposit has earned nothing, so it has no rewards or earnings row.
+  // A first deposit has earned nothing, so it has no rewards or earnings row.
   it("shows a first deposit's position and wallet, with no zero rows", () => {
     const result = mapLendDepositPreviewToActionUi(lendPreview(0.0458, 0.0458), { ...lendOptions, rewardsApy: 0 })
     expect(result.rateLabel).toBe("Deposit APY")
     expect(result.metrics.map((row) => row.id)).toEqual(["annual-earnings", "supplied-value", "wallet-balance"])
   })
 
-  // C22: Show more's "APY" row repeated the Deposit APY, so the deposit has none, whatever the rate does.
+  // Show more's "APY" row repeated the Deposit APY, so the deposit has none, whatever the rate does.
   it("adds no second APY row next to the Deposit APY", () => {
     const result = mapLendDepositPreviewToActionUi(lendPreview(0.05, 0.0458), { ...lendOptions, rewardsApy: 0 })
     expect(result.rateValue).toBe("4.58%")

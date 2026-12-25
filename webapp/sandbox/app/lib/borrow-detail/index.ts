@@ -1,25 +1,3 @@
-/**
- * Public data seam for the borrow / lend detail pages.
- *
- * UI imports from this module only. The fallback implementations live in
- * sibling files (`pool.mock.ts`, `asset.mock.ts`, `allocation.ts`) and remain
- * intentionally deterministic for sandbox/demo flows and tests even though the
- * main detail pages now overlay Convex-backed data section by section.
- *
- * Contract test lives in `./__tests__/contract.test.ts` — keep it green when
- * you swap mocks for real data and the UI will keep working.
- *
- * ─── Convex detail overlays ─────────────────────────────────────────────
- * Convex already hydrates the server detail pages section-by-section. The
- * deterministic builders below still matter for:
- *   - sandbox/demo rendering when live data is absent
- *   - tests and seeded content generation
- *   - sections that still need curated fallback prose/history
- *
- * Continue peeling pieces off only when the live builder can provide the same
- * stable UI contract and a reasonable fallback.
- * ────────────────────────────────────────────────────────────────────────
- */
 
 import { getDefaultWalletProfileId } from "@sandbox/app/lib/data/wallet/profiles"
 import { buildMockBorrowSystemState } from "@sandbox/app/lib/borrow-system/mock"

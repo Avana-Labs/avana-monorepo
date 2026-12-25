@@ -96,11 +96,11 @@ export function TransactionTokenCell({
   if (row.lpPair && row.tokenSymbol && row.tokenSymbolSecondary) {
     return <LpPairWithIcons token0={row.tokenSymbol} token1={row.tokenSymbolSecondary} />
   }
-  // A pledge row named by the market's vault token ("1,000.59 avuni-USDC-USDT-100-F"): the pair with its icons (#36).
+  // A pledge row named by the market's vault token ("1,000.59 avuni-USDC-USDT-100-F"): the pair with its icons.
   const vaultPair = row.tokenSymbol ? vaultTokenPair(row.tokenSymbol) : null
   if (vaultPair) return <LpPairWithIcons token0={vaultPair[0]} token1={vaultPair[1]} />
   const token = resolveTransactionTokenDisplay(row, priceContext, reconcileToLiveUsd)
-  // S15: no amount (a session row with only a USD figure) read "U — USD"; leave the cell empty instead.
+  // No amount (a session row with only a USD figure) read "U — USD"; leave the cell empty instead.
   if (!token || !token.amount || token.amount === "—" || token.symbol === "USD") return <EmptyAlign />
   if (compactAmount) return <CompactTokenAmountWithIcon symbol={token.symbol} amount={token.amount} />
 

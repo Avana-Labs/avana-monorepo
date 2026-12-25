@@ -171,7 +171,7 @@ export class MemoryDatabase {
   /**
    * The committed rows of `names`. A save can run while a mutation is still running (the tab's "pagehide" save on a
    * reload): its writes so far are left out, so a reload restores the session either with the whole action or without
-   * it, never half of it (X89).
+   * it, never half of it.
    */
   dumpTables(names: Iterable<string>) {
     const out: Record<string, Row[]> = {}

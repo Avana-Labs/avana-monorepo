@@ -143,7 +143,7 @@ describe("lendYieldGeneratedPct", () => {
   })
 })
 
-// S7-16: Net value read $2,279 under the sum of the parts drawn beside it: Supplied was at today's price, it was not.
+// Net value read $2,279 under the sum of the parts drawn beside it: Supplied was at today's price, it was not.
 describe("repriceLendInvestments", () => {
   it("counts a deposit at today's token price, and keeps the stored figure where there is no price", () => {
     const data: PortfolioLendTabData = {

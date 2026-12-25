@@ -127,7 +127,7 @@ describe("MarketFiltersBar", () => {
     }
   })
 
-  // M2: on a phone the pills ran off the screen's edge ("Assets") as if cut.
+  // On a phone the pills ran off the screen's edge ("Assets") as if cut.
   it("keeps the pills whole on one scrolling line below lg, fading only the edges with more pills", () => {
     render(<Harness />)
     const rail = screen.getByTestId("market-filters-rail")
@@ -317,7 +317,7 @@ describe("MarketFiltersBar", () => {
   })
 })
 
-// M13: at 390px the row still cut its third pill ("Asset…") at the screen's edge.
+// At 390px the row still cut its third pill ("Asset…") at the screen's edge.
 describe("MarketFiltersBar on phones", () => {
   it("puts phones on one row: the search and one icon toggle; the pill rail hides below sm", () => {
     render(<Harness />)
@@ -363,7 +363,7 @@ describe("MarketFiltersBar on phones", () => {
     expect(onChange).toHaveBeenLastCalledWith(EMPTY_MARKET_FILTERS)
   })
 
-  // F29: on Lend, Borrow and Loop the phone sheet is Assets alone, its search and tabs pinned.
+  // On Lend, Borrow and Loop the phone sheet is Assets alone, its search and tabs pinned.
   it("shows only Assets in the Lend, Borrow and Loop sheet, without Network or Markets", async () => {
     const onChange = vi.fn()
     render(<Harness onChange={onChange} />)

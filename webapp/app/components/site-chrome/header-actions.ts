@@ -11,8 +11,8 @@ export type HeaderAction = {
 }
 
 /**
- * The wallet panel's Quick actions (H16): nine cards, three across, in this order. Each opens a flow that already
- * exists, with the link the header's retired Quick actions panel gave it (M20): Loop opens a new loop, Pledge LP is
+ * The wallet panel's Quick actions: nine cards, three across, in this order. Each opens a flow that already
+ * exists, with the link the header's retired Quick actions panel gave it: Loop opens a new loop, Pledge LP is
  * Borrow's collateral supply, Stake opens /umbrella on its Stake tab, and Rewards opens the Rewards page.
  */
 export const QUICK_ACTIONS: readonly HeaderAction[] = [

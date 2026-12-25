@@ -44,7 +44,7 @@ const appOrigin = resolveAppOrigin()
  * the project id, registers the mainstream wallets, and offers the Coinbase Smart Wallet
  * (`smartWalletOnly`) with its telemetry off: the SDK otherwise loads an analytics script on
  * every page, for people who never pick Coinbase too, whose cookie and blocked beacon
- * (cca-lite.coinbase.com) fill the browser's Issues tab (S7-108). The Aave Account
+ * (cca-lite.coinbase.com) fill the browser's Issues tab. The Aave Account
  * connector (which preloads an app.family.co iframe) is opt-in and left off.
  */
 /** The app's chains, each naming Multicall3 so the wallet's contract reads can share one call. */
@@ -77,7 +77,7 @@ export const wagmiConfig = createConfig(
   }),
 )
 
-// The sign-in kept after a disconnect is read back only for the wallet connected now (#40).
+// The sign-in kept after a disconnect is read back only for the wallet connected now.
 setConnectedWalletReader(() => getAccount(wagmiConfig).address)
 
 /**
@@ -174,7 +174,7 @@ function WalletSlotPortals() {
 }
 
 /**
- * Reconnecting the wallet a disconnect parked (#40): ConnectKit reads its session again, which restores the kept sign-in
+ * Reconnecting the wallet a disconnect parked: ConnectKit reads its session again, which restores the kept sign-in
  * without a new signature. ConnectKit reads it on its own only on load, after a sign-out and every 5 minutes.
  */
 function ParkedSessionResumeBridge() {
@@ -189,7 +189,7 @@ function ParkedSessionResumeBridge() {
 }
 
 /**
- * A sign-in with no wallet behind it is parked (#40): the page paints a signed-in wallet from its session cookie before
+ * A sign-in with no wallet behind it is parked: the page paints a signed-in wallet from its session cookie before
  * the wallet SDK loads, so when wagmi then finishes (re)connecting and finds no wallet, the page signs out at once
  * instead of showing that wallet's figures to whoever uses the browser next. Reconnecting the same wallet resumes it.
  */
@@ -219,7 +219,7 @@ export function Web3Runtime() {
  *
  * Only this component reads the theme: a light/dark switch hands ConnectKit its new `mode` prop, and only ConnectKit and
  * the components reading its context render again. wagmi, React Query and SIWE are not rendered again, and `children`
- * keeps its elements, so nothing remounts and the wallet stays connected and signed in (M32).
+ * keeps its elements, so nothing remounts and the wallet stays connected and signed in.
  */
 function ThemedConnectKitProvider({ children }: { children: ReactNode }) {
   const { resolvedTheme } = useTheme()

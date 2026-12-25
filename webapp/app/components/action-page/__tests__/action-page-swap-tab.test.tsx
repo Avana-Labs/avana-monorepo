@@ -31,7 +31,7 @@ import { ActionPageClient } from "@/app/components/action-page/action-page-clien
 
 afterEach(() => cleanup())
 
-// C16: a full-page action is the action alone. Swap is a tab of the detail pages' panels only.
+// A full-page action is the action alone. Swap is a tab of the detail pages' panels only.
 describe("a full-page action", () => {
   it.each([
     ["lend", "deposit", "lend-deposit"],

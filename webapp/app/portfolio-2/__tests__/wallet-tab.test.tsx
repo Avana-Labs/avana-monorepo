@@ -203,7 +203,7 @@ describe("Portfolio 2 WalletTab", () => {
     expect(within(tokens[0]).getAllByText("Wrapped Ether").length).toBeGreaterThan(0)
     expect(within(tokens[1]).getAllByText("USD Coin").length).toBeGreaterThan(0)
     expect(within(tokens[1]).getByText("300.00")).toBeTruthy()
-    // The full table's Swap button, and the row's own link, which stands in for it below xl (M1, P32).
+    // The full table's Swap button, and the row's own link, which stands in for it below xl (P32).
     const swaps = [
       ...within(tokens[1]).getAllByRole("link", { name: "Swap" }),
       within(tokens[1]).getByRole("link", { name: "Swap USDC" }),
@@ -212,9 +212,9 @@ describe("Portfolio 2 WalletTab", () => {
     for (const swap of swaps) expect(swap.getAttribute("href")).toBe("/swap?from=usdc")
   })
 
-  // M1: below sm the token table keeps the Asset and the value, right-aligned with the amount under it; Balance comes
+  // Below sm the token table keeps the Asset and the value, right-aligned with the amount under it; Balance comes
   // back from sm; the # and Swap columns show only in the full table (xl), and below it the row's tap opens Swap (P32).
-  // C49: a phone row is #, the asset and one figure its header's menu picks, the value first.
+  // A phone row is #, the asset and one figure its header's menu picks, the value first.
   it("fits its tokens to a phone: #, the asset, then the value, the menu switching to the balance", () => {
     state.balances = [usdc]
     state.basis = { usdc: 0.5 }
@@ -234,7 +234,7 @@ describe("Portfolio 2 WalletTab", () => {
     expect(table.className.split(/\s+/)).toContain("!min-w-0")
     const token = screen.getByTestId("portfolio2-wallet-token")
     expect(within(token).queryByText("300 USDC")).toBeNull()
-    // F30: the P/L stays under the value on a phone, one line, cut rather than wrapped.
+    // The P/L stays under the value on a phone, one line, cut rather than wrapped.
     const pnl = within(token).getByText(/100\.00%/).className.split(/\s+/)
     expect(pnl).toContain("truncate")
     expect(pnl.some((name) => /^max-(sm|md):hidden$/.test(name) || name === "hidden")).toBe(false)
@@ -254,7 +254,7 @@ describe("Portfolio 2 WalletTab", () => {
     expect(cells[3]!.className).toContain("max-sm:hidden")
   })
 
-  // DS1: the token table takes every table's size (the Loop table's): 66px rows, 15px text over 13px captions, h-7
+  // The token table takes every table's size (the Loop table's): 66px rows, 15px text over 13px captions, h-7
   // 13px row buttons.
   it("draws its tokens at the shared table size", () => {
     state.balances = [usdc]
@@ -447,7 +447,7 @@ describe("wallet tab model", () => {
   })
 })
 
-// C2, C4: in the Sandbox the engine records each token's value when it enters the wallet: that is the P/L's basis.
+// In the Sandbox the engine records each token's value when it enters the wallet: that is the P/L's basis.
 describe("Portfolio 2 WalletTab in the Sandbox", () => {
   it("reads each token's recorded value as its cost basis, per unit", () => {
     expect(
@@ -460,7 +460,7 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
     ).toEqual({ weth: 1_600 })
   })
 
-  // M30: a recorded unit price far from the token's live one is a recording error, not a trade: it stays out.
+  // A recorded unit price far from the token's live one is a recording error, not a trade: it stays out.
   it("leaves a row recorded far from the token's live price out of its basis", () => {
     const live: Record<string, number> = { WETH: 2_000, USDC: 1 }
     const livePrice = livePriceByAssetId((symbol) => live[symbol.toUpperCase()])

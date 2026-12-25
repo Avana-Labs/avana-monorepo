@@ -29,7 +29,7 @@ const MASK = "••••"
 const RETURN_HREF = "/portfolio?tab=lend"
 
 /**
- * The deposits table's value columns, which its loading frame draws too (M1). A phone keeps what is supplied, with its
+ * The deposits table's value columns, which its loading frame draws too. A phone keeps what is supplied, with its
  * APY under it ("Supplied · APY"); from sm the APY and the interest earned join it. Below xl the Withdraw column gives
  * way, and the row's tap opens Withdraw.
  */
@@ -131,7 +131,7 @@ export function EarnTab({
               <LiveAccruingUsd
                 baseUsd={metrics.interestKnown === false ? 0 : metrics.interestEarnedUsd}
                 ratePerYearUsd={metrics.totalSuppliedUsd * (metrics.netApyPct / 100)}
-                // Each deposit's interest is as of its own last accrual: the sum counts from their blended time (N4).
+                // Each deposit's interest is as of its own last accrual: the sum counts from their blended time.
                 asOfMs={blendedAsOfMs(
                   deposits.map((inv) => ({ asOfMs: inv.interestAsOfMs, ratePerYearUsd: inv.suppliedUsd * (inv.apyPct / 100) })),
                 )}

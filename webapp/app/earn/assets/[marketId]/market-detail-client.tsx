@@ -79,7 +79,7 @@ export function LendMarketDetailClient({ detail: served }: Props) {
   // formatted Price stat would hand the oracle section a rounded figure).
   const priceFor = useCanonicalPriceFor()
   const livePriceUsd = priceFor(served.hero.symbol)
-  // Its Deposit APY at the tab's own rate, as the Earn list and Portfolio state it (X54).
+  // Its Deposit APY at the tab's own rate, as the Earn list and Portfolio state it.
   const rate = sandboxRates.get(marketId.toLowerCase())
   const detail = React.useMemo(
     () => withLendRateDetail(withOwnDepositDetail(served, ownDeposit, livePriceUsd), rate),
@@ -141,7 +141,7 @@ export function LendMarketDetailClient({ detail: served }: Props) {
         collateralRiskPct={collateralRiskPctOf(detail.risk)}
         aboutTemplate={{
           // The About names the price source the Oracle section shows: a Sandbox token with no recorded mainnet feed is
-          // priced by Avana off chain, not by Aave V4's oracle (R1#13, TSLA).
+          // priced by Avana off chain, not by Aave V4's oracle (TSLA).
           kind: offChainPrice ? "lendOffChain" : "lend",
           name: detail.hero.name,
           symbol: detail.hero.symbol,

@@ -544,7 +544,7 @@ export const applyPoolHistory = internalMutation({
 
 /**
  * The logs of `chainId` above `throughBlock`, newest first, at most `batch`: read on the chain's own index, newest
- * first, stopping once the logs are older than the first one at or below the block (B10: the newest
+ * first, stopping once the logs are older than the first one at or below the block (the newest
  * `batch × 4` logs of every chain were read and then filtered, so a busy second chain could hide this one's).
  */
 export async function logsAbove(ctx: QueryCtx, chainId: number, throughBlock: string, batch: number): Promise<Doc<"ingestedLogs">[]> {

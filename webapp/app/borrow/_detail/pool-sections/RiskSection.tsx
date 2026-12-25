@@ -193,7 +193,7 @@ export function RiskSection({ detail, premiumKind = "baseRateShare" }: Props) {
   const headlineLevel = noPremium ? risk.level : riskLevelFromBps(premiumBps)
   const gaugeScore = noPremium ? risk.score : riskScoreFromBps(premiumBps)
   // The premium as a share of the base rate, the same words on both networks and on the premium row: "30.00% of base
-  // rate". Not green: a green "+X%" is the APY points a premium adds elsewhere (R4#10, R2#21).
+  // rate". Not green: a green "+X%" is the APY points a premium adds elsewhere.
   const premiumPct = (bps: number) => fixedDigits(bps / 100, 2)
   const premiumPctText =
     risk.premiumMaxBps != null

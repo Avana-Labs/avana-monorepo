@@ -119,7 +119,7 @@ export function clearSiweToken() {
 }
 
 /**
- * A disconnect keeps the sign-in (#40): the page forgets the wallet, but the HttpOnly session stays until it expires,
+ * A disconnect keeps the sign-in: the page forgets the wallet, but the HttpOnly session stays until it expires,
  * so reconnecting the same address does not ask for a signature again. `resumeSiweSession` restores it on reconnect.
  * The parked cookie tells the server not to paint that wallet on the next page load while it is disconnected.
  */
@@ -223,9 +223,8 @@ export async function fetchSiweAccessToken(forceRefresh = false): Promise<string
   if (refreshPromise) return refreshPromise
 
   // Open-gate has a memory JWT from `/api/siwe/dev-token`, not an `avana_siwe` cookie.
-  // Convex often force-refreshes via this helper; hitting `/api/siwe/token` returns 401 and
-  // used to clear the open-gate session — then wallet mutations fail as UNAUTHENTICATED
-  // while the UI still looks signed in via the TEST_MODE_WALLET fallback.
+  // Convex often force-refreshes via this helper; `/api/siwe/token` would answer 401 and clear the open-gate
+  // session, so wallet mutations would fail as UNAUTHENTICATED while the UI still looks signed in.
   const openGate = shouldUseOpenGateSession()
   const refreshUrl = openGate ? "/api/siwe/dev-token" : "/api/siwe/token"
 

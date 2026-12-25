@@ -52,7 +52,7 @@ async function openReview() {
   await waitFor(() => expect(review).toHaveAttribute("data-look", "ready"))
   fireEvent.click(review)
   const stage = await screen.findByTestId("action-review-stage")
-  // Max slippage is one of the two longer rows, shown flat with no "Show more" (A14).
+  // Max slippage is one of the two longer rows, shown flat with no "Show more".
   return stage
 }
 

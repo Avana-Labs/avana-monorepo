@@ -26,7 +26,7 @@ type RecordTransactionArgs = {
   executedAmountUsd6: string
   amountUsd: number
   tokenAmount?: number
-  /** The Avana fee the review showed (USD): the engine charges exactly it (N5). */
+  /** The Avana fee the review showed (USD): the engine charges exactly it. */
   feeUsd?: number
   simulated: boolean
   /** Optimistic-concurrency token: the position revision this write was computed from.
@@ -97,7 +97,7 @@ export function lendResultToRecordArgs(result: LendSandboxActionResult, wallet: 
     amountUsd,
     // The typed token quantity; the server books it when its price agrees with the oracle.
     tokenAmount: item.kind === "claim" ? undefined : item.amount,
-    // The review's own fee (`lend-preview-mapper`): on top of a deposit, out of a withdrawal (F2).
+    // The review's own fee (`lend-preview-mapper`): on top of a deposit, out of a withdrawal.
     ...(item.kind === "deposit" || item.kind === "withdraw"
       ? { feeUsd: frontendFeeUsd(item.kind === "deposit" ? "supply" : "withdraw", amountUsd) }
       : {}),
@@ -136,7 +136,7 @@ export function multiplyResultToRecordArgs(result: MultiplySandboxActionResult, 
         item.amountUsd
 
   // The review's own fee (`sandboxLoopPlatformFee`): a loop's on the debt it borrows, a deleverage's or a close's on the
-  // debt it repays, so the engine takes the fee the review showed (F2).
+  // debt it repays, so the engine takes the fee the review showed.
   const debtMovedUsd = result.preview ? result.preview.after.debtValueUsd - result.preview.before.debtValueUsd : 0
   const feeAction = MULTIPLY_FEE_ACTION[item.kind]
   const feeUsd =

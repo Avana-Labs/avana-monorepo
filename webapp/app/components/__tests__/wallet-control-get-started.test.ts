@@ -8,7 +8,7 @@ const read = (file: string) => readFileSync(resolve(__dirname, "..", file), "utf
 const widths = (classes: string) => classes.split(" ").filter((name) => /(^|:)(max-)?w-/.test(name))
 
 describe("header wallet CTA", () => {
-  // B1: the CTA is the shared Button's secondary (outline) variant, so its colour, border and radius are the button
+  // The CTA is the shared Button's secondary (outline) variant, so its colour, border and radius are the button
   // tokens'. "ours was better, just needed to get beefy": 36px tall with 14px words, phones and desktop.
   it.each(["desktop", "mobile"] as const)("draws Connect as the shared gray Button, a 36px round pill, on %s", (size) => {
     expect(WALLET_CTA_BUTTON).toEqual({ variant: "outline", size: "sm" })
@@ -53,7 +53,7 @@ describe("header wallet CTA", () => {
     )
   })
 
-  // H16: a connected wallet is its avatar, short address and chevron, with no box or border, cyan on hover and while
+  // A connected wallet is its avatar, short address and chevron, with no box or border, cyan on hover and while
   // open, ending where the Connect button ends.
   it("draws a connected wallet without a box on desktop", () => {
     const names = walletButtonClasses("desktop").pill.split(" ")
@@ -68,7 +68,7 @@ describe("header wallet CTA", () => {
     for (const file of ["wallet-control.tsx", "wallet-control-connected.tsx"]) {
       expect(read(file)).toMatch(/t\((?:connecting \? "Connecting…" : )?WALLET_CTA_LABEL\[size\]\)/)
     }
-    // While the wallet's pop-up opens the button reads "Connecting…" at the same width (F6).
+    // While the wallet's pop-up opens the button reads "Connecting…" at the same width.
     expect(read("wallet-control-connected.tsx")).toContain('connecting ? "Connecting…" : WALLET_CTA_LABEL[size]')
   })
 })

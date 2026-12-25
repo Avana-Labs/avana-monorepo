@@ -98,7 +98,7 @@ export function ActionPageShell({
       ) : null}
 
       {showChrome && !hideClose && !showFlowHeader ? (
-        // Close shows at every width below lg, as in the step bar (M15): the site header, which leads away from lg up,
+        // Close shows at every width below lg, as in the step bar: the site header, which leads away from lg up,
         // is hidden below it on a full-page action and /swap.
         <div className="flex items-center justify-end gap-1.5 px-4 pb-1 pt-3 sm:px-6 lg:hidden" data-testid="action-page-close-row">
           <PageCloseButton onClick={handleClose} />

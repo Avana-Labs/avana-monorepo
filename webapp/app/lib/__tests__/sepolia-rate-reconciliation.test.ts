@@ -159,7 +159,7 @@ describe("Sepolia's fixture Hubs reconcile on Aave's curve", () => {
         expect(hub.utilizationPct).toBe(usage)
         expect(hub.borrowAprPct).toBeCloseTo(rate, 12)
         // The base Deposit APY (the headline) is the curve's at that usage, less the fee; the risk premiums borrowers pay
-        // on top come in on the drawn rate × (1 + the premium share), Aave-like 10–50% (B5).
+        // on top come in on the drawn rate × (1 + the premium share), Aave-like 10–50%.
         const share = fixturePremiumShare(symbol)
         expect(share).toBeGreaterThanOrEqual(0.1)
         expect(share).toBeLessThanOrEqual(0.5)
@@ -256,7 +256,7 @@ describe("Sepolia's fixture Hubs reconcile on Aave's curve", () => {
     expect(hub.utilizationPct).toBe(70.92)
     expect(hub.borrowAprPct!.toFixed(2)).toBe("3.62")
     expect((Math.expm1(hub.borrowAprPct! / 100) * 100).toFixed(2)).toBe("3.69")
-    // The headline is the base Deposit APY; the green "+X%" is what borrowers' risk premiums add (B5).
+    // The headline is the base Deposit APY; the green "+X%" is what borrowers' risk premiums add.
     const figures = earnMarketApyFigures(lendMarketFromSnapshot(lendRow("USDT", { borrowAprPct: 5.22 }), 1, 0))
     expect(figures.baseApyPct.toFixed(2)).toBe("2.34")
     expect(figures.premiumApyPct.toFixed(2)).toBe("0.47")

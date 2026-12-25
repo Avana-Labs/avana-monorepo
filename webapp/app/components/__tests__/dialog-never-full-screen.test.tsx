@@ -20,7 +20,7 @@ function sources(directory: string): string[] {
   })
 }
 
-// S7-117 (P0): Umbrella's actions covered the whole phone through a `fullScreenOnMobile` option of the shared dialog.
+// Umbrella's actions covered the whole phone through a `fullScreenOnMobile` option of the shared dialog.
 describe("no pop-up covers a phone", () => {
   // It opens at 60% at most; only the visitor's drag on its grabber takes it to the full screen.
   it("the shared dialog is the app's bottom sheet, opening at 60% of the screen at most", () => {

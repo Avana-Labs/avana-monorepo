@@ -171,12 +171,12 @@ describe("Umbrella's type scale", () => {
 
   it("draws no large figure anywhere on the page", () => {
     const { container } = renderUmbrella(<MainColumn />)
-    // Only the page's title (DS1) is 22/24px; no figure keeps the older 18px and 34/40px sizes, and none takes the
+    // Only the page's title is 22/24px; no figure keeps the older 18px and 34/40px sizes, and none takes the
     // hero's 26/30px (a phone's Net value did until 23 Dec).
     for (const size of ["text-[22px]", "md:text-[24px]"]) {
       expect([...container.querySelectorAll(`[class*="${size}"]`)].map((element) => element.tagName)).toEqual(["H1"])
     }
-    // Whole class names: the section titles' `md:text-[18px]` (C22) is a title, not an 18px figure.
+    // Whole class names: the section titles' `md:text-[18px]` is a title, not an 18px figure.
     const all = [...container.querySelectorAll("*")]
     for (const size of ["text-[18px]", "text-[34px]", "text-[40px]"]) {
       expect(all.filter((element) => element.classList.contains(size))).toHaveLength(0)
@@ -210,11 +210,11 @@ describe("Umbrella's type scale", () => {
     for (const title of titles) expect(classes(title)).toEqual(expect.arrayContaining(SECTION_TITLE_CLASS.split(" ")))
   })
 
-  // DS1: every table at the Loop table's size.
+  // Every table at the Loop table's size.
   it("draws the positions table in 66px rows of 15px text over 13px captions, with h-7 13px row buttons", () => {
     renderUmbrella(<UmbrellaPositions onSelectMarket={() => undefined} onAction={() => undefined} />)
     const table = screen.getByRole("table")
-    // The shared 34px header strip with 13px labels; a longer translation may wrap inside it (M36).
+    // The shared 34px header strip with 13px labels; a longer translation may wrap inside it.
     const headerRow = classes(table.querySelector("thead tr"))
     expect(headerRow).toEqual(
       expect.arrayContaining(TABLE_HEADER_ROW_CLASS.split(" ").filter((name) => name !== "[&>th]:whitespace-nowrap")),
@@ -295,7 +295,7 @@ describe("Umbrella's type scale", () => {
     }
   })
 
-  // A15: the shared detail tabs in B3's style at 32px, 14px medium at every width.
+  // The shared detail tabs in B3's style at 32px, 14px medium at every width.
   it("draws the action card's tabs at 14px medium and 32px at every width, muted until chosen", () => {
     renderUmbrella(<UmbrellaSidebar marketId="umbrella-gho" onMarketChange={() => undefined} initialTab="stake" />)
     const tabs = within(screen.getByRole("tablist", { name: "Umbrella actions" })).getAllByRole("tab")

@@ -19,7 +19,7 @@ export function ListHeading({ title, note }: { title: string; note?: ReactNode }
   return (
     <div className="mb-3 flex items-baseline justify-between gap-3">
       <h3 className={SECTION_TITLE_CLASS}>{title}</h3>
-      {/* UX28: a quiet note in the caption's grey. */}
+      {/* A quiet note in the caption's grey. */}
       {note ? <span className="text-right text-[13px] text-muted-foreground">{note}</span> : null}
     </div>
   )
@@ -30,7 +30,7 @@ export function noteFigure(figure: string): string {
   return getActiveLocale().startsWith("ar") ? `\u2066${figure}\u2069` : figure
 }
 
-/** A pool's two token icons: the shared asset cell's 32px overlapped pair (DS1). */
+/** A pool's two token icons: the shared asset cell's 32px overlapped pair. */
 export function PairIcon({ visuals }: { visuals: readonly [BorrowAssetVisual, BorrowAssetVisual] }) {
   return (
     <span className="flex shrink-0 items-center" aria-hidden>

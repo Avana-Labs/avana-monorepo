@@ -52,7 +52,7 @@ export type LoopToken = {
 /** One Loop market: an Avana market on a LoopHook pool, with the debt reserve its loops borrow. */
 export type LoopMarket = {
   /**
-   * The market's LP pool as its detail hero names it (T4): the Borrow pool's venue (before " · "), its Spoke label and
+   * The market's LP pool as its detail hero names it: the Borrow pool's venue (before " · "), its Spoke label and
    * fee tier, for the identity chips of the detail page's loading shell.
    */
   poolVenue?: string
@@ -170,7 +170,7 @@ export type LoopMarketRow = {
   hub?: string
   hubLabel?: string
   chainId?: number
-  /** The detail hero's chips and figure, for its loading shell on a first visit (T4). */
+  /** The detail hero's chips and figure, for its loading shell on a first visit. */
   poolVenue?: string
   poolMarketLabel?: string
   poolFeeTier?: string

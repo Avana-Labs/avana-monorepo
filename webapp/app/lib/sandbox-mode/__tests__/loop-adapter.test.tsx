@@ -78,7 +78,7 @@ function revisionsPersistence() {
   }
 }
 
-// S7-110: the forms read "Open a loop" and "Swap for ETH" for a moment, for a wallet that holds both.
+// The forms read "Open a loop" and "Swap for ETH" for a moment, for a wallet that holds both.
 describe("before the Sandbox wallet is read", () => {
   const session = (state: object) => ({ state: { markets: {}, positions: {}, ...state } }) as never
   const market = { poolSlug: MARKET } as never

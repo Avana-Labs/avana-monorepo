@@ -184,7 +184,7 @@ export type BorrowableAsset = {
   trendUp: boolean
   trendValues?: number[]
   category: BorrowableAssetCategory
-  /** The asset's chain and its Spoke's label as the Borrow asset hero names them (T4: the detail shell's chips). */
+  /** The asset's chain and its Spoke's label as the Borrow asset hero names them (the detail shell's chips). */
   chain?: string
   contextLabel?: string
   /** Its rate or utilization is the test network's stand-in (lib/market-fixtures). */
@@ -335,7 +335,7 @@ export function formatCompactUsd(usdValue: number): string {
   // Compact on magnitude; the sign is reattached (outside the symbol) by withCurrencySymbol.
   const abs = Math.abs(value)
   if (!getCompactNumbers()) return formatUsdExact(usdValue)
-  // Two decimals, as every compact figure on the app ("$47.82M", "$7.40M"; F3).
+  // Two decimals, as every compact figure on the app ("$47.82M", "$7.40M").
   const unit = compactUnit(abs, 2)
   if (unit) return withCurrencySymbol(value, `${formatNumber(abs / unit.divisor, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${unit.suffix}`)
   return formatUsdExact(usdValue)
@@ -418,7 +418,7 @@ export function borrowSectionTitle(label: string): string {
 /**
  * A CDP Spoke's name as Borrow writes it. The listing names the Spokes of the pools whose hook sets their fee after the
  * Loop product ("Uniswap v4 Loop Stable"), which says nothing on Borrow; what tells such a pool from the plain pool of
- * the same pair is its fee: "Uniswap v4 Dynamic Stable". Every surface that names such a Spoke reads it so (B13).
+ * the same pair is its fee: "Uniswap v4 Dynamic Stable". Every surface that names such a Spoke reads it so.
  */
 export const borrowSpokeName = (name: string): string => name.trim().replace(/\bLoop\b/, "Dynamic")
 

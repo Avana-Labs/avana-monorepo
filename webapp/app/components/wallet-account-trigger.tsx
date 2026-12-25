@@ -12,12 +12,12 @@ type AccountTriggerProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   address: string
   /** Shown in place of the short address: "Sandbox" on the Sandbox's chip, or the wallet's ENS name. */
   label?: string
-  /** The Sandbox's control: frameless like the connected wallet, with a gray hover in place of the cyan one (H17). */
+  /** The Sandbox's control: frameless like the connected wallet, with a gray hover in place of the cyan one. */
   chip?: boolean
 }
 
 /**
- * The header's control for a connected wallet (H16): its avatar, short address and a small chevron, or the Sandbox's
+ * The header's control for a connected wallet: its avatar, short address and a small chevron, or the Sandbox's
  * chip, opening the account panel. It is as wide as its content, up to the shared cap (WALLET_TRIGGER_WIDTH). The
  * SDK-free control and the wallet SDK's control both render it, so nothing moves when one takes over from the other. It has no menu code of its own: the panel's Radix trigger wraps it, and the chevron turns while it is open.
  */
@@ -27,7 +27,7 @@ export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>
 ) {
   const { t } = useTranslation()
   const classes = walletButtonClasses(size)
-  // S42: the short address (0x5F19…dc4F), never the USD total, so it always fits.
+  // The short address (0x5F19…dc4F), never the USD total, so it always fits.
   const text = label ?? (address.length > 10 ? `${address.slice(0, 4)}…${address.slice(-3)}` : address)
   return (
     <button

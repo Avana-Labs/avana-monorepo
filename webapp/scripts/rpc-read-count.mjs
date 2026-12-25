@@ -1,5 +1,5 @@
 /**
- * Counts what one wallet's page costs in chain reads, on a local build (S7-107).
+ * Counts what one wallet's page costs in chain reads, on a local build.
  *
  *   node scripts/rpc-read-count.mjs [--base http://localhost:3210] [--wallet 0x…] [--out file.json]
  *        [--pages borrow,loop,portfolio,lend] [--load 25] [--idle 60] [--hidden 30] [--confirm 40] [--cold] [--strict]

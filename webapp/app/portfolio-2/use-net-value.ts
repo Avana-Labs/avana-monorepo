@@ -14,7 +14,7 @@ export type PortfolioNetValue = {
 }
 
 /**
- * The wallet's net value, the one figure every surface shows (SM-8, S7-124: Portfolio, the account sheet and Ask AI
+ * The wallet's net value, the one figure every surface shows (Portfolio, the account sheet and Ask AI
  * read three different ones): the wallet's tokens and unpledged LPs, its deposits, its pledged LPs less their debt, its
  * Umbrella stakes, and the equity of loops no Borrow account holds (the Sandbox's). Never add these parts by hand.
  */
