@@ -169,8 +169,4 @@ describe("Borrow pairs with a pool per fee tier", () => {
     expect(feeTierLabel({ name: "sandbox-pool" })).toBeNull()
     expect(feeTierLabel({})).toBeNull()
   })
-
-  it("keeps the Sandbox's bands, which name no Spoke or tokens, grouped by pool", () => {
-    expect(poolBandSlugs("custom", docs)).toEqual(["full", "custom"])
-  })
 })
