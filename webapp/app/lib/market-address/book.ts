@@ -5,11 +5,12 @@
  *   Borrow pool   /borrow/<network>/collateral/<spoke>/<pair>
  *   Loop          /loop/<network>/<spoke>/<pair>?borrow=<debt>
  *
- * The Sandbox's addresses are fixed (sandbox-addresses.ts); a chain's come from its market list, given to the page by
- * the root layout (`MarketAddressesInstaller`). Sandbox ids and chain ids never meet ("sepolia-…" against "usdc"), and
+ * The Sandbox's addresses are fixed (sandbox-addresses.ts). A chain's are held as last listed (sepolia-addresses.ts);
+ * the root layout adds the ones listed since (`MarketAddressesInstaller`). Sandbox ids and chain ids never meet ("sepolia-…" against "usdc"), and
  * neither do their addresses (the network segment), so the one book holds both networks.
  */
 import { SANDBOX_MARKET_ADDRESSES } from "./sandbox-addresses"
+import { SEPOLIA_MARKET_ADDRESSES } from "./sepolia-addresses"
 
 export type MarketAddressKind = "earn" | "asset" | "pool" | "loop"
 
@@ -36,6 +37,7 @@ export function installMarketAddresses(entries: readonly MarketAddressEntry[]): 
 }
 
 installMarketAddresses(SANDBOX_MARKET_ADDRESSES)
+installMarketAddresses(SEPOLIA_MARKET_ADDRESSES)
 
 function decoded(value: string): string {
   try {

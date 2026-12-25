@@ -25,13 +25,13 @@ describe("a market page joins search's Recent list under its result id", () => {
     installMarketAddresses(
       chainMarketAddresses(
         [
-          { scope: "lend", slug: "sepolia-avana-hub-usdc", chainId: SEPOLIA, symbol: "USDC" },
+          { scope: "lend", slug: "sepolia-ethereum-usdc", chainId: SEPOLIA, symbol: "USDC" },
           { scope: "pool", slug: "sepolia-market-7-1", chainId: SEPOLIA, symbol: "GHO / USDC", spokeId: "0x71", spokeName: "Uniswap v4 Loop Stable" },
         ],
         [{ id: "sepolia-market-7-1--usdc", chainId: SEPOLIA, poolSlug: "sepolia-market-7-1", token0: { symbol: "GHO" }, token1: { symbol: "USDC" }, debt: { symbol: "USDC" } }],
       ),
     )
-    expect(recentIdAt("/earn/sepolia/usdc", "")).toBe("lend-sepolia-avana-hub-usdc")
+    expect(recentIdAt("/earn/sepolia/usdc", "")).toBe("lend-sepolia-ethereum-usdc")
     expect(recentIdAt("/loop/sepolia/uniswap-v4-loop-stable/gho-usdc", "?tab=risk&borrow=usdc")).toBe("loop-sepolia-market-7-1--usdc")
   })
 
