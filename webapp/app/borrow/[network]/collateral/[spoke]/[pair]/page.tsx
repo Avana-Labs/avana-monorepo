@@ -107,6 +107,7 @@ export default async function MarketDetailPage({ params }: PageProps) {
           heroFeeds={compactHeroFeeds(withPledgedTip(feeds, poolRow?.tvlUsd))}
           bands={bands}
           bandSlugs={bandSlugs}
+          pageSlug={market.id}
         />
       </>
     </PageTransition>

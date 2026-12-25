@@ -20,3 +20,15 @@ export function tokenDisplayName(symbol: string): string | undefined {
 export function marketTokenName(symbol: string, given?: string): string {
   return tokenDisplayName(symbol) ?? (given?.trim() || symbol)
 }
+
+/** A row's token name: the catalog's name when the given one is only the ticker ("USDC" reads "USD Coin"), else the given name. */
+export function tokenRowName(name: string, symbol: string): string {
+  const given = name.trim()
+  if (given && given.toUpperCase() !== symbol.trim().toUpperCase()) return given
+  return tokenDisplayName(symbol) ?? (given || symbol)
+}
+
+/** True when the shown name is the ticker again ("GHO" / "GHO"), so the row prints the token once. */
+export function nameRepeatsTicker(name: string, ticker: string): boolean {
+  return name.trim().toUpperCase() === ticker.trim().toUpperCase()
+}

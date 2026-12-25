@@ -1,7 +1,8 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DetailTransactionTable } from "@/app/components/detail-transaction-table/DetailTransactionTable"
-import { LEND_KIND_CONFIG } from "@/app/components/detail-transaction-table/kind-configs"
+import { LEND_KIND_CONFIG, LOOP_KIND_CONFIG } from "@/app/components/detail-transaction-table/kind-configs"
+import type { DetailTransactionRow } from "@/app/lib/detail-page/transaction-history"
 import { resetCanonicalPrices, setCanonicalPrices } from "@/app/lib/prices/canonical"
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({
@@ -44,5 +45,57 @@ describe("DetailTransactionTable", () => {
     // The USD column's figure, and the phone figure column's, which shows the value first.
     expect(screen.getAllByText("$1.20K")).toHaveLength(2)
     expect(screen.getAllByRole("img", { name: "USDC" }).length).toBeGreaterThanOrEqual(1)
+  })
+
+  it("writes a vault token's pair in the page title's order, with spaces", () => {
+    render(
+      <DetailTransactionTable
+        transactions={[
+          {
+            id: "1",
+            at: new Date().toISOString(),
+            kind: "loop",
+            amountLabel: "$100",
+            amountUsd: 100,
+            tokenAmountLabel: "1",
+            tokenSymbol: "avuni-v2-WETH-USDC-F", // gitleaks:allow (a vault token symbol)
+            txHashShort: "0xabc",
+          },
+        ]}
+        kindConfig={LOOP_KIND_CONFIG}
+        context={{ collateralSymbol: "USDC / WETH", borrowableSymbol: "USDC" }}
+      />,
+    )
+    expect(screen.getByText("USDC / WETH")).toBeInTheDocument()
+    expect(screen.queryByText("WETH/USDC")).toBeNull()
+  })
+
+  it("pages with one pager: its next arrow reads older rows at the last page, no Show more button", () => {
+    const rows: DetailTransactionRow[] = Array.from({ length: 25 }, (_, index) => ({
+      id: `row-${index}`,
+      at: new Date(Date.now() - index * 60_000).toISOString(),
+      kind: "supply",
+      amountLabel: "$1",
+      amountUsd: 1,
+      tokenAmountLabel: "1",
+      tokenSymbol: "USDC",
+      txHashShort: `0x${index}`,
+    }))
+    const onShowMore = vi.fn()
+    const { rerender } = render(
+      <DetailTransactionTable transactions={rows} kindConfig={LEND_KIND_CONFIG} onShowMore={onShowMore} />,
+    )
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull()
+    const next = () => screen.getByRole("button", { name: "Next page" })
+    fireEvent.click(next())
+    fireEvent.click(next())
+    expect(screen.getByText("21")).toBeInTheDocument()
+    expect(onShowMore).not.toHaveBeenCalled()
+    expect(next()).toBeEnabled()
+    fireEvent.click(next())
+    expect(onShowMore).toHaveBeenCalledTimes(1)
+
+    rerender(<DetailTransactionTable transactions={rows} kindConfig={LEND_KIND_CONFIG} />)
+    expect(next()).toBeDisabled()
   })
 })

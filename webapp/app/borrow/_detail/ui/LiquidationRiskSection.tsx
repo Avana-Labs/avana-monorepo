@@ -47,8 +47,8 @@ export function LiquidationRiskSection({ stats, className }: Props) {
 
   return (
     <section aria-label={t("Risk monitor")} className={cn("min-w-0", className)}>
-      <div className="mb-6 flex items-center gap-1.5">
-        <h2 className={SECTION_TITLE_CLASS}>
+      <div className="mb-6 flex items-center gap-1.5 pb-2">
+        <h2 className={cn(SECTION_TITLE_CLASS, "mb-0")}>
           {t("Risk monitor")}
         </h2>
         <ActionMetricHelp

@@ -29,6 +29,7 @@ import {
   type TransactionKindConfig,
 } from "./kind-configs"
 import {
+  pagePairOrder,
   TransactionPoolTokenCell,
   TransactionTokenCell,
   TransactionUsdCell,
@@ -120,6 +121,7 @@ export function DetailTransactionTable({
 }: Props) {
   const { t } = useTranslation()
   const { page, pageCount, pageItems: pageRows, pageStart, setPage } = useTablePagination(transactions, ACTIVITY_PAGE_SIZE)
+  // Rows listed when the next arrow asked for older ones: once they are in, the page with the first new row opens.
   const awaitingMore = useRef<number | null>(null)
   useEffect(() => {
     const listed = awaitingMore.current
@@ -127,6 +129,17 @@ export function DetailTransactionTable({
     awaitingMore.current = null
     if (transactions.length > listed) setPage(Math.floor(listed / ACTIVITY_PAGE_SIZE))
   }, [loadingMore, setPage, transactions.length])
+  // One pager for the table: with older rows still to read, its next arrow stays on at the last page and reads them.
+  const pagerCount = onShowMore ? pageCount + 1 : pageCount
+  const changePage = (next: number) => {
+    if (next < pageCount) {
+      setPage(next)
+      return
+    }
+    if (!onShowMore || loadingMore) return
+    awaitingMore.current = transactions.length
+    onShowMore()
+  }
 
   return (
     <section className="min-w-0">
@@ -153,23 +166,7 @@ export function DetailTransactionTable({
             nowMs={nowMs}
             fit
           />
-          <TablePager page={page} pageCount={pageCount} onPageChange={setPage} label={t("Transactions pagination")} />
-          {onShowMore ? (
-            <div className="mt-3 flex justify-center">
-              <button
-                type="button"
-                disabled={loadingMore}
-                aria-busy={loadingMore || undefined}
-                onClick={() => {
-                  awaitingMore.current = transactions.length
-                  onShowMore()
-                }}
-                className="inline-flex h-9 items-center justify-center rounded-radius-md border border-border bg-muted px-4 text-[13px] font-medium text-foreground transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-60"
-              >
-                {t("Show more")}
-              </button>
-            </div>
-          ) : null}
+          <TablePager page={page} pageCount={pagerCount} onPageChange={changePage} label={t("Transactions pagination")} />
         </>
       )}
     </section>
@@ -232,6 +229,7 @@ export function DetailTransactionRows({
   const token1Symbol = context.token1Symbol ?? ""
   const poolSymbols =
     preset === "pool" && token0Symbol && token1Symbol ? { token0: token0Symbol, token1: token1Symbol } : undefined
+  const pairOrder = pagePairOrder(context)
   const maskCell = (
     <div className="flex w-full items-center justify-start">
       <span className="font-data text-[14px] font-normal tabular-nums tracking-normal text-muted-foreground">{MASK}</span>
@@ -328,6 +326,7 @@ export function DetailTransactionRows({
                 priceContext={priceContext}
                 reconcileToLiveUsd={reconcileTokenToLiveUsd}
                 compactAmount={compactAmounts}
+                pairOrder={pairOrder}
               />
             )
             const usdCell = masked ? (

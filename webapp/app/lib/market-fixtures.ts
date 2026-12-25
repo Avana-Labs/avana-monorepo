@@ -331,7 +331,11 @@ export function withRiskFixture<F extends { id: string; value: string | null }, 
     factors: risk.factors.map((factor) => {
       if (factor.id !== "debtLiquidity" || factor.value === null) return factor
       const utilizationPct = fixtureUtilizationPct(chainId, symbol, Number.parseFloat(factor.value))
-      return utilizationPct == null ? factor : { ...factor, value: `${fixedDigits(utilizationPct, 2)}%` }
+      if (utilizationPct == null) return factor
+      // Tagged as services/convex tags a Hub's own usage: moderate from the curve's kink, high from 95% (or the kink).
+      const kink = aaveCurveOf(symbol!).optimalPct
+      const level = utilizationPct >= Math.max(kink, 95) ? "high" : utilizationPct >= kink ? "moderate" : "low"
+      return { ...factor, value: `${fixedDigits(utilizationPct, 2)}%`, ...("level" in factor ? { level } : {}) }
     }),
   }
 }

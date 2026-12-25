@@ -194,8 +194,8 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
 
   return (
     <section id={id} aria-label={t("Supported collateral")} className="space-y-5">
-      <div className="flex items-center gap-1.5">
-        <h2 className={SECTION_TITLE_CLASS}>
+      <div className="flex items-center gap-1.5 pb-2">
+        <h2 className={cn(SECTION_TITLE_CLASS, "mb-0")}>
           {t("Supported collateral")}
         </h2>
         <ActionMetricHelp text={helpText} topic="Supported collateral" />

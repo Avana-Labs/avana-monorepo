@@ -3083,7 +3083,7 @@ const dict: TranslationDictionary = {
   "Not possible now": "Não é possível agora",
   "Connect a wallet to start using Avana.": "Conecte uma carteira para começar a usar a Avana.",
   "Read the LP risk primer": "Leia o guia de riscos de LP",
-  "Learn how LP collateral, health factor and liquidation work.": "Saiba como funcionam a garantia LP, o fator de saúde e a liquidação.",
+  "Learn how LP collateral and liquidation work.": "Saiba como funcionam a garantia LP e a liquidação.",
   "Pin a market to watch": "Fixe um mercado para acompanhar",
   "Pin an Earn or Borrow market to follow its rates.": "Fixe um mercado de Earn ou Borrow para acompanhar as taxas.",
   "Make your first swap": "Faça seu primeiro swap",

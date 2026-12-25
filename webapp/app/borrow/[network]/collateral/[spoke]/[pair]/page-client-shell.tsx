@@ -14,11 +14,13 @@ export function BorrowMarketDetailClientShell({
   heroFeeds,
   bands,
   bandSlugs,
+  pageSlug,
 }: {
   detail: PoolDetail
   heroFeeds?: WireHeroFeeds
   bands?: readonly CollateralBand[]
   bandSlugs?: readonly string[]
+  pageSlug?: string
 }) {
   const detail = useMemo(
     () => localizeHeroFeeds(heroFeeds ? { ...serverDetail, ...expandHeroFeeds(heroFeeds) } : serverDetail),
@@ -26,7 +28,7 @@ export function BorrowMarketDetailClientShell({
   )
   return (
     <SiweConvexProvider>
-      <PoolDetailClient detail={detail} bands={bands} bandSlugs={bandSlugs} />
+      <PoolDetailClient detail={detail} bands={bands} bandSlugs={bandSlugs} pageSlug={pageSlug} />
     </SiweConvexProvider>
   )
 }

@@ -28,7 +28,7 @@ import {
 } from "@/app/lib/markets/filters"
 import { MarketFiltersBar } from "@/app/lib/ui/market-filters"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
-import { tokenDisplayName } from "@/app/lib/markets/token-names"
+import { nameRepeatsTicker, tokenDisplayName } from "@/app/lib/markets/token-names"
 import { HoverFlip, TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useShowDollarAmounts } from "@/app/components/display-preferences"
@@ -484,6 +484,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
   )
   const negative = isNegativeLoopApy(row.apy)
   const positionItems = useLoopPositionItems(row)
+  const debtName = tokenDisplayName(row.asset) ?? formatTokenDisplaySymbol(row.asset)
   return (
     <tr ref={rowRef} className="group cursor-pointer transition-colors">
     <td className={cn("p-0", TABLE_CELL_INDEX, TABLE_ROW_HOVER_BG)}>{cell(index + 1, LOOP_INDEX_PAD)}</td>
@@ -540,8 +541,13 @@ const LoopTableRow = React.memo(function LoopTableRow({
         <AssetCell
           className="w-full overflow-hidden"
           icon={<TokenIcon symbol={row.asset} size="md" eager={index < 4} />}
-          name={<span className="block truncate">{tokenDisplayName(row.asset) ?? formatTokenDisplaySymbol(row.asset)}</span>}
-          caption={<TokenTickerPriceLabel symbol={row.asset} />}
+          name={<span className="block truncate">{debtName}</span>}
+          caption={
+            <TokenTickerPriceLabel
+              symbol={row.asset}
+              noTicker={nameRepeatsTicker(debtName, formatTokenDisplaySymbol(row.asset))}
+            />
+          }
         />,
         "min-w-0 overflow-hidden",
       )}

@@ -4,7 +4,7 @@ import { collateralRiskPctOf } from "@/app/lib/detail-page/governance-display"
 import { poolAboutKind } from "@/app/lib/detail-page/about-description"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { CollateralBandsSection } from "@/app/components/detail-page/collateral-bands-section"
-import type { CollateralBand } from "@/app/lib/detail-page/collateral-bands"
+import { tierBand, type CollateralBand } from "@/app/lib/detail-page/collateral-bands"
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import dynamic from "next/dynamic"
@@ -67,13 +67,22 @@ type Props = {
   detail: PoolDetail
   bands?: readonly CollateralBand[]
   bandSlugs?: readonly string[]
+  /** The band the address names: a fee tier's own address opens on that tier. */
+  pageSlug?: string
 }
 
-export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
+export function PoolDetailClient({ detail, bands = [], bandSlugs, pageSlug }: Props) {
   const { t } = useTranslation()
   const { walletAddress } = React.useContext(AvanaIdentityContext) ?? {}
   const { authedWallet, pledgedPositions, pledgedValuesUsd } = useIncreasePositions(detail, bandSlugs)
   const band = usePoolBand(detail, bandSlugs)
+  // A fee tier's own address opens on that tier's Full range; the pair's main address opens as before.
+  const pageTier = bands.find((b) => b.slug === pageSlug)?.feeTier
+  const mainTier = bands.find((b) => b.slug === bandSlugs?.[0])?.feeTier
+  const openingSlug =
+    pageTier != null && pageTier !== mainTier
+      ? (tierBand(bands, pageTier, "full", pageSlug)?.slug ?? band.options[0]?.marketId)
+      : band.options[0]?.marketId
   const sandbox = useIsSandbox()
   const [increaseOpen, setIncreaseOpen] = React.useState(false)
   const canIncrease = Boolean(!sandbox && authedWallet && (pledgedPositions.length || increaseOpen))
@@ -173,7 +182,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
               bands={bands}
               token0Symbol={detail.row.visuals[0].symbol}
               token1Symbol={detail.row.visuals[1].symbol}
-              ownSlug={band.options[0]?.marketId}
+              ownSlug={openingSlug}
               keyStatisticsAddBands
               liquidationBonusRange={
                 about.governanceParameters?.parameters.find((parameter) => parameter.id === "liquidationPenalty")?.value

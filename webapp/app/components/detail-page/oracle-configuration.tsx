@@ -140,6 +140,19 @@ function PriceFigure({ value, unit, loading }: { value: number | null; unit: str
   )
 }
 
+/**
+ * An LP's oracle price for $1,000 of its tokens at their market price: vault tokens differ in size from pool to pool, so a
+ * price per token cannot be compared ("$987.36" beside "$0.986871" for two BTC pools). Per token when the market price is unknown.
+ */
+export function lpPerThousand(oracle: Pick<OracleConfiguration, "kind" | "symbol" | "oraclePriceUsd" | "marketPriceUsd">): {
+  value: number | null
+  perThousand: boolean
+} {
+  const { oraclePriceUsd: value, marketPriceUsd: market } = oracle
+  if (oracle.kind !== "lp" || value == null || market == null || !(market > 0)) return { value, perThousand: false }
+  return { value: (value / market) * 1_000, perThousand: true }
+}
+
 function formatDuration(seconds: number, locale: string): string {
   const unit = seconds % 3600 === 0 ? "hour" : seconds % 60 === 0 ? "minute" : "second"
   const amount = unit === "hour" ? seconds / 3600 : unit === "minute" ? seconds / 60 : seconds
@@ -346,6 +359,7 @@ export function OracleConfigurationSection({
       ? formatRelativeTime(new Date(oracle.oracleUpdatedAt * 1000).toISOString(), language, nowMs)
       : ""
   const contract = oracle.oracleContract
+  const perThousand = lpPerThousand(oracle)
 
   return (
     <section aria-label={t("Oracle configuration")} className="space-y-6" data-testid="oracle-configuration">
@@ -369,7 +383,11 @@ export function OracleConfigurationSection({
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-8">
         <div className="min-w-0">
           <Label text="Oracle Price" help={HELP.oraclePrice} />
-          <PriceFigure value={oracle.oraclePriceUsd} unit={oracle.symbol} loading={loading} />
+          <PriceFigure
+            value={perThousand.value}
+            unit={perThousand.perThousand ? t("$1,000 of {pair}").replace("{pair}", oracle.symbol) : oracle.symbol}
+            loading={loading}
+          />
           {/* The line is kept when there is no read time, so the column does not change height when one arrives. */}
           <div
             className={cn("mt-2 flex min-h-4 items-center gap-2 leading-4", STAT_LABEL_CLASS, stale && "text-warning")}

@@ -1,6 +1,6 @@
 import { cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { OracleConfigurationSection, type OracleConfiguration, type OracleFeed } from "../oracle-configuration"
+import { lpPerThousand, OracleConfigurationSection, type OracleConfiguration, type OracleFeed } from "../oracle-configuration"
 
 vi.mock("@/app/components/display-preferences", () => ({
   useOptionalLocaleDisplayPreferences: () => ({ currency: "USD", language: "EN" }),
@@ -132,5 +132,20 @@ describe("OracleConfigurationSection", () => {
     render(<OracleConfigurationSection oracle={{ ...asset, heartbeatSeconds: 20 * 60 }} nowMs={NOW_MS} />)
     expect(screen.getByText("Stale price · last updated 35m ago")).toBeInTheDocument()
     expect(screen.queryByTestId("oracle-live-dot")).toBeNull()
+  })
+})
+
+describe("an LP's oracle price", () => {
+  it("reads for $1,000 of its tokens, so two pools with vault tokens of different sizes compare", () => {
+    const big = lpPerThousand({ kind: "lp", symbol: "WBTC / cbBTC LP", oraclePriceUsd: 987.36, marketPriceUsd: 988.0 })
+    const small = lpPerThousand({ kind: "lp", symbol: "WBTC / tBTC LP", oraclePriceUsd: 0.986871, marketPriceUsd: 0.9875 })
+    expect(big.perThousand && small.perThousand).toBe(true)
+    expect(big.value).toBeCloseTo(999.35, 2)
+    expect(small.value).toBeCloseTo(999.36, 2)
+  })
+
+  it("stays per token without a market price, and for a plain token", () => {
+    expect(lpPerThousand({ kind: "lp", symbol: "A / B LP", oraclePriceUsd: 5, marketPriceUsd: null })).toEqual({ value: 5, perThousand: false })
+    expect(lpPerThousand({ kind: "asset", symbol: "cbBTC", oraclePriceUsd: 60_000, marketPriceUsd: 60_010 })).toEqual({ value: 60_000, perThousand: false })
   })
 })

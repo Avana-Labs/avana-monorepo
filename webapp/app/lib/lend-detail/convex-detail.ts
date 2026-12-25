@@ -28,7 +28,13 @@ import {
 } from "@/app/lib/detail-page/about-contract-addresses"
 import { resolveLendHeadlineRates } from "./headline-rates"
 import type { ProtocolParameterRow } from "@/app/lib/borrow-detail/protocol-parameters"
-import { alignRiskPremiumYield, alignRiskSupplyApyMetric, buildLendMarketDetail, withBaseDepositApy } from "./detail-base"
+import {
+  alignRiskHubUtilization,
+  alignRiskPremiumYield,
+  alignRiskSupplyApyMetric,
+  buildLendMarketDetail,
+  withBaseDepositApy,
+} from "./detail-base"
 import { lendMarketFromSnapshot } from "@/app/lib/lend-system/market-hydration"
 import type { LendMarketDetail } from "./types"
 import type { QuickStat } from "@/app/lib/borrow-detail"
@@ -164,10 +170,7 @@ async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMa
   const hydrated = applyDetailContentOverlay(
     {
       ...detail,
-      quickStats: injectSiloedMarketQuickStats(
-        injectBaselinePrice(detail.quickStats, market.asset.symbol),
-        siloedMarket,
-      ),
+      quickStats: injectSiloedMarketQuickStats(injectBaselinePrice(detail.quickStats, market.asset.symbol), siloedMarket),
       // Hero feed is assigned by the page from the public history cache.
       supplyBorrow: withLendHistoryFixture(
         (supplyBorrow as typeof detail.supplyBorrow | null) ?? detail.supplyBorrow,
@@ -176,9 +179,12 @@ async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMa
       transactions: (transactions as typeof detail.transactions | null) ?? [],
       // Single-source Supply APY: the risk metric is realigned to the headline value Key Statistics shows, so the page never renders two different rates; the premium is the row's green "+X%".
       risk: alignRiskPremiumYield(
-        alignRiskSupplyApyMetric(
-          withRiskFixture((risk as typeof detail.risk | null) ?? EMPTY_RISK_ASSESSMENT, row.chainId, market.asset.symbol),
-          detail.quickStats,
+        alignRiskHubUtilization(
+          alignRiskSupplyApyMetric(
+            withRiskFixture((risk as typeof detail.risk | null) ?? EMPTY_RISK_ASSESSMENT, row.chainId, market.asset.symbol),
+            detail.quickStats,
+          ),
+          headline.utilizationPct,
         ),
         market,
       ),
