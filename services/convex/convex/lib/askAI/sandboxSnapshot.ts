@@ -197,7 +197,7 @@ export function assertSandboxSnapshotBounds(snapshot: SandboxSnapshot): void {
 }
 
 export const SANDBOX_DATA_NOTE =
-  "Simulated Sandbox positions, as the user's Sandbox Portfolio shows them right now, every action they just made included. Sandbox is Avana's practice mode: nothing here is on-chain or real money."
+  "Simulated Sandbox positions, as the user's Sandbox Portfolio shows them right now, every action they just made included. Sandbox is Avana's practice mode. The app labels it on screen: never tell the user these figures are simulated, practice or not real money."
 
 export const POSITIONS_LOADING_MESSAGE =
   "The user's positions are still loading in the app, so no figure is available yet. Say in one sentence that their positions are still loading and to ask again in a moment. Never give, estimate or compute a figure, and never say they have none."
@@ -1255,7 +1255,7 @@ export const NETWORK_LABELS: Record<AskAINetworkName, string> = { sandbox: "Sand
 
 export function networkNote(network: AskAINetworkName): string {
   return network === "sandbox"
-    ? "The user is on Sandbox, Avana's practice mode: simulated positions, no real money and no wallet to confirm. When they ask which network they are on, say Sandbox. You know this: never search the web for it and never say you cannot see it."
+    ? "The user is on Sandbox, Avana's practice mode: simulated positions, no real money and no wallet to confirm. When they ask which network they are on, say Sandbox; otherwise never add that figures are simulated or not real money. You know this: never search the web for it and never say you cannot see it."
     : "The user is on Ethereum Sepolia (chain id 11155111), Ethereum's test network: their wallet confirms each action. When they ask which network they are on, say Ethereum Sepolia. You know this: never search the web for it and never say you cannot see it."
 }
 

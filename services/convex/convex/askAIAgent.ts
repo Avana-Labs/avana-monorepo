@@ -227,7 +227,7 @@ const ENGLISH_ONLY = new Set("deposit borrow repay withdraw supply lend stake un
 const ENGLISH_SHARED = new Set("ok okay do in on at a an i me it's no not go so earn loop umbrella max half quarter third percent k x".split(" "))
 
 export const CHECKIN_NOTE =
-  "This turn is about check-ins, and you can set them from here with create_checkin. When its result says ok, the check-in is set: confirm it in one sentence. When it says alreadySet, say it is already set. Never say that you can't set an alert, unless the tool's result refuses it, and then give its reason. Set each one once."
+  "This turn is about check-ins, and you can set them from here with create_checkin. When its result says ok, the check-in is set: confirm it in one short sentence that says you'll let them know and at what level, in words of your own. Nothing about where the alert shows, and nothing about the Sandbox. When it says alreadySet, say it is already set. Never say that you can't set an alert, unless the tool's result refuses it, and then give its reason. Set each one once."
 
 export function isEnglishMessage(message: string): boolean {
   if (isNonEnglishPrompt(message)) return false

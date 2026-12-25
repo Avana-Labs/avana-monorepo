@@ -6,8 +6,8 @@ import { actionAskFromPrompt, actionCardFacts, actionCardGuidance, CONNECT_FIRST
 import { forVisitor, proposeAction } from "../../convex/lib/askAI/actionTools"
 import { routeAskAITurn } from "../../convex/lib/askAI/domainGate"
 import { loopProposal } from "../../convex/lib/askAI/pledge"
-import { isStablecoinLoop, pageMarketsAnswer, sandboxPortfolio, type SandboxSnapshot } from "../../convex/lib/askAI/sandboxSnapshot"
-import { compactMarketContext, HOLDINGS_LISTED_NOTE, MARKET_RATES_NOTE } from "../../convex/askAIAgent"
+import { isStablecoinLoop, pageMarketsAnswer, SANDBOX_DATA_NOTE, sandboxPortfolio, type SandboxSnapshot } from "../../convex/lib/askAI/sandboxSnapshot"
+import { CHECKIN_NOTE, compactMarketContext, HOLDINGS_LISTED_NOTE, MARKET_RATES_NOTE } from "../../convex/askAIAgent"
 import { toCentsTotals } from "../../convex/askAITools"
 
 type Row = NonNullable<SandboxSnapshot["markets"]>[number]
@@ -73,7 +73,7 @@ describe("an action request gets one or two everyday sentences, never a paragrap
     expect(guidance).toMatch(/repeat none of them in a sentence/)
     for (const row of ["Total debt: about $1,200.00 of USDT", "Newly borrowed: about $500.00", "Avana fee: about $0.50 (0.10% of the debt it adds)"]) expect(guidance).toContain(row)
     expect(guidance).toContain("health factor: from 1.3 to about 1.9")
-    expect(guidance).toMatch(/then confirm in their wallet/)
+    expect(guidance).toMatch(/their wallet then asks them to confirm/)
     expect(guidance).toMatch(/no follow-up line/)
   })
 
@@ -88,7 +88,15 @@ describe("an action request gets one or two everyday sentences, never a paragrap
   it("gives the model no stock lines to repeat", () => {
     for (const sandbox of [true, false]) expect(actionCardGuidance({ blockers: [] }, sandbox)).not.toMatch(/Once it looks right|card below|Figure \| Value/)
     expect(actionCardGuidance({ blockers: [] }, true)).toMatch(/words of your own/)
+    for (const sandbox of [true, false]) expect(actionCardGuidance({ blockers: [] }, sandbox)).not.toMatch(/such as|Say yes and/)
     expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/Never sound like a form or a status message/)
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/say "in your Sandbox" in passing; never again in that chat, and never a disclaimer sentence/)
+    expect(ASK_AI_AGENT_INSTRUCTIONS).not.toMatch(/say once that these are Sandbox/)
+    expect(SANDBOX_DATA_NOTE).toMatch(/never tell the user these figures are simulated, practice or not real money/)
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/never write a "Source:" line and never name the doc/)
+    expect(ASK_AI_AGENT_INSTRUCTIONS).not.toMatch(/cite a returned source/)
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/ask it as a short question that names the choices/)
+    expect(CHECKIN_NOTE).toMatch(/Nothing about where the alert shows/)
   })
 
   it("leaves the holdings to the app's own table", () => {
@@ -185,11 +193,11 @@ describe("a chain card for a visitor with no wallet", () => {
     const guidance = actionCardGuidance(facts, false, undefined, false)
     expect(guidance).toBe(CONNECT_FIRST_GUIDANCE)
     expect(guidance).toMatch(/connect a wallet first/)
-    expect(guidance).not.toMatch(/then confirm in their wallet/)
+    expect(guidance).not.toMatch(/their wallet then asks them to confirm/)
   })
 
   it("keeps the Sandbox's own words, where no wallet is needed", () => {
-    expect(actionCardGuidance(facts, true, undefined, false)).toMatch(/telling them to say yes to go ahead/)
+    expect(actionCardGuidance(facts, true, undefined, false)).toMatch(/a yes from them goes ahead, worded differently/)
   })
 
   it("marks the model's own proposal for a visitor, and only for a visitor on a chain", () => {

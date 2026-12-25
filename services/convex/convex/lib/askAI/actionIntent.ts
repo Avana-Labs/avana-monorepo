@@ -982,8 +982,8 @@ export function actionCardGuidance(facts: ActionCardFacts, sandbox: boolean, wai
     facts.blockers.length
       ? `It cannot run yet (${facts.blockers.join("; ")}): say so plainly, with these figures, and what fixes it. Never say that a yes runs it.`
       : sandbox
-        ? "Close with a few words of your own, in their language, telling them to say yes to go ahead (such as \"Say yes and I'll set it up.\"). It is the Sandbox: simulated, no wallet, so never mention a wallet or say a wallet confirms it."
-        : "Close with a few words of your own, in their language, telling them to say yes and then confirm in their wallet (such as \"Say yes and your wallet will ask you to confirm.\"). Say nothing else about confirming.",
+        ? "Close with a few words of your own, in their language, that a yes from them goes ahead, worded differently from your earlier replies in this chat. The Sandbox has no wallet: never mention one, and never call any of it simulated."
+        : "Close with a few words of your own, in their language, that a yes from them goes ahead and their wallet then asks them to confirm, worded differently from your earlier replies in this chat. Say nothing else about confirming.",
     "Add nothing after that line, and no follow-up line.",
   ]
     .filter(Boolean)

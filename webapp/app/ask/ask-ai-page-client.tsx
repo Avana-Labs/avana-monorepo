@@ -598,7 +598,10 @@ export function buildFinancialCard(
           icons: marketIcons(stressPairOf(String(row.where ?? ""))),
           cells: [
             String(row.where ?? "Position"),
-            `${healthFactor(row.healthFactorBefore) ?? "∞"} → ${healthFactor(row.healthFactorAfter) ?? "∞"}`,
+            // A position with no debt has no health factor to move: "∞ → ∞" read as a figure.
+            row.healthFactorBefore == null && row.healthFactorAfter == null
+              ? "No debt"
+              : `${healthFactor(row.healthFactorBefore) ?? "∞"} → ${healthFactor(row.healthFactorAfter) ?? "∞"}`,
             formatUsdPair(row.collateralUsd, row.collateralAfterUsd)
               .map((figure) => maskAmount(figure, hideAmounts) ?? "$0.00")
               .join(" → "),
