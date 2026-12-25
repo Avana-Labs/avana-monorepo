@@ -68,8 +68,8 @@ export type UmbrellaPosition = {
   /** True when at least one tranche is past its withdrawal window with cooling USD still on it. */
   withdrawalWindowExpired: boolean
   /**
-   * Cumulative USD principal removed by slashes; 0 when never slashed. Convex-driven and
-   * persisted by the `simulateSlash` mutation — "simulate" means no chain, not client-synthetic.
+   * Cumulative USD principal removed by slashes; 0 when never slashed. Convex-driven, not
+   * client-synthetic.
    */
   slashedValueUsd: number
   /**
@@ -118,7 +118,7 @@ export type ConvexUmbrellaSessionState = {
     /** Server-computed: withdrawalWindowEndsAt < now && cooldownUsd > 0. */
     withdrawalWindowExpired: boolean
     /** Cumulative USD principal removed by slashes; persisted in Convex as slashedAmountUsd6
-     *  by the simulateSlash mutation (Convex-driven, not client-synthetic). */
+     *  (Convex-driven, not client-synthetic). */
     slashedAmountUsd?: number
     status: "open" | "closed"
     lastUpdatedAt: number

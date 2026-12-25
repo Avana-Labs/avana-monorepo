@@ -10,7 +10,6 @@ import { applyLiveRates } from "@sandbox/app/lib/currency/rates"
 import { FX_RATES_UPDATED_EVENT } from "@sandbox/app/lib/currency/rates"
 import type { CurrencyCode } from "@sandbox/app/components/display-preferences"
 import { validatedConvexPriceMap } from "@/app/lib/prices/validated-convex-price"
-import { registerPriceSubscription } from "./price-subscription-telemetry"
 
 /** A failing prices query must never take the page down: the subscriber just stops publishing. */
 class TokenPricesErrorBoundary extends React.Component<{ children: React.ReactNode }, { errored: boolean }> {
@@ -39,10 +38,6 @@ function ConvexTokenPricesQuery({
 }) {
   const snapshot = useQuery(api.prices.getPriceSnapshot, {})
   const providerStatus = useQuery(api.prices.getPriceStatus, {})
-  React.useEffect(() => {
-    const route = typeof window === "undefined" ? "" : window.location.pathname
-    return registerPriceSubscription(route)
-  }, [])
   const rows = snapshot?.prices
   // Quote map stays on getPriceSnapshot (no health read). Provider checkedAt is a separate
   // subscription so identical refreshes do not invalidate every price consumer.

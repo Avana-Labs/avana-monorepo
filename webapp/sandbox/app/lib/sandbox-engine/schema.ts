@@ -13,8 +13,6 @@
 import { defineSchema, defineTable } from "./schema-builder"
 import { v } from "./values"
 
-/** Wallet actions that make a user "engaged" with a market. */
-export const WALLET_EVENT_KINDS = ["supply", "withdraw", "borrow", "repay", "liquidation", "rewardsClaim"] as const
 
 const walletEventKind = v.union(
   v.literal("supply"),
@@ -25,9 +23,6 @@ const walletEventKind = v.union(
   v.literal("rewardsClaim"),
 )
 
-/** asset = single borrowable token, pool = LP collateral, lend = single-asset supply,
- *  multiply = leveraged collateral→borrow loop. */
-export const MARKET_SCOPES = ["asset", "pool", "lend", "multiply"] as const
 const marketScope = v.union(v.literal("asset"), v.literal("pool"), v.literal("lend"), v.literal("multiply"))
 
 /** Risk buckets mirror `RiskLevel` in `app/lib/borrow-detail/types.ts`. */
@@ -1172,7 +1167,7 @@ export default defineSchema({
     // Umbrella-only (optional so the shared table still fits borrow/lend/multiply rows).
     // `umbrellaCooldownTranches` is the per-tranche source of truth; these are the
     // DERIVED aggregate rollup over active tranches, recomputed after every tranche
-    // mutation (startCooldown / unstake / simulateSlash), so one-number callers still work:
+    // mutation (startCooldown / unstake), so one-number callers still work:
     //   cooldownAmountUsd6 = sum(amountUsd6); the three timestamps = min() across tranches.
     cooldownAmountUsd6: v.optional(v.string()),
     cooldownStartedAt: v.optional(v.number()),
@@ -1467,8 +1462,8 @@ export default defineSchema({
 
   /**
    * Live per-market umbrella state that mutates outside the frozen catalog. Source of
-   * truth once `simulateDeficit` / `simulateSlash` populates it; the UMBRELLA_MARKETS
-   * constant in `convex/sandbox/umbrella.ts` is the fallback.
+   * truth once a row exists; the UMBRELLA_MARKETS constant in `convex/sandbox/umbrella.ts`
+   * is the fallback.
    */
   umbrellaMarketState: defineTable({
     marketId: v.string(),

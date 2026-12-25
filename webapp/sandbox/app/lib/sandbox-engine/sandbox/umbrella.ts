@@ -1,7 +1,7 @@
 import { codedError } from "../codedError"
 import { v } from "../values"
 import type { MutationCtx, QueryCtx } from "../_generated/server"
-import { internalMutation, internalQuery, mutation, query } from "../_generated/server"
+import { internalMutation, mutation, query } from "../_generated/server"
 import type { Doc, Id } from "../_generated/dataModel"
 import { requireSandboxWallet } from "./auth"
 import { liquidCostAfterMove, readWalletLiquidBalance, upsertLiquidWalletBalance } from "../wallet/balances"
@@ -362,99 +362,6 @@ async function applyUmbrellaTotalsDelta(
   })
 }
 
-/** Recompute every market's totals from the positions (deploy-time seed / drift repair). */
-/**
- * One-off migration for WETH stakes written before the ledger used the reference price: their
- * `suppliedUsd6` holds USD at the stake-time LIVE price. The plan proposes the token count that
- * USD bought, at the WETH daily close on the stake day (`tokenPricesHistory`), falling back to
- * the reference price. Read-only; review it, then pass the rows to the apply mutation.
- */
-export const planUmbrellaWethLedgerMigration = internalQuery({
-  args: {},
-  handler: async (ctx) => {
-    const positions = await ctx.db
-      .query("positions")
-      .withIndex("by_product_market", (q) => q.eq("product", "umbrella").eq("marketSlug", "weth"))
-      .collect()
-    const plan = []
-    for (const position of positions) {
-      if (position.status !== "open") continue
-      const day = new Date(position.openedAt).toISOString().slice(0, 10)
-      const close = await ctx.db
-        .query("tokenPricesHistory")
-        .withIndex("by_symbol_day", (q) => q.eq("symbol", "weth").lte("day", day))
-        .order("desc")
-        .first()
-      const stakePriceUsd = close?.priceUsd ?? UMBRELLA_MARKETS.weth.priceUsd
-      const suppliedUsd = numberFromUsd6(position.suppliedUsd6)
-      const tokens = suppliedUsd / stakePriceUsd
-      plan.push({
-        positionId: position._id,
-        expectedSuppliedUsd6: position.suppliedUsd6 ?? "0",
-        stakeDay: close?.day ?? null,
-        stakePriceUsd,
-        tokens,
-        nextSuppliedUsd6: usd6(ledgerUsdFromTokens("weth", tokens)),
-      })
-    }
-    return plan
-  },
-})
-
-/**
- * Applies reviewed rows from `planUmbrellaWethLedgerMigration`. Each row patches only while the
- * position still holds `expectedSuppliedUsd6`, so a re-run is a no-op. Refuses positions with
- * active cooldown tranches (none existed when this was written); those need a tranche-aware pass.
- */
-export const applyUmbrellaWethLedgerMigration = internalMutation({
-  args: {
-    rows: v.array(v.object({ positionId: v.id("positions"), expectedSuppliedUsd6: v.string(), tokens: v.number() })),
-  },
-  handler: async (ctx, { rows }) => {
-    const now = Date.now()
-    let migrated = 0
-    let skipped = 0
-    for (const row of rows) {
-      const position = await ctx.db.get(row.positionId)
-      if (!position || position.product !== "umbrella" || position.marketSlug !== "weth") {
-        throw new Error(`not a WETH umbrella position: ${row.positionId}`)
-      }
-      if (position.suppliedUsd6 !== row.expectedSuppliedUsd6) {
-        skipped++
-        continue
-      }
-      if (!(row.tokens > 0) || !Number.isFinite(row.tokens)) throw new Error(`invalid tokens for ${row.positionId}`)
-      const tranches = await listActiveTranches(ctx, position.wallet, "weth")
-      if (tranches.some((tranche) => BigInt(tranche.amountUsd6) > 0n)) {
-        throw new Error(`position ${row.positionId} has active cooldown tranches`)
-      }
-      await ctx.db.patch(position._id, {
-        suppliedUsd6: usd6(ledgerUsdFromTokens("weth", row.tokens)),
-        revision: (position.revision ?? 0) + 1,
-      })
-      await applyUmbrellaTotalsDelta(ctx, "weth", position, await ctx.db.get(position._id), now)
-      migrated++
-    }
-    return { migrated, skipped }
-  },
-})
-
-export const rebuildUmbrellaMarketTotals = internalMutation({
-  args: {},
-  handler: async (ctx) => {
-    const now = Date.now()
-    const markets = Object.keys(UMBRELLA_MARKETS) as UmbrellaMarketId[]
-    for (const marketId of markets) {
-      const totals = await scanUmbrellaMarketTotals(ctx, marketId)
-      const next = { stakedUsd6: totals.staked.toString(), cooldownUsd6: totals.cooldown.toString(), updatedAt: now }
-      const row = await readUmbrellaMarketTotals(ctx, marketId)
-      if (row) await ctx.db.patch(row._id, next)
-      else await ctx.db.insert("umbrellaMarketTotals", { marketId, ...next })
-    }
-    return { markets: markets.length }
-  },
-})
-
 /**
  * Live umbrella market-state overlay (deficit + slash counters) from `umbrellaMarketState`,
  * falling back to the frozen catalog when a market has no row yet.
@@ -471,17 +378,6 @@ async function readUmbrellaMarketOverlay(ctx: QueryCtx | MutationCtx, marketId: 
     deficitOffsetUsd: row?.deficitOffsetUsd ?? catalog.deficitOffsetUsd,
     totalSlashedUsd: row?.totalSlashedUsd ?? 0,
   }
-}
-
-/**
- * Dev-controls guard for the time-warp / stress mutations (`simulateDeficit`,
- * `simulateSlash`, `dev.advanceCooldown`). Opt-in via `SANDBOX_DEV_CONTROLS` in `.env.local`,
- * with a production FLOOR: a production deployment fails closed even if the flag is set,
- * mirroring `isProductionBuild()` in app/lib/test-mode.ts.
- */
-export function assertSandboxDevControlsEnabled() {
-  if (process.env.NODE_ENV === "production") throw new Error("DEV_CONTROLS_DISABLED")
-  if (process.env.SANDBOX_DEV_CONTROLS !== "true") throw new Error("DEV_CONTROLS_DISABLED")
 }
 
 export const getSessionState = query({
@@ -1068,106 +964,3 @@ export const healSeedBalances = internalMutation({
   },
 })
 
-/** Dev-only: overwrite a market's live deficit so the stress view can demo a realized loss
- *  above the deficit offset. Gated by `SANDBOX_DEV_CONTROLS=true`. */
-export const simulateDeficit = mutation({
-  args: { wallet: v.string(), marketId: umbrellaMarketId, realizedUsd: v.number() },
-  handler: async (ctx, args) => {
-    assertSandboxDevControlsEnabled()
-    await requireSandboxWallet(ctx, args.wallet)
-    const overlay = await readUmbrellaMarketOverlay(ctx, args.marketId)
-    const now = Date.now()
-    const next = {
-      marketId: args.marketId,
-      currentDeficitUsd: Math.max(0, args.realizedUsd),
-      deficitOffsetUsd: overlay.deficitOffsetUsd,
-      totalSlashedUsd: overlay.totalSlashedUsd,
-      updatedAt: now,
-    }
-    if (overlay.row) await ctx.db.patch(overlay.row._id, next)
-    else await ctx.db.insert("umbrellaMarketState", next)
-    return { marketId: args.marketId, currentDeficitUsd: next.currentDeficitUsd }
-  },
-})
-
-/**
- * Dev-only: pro-rata slash across every open position for a market when the live deficit
- * exceeds the deficit offset. Active AND cooling stake are eligible — slashing applies until
- * the withdrawal window closes — while closed positions are exempt.
- */
-export const simulateSlash = mutation({
-  args: { wallet: v.string(), marketId: umbrellaMarketId },
-  handler: async (ctx, args) => {
-    assertSandboxDevControlsEnabled()
-    await requireSandboxWallet(ctx, args.wallet)
-    const overlay = await readUmbrellaMarketOverlay(ctx, args.marketId)
-    const slashable = Math.max(0, overlay.currentDeficitUsd - overlay.deficitOffsetUsd)
-    if (slashable <= 0) return { slashedUsd: 0, affected: 0 }
-    const now = Date.now()
-
-    const positions = await ctx.db
-      .query("positions")
-      .withIndex("by_product_market", (q) => q.eq("product", "umbrella").eq("marketSlug", args.marketId))
-      .collect()
-    const openPositions = positions.filter((row) => row.status === "open")
-    let totalEligibleUsd = 0
-    for (const row of openPositions) {
-      totalEligibleUsd += numberFromUsd6(row.suppliedUsd6) + numberFromUsd6(row.cooldownAmountUsd6)
-    }
-    if (totalEligibleUsd <= 0) return { slashedUsd: 0, affected: 0 }
-
-    const cap = Math.min(slashable, totalEligibleUsd)
-    const ratio = cap / totalEligibleUsd
-    let realized = 0
-    for (const row of openPositions) {
-      const suppliedUsd = numberFromUsd6(row.suppliedUsd6)
-      const cooldownUsd = numberFromUsd6(row.cooldownAmountUsd6)
-      const seizeStake = suppliedUsd * ratio
-      const seizeCooldown = cooldownUsd * ratio
-      const nextSupplied = Math.max(0, suppliedUsd - seizeStake)
-      const totalSeized = seizeStake + seizeCooldown
-      realized += totalSeized
-      const priorSlashed = numberFromUsd6(row.slashedAmountUsd6)
-      // Spread the cooling seizure pro-rata across the wallet's active tranches; a tranche
-      // driven to zero becomes "consumed" and the aggregate is refolded below.
-      const tranches = await listActiveTranches(ctx, row.wallet, args.marketId)
-      for (const tranche of tranches) {
-        const trancheUsd = Number(BigInt(tranche.amountUsd6)) / 1_000_000
-        const seize = trancheUsd * ratio
-        const nextUsd = Math.max(0, trancheUsd - seize)
-        if (nextUsd <= 1e-9) {
-          await ctx.db.patch(tranche._id, { amountUsd6: "0", status: "consumed", updatedAt: now })
-        } else {
-          await ctx.db.patch(tranche._id, { amountUsd6: usd6(nextUsd), updatedAt: now })
-        }
-      }
-      await ctx.db.patch(row._id, {
-        suppliedUsd6: usd6(nextSupplied),
-        slashedAmountUsd6: usd6(priorSlashed + totalSeized),
-        lastUpdatedAt: now,
-        revision: (row.revision ?? 0) + 1,
-      })
-      await recomputePositionAggregate(ctx, row.wallet, args.marketId, row._id, now)
-      await applyUmbrellaTotalsDelta(ctx, args.marketId, row, await ctx.db.get(row._id), now)
-      await ctx.db.insert("sandboxActivity", {
-        wallet: row.wallet,
-        kind: "umbrella_slash",
-        amountUsd: seizeStake + seizeCooldown,
-        marketSlug: args.marketId,
-        syntheticTxHash: `sim-umbrella-slash-${args.marketId}-${row._id}-${now.toString(36)}`,
-        at: now,
-      })
-    }
-
-    const nextOverlay = {
-      marketId: args.marketId,
-      currentDeficitUsd: Math.max(0, overlay.currentDeficitUsd - realized),
-      deficitOffsetUsd: overlay.deficitOffsetUsd,
-      totalSlashedUsd: overlay.totalSlashedUsd + realized,
-      updatedAt: now,
-    }
-    if (overlay.row) await ctx.db.patch(overlay.row._id, nextOverlay)
-    else await ctx.db.insert("umbrellaMarketState", nextOverlay)
-    return { slashedUsd: realized, affected: openPositions.length }
-  },
-})

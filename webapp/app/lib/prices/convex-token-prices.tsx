@@ -9,7 +9,6 @@ import { applyLiveRates } from "@/app/lib/currency/rates"
 import { FX_RATES_UPDATED_EVENT } from "@/app/lib/currency/rates"
 import type { CurrencyCode } from "@/app/components/display-preferences"
 import { validatedConvexPriceMap } from "./validated-convex-price"
-import { registerPriceSubscription } from "./price-subscription-telemetry"
 import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
 import { PRICES_STALE_AFTER_MS } from "@/app/lib/convex/public-reads"
 import { useFastQuery } from "@/app/lib/convex/use-fast-query"
@@ -41,10 +40,6 @@ function ConvexTokenPricesQuery({
 }) {
   const snapshot = useFastQuery(api.prices.getPriceSnapshot, {})
   const providerStatus = useFastQuery(api.prices.getPriceStatus, {})
-  React.useEffect(() => {
-    const route = typeof window === "undefined" ? "" : window.location.pathname
-    return registerPriceSubscription(route)
-  }, [])
   const rows = snapshot?.prices
   const statusSource = providerStatus
     ? {
