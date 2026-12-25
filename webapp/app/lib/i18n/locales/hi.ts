@@ -3285,6 +3285,8 @@ const dict: TranslationDictionary = {
   "Interest rate strategy": "ब्याज दर रणनीति",
   "What your position earns in a year, after its borrow cost.": "आपकी पोज़िशन एक साल में उधार की लागत के बाद क्या कमाती है।",
   "Oops, this market is only in the Sandbox.": "ओह, यह मार्केट सिर्फ़ सैंडबॉक्स में है।",
+  "This is a Sandbox asset.": "यह सैंडबॉक्स का एसेट है।",
+  "This is a Sepolia asset.": "यह Sepolia का एसेट है।",
   "It's a practice market with simulated funds, so it isn't on {network}.": "यह नकली फंड वाला अभ्यास मार्केट है, इसलिए यह {network} पर नहीं है।",
   "Skip to content": "सामग्री पर जाएँ",
   "APY leverage": "APY लेवरेज",

@@ -1,23 +1,22 @@
 import { connection } from "next/server"
-import { OpenInNetwork } from "@/app/components/network-mode/open-in-network"
-import { SandboxOnlyMarket } from "@/app/components/network-mode/sandbox-only-market"
-import { networkWithoutSandboxMarket } from "@/app/lib/sandbox-mode/sandbox-only-market"
-import { isSandboxRequest, networkOfMissingMarket } from "@/app/lib/network-mode/server"
 import type { Metadata } from "next"
 import { localizedTitle } from "@/app/lib/i18n/server-title"
-import { notFound, permanentRedirect } from "next/navigation"
+import { notFound } from "next/navigation"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { fetchLoopMarketDetail } from "@/app/lib/loop-system/data-server"
 import type { LoopMarketDetail } from "@/app/lib/loop-system/detail"
 import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 import { loopAboutDescription, loopFaqs } from "@/app/lib/loop-system/content"
+import { marketOfRoute } from "@/app/lib/market-address/route"
+import { NotFoundContent } from "@/app/not-found-content"
 import { LoopMarketDetailClientShell } from "./page-client-shell"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
 import { PageTransition } from "@/app/components/page-transition"
 
 type PageProps = {
-  params: Promise<{ marketId: string }>
+  params: Promise<{ network: string; spoke: string; pair: string }>
+  searchParams: Promise<{ borrow?: string | string[] }>
 }
 
 function loopPageTitle(detail: LoopMarketDetail) {
@@ -25,51 +24,36 @@ function loopPageTitle(detail: LoopMarketDetail) {
 }
 const FALLBACK_DESCRIPTION = "Explore Loop market details, leverage, swap fees and borrow rates on Avana."
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+async function marketOfPage({ params, searchParams }: PageProps) {
+  const [{ network, spoke, pair }, { borrow }] = await Promise.all([params, searchParams])
+  return marketOfRoute("loop", network, [spoke, pair], Array.isArray(borrow) ? borrow[0] : borrow)
+}
+
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
   await connection()
-  const { marketId } = await params
-  const detail = await fetchLoopMarketDetail(marketId).catch(() => null)
+  const market = await marketOfPage(props)
+  const detail = market.found ? await fetchLoopMarketDetail(market.id).catch(() => null) : null
   if (!detail) return { title: await localizedTitle("Page not found"), description: FALLBACK_DESCRIPTION }
   return buildSeoMetadata({
     title: `${loopPageTitle(detail)} · Loop`,
     description: loopAboutDescription(detail.market),
-    path: `/loop/markets/${detail.id}`,
+    path: market.path,
     index: true,
     keywords: [detail.market.pairLabel, detail.market.debt.symbol, "leveraged LP", "loop market", "Uniswap v4"],
   })
 }
 
-async function renamedLoopMarketId(marketId: string): Promise<string | null> {
-  let id = marketId.toLowerCase()
-  try {
-    id = decodeURIComponent(marketId).toLowerCase()
-  } catch {
-    // A malformed escape: the address is read as given.
-  }
-  if (id.includes("--") || !(await isSandboxRequest())) return null
-  const { getMultiplyMarketById } = await import("@sandbox/app/lib/multiply-system/catalog")
-  const market = getMultiplyMarketById(id)
-  if (!market) return null
-  const renamed = `${market.id}--${market.borrowAsset.symbol}`.toLowerCase()
-  return (await fetchLoopMarketDetail(renamed).catch(() => null)) ? renamed : null
-}
-
-export default async function LoopMarketDetailPage({ params }: PageProps) {
+export default async function LoopMarketDetailPage(props: PageProps) {
   await connection()
-  const { marketId } = await params
-
-  const detail = await fetchLoopMarketDetail(marketId)
-  if (!detail) {
-    const renamed = await renamedLoopMarketId(marketId)
-    if (renamed) permanentRedirect(`/loop/markets/${renamed}`)
-    const elsewhere = await networkOfMissingMarket(marketId)
-    if (elsewhere) return <OpenInNetwork mode={elsewhere} />
-    const network = await networkWithoutSandboxMarket("loop", marketId)
-    if (network) return <SandboxOnlyMarket product="loop" network={network} />
+  const market = await marketOfPage(props)
+  if (!market.found) {
+    if (market.otherNetwork) return <NotFoundContent otherNetwork={market.otherNetwork} />
     notFound()
   }
-  if (detail.id !== decodeURIComponent(marketId)) permanentRedirect(`/loop/markets/${detail.id}`)
-  const canonicalUrl = `${SITE_URL}/loop/markets/${marketId}`
+
+  const detail = await fetchLoopMarketDetail(market.id)
+  if (!detail) notFound()
+  const canonicalUrl = `${SITE_URL}${market.path}`
   return (
     <PageTransition>
       <>

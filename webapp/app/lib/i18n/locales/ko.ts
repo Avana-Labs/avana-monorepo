@@ -3257,6 +3257,8 @@ const dict: TranslationDictionary = {
   "Interest rate strategy": "이자율 전략",
   "What your position earns in a year, after its borrow cost.": "차입 비용을 뺀 포지션의 연간 수익입니다.",
   "Oops, this market is only in the Sandbox.": "이 마켓은 샌드박스에만 있습니다.",
+  "This is a Sandbox asset.": "샌드박스 자산입니다.",
+  "This is a Sepolia asset.": "Sepolia 자산입니다.",
   "It's a practice market with simulated funds, so it isn't on {network}.": "모의 자금을 쓰는 연습용 마켓이라 {network}에는 없습니다.",
   "Skip to content": "본문으로 건너뛰기",
   "APY leverage": "APY 기준 레버리지",

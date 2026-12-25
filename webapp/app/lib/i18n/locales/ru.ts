@@ -3300,6 +3300,8 @@ const dict: TranslationDictionary = {
   "Interest rate strategy": "Стратегия процентной ставки",
   "What your position earns in a year, after its borrow cost.": "Сколько позиция приносит за год после стоимости займа.",
   "Oops, this market is only in the Sandbox.": "Этот рынок есть только в песочнице.",
+  "This is a Sandbox asset.": "Это актив песочницы.",
+  "This is a Sepolia asset.": "Это актив Sepolia.",
   "It's a practice market with simulated funds, so it isn't on {network}.": "Это учебный рынок с условными средствами, поэтому в {network} его нет.",
   "Skip to content": "Перейти к содержимому",
   "APY leverage": "Плечо для APY",

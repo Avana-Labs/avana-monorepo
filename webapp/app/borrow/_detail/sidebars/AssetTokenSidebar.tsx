@@ -31,6 +31,7 @@ import {
   useAssetShellPool,
   useDetailRailTab,
 } from "./SidebarShell"
+import { marketHref } from "@/app/lib/market-address/book"
 
 type Props = { detail: AssetDetail; className?: string }
 
@@ -81,7 +82,7 @@ function TokenRail({
   embedActions?: boolean
 }) {
   const [tab, setTab] = useDetailRailTab<SidebarTab>("borrow", ASSET_TAB_IDS)
-  const closeHref = `/borrow/assets/${detail.row.id}`
+  const closeHref = marketHref("asset", detail.row.id)
   const session = useBorrowSessionContextOptional()
   const sessionLoad = useMarketsLoadState(!embedActions || !!session, 0)
   const fallbackMarket = React.useMemo(

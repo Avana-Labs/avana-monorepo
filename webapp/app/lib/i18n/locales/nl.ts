@@ -3300,6 +3300,8 @@ const dict: TranslationDictionary = {
   "Interest rate strategy": "Rentestrategie",
   "What your position earns in a year, after its borrow cost.": "Wat je positie in een jaar oplevert, na de leenkosten.",
   "Oops, this market is only in the Sandbox.": "Oeps, deze markt bestaat alleen in de Sandbox.",
+  "This is a Sandbox asset.": "Dit is een Sandbox-asset.",
+  "This is a Sepolia asset.": "Dit is een Sepolia-asset.",
   "It's a practice market with simulated funds, so it isn't on {network}.": "Het is een oefenmarkt met gesimuleerd geld, dus hij staat niet op {network}.",
   "Skip to content": "Naar inhoud",
   "APY leverage": "APY-hefboom",

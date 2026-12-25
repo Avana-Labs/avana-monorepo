@@ -1,9 +1,5 @@
 import { connection } from "next/server"
-import { OpenInNetwork } from "@/app/components/network-mode/open-in-network"
-import { SandboxOnlyMarket } from "@/app/components/network-mode/sandbox-only-market"
-import { networkWithoutSandboxMarket } from "@/app/lib/sandbox-mode/sandbox-only-market"
-import { networkOfMissingMarket } from "@/app/lib/network-mode/server"
-import { notFound, permanentRedirect } from "next/navigation"
+import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { localizedTitle } from "@/app/lib/i18n/server-title"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
@@ -16,19 +12,26 @@ import { fetchBorrowPage } from "@/app/lib/data/providers/borrow"
 import { canonicalBandSlug, groupBorrowPoolRows, poolBandSlugs } from "@/app/lib/borrow-system/pool-groups"
 import { preloadDetailQuickStats } from "@/app/lib/detail-page/quick-stats-preload"
 import { readPreloadedQuickStats } from "@/app/lib/detail-page/apply-preloaded-overlays"
+import { marketOfRoute } from "@/app/lib/market-address/route"
+import { NotFoundContent } from "@/app/not-found-content"
 import { BorrowMarketDetailClientShell } from "./page-client-shell"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
 import { PageTransition } from "@/app/components/page-transition"
 
 type PageProps = {
-  params: Promise<{ marketId: string }>
+  params: Promise<{ network: string; spoke: string; pair: string }>
+}
+
+async function marketOfPage(params: PageProps["params"]) {
+  const { network, spoke, pair } = await params
+  return marketOfRoute("pool", network, [spoke, pair])
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   await connection()
-  const { marketId } = await params
-  const detail = await getPoolDetailFromConvex(marketId)
+  const market = await marketOfPage(params)
+  const detail = market.found ? await getPoolDetailFromConvex(market.id) : null
   if (!detail)
     return {
       title: await localizedTitle("Page not found"),
@@ -37,7 +40,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return buildSeoMetadata({
     title: `${detail.hero.name} · Borrow`,
     description: detail.about.description,
-    path: `/borrow/collateral/${marketId}`,
+    path: market.path,
     index: true,
     keywords: [detail.hero.name, "LP collateral", "borrow against AMM positions"],
   })
@@ -45,12 +48,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function MarketDetailPage({ params }: PageProps) {
   await connection()
-  const { marketId } = await params
+  const market = await marketOfPage(params)
+  if (!market.found) {
+    if (market.otherNetwork) return <NotFoundContent otherNetwork={market.otherNetwork} />
+    notFound()
+  }
 
-  const slug = decodeURIComponent(marketId)
   const docs = await fetchCollateralMarketDocs()
-  const canonical = canonicalBandSlug(slug, docs)
-  if (canonical !== slug) permanentRedirect(`/borrow/collateral/${encodeURIComponent(canonical)}`)
+  // A pool's bands share its address; the page is its canonical band's.
+  const slug = canonicalBandSlug(market.id, docs)
+  const marketId = slug
   const bandSlugs = poolBandSlugs(slug, docs)
 
   const detailPromise = getPoolDetailFromConvex(marketId)
@@ -60,13 +67,7 @@ export default async function MarketDetailPage({ params }: PageProps) {
     detailPromise,
     fetchBorrowPage().catch(() => null),
   ])
-  if (!detailRaw) {
-    const elsewhere = await networkOfMissingMarket(marketId)
-    if (elsewhere) return <OpenInNetwork mode={elsewhere} />
-    const network = await networkWithoutSandboxMarket("pool", marketId)
-    if (network) return <SandboxOnlyMarket product="borrow" network={network} />
-    notFound()
-  }
+  if (!detailRaw) notFound()
   const bands = await fetchCollateralBands(slug, { docs, borrow })
   const detail = applyPoolPreloadedOverlays(detailRaw, {
     quickStats: readPreloadedQuickStats(quickStatsPreload),
@@ -78,7 +79,7 @@ export default async function MarketDetailPage({ params }: PageProps) {
       ).find((row) => row.id === slug)
     : undefined
   const pageDetail = poolRow ? { ...detail, row: { ...detail.row, ...poolRow } } : detail
-  const canonicalUrl = `${SITE_URL}/borrow/collateral/${marketId}`
+  const canonicalUrl = `${SITE_URL}${market.path}`
   return (
     <PageTransition>
       <>
