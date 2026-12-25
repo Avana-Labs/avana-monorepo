@@ -3,11 +3,15 @@
 
 // A page's address before it moved (a receipt to /activity, Swap to /actions/swap): a
 // notification already shown, or sent by a backend not yet updated, still names it (the app reads its saved links the
-// same way, app/lib/stored-links.ts).
+// same way, app/lib/stored-links.ts). A market's old address holds an id this worker cannot turn into today's, so it
+// opens the market's list.
 const currentHref = (href) =>
   href
     .replace(/^\/transactions(?=[/?#]|$)/, "/activity")
     .replace(/^\/swap(?=[/?#]|$)/, "/actions/swap")
+    .replace(/^\/(?:earn\/assets|lend\/markets|hub\/assets)(?:[/?#].*)?$/, "/earn")
+    .replace(/^\/borrow\/(?:assets|collateral|markets)(?:[/?#].*)?$/, "/borrow")
+    .replace(/^\/loop\/markets(?:[/?#].*)?$/, "/loop")
 
 /** A page of this app, never another site ("//host" is one); anything else opens the Portfolio. */
 const appHref = (href) => (typeof href === "string" && /^\/(?![/\\])/.test(href) ? currentHref(href) : "/portfolio")
