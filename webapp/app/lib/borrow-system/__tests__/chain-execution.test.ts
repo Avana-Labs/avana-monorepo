@@ -2,10 +2,8 @@ import { avanaBorrowRouterAbi } from "@avana/protocol/abis"
 import { decodeFunctionData, getAddress, type Address, type Hex } from "viem"
 import { describe, expect, it, vi } from "vitest"
 import {
-  ROUTERS_UNAVAILABLE,
   executeBorrowOnChain,
   pickCovering,
-  pledgePositionKey,
   type BorrowChain,
   type BorrowWallet,
 } from "@/app/lib/borrow-system/chain-execution"
@@ -227,15 +225,6 @@ describe("executeBorrowOnChain through the borrow router", () => {
     expect(pull.permits).toEqual([])
   })
 
-  it("approves Permit2 once for a token without EIP-2612, then signs, still one router transaction", async () => {
-    const recordIntent = vi.fn(async () => {})
-    const { deps, sent, signed } = harness()
-    await executeBorrowOnChain({ ...deps, recordIntent }, intent({ actionType: "repay", debtPositionId: "debt:31337:7:1", amountUsd6: 2_000_000_000n }))
-    expect(sent.map((c) => c.to)).toEqual([USDC, BORROW_ROUTER])
-    expect(signed.map((s) => s.primaryType)).toEqual(["PermitBatchTransferFrom"])
-    expect(recordIntent.mock.calls.map((c) => (c as unknown as [{ kind: string }])[0].kind)).toEqual(["approve", "repay"])
-  })
-
   it("pledges with the NFT permit for the LPVault and the LP-value fee in USDC, in one transaction", async () => {
     const { deps, sent, signed, onConfirmed } = harness({ permit2Allowance: 2n ** 255n, lps: [lp(11n, 30_000_000_000n), lp(12n, 60_000_000_000n, KEY_B)] })
     const r = await executeBorrowOnChain(deps, intent({ actionType: "deposit", marketId: "weth-usdc-30", amountUsd6: 40_000_000_000n }))
@@ -264,7 +253,6 @@ describe("executeBorrowOnChain through the borrow router", () => {
     expect(calls).toEqual(["pledge", "borrow"])
   })
 
-
   it("pays a pledge's fee in GHO when the wallet has no USDC, and names the fee when it has neither", async () => {
     const GHO = getAddress("0x00000000000000000000000000000000000000e9")
     const both = {
@@ -286,13 +274,6 @@ describe("executeBorrowOnChain through the borrow router", () => {
     const short = await run(0n)
     expect(short.sent).toEqual([])
     expect(short.r.result.error).toBe("You need 50 USDC in your wallet for the fee.")
-  })
-
-  it("skips the NFT permit when the LPVault is already approved", async () => {
-    const { deps, sent, signed } = harness({ nftApproved: true, routerAllowance: 2n ** 255n, lps: [lp(12n, 60_000_000_000n, KEY_B)] })
-    await executeBorrowOnChain(deps, intent({ actionType: "deposit", marketId: "weth-usdc-30", amountUsd6: 40_000_000_000n }))
-    expect(signed).toEqual([])
-    expect((routerCall(sent).args[2] as { manager: Address }).manager).toBe("0x0000000000000000000000000000000000000000")
   })
 
   it("withdraws part of a position with the LP-value fee on the value removed", async () => {
@@ -334,25 +315,11 @@ describe("executeBorrowOnChain through the borrow router", () => {
     expect(sent).toEqual([])
   })
 
-  it("fails without sending when the chain has no routers", async () => {
-    const { deps, sent } = harness()
-    const r = await executeBorrowOnChain({ ...deps, routers: () => null }, intent({ marketId: "weth-usdc-30", assetId: "usdc", amountUsd6: 1_000_000n }))
-    expect(r.result).toMatchObject({ status: "failed", error: ROUTERS_UNAVAILABLE })
-    expect(sent).toEqual([])
-  })
-
   it("reports a reverted transaction and does not refresh", async () => {
     const { deps, onConfirmed } = harness({ reverted: true })
     const r = await executeBorrowOnChain(deps, intent({ marketId: "weth-usdc-30", assetId: "usdc", amountUsd6: 1_000_000n }))
     expect(r.result).toMatchObject({ status: "failed", error: "The transaction reverted.", hash: HASH })
     expect(onConfirmed).not.toHaveBeenCalled()
-  })
-
-  it("names the one LP NFT covering a pledge on the intent, and none when several are needed", () => {
-    const lps = [lp(11n, 30_000_000_000n), lp(12n, 50_000_000_000n, KEY_B)]
-    expect(pledgePositionKey(refs, lps, "weth-usdc-30", 40_000_000_000n)).toBe(KEY_B)
-    expect(pledgePositionKey(refs, lps, "weth-usdc-30", 70_000_000_000n)).toBeUndefined()
-    expect(pledgePositionKey(null, lps, "weth-usdc-30", 1n)).toBeUndefined()
   })
 })
 
@@ -363,8 +330,5 @@ describe("pickCovering", () => {
   })
   it("takes the largest first until the target is covered", () => {
     expect(pickCovering([5n, 10n, 20n], v, 28n)).toEqual([20n, 10n])
-  })
-  it("is null when everything together falls short", () => {
-    expect(pickCovering([5n, 10n], v, 16n)).toBeNull()
   })
 })

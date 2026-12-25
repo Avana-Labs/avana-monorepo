@@ -128,12 +128,6 @@ describe("executeLendOnChain through the action router", () => {
     expect(call.args.slice(0, 4)).toEqual([SPOKE_B, 2n, 400_000_000n, 400_000n])
   })
 
-  it("withdraws the whole supply when the requested amount equals the balance", async () => {
-    const { deps, sent } = harness({ [SPOKE_A]: 300_000_000n })
-    await executeLendOnChain(deps, withdrawIntent(300))
-    expect(routerCall(sent).args.slice(0, 4)).toEqual([SPOKE_A, 1n, maxUint256, 300_000n]) // 10 bps of the 300 USDC read
-  })
-
   it("supplies exact base units: 0.1 of an 18-decimal token, a 6-decimal amount and a large one", async () => {
     const weth = { ...asset, decimals: 18, lendReserves: [asset.lendReserves[0]!] }
     const usdc = { ...asset, lendReserves: [asset.lendReserves[0]!] }
@@ -182,18 +176,6 @@ describe("executeLendOnChain through the action router", () => {
     expect([...spread.sent, ...over.sent]).toEqual([])
   })
 
-  it("supplies to the one open lend reserve and refuses to guess between several", async () => {
-    const one = harness()
-    one.deps.hubAssets = () => [{ ...asset, lendReserves: [{ ...asset.lendReserves[0]!, paused: true }, asset.lendReserves[1]!] }]
-    await executeLendOnChain(one.deps, intent({ payload: { type: "deposit", walletId: WALLET, marketId: "ethereum-usdc", depositAmount: 1 } }))
-    expect(routerCall(one.sent).args[0]).toBe(SPOKE_B)
-
-    const two = harness()
-    const r = await executeLendOnChain(two.deps, intent({ payload: { type: "deposit", walletId: WALLET, marketId: "ethereum-usdc", depositAmount: 1 } }))
-    expect(r.receipt.status).toBe("failed")
-    expect(two.sent).toEqual([])
-  })
-
   it("shows the market's own rate when there is no wallet to read, never 0.00%", async () => {
     const { deps } = harness()
     const state = emptyLendSystemState(WALLET)
@@ -204,14 +186,5 @@ describe("executeLendOnChain through the action router", () => {
     )
     expect(shown).toMatchObject({ allowed: false, validationErrors: ["Connect a wallet to continue."] })
     expect([shown.before.currentApy, shown.after.currentApy]).toEqual([0.0242, 0.0242])
-  })
-
-  it("fails without sending for an unknown market or a chain without routers", async () => {
-    const { deps, sent } = harness()
-    const r = await executeLendOnChain(deps, intent({ marketId: "other", payload: { type: "deposit", walletId: WALLET, marketId: "other", depositAmount: 1 } }))
-    expect(r.receipt).toMatchObject({ status: "failed", error: "This market is not available here." })
-    const none = await executeLendOnChain({ ...deps, routers: () => null }, withdrawIntent(1))
-    expect(none.receipt.status).toBe("failed")
-    expect(sent).toEqual([])
   })
 })

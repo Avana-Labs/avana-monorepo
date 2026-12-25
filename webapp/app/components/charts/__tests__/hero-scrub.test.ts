@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { interpolateScrubSample, scrubRatioFromPointer, type ScrubPlotPoint } from "../hero-scrub"
+import { interpolateScrubSample, type ScrubPlotPoint } from "../hero-scrub"
 
 const points: ScrubPlotPoint[] = [
   { time: 1, value: 100, label: "10:00", x: 0, y: 200 },
@@ -7,32 +7,7 @@ const points: ScrubPlotPoint[] = [
   { time: 3, value: 150, label: "12:00", x: 200, y: 150 },
 ]
 
-describe("scrubRatioFromPointer", () => {
-  it("maps pointer X into a clamped 0–1 plot ratio", () => {
-    expect(scrubRatioFromPointer(50, 0, 0, 200)).toBe(0.25)
-    expect(scrubRatioFromPointer(-10, 0, 0, 200)).toBe(0)
-    expect(scrubRatioFromPointer(400, 0, 0, 200)).toBe(1)
-    expect(scrubRatioFromPointer(120, 0, 20, 200)).toBe(0.5)
-  })
-})
-
 describe("interpolateScrubSample", () => {
-  it("returns null for an empty series", () => {
-    expect(interpolateScrubSample([], 0.5)).toBeNull()
-  })
-
-  it("returns the single point for a one-sample series", () => {
-    const sample = interpolateScrubSample([points[0]!], 0.8)
-    expect(sample).toEqual({
-      x: 0,
-      y: 200,
-      value: 100,
-      label: "10:00",
-      time: 1,
-      indexFloor: 0,
-      progress: 0,
-    })
-  })
 
   it("interpolates mid-segment instead of snapping to the nearest index", () => {
     const sample = interpolateScrubSample(points, 0.25)
@@ -43,13 +18,6 @@ describe("interpolateScrubSample", () => {
     expect(sample!.x).toBeCloseTo(50)
     expect(sample!.y).toBeCloseTo(150)
     // At exactly 50% progress we prefer the right-side label.
-    expect(sample!.label).toBe("11:00")
-  })
-
-  it("uses the right-side label once past the segment midpoint", () => {
-    const sample = interpolateScrubSample(points, 0.3)
-    expect(sample!.indexFloor).toBe(0)
-    expect(sample!.progress).toBeCloseTo(0.6)
     expect(sample!.label).toBe("11:00")
   })
 

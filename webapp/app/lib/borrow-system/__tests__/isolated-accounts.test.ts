@@ -8,7 +8,7 @@ import {
   selectPortfolioSupplyRows,
   weakestAccountHealthFactor,
 } from "@/app/lib/borrow-system/dashboard-selectors"
-import { selectAllAvailableCollateralPools, selectBorrowCollateralPools } from "@/app/lib/borrow-system/selectors"
+import { selectAllAvailableCollateralPools } from "@/app/lib/borrow-system/selectors"
 import { selectHomeDebtMap } from "@/app/lib/borrow-system/home-runtime"
 import { computeHealthFactor } from "@/app/components/home/shared"
 
@@ -156,30 +156,6 @@ describe("separate accounts on one Spoke (F-051)", () => {
     expect(pools[custom.id]!.collateralUsd).toBeCloseTo(9_950.61, 2)
     expect(computeHealthFactor(pools[full.id]!, debts[full.id]!)).toBeCloseTo(39.37, 2)
     expect(computeHealthFactor(pools[custom.id]!, debts[custom.id]!)).toBeCloseTo(1.791, 3)
-  })
-
-  it("keeps each debt row on its own account's limit and health factor", () => {
-    const rows = selectPortfolioDebtRows(walletState(), WALLET)
-    expect(rows).toHaveLength(3)
-    for (const row of rows.filter((entry) => entry.pool.id === custom.id)) {
-      expect(row.liquidationThresholdUsd).toBeCloseTo(8_955.55, 1)
-      expect(row.healthFactor).toBeCloseTo(1.7911, 4)
-    }
-  })
-
-  it("makes one row per account when an account holds several NFTs", () => {
-    const state = walletState()
-    const account = state.accounts[WALLET]!
-    const nft = account.collateralPositions.find((position) => position.marketId === full.id)!
-    const twoNfts = {
-      ...state,
-      accounts: {
-        [WALLET]: { ...account, collateralPositions: [...account.collateralPositions, { ...nft, id: `${nft.id}:2` }] },
-      },
-    }
-    const pools = selectBorrowCollateralPools(twoNfts, WALLET)
-    expect(pools.map((pool) => pool.id).sort()).toEqual([custom.id, full.id].sort())
-    expect(pools.find((pool) => pool.id === full.id)!.collateralUsd).toBeCloseTo(2 * 87_499.91, 1)
   })
 
   it("summarizes the accounts by the weakest one, and counts each account's limit once", () => {

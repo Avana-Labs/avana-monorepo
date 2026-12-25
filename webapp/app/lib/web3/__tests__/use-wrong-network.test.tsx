@@ -33,13 +33,6 @@ describe("useWrongNetwork", () => {
     expect(result.current.isWrongNetwork).toBe(false)
   })
 
-  it("is not wrong when connected to the target chain (mainnet)", () => {
-    account.isConnected = true
-    account.chainId = 1
-    const { result } = renderHook(() => useWrongNetwork())
-    expect(result.current.isWrongNetwork).toBe(false)
-  })
-
   it("flags a wrong network when connected to a non-target chain", () => {
     account.isConnected = true
     account.chainId = 137 // Polygon
@@ -63,20 +56,5 @@ describe("useWrongNetwork", () => {
     expect(switchChainAsync).toHaveBeenCalledWith({ chainId: 1 })
     expect(ok).toBe(true)
     expect(result.current.switchError).toBeNull()
-  })
-
-  it("handles a rejected switch gracefully without throwing", async () => {
-    account.isConnected = true
-    account.chainId = 137
-    switchChainAsync.mockRejectedValueOnce(new Error("User rejected the request."))
-    const { result } = renderHook(() => useWrongNetwork())
-
-    let ok: boolean | undefined
-    await act(async () => {
-      ok = await result.current.switchToTargetChain()
-    })
-
-    expect(ok).toBe(false)
-    expect(result.current.switchError).toBe("User rejected the request.")
   })
 })

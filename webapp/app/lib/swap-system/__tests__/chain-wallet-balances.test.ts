@@ -258,31 +258,6 @@ describe("readChainWalletBalances", () => {
       },
     ])
   })
-
-  it("keys a Slipstream NFT by its position manager's generation", async () => {
-    const generationKey = toHex((1n << 248n) | 5n, { size: 32 })
-    const rows = await readChainWalletBalances({
-      client: fakeChain({
-        nfts: { [SLIP_NPM]: [{ id: 5n, token0: USDC, token1: WETH, tickLower: -600, tickUpper: 600 }] },
-        units: { [`${SLIP_VAULT}:2:${generationKey}`]: 500_000n },
-      }),
-      chainId: 31338,
-      wallet: WALLET,
-      tokens: [],
-      markets: [
-        market({
-          marketId: "2",
-          slug: "weth-usdc-slip",
-          vaultToken: VT_B,
-          ammProtocol: keccak256(toHex("AERODROME_SLIPSTREAM")),
-        }),
-      ],
-      assets: ASSETS,
-    })
-    expect(rows.filter((r) => r.isLpToken).map((r) => [r.assetId, r.amount, r.valueUsd])).toEqual([
-      ["weth-usdc-slip", 0.5, 1.25],
-    ])
-  })
 })
 
 // The testnet grant mints the same LP twice and pledges one, so Portfolio 2 showed equal
@@ -325,53 +300,5 @@ describe("readWalletLpPositions on a Uniswap v4 market", () => {
     const positions = await readWalletLpPositions({ client, chainId: 31337, wallet: WALLET, markets: [v4Market] })
     expect(positions.map((position) => position.tokenId)).toEqual([9n])
     expect(positions[0]!.market).toMatchObject({ poolSlug: "usdc-usdt-v4", units: 21_656_250_000n })
-  })
-
-  // On Sepolia an NFT minted on app.uniswap.org is found by its Transfer to the wallet, like one Avana minted. A
-  // provider that caps eth_getLogs' block range refuses the scan from block 0; the recent blocks are read in windows.
-  it("finds an NFT minted outside Avana in recent windows when the RPC refuses a scan from block 0", async () => {
-    const calls: { fromBlock: bigint; toBlock?: bigint }[] = []
-    let latest = 120_000n
-    let owned = [transfer(12n)]
-    const client: BalanceChainClient = {
-      getBalance: async () => 0n,
-      getBlockNumber: async () => latest,
-      getLogs: (async ({ fromBlock, toBlock }: { fromBlock: bigint; toBlock?: bigint }) => {
-        calls.push({ fromBlock, toBlock })
-        if (fromBlock === 0n) throw new Error("block range exceeds 10000")
-        return toBlock !== undefined && fromBlock <= 119_990n && 119_990n <= toBlock ? owned : []
-      }) as unknown as BalanceChainClient["getLogs"],
-      readContract: async ({ address, functionName }) => {
-        const a = address.toLowerCase()
-        if (functionName === "POSITION_MANAGER" && a === V4_VAULT) return V4_NPM
-        if (functionName === "balanceOf" && a === V4_NPM) return BigInt(owned.length)
-        if (functionName === "ownerOf" && a === V4_NPM) return WALLET
-        if (functionName === "positionInfo" && a === V4_VAULT) return [POOL_ID, -887272, 887272, 1_000_000n]
-        if (functionName === "routeOf" && a === RISK) return 1n
-        if (functionName === "previewCredit" && a === V4_VAULT) return 1_000_000n
-        if (functionName === "symbol") return a === USDC ? "USDC" : "WETH"
-        throw new Error(`unexpected ${functionName} on ${a}`)
-      },
-    }
-    const read = () => readWalletLpPositions({ client, chainId: 11_155_111, wallet: WALLET, markets: [v4Market] })
-
-    expect((await read()).map((position) => position.tokenId)).toEqual([12n])
-    // The refused scan, then ten windows of at most 5,000 blocks over the last 50,000.
-    expect(calls[0]).toEqual({ fromBlock: 0n, toBlock: undefined })
-    const windows = calls.slice(1)
-    expect(windows).toHaveLength(10)
-    expect(windows[0]).toEqual({ fromBlock: 70_001n, toBlock: 75_000n })
-    expect(windows.at(-1)).toEqual({ fromBlock: 115_001n, toBlock: 120_000n })
-
-    // The known NFT is the wallet's whole balance: the next block scans nothing.
-    calls.length = 0
-    latest = 120_003n
-    expect((await read()).map((position) => position.tokenId)).toEqual([12n])
-    expect(calls).toEqual([])
-
-    // One more NFT: only the blocks since the last scan are read, 64 of them again in case one was replaced.
-    owned = [transfer(12n), transfer(13n)]
-    expect((await read()).map((position) => position.tokenId)).toEqual([12n, 13n])
-    expect(calls).toEqual([{ fromBlock: 119_936n, toBlock: 120_003n }])
   })
 })

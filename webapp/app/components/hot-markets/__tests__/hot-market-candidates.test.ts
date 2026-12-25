@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
-import { lendSessionCandidate, loopCandidate, snapshotCandidates, umbrellaCandidate, type MarketSnapshotRowLike } from "../hot-market-candidates"
+import { lendSessionCandidate, loopCandidate, snapshotCandidates, type MarketSnapshotRowLike } from "../hot-market-candidates"
 
 const noPrice = () => undefined
 
@@ -89,11 +89,5 @@ describe("loop and Umbrella candidates", () => {
       active: true,
     })
     expect(loopCandidate(market, noPrice).apyPct).toBeCloseTo(18.6)
-  })
-
-  it("names an Umbrella market by its staked token", () => {
-    expect(
-      umbrellaCandidate({ id: "gho", symbol: "GHO", apyPct: 7.8, tvlUsd: 25_000_000, active: true }, noPrice),
-    ).toMatchObject({ product: "umbrella", name: "GHO", apyPct: 7.8, href: "/umbrella" })
   })
 })

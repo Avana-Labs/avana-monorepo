@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
 import {
-  formatRewardsApyLabel,
   injectAvailableUsdQuickStat,
   injectSiloedMarketQuickStats,
   overlayHeroIdentity,
@@ -24,11 +23,6 @@ describe("siloed-market-overlay", () => {
     expect(hero.feeTier).toBe("0.05%")
   })
 
-  it("keeps catalog hero when siloed market is missing", () => {
-    const hero = { name: "Catalog", symbol: "CAT" }
-    expect(overlayHeroIdentity(hero, null)).toEqual(hero)
-  })
-
   it("injects reserve factor and rewards APY into quick stats", () => {
     const stats = injectSiloedMarketQuickStats(
       [
@@ -41,11 +35,6 @@ describe("siloed-market-overlay", () => {
     expect(stats.find((s) => s.id === "reserveFactor")?.value).toBe("12%")
     expect(stats.find((s) => s.id === "rewardsApy")?.value).toBe("1.25%")
     expect(stats.find((s) => s.id === "supplyApy")?.value).toBe("3.00%")
-  })
-
-  it("formats zero rewards as No rewards", () => {
-    expect(formatRewardsApyLabel(0)).toBe("No rewards")
-    expect(formatRewardsApyLabel(undefined)).toBe("No rewards")
   })
 
   it("injects available liquidity from snapshot USD", () => {

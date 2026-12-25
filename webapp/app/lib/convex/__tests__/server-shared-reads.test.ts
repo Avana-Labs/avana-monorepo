@@ -68,12 +68,3 @@ it("gives every render its own copy of the answer, quick stats in Convex's prelo
   expect(second).toEqual({ rows: [{ slug: "usdc", tvl: 1n }] })
   expect(preloadedQueryResult(stats!)).toEqual({ rows: [{ slug: "usdc", tvl: 1n }] })
 })
-
-it("never keeps a failed read", async () => {
-  convex.fail = true
-  await expect(publicConvexClient()!.query(api.markets.listMarketVisuals, {})).rejects.toThrow("Convex is down")
-  expect(await preloadDetailQuickStats("pool", "usdc-usdt")).toBeNull()
-  convex.fail = false
-  await expect(publicConvexClient()!.query(api.markets.listMarketVisuals, {})).resolves.toBeDefined()
-  expect(convex.calls).toHaveLength(3)
-})

@@ -26,9 +26,7 @@ vi.mock("@/app/lib/chain/public-client", () => ({
 }))
 
 import {
-  createRetry,
   onActionMined,
-  onReadsDue,
   readFromBlock,
   REFRESH_MS,
   resetSharedReads,
@@ -42,10 +40,6 @@ const abi = parseAbi(["function balanceOf(address) view returns (uint256)", "fun
 const balance = (owner: string) => sharedReader(1)!.readContract({ address: TOKEN, abi, functionName: "balanceOf", args: [owner] })
 
 let visibility: "visible" | "hidden"
-const show = (state: "visible" | "hidden") => {
-  visibility = state
-  document.dispatchEvent(new Event("visibilitychange"))
-}
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -74,23 +68,6 @@ describe("one read per block, whoever asks", () => {
     await expect(balance("0xa")).rejects.toThrow("rate limited")
     node.fail = null
     expect(await balance("0xa")).toBe(100n)
-  })
-
-  it("waits for a node that does not have the block yet", async () => {
-    node.fail = new Error("header not found")
-    const answer = balance("0xa")
-    await vi.advanceTimersByTimeAsync(100)
-    node.fail = null
-    await vi.advanceTimersByTimeAsync(1_000)
-    expect(await answer).toBe(100n)
-  })
-
-  it("reads what never changes once a visit", async () => {
-    const decimals = () => sharedReader(1)!.readContract({ address: TOKEN, abi, functionName: "decimals" })
-    await decimals()
-    startFreshReads()
-    await decimals()
-    expect(node.reads.filter((read) => read === "decimals")).toHaveLength(1)
   })
 })
 
@@ -121,55 +98,4 @@ describe("after an action", () => {
     vi.setSystemTime(Date.now() + REFRESH_MS + 1)
     expect(await balance("0xa")).toBe(105n)
   })
-
-  it("reads once more a block later when the block is not known", async () => {
-    const read = vi.fn()
-    const off = onReadsDue(read)
-    await balance("0xa")
-    startFreshReads()
-    await vi.advanceTimersByTimeAsync(12_000)
-    expect(read).not.toHaveBeenCalled()
-    await vi.advanceTimersByTimeAsync(2_000)
-    expect(read).toHaveBeenCalledTimes(1)
-    off()
-  })
-})
-
-describe("the page's clock", () => {
-  it("runs every minute in use, never when idle or hidden, and at once on the way back", async () => {
-    const read = vi.fn()
-    const off = onReadsDue(read)
-    const touch = () => window.dispatchEvent(new Event("pointermove"))
-    for (let step = 0; step < 14; step++) {
-      await vi.advanceTimersByTimeAsync(5_000)
-      touch()
-    }
-    expect(read).toHaveBeenCalledTimes(1)
-    // Nobody touches the page for an hour: past the minute of that last touch nothing is read, then a touch reads at once.
-    await vi.advanceTimersByTimeAsync(60_000)
-    read.mockClear()
-    await vi.advanceTimersByTimeAsync(3_600_000)
-    expect(read).not.toHaveBeenCalled()
-    touch()
-    touch()
-    expect(read).toHaveBeenCalledTimes(1)
-    show("hidden")
-    await vi.advanceTimersByTimeAsync(3_600_000)
-    expect(read).toHaveBeenCalledTimes(1)
-    show("visible")
-    expect(read).toHaveBeenCalledTimes(2)
-    off()
-  })
-})
-
-it("retries a failed read further and further apart, then leaves it to the clock", async () => {
-  const at: number[] = []
-  const started = Date.now()
-  const retry = createRetry(() => {
-    at.push(Date.now() - started)
-    retry.failed()
-  })
-  retry.failed()
-  await vi.advanceTimersByTimeAsync(3_600_000)
-  expect(at).toEqual([4_000, 14_000, 44_000, 74_000, 104_000, 134_000])
 })

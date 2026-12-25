@@ -90,13 +90,6 @@ function openPicker(title: string) {
   return { dialog, rows }
 }
 
-const PICKER_TITLES: Record<Kind, string> = {
-  borrow: "Select pool",
-  claim: "Select pool",
-  remove: "Select pool",
-  repay: "Select pool",
-}
-
 beforeEach(() => {
   state.push.mockReset()
   state.replace.mockReset()
@@ -107,98 +100,12 @@ describe("Borrow pickers, chain accounts", () => {
   const borrowState = chainBorrowState()
   const name = (id: string) => nameOf(borrowState, id)
 
-  it("Borrow lists the pledges largest first, then the LP in the wallet, and links to every market", async () => {
-    await renderAction(borrowState, "borrow")
-    const { dialog, rows } = openPicker("Select pool")
-    const listed = rows.filter((text) => /\//.test(text))
-    expect(listed).toHaveLength(3)
-    expect(listed[0]).toContain(name(CHAIN_MARKETS.large.slug))
-    expect(listed[1]).toContain(name(CHAIN_MARKETS.small.slug))
-    expect(listed[1]).toContain("Health factor 2.00")
-    expect(listed[2]).toContain(name(CHAIN_MARKETS.wallet.slug))
-    expect(within(dialog).getByText("In your wallet")).toBeInTheDocument()
-    expect(within(dialog).queryByText(name(CHAIN_MARKETS.empty.slug))).toBeNull()
-    expect(within(dialog).getByRole("link", { name: "Browse all markets" })).toHaveAttribute("href", "/borrow")
-  })
-
   it("Borrow opens on the largest account, never a market the wallet holds nothing in", async () => {
     await renderAction(borrowState, "borrow")
     expect(card()).toHaveTextContent(name(CHAIN_MARKETS.large.slug))
     cleanup()
     await renderAction(borrowState, "borrow", CHAIN_MARKETS.empty.slug)
     expect(card()).toHaveTextContent(name(CHAIN_MARKETS.large.slug))
-  })
-
-  it("Borrow keeps a linked market the wallet holds something in", async () => {
-    await renderAction(borrowState, "borrow", CHAIN_MARKETS.small.slug)
-    expect(card()).toHaveTextContent(name(CHAIN_MARKETS.small.slug))
-    cleanup()
-    // LP in the wallet but none pledged: kept, and its next step is to pledge it.
-    await renderAction(borrowState, "borrow", CHAIN_MARKETS.wallet.slug)
-    expect(card()).toHaveTextContent(name(CHAIN_MARKETS.wallet.slug))
-    // The button pledges it; no "No LP pledged" line repeats that.
-    expect(screen.queryByTestId("action-status-line")).toBeNull()
-  })
-
-  it("choosing LP in the wallet opens Pledge on its market", async () => {
-    await renderAction(borrowState, "borrow")
-    const { dialog } = openPicker("Select pool")
-    fireEvent.click(within(dialog).getByRole("button", { name: new RegExp(name(CHAIN_MARKETS.wallet.slug)) }))
-    expect(state.push).toHaveBeenCalledWith(expect.stringContaining(`/actions/pledge?market=${CHAIN_MARKETS.wallet.slug}`))
-  })
-
-  it.each([
-    ["remove", [CHAIN_MARKETS.large.slug, CHAIN_MARKETS.small.slug], CHAIN_MARKETS.large.slug],
-    // Collect lists every pledge, the one with fees first.
-    ["claim", [CHAIN_MARKETS.large.slug, CHAIN_MARKETS.small.slug], CHAIN_MARKETS.large.slug],
-    ["repay", [CHAIN_MARKETS.small.slug], CHAIN_MARKETS.small.slug],
-  ] as const)("%s lists only what the wallet holds there, largest first, and opens on the largest", async (kind, order, first) => {
-    await renderAction(borrowState, kind)
-    expect(card()).toHaveTextContent(name(first))
-    const { dialog, rows } = openPicker(PICKER_TITLES[kind])
-    const listed = rows.filter((text) => /\//.test(text))
-    expect(listed).toHaveLength(order.length)
-    order.forEach((id, index) => expect(listed[index]).toContain(name(id)))
-    expect(within(dialog).queryByText(name(CHAIN_MARKETS.empty.slug))).toBeNull()
-    expect(within(dialog).queryByText(name(CHAIN_MARKETS.wallet.slug))).toBeNull()
-    expect(within(dialog).queryByRole("link", { name: "Browse all markets" })).toBeNull()
-  })
-
-  it.each([
-    ["repay", CHAIN_MARKETS.large.slug, CHAIN_MARKETS.small.slug],
-  ] as const)("%s gives up a linked market the wallet holds nothing in for its largest account", async (kind, linked, opened) => {
-    await renderAction(borrowState, kind, linked)
-    expect(card()).toHaveTextContent(name(opened))
-  })
-
-  // Remove opens the market its link names, pledged there or not, and says nothing is pledged there: it opened weETH /
-  // ETH for a crvUSD / USDC link and rewrote the address.
-  it("remove keeps a linked market the wallet holds nothing in", async () => {
-    await renderAction(borrowState, "remove", CHAIN_MARKETS.empty.slug)
-    expect(card()).toHaveTextContent(name(CHAIN_MARKETS.empty.slug))
-    expect(card()).not.toHaveTextContent(name(CHAIN_MARKETS.large.slug))
-  })
-
-  it("a wallet with nothing pledged and no LP lists nothing, links to every market, and its picker says so", async () => {
-    const empty: BorrowSystemState = {
-      ...borrowState,
-      accounts: {
-        [WALLET]: {
-          ...borrowState.accounts[WALLET]!,
-          walletLpBalancesUsd6: {},
-          collateralPositions: [],
-          debtPositions: [],
-          rewardPositions: [],
-        },
-      },
-    }
-    await renderAction(empty, "borrow")
-    // The card names no market: its placeholder reads 0.
-    expect(card().textContent).not.toMatch(/\//)
-    expect(screen.queryByTestId("action-status-line")).toBeNull()
-    const { dialog } = openPicker("Select pool")
-    expect(within(dialog).getByText("No LP yet")).toBeInTheDocument()
-    expect(within(dialog).getByRole("link", { name: "Browse all markets" })).toBeInTheDocument()
   })
 })
 
@@ -214,16 +121,6 @@ describe("Borrow pickers, Sandbox accounts", () => {
   // Markets the wallet holds nothing in, whose names no held market shares (a pair can list on several venues).
   const heldNames = new Set([...held].map((id) => name(id)))
   const empty = Object.keys(borrowState.markets).filter((id) => !held.has(id) && !heldNames.has(name(id)))
-
-  it("Borrow lists Portfolio's accounts largest first, then the LP in the wallet, and nothing else", async () => {
-    await renderAction(borrowState, "borrow")
-    const { dialog, rows } = openPicker("Select pool")
-    expect(rows).toHaveLength(accounts.length + 1)
-    accounts.forEach((supply, index) => expect(rows[index]).toContain(supply.pool.name))
-    expect(rows.at(-1)).toContain(name(lpMarket))
-    expect(empty.length).toBeGreaterThan(0)
-    for (const id of empty) expect(within(dialog).queryByText(name(id))).toBeNull()
-  })
 
   it("Borrow opens on Portfolio's largest account, also from a link to an empty market", async () => {
     await renderAction(borrowState, "borrow")

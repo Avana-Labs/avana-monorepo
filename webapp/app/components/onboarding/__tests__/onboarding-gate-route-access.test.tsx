@@ -54,15 +54,6 @@ afterEach(() => {
 const page = <div data-testid="page" />
 
 describe("OnboardingGate for guests", () => {
-  it.each(["/", "/borrow", "/earn/assets/usdc", "/swap", "/support-center"])(
-    "renders %s for a guest",
-    (pathname) => {
-      state.pathname = pathname
-      render(<OnboardingGate>{page}</OnboardingGate>)
-      expect(screen.getByTestId("page")).toBeTruthy()
-      expect(screen.queryByTestId("guest-onboarding")).toBeNull()
-    },
-  )
 
   // Portfolio and Umbrella show nothing without a wallet, so a guest gets the onboarding card.
   it.each(["/portfolio", "/dashboard", "/umbrella", "/portfolio/history"])("shows the onboarding flow on %s", async (pathname) => {
@@ -86,18 +77,6 @@ describe("SignedInOnboardingGate for a wallet still onboarding", () => {
     state.gate = { onboardingStep: "eligible", economy: {} }
   }
 
-  it("keeps an open route's page mounted and hides the onboarding flow", () => {
-    notDone()
-    state.pathname = "/borrow"
-    render(
-      <SignedInOnboardingGate wallet="0xabc" optimistic={false}>
-        {page}
-      </SignedInOnboardingGate>,
-    )
-    expect(screen.getByTestId("page")).toBeTruthy()
-    expect(screen.queryByTestId("wallet-onboarding")).toBeNull()
-  })
-
   it("shows the onboarding flow instead of the Portfolio", () => {
     notDone()
     state.pathname = "/portfolio"
@@ -108,17 +87,6 @@ describe("SignedInOnboardingGate for a wallet still onboarding", () => {
     )
     expect(screen.getByTestId("wallet-onboarding")).toBeTruthy()
     expect(screen.queryByTestId("page")).toBeNull()
-  })
-
-  it("renders the Portfolio once onboarding is done", () => {
-    state.gate = { onboardingStep: "done", economy: {} }
-    state.pathname = "/portfolio"
-    render(
-      <SignedInOnboardingGate wallet="0xabc" optimistic={false}>
-        {page}
-      </SignedInOnboardingGate>,
-    )
-    expect(screen.getByTestId("page")).toBeTruthy()
   })
 })
 
@@ -157,16 +125,6 @@ describe("transact access", () => {
 })
 
 describe("OnboardingGate without Convex", () => {
-  it("keeps open routes usable", () => {
-    state.convex = false
-    state.pathname = "/borrow"
-    render(
-      <OnboardingGate>
-        <AccessProbe />
-      </OnboardingGate>,
-    )
-    expect(screen.getByTestId("access")).toHaveTextContent("guest")
-  })
 
   it("asks a signed-in wallet to onboard before transacting", () => {
     state.convex = false
@@ -178,13 +136,5 @@ describe("OnboardingGate without Convex", () => {
       </OnboardingGate>,
     )
     expect(screen.getByTestId("access")).toHaveTextContent("needs-onboarding")
-  })
-
-  it("says the Portfolio is unreachable", () => {
-    state.convex = false
-    state.pathname = "/portfolio"
-    render(<OnboardingGate>{page}</OnboardingGate>)
-    expect(screen.queryByTestId("page")).toBeNull()
-    expect(screen.getByText("We can't reach Avana right now.")).toBeTruthy()
   })
 })

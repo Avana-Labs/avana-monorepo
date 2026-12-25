@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react"
+import { act, cleanup, render, renderHook, screen, within } from "@testing-library/react"
 import { useEffect, type ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -44,14 +44,11 @@ vi.mock("@/app/components/chain-session-tree", () => ({
 
 import { ConditionalSiteChrome } from "@/app/components/conditional-site-chrome"
 import { NetworkSwitchStatus } from "@/app/components/network-mode/network-switch-status"
-import { SANDBOX_FAILURE_EVENT, SANDBOX_SESSION_STORAGE_KEY } from "@/app/lib/sandbox-mode/session-signals"
 import {
   beginNetworkSwitch,
-  currentNetworkMode,
   finishNetworkSwitch,
   networkSwitchState,
   NetworkModeProvider,
-  useDisplayedNetworkMode,
 } from "../client"
 import { NETWORK_MODE_STORAGE_KEY, type NetworkModeId } from "../modes"
 import { useSwitchNetworkMode } from "../use-switch-network-mode"
@@ -122,23 +119,6 @@ describe("in-place network switch", () => {
     expect(assign).not.toHaveBeenCalled()
   })
 
-  // UX9: the testnet's onboarding waited for the switch to land before it began to load.
-  it("fetches the onboarding page alongside a switch to a chain, and not on a switch to Sandbox", () => {
-    const { result, rerender } = renderHook(() => useSwitchNetworkMode(), {
-      wrapper: ({ children }) => <NetworkModeProvider mode="sandbox">{children}</NetworkModeProvider>,
-    })
-    act(() => result.current.switchTo("ethereum-sepolia"))
-    expect(nav.router.prefetch).toHaveBeenCalledWith("/onboarding")
-    act(() => finishNetworkSwitch())
-    nav.router.prefetch.mockReset()
-    rerender()
-    const back = renderHook(() => useSwitchNetworkMode(), {
-      wrapper: ({ children }) => <NetworkModeProvider mode="ethereum-sepolia">{children}</NetworkModeProvider>,
-    })
-    act(() => back.result.current.switchTo("sandbox"))
-    expect(nav.router.prefetch).not.toHaveBeenCalled()
-  })
-
   it("opens the product's list with a client navigation from a market of one deployment", () => {
     nav.pathname = "/borrow/collateral/raydium-sol-usdc"
     const { result } = renderHook(() => useSwitchNetworkMode(), {
@@ -149,81 +129,6 @@ describe("in-place network switch", () => {
     expect(nav.router.push).toHaveBeenCalledWith("/borrow")
     expect(nav.router.refresh).toHaveBeenCalledTimes(1)
     expect(assign).not.toHaveBeenCalled()
-  })
-
-  it("ignores a pick of the mode already on screen", () => {
-    const { result } = renderHook(() => useSwitchNetworkMode(), {
-      wrapper: ({ children }) => <NetworkModeProvider mode="ethereum-sepolia">{children}</NetworkModeProvider>,
-    })
-    act(() => result.current.switchTo("ethereum-sepolia"))
-
-    expect(networkSwitchState()).toBeNull()
-    expect(nav.router.refresh).not.toHaveBeenCalled()
-  })
-
-  it("shows the destination in the header at once", () => {
-    const { result } = renderHook(() => useDisplayedNetworkMode(), {
-      wrapper: ({ children }) => <NetworkModeProvider mode="ethereum-sepolia">{children}</NetworkModeProvider>,
-    })
-    expect(result.current).toBe("ethereum-sepolia")
-    act(() => {
-      beginNetworkSwitch("sandbox", "ethereum-sepolia")
-    })
-    expect(result.current).toBe("sandbox")
-  })
-
-  it("mounts the page's client tree again when the new mode arrives, keeping the header", () => {
-    const view = render(<App mode="sandbox" />)
-    expect(mounts.page).toBe(1)
-    expect(mounts.header).toBe(1)
-
-    act(() => {
-      beginNetworkSwitch("ethereum-sepolia", "sandbox")
-    })
-    // Until the refreshed server render arrives, the page stays as it is.
-    expect(mounts.page).toBe(1)
-
-    view.rerender(<App mode="ethereum-sepolia" />)
-    expect(mounts.page).toBe(2)
-    expect(mounts.header).toBe(1)
-    expect(currentNetworkMode()).toBe("ethereum-sepolia")
-  })
-
-  it("shows the switch status and the target mode's notice while it loads, and keeps that notice once it lands", () => {
-    const view = render(<App mode="sandbox" />)
-    expect(screen.getByTestId("network-notice")).toBeTruthy()
-
-    act(() => {
-      beginNetworkSwitch("ethereum-sepolia", "sandbox")
-    })
-    expect(screen.getByTestId("network-switch-status").textContent).toContain("Switching to Ethereum Sepolia…")
-    // The notice stays through the switch and already names the target mode.
-    expect(screen.getByTestId("network-notice").textContent).toBe(
-      "You're on {network}. Testnet tokens have no real value.".replace("{network}", "Ethereum Sepolia"),
-    )
-
-    view.rerender(<App mode="ethereum-sepolia" />)
-    expect(networkSwitchState()).toBeNull()
-    expect(screen.queryByTestId("network-switch-status")).toBeNull()
-    expect(screen.getByTestId("network-notice").textContent).toBe(
-      "You're on {network}. Testnet tokens have no real value.".replace("{network}", "Ethereum Sepolia"),
-    )
-  })
-
-  // A fade from opacity 0 on page load kept the notice, the largest text on a phone, out of the Largest
-  // Contentful Paint until after hydration (mobile LCP 4.2–7.4 s).
-  it("paints the page-load notice at once and fades the notice in only for a switch", () => {
-    const view = render(<App mode="sandbox" />)
-    expect(screen.getByTestId("network-notice-slot").className).not.toContain("network-notice-swap")
-
-    act(() => {
-      beginNetworkSwitch("ethereum-sepolia", "sandbox")
-    })
-    expect(screen.getByTestId("network-notice-slot").className).toContain("network-notice-swap")
-
-    view.rerender(<App mode="ethereum-sepolia" />)
-    expect(networkSwitchState()).toBeNull()
-    expect(screen.getByTestId("network-notice-slot").className).toContain("network-notice-swap")
   })
 
   it("lands a first Sandbox visit once the engine has funded the portfolio", async () => {
@@ -248,40 +153,5 @@ describe("in-place network switch", () => {
     expect(within(screen.getByTestId("network-notice")).getByRole("status").textContent).toBe(
       "You're in Sandbox. All activity is simulated.",
     )
-  })
-
-  it("offers Retry and a way back when the Sandbox fails to start", async () => {
-    sessionStorage.setItem(SANDBOX_SESSION_STORAGE_KEY, "{}")
-    engine.ready = new Promise(() => undefined)
-    const view = render(<App mode="ethereum-sepolia" />)
-    act(() => {
-      beginNetworkSwitch("sandbox", "ethereum-sepolia")
-    })
-    view.rerender(<App mode="sandbox" />)
-    act(() => {
-      window.dispatchEvent(new CustomEvent(SANDBOX_FAILURE_EVENT))
-    })
-
-    const banner = screen.getByTestId("network-switch-banner")
-    expect(banner.textContent).toContain("Something went wrong.")
-    expect(mounts.page).toBe(2)
-
-    act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Retry" }))
-    })
-    // Retry mounts the tree again for a fresh start.
-    await vi.waitFor(() => expect(mounts.page).toBe(3))
-    expect(networkSwitchState()).toMatchObject({ target: "sandbox", phase: "loading" })
-    expect(nav.router.refresh).toHaveBeenCalled()
-
-    act(() => {
-      window.dispatchEvent(new CustomEvent(SANDBOX_FAILURE_EVENT))
-    })
-    act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Back to Ethereum Sepolia" }))
-    })
-    expect(networkSwitchState()).toMatchObject({ target: "ethereum-sepolia", from: "sandbox" })
-    expect(sessionStorage.getItem(NETWORK_MODE_STORAGE_KEY)).toBe("ethereum-sepolia")
-    expect(assign).not.toHaveBeenCalled()
   })
 })

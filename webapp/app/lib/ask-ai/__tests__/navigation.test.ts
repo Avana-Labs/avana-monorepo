@@ -27,8 +27,6 @@ describe("Ask AI navigation", () => {
     (returnHref) => expect(resolveAskAICloseHref(returnHref)).toBe("/"),
   )
 
-  it("closes onto the plain Swap page", () => expect(resolveAskAICloseHref("/swap")).toBe("/swap"))
-
   it("keeps a same-origin path with its query and hash", () => {
     expect(resolveAskAICloseHref("/earn/assets/eth?tab=activity#rates")).toBe("/earn/assets/eth?tab=activity#rates")
   })

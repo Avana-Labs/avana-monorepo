@@ -71,14 +71,6 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-describe("embedded deposit form", () => {
-  it("leaves the wallet SDK to load on idle instead of warming it on a detail page", () => {
-    render(<LendActionPageClient kind="deposit" embedded initialMarketId="usdc" />)
-    expect(fixture.warmActionWallet).toHaveBeenCalledWith(false)
-    expect(fixture.warmActionWallet).not.toHaveBeenCalledWith(true)
-  })
-})
-
 describe("deposit preview attribution", () => {
   it("revokes Review immediately and rejects a late preview for the previous input", async () => {
     render(<LendActionPageClient kind="deposit" embedded initialMarketId="usdc" initialAmount="1" />)

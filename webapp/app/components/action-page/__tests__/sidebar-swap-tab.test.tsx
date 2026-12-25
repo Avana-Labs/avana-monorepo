@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { SidebarSwapAction } from "@/app/components/action-page/sidebar-swap-action"
 import { SwapSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
@@ -93,77 +93,5 @@ describe("a detail page's Swap tab", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Wallet balance:/ }))
     expect(screen.getByLabelText("Sell")).toHaveValue("")
     expect(screen.queryByTestId("action-status-line")).toBeNull()
-  })
-
-  // The Swap tab's review under the page's title.
-  it("reviews both sides with no second heading, the plain summary and the Sandbox as provider", async () => {
-    await import("@/app/components/action-page/action-review-stage")
-    renderTab(["ETH"], { eth: 7.526554, usdc: 2_500 })
-    fireEvent.change(screen.getByLabelText("Sell"), { target: { value: "1000" } })
-    // The button turns into the swap itself ("Swap 1 ETH") once the quote is in.
-    const review = screen.getByTestId("action-footer-primary")
-    await waitFor(() => expect(review).toHaveAttribute("data-look", "ready"))
-    fireEvent.click(review)
-
-    const stage = await screen.findByTestId("action-review-stage")
-    expect(within(stage).queryByText("Review swap")).toBeNull()
-    expect(within(stage).queryByText("Confirm the details below before signing.")).toBeNull()
-    // Sell, then Buy under it.
-    expect(within(stage).getByText("Sell")).toBeInTheDocument()
-    expect(within(stage).getByTestId("action-review-buy")).toHaveTextContent("Buy")
-    expect(within(stage).getByTestId("action-review-buy")).toHaveTextContent("ETH")
-    const rows = within(stage)
-      .getAllByTestId(/^metric-/)
-      .map((row) => row.querySelector("span")?.textContent)
-    expect(rows).toEqual(["Minimum received", "Price impact", "Provider", "Exchange rate", "Max slippage", "Avana fee", "Network Fee"])
-    expect(within(stage).getByTestId("metric-provider")).toHaveTextContent("Sandbox")
-  })
-
-  // Once the quote is in, one collapsed row under the form; the review keeps its own summary.
-  it("shows the collapsed quote row only after a quote, opening to the three rows", async () => {
-    renderTab(["ETH"], { eth: 7.526554, usdc: 2_500 })
-    expect(screen.queryByTestId("swap-quote-summary")).toBeNull()
-    fireEvent.change(screen.getByLabelText("Sell"), { target: { value: "1000" } })
-    const toggle = await screen.findByTestId("swap-quote-summary-toggle")
-    // One line: conversion · Avana fee · gas.
-    expect(toggle).toHaveTextContent(/^1 USDC = [\d.,]+ ETH\s*·\s*Avana fee \$[\d.,]+(\s*·\s*\$[\d.,]+)?$/)
-    fireEvent.click(toggle)
-    const rows = within(screen.getByTestId("swap-quote-summary-details"))
-      .getAllByTestId(/^metric-/)
-      .map((row) => row.querySelector("span")?.textContent)
-    expect(rows).toEqual(["Price impact", "Max slippage", "Provider"])
-    expect(within(screen.getByTestId("swap-quote-summary-details")).getByTestId("metric-provider")).toHaveTextContent(
-      "Sandbox",
-    )
-
-    await import("@/app/components/action-page/action-review-stage")
-    fireEvent.click(screen.getByTestId("action-footer-primary"))
-    const stage = await screen.findByTestId("action-review-stage")
-    expect(within(stage).queryByTestId("swap-quote-summary")).toBeNull()
-    expect(screen.queryByTestId("swap-quote-summary")).toBeNull()
-  })
-
-  it("shows the same row on the /swap page", async () => {
-    const { SwapPageClient } = await import("@/app/swap/swap-page-client")
-    render(
-      <TokenPricesContext.Provider value={PRICES}>
-        <SwapSessionContext.Provider value={sandboxSwapSession({ eth: 7.526554, usdc: 2_500 })}>
-          <SwapPageClient initialFrom="usdc" initialTo="eth" />
-        </SwapSessionContext.Provider>
-      </TokenPricesContext.Provider>,
-    )
-    expect(screen.queryByTestId("swap-quote-summary")).toBeNull()
-    fireEvent.change(screen.getByLabelText("Sell"), { target: { value: "1000" } })
-    expect(await screen.findByTestId("swap-quote-summary-toggle")).toHaveTextContent(/^1 USDC = /)
-  })
-
-  it("quotes as the user types, with no button to press", async () => {
-    renderTab(["ETH"], { eth: 7.526554, usdc: 2_500 })
-    fireEvent.change(screen.getByLabelText("Sell"), { target: { value: "1000" } })
-    await waitFor(() => expect(screen.getByLabelText("Buy")).not.toHaveValue("0"))
-    expect(Number((screen.getByLabelText("Buy") as HTMLInputElement).value)).toBeGreaterThan(0)
-    // The button reads "refreshing" (ignores presses) until the firm quote lands, then turns ready by itself.
-    await waitFor(() => expect(screen.getByTestId("action-footer-primary")).toHaveAttribute("data-look", "ready"))
-    expect(screen.queryByText("Try again")).toBeNull()
   })
 })

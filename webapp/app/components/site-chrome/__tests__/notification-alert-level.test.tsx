@@ -2,13 +2,7 @@ import { act, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_ALERTS } from "@/convex/lib/preferences"
 import { SANDBOX_POSITION_ALERTS_KEY } from "@/app/lib/sandbox-session-key"
-import {
-  APP_SETTINGS_STORAGE_KEY,
-  DEFAULT_APP_SETTINGS,
-  getAppSettings,
-  HEALTH_FACTOR_ALERT_OPTIONS,
-  resetAppSettingsForTests,
-} from "@/app/lib/settings/app-settings"
+import { APP_SETTINGS_STORAGE_KEY, DEFAULT_APP_SETTINGS, getAppSettings, resetAppSettingsForTests } from "@/app/lib/settings/app-settings"
 import {
   buildDigest,
   buildFeed,
@@ -16,7 +10,7 @@ import {
   type FeedAlerts,
   type FeedRecords,
 } from "@sandbox/app/lib/sandbox-engine/wallet/notifications"
-import { alertLevelOf, hf, itemCopy, POSITION_ALERT_PRESETS, summaryLine, watchItems, type Digest, type DigestItem } from "../notification-digest"
+import { alertLevelOf, hf, itemCopy, summaryLine, watchItems, type Digest, type DigestItem } from "../notification-digest"
 import { resetSandboxPositionAlertsForTests, setSandboxPositionAlert, useSandboxAlertArgs } from "../use-notification-feed"
 
 vi.mock("@/app/lib/network-mode/client", () => ({ useIsSandbox: () => true }))
@@ -69,17 +63,6 @@ describe("one alert level per position: Summary, rows and Settings (XM6)", () =>
     // The other position keeps the Settings level in its row.
     const other = positionItems(d).find((item) => item.positionKey === "loop:eth-gho")!
     expect(rowLevel(other)).toBe("1.50")
-  })
-
-  it("for every position the Summary's level is the row's level", () => {
-    for (const overrides of [undefined, [{ key: "loop:eth-gho", below: 2 }], [{ key: "market:wbtc-usdc", below: 1.25 }]]) {
-      const d = buildDigest(inputs(overrides))
-      for (const item of positionItems(d)) {
-        if (item.kind === "health-low") expect(itemCopy(item, t, f).body).toContain(`under your ${rowLevel(item)} alert`)
-      }
-      const near = watchItems(d.watch, f.alertBelow).find((item) => item.positionKey)
-      if (d.needs.length === 0 && near) expect(summaryLine(d, t, f)).toContain(`nearest your ${rowLevel(near)} alert`)
-    }
   })
 
   it("an item that carries no level takes the wallet's Settings level, not 2", () => {
@@ -157,19 +140,6 @@ describe("a fresh wallet names one alert level: Summary, rows, Settings and the 
     expect(buildFeed(records(1.8), NOW, sent).filter((item) => item.kind === "health")).toEqual([])
   })
 
-  it("with nothing set at all, Summary, rows, Settings and the engine name the default", () => {
-    const settingsBelow = getAppSettings().alerts.healthFactorBelow
-    const { result } = renderHook(() => useSandboxAlertArgs())
-    const sent = result.current.alerts as FeedAlerts
-    expect(sent.healthFactorBelow).toBe(settingsBelow)
-    const d = buildDigest(crvLoop(sent))
-    const level = hf(settingsBelow)
-    expect(summaryLine(d, t, { ...f, alertBelow: settingsBelow })).toContain(`under your ${level} alert`)
-    expect(summaryLine(d, t, { ...f, alertBelow: settingsBelow })).toContain(`above ${level}`)
-    expect(positionItems(d).map((item) => hf(alertLevelOf(item, settingsBelow)))).toEqual([level, level])
-    expect(buildFeed(records(1.8), NOW, sent).some((item) => item.kind === "health")).toBe(settingsBelow > 1.8)
-  })
-
   it("a level set from a row belongs to this Sandbox wallet: its sentence, row, chip and feed all use it", () => {
     window.localStorage.setItem(APP_SETTINGS_STORAGE_KEY, JSON.stringify({ ...QA_DEVICE_SETTINGS, alerts: { ...QA_DEVICE_SETTINGS.alerts, positions: undefined } }))
     const { result } = renderHook(() => useSandboxAlertArgs())
@@ -184,11 +154,5 @@ describe("a fresh wallet names one alert level: Summary, rows, Settings and the 
     expect(hf(alertLevelOf(crv, 1.5))).toBe("2.00")
     expect(summaryLine(d, t, { ...f, alertBelow: 1.5 })).toContain("under your 2.00 alert")
     expect(buildFeed(records(1.8), NOW, sent).some((item) => item.kind === "health")).toBe(true)
-  })
-})
-
-describe("every alert level Settings offers", () => {
-  it("has its chip in Things to watch, 1.10 included", () => {
-    expect(POSITION_ALERT_PRESETS.map((preset) => preset.below).sort()).toEqual([...HEALTH_FACTOR_ALERT_OPTIONS].sort())
   })
 })

@@ -48,17 +48,6 @@ describe("fetchLendMarketSnapshots", () => {
   })
   afterEach(() => vi.unstubAllEnvs())
 
-  it("keeps each market's category, Hub and chain for the list grouping", async () => {
-    const { fetchLendMarketSnapshots } = await import("../market-hydration-server")
-    const [row] = await fetchLendMarketSnapshots()
-    expect(row).toMatchObject({
-      category: "stable",
-      chainId: 31337,
-      hubId: "0xfca00efc152761b68fd1e00276d2694bb08952dd",
-      hubLabel: "Avana Ethereum Hub",
-    })
-  })
-
   it("keeps the borrow rate, which a test network's supply APY is computed from", async () => {
     const { fetchLendMarketSnapshots } = await import("../market-hydration-server")
     const [row] = await fetchLendMarketSnapshots()

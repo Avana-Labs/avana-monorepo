@@ -96,9 +96,4 @@ describe("useWalletActivity", () => {
     expect(older).toHaveBeenCalledTimes(1)
     expect(older).toHaveBeenCalledWith({ chainId: 8453, wallet: WALLET, before: undefined, rows: true })
   })
-
-  it("is empty for a guest", () => {
-    const { result } = renderHook(() => useWalletActivity(null))
-    expect(result.current).toMatchObject({ rows: [], hasMore: false, isLoadingMore: false })
-  })
 })

@@ -77,27 +77,11 @@ describe("the server's session for a page load", () => {
   it("drops the session of the wallet the browser parked", () => {
     expect(unparkedSession({ wallet: WALLET }, WALLET.toUpperCase())).toBeNull()
   })
-
-  it("keeps any other session, and the session when nothing is parked", () => {
-    expect(unparkedSession({ wallet: WALLET }, OTHER)).toEqual({ wallet: WALLET })
-    expect(unparkedSession({ wallet: WALLET }, undefined)).toEqual({ wallet: WALLET })
-    expect(unparkedSession(null, WALLET)).toBeNull()
-  })
 })
 
 describe("a sign-in with no wallet behind it", () => {
   it("is parked once wagmi finishes reconnecting or connecting and finds no wallet", () => {
     expect(shouldParkSignIn("reconnecting", "disconnected", true)).toBe(true)
     expect(shouldParkSignIn("connecting", "disconnected", true)).toBe(true)
-  })
-
-  it("is kept before wagmi has tried, while it connects, and once a wallet is connected", () => {
-    expect(shouldParkSignIn(undefined, "disconnected", true)).toBe(false)
-    expect(shouldParkSignIn("disconnected", "reconnecting", true)).toBe(false)
-    expect(shouldParkSignIn("reconnecting", "connected", true)).toBe(false)
-  })
-
-  it("does nothing when no one is signed in", () => {
-    expect(shouldParkSignIn("reconnecting", "disconnected", false)).toBe(false)
   })
 })

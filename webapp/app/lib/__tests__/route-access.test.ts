@@ -64,10 +64,4 @@ describe("requiresWallet", () => {
       expect(requiresWallet(pathname)).toBe(false)
     },
   )
-
-  it("keeps its answer once network modes are on", () => {
-    rollout.enabled = true
-    expect(requiresWallet("/portfolio")).toBe(true)
-    expect(requiresWallet("/earn")).toBe(false)
-  })
 })

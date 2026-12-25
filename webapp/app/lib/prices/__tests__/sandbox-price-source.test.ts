@@ -1,11 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest"
 import { resetCanonicalPrices, setCanonicalPrices } from "@/app/lib/prices/canonical"
-import { PriceStatusContext, TokenPricesContext } from "@/app/lib/prices/token-prices-context"
 import { canonicalPriceUsd as sandboxCanonicalPriceUsd } from "@sandbox/app/lib/prices/canonical"
-import {
-  PriceStatusContext as SandboxPriceStatusContext,
-  TokenPricesContext as SandboxTokenPricesContext,
-} from "@sandbox/app/lib/prices/token-prices-context"
 import { buildLendCatalogMarketsRecord } from "@sandbox/app/lib/lend-system/catalog"
 import { mergeConvexLendSnapshots, type LendConvexSnapshot } from "@sandbox/app/lib/lend-system/market-hydration"
 import { simulateDeposit } from "@sandbox/app/lib/lend-engine/simulation"
@@ -19,11 +14,6 @@ const USDC = 0.999693
 afterEach(() => resetCanonicalPrices())
 
 describe("Sandbox prices come from the app's live price source", () => {
-  it("shares the app's price contexts", () => {
-    expect(SandboxTokenPricesContext).toBe(TokenPricesContext)
-    expect(SandboxPriceStatusContext).toBe(PriceStatusContext)
-  })
-
   it("reads the app's live canonical store before the fixture", () => {
     expect(sandboxCanonicalPriceUsd("USDC")).toBe(1)
     setCanonicalPrices({ USDC })

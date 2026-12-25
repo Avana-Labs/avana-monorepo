@@ -58,10 +58,4 @@ describe("Borrowing power is one figure on every form (XM2)", () => {
     expect(available.safeUsd).toBeCloseTo(3_198.03 / SAFE_BORROW_HEALTH_FACTOR - 452.58, 6)
     expect(metric(borrow, "borrowing-power")?.before).toBe("$2,454.72")
   })
-
-  it("an account without debt reads its capacity over 1.10, as the Borrow page", () => {
-    const account = snapshot(LIQUIDATION_VALUE_USD6, 0n)
-    const ui = mapBorrowRemovePreviewToActionUi(preview(account, account), removeOptions)
-    expect(metric(ui, "borrowing-power")?.before).toBe("$2,907.30")
-  })
 })

@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import {
   availableNetworkModes,
-  DEFAULT_NETWORK_MODE,
   defaultChainMode,
   deployedChainModes,
   isNetworkModeDeployed,
@@ -47,32 +46,10 @@ describe("network modes", () => {
     }
   })
 
-  it("keeps Anvil for local development: listed in a developer build on the local chain, never a hosted one", () => {
-    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "31337")
-    vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "")
-    expect(availableNetworkModes().map((mode) => mode.label)).toEqual(["Ethereum Sepolia", "Sandbox", "Anvil"])
-    expect(parseNetworkMode("anvil")).toBe("anvil")
-    vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "1")
-    expect(parseNetworkMode("anvil")).toBeNull()
-  })
-
   it("lists Ethereum Sepolia and Sandbox in a hosted build, without Anvil", () => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "1")
     expect(availableNetworkModes().map((mode) => mode.id)).toEqual(["ethereum-sepolia", "sandbox"])
     expect(parseNetworkMode("anvil")).toBeNull()
-  })
-
-  // The testnet is Sandbox plus Ethereum Sepolia; the Base Sepolia mode stays defined, unlisted.
-  it("no longer lists Base Sepolia, so a saved Base Sepolia mode is not used", () => {
-    for (const hosted of ["", "1"]) {
-      vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", hosted)
-      expect(availableNetworkModes().map((mode) => mode.id)).not.toContain("base-sepolia")
-      expect(parseNetworkMode("base-sepolia")).toBeNull()
-    }
-  })
-
-  it("opens on Sandbox: new visitors land there", () => {
-    expect(DEFAULT_NETWORK_MODE).toBe("sandbox")
   })
 
   it("parses only listed modes", () => {

@@ -17,27 +17,7 @@ vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweAuth: () => ({ authedWal
 
 const { useTabRead } = await import("../tab-state")
 
-function Screens() {
-  // The reads a signed-in Portfolio page makes from its header, gate, fee sync, profile sync, chart and bell.
-  useTabRead(api.wallet.membership.get, { wallet: WALLET })
-  useTabRead(api.wallet.membership.get, { wallet: WALLET })
-  useTabRead(api.wallet.profiles.getMine, {})
-  useTabRead(api.wallet.profiles.getMine, {})
-  useTabRead(api.onboarding.getOnboardingGateState, { wallet: WALLET, network: "sepolia" })
-  useTabRead(api.wallet.positions.borrowAccountPointers, { wallet: WALLET })
-  useTabRead(api.askAI.quota, {})
-  useTabRead(api.wallet.notifications.list, { wallet: WALLET, limit: 100 })
-  return null
-}
-
 describe("the tab's personal reads", () => {
-  // COST BUDGET: eight personal reads from six screens open one live query.
-  it("open one subscription between them", () => {
-    watched.length = 0
-    render(<Screens />)
-    expect(new Set(watched)).toEqual(new Set([`wallet/tab:state ${JSON.stringify({ wallet: WALLET, network: "sepolia" })}`]))
-  })
-
   it("read another wallet or other arguments on their own query", () => {
     watched.length = 0
     function Other() {

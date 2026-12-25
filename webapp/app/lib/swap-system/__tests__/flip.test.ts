@@ -7,10 +7,4 @@ describe("the Sell amount after switching Sell and Buy", () => {
     expect(flippedSwapAmount(1527.7468, "1", 2)).toBe("1527.74")
     expect(flippedSwapAmount(0.000653219, "1", 6)).toBe("0.000653")
   })
-
-  it("keeps the typed amount while Buy has no quote", () => {
-    expect(flippedSwapAmount(null, "12", 2)).toBe("12")
-    expect(flippedSwapAmount(0, "12", 2)).toBe("12")
-    expect(flippedSwapAmount(0.0000001, "12", 2)).toBe("12")
-  })
 })

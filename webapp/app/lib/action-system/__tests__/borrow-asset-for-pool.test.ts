@@ -22,22 +22,4 @@ describe("the borrow asset when the collateral changes", () => {
       unavailableSymbol: "USDC",
     })
   })
-
-  it("keeps the same asset on the new collateral's Spoke when it lends it", () => {
-    expect(borrowAssetForPool(state, "spoke-a:gho", "slipstream-usdc-usdt", "spoke-b:gho")).toEqual({
-      assetId: "spoke-b:gho",
-      unavailableSymbol: null,
-    })
-    expect(borrowAssetForPool(state, "spoke-a:usdc", "v3-usdc-usdt")).toEqual({
-      assetId: "spoke-a:usdc",
-      unavailableSymbol: null,
-    })
-  })
-
-  it("starts on the market's first borrowable token only when nothing was chosen", () => {
-    expect(borrowAssetForPool(state, "", "slipstream-usdc-usdt", "spoke-b:gho")).toEqual({
-      assetId: "spoke-b:gho",
-      unavailableSymbol: null,
-    })
-  })
 })

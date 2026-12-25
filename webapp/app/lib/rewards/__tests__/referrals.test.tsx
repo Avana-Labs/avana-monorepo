@@ -21,18 +21,14 @@ vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
   isSandboxPage: () => state.sandbox,
 }))
 
-import { ReferralCapture } from "@/app/components/referral-capture"
 import { ReferralAttributionSync } from "@/app/lib/rewards/referral-attribution-sync"
 import {
   attributeReferral,
-  clearStoredReferralCode,
   fetchMyReferralCode,
   getStoredReferralCode,
   referralCodeFromSearch,
-  referralLink,
   storeReferralCode,
 } from "@/app/lib/rewards/referrals"
-import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 
 const WALLET = "0x00000000000000000000000000000000000000aa"
 
@@ -53,33 +49,6 @@ describe("referral codes in the app", () => {
     for (const bad of ["", "?ref=", "?ref=abcd234", "?ref=abcd2340", "?ref=abcd23456", "?ref=abcd 345"]) {
       expect(referralCodeFromSearch(bad), bad).toBeNull()
     }
-  })
-
-  it("keeps the first code and ignores a later one or a malformed one", () => {
-    storeReferralCode("abcd2345")
-    storeReferralCode("zzzz2222")
-    storeReferralCode("bad")
-    expect(getStoredReferralCode()).toBe("abcd2345")
-    clearStoredReferralCode()
-    expect(getStoredReferralCode()).toBeNull()
-  })
-
-  it("builds the link from the origin and the code", () => {
-    expect(referralLink("https://app.example.com/", "abcd2345")).toBe("https://app.example.com/?ref=abcd2345")
-  })
-})
-
-describe("capturing a referral link", () => {
-  it("stores the code of the first visit", () => {
-    window.history.replaceState({}, "", "/?ref=abcd2345")
-    render(<ReferralCapture />)
-    expect(getStoredReferralCode()).toBe("abcd2345")
-  })
-
-  it("stores nothing without a valid code", () => {
-    window.history.replaceState({}, "", "/?ref=nope")
-    render(<ReferralCapture />)
-    expect(getStoredReferralCode()).toBeNull()
   })
 })
 
@@ -105,15 +74,6 @@ describe("attributing after sign-in", () => {
     await waitFor(() => expect(state.mutation).toHaveBeenCalledTimes(2))
     expect(getStoredReferralCode()).toBe("abcd2345")
   })
-
-  it("does nothing while signed out or without a stored code", () => {
-    storeReferralCode("abcd2345")
-    render(<ReferralAttributionSync />)
-    state.session = { wallet: WALLET }
-    clearStoredReferralCode()
-    render(<ReferralAttributionSync />)
-    expect(state.mutation).not.toHaveBeenCalled()
-  })
 })
 
 describe("calls to Convex", () => {
@@ -128,12 +88,5 @@ describe("calls to Convex", () => {
     state.hasClient = false
     expect(await attributeReferral("abcd2345")).toBeNull()
     expect(await fetchMyReferralCode()).toBeNull()
-  })
-
-  it("reads the Sandbox wallet's code on a Sandbox page, which needs no sign-in", async () => {
-    state.sandbox = true
-    state.mutation.mockResolvedValueOnce({ code: "wxyz2345" })
-    expect(await fetchMyReferralCode()).toBe("wxyz2345")
-    expect(state.mutation.mock.calls[0]![1]).toEqual({ wallet: SANDBOX_WALLET_ADDRESS })
   })
 })

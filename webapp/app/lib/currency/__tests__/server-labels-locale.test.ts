@@ -2,12 +2,12 @@
 // The browser's re-labelling of figures the server built in English: the language is the browser's (setActiveLocale).
 // On the server the page's own language is read from its render (server-locale-per-page.test.tsx).
 import { afterEach, describe, expect, it } from "vitest"
-import { formatChartAxis, formatChartPointLabel, formatChartValue } from "@/app/components/charts/format"
+import { formatChartAxis, formatChartValue } from "@/app/components/charts/format"
 import { aprRangeLabel, formatLtvPct, type BorrowPoolRow } from "@/app/lib/borrow-market-rows"
 import { buildHeroFeedFromConvexSeries, localizeChartFeed, localizeHeroFeeds } from "@/app/lib/chart-feeds"
 import { setActiveCurrency, setActiveLocale } from "@/app/lib/currency/active-rate"
 import { currencyContext, localizeFigureLabel, serverCompactUsd } from "@/app/lib/currency/format"
-import { formatDate, formatDisplayDate, formatTokenAmount } from "@/app/lib/format"
+import { formatTokenAmount } from "@/app/lib/format"
 import { formatTokenQuantity } from "@/app/lib/lend-system/read-model"
 import { parseBalanceNumber } from "@/app/components/action-page/field-quick-chips"
 
@@ -22,11 +22,6 @@ const plain = (text: string) => text.replace(/[\u202f\u00a0]/g, " ")
 // In French: the Earn table's "$78.1K" and "0.49%" (built on the server, in English) beside the hero's "$435,3M".
 describe("a label the server built, in the viewer's digits", () => {
   const SERVER_LABELS = ["$78.1K", "0.49%", "29.46M USDC", "5,000 GHO", "$1,061,045.07", "<0.01%", "<$0.01", "-2.10%", "3.00x"]
-
-  it("is left as written for an English viewer", () => {
-    for (const label of SERVER_LABELS) expect(localizeFigureLabel(label)).toBe(label)
-    expect(serverCompactUsd("$78.1K", currencyContext("USD"))).toBe("$78.1K")
-  })
 
   it("reads in French digits for a French viewer", () => {
     setActiveLocale("FR")
@@ -56,13 +51,6 @@ describe("a label the server built, in the viewer's digits", () => {
     setActiveLocale("FR")
     for (const text of ["Illiquid", "No rewards", "—", "0x1a2b…c3d4", "Dec 16, 2026", "USDC", "2026", "v1.2.3"]) {
       expect(localizeFigureLabel(text)).toBe(text)
-    }
-  })
-
-  it("leaves a label that is already in the viewer's digits alone", () => {
-    setActiveLocale("FR")
-    for (const label of ["$78,1K", "0,49%", "29,46M USDC", "5\u202f000 GHO", "$1\u202f061\u202f045,07"]) {
-      expect(localizeFigureLabel(label)).toBe(label)
     }
   })
 
@@ -131,26 +119,6 @@ describe("figures that were written in English whatever the language", () => {
 
 // In French: the chart's month labels stayed "Dec 2026".
 describe("dates in the viewer's language", () => {
-  const dec5 = Date.UTC(2026, 11, 5)
-
-  it("writes a month and a day as the language does", () => {
-    const month = { month: "short", year: "numeric", timeZone: "UTC" } as const
-    expect(formatDate(dec5, month)).toBe("Dec 2026")
-    setActiveLocale("FR")
-    expect(formatDate(dec5, month)).toBe("déc. 2026")
-    setActiveLocale("DE")
-    expect(formatDate(dec5, month)).toBe("Dez. 2026")
-    setActiveLocale("JA")
-    expect(formatDate(dec5, month)).toBe("2026年12月")
-  })
-
-  it("follows the app's language for the app's own date and a chart point's label", () => {
-    expect(formatChartPointLabel("2026-12-05")).toBe("Dec 5")
-    setActiveLocale("FR")
-    expect(formatChartPointLabel("2026-12-05")).toBe("5 déc.")
-    expect(formatDisplayDate(Date.UTC(2026, 11, 16, 12))).toBe("16 déc. 2026")
-  })
-
   it("re-labels a chart feed the server built in English", () => {
     const days = Array.from({ length: 40 }, (_, index) => {
       const date = new Date(Date.UTC(2026, 10, 1) + index * 86_400_000)

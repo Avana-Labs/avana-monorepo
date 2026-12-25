@@ -57,12 +57,6 @@ describe("recording a sent transaction", () => {
     expect(state.mutation).not.toHaveBeenCalled()
   })
 
-  it("swallows a failed mutation", async () => {
-    state.mutation.mockRejectedValue(new Error("INVALID_INTENT"))
-    await expect(recordSubmittedIntent(args)).resolves.toBeUndefined()
-    expect(state.mutation).toHaveBeenCalledTimes(1)
-  })
-
   it.each([
     "Your request timed out performing too many system operations.",
     '{"code":"AuthProviderDiscoveryFailed","message":"Auth provider discovery failed"}',

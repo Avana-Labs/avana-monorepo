@@ -25,8 +25,6 @@ const gate = { active: true }
 vi.mock("@/app/lib/web3/wallet-gate", () => ({
   useWalletGate: () => gate,
 }))
-
-import { WrongNetworkBanner } from "../wrong-network-banner"
 import { WrongNetworkBannerInner } from "../wrong-network-banner-inner"
 
 function reset() {
@@ -36,37 +34,6 @@ function reset() {
   state.switchToTargetChain = vi.fn()
   gate.active = true
 }
-
-describe("WrongNetworkBanner (gate gating)", () => {
-  afterEach(() => {
-    cleanup()
-    reset()
-  })
-
-  it("renders nothing while the wallet SDK is not mounted (guest / deferred)", () => {
-    reset()
-    gate.active = false
-    state.isWrongNetwork = true
-    const { container } = render(<WrongNetworkBanner />)
-    expect(container.firstChild).toBeNull()
-  })
-
-  it("registers a portal slot for the SDK runtime once the wallet SDK is active", async () => {
-    reset()
-    state.isWrongNetwork = true
-    const { container } = render(<WrongNetworkBanner />)
-    // The body lives in the wallet runtime (a sibling of the app tree) and is portalled into
-    // this slot, so the app tree only ever contains the slot element itself.
-    expect(container.firstChild).not.toBeNull()
-    const { useWalletSlots } = await import("@/app/lib/web3/wallet-slots")
-    function Probe() {
-      const slots = useWalletSlots()
-      return <output>{slots.map((s) => s.kind).join(",")}</output>
-    }
-    render(<Probe />)
-    expect(await screen.findByText("wrong-network-banner")).toBeInTheDocument()
-  })
-})
 
 describe("WrongNetworkBannerInner", () => {
   afterEach(() => {

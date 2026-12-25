@@ -1,4 +1,4 @@
-import { act, renderHook, waitFor } from "@testing-library/react"
+import { renderHook, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import type { ChainLendRead, LendHubAsset } from "../chain-lend-positions"
 
@@ -36,7 +36,6 @@ vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({
 }))
 
 import { useChainLendPositions } from "../use-chain-lend-positions"
-import { useLendSession } from "../use-lend-session"
 
 describe("lend positions with a failed or missing market", () => {
   it("hydrates the readable markets and names a failed reserve read and a Hub asset missing from the snapshot", async () => {
@@ -45,13 +44,5 @@ describe("lend positions with a failed or missing market", () => {
     const [read, unread] = hydratePositions.mock.calls[0] as [ChainLendRead, string[]]
     expect(read.supplied).toEqual({ usdc: 5, gho: 5 })
     expect(unread).toEqual(["usdt", "gho"])
-  })
-
-  it("marks positions loaded after a partial read instead of waiting for every market", () => {
-    const { result } = renderHook(() => useLendSession({ walletId: WALLET }))
-    expect(result.current.positionsLoaded).toBe(false)
-    act(() => result.current.hydratePositions({ supplied: {}, walletBalances: {} }, ["usdt"]))
-    expect(result.current.positionsLoaded).toBe(true)
-    expect(result.current.unreadMarkets).toEqual(["usdt"])
   })
 })

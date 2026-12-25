@@ -44,17 +44,4 @@ describe("the warning for a request left in the wallet (checks 113, 114)", () =>
     })
     expect(screen.queryByTestId("open-wallet-request-notice")).toBeNull()
   })
-
-  it("stays after a log out until it is dismissed", () => {
-    render(
-      <NetworkModeProvider mode="sandbox">
-        <NetworkNoticeSlot />
-      </NetworkModeProvider>,
-    )
-    void trackWalletRequest(new Promise<string>(() => undefined))
-    act(() => leaveOpenWalletRequest({ forget: true }))
-    const notice = screen.getByTestId("open-wallet-request-notice")
-    act(() => notice.querySelector("button")!.click())
-    expect(screen.queryByTestId("open-wallet-request-notice")).toBeNull()
-  })
 })

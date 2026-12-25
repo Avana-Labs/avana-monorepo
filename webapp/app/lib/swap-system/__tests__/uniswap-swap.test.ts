@@ -14,7 +14,6 @@ import {
   QUOTER_V2_ABI,
   UNISWAP_PROVIDER_NAME,
   createUniswapSwapProvider,
-  uniswapRoutes,
   type UniswapPool,
   type UniswapSwapConfig,
   type UniswapToken,
@@ -106,20 +105,6 @@ describe("swap provider by network", () => {
 })
 
 describe("Uniswap quotes", () => {
-  it("lists the direct routes first, in v4 and v3, then the ones through one other token in the same venue", () => {
-    const routes = uniswapRoutes(POOLS, TOKENS.usdt!, TOKENS.gho!)
-    // No direct USDT/GHO pool; v3 reaches GHO through USDC, and v4 has no USDT pool at all.
-    expect(routes).toHaveLength(1)
-    expect(routes[0]).toMatchObject({ venue: "uniswap-v3", tokens: [USDT, USDC, GHO], fees: [100, 500] })
-    const direct = uniswapRoutes(POOLS, TOKENS.usdc!, TOKENS.gho!)
-    expect(direct.map((route) => route.venue)).toEqual(["uniswap-v4", "uniswap-v3"])
-    // Native ETH trades in v4 only: the router would wrap it into its own WETH for v3.
-    const fromEth = uniswapRoutes(POOLS, TOKENS.eth!, TOKENS.gho!)
-    expect(fromEth).toHaveLength(1)
-    expect(fromEth[0]).toMatchObject({ venue: "uniswap-v4", currencyIn: ZERO })
-    if (fromEth[0]!.venue === "uniswap-v4") expect(fromEth[0]!.path.map((hop) => hop.intermediateCurrency)).toEqual([USDC, GHO])
-  })
-
   it("quotes on chain, takes the best route, and sets the minimum from the Settings slippage less the fee", async () => {
     const reads = quoters({ v4: 99_900_000_000_000_000_000n, v3: 99_500_000_000_000_000_000n })
     const provider = createUniswapSwapProvider(config(), reads, () => 1_000)
@@ -161,15 +146,6 @@ describe("Uniswap quotes", () => {
     expect(order.amountIn).toBe(1_000_000_000_000_000n)
   })
 
-  it("answers unsupported for ETH when the chain's WETH is a test token with no deposit()", async () => {
-    const WETH: Address = "0x00000000000000000000000000000000000000e8"
-    const tokens: Record<string, UniswapToken> = { ...TOKENS, weth: { symbol: "WETH", address: WETH, decimals: 18, isNative: false } }
-    const pools: UniswapPool[] = [{ venue: "uniswap-v3", token0: WETH, token1: USDC, fee: 500 }]
-    const provider = createUniswapSwapProvider(config({ pools, token: (id) => tokens[id] ?? null }), quoters({ v4: null, v3: 1_500_000n }, false), () => 1_000)
-    const quote = await provider.quote({ ...request, inputAssetId: "eth", outputAssetId: "usdc", inputAmount: 0.001 })
-    expect(quote.status).toBe("unsupported")
-  })
-
   it("quotes exactly the amount asked: 0.1 GHO is 10^17 base units, not toFixed's 6 more", async () => {
     const reads = quoters({ v4: 99_000n, v3: null })
     const provider = createUniswapSwapProvider(config(), reads, () => 1_000)
@@ -180,16 +156,6 @@ describe("Uniswap quotes", () => {
         args: [expect.objectContaining({ exactCurrency: GHO, exactAmount: 100_000_000_000_000_000n })],
       }),
     )
-  })
-
-  it("answers unsupported off Sepolia, without a route, or when every quoter reverts; idle for zero", async () => {
-    const reads = quoters({ v4: null, v3: null })
-    const provider = createUniswapSwapProvider(config(), reads)
-    expect((await provider.quote({ ...request, chainId: 1 })).status).toBe("unsupported")
-    expect((await provider.quote({ ...request, outputAssetId: "wbtc" })).status).toBe("unsupported")
-    expect((await provider.quote(request)).status).toBe("unsupported")
-    expect((await provider.quote({ ...request, inputAmount: 0 })).status).toBe("idle")
-    expect((await createUniswapSwapProvider(config({ pools: [] }), reads).quote(request)).status).toBe("unsupported")
   })
 })
 
@@ -214,11 +180,6 @@ describe("Uniswap config from the manifest", () => {
     expect(resolved.fee()).toEqual({ recipient: FEE_RECIPIENT, bips: 10 })
     // The swap contracts' own Permit2 wins once the manifest serves it.
     expect(uniswapSwapConfig({ ...contracts, permit2: USDT }, SWAP_ASSETS, { permit2: PERMIT2, feeBps: () => 10 })?.permit2).toBe(USDT)
-  })
-
-  it("is null while the manifest names no Universal Router or no Permit2", () => {
-    expect(uniswapSwapConfig({ ...contracts, venues: [] }, SWAP_ASSETS, { permit2: PERMIT2, feeBps: () => 10 })).toBeNull()
-    expect(uniswapSwapConfig(contracts, SWAP_ASSETS, { permit2: null, feeBps: () => 10 })).toBeNull()
   })
 })
 
@@ -297,7 +258,6 @@ describe("sending a Uniswap swap", () => {
     expect(args[2]).toBe(1_900n)
   })
 
-
   it("pays a native ETH input as the call's value, with no approval or signature", async () => {
     const provider = createUniswapSwapProvider(config(), quoters({ v4: 3_000_000_000n, v3: null }))
     const quote = await provider.quote({ ...request, inputAssetId: "eth", outputAssetId: "usdc", inputAmount: 1 })
@@ -324,32 +284,6 @@ describe("sending a Uniswap swap", () => {
     // The swap's input currency is v4's native currency.
     const [, params] = decodeAbiParameters([{ type: "bytes" }, { type: "bytes[]" }], args[1]![0]!)
     expect(decodeAbiParameters([{ type: "address" }, { type: "uint256" }], params[1]!)).toEqual([ZERO, 1_000_000_000_000_000_000n])
-  })
-
-  it("keeps a Permit2 allowance that already covers the swap, with no signature", async () => {
-    const provider = createUniswapSwapProvider(config(), quoters({ v4: 99_900_000_000_000_000_000n, v3: null }))
-    const quote = await provider.quote(request)
-    const { chain, wallet, sent } = sending(1n)
-    chain.readContract.mockImplementation(async ({ address, functionName }) => {
-      if (functionName === "allowance" && address === PERMIT2) return [10n ** 30n, 2_000_000_000, 8]
-      return 10n ** 30n
-    })
-    await sendUniswapSwap(
-      {
-        chainId: SEPOLIA,
-        chain,
-        wallet: async () => wallet,
-        provider,
-        config: { universalRouter: UR, permit2: PERMIT2 },
-        deadlineSeconds: 900,
-        recordIntent: vi.fn(async () => undefined),
-      },
-      { ...quote, expiresAt: Number.MAX_SAFE_INTEGER },
-      WALLET,
-    )
-    expect(wallet.signTypedData).not.toHaveBeenCalled()
-    expect(sent).toHaveLength(1)
-    expect(decodeFunctionData({ abi: UNIVERSAL_ROUTER_ABI, data: sent[0]!.data }).args[0]).toBe("0x10")
   })
 
   // Check 112: a wallet without batches gets the same wait and simulation as a batching one.

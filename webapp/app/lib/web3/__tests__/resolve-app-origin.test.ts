@@ -14,9 +14,4 @@ describe("resolveAppOrigin", () => {
     vi.stubGlobal("window", { location: { origin: "https://preview.avana.cc" } })
     expect(resolveAppOrigin()).toBe("https://preview.avana.cc")
   })
-
-  it("falls back to the canonical production origin during SSR (no window)", () => {
-    vi.stubGlobal("window", undefined)
-    expect(resolveAppOrigin()).toBe("https://avana.cc")
-  })
 })

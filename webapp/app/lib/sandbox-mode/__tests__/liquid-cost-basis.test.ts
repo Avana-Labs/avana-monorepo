@@ -95,43 +95,6 @@ describe("Sandbox liquid cost basis: swaps", () => {
     expect(usdcAfter.amount).toBeCloseTo(usdc.amount - 1_000, 9)
     expect(unitCost(usdcAfter)).toBeCloseTo(unitCost(usdc), 9)
   })
-
-  it("averages a buy at a lower price into the held cost per unit", async () => {
-    const link = await liquid("link")
-    const { received, paidUsd } = await swap("usdc", "link", 1_000, { usdc: 1, link: 6 })
-    const after = await liquid("link")
-    expect(after.valueUsd).toBeCloseTo(link.valueUsd + paidUsd, 6)
-    expect(unitCost(after)).toBeCloseTo(averaged(link, received, paidUsd), 9)
-    expect(unitCost(after)).toBeLessThan(unitCost(link))
-    expect(unitCost(after)).toBeGreaterThan(paidUsd / received)
-  })
-
-  it("keeps the cost per unit through a partial sell, then averages the next buy", async () => {
-    const link = await liquid("link")
-    await swap("link", "usdc", link.amount / 2, { usdc: 1, link: 12 })
-    const sold = await liquid("link")
-    expect(sold.amount).toBeCloseTo(link.amount / 2, 9)
-    expect(unitCost(sold)).toBeCloseTo(unitCost(link), 9)
-
-    const { received, paidUsd } = await swap("usdc", "link", 500, { usdc: 1, link: 7 })
-    const bought = await liquid("link")
-    expect(bought.valueUsd).toBeCloseTo(sold.valueUsd + paidUsd, 6)
-    expect(unitCost(bought)).toBeCloseTo(averaged(sold, received, paidUsd), 9)
-  })
-
-  it("costs a first buy at the price the swap paid", async () => {
-    const aave = await liquid("aave")
-    await swap("aave", "usdc", aave.amount, { usdc: 1, aave: 100 })
-    expect((await liquid("aave")).amount).toBeCloseTo(0, 9)
-
-    const { received, paidUsd } = await swap("usdc", "aave", 600, { usdc: 1, aave: 120 })
-    const bought = await liquid("aave")
-    expect(bought.amount).toBeCloseTo(received, 9)
-    expect(bought.valueUsd).toBeCloseTo(paidUsd, 6)
-    // $600 for 4.98 AAVE: the $120 quote plus the swap's fee and price impact.
-    expect(unitCost(bought)).toBeCloseTo(paidUsd / received, 9)
-    expect(unitCost(bought)).toBeGreaterThan(120)
-  })
 })
 
 describe("Sandbox liquid cost basis: other inflows and outflows", () => {

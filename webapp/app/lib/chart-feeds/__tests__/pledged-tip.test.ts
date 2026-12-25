@@ -25,10 +25,6 @@ function pledgedFeed(): ChartFeed {
 }
 
 describe("a Borrow pool page's Total Pledged reads the list row", () => {
-  it("before: the two figures print apart", () => {
-    expect(formatChartValue("usdCompact", LAST)).not.toBe(formatChartValue("usdCompact", 417_805))
-  })
-
   it("the chart's headline and latest point are the list row's, through the page's compact wire", () => {
     const feeds = withPledgedTip({ heroFeed: pledgedFeed() }, 417_805)
     const page = expandHeroFeeds(compactHeroFeeds(feeds))

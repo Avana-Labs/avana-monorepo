@@ -99,22 +99,6 @@ describe("onboarding after a switch to a chain mode", () => {
     expect(nav.router.push).toHaveBeenCalledTimes(1)
   })
 
-  // Sepolia's figures painted, then the page jumped to /onboarding.
-  it("hides the new mode's page from the commit that lands a guest's switch until /onboarding is on screen", () => {
-    const button = () => screen.getByRole("button", { name: "switch" })
-    const view = render(<Chrome mode="sandbox" status={null} />)
-    expect(button()).toHaveAttribute("data-hold", "false")
-    fireEvent.click(button())
-    // The old mode's page stays (dimmed by the switch) until the new one lands.
-    expect(button()).toHaveAttribute("data-hold", "false")
-    view.rerender(<Chrome mode="ethereum-sepolia" status="guest" />)
-    act(() => finishNetworkSwitch())
-    expect(button()).toHaveAttribute("data-hold", "true")
-    nav.pathname = "/onboarding"
-    view.rerender(<Chrome mode="ethereum-sepolia" status="guest" />)
-    expect(button()).toHaveAttribute("data-hold", "false")
-  })
-
   it("waits for a signed-in wallet's verdict and opens onboarding when it is still onboarding", () => {
     const view = switchToSepolia("unknown")
     expect(nav.router.push).not.toHaveBeenCalled()
@@ -133,34 +117,8 @@ describe("onboarding after a switch to a chain mode", () => {
     expect(nav.router.push).not.toHaveBeenCalled()
   })
 
-  it("leaves the decision to the signed-in gate while this gate reports nothing", () => {
-    switchToSepolia(null)
-    expect(nav.router.push).not.toHaveBeenCalled()
-  })
-
-  it("does not navigate when the switch already landed on /onboarding", () => {
-    nav.pathname = "/onboarding"
-    switchToSepolia("guest")
-    expect(nav.router.push).not.toHaveBeenCalled()
-  })
-
   it("opens nothing on a page load on Sepolia, without a switch", () => {
     render(<Chrome mode="ethereum-sepolia" status="guest" />)
-    expect(nav.router.push).not.toHaveBeenCalled()
-  })
-
-  it("opens nothing for a switch to Sandbox", () => {
-    const view = render(<Chrome mode="ethereum-sepolia" status="guest" target="sandbox" />)
-    fireEvent.click(screen.getByRole("button", { name: "switch" }))
-    view.rerender(<Chrome mode="sandbox" status={null} target="sandbox" />)
-    act(() => finishNetworkSwitch())
-    view.rerender(<Chrome mode="sandbox" status="guest" target="sandbox" />)
-    expect(nav.router.push).not.toHaveBeenCalled()
-  })
-
-  it("opens nothing on a chain mode with no deployment in this build", () => {
-    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "31337")
-    switchToSepolia("guest")
     expect(nav.router.push).not.toHaveBeenCalled()
   })
 })

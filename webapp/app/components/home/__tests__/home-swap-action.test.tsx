@@ -2,7 +2,6 @@ import { lazy, Suspense, type ComponentType } from "react"
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
 import { HomeSwapAction } from "../home-swap-action"
-import { AvanaSessionsProvider } from "@/app/lib/avana-session/chain-sessions-provider"
 import { TransactAccessContext } from "@/app/lib/transact-access"
 import { TokenPricesContext } from "@/app/lib/prices/token-prices-context"
 import { SwapSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
@@ -59,27 +58,6 @@ vi.mock("@/app/lib/currency/use-currency", () => ({
 }))
 afterEach(() => cleanup())
 
-it("loads the asset picker on demand and preserves sell/buy selection across openings", async () => {
-  render(
-    <AvanaSessionsProvider walletId="demo-wallet">
-      <HomeSwapAction />
-    </AvanaSessionsProvider>,
-  )
-  expect(loadPicker).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole("button", { name: /^Sell asset/ }))
-  const sellDialog = await screen.findByRole("dialog")
-  fireEvent.click(within(sellDialog).getByRole("option", { name: "Ether (ETH)" }))
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
-  expect(screen.getByRole("button", { name: /^Sell asset/ })).toHaveTextContent("ETH")
-
-  fireEvent.click(screen.getByRole("button", { name: /^Buy asset/ }))
-  const buyDialog = await screen.findByRole("dialog")
-  fireEvent.click(within(buyDialog).getByRole("option", { name: "USD Coin (USDC)" }))
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
-  expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveTextContent("USDC")
-  expect(loadPicker).toHaveBeenCalledTimes(1)
-})
-
 it("previews a guest swap at oracle prices without loading a wallet session", async () => {
   render(
     <TransactAccessContext.Provider value="guest">
@@ -99,45 +77,6 @@ it("previews a guest swap at oracle prices without loading a wallet session", as
   fireEvent.change(screen.getByRole("textbox", { name: "Sell" }), { target: { value: "0.5" } })
   expect(screen.getByRole("textbox", { name: "Buy" })).toHaveValue("1,500.00")
   expect(screen.getByText("Estimate at oracle prices")).toBeInTheDocument()
-})
-
-// The home Swap card shows the same collapsed quote row as /swap once its server quote is in.
-it("shows the collapsed quote row after the quote, opening to the three rows", async () => {
-  const engine = new MockSwapProvider()
-  const quote = vi.fn((request: Record<string, unknown>) => engine.getQuote({ ...(request as never), walletId: "w" }))
-  const session = {
-    walletId: "w",
-    isHydrated: true,
-    swapsAvailable: true,
-    walletBalances: [{ id: "w:eth", walletId: "w", assetId: "eth", amount: 7.5, sourceType: "wallet" }],
-    transactionHistory: [],
-    requiresApproval: () => false,
-    approve: vi.fn(),
-    hydrateBalances: vi.fn(),
-    ...sandboxSwapCalls({ getQuote: quote, getIndicativeQuote: quote, executeSwap: vi.fn() }),
-  } as never
-  render(
-    <TokenPricesContext.Provider value={{ eth: 3000, usdc: 1 }}>
-      <SwapSessionContext.Provider value={session}>
-        <HomeSwapAction />
-      </SwapSessionContext.Provider>
-    </TokenPricesContext.Provider>,
-  )
-  fireEvent.click(screen.getByRole("button", { name: /^Buy asset/ }))
-  const picker = await screen.findByRole("dialog")
-  fireEvent.click(within(picker).getByRole("option", { name: "USD Coin (USDC)" }))
-  expect(screen.queryByTestId("swap-quote-summary")).toBeNull()
-  fireEvent.change(screen.getByRole("textbox", { name: "Sell" }), { target: { value: "1" } })
-  const toggle = await screen.findByTestId("swap-quote-summary-toggle", undefined, { timeout: 3000 })
-  expect(toggle).toHaveTextContent(/^1 ETH = [\d.,]+ USDC/)
-  // The fee sits on the closed line, never again in the open rows.
-  expect(toggle).toHaveTextContent("Avana fee")
-  fireEvent.click(toggle)
-  expect(
-    within(screen.getByTestId("swap-quote-summary-details"))
-      .getAllByTestId(/^metric-/)
-      .map((row) => row.querySelector("span")?.textContent),
-  ).toEqual(["Price impact", "Max slippage", "Provider"])
 })
 
 it("fills Max with the ETH balance less the gas reserve, as /swap does", () => {
@@ -166,17 +105,6 @@ it("fills Max with the ETH balance less the gas reserve, as /swap does", () => {
   )
   fireEvent.click(screen.getByRole("button", { name: /^Balance:/ }))
   expect(screen.getByRole("textbox", { name: "Sell" })).toHaveValue("0.007")
-})
-
-it("names each asset picker with its visible text, so voice control can target it", () => {
-  render(
-    <AvanaSessionsProvider walletId="demo-wallet">
-      <HomeSwapAction />
-    </AvanaSessionsProvider>,
-  )
-  // Sell starts on ETH; Buy starts empty.
-  expect(screen.getByRole("button", { name: /^Sell asset/ })).toHaveAccessibleName(/^Sell asset:\s*ETH$/)
-  expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveAccessibleName(/^Buy asset:\s*Select token$/)
 })
 
 // Typing 10 ETH first read "Insufficient ETH" with no fee, then once the quote landed

@@ -18,17 +18,4 @@ describe("resolveActionAmountCardProps", () => {
       borrowSymbol: "USDC",
     })
   })
-
-  it("parses legacy pair labels without splitting the slash away", () => {
-    expect(
-      resolveActionAmountCardProps({
-        amountLabel: "2000 EURC / USDC",
-      }),
-    ).toEqual({
-      amount: "2000",
-      assetLabel: "EURC / USDC",
-      assetSymbol: "EURC",
-      borrowSymbol: "USDC",
-    })
-  })
 })

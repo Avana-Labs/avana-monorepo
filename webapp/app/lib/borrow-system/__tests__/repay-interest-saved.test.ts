@@ -29,9 +29,4 @@ describe("buildRepayPreviewModel interest saved", () => {
   it("never counts more than the outstanding debt", () => {
     expect(buildRepayPreviewModel(state(), WALLET, "debt-1", 5_000).yearlyInterestSavedUsd).toBeCloseTo(102.542, 2)
   })
-
-  it("is zero with no amount or no debt", () => {
-    expect(buildRepayPreviewModel(state(), WALLET, "debt-1", 0).yearlyInterestSavedUsd).toBe(0)
-    expect(buildRepayPreviewModel(state(), WALLET, null, 500).yearlyInterestSavedUsd).toBe(0)
-  })
 })

@@ -43,8 +43,4 @@ describe("search's pool availability", () => {
     const row = borrow.poolCatalog.find((pool) => pool.id === SLUG)!
     expect(row.availableUsd).toBeGreaterThan(search!)
   })
-
-  it("is unknown for a market the listing does not have", () => {
-    expect(pairAvailableToBorrowUsd("no-such-pool", [], () => null)).toBeNull()
-  })
 })

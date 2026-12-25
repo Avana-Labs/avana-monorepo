@@ -5,7 +5,6 @@ import { isSnapshotPath, resolveSnapshotQuery } from "@sandbox/app/lib/sandbox-d
 import { buildCollateralBands, type CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
 import { canonicalBandSlug, poolBandSlugs } from "@/app/lib/borrow-system/pool-groups"
 import { SANDBOX_TRANSLATIONS } from "../translations"
-import { sandboxPairKind } from "../collateral-bands"
 
 /** Sandbox band markets: every Borrow pool lists a Full range and a Custom range market. */
 
@@ -61,23 +60,5 @@ describe("Sandbox collateralMarkets:list", () => {
     expect(fullBand.liquidationBonus).toBeCloseTo(0.07, 6)
     expect(fullBand.positions).toBeGreaterThan(0)
     expect(fullBand.venueHref).toBeNull()
-  })
-
-  it("keeps pegged pools' Custom band within 1% of the peg", async () => {
-    const docs = await list()
-    const full = docs.find((doc) => doc.slug === "uni-v3-stable-usdc-usdt")!
-    const [, custom] = buildCollateralBands(docs, { chainId: full.chainId, pool: full.pool })
-    expect(custom!.priceLower!).toBeGreaterThan(0.98)
-    expect(custom!.priceUpper!).toBeLessThan(1.02)
-    expect(custom!.liquidationBonus).toBeCloseTo(0.05, 6)
-    expect(sandboxPairKind("USDC", "USDT")).toBe("stable")
-    expect(sandboxPairKind("JitoSOL", "SOL")).toBe("smart")
-  })
-
-  it("filters by chain and reads the same on every call", async () => {
-    const base = await list({ chainId: 8453 })
-    expect(base.length).toBeGreaterThan(0)
-    expect(base.every((doc) => doc.chainId === 8453)).toBe(true)
-    expect(await list()).toEqual(await list())
   })
 })

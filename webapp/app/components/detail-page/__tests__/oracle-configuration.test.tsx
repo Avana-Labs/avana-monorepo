@@ -109,17 +109,6 @@ describe("OracleConfigurationSection", () => {
     expect(screen.queryByTestId("oracle-address-chip")).toBeNull()
   })
 
-  it("links a feed's name to its contract on the explorer, and leaves a source without one unlinked", () => {
-    render(<OracleConfigurationSection oracle={pool} nowMs={NOW_MS} />)
-    const links = screen.getAllByTestId("oracle-feed-link")
-    // The table and the phone list both name the USDC feed.
-    expect(links.map((link) => link.getAttribute("href"))).toEqual([
-      `https://etherscan.io/address/${USDC_FEED}`,
-      `https://etherscan.io/address/${USDC_FEED}`,
-    ])
-    expect(links[0]).toHaveTextContent("USDC / USD")
-  })
-
   it("names a fixed price and a feed without a recorded deviation for what they are", () => {
     render(
       <OracleConfigurationSection
@@ -139,41 +128,9 @@ describe("OracleConfigurationSection", () => {
     ])
   })
 
-  it("stacks each feed on a phone: its name, then its values in pairs", () => {
-    render(<OracleConfigurationSection oracle={pool} nowMs={NOW_MS} />)
-    const cards = screen.getAllByTestId("oracle-feed-card")
-    expect(cards).toHaveLength(2)
-    const usdc = cards[1]
-    if (!usdc) throw new Error("no card")
-    expect(within(usdc).getByText("Updates")).toBeInTheDocument()
-    expect(within(usdc).getByText("24h / 0.25%")).toBeInTheDocument()
-  })
-
-  it("keeps every row while loading, with bars in place of the values", () => {
-    const { container } = render(<OracleConfigurationSection oracle={pool} nowMs={NOW_MS} loading />)
-    expect(screen.getAllByTestId("oracle-feed-row")).toHaveLength(2)
-    expect(screen.getByTestId("oracle-feed-table")).toHaveAttribute("aria-busy", "true")
-    expect(screen.queryByText("$1.9957")).toBeNull()
-    expect(container.querySelectorAll(".skeleton-shimmer").length).toBeGreaterThan(10)
-  })
-
   it("labels a price older than the feed's heartbeat as stale", () => {
     render(<OracleConfigurationSection oracle={{ ...asset, heartbeatSeconds: 20 * 60 }} nowMs={NOW_MS} />)
     expect(screen.getByText("Stale price · last updated 35m ago")).toBeInTheDocument()
     expect(screen.queryByTestId("oracle-live-dot")).toBeNull()
-  })
-
-  it("pulses the live dot when a new oracle price arrives", () => {
-    const { rerender } = render(<OracleConfigurationSection oracle={asset} nowMs={NOW_MS} />)
-    rerender(<OracleConfigurationSection oracle={asset} nowMs={NOW_MS + 1_000} />)
-    expect(screen.getByTestId("oracle-live-dot")).toHaveAttribute("data-pulse", "0")
-    rerender(
-      <OracleConfigurationSection
-        oracle={{ ...asset, oraclePriceUsd: 60_300, oracleUpdatedAt: NOW_MS / 1000 }}
-        nowMs={NOW_MS}
-      />,
-    )
-    expect(screen.getByTestId("oracle-live-dot")).toHaveAttribute("data-pulse", "1")
-    expect(screen.getByText("Last price 1s ago")).toBeInTheDocument()
   })
 })

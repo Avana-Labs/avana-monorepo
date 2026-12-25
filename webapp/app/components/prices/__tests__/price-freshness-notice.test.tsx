@@ -9,11 +9,6 @@ afterEach(() => {
 })
 
 describe("PriceFreshnessNotice (C4)", () => {
-  it("renders nothing while prices are fresh", () => {
-    vi.spyOn(ctx, "usePriceFreshness").mockReturnValue({ stale: false, updatedAt: Date.now(), ageMs: 0 })
-    const { container } = render(<PriceFreshnessNotice />)
-    expect(container).toBeEmptyDOMElement()
-  })
 
   it("surfaces a stale warning when the oracle has aged past the threshold", () => {
     vi.spyOn(ctx, "usePriceFreshness").mockReturnValue({

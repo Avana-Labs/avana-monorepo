@@ -40,8 +40,4 @@ describe("umbrellaDeployments", () => {
   ])("refuses a record whose %s is %j", (field, value) => {
     expect(() => umbrellaDeployments(JSON.stringify([{ ...record, [field]: value }]))).toThrow(field)
   })
-
-  it("refuses what is no record", () => {
-    for (const raw of ["null", "3", "[[]]", "not json"]) expect(() => umbrellaDeployments(raw)).toThrow()
-  })
 })

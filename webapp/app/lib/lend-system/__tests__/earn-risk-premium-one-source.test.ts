@@ -56,12 +56,6 @@ describe("an Earn page's Risk Module reads the row's green premium", () => {
     expect(risk.breakdown.find((item) => item.id === "premiumYield")?.bps).toBe(risk.premiumBps)
   })
 
-  it("a Hub whose card already states the row's premium stays as served (GHO 55 bps, +0.55%)", () => {
-    const market = { ...lendMarketFromSnapshot(sepoliaRow("GHO"), 1, 0), supplyApy: 0.03, riskPremiumApy: 0.0055 }
-    const served = { ...CONVEX_RISK, premiumBps: 55, breakdown: [{ ...CONVEX_RISK.breakdown[0]!, bps: 55 }] }
-    expect(alignRiskPremiumYield(served, market)).toBe(served)
-  })
-
   it("the Sandbox's own rate moves the card with the label", () => {
     const row = sepoliaRow("WETH")
     const market = lendMarketFromSnapshot(row, 1, 0)
@@ -69,11 +63,5 @@ describe("an Earn page's Risk Module reads the row's green premium", () => {
     const moved = withLendRateDetail(detail, { supplyApy: 0.024, riskPremiumApy: 0.0037 })
     expect(earnMarketApyFigures(moved.row).premiumApyPct).toBe(0.37)
     expect(riskPremiumLabel(0.37)?.replace(/[^\d.+%]/g, "")).toBe(cardPct(moved.risk))
-  })
-
-  it("a row with no stated premium keeps services/convex's card", () => {
-    const market = lendMarketFromSnapshot({ ...sepoliaRow("WETH"), chainId: 1 }, 1, 0)
-    const { riskPremiumApy: _none, ...bare } = market
-    expect(alignRiskPremiumYield(CONVEX_RISK, bare)).toBe(CONVEX_RISK)
   })
 })

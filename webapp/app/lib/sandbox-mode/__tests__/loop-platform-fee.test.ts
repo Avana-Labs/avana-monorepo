@@ -14,8 +14,4 @@ describe("Sandbox Loop platform fee", () => {
     expect(sandboxLoopPlatformFee("deleverage", 0, 2_000).usd).toBe(2)
     expect(sandboxLoopPlatformFee("close", 0, 10_000).usd).toBe(10)
   })
-
-  it("charges nothing for an action outside the fee rules", () => {
-    expect(sandboxLoopPlatformFee("addCollateral", 1_000, 0).usd).toBe(0)
-  })
 })

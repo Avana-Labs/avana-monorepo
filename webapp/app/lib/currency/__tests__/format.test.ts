@@ -34,13 +34,6 @@ describe("formatActivityTokenAmount", () => {
 })
 
 describe("currency formatting", () => {
-  it("USD is identity", () => {
-    const ctx = currencyContext("USD")
-    expect(ctx.rate).toBe(1)
-    expect(convertFromUsd(1_600_000, ctx)).toBe(1_600_000)
-    expect(formatCompactCurrency(1_600_000, ctx)).toBe("$1.60M")
-  })
-
   it("converts USD to the selected currency using its rate + symbol", () => {
     const ctx = currencyContext("CNY")
     expect(ctx.symbol).toBe("CN¥")

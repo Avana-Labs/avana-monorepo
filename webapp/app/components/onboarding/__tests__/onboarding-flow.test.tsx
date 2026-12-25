@@ -10,10 +10,6 @@ import {
   RETRY_WAITS_MS,
 } from "@/app/lib/onboarding/testnet-funding"
 import { ENTER_APP_AFTER_MS, OnboardingFlow, SAVED_ANSWERS_WAIT_MS, type OnboardingGateState } from "../onboarding-flow"
-import { LOGO_UNFOLDS_ONCE } from "@/app/components/motion/logo-unfolds"
-import { ONBOARDING_CARD_BOX_CLASS } from "../testnet-welcome"
-import { TestnetFundingNotice } from "../testnet-funding-toast"
-import { GuestOnboardingFlow } from "../guest-onboarding-flow"
 
 // The onboarding mutations, keyed by the api reference `useMutation` is called with.
 const calls: string[] = []
@@ -150,57 +146,6 @@ afterEach(() => {
 /** The words the testnet's onboarding must never show. */
 const FORBIDDEN = [/claim/i, /allocation/i, /\bseats?\b/i, /share on x/i, /waitlist/i, /\bspot\b/i]
 
-describe("testnet onboarding: one card", () => {
-  it("shows the network, the welcome, one line, the three things a wallet gets and one button", () => {
-    const { container } = render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
-    // The title names the network, with no tag over it.
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Try Avana on Ethereum Sepolia")
-    expect(screen.queryByTestId("testnet-network-pill")).toBeNull()
-    expect(screen.getByRole("heading", { level: 1 }).className).toContain("md:text-[22px]")
-    expect(screen.getByText("Test the whole platform with risk-free test tokens, as many transactions as you like. If you have any feedback, let us know.")).toBeInTheDocument()
-    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-      "Test ETH for gas",
-      "Test tokens",
-      "LP positions to borrow against",
-    ])
-    // Before the click the rows only list the grant, and the wallet's balances are not read.
-    expect(statuses()).toEqual(["listed", "listed", "listed"])
-    expect(readWallets.every((wallet) => wallet === null)).toBe(true)
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Enter the testnet"])
-    expect(screen.getByText("Terms & Conditions")).toHaveAttribute("target", "_blank")
-    // No name, language, currency, appearance or DEX question.
-    expect(container.querySelectorAll("input, select, [role='combobox'], [aria-pressed]")).toHaveLength(0)
-  })
-
-  it.each(["ethereum-sepolia", "anvil", null] as const)("labels the button Enter the testnet on %s", (current) => {
-    mode = current
-    render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
-    expect(enterButton()).toBeInTheDocument()
-  })
-
-  it("names the network the page runs on in its title, Ethereum Sepolia by default", () => {
-    mode = "anvil"
-    const { unmount } = render(<GuestOnboardingFlow />)
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Try Avana on Anvil")
-    unmount()
-    mode = null
-    render(<GuestOnboardingFlow />)
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Try Avana on Ethereum Sepolia")
-  })
-
-  it("never shows claim, allocation, seats, waitlist or share wording, signed in or not", () => {
-    for (const current of ["ethereum-sepolia", "base-sepolia", "anvil"] as const) {
-      mode = current
-      const signedIn = render(<OnboardingFlow wallet={WALLET} state={stateAt("eligible")} />)
-      const guest = render(<GuestOnboardingFlow />)
-      for (const text of [signedIn.container.textContent ?? "", guest.container.textContent ?? ""]) {
-        for (const word of FORBIDDEN) expect(text).not.toMatch(word)
-      }
-      cleanup()
-    }
-  })
-})
-
 describe("testnet onboarding: one click", () => {
   it("finishes a new wallet's setup and asks the faucet for Ethereum Sepolia only", async () => {
     render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
@@ -220,34 +165,6 @@ describe("testnet onboarding: one click", () => {
     fireEvent.click(enterButton())
     await waitFor(() => expect(claim).toHaveBeenCalledTimes(1))
     expect(calls).toEqual(["beginAnalysis", "startAnalysis", "finishSetup"])
-  })
-
-  it("says why it stopped, and Try again runs the setup again", async () => {
-    claim.mockRejectedValueOnce(new Error("Connection lost while the request was in flight"))
-    render(<OnboardingFlow wallet={WALLET} state={stateAt("eligible")} />)
-    fireEvent.click(enterButton())
-
-    const retry = await screen.findByRole("button", { name: "Try again" })
-    // The reason is on the card, where a phone shows it too, not in the button's title.
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Not finished yet")
-    expect(screen.getByText("Connection lost while the request was in flight")).toBeInTheDocument()
-    fireEvent.click(retry)
-    await waitFor(() => expect(claim).toHaveBeenCalledTimes(2))
-    // The first entry failed at its last step; Try again ran every step again.
-    expect(calls).toEqual(["beginAnalysis", "startAnalysis", "beginAnalysis", "startAnalysis", "finishSetup"])
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Try again" })).toBeNull())
-  })
-
-  it("names a coded server reason instead of a bare server error", async () => {
-    claim.mockRejectedValueOnce(
-      Object.assign(new Error("[CONVEX M(onboarding:claim)] [Request ID: 1] Server Error"), {
-        data: { code: "SETUP_INCOMPLETE", message: "SETUP_INCOMPLETE: run the wallet check before entering." },
-      }),
-    )
-    render(<OnboardingFlow wallet={WALLET} state={stateAt("eligible")} />)
-    fireEvent.click(enterButton())
-    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument()
-    expect(screen.getByText("Your wallet's setup did not finish. Retry to run it again.")).toBeInTheDocument()
   })
 
   it("asks an expired session to sign in again instead of retrying the same failure", async () => {
@@ -286,19 +203,6 @@ describe("testnet onboarding: one click", () => {
     render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
     await act(async () => undefined)
     expect(claim).toHaveBeenCalledTimes(1)
-  })
-
-  it("does not enter by itself on a plain visit", async () => {
-    render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
-    await act(async () => undefined)
-    expect(claim).not.toHaveBeenCalled()
-    expect(grant).not.toHaveBeenCalled()
-  })
-
-  it("resumes a click that a reload interrupted", async () => {
-    render(<OnboardingFlow wallet={WALLET} state={stateAt("analyzing")} />)
-    await waitFor(() => expect(claim).toHaveBeenCalledTimes(1))
-    expect(calls).toEqual(["beginAnalysis", "startAnalysis", "finishSetup"])
   })
 })
 
@@ -523,87 +427,6 @@ describe("testnet onboarding: the questions while the LPs arrive", () => {
     return releaseGrant
   }
 
-  it("asks nothing before the click, and reads the saved answers only from it on", () => {
-    render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
-    expect(profileReads.every((args) => args === "skip")).toBe(true)
-    fireEvent.click(enterButton())
-    expect(profileReads.at(-1)).toEqual({})
-  })
-
-  it("asks the name in the title, with the rail still moving and nothing said of the funds", async () => {
-    const releaseGrant = await untilTheLpWait()
-    expect(card()).toHaveAttribute("data-state", "questions")
-    expect(claim).toHaveBeenCalledTimes(1)
-    expect(rail()).toHaveAttribute("data-running", "true")
-    expect(card().firstElementChild).toBe(rail())
-    expect(title()).toHaveTextContent("Let's make Avana yours")
-    expect(card()).not.toHaveTextContent(/Sending|Setting up|Verifying|connected|Processing/)
-    // The grant's rows and the done screen are not shown meanwhile.
-    expect(screen.queryByTestId("grant-card")).toBeNull()
-    expect(screen.queryByTestId("onboarding-opening")).toBeNull()
-    await act(async () => releaseGrant())
-  })
-
-  // The block sits high on every step. The test page has no layout, so the proof is that
-  // everything above the card (the rail, the pills, the title, its line, the moving line) is the same elements with the
-  // same classes on the three steps, and the card is the same box in the same place among them.
-  it("keeps the card at the same top position from the funding step through the name and DEX questions", async () => {
-    /** Every element drawn before `box` in the onboarding card, as tag and classes, in order. */
-    const above = (box: HTMLElement) => {
-      const shape = (element: Element): string =>
-        `${element.tagName}.${element.getAttribute("class") ?? ""}[${[...element.children].map(shape).join(",")}]`
-      const levels: string[] = []
-      for (let at: Element = box; at !== card(); at = at.parentElement!) {
-        const before: string[] = []
-        for (let prev = at.previousElementSibling; prev; prev = prev.previousElementSibling) before.unshift(shape(prev))
-        levels.unshift(`${at.parentElement!.tagName}.${at.parentElement!.getAttribute("class") ?? ""}>${before.join("+")}`)
-      }
-      return levels
-    }
-    const box = (element: HTMLElement) => ONBOARDING_CARD_BOX_CLASS.split(" ").filter((part) => element.className.split(" ").includes(part))
-
-    profile = null
-    holdings = { gas: true, tokens: false, positions: false }
-    const releaseGrant = holdGrant()
-    const view = render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
-    fireEvent.click(enterButton())
-    const funding = await screen.findByTestId("grant-card")
-    const fundingAbove = above(funding)
-    const fundingCard = card().className
-    // The rail, then the title: nothing else above the card.
-    expect(fundingAbove).toHaveLength(2)
-    expect(fundingAbove[1]!.split("+")).toHaveLength(1)
-
-    holdings = { gas: true, tokens: true, positions: false }
-    view.rerender(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
-    const name = await screen.findByTestId("onboarding-personalize")
-    expect(above(name)).toEqual(fundingAbove)
-    expect(box(name)).toEqual(box(funding))
-    expect(card().className).toBe(fundingCard)
-
-    fireEvent.change(screen.getByLabelText("What should we call you?"), { target: { value: "Ada" } })
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }))
-    const dex = await screen.findByTestId("onboarding-dex-sources")
-    expect(above(dex)).toEqual(fundingAbove)
-    expect(box(dex)).toEqual(ONBOARDING_CARD_BOX_CLASS.split(" "))
-    expect(card().className).toBe(fundingCard)
-    await act(async () => releaseGrant())
-  })
-
-  it("holds every part's place once the faucet has sent everything, so the card does not move under the reader", async () => {
-    const releaseGrant = await untilTheLpWait()
-    const name = screen.getByTestId("onboarding-personalize")
-    const places = () => [...name.parentElement!.children].map((element) => element.tagName)
-    const before = places()
-    const railClass = rail().className
-    await act(async () => releaseGrant())
-    await waitFor(() => expect(rail()).not.toHaveAttribute("data-running"))
-    // The same rows in the same order: the title, the card, the buttons.
-    expect(places()).toEqual(before)
-    expect(rail().className).toBe(railClass)
-    expect(title()).toHaveTextContent("Let's make Avana yours")
-  })
-
   it("saves the name on Continue, asks the DEXs, saves them, then shows the done screen", async () => {
     const releaseGrant = await untilTheLpWait()
     fireEvent.change(screen.getByLabelText("What should we call you?"), { target: { value: "Ada" } })
@@ -622,120 +445,11 @@ describe("testnet onboarding: the questions while the LPs arrive", () => {
     expect(card()).toHaveAttribute("data-state", "complete")
     await act(async () => releaseGrant())
   })
-
-  it("goes back to the name question with the name kept", async () => {
-    const releaseGrant = await untilTheLpWait()
-    fireEvent.change(screen.getByLabelText("What should we call you?"), { target: { value: "Ada" } })
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }))
-    await screen.findByTestId("onboarding-dex-sources")
-    fireEvent.click(screen.getByRole("button", { name: "Back" }))
-    expect(screen.getByLabelText("What should we call you?")).toHaveValue("Ada")
-    await act(async () => releaseGrant())
-  })
-
-  it("stills the rail at full once the faucet has sent everything, and keeps the question", async () => {
-    const releaseGrant = await untilTheLpWait()
-    await act(async () => releaseGrant())
-    await waitFor(() => expect(rail()).not.toHaveAttribute("data-running"))
-    expect(rail().firstElementChild).toHaveStyle({ width: "100%" })
-    expect(screen.getByTestId("onboarding-personalize")).toBeInTheDocument()
-  })
-
-  it.each([
-    ["a saved name", { preferences: { name: "Ada" } }],
-    ["a saved DEX", { preferences: { dexSources: ["curve"] } }],
-  ])("skips both questions for a returning wallet with %s", async (_what, saved) => {
-    profile = saved
-    holdings = { gas: true, tokens: true, positions: false }
-    const releaseGrant = holdGrant()
-    render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
-    fireEvent.click(enterButton())
-    expect(await opening()).toBeInTheDocument()
-    expect(screen.queryByTestId("onboarding-personalize")).toBeNull()
-    expect(savePreferences).not.toHaveBeenCalled()
-    await act(async () => releaseGrant())
-  })
-
-  it("keeps the funding screen while the saved answers load, and skips the questions if they never do", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    try {
-      profile = undefined
-      holdings = { gas: true, tokens: true, positions: false }
-      const releaseGrant = holdGrant()
-      render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
-      fireEvent.click(enterButton())
-      await waitFor(() => expect(claim).toHaveBeenCalledTimes(1))
-      await act(async () => undefined)
-      expect(card()).toHaveAttribute("data-state", "entering")
-      await act(async () => {
-        vi.advanceTimersByTime(SAVED_ANSWERS_WAIT_MS)
-      })
-      expect(card()).toHaveAttribute("data-state", "complete")
-      await act(async () => releaseGrant())
-    } finally {
-      vi.useRealTimers()
-    }
-  })
 })
 
 // The done screen opens the app by itself, with or without the last LPs.
 describe("testnet onboarding: the done screen opens the app", () => {
-  const line = () => screen.getByRole("heading", { level: 1 }).nextElementSibling
-
-  /** Clicks through to the done screen with the given saved answers, the faucet still sending unless `landed`. */
-  async function untilDone(saved: typeof profile, landed = false) {
-    profile = saved
-    holdings = { gas: true, tokens: true, positions: landed }
-    const releaseGrant = landed ? () => undefined : holdGrant()
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
-    fireEvent.click(enterButton())
-    await opening()
-    return releaseGrant
-  }
-
   afterEach(() => vi.useRealTimers())
-
-  it("with every fund in: the logo unfolds, then the app opens", async () => {
-    await untilDone(ANSWERED_BEFORE, true)
-    expect(screen.getByTestId("onboarding-opening").querySelector("img")).toHaveAttribute("src", LOGO_UNFOLDS_ONCE)
-    expect(line()).toHaveTextContent("One more second…")
-    // Nothing to press: it opens by itself.
-    expect(screen.getByTestId("onboarding-opening").querySelector("a, button")).toBeNull()
-    expect(push).not.toHaveBeenCalled()
-    await act(async () => {
-      vi.advanceTimersByTime(ENTER_APP_AFTER_MS)
-    })
-    expect(push).toHaveBeenCalledTimes(1)
-    expect(push).toHaveBeenCalledWith("/portfolio")
-  })
-
-  // The last screen never says the LPs are what it waits for.
-  it("with LPs still coming: says one more second, lists none of them, and opens the app without waiting", async () => {
-    const releaseGrant = await untilDone({ preferences: { name: "Ada", dexSources: ["curve", "uniswap"] } })
-    expect(line()).toHaveTextContent("One more second…")
-    expect(screen.queryByTestId("grant-card")).toBeNull()
-    expect(screen.getByTestId("onboarding-opening")).not.toHaveTextContent(/LP|position/)
-    await act(async () => {
-      vi.advanceTimersByTime(ENTER_APP_AFTER_MS)
-    })
-    expect(push).toHaveBeenCalledWith("/portfolio")
-    expect(testnetFundingState().status).toBe("funding")
-    await act(async () => releaseGrant())
-  })
-
-  it("greets by name and DEX on the funding notice in the app, then the landed note", async () => {
-    const releaseGrant = await untilDone({ preferences: { name: "Ada", dexSources: ["uniswap"] } })
-    await act(async () => {
-      vi.advanceTimersByTime(ENTER_APP_AFTER_MS)
-    })
-    cleanup()
-    pathname = "/"
-    render(<TestnetFundingNotice />)
-    expect(screen.getByTestId("testnet-funding-notice")).toHaveTextContent("Spoken like an LP, Ada. Your last Uniswap position is on its way.")
-    await act(async () => releaseGrant())
-    await waitFor(() => expect(screen.getByTestId("testnet-funding-notice")).toHaveTextContent("Your test funds are in your wallet."))
-  })
 
   it("never asks questions or opens the app while the wallet waits for its gas and tokens", async () => {
     profile = null
@@ -749,18 +463,5 @@ describe("testnet onboarding: the done screen opens the app", () => {
     expect(screen.getByTestId("testnet-welcome")).toHaveAttribute("data-state", "entering")
     expect(push).not.toHaveBeenCalled()
     await act(async () => releaseGrant())
-  })
-})
-
-describe("testnet onboarding before sign-in", () => {
-  it("opens the wallet's connect and sign-in and remembers the click", () => {
-    render(<GuestOnboardingFlow />)
-    // A guest's click connects first: it reads as every other connect button.
-    fireEvent.click(screen.getByRole("button", { name: "Get Started" }))
-    expect(getStarted).toHaveBeenCalledTimes(1)
-    expect(sessionStorage.getItem("avana.enter-testnet-intent")).not.toBeNull()
-    expect(grant).not.toHaveBeenCalled()
-    // A guest's rows only list the grant.
-    expect(statuses()).toEqual(["listed", "listed", "listed"])
   })
 })

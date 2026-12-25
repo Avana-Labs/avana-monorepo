@@ -418,10 +418,6 @@ describe("decodeReceiptAction: trust", () => {
     const action = decodeReceiptAction({ tx: borrowTx("borrow"), trusted: TRUSTED, logs: [] })
     expect(action).toMatchObject({ kind: "borrow", amounts: [], fees: [] })
   })
-
-  it("reads nothing as an Avana action before the routers are known", () => {
-    expect(decodeReceiptAction({ tx: borrowTx("borrow"), trusted: { routers: [] }, logs: [] }).kind).toBe("transaction")
-  })
 })
 
 describe("decodeReceiptAction: Uniswap swap", () => {

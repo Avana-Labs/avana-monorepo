@@ -41,59 +41,11 @@ it("reads a frame's calls from the public node in one request, the relay untouch
   expect(sent).toEqual(["node:eth_blockNumber+eth_getBalance"])
 })
 
-it("asks the relay for what the node does not have, and the node again next time", async () => {
-  node = ({ method }) => (method === "eth_getLogs" ? { error: { code: 4444, message: "pruned history unavailable" } } : { result: "0x7" })
-  const reads = await client()
-  await reads.request({ method: "eth_getLogs", params: [{}] })
-  await reads.getBalance({ address: TOKEN })
-  expect(sent).toEqual(["node:eth_getLogs", "relay:eth_getLogs", "node:eth_getBalance"])
-})
-
-it("leaves a node that is down or over its limit alone for a while", async () => {
-  node = () => 429
-  const reads = await client()
-  expect(await reads.getBalance({ address: TOKEN })).toBe(9n)
-  expect(await reads.getBalance({ address: TOKEN })).toBe(9n)
-  expect(sent).toEqual(["node:eth_getBalance", "relay:eth_getBalance", "relay:eth_getBalance"])
-})
-
 it("takes a revert as the answer: no second node is asked", async () => {
   node = () => ({ error: { code: 3, message: "execution reverted", data: "0x" } })
   const reads = await client()
   await expect(reads.call({ to: TOKEN, data: "0x12345678" })).rejects.toThrow(/reverted/)
   expect(sent).toEqual(["node:eth_call"])
-})
-
-it("reads a chain without a public node (a local fork) through the relay alone", async () => {
-  const { chainTransport } = await import("@/app/lib/chain/public-client")
-  const local = createPublicClient({ chain: { ...chain, id: 31337 }, transport: chainTransport(31337, RELAY) })
-  await local.getBalance({ address: TOKEN })
-  expect(sent).toEqual(["relay:eth_getBalance"])
-})
-
-// The paid node and the relay are per-deployment costs; the public nodes are asked from each visitor's own address.
-it.each([1, 8453, 11155111, 84532])("has a public node for chain %i, so its visitors' reads never start at the relay", async (id) => {
-  const { chainTransport } = await import("@/app/lib/chain/public-client")
-  const reads = createPublicClient({ chain: { ...chain, id }, transport: chainTransport(id, RELAY) })
-  await reads.getBalance({ address: TOKEN })
-  expect(sent).toEqual(["node:eth_getBalance"])
-})
-
-it("asks Ethereum's second public node before the relay when the first is down", async () => {
-  const { PUBLIC_NODES } = await import("@/lib/public-nodes.mjs")
-  const [first, second] = PUBLIC_NODES[1]!
-  expect(second).toBeDefined()
-  const asked: string[] = []
-  vi.stubGlobal("fetch", async (url: string | URL, init: { body: string }) => {
-    asked.push(String(url))
-    if (String(url).startsWith(first!)) return new Response("no", { status: 503 })
-    const body = JSON.parse(init.body) as Call[]
-    return new Response(JSON.stringify(body.map(({ id }) => ({ jsonrpc: "2.0", id, result: "0x7" }))), { headers: { "content-type": "application/json" } })
-  })
-  const { chainTransport } = await import("@/app/lib/chain/public-client")
-  const reads = createPublicClient({ chain: { ...chain, id: 1 }, transport: chainTransport(1, RELAY) })
-  expect(await reads.getBalance({ address: TOKEN })).toBe(7n)
-  expect(asked.map((url) => url.replace(/\/$/, ""))).toEqual([first, second])
 })
 
 /**

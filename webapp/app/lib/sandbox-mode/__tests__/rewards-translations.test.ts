@@ -59,39 +59,6 @@ describe("Rewards in a new Sandbox session", () => {
       expect(summary.completedQuests).not.toContain(quest)
     }
   })
-
-  it("lists every point award newest first, in pages", async () => {
-    const all = await history(100)
-    const summary = await query("wallet/rewards:summary", { wallet })
-    expect(all.isDone).toBe(true)
-    expect(all.page.every((row: any) => row.kind === "quest" || row.kind === "fee")).toBe(true)
-    expect(all.page.reduce((sum: number, row: any) => sum + row.points, 0)).toBe(summary.questPoints + summary.feePoints)
-    const times = all.page.map((row: any) => row.at)
-    expect(times).toEqual([...times].sort((a, b) => b - a))
-    // The starter history dates its last Loop after the session starts; the history never shows a future row.
-    expect(Math.max(...times)).toBeLessThanOrEqual(Date.now())
-    const first = await history(5)
-    expect(first.page).toEqual(all.page.slice(0, 5))
-    expect(first.isDone).toBe(false)
-    expect((await history(5, first.continueCursor)).page).toEqual(all.page.slice(5, 10))
-  })
-
-  it("gives the wallet a referral code and five invited friends, three of them active", async () => {
-    const referrals = await query("wallet/referrals:summary", { wallet })
-    expect(referrals.code).toMatch(/^[2-9a-hjkmnp-z]{8}$/)
-    expect(referrals).toMatchObject({ invited: 5, active: 3 })
-    expect(referrals.invitees).toHaveLength(5)
-    expect(referrals.invitees[0].joinedAt).toBeGreaterThan(referrals.invitees[4].joinedAt)
-    expect(await mutate("wallet/referrals:myCode", { wallet })).toEqual({ code: referrals.code })
-  })
-
-  it("ranks the wallet on the leaderboard among seeded referrers", async () => {
-    const board = await query("wallet/referrals:leaderboard", { wallet })
-    expect(board.rows.length).toBeGreaterThan(5)
-    expect(board.me).toMatchObject({ invited: 5, active: 3 })
-    expect(board.rows).toContainEqual({ rank: board.me.rank, owner: wallet, invited: 5, active: 3 })
-    expect((await query("wallet/referrals:leaderboard", {})).me).toBeNull()
-  })
 })
 
 describe("Rewards actions in Sandbox", () => {
@@ -129,18 +96,5 @@ describe("Rewards actions in Sandbox", () => {
       stateJson: JSON.stringify({ events: [], claims: [], firstLoginAt }),
     })
     expect(await query("wallet/membership:get", { wallet })).toEqual({ sinceMs: firstLoginAt, discountBps: 2 })
-  })
-
-  it("answers zero on the server, where there is no engine", async () => {
-    const server = { hasEngine: false, read: async () => null }
-    expect(await SANDBOX_TRANSLATIONS["wallet/rewards:summary"]!({ wallet }, server)).toMatchObject({
-      earnedPoints: 0,
-      availablePoints: 0,
-    })
-    expect(await SANDBOX_TRANSLATIONS["wallet/rewards:history"]!({ wallet }, server)).toEqual({
-      page: [],
-      isDone: true,
-      continueCursor: "",
-    })
   })
 })

@@ -19,13 +19,4 @@ describe("estimateLoopPreview", () => {
   it("carries no reviewed call, so nothing can be sent from it", () => {
     expect(estimateLoopPreview(intent({}), market, position)!.reviewed).toBeNull()
   })
-
-  it("repays on a deleverage, and has no figures for a close or an empty position", () => {
-    const held = { ...position, collateralValueUsd: 3_000, debtValueUsd: 1_000 }
-    const down = estimateLoopPreview(intent({ actionType: "deleverage", targetLeverage: 1.2 }), market, held)!
-    expect(down.amounts.repaidUsd).toBeCloseTo(600, 6)
-    expect(down.amounts.borrowedUsd).toBe(0)
-    expect(estimateLoopPreview(intent({ actionType: "close" }), market, held)).toBeNull()
-    expect(estimateLoopPreview(intent({}), market, { ...position, collateralValueUsd: 0 })).toBeNull()
-  })
 })

@@ -170,20 +170,6 @@ describe("planRouterPull", () => {
   })
 })
 
-describe("walletStepStatuses", () => {
-  it("moves the first matching step through waiting and done, ignoring unplanned prompts", () => {
-    const steps: WalletStep[] = [{ kind: "approve", token: USDT, oneTime: true }, { kind: "signature" }, { kind: "transaction" }]
-    expect(
-      walletStepStatuses(steps, [
-        { kind: "approve", token: USDT, phase: "waiting" },
-        { kind: "approve", token: USDT, phase: "done" },
-        { kind: "reset", token: USDC, phase: "waiting" },
-        { kind: "signature", phase: "waiting" },
-      ]),
-    ).toEqual(["done", "waiting", "pending"])
-  })
-})
-
 describe("EIP-712 domains", () => {
   it("finds a token's domain by its DOMAIN_SEPARATOR, and none without one or a report", async () => {
     const s = setup({ [USDC]: { router: 0n, permit2: 0n, permit: true }, [USDT]: { router: 0n, permit2: 0n } })

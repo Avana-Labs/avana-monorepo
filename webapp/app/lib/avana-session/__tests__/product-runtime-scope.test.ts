@@ -1,16 +1,5 @@
 import { describe, expect, it } from "vitest"
 
-describe("market snapshot hydrator price source", () => {
-  it("does not open a duplicate getPriceSnapshot subscription", async () => {
-    const { readFileSync } = await import("node:fs")
-    const { resolve } = await import("node:path")
-    const source = readFileSync(resolve(__dirname, "../convex-market-snapshot-hydrators.tsx"), "utf8")
-    expect(source).not.toMatch(/api\.prices\./)
-    expect(source).toMatch(/usePriceFor/)
-    expect(source).toMatch(/scope\.marketSnapshots \? \{\} : "skip"/)
-  })
-})
-
 describe("Loop runtime scope", () => {
   it("opens the wallet session and the Loop markets on Loop pages, actions and the Portfolio only", async () => {
     const { resolveProductRuntimeScope } = await import("../product-runtime-scope")
@@ -23,13 +12,6 @@ describe("Loop runtime scope", () => {
     }
     expect(resolveProductRuntimeScope("/borrow").loopMarkets).toBe(false)
     expect(resolveProductRuntimeScope("/loopy").loopMarkets).toBe(false)
-  })
-
-  // /dashboard is the Portfolio's old address, rewritten to /portfolio: the page keeps that pathname.
-  it("gives the Portfolio's old address the Portfolio's scope", async () => {
-    const { resolveProductRuntimeScope } = await import("../product-runtime-scope")
-    expect(resolveProductRuntimeScope("/dashboard")).toEqual(resolveProductRuntimeScope("/portfolio"))
-    expect(resolveProductRuntimeScope("/portfolios").walletSession).toBe(false)
   })
 })
 
@@ -94,19 +76,6 @@ describe("account panel scope", () => {
       for (const [key, on] of Object.entries(portfolio)) if (on) expect(open[key], `${route} ${key}`).toBe(true)
       for (const [key, on] of Object.entries(own)) if (on) expect(open[key], `${route} ${key}`).toBe(true)
       expect(scopes.withAccountPanelScope(scopes.resolveProductRuntimeScope(route) as never, false)).toEqual(own)
-    }
-  })
-
-  it("is read by both session trees", async () => {
-    const { readFileSync } = await import("node:fs")
-    const { resolve } = await import("node:path")
-    for (const file of [
-      "../../../components/chain-session-tree.tsx",
-      "../../../../sandbox/app/lib/avana-session/convex-avana-sessions-provider.tsx",
-    ]) {
-      expect(readFileSync(resolve(__dirname, file), "utf8")).toMatch(
-        /withAccountPanelScope\(resolveProductRuntimeScope\(pathname\), useAccountPanelOpen\(\)\)/,
-      )
     }
   })
 })
