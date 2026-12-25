@@ -1,6 +1,7 @@
 import "server-only"
 import { ConvexHttpClient } from "convex/browser"
-import { io } from "next/cache"
+import { io, unstable_cache } from "next/cache"
+import { convexToJson, jsonToConvex, type Value } from "convex/values"
 import { getFunctionName, type FunctionArgs, type FunctionReference, type FunctionReturnType } from "convex/server"
 import { createPublicMetadataCache, fetchWithReadDeadline } from "@/app/lib/detail-page/public-metadata-cache"
 import { requestCache } from "@/app/lib/detail-page/request-cache"
@@ -13,17 +14,61 @@ export type PublicReadClient = {
 }
 
 /** Seconds a public read's answer serves every render on this server instance. */
-export const SHARED_READ_SECONDS = 60
+export const SHARED_READ_SECONDS = 30
 const sharedReads = createPublicMetadataCache(SHARED_READ_SECONDS * 1_000, 2_048)
+
+/**
+ * Seconds the one copy of a public read that every server instance shares stays fresh. A render after that gets the
+ * copy at once while a new one is read in the background, so a quiet minute never makes the next visitor wait.
+ * With the instance's own copy in front, a figure is about a minute old at most while pages are visited.
+ */
+export const PUBLIC_READ_FRESH_SECONDS = 30
+const PUBLIC_READ_KEY = "public-read-v1"
 
 /** Tests only: forget every kept read. */
 export const resetSharedReads = () => sharedReads.clear()
 
+/** A read whose arguments name a person (a wallet, an account, a session) is never shared between visitors. */
+const PERSONAL_ARG = /wallet|owner|user|account|session|signer|holder|identity/i
+
+export function isShareableRead(args: unknown): boolean {
+  if (!args || typeof args !== "object") return true
+  return !Object.keys(args).some((key) => PERSONAL_ARG.test(key))
+}
+
+/**
+ * The one copy every server instance shares (Next's data cache): a failed read throws and is never kept. Where that
+ * cache is out of reach (outside a Next server, an answer over its size limit), the read goes to Convex as before.
+ */
+async function sharedCopy<T>(url: string, name: string, args: unknown, read: () => Promise<T>): Promise<T> {
+  if (!isShareableRead(args)) return read()
+  let readFailed = false
+  try {
+    const json = await unstable_cache(
+      async () => {
+        try {
+          return convexToJson((await read()) as Value)
+        } catch (error) {
+          readFailed = true
+          throw error
+        }
+      },
+      [PUBLIC_READ_KEY, url, name, JSON.stringify(args)],
+      { revalidate: PUBLIC_READ_FRESH_SECONDS },
+    )()
+    return jsonToConvex(json) as T
+  } catch (error) {
+    if (readFailed) throw error
+    return read()
+  }
+}
+
 function sharedReader(url: string, live: ConvexHttpClient): PublicReadClient {
   return {
     async query(query, args) {
-      const key = JSON.stringify([url, getFunctionName(query), args])
-      return structuredClone(await sharedReads.get(key, () => live.query(query, args))) as never
+      const name = getFunctionName(query)
+      const key = JSON.stringify([url, name, args])
+      return structuredClone(await sharedReads.get(key, () => sharedCopy(url, name, args, () => live.query(query, args)))) as never
     },
   }
 }
