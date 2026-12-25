@@ -1,15 +1,10 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // What every faucet function checks and reads the same way (faucetGrants.ts, faucetQueue.ts): the server's secret, the
-// arguments, a grant's answer, and how many new wallets one network has had today.
+// arguments and a grant's answer.
 
 import { codedError } from "../codedError";
-import type { QueryCtx } from "../_generated/server";
-import { hmacHex } from "./keeperHealth";
 
-/** New wallets one network gets test funds for in a day: a script cannot empty the faucet. */
-export const MAX_NEW_WALLETS_PER_NETWORK_PER_DAY = 10;
-const DAY_MS = 24 * 60 * 60 * 1000;
 const WALLET = /^0x[0-9a-f]{40}$/;
 export const CHAIN = /^[a-z]{1,16}$/;
 export const CLAIM_ID = /^[0-9a-f-]{16,64}$/;
@@ -50,16 +45,3 @@ export const recordOf = (row: Row) => ({ chainId: row.chainId, chain: row.chain,
 
 /** A line of a grant that sends something: a failed one is worth a re-run (the web app's onboarding/grant-lines.ts). */
 export const isGrantLine = (name: string) => name === "gas" || name.startsWith("token ") || name.startsWith("stake ") || name.endsWith(" LP");
-
-/** The caller's network, kept only as a salted hash. */
-export const networkHashOf = async (secret: string, network: string) => (await hmacHex(secret, `faucet-network:${network.slice(0, 100)}`)).slice(0, 32);
-
-/** True when `wallet` is new to the faucet and its network had its new wallets of the day. */
-export async function networkFull(ctx: QueryCtx, wallet: string, networkHash: string): Promise<boolean> {
-  if (await ctx.db.query("faucetGrants").withIndex("by_wallet", (q) => q.eq("wallet", wallet)).first()) return false;
-  const today = await ctx.db
-    .query("faucetGrants")
-    .withIndex("by_network", (q) => q.eq("networkHash", networkHash).gte("_creationTime", Date.now() - DAY_MS))
-    .collect();
-  return new Set(today.map((r) => r.wallet)).size >= MAX_NEW_WALLETS_PER_NETWORK_PER_DAY;
-}

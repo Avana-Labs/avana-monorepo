@@ -9,7 +9,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import schema from "../../convex/schema";
 import { api } from "../../convex/_generated/api";
 import { LEASE_MS, MAX_ATTEMPTS } from "../../convex/faucetQueue";
-import { MAX_NEW_WALLETS_PER_NETWORK_PER_DAY } from "../../convex/lib/faucetAccess";
 
 const modules = import.meta.glob("../../convex/**/*.*s");
 const chainId = 999;
@@ -167,13 +166,11 @@ describe("faucetQueue", () => {
     expect((await q.view(walletOf(7))).jobs).toHaveLength(2);
   });
 
-  test("a network's new wallets of the day are counted; a wallet the faucet knows is never refused", async () => {
+  test("every new wallet from one network is queued, however many", async () => {
     const q = setup();
     const network = "203.0.113.7";
-    for (let n = 1; n <= MAX_NEW_WALLETS_PER_NETWORK_PER_DAY; n++) expect(await q.join(walletOf(n), { network })).toEqual({ state: "queued" });
-    expect(await q.join(walletOf(99), { network })).toEqual({ state: "full" });
+    for (let n = 1; n <= 40; n++) expect(await q.join(walletOf(n), { network })).toEqual({ state: "queued" });
     expect(await q.join(walletOf(1), { network })).toEqual({ state: "queued" });
-    expect(await q.join(walletOf(99), { network: "203.0.113.8" })).toEqual({ state: "queued" });
   });
 
   test("the team is told once as the stock falls past a level and as people come, and again after a refill runs low", async () => {

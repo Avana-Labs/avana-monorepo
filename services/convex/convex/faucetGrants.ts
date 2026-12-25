@@ -14,7 +14,7 @@
 import { v } from "convex/values";
 import { codedError } from "./codedError";
 import { internalMutation, mutation, query } from "./_generated/server";
-import { checkChainId, checkSecret, checkWallet, CHAIN, CLAIM_ID, isGrantLine, networkFull, networkHashOf, recordOf } from "./lib/faucetAccess.ts";
+import { checkChainId, checkSecret, checkWallet, CHAIN, CLAIM_ID, isGrantLine, recordOf } from "./lib/faucetAccess.ts";
 import { recordGrantActivity } from "./lib/grantActivity.ts";
 
 /** How long a claim holds the lock: longer than the server function may run (its maxDuration is 300 s). */
@@ -24,12 +24,12 @@ const step = v.object({ step: v.string(), detail: v.string(), txHash: v.optional
 /**
  * Claims the wallet's grant on the chain. "done": the wallet has its grant (the record); "busy": a grant for this wallet
  * or another on the same chain is running, ask again shortly; "claimed": the caller holds the lock under `claimId` and
- * runs the grant, then calls `finish`; "full": the wallet is new and its `network` (the caller's IP, kept only as a
- * salted hash) had its new wallets of the day. A wallet the faucet knows is never "full": a failed grant is retried.
+ * runs the grant, then calls `finish`. A failed grant is retried. `network` is accepted from older web apps and unused:
+ * any number of wallets may claim from one network.
  */
 export const claim = mutation({
   args: { secret: v.string(), chainId: v.number(), chain: v.string(), wallet: v.string(), claimId: v.string(), network: v.optional(v.string()) },
-  handler: async (ctx, { secret, chainId, chain, wallet, claimId, network }) => {
+  handler: async (ctx, { secret, chainId, chain, wallet, claimId }) => {
     checkSecret(secret);
     checkChainId(chainId);
     const w = checkWallet(wallet);
@@ -47,11 +47,9 @@ export const claim = mutation({
     }
     const running = await ctx.db.query("faucetGrants").withIndex("by_chain_status", (q) => q.eq("chainId", chainId).eq("status", "pending")).collect();
     if (running.some((r) => r.lockedUntil > now)) return { state: "busy" as const };
-    const networkHash = network ? await networkHashOf(secret, network) : undefined;
-    if (!row && networkHash && (await networkFull(ctx, w, networkHash))) return { state: "full" as const };
     const claimed = { status: "pending" as const, chain, claimId, claimedAt: now, lockedUntil: now + LOCK_MS };
     if (row) await ctx.db.patch(row._id, { ...claimed, error: undefined, failedStep: undefined, steps: undefined, grantedAt: undefined });
-    else await ctx.db.insert("faucetGrants", { chainId, wallet: w, ...claimed, ...(networkHash ? { networkHash } : {}) });
+    else await ctx.db.insert("faucetGrants", { chainId, wallet: w, ...claimed });
     return { state: "claimed" as const };
   },
 });

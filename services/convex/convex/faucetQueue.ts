@@ -17,7 +17,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalAction, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { codedError } from "./codedError";
-import { checkChainId, checkSecret, checkWallet, CHAIN, CLAIM_ID, isGrantLine, networkFull, networkHashOf, recordOf } from "./lib/faucetAccess.ts";
+import { checkChainId, checkSecret, checkWallet, CHAIN, CLAIM_ID, isGrantLine, recordOf } from "./lib/faucetAccess.ts";
 import { grantExplorer, recordGrantActivity } from "./lib/grantActivity.ts";
 import { sendTeamEmail } from "./lib/supportEmail.ts";
 
@@ -59,8 +59,9 @@ function merged(recorded: readonly Step[], next: readonly Step[]): Step[] {
 const anyLane = (lanes: number) => 1 + Math.floor(Math.random() * lanes);
 
 /**
- * Queues a wallet's test funds. "queued": its jobs wait or run; "done": it has everything (the record); "full": the
- * wallet is new and its `network` had its new wallets of the day; "none": `lines` were asked for a wallet with no grant.
+ * Queues a wallet's test funds. "queued": its jobs wait or run; "done": it has everything (the record); "none": `lines`
+ * were asked for a wallet with no grant. `network` is accepted from older web apps and unused: any number of wallets
+ * may join from one network.
  * With `lines` (one market's LP) those are queued for a wallet that has its grant; otherwise the lines that failed are.
  */
 export const join = mutation({
@@ -74,7 +75,7 @@ export const join = mutation({
     network: v.optional(v.string()),
     lines: v.optional(v.array(v.string())),
   },
-  handler: async (ctx, { secret, chainId, chain, wallet, lanes, gas, network, lines }) => {
+  handler: async (ctx, { secret, chainId, chain, wallet, lanes, gas, lines }) => {
     checkSecret(secret);
     checkChainId(chainId);
     const w = checkWallet(wallet);
@@ -96,12 +97,10 @@ export const join = mutation({
       if (rest.length > 0) await add(anyLane(lanes), 1, rest);
       return { state: "queued" as const };
     }
-    const networkHash = network ? await networkHashOf(secret, network) : undefined;
-    if (!row && networkHash && (await networkFull(ctx, w, networkHash))) return { state: "full" as const };
     const now = Date.now();
     const queued = { status: "queued" as const, chain, claimId: "queue", claimedAt: now, lockedUntil: now };
     if (row) await ctx.db.patch(row._id, { ...queued, error: undefined, failedStep: undefined, steps: undefined, grantedAt: undefined });
-    else await ctx.db.insert("faucetGrants", { chainId, wallet: w, ...queued, ...(networkHash ? { networkHash } : {}) });
+    else await ctx.db.insert("faucetGrants", { chainId, wallet: w, ...queued });
     if (gas) await add(0, 0, ["gas"]);
     await add(anyLane(lanes), 0);
     return { state: "queued" as const };

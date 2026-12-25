@@ -4,7 +4,7 @@ import type { ChainKey } from "@/app/lib/chains"
 import { faucetFromEnv } from "@/app/lib/faucet/server"
 import { readActiveSiweSession } from "@/app/lib/siwe/session-store"
 import { rejectBots } from "../../_lib/bot-check"
-import { assertSameOrigin, assertSameOriginRead, clientKey, clientNetwork, rateLimitShared } from "../../_lib/request-guards"
+import { assertSameOrigin, assertSameOriginRead, clientNetwork, rateLimitShared } from "../../_lib/request-guards"
 
 /**
  * Test funds for the signed-in wallet, granted here on the server (app/lib/faucet): the faucet's wallets send the ETH,
@@ -17,8 +17,8 @@ import { assertSameOrigin, assertSameOriginRead, clientKey, clientNetwork, rateL
  *                                            a chain, 200 when all were granted already, 500 when one failed (the others
  *                                            are kept; the next call retries only the failed one)
  *   POST { "chain": "ethereum" | "base" }   one chain: grants once per wallet and chain; a repeat returns the record,
- *                                            after re-running the token and LP lines that failed (a busy RPC); 429 with
- *                                            failedStep "network" once this network funded its new wallets of the day
+ *                                            after re-running the token and LP lines that failed (a busy RPC). Any number
+ *                                            of wallets may be funded from one network
  *   POST { "chain", "lp": "3-105" }         "Get LP": a granted wallet gets one LP of that market (integrationId-marketId)
  *   GET                                      the recorded grants
  *   GET  ?chain=ethereum|base               one chain's recorded grant, or 404
@@ -44,7 +44,6 @@ export async function POST(req: Request) {
   if (bot) return bot
   const faucet = faucetFromEnv()
   if (!faucet) return json({ error: "no faucet in this deployment" }, 404)
-  if (!(await rateLimitShared(`faucet-grant:${clientKey(req)}`, 10, 60_000))) return json({ error: "too many grant requests" }, 429)
   const wallet = await sessionWallet()
   if (!wallet) return json({ error: "sign in first" }, 401)
   if (!(await rateLimitShared(`faucet-grant-wallet:${wallet.toLowerCase()}`, 5, 60_000))) {
@@ -105,9 +104,10 @@ export async function GET(req: Request) {
   const params = new URL(req.url).searchParams
   if (params.has("chains")) return json({ chains: faucet ? faucet.chains() : [] })
   if (!faucet) return json({ error: "no faucet in this deployment" }, 404)
-  if (!(await rateLimitShared(`faucet-read:${clientKey(req)}`, 60, 60_000))) return json({ error: "too many requests" }, 429)
   const wallet = await sessionWallet()
   if (!wallet) return json({ error: "sign in first" }, 401)
+  // Counted per wallet, never per network: a whole office behind one address is funded side by side.
+  if (!(await rateLimitShared(`faucet-read-wallet:${wallet.toLowerCase()}`, 60, 60_000))) return json({ error: "too many requests" }, 429)
   const chain = params.get("chain")
   if (chain !== null && !(faucet.chains() as string[]).includes(chain)) return json({ error: "unknown chain" }, 400)
   try {

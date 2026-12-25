@@ -117,12 +117,13 @@ describe("faucet grant route", () => {
     expect(await (await GET(get("?chains"))).json()).toEqual({ chains: [] })
   })
 
-  it("rate-limits grants by client and by wallet, and reads by client", async () => {
+  // An office of hundreds shares one address: grants and reads are counted per wallet, never per network.
+  it("rate-limits grants and reads by wallet, never by the caller's network", async () => {
     await POST(post({}))
-    expect(rateLimitShared).toHaveBeenCalledWith("faucet-grant:203.0.113.7", 10, 60_000)
     expect(rateLimitShared).toHaveBeenCalledWith(`faucet-grant-wallet:${WALLET.toLowerCase()}`, 5, 60_000)
     await GET(get())
-    expect(rateLimitShared).toHaveBeenCalledWith("faucet-read:203.0.113.7", 60, 60_000)
+    expect(rateLimitShared).toHaveBeenCalledWith(`faucet-read-wallet:${WALLET.toLowerCase()}`, 60, 60_000)
+    expect(vi.mocked(rateLimitShared).mock.calls.map(([key]) => key).filter((key) => key.includes("203.0.113.7"))).toEqual([])
     allowed = false
     expect((await POST(post({}))).status).toBe(429)
     expect((await GET(get())).status).toBe(429)

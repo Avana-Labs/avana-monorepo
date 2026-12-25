@@ -10,7 +10,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import schema from "../../convex/schema";
 import { api, internal } from "../../convex/_generated/api";
 import { LOCK_MS } from "../../convex/faucetGrants";
-import { MAX_NEW_WALLETS_PER_NETWORK_PER_DAY } from "../../convex/lib/faucetAccess";
 import { ammProtocolOf } from "../../convex/ingest/apply";
 import { fixtureMarkets } from "@avana/services-common/fixtures";
 
@@ -207,7 +206,7 @@ describe("faucetGrants", () => {
 });
 
 // Ten new wallets a day from one network, so one person cannot empty the faucet.
-describe("new wallets per network", () => {
+describe("wallets from one network", () => {
   const walletOf = (n: number) => `0x${n.toString(16).padStart(40, "0")}`;
   const HOME = "203.0.113.7";
   async function grantNew(t: ReturnType<typeof convexTest<typeof schema.tables>>, n: number, network?: string, chainId = CHAIN_ID) {
@@ -217,29 +216,13 @@ describe("new wallets per network", () => {
     return state;
   }
 
-  test("the eleventh new wallet of the day waits; another network and the next day do not", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+  // An office of hundreds shares one address: every new wallet behind it is funded, the same day.
+  test("any number of new wallets from one network are funded, and nothing of the network is kept", async () => {
     const t = convexTest(schema, modules);
-    for (let n = 1; n <= MAX_NEW_WALLETS_PER_NETWORK_PER_DAY; n++) expect(await grantNew(t, n, HOME)).toBe("claimed");
-    expect(await grantNew(t, 11, HOME)).toBe("full");
-    expect(await grantNew(t, 12, "198.51.100.4")).toBe("claimed");
-    expect(await grantNew(t, 13)).toBe("claimed");
-    vi.setSystemTime(Date.now() + 25 * 60 * 60 * 1000);
-    expect(await grantNew(t, 11, HOME)).toBe("claimed");
-  });
-
-  test("a wallet the faucet knows is served past the limit: its record, its second chain", async () => {
-    const t = convexTest(schema, modules);
-    for (let n = 1; n <= MAX_NEW_WALLETS_PER_NETWORK_PER_DAY; n++) await grantNew(t, n, HOME);
+    for (let n = 1; n <= 40; n++) expect(await grantNew(t, n, HOME)).toBe("claimed");
     expect(await grantNew(t, 1, HOME)).toBe("done");
-    expect(await grantNew(t, 1, HOME, CHAIN_ID + 1)).toBe("claimed");
-  });
-
-  test("keeps a salted hash of the network, never its address", async () => {
-    const t = convexTest(schema, modules);
-    await grantNew(t, 1, HOME);
-    const [row] = await t.run((ctx) => ctx.db.query("faucetGrants").collect());
-    expect(row!.networkHash).toMatch(/^[0-9a-f]{32}$/);
-    expect(JSON.stringify(row)).not.toContain(HOME);
+    const rows = await t.run((ctx) => ctx.db.query("faucetGrants").collect());
+    expect(rows.every((row) => row.networkHash === undefined)).toBe(true);
+    expect(JSON.stringify(rows)).not.toContain(HOME);
   });
 });
