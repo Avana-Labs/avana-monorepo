@@ -11,6 +11,7 @@ import { LazySearchCommandIconOnly } from "./lazy-search-command"
 import { WalletControl } from "@/app/components/wallet-control"
 import { cn } from "@/lib/utils"
 import { useNavigationPrefetch } from "./navigation-prefetch"
+import { takeEarlyPress } from "./site-chrome/early-press"
 import { DesktopHeader } from "./site-chrome/desktop-header"
 import { LazyHeaderMore } from "./lazy-header-more"
 
@@ -48,6 +49,11 @@ export function Header({ desktopOnly = false }: { desktopOnly?: boolean } = {}) 
   useEffect(() => {
     setMounted(true)
   }, [])
+
+  // A press made before the page's code took over: `mounted` is the first render where every control is live.
+  useEffect(() => {
+    if (mounted) takeEarlyPress()?.click()
+  }, [mounted])
 
   // Phone chrome: divider only after the page scrolls past the header (desktop always shows it).
   useEffect(() => {
