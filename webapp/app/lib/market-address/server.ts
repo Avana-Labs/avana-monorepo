@@ -1,5 +1,6 @@
 import "server-only"
 import { unstable_cache } from "next/cache"
+import { after } from "next/server"
 import { api } from "@/convex/_generated/api"
 import { isNoDeploymentError, scopedPublicConvexClient, type PublicReadClient } from "@/app/lib/convex/server-client"
 import { requestCache } from "@/app/lib/detail-page/request-cache"
@@ -16,6 +17,7 @@ import {
   type MarketAddressKind,
 } from "./book"
 import { chainMarketAddresses, type ChainSnapshotRow } from "./chain-addresses"
+import { SEPOLIA_MARKET_ADDRESSES } from "./sepolia-addresses"
 import type { CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
 import { feeTierOfMarketName } from "@/convex/lib/marketPaths"
 
@@ -55,9 +57,12 @@ type BookRead = { entries: MarketAddressEntry[]; failed: boolean }
  * whatever the number of page views), or read now when `fresh`. A failure of the shared read falls back to a read now;
  * `failed` when that read failed too (a chain with no deployment in this build is no failure: it has no markets).
  */
-async function readChainAddresses({ fresh = false }: { fresh?: boolean } = {}): Promise<BookRead> {
+async function readChainAddresses({
+  fresh = false,
+  scope,
+}: { fresh?: boolean; scope?: { client: PublicReadClient | null; scopeKey: string } } = {}): Promise<BookRead> {
   try {
-    const { client, scopeKey } = await scopedPublicConvexClient()
+    const { client, scopeKey } = scope ?? (await scopedPublicConvexClient())
     if (!client) return { entries: [], failed: false }
     let entries: MarketAddressEntry[] | null = null
     if (!fresh) {
@@ -79,19 +84,50 @@ async function readChainAddresses({ fresh = false }: { fresh?: boolean } = {}): 
   }
 }
 
-const loadChainBook = requestCache(async (): Promise<BookRead> => {
-  const mode = await readNetworkMode()
-  if (!mode || mode === "sandbox") return { entries: [], failed: false }
-  return readChainAddresses()
-})
+const shipped = new Set(SEPOLIA_MARKET_ADDRESSES.map((entry) => `${entry.kind}:${entry.id}:${entry.path}`))
+
+type HeldBook = { added: MarketAddressEntry[]; readAt: number }
+/** This instance's last read of each chain's lists: the addresses the app does not ship with, and when it was read. */
+const heldBooks = new Map<string, HeldBook>()
+const refreshing = new Set<string>()
+
+/** Runs once the page has been sent, or at once where there is no page (a script, a test). */
+function afterPage(work: () => Promise<void>) {
+  try {
+    after(work)
+  } catch {
+    void work()
+  }
+}
+
+async function refreshBook(scopeKey: string, client: PublicReadClient) {
+  if (refreshing.has(scopeKey)) return
+  refreshing.add(scopeKey)
+  try {
+    const read = await readChainAddresses({ scope: { client, scopeKey } })
+    if (read.failed) return
+    const added = read.entries.filter((entry) => !shipped.has(`${entry.kind}:${entry.id}:${entry.path}`))
+    heldBooks.set(scopeKey, { added, readAt: performance.now() })
+  } finally {
+    refreshing.delete(scopeKey)
+  }
+}
 
 /**
- * The request's chain market addresses, put in the book for this render; [] on Sandbox (its addresses are always in
- * the book) or when the chain's market list cannot be read. A page that writes market links on the server awaits it.
+ * The request's chain market addresses that the app does not ship with, held from this instance's last read; none on
+ * Sandbox. Never waits for the chain: a book older than MARKET_ADDRESSES_FRESH_SECONDS is read again after the page.
  */
-export async function loadChainMarketAddresses(): Promise<MarketAddressEntry[]> {
-  return (await loadChainBook()).entries
-}
+export const loadChainMarketAddresses = requestCache(async (): Promise<MarketAddressEntry[]> => {
+  const mode = await readNetworkMode()
+  if (!mode || mode === "sandbox") return []
+  const { client, scopeKey } = await scopedPublicConvexClient()
+  if (!client) return []
+  const held = heldBooks.get(scopeKey)
+  if (!held || performance.now() - held.readAt > MARKET_ADDRESSES_FRESH_SECONDS * 1_000) {
+    afterPage(() => refreshBook(scopeKey, client))
+  }
+  return held?.added ?? []
+})
 
 /** One read of the chain's lists now, once per request, for an address the shared copy does not hold. */
 const loadFreshChainBook = requestCache(async (): Promise<BookRead> => readChainAddresses({ fresh: true }))
@@ -108,7 +144,6 @@ export async function lookUpMarketAddress(kind: MarketAddressKind, network: stri
   const current = addressNetworkOfMode(await readNetworkMode())
   if (network !== "sandbox" && network !== "sepolia") return { found: false, otherNetwork: null }
   if (network === current || (current === null && network === "sepolia")) {
-    if (network === "sepolia") await loadChainBook()
     let id = marketIdAt(kind, path)
     if (!id && network === "sepolia") {
       if ((await loadFreshChainBook()).failed) throw new Error(MARKET_DATA_UNAVAILABLE)
@@ -117,6 +152,6 @@ export async function lookUpMarketAddress(kind: MarketAddressKind, network: stri
     return id ? { found: true, id } : { found: false, otherNetwork: null }
   }
   if (network === "sepolia" && !isNetworkModeDeployed("ethereum-sepolia")) return { found: false, otherNetwork: null }
-  if (network === "sepolia") await withNetworkMode("ethereum-sepolia", () => readChainAddresses())
+  if (network === "sepolia" && !marketIdAt(kind, path)) await withNetworkMode("ethereum-sepolia", () => readChainAddresses())
   return { found: false, otherNetwork: marketIdAt(kind, path) ? network : null }
 }

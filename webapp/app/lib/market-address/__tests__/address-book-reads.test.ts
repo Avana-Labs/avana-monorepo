@@ -9,7 +9,10 @@ const state = vi.hoisted(() => ({
   failLoops: false,
   failAll: false,
   rows: [] as unknown[],
+  afterPage: [] as Array<() => Promise<void>>,
 }))
+
+vi.mock("next/server", () => ({ after: (work: () => Promise<void>) => void state.afterPage.push(work) }))
 
 vi.mock("next/cache", () => ({
   // The shared copy every render and server instance reads: one entry per key, a failed read not kept.
@@ -63,51 +66,58 @@ async function freshServer() {
   return import("@/app/lib/market-address/server")
 }
 
+async function pageSent() {
+  for (const work of state.afterPage.splice(0)) await work()
+}
+
+const NEW_POOL = "/borrow/sepolia/collateral/uniswap-v3-stable/aaa-bbb"
+
 describe("the chain's address book", () => {
   beforeEach(() => {
     state.calls.length = 0
+    state.afterPage.length = 0
     state.shared.clear()
     state.failLoops = false
     state.failAll = false
-    state.rows = [pool("sepolia-market-1-1", "GHO / USDC"), pool("sepolia-market-1-3", "WETH / USDC")]
+    state.rows = [pool("sepolia-market-9-1", "AAA / BBB")]
   })
 
-  it("reads the chain's lists once for many page views, not once per view", async () => {
+  it("never makes a page wait for the chain: the lists are read after it is sent, once for many views", async () => {
     const { loadChainMarketAddresses } = await freshServer()
-    for (let view = 0; view < 10; view++) await loadChainMarketAddresses()
+    for (let view = 0; view < 10; view++) await expect(loadChainMarketAddresses()).resolves.toEqual([])
+    expect(state.calls).toEqual([])
+    await pageSent()
     expect(state.calls.sort()).toEqual(["collateralMarkets:list", "loop:markets", "markets:listMarketSnapshots"])
   })
 
-  it("finds a detail page's market from the shared copy, with no read of its own", async () => {
-    const { loadChainMarketAddresses, lookUpMarketAddress } = await freshServer()
+  it("gives later pages only the addresses the app does not ship with", async () => {
+    const { loadChainMarketAddresses } = await freshServer()
     await loadChainMarketAddresses()
-    state.calls.length = 0
-    for (let view = 0; view < 5; view++) {
-      await expect(lookUpMarketAddress("pool", "sepolia", "/borrow/sepolia/collateral/uniswap-v3-stable/weth-usdc")).resolves.toEqual({
-        found: true,
-        id: "sepolia-market-1-3",
-      })
-    }
+    await pageSent()
+    await expect(loadChainMarketAddresses()).resolves.toEqual([{ kind: "pool", id: "sepolia-market-9-1", path: NEW_POOL }])
+  })
+
+  it("finds a listed market with no read at all", async () => {
+    const { lookUpMarketAddress } = await freshServer()
+    await expect(lookUpMarketAddress("earn", "sepolia", "/earn/sepolia/usdc")).resolves.toEqual({
+      found: true,
+      id: "sepolia-ethereum-usdc",
+    })
     expect(state.calls).toEqual([])
   })
 
-  it("reads the chain again for an address the shared copy does not hold yet", async () => {
-    const { loadChainMarketAddresses, lookUpMarketAddress } = await freshServer()
-    await loadChainMarketAddresses()
-    state.rows = [...state.rows, pool("sepolia-market-1-4", "DAI / USDC")]
-    state.calls.length = 0
-    await expect(lookUpMarketAddress("pool", "sepolia", "/borrow/sepolia/collateral/uniswap-v3-stable/dai-usdc")).resolves.toEqual({
-      found: true,
-      id: "sepolia-market-1-4",
-    })
+  it("reads the chain now for an address listed since", async () => {
+    const { lookUpMarketAddress } = await freshServer()
+    await expect(lookUpMarketAddress("pool", "sepolia", NEW_POOL)).resolves.toEqual({ found: true, id: "sepolia-market-9-1" })
     expect(state.calls).toHaveLength(3)
   })
 
   it("never keeps a book read while the Loop list failed", async () => {
     state.failLoops = true
     const { loadChainMarketAddresses } = await freshServer()
-    const entries = await loadChainMarketAddresses()
-    expect(entries.map((entry) => entry.id)).toContain("sepolia-market-1-3")
+    await loadChainMarketAddresses()
+    await pageSent()
+    expect((await loadChainMarketAddresses()).map((entry) => entry.id)).toContain("sepolia-market-9-1")
     expect(state.shared.size).toBe(0)
   })
 
@@ -115,9 +125,7 @@ describe("the chain's address book", () => {
     state.failAll = true
     const { loadChainMarketAddresses, lookUpMarketAddress } = await freshServer()
     await expect(loadChainMarketAddresses()).resolves.toEqual([])
-    await expect(lookUpMarketAddress("pool", "sepolia", "/borrow/sepolia/collateral/uniswap-v3-stable/weth-usdc")).rejects.toThrow(
-      "Market data is unavailable",
-    )
+    await expect(lookUpMarketAddress("pool", "sepolia", NEW_POOL)).rejects.toThrow("Market data is unavailable")
     expect(state.shared.size).toBe(0)
   })
 })
