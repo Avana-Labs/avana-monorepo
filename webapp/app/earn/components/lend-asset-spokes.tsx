@@ -79,7 +79,7 @@ import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
 import { chainName } from "@/app/lib/chains"
 import { AssetCell } from "@/app/components/asset-cell"
 import { ASSET_ICON_CLASS, ASSET_ICON_PX, SECTION_COUNT_CLASS, SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
-import { marketHref } from "@/app/lib/market-address/book"
+import { knownMarketHref, marketHref } from "@/app/lib/market-address/book"
 
 type AssetRow = LendPageData["assetGroups"][number]["rows"][number] & {
   marketId?: string
@@ -231,7 +231,7 @@ function AssetRowView({
   const router = useRouter()
   const wallet = useDetailWalletBalances()
   const marketId = "marketId" in row && typeof row.marketId === "string" ? row.marketId : row.symbol.toLowerCase()
-  const detailHref = row.href ?? marketHref("earn", marketId)
+  const detailHref = knownMarketHref("earn", marketId) ?? row.href ?? marketHref("earn", marketId)
   const amounts = useRowTokenAmounts(row)
   const depositsUsd =
     amounts.depositsUsd !== undefined ? formatCompactCurrency(amounts.depositsUsd, ctx) : serverCompactUsd(row.totalDepositsSecondaryLabel ?? row.totalDepositsSecondary, ctx)
