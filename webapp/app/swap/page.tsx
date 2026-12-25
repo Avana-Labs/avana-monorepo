@@ -7,6 +7,7 @@ import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { opensAction, safeInternalHref } from "@/app/lib/safe-links"
 import { SwapPageClient } from "./swap-page-client"
 import { PageTransition } from "@/app/components/page-transition"
+import { FreshOnEachVisit } from "@/app/components/action-page/fresh-on-each-visit"
 import { localizedTitle } from "@/app/lib/i18n/server-title"
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -43,11 +44,13 @@ export default async function SwapPage({ searchParams }: SwapPageProps) {
     <PageTransition>
       <main className="min-h-[calc(100dvh-4rem)]">
         <RememberActionLink />
-        <SwapPageClient
-          initialFrom={readParam(query.from)}
-          initialTo={readParam(query.to)}
-          returnHref={safeReturnHref(readParam(query.return), fromApp)}
-        />
+        <FreshOnEachVisit query={`${readParam(query.from) ?? ""}:${readParam(query.to) ?? ""}:${readParam(query.return) ?? ""}`}>
+          <SwapPageClient
+            initialFrom={readParam(query.from)}
+            initialTo={readParam(query.to)}
+            returnHref={safeReturnHref(readParam(query.return), fromApp)}
+          />
+        </FreshOnEachVisit>
       </main>
     </PageTransition>
   )

@@ -2,6 +2,7 @@ import { connection } from "next/server"
 import { headers } from "next/headers"
 import { ActionLinkGate, RememberActionLink } from "@/app/components/action-page/action-link-gate"
 import { ActionPageClient } from "@/app/components/action-page/action-page-client"
+import { FreshOnEachVisit } from "@/app/components/action-page/fresh-on-each-visit"
 import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contracts"
 import { actionOfWord, actionPagePath, resolveActionCloseHref } from "@/app/lib/action-system/contracts"
 import { openedFromApp } from "@/app/lib/action-system/opened-from-app"
@@ -20,6 +21,13 @@ type PageProps = {
 
 function readParam(value: string | string[] | undefined) {
   return typeof value === "string" ? value : undefined
+}
+
+/** The address query as one string, for telling one link's visit from the next. */
+function queryKey(query: Record<string, string | string[] | undefined>): string {
+  return new URLSearchParams(
+    Object.entries(query).flatMap(([key, value]) => (Array.isArray(value) ? value.map((v) => [key, v]) : value === undefined ? [] : [[key, value]])),
+  ).toString()
 }
 
 /** A link's amount, when it is one the field could hold: digits with at most 18 decimals ("?amount=-5" opened on "-5"). */
@@ -103,17 +111,19 @@ export default async function ActionPage({ params, searchParams }: PageProps) {
       {/* The page's main landmark, as on every other page. */}
       <main>
         <RememberActionLink />
-        <ActionPageClient
-          product={product}
-          kind={kind}
-          closeHref={resolveActionCloseHref(product, readParam(query.return))}
-          initialAssetId={readParam(query.asset)}
-          initialMarketId={readParam(query.market)}
-          initialAmount={readAmount(query.amount)}
-          initialPositionId={readParam(query.position)}
-          initialDebtId={readParam(query.debt)}
-          initialLeverage={readParam(query.leverage)}
-        />
+        <FreshOnEachVisit query={queryKey(query)}>
+          <ActionPageClient
+            product={product}
+            kind={kind}
+            closeHref={resolveActionCloseHref(product, readParam(query.return))}
+            initialAssetId={readParam(query.asset)}
+            initialMarketId={readParam(query.market)}
+            initialAmount={readAmount(query.amount)}
+            initialPositionId={readParam(query.position)}
+            initialDebtId={readParam(query.debt)}
+            initialLeverage={readParam(query.leverage)}
+          />
+        </FreshOnEachVisit>
       </main>
     </PageTransition>
   )
