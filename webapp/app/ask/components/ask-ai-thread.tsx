@@ -405,6 +405,11 @@ function isRenderableAssistantPart(part: ThreadMessage["content"][number]) {
   return ["tool-activity", "financial-result", "action-proposal", "mode-run", "chart", "aave-apy", "price-chart", "sources", "retrieval", "unverified"].includes(part.name)
 }
 
+/** Whether the question still waits for a place (`metadata.custom.waiting`): nothing is thinking about it yet. */
+function waitsInLine(message: ThreadMessage): boolean {
+  return (message.metadata?.custom as { waiting?: unknown } | undefined)?.waiting === true
+}
+
 /** A reply's stable key: the same while it streams and once it is saved (its id changes between the two). */
 function messageRenderKey(message: ThreadMessage): string {
   const renderKey = (message.metadata?.custom as { renderKey?: unknown } | undefined)?.renderKey
@@ -510,7 +515,7 @@ function DirectAssistantMessage({
           // first token (a long web search can sit here for many seconds), or
           // the brief gap before rich parts merge in. Keep the live indicator
           // for all of them so the chat never shows a blank turn.
-          <ThinkingIndicatorLive since={thinkingSince} />
+          <ThinkingIndicatorLive since={thinkingSince} label={waitsInLine(message) ? "One moment." : undefined} />
         ) : (
           // Keyed by place, not message id: the id changes when the streamed reply is saved, and a remount would show
           // the rest of the text at once.

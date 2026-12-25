@@ -173,7 +173,7 @@ const SENT = '[data-testid="action-processing-stage"], [data-testid="action-succ
 /**
  * A spoken or typed "yes" runs the card to its ONE wallet prompt: it presses the form's main button (form → review)
  * and then the review's (review → wallet), each once, as soon as it is ready. Only this card's own buttons, and only a
- * real action button (`ready`, or `warning` for an action with a stated risk): never a link, a "Get gas" step or a
+ * real action button (`ready`, or `warning` for an action with a stated risk): never a link, a "Connect wallet" step or a
  * receipt's "View in portfolio". Stops once the action is sent, or after `tries` looks (~20 s) with nothing to press.
  *
  * A yes answers the card as it stood. A card that cannot run ("Insufficient EURC", "Enter amount") gives the yes up after

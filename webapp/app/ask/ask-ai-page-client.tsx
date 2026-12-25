@@ -1796,6 +1796,8 @@ export function AskAIPageClient({
     setPendingTurn(null)
   }, [cancelQueuedTurn, cancelRunningTurn, pendingTurn, resolvedActiveThreadId])
 
+  // Waiting in line for a place, not being answered yet (askAI.turnQueue).
+  const inLine = Boolean(turnQueue?.some((turn) => String(turn.id) === pendingTurn?.id && "waiting" in turn && turn.waiting))
   const messages = useMemo<readonly ThreadMessage[]>(() => {
     const persistedMessages = shownMessages
     if (!pendingTurn) return persistedMessages
@@ -1838,10 +1840,10 @@ export function AskAIPageClient({
         content: [],
         status: { type: "running" },
         createdAt: new Date(pendingTurn.startedAt + 1),
-        metadata: assistantMetadata(),
+        metadata: { ...assistantMetadata(), custom: inLine ? { waiting: true } : {} },
       })
     return [...persistedMessages, ...transient]
-  }, [pendingTurn, shownMessages])
+  }, [inLine, pendingTurn, shownMessages])
 
   const runtime = useExternalStoreRuntime({
     messages,

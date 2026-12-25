@@ -34,6 +34,7 @@ import {
 import { chainActivity, chainSnapshot } from "./lib/askAI/chainSnapshot"
 import { turnSnapshot } from "./lib/askAI/turnSnapshot"
 import { ASK_AI_PRICE_SYMBOLS } from "./lib/askAI/symbols"
+import { AAVE_SHARED_READ_MS } from "./lib/askAI/aaveMcp"
 import { withPageRates } from "./lib/askAI/marketRates"
 import { cardsOfParts, nextProposalOutcome, type ProposalOutcome, type RecentCard } from "./lib/askAI/cardPolicy"
 
@@ -671,6 +672,28 @@ export const priceChartCache = internalQuery({
       keys.slice(0, 3).map((key) => ctx.db.query("askAIPriceCharts").withIndex("by_key", (q) => q.eq("key", key)).unique()),
     )
     return rows.flatMap((row) => (row ? [{ key: row.key, points: row.points, fetchedAt: row.fetchedAt, source: row.source ?? "CoinGecko" }] : []))
+  },
+})
+
+/** Another answer's Aave read of the last minute, as JSON (lib/askAI/aaveMcp.ts). */
+export const aaveRead = internalQuery({
+  args: { key: v.string(), now: v.number() },
+  handler: async (ctx, { key, now }): Promise<string | null> => {
+    const row = await ctx.db.query("askAIAaveReads").withIndex("by_key", (q) => q.eq("key", key)).first()
+    return row && now - row.fetchedAt < AAVE_SHARED_READ_MS ? row.json : null
+  },
+})
+
+/** Leaves an Aave read for the next answers: one row per request. */
+export const saveAaveRead = internalMutation({
+  args: { key: v.string(), json: v.string() },
+  handler: async (ctx, { key, json }) => {
+    const row = await ctx.db.query("askAIAaveReads").withIndex("by_key", (q) => q.eq("key", key)).first()
+    const now = Date.now()
+    // Many answers can read the same at once: the first copy serves them all.
+    if (row && now - row.fetchedAt < AAVE_SHARED_READ_MS / 2) return
+    if (row) await ctx.db.patch(row._id, { json, fetchedAt: now })
+    else await ctx.db.insert("askAIAaveReads", { key, json, fetchedAt: now })
   },
 })
 

@@ -186,7 +186,7 @@ describe("the confirm walks the card to the wallet", () => {
         <a data-testid="action-footer-primary" data-look="ready" href="/portfolio?tab=lend" onClick={(e) => (e.preventDefault(), receiptLink())}>
           View in portfolio
         </a>
-        <button data-testid="action-footer-primary" data-look="step" onClick={receiptLink}>Get gas</button>
+        <button data-testid="action-footer-primary" data-look="step" onClick={receiptLink}>Connect wallet</button>
         <button data-testid="action-footer-primary" data-look="blocked" disabled onClick={receiptLink}>Insufficient GHO</button>
       </div>,
     )

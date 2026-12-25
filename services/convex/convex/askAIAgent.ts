@@ -6,6 +6,7 @@ import { createAaveModelTools, isAaveModelTool } from "./lib/askAI/aaveTools"
 import { aaveToolArgsFromPrompt, type AaveModelTool } from "./lib/askAI/aaveRouting"
 import { askAIInstructions, askAIPromptCache, askAIRequestPolicy } from "./lib/askAI/requestPolicy"
 import { queueRetryDelay } from "./lib/askAI/queueBackoff"
+import { isProviderBusy } from "./lib/askAI/providerBusy"
 import { Agent, listMessages } from "@convex-dev/agent"
 import { createOpenAI } from "@ai-sdk/openai"
 import { generateText, stepCountIs } from "ai"
@@ -201,6 +202,10 @@ type PreparedTurn = {
   promptMessageId: string
   /** Which run of the turn this is (askAI.claimQueuedTurn). */
   attempt: number
+  /** The place it holds (lib/askAI/generationSlots.ts). */
+  slotId?: import("./_generated/dataModel").Id<"askAIGenerationSlots">
+  /** The title a chat's first message gave it, for nameThread to better. */
+  firstTitle?: string
   prompt: string
   /** The wallet's model choice; absent is "auto". */
   model?: "auto" | "fast" | "thorough"
@@ -714,29 +719,27 @@ export function unverifiedAnswerFigures(answer: string, prompt: string, turn: { 
 
 /**
  * Names a chat after its first message, once per chat, beside the answer and never in its way: any failure leaves the
- * title the message gave it.
+ * title the message gave it. It runs in the answer's own job: a job of its own took another of the plan's places.
  */
-export const nameThread = internalAction({
-  args: { threadId: v.string(), prompt: v.string(), title: v.string() },
-  handler: async (ctx, { threadId, prompt, title }): Promise<null> => {
-    if (!process.env.OPENAI_API_KEY) return null
-    try {
-      const { text } = await generateText({
-        model: openai(FAST_MODEL),
-        instructions: THREAD_TITLE_INSTRUCTIONS,
-        prompt: prompt.slice(0, 500),
-        maxOutputTokens: 300,
-        maxRetries: 0,
-        providerOptions: { openai: { ...askAIRequestPolicy(process.env, "fast") } },
-      })
-      const next = titleFromModel(text)
-      if (next) await ctx.runMutation(internal.askAI.setThreadTitle, { threadId, from: title, title: next })
-    } catch (error) {
-      console.warn(`chat title: ${error instanceof Error ? error.name : "failed"}`)
-    }
-    return null
-  },
-})
+async function nameThread(ctx: ActionCtx, { threadId, prompt, title }: { threadId: string; prompt: string; title: string }): Promise<void> {
+  if (!process.env.OPENAI_API_KEY) return
+  try {
+    const { text } = await generateText({
+      model: openai(FAST_MODEL),
+      instructions: THREAD_TITLE_INSTRUCTIONS,
+      prompt: prompt.slice(0, 500),
+      maxOutputTokens: 300,
+      maxRetries: 0,
+      // The job ends only once its titles have.
+      abortSignal: AbortSignal.timeout(20_000),
+      providerOptions: { openai: { ...askAIRequestPolicy(process.env, "fast") } },
+    })
+    const next = titleFromModel(text)
+    if (next) await ctx.runMutation(internal.askAI.setThreadTitle, { threadId, from: title, title: next })
+  } catch (error) {
+    console.warn(`chat title: ${error instanceof Error ? error.name : "failed"}`)
+  }
+}
 
 /** Tries to start a queued turn whose claim failed: about a minute of them, then askAI.restartWaitingTurns takes over. */
 const CLAIM_RETRIES = 5
@@ -751,45 +754,106 @@ function checkedFigures(...args: Parameters<typeof unverifiedAnswerFigures>): st
   }
 }
 
-type TurnRun = { turnId: PreparedTurn["turnId"]; failedClaims?: number }
+type TurnId = PreparedTurn["turnId"]
 
+/** How often a job with room looks for someone waiting. */
+const LINE_CHECK_MS = 1_000
+
+/** Marks a queued turn running and reads what it needs; null when it does not start now (askAI.claimQueuedTurn). */
+async function claimTurn(ctx: ActionCtx, turnId: TurnId, failedClaims = 0): Promise<PreparedTurn | null> {
+  try {
+    return (await ctx.runMutation(internal.askAI.claimQueuedTurn, { turnId })) as PreparedTurn | null
+  } catch (error) {
+    // The turn is still queued and nothing else would start it: a failed claim left the message hanging for good.
+    console.error(`ask ai: a queued turn did not start (try ${failedClaims + 1}): ${error instanceof Error ? error.message.slice(0, 300) : "failed"}`)
+    if (failedClaims < CLAIM_RETRIES)
+      await ctx.scheduler.runAfter(queueRetryDelay(failedClaims, String(turnId)), internal.askAIAgent.generateTurn, { turnId, failedClaims: failedClaims + 1 })
+    return null
+  }
+}
+
+/**
+ * One job: answers its turn, and while people wait in line also the turns `beside` it, then the next in line as each
+ * one ends (lib/askAI/generationSlots.ts). Every answer stands alone: one that fails ends itself and no other.
+ */
 export const generateTurn = internalAction({
   args: {
     turnId: v.id("askAITurns"),
+    /** Turns that waited in line and are answered at the same time, in the same job. */
+    beside: v.optional(v.array(v.id("askAITurns"))),
     /** How many claims of this turn have failed in a row. */
     failedClaims: v.optional(v.number()),
   },
-  handler: async (ctx, args): Promise<GeneratedTurn | null> => {
-    let claimed: PreparedTurn | null = null
-    try {
-      return await turnRun.answer(ctx, args, (turn) => (claimed = turn))
-    } catch (error) {
-      // Whatever broke, the turn ends now: an error before its first read held the chat for 90 s. Already ended, this does nothing.
-      const turn = claimed as PreparedTurn | null
-      if (turn) await ctx.runMutation(internal.askAI.failTurn, { turnId: turn.turnId, budgetReservationId: turn.budgetReservationId, attempt: turn.attempt })
-      throw toClientAskAIError(error)
+  handler: async (ctx, { turnId, beside = [], failedClaims }): Promise<GeneratedTurn | null> => {
+    const titles: Promise<void>[] = []
+    let failure: ReturnType<typeof toClientAskAIError> | undefined
+    const answerOne = async (turn: PreparedTurn) => {
+      if (turn.firstTitle) titles.push(nameThread(ctx, { threadId: turn.threadId, prompt: turn.prompt, title: turn.firstTitle }))
+      try {
+        return await turnRun.answer(ctx, turn)
+      } catch (error) {
+        failure = toClientAskAIError(error)
+        // Whatever broke, the turn ends now: an error before its first read held the chat for 90 s. Already ended, this does nothing.
+        await ctx.runMutation(internal.askAI.failTurn, { turnId: turn.turnId, budgetReservationId: turn.budgetReservationId, attempt: turn.attempt })
+        return null
+      }
     }
+    let slotId: PreparedTurn["slotId"]
+    const answerInTurn = async (first: TurnId, claimsFailed?: number) => {
+      let answered: GeneratedTurn | null = null
+      for (let next: TurnId | null = first; next; ) {
+        const turn: PreparedTurn | null = await claimTurn(ctx, next, next === first ? claimsFailed : 0)
+        if (!turn) break
+        slotId ??= turn.slotId
+        const done = await answerOne(turn)
+        if (next === first) answered = done
+        next = turn.slotId ? await ctx.runMutation(internal.askAI.nextWaitingTurn, { slotId: turn.slotId }) : null
+      }
+      return answered
+    }
+    const lanes: Promise<GeneratedTurn | null>[] = []
+    const openLane = (first: TurnId, claimsFailed?: number) =>
+      lanes.push(
+        answerInTurn(first, claimsFailed).catch((error) => {
+          failure ??= toClientAskAIError(error)
+          return null
+        }),
+      )
+    openLane(turnId, failedClaims)
+    for (const id of beside) openLane(id)
+
+    // Beside the answers: a line that forms while they are written fills this job's other places at once, instead of
+    // when the first of them ends.
+    let ended = () => {}
+    const allEnded = new Promise<true>((resolve) => (ended = () => resolve(true)))
+    const fillPlaces = async () => {
+      while (!(await Promise.race([allEnded, new Promise<false>((resolve) => setTimeout(() => resolve(false), LINE_CHECK_MS))]))) {
+        if (!slotId || !(await ctx.runQuery(internal.askAI.someoneWaits, { slotId, now: Date.now() }))) continue
+        const next = await ctx.runMutation(internal.askAI.nextWaitingTurn, { slotId })
+        if (next) openLane(next)
+      }
+    }
+    const filling = fillPlaces().catch((error) => console.error(`ask ai: the line was not read: ${error instanceof Error ? error.message.slice(0, 200) : "failed"}`))
+    for (let index = 0; index < lanes.length; index += 1) await lanes[index]
+    ended()
+    await filling
+    // One may have been taken in while the last ended.
+    await Promise.all(lanes)
+    await Promise.all(titles)
+    // Thrown last, so the job reads as failed in the logs without cutting another answer short.
+    if (failure) throw failure
+    return (await lanes[0]) ?? null
   },
 })
 
 const turnRun = {
-  answer: async (ctx: ActionCtx, { turnId, failedClaims = 0 }: TurnRun, onClaim: (turn: PreparedTurn) => void): Promise<GeneratedTurn | null> => {
+  answer: async (ctx: ActionCtx, turn: PreparedTurn): Promise<GeneratedTurn | null> => {
     const startedAt = Date.now()
-    let turn: PreparedTurn
     // Aborted once this run is stopped, timed out or replaced by a Retry (askAI.touchRunningTurn): it writes no more.
     const stopped = new AbortController()
-    try {
-      const claimed = await ctx.runMutation(internal.askAI.claimQueuedTurn, { turnId })
-      if (!claimed) return null
-      turn = claimed as PreparedTurn
-      onClaim(turn)
-    } catch (error) {
-      // The turn is still queued and nothing else would start it: a failed claim left the message hanging for good.
-      console.error(`ask ai: a queued turn did not start (try ${failedClaims + 1}): ${error instanceof Error ? error.message.slice(0, 300) : "failed"}`)
-      if (failedClaims < CLAIM_RETRIES)
-        await ctx.scheduler.runAfter(queueRetryDelay(failedClaims, String(turnId)), internal.askAIAgent.generateTurn, { turnId, failedClaims: failedClaims + 1 })
-      return null
-    }
+    // What the provider itself answered, when it refused or broke off: the agent hides it behind "no response saved".
+    let providerError: unknown
+    let begun = false
     // Route to the smallest capable tool subset + model tier + step budget. Classified
     // SERVER-SIDE from the prompt, never a client arg, so a simple price question cannot be
     // coerced into loading every tool.
@@ -927,7 +991,10 @@ const turnRun = {
       ...createAskAITurnTools(turn.turnId, turn.prompt),
       // With Aave data off the route carries no Aave tool, so none is active and the MCP is never called.
       ...createAaveModelTools({
-        client: new AaveMcpClient(),
+        client: new AaveMcpClient(undefined, undefined, undefined, {
+          read: (key) => ctx.runQuery(internal.askAITools.aaveRead, { key, now: Date.now() }),
+          save: (key, json) => ctx.runMutation(internal.askAITools.saveAaveRead, { key, json }),
+        }),
         allowedTool: aaveTool,
         prompt: turn.prompt,
         wallet: () => ctx.runQuery(internal.askAITools.aaveWalletForTurn, { turnId: turn.turnId }),
@@ -1580,6 +1647,11 @@ const turnRun = {
             // The first asks at once: a Stop between the check above and the stream's own row found nothing to abort.
             markProgress(firstChunk)
             firstChunk = false
+            // Its own lifecycle and error events come through here too; only these are something the model wrote.
+            if (/^(?:text|reasoning|tool|source|file)/.test(chunk.type)) begun = true
+          },
+          onError: ({ error }) => {
+            providerError ??= error
           },
           abortSignal: stopped.signal,
           onStepFinish: async ({ usage }) => {
@@ -1880,6 +1952,16 @@ const turnRun = {
     } catch (error) {
       await progressSent
       if (stopped.signal.aborted) return null
+      // The provider was too busy to begin: the turn waits and is asked again, instead of an error the person has to
+      // retry. Once anything came back it is never replayed, as a tool may already have acted.
+      const cause = providerError ?? error
+      if (!begun && isProviderBusy(cause)) {
+        const waits = await ctx.runMutation(internal.askAI.waitForProvider, { turnId: turn.turnId, budgetReservationId: turn.budgetReservationId, attempt: turn.attempt })
+        if (waits) {
+          console.warn("ask ai: the model provider is busy, a turn waits and is asked again")
+          return null
+        }
+      }
       await settleBudget()
       await ctx.runMutation(internal.askAI.failTurn, {
         turnId: turn.turnId,
@@ -1905,10 +1987,10 @@ const turnRun = {
         tools: [],
         routeIntent: route.intent,
         toolBudget: route.tools.length,
-        error: error instanceof Error ? error.message.slice(0, 500) : "Unknown Ask AI failure",
+        error: cause instanceof Error ? cause.message.slice(0, 500) : error instanceof Error ? error.message.slice(0, 500) : "Unknown Ask AI failure",
       })
       // ...but only surface a sanitized, typed ConvexError to the client.
-      throw toClientAskAIError(error)
+      throw toClientAskAIError(cause)
     } finally {
       watching = false
       await progressSent

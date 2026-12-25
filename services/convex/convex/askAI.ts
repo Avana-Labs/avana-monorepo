@@ -42,7 +42,7 @@ import {
   recordGuestOrigin,
 } from "./lib/askAI/botGuard"
 import { countGlobalAskAITokens } from "./lib/askAI/globalTokenAlarm"
-import { releaseGenerationSlot, takeGenerationSlot } from "./lib/askAI/generationSlots"
+import { jobHasTakers, releaseGenerationSlot, shardsInUse, takeGenerationSlot, takeNextTurn, tidyShard } from "./lib/askAI/generationSlots"
 import { saveTurnSnapshot, turnSnapshot } from "./lib/askAI/turnSnapshot"
 import { withoutProviderData } from "./lib/askAI/providerData"
 import { normalizeWallet, tryNormalizeWallet } from "./lib/wallet"
@@ -432,13 +432,13 @@ async function releaseReservedTokens(ctx: MutationCtx, reservationId: Id<"askAIB
   await adjustAskAICostBucket(ctx, reservation.ownerSubject, reservation.createdAt, 0, -reservation.tokens)
 }
 
-/** Takes a generation slot for the turn when its person and the app have one free; else it waits (never an error). */
-async function takeSlotFor(ctx: MutationCtx, turn: Doc<"askAITurns">): Promise<boolean> {
+/** Whether this person already has as many answers being written as one person gets at a time. */
+async function ownAnswersFull(ctx: MutationCtx, turn: Doc<"askAITurns">): Promise<boolean> {
   const running = await ctx.db
     .query("askAITurns")
     .withIndex("by_owner_status_created", (q) => q.eq("ownerSubject", turn.ownerSubject).eq("status", "running"))
     .take(MAX_CONCURRENT_GENERATIONS_PER_SUBJECT)
-  return running.length < MAX_CONCURRENT_GENERATIONS_PER_SUBJECT && (await takeGenerationSlot(ctx, turn._id))
+  return running.length >= MAX_CONCURRENT_GENERATIONS_PER_SUBJECT
 }
 
 export async function requireOwnerSubject(ctx: AskAICtx): Promise<string> {
@@ -643,9 +643,11 @@ export const messages = query({
     }
     // Hot path: re-runs on every (throttled) stream delta, so it must return ONLY the
     // streamed text. Rich parts are written once at turn completion and fetched by the
-    // separate `messageParts` query, never re-collected per token.
+    // separate `messageParts` query, never re-collected per token. The page asks for the stream
+    // with no messages (numItems 0): then none are read, twice per delta and reader.
+    const streamOnly = args.streamArgs !== undefined && args.paginationOpts.numItems === 0
     const [result, streams] = await Promise.all([
-      listUIMessages(ctx, components.agent, args),
+      streamOnly ? { page: [], isDone: true, continueCursor: "" } : listUIMessages(ctx, components.agent, args),
       ownStreams(ctx, args.threadId, args.streamArgs).then((streamArgs) => syncStreams(ctx, components.agent, { ...args, streamArgs })),
     ])
     return withoutProviderData({ ...result, streams })
@@ -842,10 +844,13 @@ export const enqueueTurn = mutation({
       : { model: "auto" as const, aaveData: true }
     const turnModel = model ?? savedChoice.model
     const turnAaveData = aaveData ?? savedChoice.aaveData
+    // The title comes from the first message at once; the job that answers it writes a better one.
+    const firstTitle = thread.title === "New Chat" ? titleFromPrompt(text) : undefined
     const turnId = await ctx.db.insert("askAITurns", {
       threadId,
       ownerSubject,
       clientRequestId: requestId,
+      ...(firstTitle ? { firstTitle } : {}),
       budgetReservationId,
       ...(wallet ? { wallet } : {}),
       promptMessageId: saved.messageId,
@@ -881,11 +886,7 @@ export const enqueueTurn = mutation({
         createdAt: now,
       })
     }
-    if (thread.title === "New Chat") {
-      const title = titleFromPrompt(text)
-      await ctx.db.patch(thread._id, { title, updatedAt: now })
-      await ctx.scheduler.runAfter(0, internal.askAIAgent.nameThread, { threadId, prompt: text, title })
-    }
+    if (firstTitle) await ctx.db.patch(thread._id, { title: firstTitle, updatedAt: now })
     await ctx.scheduler.runAfter(0, internal.askAIAgent.generateTurn, { turnId })
     return { turnId, promptMessageId: saved.messageId, threadId, duplicate: false }
   },
@@ -914,85 +915,149 @@ export const claimQueuedTurn = internalMutation({
   args: { turnId: v.id("askAITurns") },
   handler: async (ctx, { turnId }) => {
     const turn = await ctx.db.get(turnId)
-    if (!turn || turn.status !== "queued") return null
-    if (turn.nextCapacityRetryAt && turn.nextCapacityRetryAt > Date.now()) return null
-    const running = await ctx.db
-      .query("askAITurns")
-      .withIndex("by_thread_status_created", (q) => q.eq("threadId", turn.threadId).eq("status", "running"))
-      .first()
-    if (running) return null
-    const firstQueued = await ctx.db
-      .query("askAITurns")
-      .withIndex("by_thread_status_created", (q) => q.eq("threadId", turn.threadId).eq("status", "queued"))
-      .first()
-    if (!firstQueued || firstQueued._id !== turnId) return null
-    const thread = await ctx.db
-      .query("askAIThreads")
-      .withIndex("by_thread", (q) => q.eq("threadId", turn.threadId))
-      .unique()
-    if (!thread || thread.ownerSubject !== turn.ownerSubject || thread.status !== "active") {
-      if (turn.budgetReservationId) await releaseUnstartedReservation(ctx, turn.budgetReservationId)
-      await recordTurnOutcome(ctx, turn, "cancelled")
-      await ctx.db.patch(turnId, { status: "cancelled", timeoutOutcome: "cancelled", updatedAt: Date.now() })
-      await refundAskAIMessage(ctx, turn.ownerSubject)
-      // The chat's other waiting messages end the same way now, not one a minute.
-      await scheduleNextQueuedTurn(ctx, turn.threadId)
-      return null
-    }
-    // No free generation slot: the turn waits in its queue and tries again shortly (never an error to the person).
-    if (!(await takeSlotFor(ctx, turn))) {
-      const attempt = turn.capacityAttempts ?? 0
-      const delay = queueRetryDelay(attempt, String(turnId))
-      await ctx.db.patch(turnId, { capacityAttempts: attempt + 1, nextCapacityRetryAt: Date.now() + delay })
-      await ctx.scheduler.runAfter(delay, internal.askAIAgent.generateTurn, { turnId })
-      return null
-    }
-    const attempt = (turn.attempt ?? 0) + 1
+    // A turn in line is started by a job with room, never by a second start of its own.
+    if (!turn || turn.status !== "queued" || turn.waitingSince !== undefined) return null
+    const claimed = await startQueuedTurn(ctx, turn)
+    // A place given to a turn that does not start goes to the next in line.
+    if (!claimed && turn.slotId) await releaseGenerationSlot(ctx, turnId)
+    return claimed
+  },
+})
+
+/** Whether anyone waits whom this job could answer beside its own turns (askAIAgent.generateTurn asks while it runs). */
+export const someoneWaits = internalQuery({
+  args: { slotId: v.id("askAIGenerationSlots"), now: v.number() },
+  handler: async (ctx, { slotId, now }): Promise<boolean> => await jobHasTakers(ctx, slotId, now),
+})
+
+/** For a job with room: the next turn in line, now holding its place (lib/askAI/generationSlots.ts). */
+export const nextWaitingTurn = internalMutation({
+  args: { slotId: v.id("askAIGenerationSlots") },
+  handler: async (ctx, { slotId }): Promise<Id<"askAITurns"> | null> => await takeNextTurn(ctx, slotId),
+})
+
+/** One shard's minute check of the places and the line (lib/askAI/generationSlots.ts), from restartWaitingTurns. */
+export const tidyGenerationSlots = internalMutation({
+  args: { shard: v.number() },
+  handler: async (ctx, { shard }) => await tidyShard(ctx, shard),
+})
+
+/** Checks a queued turn may start now, takes its place and marks it running; null leaves it queued (or ends it with its chat). */
+async function startQueuedTurn(ctx: MutationCtx, turn: Doc<"askAITurns">) {
+  const turnId = turn._id
+  if (turn.nextCapacityRetryAt && turn.nextCapacityRetryAt > Date.now()) return null
+  const running = await ctx.db
+    .query("askAITurns")
+    .withIndex("by_thread_status_created", (q) => q.eq("threadId", turn.threadId).eq("status", "running"))
+    .first()
+  if (running) return null
+  const firstQueued = await ctx.db
+    .query("askAITurns")
+    .withIndex("by_thread_status_created", (q) => q.eq("threadId", turn.threadId).eq("status", "queued"))
+    .first()
+  if (!firstQueued || firstQueued._id !== turnId) return null
+  const thread = await ctx.db
+    .query("askAIThreads")
+    .withIndex("by_thread", (q) => q.eq("threadId", turn.threadId))
+    .unique()
+  if (!thread || thread.ownerSubject !== turn.ownerSubject || thread.status !== "active") {
+    if (turn.budgetReservationId) await releaseUnstartedReservation(ctx, turn.budgetReservationId)
+    await recordTurnOutcome(ctx, turn, "cancelled")
+    await ctx.db.patch(turnId, { status: "cancelled", timeoutOutcome: "cancelled", updatedAt: Date.now() })
+    await refundAskAIMessage(ctx, turn.ownerSubject)
+    // The chat's other waiting messages end the same way now, not one a minute.
+    await scheduleNextQueuedTurn(ctx, turn.threadId)
+    return null
+  }
+  // Their own answers are still being written: the turn tries again shortly (never an error to the person).
+  if (await ownAnswersFull(ctx, turn)) {
+    const attempt = turn.capacityAttempts ?? 0
+    const delay = queueRetryDelay(attempt, String(turnId))
+    await ctx.db.patch(turnId, { capacityAttempts: attempt + 1, nextCapacityRetryAt: Date.now() + delay })
+    await ctx.scheduler.runAfter(delay, internal.askAIAgent.generateTurn, { turnId })
+    return null
+  }
+  // Every job is taken: the turn waits in line, oldest question first.
+  if (!(await takeGenerationSlot(ctx, turn))) return null
+  const attempt = (turn.attempt ?? 0) + 1
+  await ctx.db.patch(turnId, {
+    status: "running",
+    attempt,
+    capacityAttempts: 0,
+    nextCapacityRetryAt: undefined,
+    updatedAt: Date.now(),
+  })
+  await ctx.scheduler.runAfter(ASK_AI_RUNNING_TIMEOUT_MS, internal.askAI.timeoutRunningTurn, { turnId })
+  // The model reads each file from its storage URL, with the type it was stored under (an image goes as an image,
+  // any other file as a file); one deleted meanwhile is left out.
+  const attachments: Array<{ url: string; contentType: string; name?: string }> = []
+  for (const id of turn.imageStorageIds ?? []) {
+    const url = await ctx.storage.getUrl(id)
+    const file = await ctx.db.system.get(id)
+    if (!url || !file) continue
+    const row = await ctx.db.query("askAIImages").withIndex("by_storage", (q) => q.eq("storageId", id)).first()
+    attachments.push({ url, contentType: baseContentType(file.contentType), ...(row?.name ? { name: row.name } : {}) })
+  }
+  const shot = (await turnSnapshot(ctx, turn)).sandboxSnapshot
+  const timeZone = turn.timeZone ?? shot?.timeZone
+  const slotId = (await ctx.db.get(turnId))?.slotId
+  return {
+    ...(slotId ? { slotId } : {}),
+    ...(attempt === 1 && turn.firstTitle ? { firstTitle: turn.firstTitle } : {}),
+    ...(attachments.length ? { attachments } : {}),
+    turnId: turn._id,
+    attempt,
+    threadId: turn.threadId,
+    ownerSubject: turn.ownerSubject,
+    promptMessageId: turn.promptMessageId,
+    budgetReservationId: turn.budgetReservationId,
+    prompt: turn.prompt,
+    wallet: turn.wallet,
+    ...(turn.model ? { model: turn.model } : {}),
+    ...(turn.aaveData === false ? { aaveData: false } : {}),
+    ...(turn.memory ? { memory: true } : {}),
+    // Asked in Sandbox: the chain's market rows are not the Sandbox's markets.
+    ...(shot && shot.source !== "wallet" ? { sandbox: true } : {}),
+    // The network the turn is on, said to the model every turn ("Which network am I on?" was web-searched).
+    // The tab's positions say it first; a turn without them goes by its chat's network.
+    network: shot
+      ? shot.source === "wallet"
+        ? ("sepolia" as const)
+        : ("sandbox" as const)
+      : (thread.network ?? legacyNetworkOf(thread.ownerSubject)),
+    // The asker's own zone, so "what time is it" and "that time in Congo" answer from it.
+    ...(knownTimeZone(timeZone) ? { timeZone: timeZone! } : {}),
+  }
+}
+
+/** Tries a turn gets when the model's provider is too busy to begin: about a minute and a half, then it fails. */
+export const PROVIDER_RETRIES = 5
+
+/**
+ * Puts a running turn back to wait because the provider refused it for being busy (lib/askAI/providerBusy.ts) before a
+ * word was written. Each wait is longer than the last and differs per turn, so the refused ones do not all come back
+ * at once. False when the run is over or out of tries: the caller then ends it as failed.
+ */
+export const waitForProvider = internalMutation({
+  args: { turnId: v.id("askAITurns"), budgetReservationId: v.optional(v.id("askAIBudgetReservations")), attempt: v.optional(v.number()) },
+  handler: async (ctx, { turnId, ...run }): Promise<boolean> => {
+    const turn = await ctx.db.get(turnId)
+    if (!turn || !isCurrentRun(turn, run)) return false
+    const retries = turn.providerRetries ?? 0
+    if (retries >= PROVIDER_RETRIES) return false
+    const now = Date.now()
+    const delay = queueRetryDelay(retries, String(turnId))
+    await releaseGenerationSlot(ctx, turnId)
     await ctx.db.patch(turnId, {
-      status: "running",
-      attempt,
-      capacityAttempts: 0,
-      nextCapacityRetryAt: undefined,
-      updatedAt: Date.now(),
+      status: "queued",
+      providerRetries: retries + 1,
+      nextCapacityRetryAt: now + delay,
+      lastProgressAt: undefined,
+      updatedAt: now,
     })
-    await ctx.scheduler.runAfter(ASK_AI_RUNNING_TIMEOUT_MS, internal.askAI.timeoutRunningTurn, { turnId })
-    // The model reads each file from its storage URL, with the type it was stored under (an image goes as an image,
-    // any other file as a file); one deleted meanwhile is left out.
-    const attachments: Array<{ url: string; contentType: string; name?: string }> = []
-    for (const id of turn.imageStorageIds ?? []) {
-      const url = await ctx.storage.getUrl(id)
-      const file = await ctx.db.system.get(id)
-      if (!url || !file) continue
-      const row = await ctx.db.query("askAIImages").withIndex("by_storage", (q) => q.eq("storageId", id)).first()
-      attachments.push({ url, contentType: baseContentType(file.contentType), ...(row?.name ? { name: row.name } : {}) })
-    }
-    const shot = (await turnSnapshot(ctx, turn)).sandboxSnapshot
-    const timeZone = turn.timeZone ?? shot?.timeZone
-    return {
-      ...(attachments.length ? { attachments } : {}),
-      turnId: turn._id,
-      attempt,
-      threadId: turn.threadId,
-      ownerSubject: turn.ownerSubject,
-      promptMessageId: turn.promptMessageId,
-      budgetReservationId: turn.budgetReservationId,
-      prompt: turn.prompt,
-      wallet: turn.wallet,
-      ...(turn.model ? { model: turn.model } : {}),
-      ...(turn.aaveData === false ? { aaveData: false } : {}),
-      ...(turn.memory ? { memory: true } : {}),
-      // Asked in Sandbox: the chain's market rows are not the Sandbox's markets.
-      ...(shot && shot.source !== "wallet" ? { sandbox: true } : {}),
-      // The network the turn is on, said to the model every turn ("Which network am I on?" was web-searched).
-      // The tab's positions say it first; a turn without them goes by its chat's network.
-      network: shot
-        ? shot.source === "wallet"
-          ? ("sepolia" as const)
-          : ("sandbox" as const)
-        : (thread.network ?? legacyNetworkOf(thread.ownerSubject)),
-      // The asker's own zone, so "what time is it" and "that time in Congo" answer from it.
-      ...(knownTimeZone(timeZone) ? { timeZone: timeZone! } : {}),
-    }
+    await discardStrayAssistantMessage(ctx, turn.threadId)
+    await ctx.scheduler.runAfter(delay, internal.askAIAgent.generateTurn, { turnId })
+    return true
   },
 })
 
@@ -1090,13 +1155,16 @@ const WAITING_TURNS_PAGE = 100
 /**
  * Every minute: starts again the queued turns whose start was lost (a worker that died, or claims that kept failing),
  * so no message hangs. A turn behind a running answer, behind another in its chat, or already waiting for a slot has a
- * start of its own coming; a second start of one turn is harmless, only one claims it.
+ * start of its own coming; a second start of one turn is harmless, only one claims it. The first page also has the
+ * places and the lines checked, one shard at a time.
  */
 export const restartWaitingTurns = internalMutation({
   args: { cursor: v.optional(v.string()), before: v.optional(v.number()) },
   handler: async (ctx, { cursor, before }): Promise<{ restarted: number }> => {
     const now = Date.now()
     const waitingSince = before ?? now - ASK_AI_QUEUED_TOO_LONG_MS
+    if (cursor === undefined)
+      for (const shard of await shardsInUse(ctx)) await ctx.scheduler.runAfter(0, internal.askAI.tidyGenerationSlots, { shard })
     const page = await ctx.db
       .query("askAITurns")
       .withIndex("by_status_created", (q) => q.eq("status", "queued").lt("createdAt", waitingSince))
@@ -1106,6 +1174,8 @@ export const restartWaitingTurns = internalMutation({
     for (const turn of page.page) {
       if (seen.has(turn.threadId)) continue
       seen.add(turn.threadId)
+      // In line: tidyGenerationSlots looks after it.
+      if (turn.waitingSince !== undefined) continue
       const inThread = (status: "running" | "queued") =>
         ctx.db
           .query("askAITurns")
@@ -1161,6 +1231,8 @@ export const turnQueue = query({
         promptMessageId: row.promptMessageId,
         prompt: row.prompt,
         status: row.status,
+        // Every place is taken, or the provider is busy: the page says so instead of "Thinking…".
+        ...(row.status === "queued" && (row.waitingSince !== undefined || row.providerRetries) ? { waiting: true } : {}),
         ...(row.failureCode ? { failureCode: row.failureCode } : {}),
       }))
   },
@@ -1177,7 +1249,8 @@ export const cancelQueuedTurn = mutation({
     if (turn.status !== "queued") throw new Error("Only queued turns can be cancelled")
     if (turn.budgetReservationId) await releaseUnstartedReservation(ctx, turn.budgetReservationId)
     await recordTurnOutcome(ctx, turn, "cancelled")
-    await ctx.db.patch(turnId, { status: "cancelled", timeoutOutcome: "cancelled", updatedAt: Date.now() })
+    await ctx.db.patch(turnId, { status: "cancelled", timeoutOutcome: "cancelled", waitingSince: undefined, updatedAt: Date.now() })
+    if (turn.slotId) await releaseGenerationSlot(ctx, turnId)
     await refundAskAIMessage(ctx, turn.ownerSubject)
     await scheduleNextQueuedTurn(ctx, turn.threadId)
   },
@@ -1203,6 +1276,8 @@ export const retryFailedTurn = mutation({
       timeoutOutcome: "pending",
       budgetReservationId,
       failureCode: undefined,
+      providerRetries: undefined,
+      nextCapacityRetryAt: undefined,
       updatedAt: Date.now(),
     })
     // Only with no answer being written in the chat: that one's unsaved reply must stay.
