@@ -13,7 +13,7 @@ import type { LinePlan, LpTx } from "./lp-mint"
  */
 
 /** Whole tokens staked: enough to show on the Umbrella page, small beside the wallet's LPs. */
-export const STAKE_AMOUNT = "500"
+export const STAKE_AMOUNT = "250"
 
 const VAULT = parseAbi([
   "function deposit(uint256 assets, address receiver) returns (uint256)",

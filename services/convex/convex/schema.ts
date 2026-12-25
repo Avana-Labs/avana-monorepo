@@ -1370,7 +1370,7 @@ export default defineSchema({
   /**
    * The faucet's grants (faucetGrants.ts), one row per (chain, wallet): "pending" while the web app's server runs the
    * grant (it holds the chain's lock until `lockedUntil`), then "done" with the recorded steps, or "failed" (the next
-   * claim retries it). A chain runs one grant at a time, since every grant signs from the same faucet wallet.
+   * claim retries it). "queued": its jobs wait in or run from the queue (faucetQueue.ts).
    */
   faucetGrants: defineTable({
     chainId: v.number(),
@@ -1378,7 +1378,7 @@ export default defineSchema({
     chain: v.string(),
     /** Lower case. */
     wallet: address,
-    status: v.union(v.literal("pending"), v.literal("done"), v.literal("failed")),
+    status: v.union(v.literal("queued"), v.literal("pending"), v.literal("done"), v.literal("failed")),
     /** The claim that holds the row; only it may finish the grant. */
     claimId: v.string(),
     claimedAt: v.number(),
@@ -1390,7 +1390,7 @@ export default defineSchema({
     ),
     error: v.optional(v.string()),
     failedStep: v.optional(v.string()),
-    /** The last "Get gas" refill (faucetGrants.reclaim): one a day per wallet and chain. */
+    /** Kept on rows from when ETH was refilled; no longer written. */
     gasRefilledAt: v.optional(v.number()),
     /** Salted hash of the network the wallet's first grant was asked from (faucetGrants.claim); never the IP. */
     networkHash: v.optional(v.string()),
@@ -1398,6 +1398,50 @@ export default defineSchema({
     .index("by_wallet", ["wallet", "chainId"])
     .index("by_network", ["networkHash"])
     .index("by_chain_status", ["chainId", "status"]),
+
+  /**
+   * The faucet's queue (faucetQueue.ts): what a wallet still gets, one row per job. `lines` names its grant lines; none
+   * on a wallet's first share. A job with a `leaseId` is with that worker, one without waits.
+   */
+  faucetJobs: defineTable({
+    chainId: v.number(),
+    wallet: address,
+    lane: v.number(),
+    /** 0: a first share (ETH, tokens, the first LPs), served before every 1, the rest. */
+    stage: v.number(),
+    lines: v.optional(v.array(v.string())),
+    leaseId: v.optional(v.string()),
+    attempts: v.number(),
+  })
+    .index("by_wallet", ["chainId", "wallet"])
+    .index("by_lane", ["chainId", "lane", "leaseId", "stage"]),
+
+  /**
+   * The faucet's sending wallets, one row per lane: the worker that has it, and the transactions of its one nonce in
+   * flight (a second one is the first sent again at a higher fee) with what each gives.
+   */
+  faucetLanes: defineTable({
+    chainId: v.number(),
+    lane: v.number(),
+    leaseId: v.optional(v.string()),
+    leasedUntil: v.number(),
+    txs: v.array(
+      v.object({
+        hash: v.string(),
+        nonce: v.number(),
+        jobs: v.array(
+          v.object({
+            id: v.id("faucetJobs"),
+            steps: v.array(v.object({ step: v.string(), detail: v.string(), failed: v.optional(v.boolean()), kept: v.optional(v.boolean()) })),
+            next: v.optional(v.array(v.string())),
+          }),
+        ),
+      }),
+    ),
+    /** Lane 0: wallets given their ETH, and the levels the team was last emailed at. */
+    funded: v.optional(v.number()),
+    told: v.optional(v.object({ eth: v.optional(v.number()), token: v.optional(v.number()), funded: v.optional(v.number()) })),
+  }).index("by_lane", ["chainId", "lane"]),
 
   /**
    * Block timestamps read from Convex's RPC for older activity (`wallet/history:older`), by chain and block number.
@@ -1540,6 +1584,13 @@ export default defineSchema({
   askAITurns: defineTable({
     capacityAttempts: v.optional(v.number()),
     nextCapacityRetryAt: v.optional(v.number()),
+    /** Set while the turn waits in line for a place (askAIWaitingTurns); `slotId` is the place it was given. */
+    waitingSince: v.optional(v.number()),
+    slotId: v.optional(v.id("askAIGenerationSlots")),
+    /** How often the model's provider was too busy to begin the answer (askAI.waitForProvider). */
+    providerRetries: v.optional(v.number()),
+    /** A chat's first message alone: the title it gave the chat, which its answer's job replaces with a better one. */
+    firstTitle: v.optional(v.string()),
     budgetReservationId: v.optional(v.id("askAIBudgetReservations")),
     timeoutOutcome: v.optional(
       v.union(
@@ -1606,14 +1657,25 @@ export default defineSchema({
     pageMarkets: v.optional(pageMarketsValidator),
   }).index("by_turn", ["turnId"]),
 
-  /** One row per answer being written, spread over shards: the app-wide count of them (lib/askAI/generationSlots.ts). */
+  /**
+   * One row per job writing answers, spread over shards: the app-wide count of them (lib/askAI/generationSlots.ts).
+   * `turnId` is the turn the job started with, `turnIds` the ones it is on now.
+   */
   askAIGenerationSlots: defineTable({
     shard: v.number(),
     turnId: v.id("askAITurns"),
+    turnIds: v.optional(v.array(v.id("askAITurns"))),
     takenAt: v.number(),
   })
     .index("by_shard", ["shard"])
     .index("by_turn", ["turnId"]),
+
+  /** The turns waiting for a place while every job is taken, oldest question first in each shard. */
+  askAIWaitingTurns: defineTable({
+    shard: v.number(),
+    askedAt: v.number(),
+    turnId: v.id("askAITurns"),
+  }).index("by_shard_asked", ["shard", "askedAt"]),
 
   /**
    * Files uploaded to Ask AI (askAI.generateImageUploadUrl): images, PDFs, documents, spreadsheets, text and code. A
@@ -1646,6 +1708,13 @@ export default defineSchema({
     fetchedAt: v.number(),
     /** Who served the points: "CoinGecko" or "DefiLlama" (absent on rows cached before 22 Dec 2026: CoinGecko). */
     source: v.optional(v.string()),
+  }).index("by_key", ["key"]),
+
+  /** Aave reads every asker shares for a minute, one row per request (lib/askAI/aaveMcp.ts). */
+  askAIAaveReads: defineTable({
+    key: v.string(),
+    json: v.string(),
+    fetchedAt: v.number(),
   }).index("by_key", ["key"]),
 
   askAIFeedback: defineTable({

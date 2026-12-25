@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The faucet wallet's token stock: what it holds of each test token, what N grants need, and the deployer's mint
- * commands that fill it. The faucet (app/lib/faucet/supply.ts) transfers from this stock every token it is not the
+ * commands that fill it. The faucet (app/lib/faucet/worker.ts) transfers from this stock every token it is not the
  * minter of, so the deployer (the test tokens' only minter, TestToken.MINTER, fixed at deploy) never gives its key to the
  * app: it mints a stock to a fresh faucet wallet once, and again when this script says it runs low.
  *
@@ -21,26 +21,26 @@ import { createPublicClient, formatUnits, getAddress, http, parseAbi, parseUnits
 
 /** The wallet lines of a grant (app/lib/faucet/grants.ts GRANT_TOKENS.ethereum; a unit test keeps them equal). */
 export const WALLET_LINES = {
-  WETH: { amount: "5" },
-  USDC: { amount: "25000" },
-  USDT: { amount: "15000" },
-  GHO: { amount: "20000" },
-  WBTC: { amount: "0.19230769" },
-  LINK: { amount: "694.4444" },
-  AAVE: { amount: "119.047619" },
-  DAI: { usd: 12_500 },
-  USDe: { usd: 12_500 },
-  USDS: { usd: 12_500 },
-  UNI: { usd: 12_500 },
-  cbETH: { usd: 12_500 },
-  wstETH: { usd: 12_500 },
-  rETH: { usd: 12_500 },
-  cbBTC: { usd: 12_500 },
-  tBTC: { usd: 12_500 },
+  WETH: { amount: "2.5" },
+  USDC: { amount: "12500" },
+  USDT: { amount: "7500" },
+  GHO: { amount: "10000" },
+  WBTC: { amount: "0.09615385" },
+  LINK: { amount: "347.2222" },
+  AAVE: { amount: "59.523809" },
+  DAI: { usd: 6_250 },
+  USDe: { usd: 6_250 },
+  USDS: { usd: 6_250 },
+  UNI: { usd: 6_250 },
+  cbETH: { usd: 6_250 },
+  wstETH: { usd: 6_250 },
+  rETH: { usd: 6_250 },
+  cbBTC: { usd: 6_250 },
+  tBTC: { usd: 6_250 },
 }
-export const LP_USD_EACH = 1_000
+export const LP_USD_EACH = 500
 /** Every wallet stakes one of the assets Umbrella takes; each is stocked as if all wallets took it. */
-export const STAKE = { symbols: ["GHO", "USDC"], amount: "500" }
+export const STAKE = { symbols: ["GHO", "USDC"], amount: "250" }
 
 /**
  * The LPs one grant can hold of each token: a wallet gets about half of a Borrow section's pairs

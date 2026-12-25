@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The faucet's grant records and its lock. The web app's server (app/lib/faucet) grants a signed-in wallet its test
+// The faucet's grant records, and the one-at-a-time lock the web app used before the queue (faucetQueue.ts); pages still
+// open on that version call it. The web app's server (app/lib/faucet) grants a signed-in wallet its test
 // funds on a chain once: it claims the (chain, wallet) row, runs the grant, then finishes the row as done (with the
 // steps it recorded) or failed (the next claim retries it). Mutations are serializable, so two requests for one wallet
 // cannot both claim it, and a chain runs one grant at a time: every grant signs from the same faucet wallet, whose
@@ -13,52 +14,12 @@
 import { v } from "convex/values";
 import { codedError } from "./codedError";
 import { internalMutation, mutation, query } from "./_generated/server";
+import { checkChainId, checkSecret, checkWallet, CHAIN, CLAIM_ID, isGrantLine, networkFull, networkHashOf, recordOf } from "./lib/faucetAccess.ts";
 import { recordGrantActivity } from "./lib/grantActivity.ts";
-import { hmacHex } from "./lib/keeperHealth";
 
 /** How long a claim holds the lock: longer than the server function may run (its maxDuration is 300 s). */
 export const LOCK_MS = 6 * 60 * 1000;
-/** New wallets one network gets test funds for in a day: a script cannot empty the faucet. */
-export const MAX_NEW_WALLETS_PER_NETWORK_PER_DAY = 10;
-const DAY_MS = 24 * 60 * 60 * 1000;
-const WALLET = /^0x[0-9a-f]{40}$/;
-const CHAIN = /^[a-z]{1,16}$/;
-const CLAIM_ID = /^[0-9a-f-]{16,64}$/;
-
-function safeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-
-function checkSecret(secret: string): void {
-  const required = process.env.CONVEX_FAUCET_SECRET;
-  if (!required || required.length < 32 || !safeEqual(secret, required)) throw codedError("UNAUTHORIZED: faucet secret required");
-}
-
-function checkWallet(wallet: string): string {
-  const w = wallet.toLowerCase();
-  if (!WALLET.test(w)) throw codedError("INVALID_GRANT: wallet is a 20-byte address");
-  return w;
-}
-
-function checkChainId(chainId: number): void {
-  if (!Number.isSafeInteger(chainId) || chainId <= 0) throw codedError("INVALID_GRANT: chainId is a positive integer");
-}
-
 const step = v.object({ step: v.string(), detail: v.string(), txHash: v.optional(v.string()), failed: v.optional(v.boolean()) });
-
-type Row = {
-  chainId: number;
-  chain: string;
-  wallet: string;
-  grantedAt?: number;
-  steps?: { step: string; detail: string; txHash?: string; failed?: boolean }[];
-};
-
-/** A done row as the faucet answers it: the chain's name, the wallet, when it was granted and its steps. */
-const recordOf = (row: Row) => ({ chainId: row.chainId, chain: row.chain, wallet: row.wallet, grantedAt: row.grantedAt ?? 0, steps: row.steps ?? [] });
 
 /**
  * Claims the wallet's grant on the chain. "done": the wallet has its grant (the record); "busy": a grant for this wallet
@@ -86,17 +47,8 @@ export const claim = mutation({
     }
     const running = await ctx.db.query("faucetGrants").withIndex("by_chain_status", (q) => q.eq("chainId", chainId).eq("status", "pending")).collect();
     if (running.some((r) => r.lockedUntil > now)) return { state: "busy" as const };
-    const networkHash = network ? (await hmacHex(secret, `faucet-network:${network.slice(0, 100)}`)).slice(0, 32) : undefined;
-    if (!row && networkHash) {
-      const known = await ctx.db.query("faucetGrants").withIndex("by_wallet", (q) => q.eq("wallet", w)).first();
-      if (!known) {
-        const today = await ctx.db
-          .query("faucetGrants")
-          .withIndex("by_network", (q) => q.eq("networkHash", networkHash).gte("_creationTime", now - DAY_MS))
-          .collect();
-        if (new Set(today.map((r) => r.wallet)).size >= MAX_NEW_WALLETS_PER_NETWORK_PER_DAY) return { state: "full" as const };
-      }
-    }
+    const networkHash = network ? await networkHashOf(secret, network) : undefined;
+    if (!row && networkHash && (await networkFull(ctx, w, networkHash))) return { state: "full" as const };
     const claimed = { status: "pending" as const, chain, claimId, claimedAt: now, lockedUntil: now + LOCK_MS };
     if (row) await ctx.db.patch(row._id, { ...claimed, error: undefined, failedStep: undefined, steps: undefined, grantedAt: undefined });
     else await ctx.db.insert("faucetGrants", { chainId, wallet: w, ...claimed, ...(networkHash ? { networkHash } : {}) });
@@ -142,14 +94,10 @@ export const finish = mutation({
   },
 });
 
-/** A line of a grant that sends something: a failed one is worth a re-run (the web app's onboarding/grant-lines.ts). */
-const isGrantLine = (name: string) => name === "gas" || name.startsWith("token ") || name.startsWith("stake ") || name.endsWith(" LP");
-
 /**
  * Claims a granted (done) row again under the chain's lock, keeping its record: "lines" when lines of it failed (the web
- * app re-runs only those), "lp" to add one market's LP ("Get LP": the grant gives about half of them), "gas" for a "Get
- * gas" refill, no sooner than `everyMs` after the last one. "none": no granted row (or, for "lines", nothing failed);
- * "wait": the next refill is allowed at `until`.
+ * app re-runs only those), "lp" to add one market's LP ("Get LP": the grant gives about half of them). "none": no granted
+ * row (or, for "lines", nothing failed). ETH is given once, with the grant: an older page's "gas" always answers "wait".
  */
 export const reclaim = mutation({
   args: {
@@ -171,9 +119,7 @@ export const reclaim = mutation({
     if (kind === "lines" && !(row.steps ?? []).some((s) => s.failed && isGrantLine(s.step))) {
       return { state: "none" as const };
     }
-    if (kind === "gas" && row.gasRefilledAt !== undefined && now - row.gasRefilledAt < Math.max(0, everyMs)) {
-      return { state: "wait" as const, until: row.gasRefilledAt + everyMs };
-    }
+    if (kind === "gas") return { state: "wait" as const, until: now + Math.max(0, everyMs) };
     const running = await ctx.db.query("faucetGrants").withIndex("by_chain_status", (q) => q.eq("chainId", chainId).eq("status", "pending")).collect();
     if (running.some((r) => r.lockedUntil > now)) return { state: "busy" as const };
     await ctx.db.patch(row._id, { status: "pending", claimId, claimedAt: now, lockedUntil: now + LOCK_MS });
@@ -181,17 +127,17 @@ export const reclaim = mutation({
   },
 });
 
-/** Releases a re-claimed row as done with its merged `steps`; `gasRefilled` records the refill's time. */
+/** Releases a re-claimed row as done with its merged `steps`. `gasRefilled` is what an older page still sends. */
 export const refinish = mutation({
-  args: { secret: v.string(), chainId: v.number(), wallet: v.string(), claimId: v.string(), steps: v.array(step), gasRefilled: v.boolean() },
-  handler: async (ctx, { secret, chainId, wallet, claimId, steps, gasRefilled }) => {
+  args: { secret: v.string(), chainId: v.number(), wallet: v.string(), claimId: v.string(), steps: v.array(step), gasRefilled: v.optional(v.boolean()) },
+  handler: async (ctx, { secret, chainId, wallet, claimId, steps }) => {
     checkSecret(secret);
     checkChainId(chainId);
     const w = checkWallet(wallet);
     const row = await ctx.db.query("faucetGrants").withIndex("by_wallet", (q) => q.eq("wallet", w).eq("chainId", chainId)).unique();
     if (!row || row.status !== "pending" || row.claimId !== claimId || row.grantedAt === undefined) return { finished: false };
     const now = Date.now();
-    await ctx.db.patch(row._id, { status: "done", steps, lockedUntil: now, ...(gasRefilled ? { gasRefilledAt: now } : {}) });
+    await ctx.db.patch(row._id, { status: "done", steps, lockedUntil: now });
     await recordGrantActivity(ctx, chainId, w, steps, now);
     return { finished: true };
   },

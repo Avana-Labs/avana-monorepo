@@ -1,7 +1,9 @@
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { createPublicClient, custom, parseTransaction, type Hex } from "viem"
-import { faucetFees, faucetFromEnv, minterOn, rpcUrls } from "../server"
+import { createPublicClient, custom, keccak256, parseTransaction, recoverTransactionAddress, type Hex } from "viem"
+import { recoverAuthorizationAddress } from "viem/utils"
+import { faucetFromEnv, rpcUrls } from "../server"
+import { BATCH_EXECUTOR, batchData, faucetFees, faucetWallets } from "../wallets"
 
 /** The faucet's settings: off unless the key, the Convex secret and the RPC are set; never on a chain of real assets. */
 
@@ -58,28 +60,53 @@ describe("rpcUrls", () => {
 describe("the faucet wallet's sends", () => {
   it("offers twice the base fee and a tip, with floors that a climbing base fee does not outrun", () => {
     // A base fee of 171 wei and a node's tip of 2.
-    expect(faucetFees(171n, 2n)).toEqual({ maxPriorityFeePerGas: 50_000_000n, maxFeePerGas: 1_000_000_000n })
+    expect(faucetFees(171n, 2n)).toEqual({ maxPriorityFeePerGas: 50_000_000n, maxFeePerGas: 300_000_000n })
     expect(faucetFees(3_000_000_000n, 100_000_000n)).toEqual({ maxPriorityFeePerGas: 100_000_000n, maxFeePerGas: 6_100_000_000n })
   })
 
-  it("signs for the app's chain with a quarter more gas than the estimate, and says where a transaction stands", async () => {
-    let raw: Hex = "0x"
-    let receipt: unknown = null
-    const request = vi.fn(async ({ method, params }: { method: string; params?: unknown }) => {
+  const client = (answers: Record<string, unknown> = {}) => {
+    const request = vi.fn(async ({ method }: { method: string; params?: unknown }) => {
+      if (method in answers) return answers[method]
       if (method === "eth_getBlockByNumber") return { baseFeePerGas: "0xab" }
       if (method === "eth_maxPriorityFeePerGas") return "0x2"
-      if (method === "eth_estimateGas") return "0x186a0"
-      if (method === "eth_sendRawTransaction") return (raw = (params as [Hex])[0])
-      if (method === "eth_getTransactionReceipt") return receipt
-      if (method === "eth_getTransactionByHash") return null
+      if (method === "eth_getTransactionCount") return "0x3"
       throw new Error(`unexpected ${method}`)
     })
-    const minter = minterOn(createPublicClient({ transport: custom({ request }) }), 999, privateKeyToAccount(KEY))
-    await minter.send({ to: "0x00000000000000000000000000000000000a11ce", value: 5n, nonce: 7 })
-    expect(parseTransaction(raw)).toMatchObject({ chainId: 999, gas: 125_000n, nonce: 7, value: 5n, maxFeePerGas: 1_000_000_000n })
+    return { client: createPublicClient({ transport: custom({ request }) }), request }
+  }
+  const calls = [{ to: "0x00000000000000000000000000000000000a11ce", value: 5n }] as const
+
+  it("has one address per lane, the same on every start, and the faucet wallet's own for lane 0", () => {
+    const [a, b] = [faucetWallets(client().client, 999, KEY, 3), faucetWallets(client().client, 999, KEY, 3)]
+    const lanes = [0, 1, 2, 3].map(a.address)
+    expect(lanes[0]).toBe(privateKeyToAccount(KEY).address)
+    expect(new Set(lanes).size).toBe(4)
+    expect([0, 1, 2, 3].map(b.address)).toEqual(lanes)
+  })
+
+  it("signs a batch to the wallet itself, and a raised one that replaces it", async () => {
+    const wallets = faucetWallets(client().client, 999, KEY, 3)
+    const first = await wallets.sign(1, { calls, nonce: 7, gas: 125_000n })
+    const tx = parseTransaction(first.raw)
+    expect(tx).toMatchObject({ type: "eip1559", chainId: 999, gas: 125_000n, nonce: 7, data: batchData(calls), maxFeePerGas: 300_000_000n })
+    expect(tx.to?.toLowerCase()).toBe(wallets.address(1).toLowerCase())
+    expect(await recoverTransactionAddress({ serializedTransaction: first.raw as `0x02${string}` })).toBe(wallets.address(1))
+    expect(first.hash).toBe(keccak256(first.raw))
+    const again = parseTransaction((await wallets.sign(1, { calls, nonce: 7, gas: 125_000n, raise: 1 })).raw)
+    expect(again).toMatchObject({ nonce: 7, maxFeePerGas: 375_000_000n, maxPriorityFeePerGas: 62_500_000n })
+  })
+
+  it("delegates its wallets to the batch executor, its own authorization after the transaction's nonce", async () => {
+    const wallets = faucetWallets(client().client, 999, KEY, 3)
+    const { raw } = await wallets.sign(0, { calls: [], nonce: 7, gas: 125_000n, delegate: [0, 2] })
+    const { authorizationList } = parseTransaction(raw as `0x04${string}`)
+    expect(authorizationList!.map((a) => [a.address.toLowerCase(), a.nonce])).toEqual([[BATCH_EXECUTOR.toLowerCase(), 8], [BATCH_EXECUTOR.toLowerCase(), 3]])
+    expect(await Promise.all(authorizationList!.map((authorization) => recoverAuthorizationAddress({ authorization })))).toEqual([wallets.address(0), wallets.address(2)])
+  })
+
+  it("says where a transaction stands", async () => {
     const hash = `0x${"ab".repeat(32)}` as Hex
-    expect(await minter.status(hash)).toBe("unknown")
-    receipt = { status: "0x1", logs: [], transactionHash: hash }
-    expect(await minter.status(hash)).toBe("success")
+    expect(await faucetWallets(client({ eth_getTransactionReceipt: null }).client, 999, KEY, 1).receipt(hash)).toBeNull()
+    expect(await faucetWallets(client({ eth_getTransactionReceipt: { status: "0x1", logs: [], transactionHash: hash } }).client, 999, KEY, 1).receipt(hash)).toBe("success")
   })
 })

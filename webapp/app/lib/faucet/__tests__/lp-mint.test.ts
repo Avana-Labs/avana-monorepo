@@ -1,7 +1,7 @@
 import { decodeFunctionData, toFunctionSelector } from "viem"
 import { describe, expect, it } from "vitest"
 import { lpRows, pickRange, planLp, rowOfLine, rowOfMarket, ticksInBand, type LpManifest } from "../lp-mint"
-import { FULL, manifest, NPM, SIGNER, UNI_NPM, WALLET, WIDE, world } from "./fixtures"
+import { FULL, manifest, NPM, SIGNER, TOKEN, UNI_NPM, WALLET, WIDE, world } from "./fixtures"
 
 /** The LP rows a grant picks from, their names, and the ticks a position takes inside its market's Custom range. */
 
@@ -85,7 +85,8 @@ describe("lpRows", () => {
 
 describe("planLp", () => {
   it("mints a v3 LP inside the Custom range with margin, for the wallet, with nothing to approve again", async () => {
-    const { rpc } = world()
+    const { rpc, state } = world()
+    for (const token of [TOKEN.USDC, TOKEN.DAI]) state.allowed.add(`${token}:${SIGNER}:${NPM}`)
     const row = (await lpRows(rpc, manifest)).find((r) => r.name === "USDC / DAI · Uniswap v3 LP")!
     const plan = await planLp(rpc, manifest, row.pools[0]!, SIGNER, WALLET)
     expect(plan.rounds[0]).toEqual([])

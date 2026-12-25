@@ -180,7 +180,7 @@ The web app's server opens a session after it verifies a SIWE signature (`siweSe
 
 ## Faucet grants
 
-The web app's faucet (`webapp/app/lib/faucet`) keeps its grants in `faucetGrants`, one row per chain and wallet: `claim` marks it pending and holds the chain's lock (one grant per chain at a time, since every grant signs from the same faucet wallet; a pending claim expires after 6 minutes), `finish` records it done with its steps or failed (the next claim retries it), `recorded` reads a wallet's grants and `chainManifest` serves the deployment's markets, bands, LPVaults and `external` list to the grant. Each call needs `CONVEX_FAUCET_SECRET` (at least 32 characters; unset refuses every call).
+The web app's faucet (`webapp/app/lib/faucet`) keeps its grants in `faucetGrants`, one row per chain and wallet, and serves a crowd through the queue in `faucetQueue`. `join` turns a wallet's test funds into `faucetJobs`; each job sits in a lane, one of the faucet's sending wallets, and one worker of the web app's server at a time holds a lane (`lease`). A worker sends many wallets' jobs in one transaction: `sent` records it before it is broadcast, `settle` writes what it gave once it is mined, `release` puts unsent jobs back, and a lane whose worker stopped is taken over with its recorded transaction, so nobody is paid twice. `view` tells a request where its wallet stands; `report` emails the team as the stock runs down or people come in. `faucetGrants.recorded` reads a wallet's grants and `chainManifest` serves the deployment's markets, bands, LPVaults and `external` list. Each call needs `CONVEX_FAUCET_SECRET` (at least 32 characters; unset refuses every call).
 
 ## Wallet activity
 

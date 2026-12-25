@@ -9,7 +9,8 @@ import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import schema from "../../convex/schema";
 import { api, internal } from "../../convex/_generated/api";
-import { LOCK_MS, MAX_NEW_WALLETS_PER_NETWORK_PER_DAY } from "../../convex/faucetGrants";
+import { LOCK_MS } from "../../convex/faucetGrants";
+import { MAX_NEW_WALLETS_PER_NETWORK_PER_DAY } from "../../convex/lib/faucetAccess";
 import { ammProtocolOf } from "../../convex/ingest/apply";
 import { fixtureMarkets } from "@avana/services-common/fixtures";
 
@@ -169,7 +170,7 @@ describe("faucetGrants", () => {
     vi.stubEnv("CONVEX_FAUCET_SECRET", "");
     await expect(t.mutation(api.faucetGrants.claim, { ...claimArgs(WALLET, 1), secret: "" })).rejects.toThrow(/UNAUTHORIZED/);
   });
-  test("a granted row with failed lines is re-claimed, keeps its record, and refills gas once a day", async () => {
+  test("a granted row with failed lines is re-claimed, keeps its record, and never gets its ETH twice", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-08T00:00:00Z"));
     const t = convexTest(schema, modules);
@@ -201,11 +202,7 @@ describe("faucetGrants", () => {
     expect(await t.mutation(api.faucetGrants.reclaim, reclaimArgs(13, "lines"))).toMatchObject({ state: "claimed" });
     await t.mutation(api.faucetGrants.refinish, { secret, chainId: CHAIN_ID, wallet: WALLET, claimId: claimId(13), steps: STEPS, gasRefilled: false });
 
-    expect(await t.mutation(api.faucetGrants.reclaim, reclaimArgs(8, "gas"))).toMatchObject({ state: "claimed" });
-    await t.mutation(api.faucetGrants.refinish, { secret, chainId: CHAIN_ID, wallet: WALLET, claimId: claimId(8), steps: STEPS, gasRefilled: true });
-    expect(await t.mutation(api.faucetGrants.reclaim, reclaimArgs(9, "gas"))).toEqual({ state: "wait", until: Date.now() + 86_400_000 });
-    vi.setSystemTime(Date.now() + 86_400_001);
-    expect(await t.mutation(api.faucetGrants.reclaim, reclaimArgs(10, "gas"))).toMatchObject({ state: "claimed" });
+    expect(await t.mutation(api.faucetGrants.reclaim, reclaimArgs(8, "gas"))).toMatchObject({ state: "wait" });
   });
 });
 

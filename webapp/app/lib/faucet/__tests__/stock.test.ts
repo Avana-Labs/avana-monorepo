@@ -5,34 +5,30 @@ import { faucetHealth, forgetFaucetHealth, HEALTH_FRESH_MS } from "../health"
 import { LOW_AT_GRANTS, readStock, type FaucetStock } from "../stock"
 import { grantOptions, SIGNER, SYMBOLS, world } from "./fixtures"
 
-// The fixture's grant: 0.005 ETH of gas plus 0.02 of fees, and 10 of every token, all from stock (the deployer mints).
+// The fixture's grant: 0.005 ETH and 0.0004 of fees, 10 of every token, and the LPs and stake of a wallet.
 
 describe("readStock", () => {
-  it("counts the grants ETH and every stocked token still cover", async () => {
-    const stock = await readStock(grantOptions(world({ balance: parseEther("10") })))
-    expect(stock.wallet).toBe(SIGNER)
-    expect(stock.eth).toBe("10")
-    expect(stock.ethGrantsLeft).toBe(400)
+  it("counts the people ETH and every stocked token still cover, their LPs and stake included", async () => {
+    const stock = await readStock(grantOptions(world({ eth: parseEther("5.4") })))
+    expect(stock).toMatchObject({ wallet: SIGNER, eth: "5.4", ethGrantsLeft: 1_000, low: [] })
     expect(stock.tokens.map((t) => t.symbol)).toEqual([...SYMBOLS])
-    expect(stock.tokens.every((t) => t.grantsLeft === 100_000)).toBe(true)
-    expect(stock.low).toEqual([])
+    // LINK is in two pairs of three venues: half of the six LPs at $500 each, and the 10 of its token line.
+    expect(stock.tokens.find((t) => t.symbol === "LINK")?.grantsLeft).toBe(Math.floor(100_000_000 / 1_510))
   })
 
   it("names ETH and each token below the threshold", async () => {
-    const stock = await readStock(grantOptions(world({ balance: parseEther("1"), stock: { USDC: 500, LINK: 999 } })))
-    expect(stock.ethGrantsLeft).toBe(40)
-    expect(stock.tokens.find((t) => t.symbol === "USDC")?.grantsLeft).toBe(50)
+    const stock = await readStock(grantOptions(world({ eth: parseEther("0.5"), stock: { USDC: 5_000, LINK: 1_510 * 99 } })))
+    expect(stock.ethGrantsLeft).toBe(92)
     expect(stock.tokens.find((t) => t.symbol === "LINK")?.grantsLeft).toBe(99)
     expect(stock.low).toEqual(["ETH", "USDC", "LINK"])
     expect(LOW_AT_GRANTS).toBe(100)
   })
 
   it("needs no stock of a token the faucet mints", async () => {
-    const w = world({ balance: parseEther("10"), stock: { USDC: 0 } })
-    const minter = { ...w.minter, address: getAddress("0x0000000000000000000000000000000000000bad") }
-    const stock = await readStock(grantOptions({ rpc: w.rpc, minter }))
+    const w = world({ stock: { USDC: 0 } })
+    const wallets = { ...w.wallets, address: () => getAddress("0x0000000000000000000000000000000000000bad") }
+    const stock = await readStock(grantOptions({ rpc: w.rpc, wallets }, { gasEth: "0" }))
     expect(stock.tokens.every((t) => t.grantsLeft === null)).toBe(true)
-    expect(stock.low).toEqual([])
   })
 })
 

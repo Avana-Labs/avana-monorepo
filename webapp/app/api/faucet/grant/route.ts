@@ -1,4 +1,5 @@
 import { cookies } from "next/headers"
+import { after } from "next/server"
 import type { ChainKey } from "@/app/lib/chains"
 import { faucetFromEnv } from "@/app/lib/faucet/server"
 import { readActiveSiweSession } from "@/app/lib/siwe/session-store"
@@ -6,9 +7,9 @@ import { rejectBots } from "../../_lib/bot-check"
 import { assertSameOrigin, assertSameOriginRead, clientKey, clientNetwork, rateLimitShared } from "../../_lib/request-guards"
 
 /**
- * Test funds for the signed-in wallet, granted here on the server (app/lib/faucet): the faucet wallet mints the test
- * tokens, tops up gas and mints the LP positions, for the wallet of the session cookie, never for an address the
- * browser names. Grant records and the one-grant-at-a-time lock are in Convex (faucetGrants). A deployment without
+ * Test funds for the signed-in wallet, granted here on the server (app/lib/faucet): the faucet's wallets send the ETH,
+ * the test tokens and the LP positions, for the wallet of the session cookie, never for an address the browser names.
+ * Grant records and the queue that serves a crowd side by side are in Convex (faucetGrants, faucetQueue). A deployment without
  * the faucet's server-only settings (app/lib/faucet/server.ts) answers 404.
  *
  *   POST {}                                  every chain the faucet serves, once each, safe to repeat (the one-click
@@ -18,16 +19,13 @@ import { assertSameOrigin, assertSameOriginRead, clientKey, clientNetwork, rateL
  *   POST { "chain": "ethereum" | "base" }   one chain: grants once per wallet and chain; a repeat returns the record,
  *                                            after re-running the token and LP lines that failed (a busy RPC); 429 with
  *                                            failedStep "network" once this network funded its new wallets of the day
- *   POST { "chain", "gas": true }            "Get gas": a granted wallet below 0.01 ETH is topped back up to the chain's
- *                                            gas amount, once a day: { refilled, txHash? }; 409 before a grant, 429
- *                                            with retryAt while the day's refill is used
  *   POST { "chain", "lp": "3-105" }         "Get LP": a granted wallet gets one LP of that market (integrationId-marketId)
  *   GET                                      the recorded grants
  *   GET  ?chain=ethereum|base               one chain's recorded grant, or 404
  *   GET  ?chains                            the chains this deployment's faucet serves
  */
 
-/** A full grant (gas, tokens, three LP mints) takes about 70 s: keep the function alive for it. */
+/** A request follows its wallet through the queue, and works the queue for others: the function stays up for both. */
 export const maxDuration = 300
 
 const NO_STORE = { "cache-control": "no-store" }
@@ -54,12 +52,14 @@ export async function POST(req: Request) {
   }
   const text = await req.text().catch(() => "")
   if (text.length > MAX_BODY) return json({ error: "body too large" }, 413)
-  let body: { chain?: unknown; gas?: unknown; lp?: unknown } = {}
+  let body: { chain?: unknown; lp?: unknown } = {}
   try {
     body = ((text ? JSON.parse(text) : {}) ?? {}) as typeof body
   } catch {
     body = {}
   }
+  // The batches this request started serve other wallets too: they are seen through after it answered.
+  after(() => faucet.idle())
   const { chain } = body
   const network = clientNetwork(req)
   // No chain: every chain the faucet serves. A named chain must be one this deployment's faucet serves.
@@ -68,11 +68,6 @@ export async function POST(req: Request) {
     return json(all, all.status)
   }
   if (typeof chain !== "string" || !(faucet.chains() as string[]).includes(chain)) return json({ error: "unknown chain" }, 400)
-  if (body.gas === true) {
-    const gas = await faucet.refillGas(chain, wallet)
-    if (!gas.ok) return json({ error: gas.error, ...(gas.retryAt ? { retryAt: gas.retryAt } : {}) }, gas.status)
-    return json(gas, gas.refilled ? 201 : 200)
-  }
   if (typeof body.lp === "string") {
     // "Get LP" for one market: a few an hour per wallet (each mints two test tokens and an LP).
     if (!(await rateLimitShared(`faucet-lp-wallet:${wallet.toLowerCase()}`, 12, 60 * 60_000))) {

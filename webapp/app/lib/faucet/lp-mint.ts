@@ -18,7 +18,6 @@ import { tokenDecimals, type Rpc } from "./chain"
 import { loopDebtSymbol } from "./held-set"
 import { resolveLine, type ExternalEntry } from "./manifest"
 import { isTransientRpcError } from "./retry"
-import type { SupplyItem } from "./supply"
 
 /**
  * The LPs a grant can give: one per pair of each Borrow section (a Spoke), on the pools the chain's manifest lists
@@ -28,12 +27,20 @@ import type { SupplyItem } from "./supply"
  * and left unpledged: the user pledges it in the app. Every address comes from the release manifest.
  */
 
-/** USD of each pool token per position: a position holds between about $1,000 and $2,000, whatever the pool's price. */
-export const LP_USD_EACH = 1_000
+/** USD of each pool token per position: a position holds between about $500 and $1,000, whatever the pool's price. */
+export const LP_USD_EACH = 500
 
 const VENUE_NAMES: Readonly<Record<string, string>> = { "uniswap-v4": "Uniswap v4", "uniswap-v3": "Uniswap v3", "uniswap-v2": "Uniswap v2", slipstream: "Slipstream" }
 /** The venues a grant mints on, in grant order. */
 const MINTED_VENUES: readonly string[] = Object.keys(VENUE_NAMES)
+
+/** An amount of one token, in its units. */
+export interface TokenAmount {
+  readonly address: Address
+  readonly symbol: string
+  readonly decimals: number
+  readonly amount: bigint
+}
 
 /** The manifest fields the LP lines read: Convex's `faucetGrants.chainManifest`. */
 export interface LpManifest {
@@ -108,7 +115,7 @@ export interface LpTx {
  * is mined (its gas is estimated on the chain's latest state); the last one puts the position in the wallet.
  */
 export interface LinePlan {
-  readonly needs: readonly SupplyItem[]
+  readonly needs: readonly TokenAmount[]
   readonly rounds: readonly (readonly LpTx[])[]
   readonly detail: string
 }
@@ -394,8 +401,8 @@ async function permit2Approval(rpc: Rpc, permit2: Address, token: Address, owner
 
 /**
  * The transactions of one position of `pool` for `wallet`: LP_USD_EACH of each pool token (priced at the manifest's
- * primary USD feeds), the approvals the faucet wallet does not have yet, and the position, minted with the wallet as its
- * owner on the ticks pickRange gives in the markets the chain routes to now. Reads only: the tokens are supplied, and the transactions sent, by the grant.
+ * primary USD feeds), the approvals `signer` has not given yet, and the position, minted with the wallet as its
+ * owner on the ticks pickRange gives in the markets the chain routes to now. Reads only: worker.ts draws the tokens and sends the transactions.
  */
 export async function planLp(rpc: Rpc, m: LpManifest, listed: LpPool, signer: Address, wallet: Address, asked?: ManifestMarket): Promise<LinePlan> {
   const pool = await withLiveMarkets(rpc, m, listed)
@@ -411,7 +418,7 @@ export async function planLp(rpc: Rpc, m: LpManifest, listed: LpPool, signer: Ad
       const line = await resolveLine(rpc, m.chainId, m.external, { symbol, usd: LP_USD_EACH })
       return { address: getAddress(address), symbol, decimals, amount: parseUnits(line.amount, decimals) }
     }),
-  )) as [SupplyItem, SupplyItem]
+  )) as [TokenAmount, TokenAmount]
   const tokens = [t0, t1]
   const block = (await rpc.request({ method: "eth_getBlockByNumber", params: ["latest", false] })) as { timestamp: Hex }
   const now = BigInt(block.timestamp)
@@ -437,7 +444,7 @@ export async function planLp(rpc: Rpc, m: LpManifest, listed: LpPool, signer: Ad
     // 1 % under what the pair mints, so the wrap never asks for more than the faucet wallet holds.
     const units = (minted * 99n) / 100n
     if (units <= 0n) throw new Error(`no liquidity for ${usd(LP_USD_EACH)} of each token`)
-    const send = (t: SupplyItem): LpTx => ({ to: t.address, data: encodeFunctionData({ abi: V2_PAIR, functionName: "transfer", args: [poolAddress, t.amount] }) })
+    const send = (t: TokenAmount): LpTx => ({ to: t.address, data: encodeFunctionData({ abi: V2_PAIR, functionName: "transfer", args: [poolAddress, t.amount] }) })
     const market = pickRange(pool, 0, 1, pool.markets.find((x) => x.kind === "full-range")).market
     return {
       needs: tokens,

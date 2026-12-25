@@ -4,9 +4,8 @@ import type { ChainKey } from "@/app/lib/chains"
 
 /**
  * What a wallet receives on each chain: every test token of the world, so each Earn, Borrow and Loop market's tokens
- * are in the wallet. The first seven are the reference app's starting grant at its amounts (eight tokens worth $12,500
- * each at the reference prices, after its overwrite of USDC to 25,000, GHO to 20,000, USDT to 15,000 and WETH to 5);
- * the other nine are $12,500 each. Tokens are named by symbol; their addresses come from the chain's release manifest
+ * are in the wallet. Each is worth about $6,250, with more of the ones that are borrowed and paid with (USDC, GHO, USDT,
+ * WETH): half of what the reference app starts a wallet with, so the stock serves twice as many people. Tokens are named by symbol; their addresses come from the chain's release manifest
  * (its "token" group) when the grant runs. A USD line is turned into tokens at the token's "<SYMBOL> / USD (primary)"
  * feed when the grant runs. A token the chain does not list fails its line only.
  */
@@ -22,37 +21,31 @@ export interface TokenGrant {
 }
 
 /**
- * The ETH a wallet is topped up to on its first grant on each chain, from the faucet wallet, when it holds less: it
- * pays the wallet's transactions. A full testnet tour measured about 22M gas, about 0.034 ETH at the 1.5 gwei MetaMask
- * reserves, and MetaMask holds back the biggest transaction's fee on top, so Ethereum Sepolia grants 0.05.
+ * The ETH a wallet is topped up to with its grant, from the faucet wallet, when it holds less: it pays the wallet's
+ * transactions, and it is given once. On Ethereum Sepolia an action costs about 0.001, a pledge or a loop up to 0.005,
+ * and a wallet app holds back somewhat more than that before it signs: 0.025 is a visit of about twenty-five actions.
  * FAUCET_GAS_ETH replaces it; "0" gives none.
  */
-export const DEFAULT_GAS_ETH: Readonly<Record<ChainKey, string>> = { ethereum: "0.05", base: "0.0005" }
-
-/** "Get gas": a granted wallet holding less than this much ETH may be topped back up to its chain's gas amount. */
-export const GAS_REFILL_BELOW_ETH = "0.01"
-
-/** One "Get gas" refill per wallet and chain in this long. */
-export const GAS_REFILL_EVERY_MS = 24 * 60 * 60 * 1000
+export const DEFAULT_GAS_ETH: Readonly<Record<ChainKey, string>> = { ethereum: "0.025", base: "0.0005" }
 
 export const GRANT_TOKENS: Readonly<Record<ChainKey, readonly TokenLine[]>> = {
   ethereum: [
-    { symbol: "WETH", amount: "5" },
-    { symbol: "USDC", amount: "25000" },
-    { symbol: "USDT", amount: "15000" },
-    { symbol: "GHO", amount: "20000" },
-    { symbol: "WBTC", amount: "0.19230769" },
-    { symbol: "LINK", amount: "694.4444" },
-    { symbol: "AAVE", amount: "119.047619" },
-    { symbol: "DAI", usd: 12_500 },
-    { symbol: "USDe", usd: 12_500 },
-    { symbol: "USDS", usd: 12_500 },
-    { symbol: "UNI", usd: 12_500 },
-    { symbol: "cbETH", usd: 12_500 },
-    { symbol: "wstETH", usd: 12_500 },
-    { symbol: "rETH", usd: 12_500 },
-    { symbol: "cbBTC", usd: 12_500 },
-    { symbol: "tBTC", usd: 12_500 },
+    { symbol: "WETH", amount: "2.5" },
+    { symbol: "USDC", amount: "12500" },
+    { symbol: "USDT", amount: "7500" },
+    { symbol: "GHO", amount: "10000" },
+    { symbol: "WBTC", amount: "0.09615385" },
+    { symbol: "LINK", amount: "347.2222" },
+    { symbol: "AAVE", amount: "59.523809" },
+    { symbol: "DAI", usd: 6_250 },
+    { symbol: "USDe", usd: 6_250 },
+    { symbol: "USDS", usd: 6_250 },
+    { symbol: "UNI", usd: 6_250 },
+    { symbol: "cbETH", usd: 6_250 },
+    { symbol: "wstETH", usd: 6_250 },
+    { symbol: "rETH", usd: 6_250 },
+    { symbol: "cbBTC", usd: 6_250 },
+    { symbol: "tBTC", usd: 6_250 },
   ],
   base: [
     { symbol: "WETH", amount: "5" },

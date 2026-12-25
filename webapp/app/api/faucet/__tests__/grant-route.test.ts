@@ -5,6 +5,8 @@ let session: string | undefined = "session-jwt"
 let allowed = true
 const NETWORK = "203.0.113.7"
 
+const afterwards = vi.fn((task: () => unknown) => void task())
+vi.mock("next/server", () => ({ after: afterwards }))
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => (session ? { value: session } : undefined) }) }))
 vi.mock("@/app/lib/siwe/session-store", () => ({ readActiveSiweSession: async (t?: string) => (t === "session-jwt" ? { wallet: WALLET } : null) }))
 const rateLimitShared = vi.fn(async () => allowed)
@@ -18,12 +20,12 @@ vi.mock("../../_lib/request-guards", () => ({
 
 const record = { chain: "ethereum", wallet: WALLET, grantedAt: "2026-12-07T00:00:00.000Z", steps: [] }
 const faucet = {
+  idle: vi.fn(async () => undefined),
   chains: vi.fn(() => ["ethereum"]),
   grant: vi.fn(async () => ({ ok: true, record, existing: false }) as unknown),
   grantAll: vi.fn(async () => ({ status: 201, wallet: WALLET, grants: [record], failed: [] }) as unknown),
   lookup: vi.fn(async () => record as unknown),
   lookupAll: vi.fn(async () => [record]),
-  refillGas: vi.fn(async () => ({ ok: true, refilled: true, txHash: "0xab" }) as unknown),
 }
 let configured = true
 vi.mock("@/app/lib/faucet/server", () => ({ faucetFromEnv: () => (configured ? faucet : null) }))
@@ -48,17 +50,9 @@ describe("faucet grant route", () => {
     expect(await res.json()).toEqual(record)
     expect(faucet.grant).toHaveBeenCalledWith("ethereum", WALLET, undefined, NETWORK)
     expect(res.headers.get("cache-control")).toBe("no-store")
-  })
-
-  it("refills the session wallet's gas on { gas: true }, and passes a used refill's wait on", async () => {
-    const res = await POST(post({ chain: "ethereum", gas: true }))
-    expect(res.status).toBe(201)
-    expect(faucet.refillGas).toHaveBeenCalledWith("ethereum", WALLET)
-    expect(faucet.grant).not.toHaveBeenCalled()
-    faucet.refillGas.mockResolvedValueOnce({ ok: false, status: 429, error: "one gas refill a day", retryAt: "2026-12-09T00:00:00.000Z" })
-    const wait = await POST(post({ chain: "ethereum", gas: true }))
-    expect(wait.status).toBe(429)
-    expect(await wait.json()).toEqual({ error: "one gas refill a day", retryAt: "2026-12-09T00:00:00.000Z" })
+    // The batches it started are seen through after the answer.
+    expect(afterwards).toHaveBeenCalledTimes(1)
+    expect(faucet.idle).toHaveBeenCalledTimes(1)
   })
 
   it("grants every chain the faucet serves when no chain is named (the onboarding button)", async () => {
