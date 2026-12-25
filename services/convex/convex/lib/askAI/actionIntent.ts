@@ -924,7 +924,16 @@ export function actionCardFacts(
   return facts
 }
 
-export function actionCardGuidance(facts: ActionCardFacts, sandbox: boolean, waits?: { unclear: boolean } | false): string {
+/** A chain card shown to a visitor with no wallet signed in reads "Connect a wallet first.": the reply says the same, never that a wallet confirms it. */
+export const CONNECT_FIRST_GUIDANCE =
+  "No wallet is connected, so the card below asks them to connect one first and cannot run yet. In one short sentence say what the card is set to do (the action, the token or pair, the amount and multiple when given), then say they connect a wallet first to use it. Give no fee, debt or health factor, and never say that a wallet confirms it or that a yes runs it."
+
+/**
+ * What the reply under an action card says: one short sentence on what the card does, its figures in a small table
+ * (never strung through a sentence), and how it runs. `connected` is false for a chain card with no wallet signed in.
+ */
+export function actionCardGuidance(facts: ActionCardFacts, sandbox: boolean, waits?: { unclear: boolean } | false, connected = true): string {
+  if (!sandbox && !connected) return CONNECT_FIRST_GUIDANCE
   if (waits && facts.blockers.some((blocker) => blocker.startsWith("Cooldown")))
     return `The card cannot run yet (${facts.blockers.join("; ")}): say so plainly, with the time left. Do not ask for an amount, and never say that a yes runs it.`
   if (waits)
@@ -933,32 +942,44 @@ export function actionCardGuidance(facts: ActionCardFacts, sandbox: boolean, wai
       : "The card's amount is EMPTY. Give no amount and no fee. Ask in one short question how much; they can also enter it on the card. Never say a yes runs it."
   const usd = (value: number) => `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   const feeBase = facts.feeBase ?? ""
-  return [
-    facts.pledgesWholeLp
-      ? `Say that the card pledges their whole ${facts.pledgesWholeLp.pair} LP (${usd(facts.pledgesWholeLp.valueUsd)}) as collateral: an LP is pledged whole, never a part of it.`
+  const loop = facts.loop
+  const rows = [
+    facts.pledgesWholeLp ? `Pledges: their whole ${facts.pledgesWholeLp.pair} LP (${usd(facts.pledgesWholeLp.valueUsd)}), an LP is pledged whole` : "",
+    loop && !(loop.debtAfterUsd > 0) && loop.debtRepaidUsd
+      ? `Repays: ${loop.debtChange ? `${loop.debtChange} (${usd(loop.debtRepaidUsd)})` : usd(loop.debtRepaidUsd)}, all the loop owes, and the rest of the collateral comes back`
       : "",
-    facts.loop && !(facts.loop.debtAfterUsd > 0) && facts.loop.debtRepaidUsd
-      ? `It repays ${facts.loop.debtChange ? `${facts.loop.debtChange} (${usd(facts.loop.debtRepaidUsd)})` : usd(facts.loop.debtRepaidUsd)}, all the loop owes, and returns the rest of the collateral. Say so in one sentence.`
-      : facts.loop
+    ...(loop && loop.debtAfterUsd > 0
       ? [
-          `It ends at ${facts.loop.leverage}x${facts.loop.cappedAtMax ? ", this market's highest, below what they asked: say so" : ""}, with about ${facts.loop.debtAfter ? `${facts.loop.debtAfter} (${usd(facts.loop.debtAfterUsd)})` : `${usd(facts.loop.debtAfterUsd)}${facts.loop.debtToken ? ` of ${facts.loop.debtToken}` : ""}`} of debt in all`,
-          facts.loop.debtAddedUsd ? `, ${facts.loop.debtChange ?? usd(facts.loop.debtAddedUsd)} of it new` : facts.loop.debtRepaidUsd ? `, after repaying ${facts.loop.debtChange ? `${facts.loop.debtChange} (${usd(facts.loop.debtRepaidUsd)})` : usd(facts.loop.debtRepaidUsd)}` : "",
-          facts.loop.healthFactorAfter
-            ? `, and a health factor of about ${facts.loop.healthFactorAfter}${facts.loop.healthFactorBefore ? ` (now ${facts.loop.healthFactorBefore})` : ""}`
-            : "",
-          ". Say these figures in one sentence, with \"about\".",
-        ].join("")
-      : "",
+          `Leverage: ${loop.leverage}x${loop.cappedAtMax ? ", this market's highest, below what they asked" : ""}`,
+          `Debt after: about ${loop.debtAfter ? `${loop.debtAfter} (${usd(loop.debtAfterUsd)})` : `${usd(loop.debtAfterUsd)}${loop.debtToken ? ` of ${loop.debtToken}` : ""}`}`,
+          loop.debtAddedUsd
+            ? `New debt: ${loop.debtChange ?? `about ${usd(loop.debtAddedUsd)}`}`
+            : loop.debtRepaidUsd
+              ? `Repaid: ${loop.debtChange ? `${loop.debtChange} (${usd(loop.debtRepaidUsd)})` : usd(loop.debtRepaidUsd)}`
+              : "",
+          loop.healthFactorAfter ? `Health factor: about ${loop.healthFactorAfter}${loop.healthFactorBefore ? ` (now ${loop.healthFactorBefore})` : ""}` : "",
+        ]
+      : []),
     facts.avanaFeeUsd != null
-      ? `Give the Avana fee: ${facts.avanaFeeUsd > 0 && facts.avanaFeeUsd < 0.01 ? "under $0.01" : `${facts.loop ? "about " : ""}${usd(facts.avanaFeeUsd)}`}${facts.avanaFeeRate ? ` (${facts.avanaFeeRate}${feeBase ? ` of the ${feeBase}` : ""})` : ""}.`
+      ? `Avana fee: ${facts.avanaFeeUsd > 0 && facts.avanaFeeUsd < 0.01 ? "under $0.01" : `${loop ? "about " : ""}${usd(facts.avanaFeeUsd)}`}${facts.avanaFeeRate ? ` (${facts.avanaFeeRate}${feeBase ? ` of the ${feeBase}` : ""})` : ""}`
       : facts.avanaFeeRate
-        ? `Give the Avana fee's rate: ${facts.avanaFeeRate} of the ${feeBase || "amount"}, which the card shows in dollars.`
+        ? `Avana fee: ${facts.avanaFeeRate} of the ${feeBase || "amount"}, which the card shows in dollars`
         : "",
+  ].filter(Boolean)
+  const figures =
+    rows.length > 1
+      ? `Under that sentence put the card's figures in a small two-column markdown table (Figure | Value), one row each, worded as given here, never inside a sentence: ${rows.join("; ")}.${loop?.cappedAtMax ? " Say in the sentence that the multiple stops at this market's highest." : ""}`
+      : rows.length === 1
+        ? `Give this figure in that sentence: ${rows[0]}.`
+        : ""
+  return [
+    figures,
     facts.blockers.length
       ? `The card cannot run yet (${facts.blockers.join("; ")}): say so plainly, in these words, and what fixes it. Never say that a yes runs it.`
       : sandbox
         ? "End by telling them, in their language: \"Once it looks right, say or type yes and it runs.\" It is the Sandbox: simulated, no wallet, so never mention a wallet or say a wallet confirms it."
         : "End by telling them, in their language: \"Once it looks right, say yes and your wallet asks you to confirm.\" Say nothing else about confirming.",
+    "Add nothing after that line, and no follow-up line.",
   ]
     .filter(Boolean)
     .join(" ")
