@@ -6,6 +6,7 @@ import { useIsSandbox, useNetworkMode } from "@/app/lib/network-mode/client"
 import { networkModeFor } from "@/app/lib/network-mode/modes"
 import { useOracleConfig, type OracleScope } from "@/app/lib/detail-page/use-oracle-config"
 import { useTopHolders } from "@/app/lib/detail-page/use-top-holders"
+import { mergeSameWalletRows } from "@/app/lib/detail-page/merge-holder-rows"
 import { useChainNowMs } from "@/app/lib/network-mode/chain-clock"
 import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
 import { useFastQuery } from "@/app/lib/convex/use-fast-query"
@@ -165,7 +166,7 @@ function TopHolders({
   const { markets: umbrellaMarkets } = useUmbrellaMarkets()
   const holders = useMemo<TopHolder[]>(() => {
     if (!sandbox) {
-      const listed = (chain?.rows ?? []).map((row) => ({
+      const listed = mergeSameWalletRows(chain?.rows ?? []).map((row) => ({
         address: row.address,
         amount: Number(row.amount),
         valueUsd: row.amountUsd,

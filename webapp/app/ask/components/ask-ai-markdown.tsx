@@ -48,8 +48,11 @@ const elements = (node: HastNode | undefined, tagName: string): HastNode[] =>
 
 /** A link to one of the app's own market pages ("/loop/sepolia/uniswap-v4-loop-stable/usdc-usdt?borrow=gho"), at today's address; any other relative link is none. */
 export function appMarketLink(href: unknown): string | undefined {
-  if (typeof href !== "string" || !/^\/(?:earn|borrow|loop)\/[A-Za-z0-9.\-/]+(?:\?borrow=[A-Za-z0-9.-]+)?$/.test(href) || href.includes("..")) return undefined
-  return currentHref(href)
+  if (typeof href !== "string") return undefined
+  // An answer sometimes writes a host in front of the path it was given: the page is the app's own either way.
+  const path = href.replace(/^https?:\/\/(?:[a-z0-9-]+\.)*avana\.[a-z]{2,10}(?=\/)/i, "")
+  if (!/^\/(?:earn|borrow|loop)\/[A-Za-z0-9.\-/]+(?:\?borrow=[A-Za-z0-9.-]+)?$/.test(path) || path.includes("..")) return undefined
+  return currentHref(path)
 }
 
 export function markdownTableRows(node: HastNode | undefined): { columns: string[]; rows: string[][]; links: (string | undefined)[] } {
@@ -74,9 +77,34 @@ export function figureColumns(rows: string[][], count: number): number[] {
   return right
 }
 
+/** The longest text a figure column holds on one line; a longer cell reads as text under its row's name. */
+const LONGEST_CELL = 48
+export const holdsLongText = (rows: string[][]): boolean => rows.some((cells) => cells.slice(1).some((cell) => cell.length > LONGEST_CELL))
+
 function MarkdownTable({ node }: { node?: HastNode }) {
   const { columns, rows, links } = markdownTableRows(node)
   if (columns.length < 2) return null
+  if (holdsLongText(rows))
+    return (
+      <dl className="my-4 space-y-3" data-testid="ask-ai-text-rows">
+        {rows.map((cells, index) => (
+          <div key={`md-row-${index}`}>
+            <dt className="font-semibold">
+              {links[index] ? (
+                <Link href={links[index]!} className="text-primary underline underline-offset-2">
+                  {cells[0] ?? ""}
+                </Link>
+              ) : (
+                (cells[0] ?? "")
+              )}
+            </dt>
+            {cells.slice(1).map((cell, column) =>
+              cell ? <dd key={column}>{columns.length > 2 ? `${columns[column + 1] ?? ""}: ${cell}` : cell}</dd> : null,
+            )}
+          </div>
+        ))}
+      </dl>
+    )
   return (
     <AskAIFitTable
       variant="prose"

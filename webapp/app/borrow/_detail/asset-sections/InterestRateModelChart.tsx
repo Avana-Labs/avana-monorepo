@@ -31,8 +31,25 @@ function textWidth(text: string): number {
   return text.length * LABEL_CHAR_PX
 }
 
-function plotFrame(width: number, height: number, yLabels: readonly string[], chipRows: number) {
-  const gutter = Math.ceil(Math.max(...yLabels.map(textWidth), textWidth("0%"))) + 10
+/** Gap between a value label and the plot, and room kept at the chart's left edge (CSS pixels). */
+const Y_LABEL_GAP = 8
+const Y_LABEL_EDGE = 2
+
+/** A value label's width at LABEL_PX, on the wide side: digits 0.64em, "%" 0.95em, "." and "," 0.32em. */
+export function yLabelWidth(text: string): number {
+  let em = 0
+  for (const char of text) em += char === "%" ? 0.95 : char === "." || char === "," ? 0.32 : 0.64
+  return em * LABEL_PX
+}
+
+/** Room left of the plot for the value labels, from the widest label (its drawn width when known), so "3000%" shows whole. */
+export function yAxisGutter(yLabels: readonly string[], measuredWidth = 0): number {
+  const widest = Math.max(measuredWidth, ...yLabels.map(yLabelWidth), yLabelWidth("0%"))
+  return Math.ceil(widest) + Y_LABEL_GAP + Y_LABEL_EDGE
+}
+
+function plotFrame(width: number, height: number, yLabels: readonly string[], chipRows: number, measuredLabelWidth = 0) {
+  const gutter = yAxisGutter(yLabels, measuredLabelWidth)
   // + half a label's height, so the top APR tick never touches the chips' last row.
   const top = chipRows * (CHIP_H + CHIP_GAP) + CHIP_GAP + LABEL_PX / 2 + 4
   return { left: gutter, right: Math.max(gutter + 48, width - 10), top, bottom: Math.max(top + 48, height - 26) }
@@ -102,19 +119,40 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
     return () => observer.disconnect()
   }, [])
   const yLabels = React.useMemo(() => curve.yTicks.map(tickLabel), [curve.yTicks])
+  // The widest value label as drawn, so the gutter fits the real font when it runs wider than the estimate.
+  const yLabelGroupRef = React.useRef<SVGGElement | null>(null)
+  const [measuredLabelWidth, setMeasuredLabelWidth] = React.useState(0)
+  React.useEffect(() => {
+    let live = true
+    const measure = () => {
+      const group = yLabelGroupRef.current
+      if (!live || !group) return
+      let widest = 0
+      group.querySelectorAll("text").forEach((node) => {
+        if (typeof node.getComputedTextLength === "function") widest = Math.max(widest, node.getComputedTextLength())
+      })
+      setMeasuredLabelWidth((prev) => (Math.abs(prev - widest) < 0.5 ? prev : widest))
+    }
+    measure()
+    // Measure again once the web font is in, as its widths differ from the fallback's.
+    if (typeof document !== "undefined") document.fonts?.ready.then(measure).catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [yLabels])
   const optimalLabel = `${t("Optimal")} ${tickLabel(curve.optimalUtilization)}`
   const currentLabel = t("Current {value}%").replace(
     "{value}",
     formatPercent(currentUtilization, { dp: 2 }).replace("%", ""),
   )
   const frame = React.useMemo(() => {
-    const oneRow = plotFrame(size.width, size.height, yLabels, 1)
+    const oneRow = plotFrame(size.width, size.height, yLabels, 1, measuredLabelWidth)
     const optimal = chipBox(plotX(curve.optimalUtilization, oneRow), optimalLabel, size.width)
     const current = chipBox(plotX(curve.currentUtilization, oneRow), currentLabel, size.width)
     const apart =
       optimal.left + optimal.w + CHIP_GAP <= current.left || current.left + current.w + CHIP_GAP <= optimal.left
-    return apart ? oneRow : plotFrame(size.width, size.height, yLabels, 2)
-  }, [currentLabel, curve.currentUtilization, curve.optimalUtilization, optimalLabel, size.height, size.width, yLabels])
+    return apart ? oneRow : plotFrame(size.width, size.height, yLabels, 2, measuredLabelWidth)
+  }, [currentLabel, curve.currentUtilization, curve.optimalUtilization, measuredLabelWidth, optimalLabel, size.height, size.width, yLabels])
   const chipRows = frame.top > 2 * (CHIP_H + CHIP_GAP) ? 2 : 1
 
   const pathD = React.useMemo(
@@ -183,6 +221,7 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
             </linearGradient>
           </defs>
 
+          <g ref={yLabelGroupRef}>
           {curve.yTicks.map((tick, index) => {
             const y = plotY(tick, curve.maxApr, frame)
             return (
@@ -209,6 +248,7 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
               </g>
             )
           })}
+          </g>
 
           {X_TICKS.map((tick) => (
             <text

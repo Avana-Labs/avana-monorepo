@@ -18,7 +18,7 @@ const QUESTS: Record<RewardsPromoTabId, PlaceholderQuest[]> = {
     {
       id: "review-risk-basics",
       title: "Read the LP risk primer",
-      description: "Learn how LP collateral, health factor and liquidation work.",
+      description: "Learn how LP collateral and liquidation work.",
       reward: "15 AVA",
       category: "Education",
       iconId: "shieldCheck",

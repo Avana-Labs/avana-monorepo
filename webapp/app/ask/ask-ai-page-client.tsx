@@ -314,6 +314,10 @@ function quotesRow(answer: string, row: { cells: string[] }): boolean {
   return ratesIn(answer).some(({ value, decimals }) => own.some((rate) => rate.value.toFixed(decimals) === value.toFixed(decimals)))
 }
 
+/** Asked for a market's link, the link is the answer: no table of other markets under it. */
+export const answersWithLink = (question: string | undefined, answer: string): boolean =>
+  /\b(?:link|url|address)\b|^\s*(?:please\s+)?open\b/i.test(question ?? "") && /\]\([^)]*\/(?:earn|borrow|loop)\/[^)]*\)/.test(answer)
+
 export function isUnrelatedLoopCard(card: { title: string; rows?: Array<{ cells: string[] }> }, answer: string): boolean {
   return card.title === "Loop rates" && ratesIn(answer).length > 0 && !(card.rows ?? []).some((row) => quotesRow(answer, row))
 }
@@ -594,7 +598,10 @@ export function buildFinancialCard(
           icons: marketIcons(stressPairOf(String(row.where ?? ""))),
           cells: [
             String(row.where ?? "Position"),
-            `${healthFactor(row.healthFactorBefore) ?? "∞"} → ${healthFactor(row.healthFactorAfter) ?? "∞"}`,
+            // A position with no debt has no health factor to move: "∞ → ∞" read as a figure.
+            row.healthFactorBefore == null && row.healthFactorAfter == null
+              ? "No debt"
+              : `${healthFactor(row.healthFactorBefore) ?? "∞"} → ${healthFactor(row.healthFactorAfter) ?? "∞"}`,
             formatUsdPair(row.collateralUsd, row.collateralAfterUsd)
               .map((figure) => maskAmount(figure, hideAmounts) ?? "$0.00")
               .join(" → "),
@@ -906,15 +913,36 @@ export function hasMarkdownTable(text: string): boolean {
   return /^\s*\|?[^\n|]*\|[^\n]*\n\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/m.test(text)
 }
 
+/** The reply without the tables it wrote: used where the app shows its own table for the same rows. */
+export function withoutMarkdownTables(text: string): string {
+  const lines = text.split("\n")
+  const kept: string[] = []
+  for (let index = 0; index < lines.length; index++) {
+    if (hasMarkdownTable(lines.slice(index, index + 2).join("\n"))) {
+      index += 1
+      while (index + 1 < lines.length && lines[index + 1]!.includes("|")) index += 1
+      continue
+    }
+    kept.push(lines[index]!)
+  }
+  return kept.join("\n").replace(/\n{3,}/g, "\n\n").trim()
+}
+
 export function persistedAssistantParts(
   messageId: string,
-  text: string,
+  written: string,
   rich?: PersistedRichParts,
   question?: string,
   streamedParts?: unknown,
   hideAmounts = false,
 ) {
   const steps = toolStepsFromParts(streamedParts)
+  // Asked what they hold, the app's own holdings table shows, one row a holding, and never a second one in the reply.
+  const listsHoldings =
+    hasMarkdownTable(written) &&
+    portfolioCardFor(question).show &&
+    (rich?.financialResults ?? []).some((entry) => entry.kind === "portfolio" && buildFinancialCard("portfolio", entry.payload, question, { hideAmounts })?.rows?.length)
+  const text = (listsHoldings && withoutMarkdownTables(written)) || written
   const parts: ThreadAssistantMessagePart[] = [
     ...(steps.length ? [{ type: "data" as const, name: "tool-activity", data: steps }] : []),
     { type: "text", text },
@@ -960,7 +988,7 @@ export function persistedAssistantParts(
       continue
     }
     const built = buildFinancialCard(entry.kind, entry.payload, question, { hideAmounts })
-    if (built && entry.kind === "market" && isUnrelatedLoopCard(built, text)) continue
+    if (built && entry.kind === "market" && (isUnrelatedLoopCard(built, text) || answersWithLink(question, text))) continue
     const card =
       built && entry.kind === "market" && built.columns && built.rows
         ? { ...built, rows: rowsTheQuestionNeeds(built.columns, built.rows, question, text) }

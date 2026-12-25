@@ -75,7 +75,7 @@ function LpPairWithIcons({ token0, token1 }: { token0: string; token1: string })
         <TokenIcon symbol={token0} size="sm" className="size-5 shrink-0" />
         <TokenIcon symbol={token1} size="sm" className="-ml-1.5 size-5 shrink-0" />
       </span>
-      <span className={cn(AMOUNT_CLASS, "truncate")}>{`${token0}/${token1}`}</span>
+      <span className={cn(AMOUNT_CLASS, "truncate")}>{`${token0} / ${token1}`}</span>
     </div>
   )
 }
@@ -85,18 +85,25 @@ export function TransactionTokenCell({
   priceContext,
   reconcileToLiveUsd = false,
   compactAmount = false,
+  pairOrder,
 }: {
   row: DetailTransactionRow
   priceContext?: TransactionPriceContext
   reconcileToLiveUsd?: boolean
   /** A narrow column: the amount compact (about three digits) and the symbol never cut. */
   compactAmount?: boolean
+  /** The page title's pair: a row's pair of the same two tokens is written in this order. */
+  pairOrder?: readonly [string, string] | null
 }) {
   if (row.lpPair && row.tokenSymbol && row.tokenSymbolSecondary) {
-    return <LpPairWithIcons token0={row.tokenSymbol} token1={row.tokenSymbolSecondary} />
+    const [token0, token1] = orderPair([row.tokenSymbol, row.tokenSymbolSecondary], pairOrder)
+    return <LpPairWithIcons token0={token0} token1={token1} />
   }
   const vaultPair = row.tokenSymbol ? vaultTokenPair(row.tokenSymbol) : null
-  if (vaultPair) return <LpPairWithIcons token0={vaultPair[0]} token1={vaultPair[1]} />
+  if (vaultPair) {
+    const [token0, token1] = orderPair(vaultPair, pairOrder)
+    return <LpPairWithIcons token0={token0} token1={token1} />
+  }
   const token = resolveTransactionTokenDisplay(row, priceContext, reconcileToLiveUsd)
   if (!token || !token.amount || token.amount === "—" || token.symbol === "USD") return <EmptyAlign />
   if (compactAmount) return <CompactTokenAmountWithIcon symbol={token.symbol} amount={token.amount} />
@@ -164,4 +171,18 @@ export function vaultTokenPair(symbol: string): [string, string] | null {
   const token = "([A-Za-z0-9.]*[A-Z][A-Za-z0-9.]*)"
   const match = symbol.match(new RegExp(`^av[a-z0-9]*-(?:[a-z][a-z0-9]*-)*${token}-${token}(?:-|$)`))
   return match ? [match[1]!, match[2]!] : null
+}
+
+/** The pair a page's title names: the pool's two tokens, or a Loop page's "USDC / WETH" label. */
+export function pagePairOrder(context: Record<string, string>): [string, string] | null {
+  if (context.token0Symbol && context.token1Symbol) return [context.token0Symbol, context.token1Symbol]
+  const parts = (context.collateralSymbol ?? "").split("/").map((part) => part.trim())
+  return parts.length === 2 && parts[0] && parts[1] ? [parts[0], parts[1]] : null
+}
+
+/** The pair in the title's order when it holds the same two tokens (any letter case); otherwise as it came. */
+export function orderPair(pair: readonly [string, string], order: readonly [string, string] | null | undefined): [string, string] {
+  if (!order) return [pair[0], pair[1]]
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+  return same(pair[0], order[1]) && same(pair[1], order[0]) && !same(pair[0], pair[1]) ? [pair[1], pair[0]] : [pair[0], pair[1]]
 }

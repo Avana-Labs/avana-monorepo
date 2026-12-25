@@ -24,7 +24,7 @@ import {
 import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { ownDepositTokens, withLendRateDetail, withOwnDepositDetail } from "@/app/lib/lend-system/own-deposits"
-import { NO_SANDBOX_LEND_FIGURES, STARTER_SANDBOX_LEND_FIGURES, SandboxLendFiguresReader } from "@/app/lib/sandbox-mode/sandbox-own-deposits"
+import { NO_SANDBOX_LEND_FIGURES, SandboxLendFiguresReader, useSandboxLendFigures } from "@/app/lib/sandbox-mode/sandbox-own-deposits"
 import { mainnetFeedFor } from "@/app/lib/sandbox-mode/oracle"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
@@ -63,7 +63,7 @@ export function LendMarketDetailClient({ detail: served }: Props) {
   const { t } = useTranslation()
   const marketId = served.row.marketId
   const isSandbox = useIsSandbox()
-  const [sandboxFigures, setSandboxFigures] = React.useState(STARTER_SANDBOX_LEND_FIGURES)
+  const [sandboxFigures, setSandboxFigures] = useSandboxLendFigures(isSandbox)
   const { own: ownDeposits, rates: sandboxRates } = isSandbox ? sandboxFigures : NO_SANDBOX_LEND_FIGURES
   // One price on the page: the live token price the table row and Key Statistics read, unrounded (parsing the formatted Price stat would hand the oracle section a rounded figure).
   const priceFor = useCanonicalPriceFor()

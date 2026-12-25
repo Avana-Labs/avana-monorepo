@@ -32,7 +32,7 @@ const usdc: BorrowableAssetRef = {
 }
 const gho: BorrowableAssetRef = { ...usdc, id: "gho", name: "GHO", symbol: "GHO", href: "/borrow/assets/gho" }
 
-function renderSection(access: TransactAccess, balances: Record<string, number>) {
+function renderSection(access: TransactAccess, balances: Record<string, number>, assets = [usdc, gho]) {
   const lend = {
     state: {
       markets: { "chain-1-core-usdc": { marketId: "chain-1-core-usdc", asset: { symbol: "USDC" } } },
@@ -48,7 +48,7 @@ function renderSection(access: TransactAccess, balances: Record<string, number>)
       </AvanaIdentityContext.Provider>
     </TransactAccessContext.Provider>
   )
-  return render(wrap(<AssetsYouCanBorrowSection collateralLabel="WETH / USDC" assets={[usdc, gho]} />))
+  return render(wrap(<AssetsYouCanBorrowSection collateralLabel="WETH / USDC" assets={assets} />))
 }
 
 // Assets You Can Borrow shows the connected wallet's balance of each asset, in the Activity History's look.
@@ -71,6 +71,16 @@ describe("a detail table's Wallet balance column", () => {
     expect(within(ghoRow).getByText("0.00 GHO")).toBeInTheDocument()
     expect(classesOf(within(ghoRow).getByText("$0.00"))).toContain("text-muted-foreground")
     expect(within(ghoRow).queryByText("—")).not.toBeInTheDocument()
+  })
+
+  it("prints a token once: GHO's name is its ticker, a USDC listed by its ticker reads USD Coin", () => {
+    renderSection("ready", {})
+    const table = screen.getByRole("table")
+    const ghoRow = within(table).getAllByText("GHO")[0]!.closest("tr")!
+    expect(within(ghoRow).getAllByText("GHO")).toHaveLength(1)
+    cleanup()
+    renderSection("ready", {}, [{ ...usdc, name: "USDC" }])
+    expect(screen.getByText("USD Coin")).toBeInTheDocument()
   })
 
   it("shows an LP's balance, read in USD only, as the figure, and a muted dash when there is none", () => {

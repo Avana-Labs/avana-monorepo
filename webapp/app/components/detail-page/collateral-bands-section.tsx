@@ -91,7 +91,7 @@ export function CollateralBandsSection({
   const spot = price0 !== undefined && price1 !== undefined && price1 > 0 ? price0 / price1 : null
   const isInside =
     band.kind === "full"
-      ? true
+      ? null
       : (band.priceInside ??
         (spot != null && band.priceLower != null && band.priceUpper != null
           ? spot >= band.priceLower && spot < band.priceUpper

@@ -102,6 +102,21 @@ export function alignRiskSupplyApyMetric(risk: RiskAssessment, quickStats: Quick
   }
 }
 
+/** The Risk Module's Hub utilization at the page's two decimals: services/convex rounds it to one ("44.2%" over the page's "44.17%"). Only when both are the same reading, so a different figure is never hidden. */
+export function alignRiskHubUtilization(risk: RiskAssessment, utilizationPct: number): RiskAssessment {
+  if (!risk.factors || !Number.isFinite(utilizationPct)) return risk
+  const shown = pct(utilizationPct)
+  let changed = false
+  const factors = risk.factors.map((factor) => {
+    if (factor.id !== "debtLiquidity" || factor.value == null || factor.value === shown) return factor
+    const reported = /^(\d+(?:\.\d+)?)%$/.exec(factor.value.trim())
+    if (!reported || Math.abs(Number(reported[1]) - utilizationPct) > 0.05 + 1e-9) return factor
+    changed = true
+    return { ...factor, value: shown }
+  })
+  return changed ? { ...risk, factors } : risk
+}
+
 /** The Risk Module's premium on an Earn page, in bps of APY, read from the market row the green "+X%" reads (`earnMarketApyFigures`). services/convex prices it from the chain's own supply rate, ~0 on a fixture Hub, so Sepolia's WETH read "+0.20%" beside "0 bps (0.00%)". */
 export function alignRiskPremiumYield(risk: RiskAssessment, market: LendMarket): RiskAssessment {
   if (market.riskPremiumApy == null || risk.premiumMaxBps != null) return risk

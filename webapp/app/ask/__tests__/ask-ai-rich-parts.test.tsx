@@ -106,13 +106,13 @@ describe("AskAIPageClient rich parts", () => {
     },
     asOf: 0,
   }
-  const renderPortfolioAnswer = (question: string) => {
+  const renderPortfolioAnswer = (question: string, text = "Your net value is $753,687.87.") => {
     messagesMock.mockReturnValue({
       status: "Exhausted",
       loadMore: vi.fn(),
       results: [
         { id: "u1", role: "user", text: question, _creationTime: 1, status: "success" },
-        { id: "a1", role: "assistant", text: "Your net value is $753,687.87.", _creationTime: 2, status: "success" },
+        { id: "a1", role: "assistant", text, _creationTime: 2, status: "success" },
       ],
     })
     partsMock.mockReturnValue([
@@ -139,6 +139,15 @@ describe("AskAIPageClient rich parts", () => {
     expect(screen.getByRole("region", { name: "Your Avana portfolio" })).toBeInTheDocument()
     expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["Product", "Value"])
     expect(screen.getByText("$300,152.89")).toBeInTheDocument()
+  })
+
+  it("shows the app's holdings table in place of one the reply wrote", () => {
+    renderPortfolioAnswer("what do I hold", "You hold a mix.\n\n| Category | Holdings |\n|---|---|\n| Earn | 13.01 wstETH, 209,416.60 ARB |\n| Loop | ETH / wstETH |\n\nMost of it is in Earn.")
+    expect(screen.getByRole("region", { name: "Your Avana portfolio" })).toBeInTheDocument()
+    expect(screen.queryByText("Category")).toBeNull()
+    expect(screen.queryByText(/209,416/)).toBeNull()
+    expect(screen.getByText("You hold a mix.")).toBeInTheDocument()
+    expect(screen.getByText("Most of it is in Earn.")).toBeInTheDocument()
   })
 
   it("renders a compact price chart without a redundant one-row market table", () => {

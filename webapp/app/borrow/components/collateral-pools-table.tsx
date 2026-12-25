@@ -597,6 +597,7 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
         <SpokeDesktopSection
           key={spoke.id}
           sectionRef={sections.watch(spoke.id)}
+          gapAfter={index < spokes.length - 1}
           activeTab={activeTab}
           tier={tier}
           picks={picks[spoke.id] ?? DEFAULT_SPOKE_PICKS}
@@ -676,6 +677,7 @@ const SPOKE_BAR_LAYOUT_CLASS =
 
 const SpokeDesktopSection = memo(function SpokeDesktopSection({
   sectionRef,
+  gapAfter,
   activeTab,
   tier,
   picks,
@@ -689,6 +691,8 @@ const SpokeDesktopSection = memo(function SpokeDesktopSection({
   onBorrowAsset,
 }: {
   sectionRef: (element: Element | null) => void
+  /** Another part follows: the gap before it is inside this section's box, so its title bar stays until the next one pushes it. */
+  gapAfter: boolean
   activeTab: SectionTabId
   tier: WindowTier | null
   picks: SpokePicks
@@ -707,8 +711,11 @@ const SpokeDesktopSection = memo(function SpokeDesktopSection({
   const setOwnTab = (tab: SectionTabId) => onPick(spoke.id, { ...picks, tab })
   const shownTab = desktop ? (ownTab ?? activeTab) : activeTab
   return (
-    <section ref={sectionRef} className="mb-2" data-testid="borrow-spoke-section">
-      <div className="mt-4 rounded-radius-xl bg-transparent max-md:overflow-clip md:shadow-none">
+    // The gap to the next part (SPOKE_GAP_PX) is a spacer inside the sticky bar's box, so the bar is pushed out by the next
+    // one as it arrives instead of leaving early over an empty gap. The negative margin keeps the section's own height
+    // and the space between parts as they were (flow-root holds the margins inside the section).
+    <section ref={sectionRef} className="mb-2 flow-root" data-testid="borrow-spoke-section">
+      <div className={cn("rounded-radius-xl bg-transparent max-md:overflow-clip md:shadow-none", gapAfter && "-mb-10")}>
         <div className={cn(SECTION_STICKY_BAR_CLASS, SPOKE_BAR_LAYOUT_CLASS, "max-md:px-3 max-md:pt-3")}>
           <div className="max-md:hidden">
             <SectionTabs activeTab={ownTab ?? activeTab} onTabChange={setOwnTab} />
@@ -741,6 +748,7 @@ const SpokeDesktopSection = memo(function SpokeDesktopSection({
             <BorrowableAssetsPanel rows={borrowAssets} onBorrow={onBorrowAsset} />
           )}
         </div>
+        {gapAfter ? <div aria-hidden className="h-10" /> : null}
       </div>
     </section>
   )

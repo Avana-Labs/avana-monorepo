@@ -6,7 +6,7 @@ import { onboardingPath } from "@/app/lib/route-access"
 import { hasSavedSandboxSession } from "@/app/lib/sandbox-mode/session-signals"
 import { beginNetworkSwitch, networkSwitchState, restartNetworkSwitch, useNetworkMode } from "./client"
 import { networkSwitchDestination, type NetworkModeId } from "./modes"
-import { requestOnboardingAfterSwitch, takePageBeforeOnboarding } from "./onboarding-after-switch"
+import { cancelOnboardingRedirect, requestOnboardingAfterSwitch, takePageBeforeOnboarding } from "./onboarding-after-switch"
 
 function warmSandbox() {
   void import("@/app/lib/sandbox-mode/reads").then((reads) => reads.warmSandboxEngine())
@@ -33,9 +33,10 @@ export function useSwitchNetworkMode(): {
       requestOnboardingAfterSwitch(target === "sandbox" ? null : target)
       if (target === "sandbox") warmSandbox()
       else warmChain()
-      const fromOnboarding = target === "sandbox" && pathname === onboardingPath()
+      const redirecting = target === "sandbox" && cancelOnboardingRedirect()
+      const fromOnboarding = target === "sandbox" && (redirecting || pathname === onboardingPath())
       const destination = networkSwitchDestination(fromOnboarding ? takePageBeforeOnboarding() : pathname, target)
-      if (destination !== pathname) router.push(destination)
+      if (redirecting || destination !== pathname) router.push(destination)
       router.refresh()
       if (target !== "sandbox") router.prefetch(onboardingPath())
     },

@@ -60,7 +60,7 @@ const askAIRateLimiter = new RateLimiter(components.rateLimiter, {
   },
 })
 
-/** No count limit; each file is checked when the question is sent (50 MB a file and a message), and an upload that is not one Ask AI takes is swept (sweepStrayUploads). */
+/** No count limit; each file is checked when the question is sent (50 MB a file and a message), and an upload that is not one Ask AI takes, or that no question carries after a day, is swept (sweepStrayUploads). */
 export const generateImageUploadUrl = mutation({
   args: {},
   handler: async (ctx): Promise<string> => {
@@ -118,30 +118,45 @@ async function defaultFilesPrompt(ctx: MutationCtx, ids: readonly Id<"_storage">
 
 /** How far back each hourly sweep looks (crons.ts runs it every hour, so each upload is seen about three times). */
 const STRAY_UPLOAD_WINDOW_MS = 3 * 60 * 60 * 1_000
+/** How old an upload no question carries must be before it is deleted, whatever its type: a file that was attached and never sent. */
+export const UNSENT_UPLOAD_AGE_MS = 24 * 60 * 60 * 1_000
 /** Uploads one sweep run reads; a full page schedules the next run from where it stopped. */
 const STRAY_UPLOAD_PAGE = 200
 
-/** Deletes uploads that bypassed the app and that Ask AI would never take: a file of a type not on ASK_AI_FILE_TYPES, or over 50 MB, that no question claimed (no `askAIImages` row). */
+/**
+ * One page of the sweep, from `after`. The recent pass deletes an unclaimed file Ask AI would never take (off-list type or over
+ * 50 MB). The aged pass reads only files older than UNSENT_UPLOAD_AGE_MS and deletes any no question claimed. A file with an
+ * `askAIImages` row (every file a sent question carries) is never deleted.
+ */
+async function sweepUploadPage(ctx: MutationCtx, after: number, aged: boolean) {
+  const until = aged ? Date.now() - UNSENT_UPLOAD_AGE_MS : Date.now()
+  const page = await ctx.db.system
+    .query("_storage")
+    .withIndex("by_creation_time", (q) => q.gt("_creationTime", after).lte("_creationTime", until))
+    .take(STRAY_UPLOAD_PAGE)
+  let deleted = 0
+  for (const file of page) {
+    if (!aged && isAskAIFileType(file.contentType) && file.size <= ASK_AI_IMAGE_LIMITS.maxBytes) continue
+    const claim = await ctx.db.query("askAIImages").withIndex("by_storage", (q) => q.eq("storageId", file._id)).first()
+    if (claim) continue
+    await ctx.storage.delete(file._id)
+    deleted += 1
+  }
+  const last = page.at(-1)
+  if (page.length === STRAY_UPLOAD_PAGE && last)
+    await ctx.scheduler.runAfter(0, internal.askAI.sweepStrayUploads, { after: last._creationTime, ...(aged ? { aged: true } : {}) })
+  return { scanned: page.length, deleted }
+}
+
+/** Deletes uploads no question claimed: at once when Ask AI would never take them, and any other once it is a day old. With `after`, runs one pass (`aged` picks which) from there. */
 export const sweepStrayUploads = internalMutation({
-  args: { after: v.optional(v.number()) },
-  handler: async (ctx, { after }) => {
-    const from = after ?? Date.now() - STRAY_UPLOAD_WINDOW_MS
-    const page = await ctx.db.system
-      .query("_storage")
-      .withIndex("by_creation_time", (q) => q.gt("_creationTime", from))
-      .take(STRAY_UPLOAD_PAGE)
-    let deleted = 0
-    for (const file of page) {
-      if (isAskAIFileType(file.contentType) && file.size <= ASK_AI_IMAGE_LIMITS.maxBytes) continue
-      const claim = await ctx.db.query("askAIImages").withIndex("by_storage", (q) => q.eq("storageId", file._id)).first()
-      if (claim) continue
-      await ctx.storage.delete(file._id)
-      deleted += 1
-    }
-    const last = page.at(-1)
-    if (page.length === STRAY_UPLOAD_PAGE && last)
-      await ctx.scheduler.runAfter(0, internal.askAI.sweepStrayUploads, { after: last._creationTime })
-    return { scanned: page.length, deleted }
+  args: { after: v.optional(v.number()), aged: v.optional(v.boolean()) },
+  handler: async (ctx, { after, aged }) => {
+    if (after !== undefined) return await sweepUploadPage(ctx, after, aged === true)
+    const now = Date.now()
+    const recent = await sweepUploadPage(ctx, now - STRAY_UPLOAD_WINDOW_MS, false)
+    const old = await sweepUploadPage(ctx, now - UNSENT_UPLOAD_AGE_MS - STRAY_UPLOAD_WINDOW_MS, true)
+    return { scanned: recent.scanned + old.scanned, deleted: recent.deleted + old.deleted }
   },
 })
 

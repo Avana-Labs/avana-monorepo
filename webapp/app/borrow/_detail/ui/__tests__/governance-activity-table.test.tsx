@@ -62,4 +62,32 @@ describe("Governance Activity", () => {
     expect(within(table).getAllByText("$25.00M").length).toBeGreaterThan(0)
     expect(within(table).queryByText("$21M")).toBeNull()
   })
+
+  it("keeps a long cap whole on two lines at most, and the sub-line inside its own column", () => {
+    const cap: AboutCard = {
+      ...about,
+      governanceParameters: {
+        parameters: [],
+        changelog: [
+          {
+            id: "d",
+            parameter: "Draw cap",
+            date: "2026-03-01",
+            previous: "10000000",
+            current: "12000000",
+            source: "Reserve configuration update",
+            executor: "Governance executor",
+          },
+        ],
+      },
+    }
+    render(<AboutNewsSection about={cap} hideParameters capUnit="USDC" />)
+    const table = within(screen.getByRole("region", { name: "Governance activity" })).getByRole("table")
+    const previous = within(table).getAllByText("10,000,000 USDC").find((node) => node.closest("td")?.title)!
+    expect(previous.className).toContain("line-clamp-2")
+    expect(previous.closest("td")!.className).not.toContain("truncate")
+    const subLine = within(table).getByText("Reserve configuration update · Governance")
+    expect(subLine.className).toContain("truncate")
+    expect(subLine.className).not.toContain("200%")
+  })
 })

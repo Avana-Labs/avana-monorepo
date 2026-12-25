@@ -200,7 +200,7 @@ export async function topHolders(ctx: QueryCtx, a: { chainId: number; scope: Hol
   }));
   const by = await walletNames(ctx, a.chainId, reserves, rows);
   const walletUsd = new Map<string, number>();
-  for (const x of inputs) walletUsd.set(by.name(x.holder), (walletUsd.get(by.name(x.holder)) ?? 0) + x.usd);
+  for (const x of inputs) walletUsd.set(by.key(x.holder), (walletUsd.get(by.key(x.holder)) ?? 0) + x.usd);
   const shown = new Set(
     [...walletUsd.entries()]
       .filter(([, total]) => total > 0)
@@ -212,7 +212,7 @@ export async function topHolders(ctx: QueryCtx, a: { chainId: number; scope: Hol
   for (const x of inputs) {
     let debtUsd = 0;
     let lastActivityAt = Math.max(0, ...x.at.map((h) => h?.lastActivityAt ?? 0));
-    if (shown.has(by.name(x.holder))) {
+    if (shown.has(by.key(x.holder))) {
       for (let i = 0; i < bands.length; i++) {
         if (!x.at[i]) continue;
         const band = bands[i]!;
@@ -234,11 +234,13 @@ export async function topHolders(ctx: QueryCtx, a: { chainId: number; scope: Hol
   return rankLoopers(loopers, { ...page, totals: { holders: holderCount(rows, complete, totals) - by.merged, usd: totalUsd } });
 }
 
-async function walletNames(ctx: QueryCtx, chainId: number, reserves: readonly ReserveSide[], rows: Map<string, unknown>): Promise<{ name: (holder: string) => string; merged: number }> {
+async function walletNames(ctx: QueryCtx, chainId: number, reserves: readonly ReserveSide[], rows: Map<string, unknown>): Promise<{ name: (holder: string) => string; key: (holder: string) => string; merged: number }> {
   const holders = [...rows.keys()];
   const wallets = await holderWallets(ctx, chainId, reserves, holders.slice(0, MAX_NAMED));
   const name = (holder: string) => wallets.get(holder) ?? holder;
-  return { name, merged: holders.length - new Set(holders.map(name)).size };
+  // One wallet seen in two letter cases is one holder.
+  const key = (holder: string) => name(holder).toLowerCase();
+  return { name, key, merged: holders.length - new Set(holders.map(key)).size };
 }
 
 export const top = query({

@@ -104,4 +104,10 @@ describe("CollateralBandsSection", () => {
     )
     expect(screen.getByText("USDC per WETH · Inside")).toBeInTheDocument()
   })
+
+  it("never says Inside or Outside under a full range, which covers any price", () => {
+    show([full({ slug: "v2-full", marketId: "7" })])
+    expect(screen.getByText("Any price")).toBeInTheDocument()
+    expect(screen.queryByText(/Inside|Outside/)).toBeNull()
+  })
 })

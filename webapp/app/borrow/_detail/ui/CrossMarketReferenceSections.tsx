@@ -13,6 +13,8 @@ import {
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { WalletBalanceCell, useDetailWalletBalances } from "@/app/borrow/_detail/ui/detail-wallet-balances"
 import { TickerPriceFlip } from "@/app/lib/ui/token-ticker-price-label"
+import { nameRepeatsTicker, tokenRowName } from "@/app/lib/markets/token-names"
+import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { cn } from "@/lib/utils"
 import type { BorrowableAssetRef } from "@/app/lib/borrow-detail/cross-market"
 import { formatApy } from "@/app/lib/format"
@@ -73,7 +75,7 @@ export function AssetsYouCanBorrowSection({
     const direction = sortDirection === "asc" ? 1 : -1
     return [...assets].sort((a, b) => {
       if (sortKey === "apy") return (a.apy - b.apy) * direction
-      return a.name.localeCompare(b.name) * direction
+      return tokenRowName(a.name, a.symbol).localeCompare(tokenRowName(b.name, b.symbol)) * direction
     })
   }, [assets, sortDirection, sortKey])
 
@@ -92,8 +94,8 @@ export function AssetsYouCanBorrowSection({
 
   return (
     <section aria-label={t("Assets you can borrow")} className="space-y-5">
-      <div className="flex items-center gap-1.5">
-        <h2 className={SECTION_TITLE_CLASS}>
+      <div className="flex items-center gap-1.5 pb-2">
+        <h2 className={cn(SECTION_TITLE_CLASS, "mb-0")}>
           {t("Assets you can borrow")}
         </h2>
         <ActionMetricHelp text={helpText} topic="Assets you can borrow" />
@@ -139,6 +141,7 @@ export function AssetsYouCanBorrowSection({
               {rows.map((asset, index) => {
                 const held = wallet.connected ? wallet.token(asset.symbol) : null
                 const rate = rateOn(asset.apy, premiumBps)
+                const name = tokenRowName(asset.name, asset.symbol)
                 const rateCell = (
                   <>
                     {formatApy(rate.baseApyPct)}
@@ -164,9 +167,9 @@ export function AssetsYouCanBorrowSection({
                         "px-2 sm:max-xl:pl-4 sm:max-xl:group-hover:rounded-s-radius-lg",
                       )}
                     >
-                      {/* One line: the 20px icon, the name, then its ticker muted (flipping to the supply on hover). On a
-                          phone the ticker is left out: it repeats the name ("GHO GHO") and pushed the table past the
-                          screen. */}
+                      {/* One line: the 20px icon, the name, then its ticker muted (flipping to the supply on hover). The
+                          ticker is left out when the name is the ticker again ("GHO"), and on a phone, where it pushed
+                          the table past the screen. */}
                       <div className={DETAIL_ICON_ROW_CLASS}>
                         <TokenBubble
                           visual={asset.visual}
@@ -179,14 +182,16 @@ export function AssetsYouCanBorrowSection({
                           onClick={(event) => event.stopPropagation()}
                           className={NAME_LINK_CLASS}
                         >
-                          {asset.name}
+                          {name}
                         </MarketDetailLink>
-                        <span className={cn(DETAIL_CAPTION_CLASS, "tabular-nums max-sm:hidden")}>
-                          <TickerPriceFlip
-                            symbol={asset.symbol}
-                            detail={asset.tvlUsd !== undefined ? `${compact(asset.tvlUsd)} ${t("Supply")}` : undefined}
-                          />
-                        </span>
+                        {nameRepeatsTicker(name, formatTokenDisplaySymbol(asset.symbol)) ? null : (
+                          <span className={cn(DETAIL_CAPTION_CLASS, "tabular-nums max-sm:hidden")}>
+                            <TickerPriceFlip
+                              symbol={asset.symbol}
+                              detail={asset.tvlUsd !== undefined ? `${compact(asset.tvlUsd)} ${t("Supply")}` : undefined}
+                            />
+                          </span>
+                        )}
                       </div>
                     </td>
                     <PhoneFigureColumnCell className={DETAIL_CELL_CLASS}>

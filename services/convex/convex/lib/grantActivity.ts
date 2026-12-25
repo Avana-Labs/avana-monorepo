@@ -3,7 +3,7 @@
 // The faucet's grant as Activity rows (`walletActivity`, kind "grant"): one row per step that sent a transaction (gas, each token, each LP), so the wallet's feed lists the test funds it received.
 
 import type { MutationCtx } from "../_generated/server";
-import { compactUsd } from "./format.ts";
+import { compactUsd, shortWallet } from "./format.ts";
 
 export interface GrantStep {
   readonly step: string;
@@ -69,7 +69,7 @@ export async function recordGrantActivity(
       at,
       kind: "grant",
       ...shown,
-      walletLabel: `${wallet.slice(0, 6)}…${wallet.slice(-4)}`,
+      walletLabel: shortWallet(wallet),
       txHashShort: s.txHash.slice(0, 10).toLowerCase(),
       ...(explorer ? { href: `${explorer}/tx/${s.txHash.toLowerCase()}` } : {}),
     });

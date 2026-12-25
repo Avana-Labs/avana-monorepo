@@ -203,14 +203,15 @@ export function AboutNewsSection({
                 Previous or Date; C49). From `sm` up it keeps its four columns. */}
             <div className="relative overflow-x-auto">
               <table className="w-full table-fixed border-separate border-spacing-0 text-[13px] sm:min-w-[560px]">
+                {/* The parameter takes what is left: Previous and Current share the room a "10,000,000 USDC" needs, and
+                    the date keeps "Apr 1, 2026" and its link on one line. */}
                 <colgroup>
                   <col className={PHONE_INDEX_COL} />
-                  <col className="sm:w-[34%]" />
+                  <col />
                   <col className="w-[42%] sm:hidden" />
-                  <col className="hidden sm:table-column sm:w-[16%]" />
-                  <col className="hidden sm:table-column sm:w-[20%]" />
-                  {/* D7: room for "Apr 1, 2026" and its link on one line. */}
                   <col className="hidden sm:table-column sm:w-[22%]" />
+                  <col className="hidden sm:table-column sm:w-[22%]" />
+                  <col className="hidden sm:table-column sm:w-[120px]" />
                 </colgroup>
                 <thead>
                   <tr className={TABLE_HEADER_ROW}>
@@ -246,12 +247,12 @@ export function AboutNewsSection({
                     <tr key={entry.id} className="transition-colors hover:bg-hover">
                       <td className={cn(PHONE_INDEX_BODY, "py-2.5 align-top text-[13px]")}>{changelog.pageStart + index + 1}</td>
                       <th scope="row" className="px-4 py-2.5 text-left align-top max-sm:px-2">
-                        {/* Two lines at most, each cut on its own (a row stacked 3 lines at 1440 and 5 rows at 375).
-                            From `sm` the second runs on under Previous and Current, whose own second line is empty. */}
+                        {/* Two lines at most, each cut on its own in its column (a row stacked 3 lines at 1440 and 5
+                            rows at 375), so the sub-line keeps the column gap before Previous. */}
                         <span className="block truncate text-[13px] font-medium text-foreground" title={parameterLabel}>
                           {parameterLabel}
                         </span>
-                        <span className="mt-0.5 block truncate text-[12px] font-normal leading-snug sm:w-[200%] rtl:sm:w-full text-muted-foreground">
+                        <span className="mt-0.5 block truncate text-[12px] font-normal leading-snug text-muted-foreground">
                           {t(entry.source)} · {t(shortExecutor(entry.executor))}
                         </span>
                       </th>
@@ -267,17 +268,18 @@ export function AboutNewsSection({
                             : shownValue(phoneFigure === "previous" ? entry.previous : entry.current, entry.parameter)}
                         </span>
                       </PhoneFigureColumnCell>
+                      {/* A figure too wide for its column breaks before its unit onto the row's second line, never a third. */}
                       <td
-                        className="hidden truncate px-4 py-2.5 align-top font-data text-[13px] font-medium tabular-nums text-muted-foreground sm:table-cell"
+                        className="hidden px-4 py-2.5 align-top font-data text-[13px] font-medium leading-snug tabular-nums text-muted-foreground sm:table-cell"
                         title={shownValue(entry.previous, entry.parameter)}
                       >
-                        {shownValue(entry.previous, entry.parameter)}
+                        <span className="line-clamp-2 break-words">{shownValue(entry.previous, entry.parameter)}</span>
                       </td>
                       <td
-                        className="hidden truncate px-4 py-2.5 align-top font-data text-[13px] font-medium leading-snug tabular-nums text-foreground sm:table-cell"
+                        className="hidden px-4 py-2.5 align-top font-data text-[13px] font-medium leading-snug tabular-nums text-foreground sm:table-cell"
                         title={shownValue(entry.current, entry.parameter)}
                       >
-                        {shownValue(entry.current, entry.parameter)}
+                        <span className="line-clamp-2 break-words">{shownValue(entry.current, entry.parameter)}</span>
                       </td>
                       <td className="hidden whitespace-nowrap px-3 py-2.5 pr-4 align-top text-[13px] text-muted-foreground sm:table-cell">
                         {date}

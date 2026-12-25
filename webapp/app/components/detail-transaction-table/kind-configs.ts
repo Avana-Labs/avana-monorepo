@@ -14,6 +14,10 @@ export const LEND_KIND_CONFIG: TransactionKindConfig = {
   labels: {
     supply: "Deposit",
     withdraw: "Withdraw",
+    // The feed also lists the market's borrows: named and toned as on the Borrow and Loop pages.
+    borrow: "Borrow",
+    repay: "Repay",
+    liquidation: "Liquidation",
     rewards: "Rewards",
     // The wallet's Umbrella actions on the same asset (mapUmbrellaActivityRows), named as Portfolio's Activity names them.
     stake: "Stake",
@@ -24,6 +28,9 @@ export const LEND_KIND_CONFIG: TransactionKindConfig = {
   tones: {
     supply: INFLOW_TONE,
     withdraw: OUTFLOW_TONE,
+    borrow: OUTFLOW_TONE,
+    repay: INFLOW_TONE,
+    liquidation: WARNING_TONE,
     rewards: INFLOW_TONE,
     stake: INFLOW_TONE,
     unstake: OUTFLOW_TONE,

@@ -219,9 +219,10 @@ describe("the language of a short request", () => {
 describe("wording a reply may copy", () => {
   it("speaks to the user", () => {
     for (const sandbox of [true, false]) {
-      const closing = /"(Once it looks right[^"]+)"/.exec(actionCardGuidance({ blockers: [] }, sandbox))?.[1]
-      expect(closing).toBeTruthy()
-      expect(closing).not.toMatch(/\bthey\b|\btheir\b|real network/)
+      // No fixed sentence for the reply to copy word for word, and nothing about a real network.
+      const guidance = actionCardGuidance({ blockers: [] }, sandbox)
+      expect(guidance).not.toMatch(/such as "/)
+      expect(guidance).not.toMatch(/real network/)
     }
     expect(CHECKIN_NOTE).toMatch(/confirm it/)
   })

@@ -242,6 +242,10 @@ describe("Sepolia's fixture Hubs reconcile on Aave's curve", () => {
       it("Risk Module row and supply-APY line end on the row's figures", () => {
         const risk = { factors: [{ id: "debtLiquidity", value: "0.00%" }] }
         expect(withRiskFixture(risk, SEPOLIA, symbol).factors[0]!.value).toBe(`${usage.toFixed(2)}%`)
+        // The tag reads the shown usage, never the chain's near-zero one.
+        const kink = aaveCurveOf(symbol).optimalPct
+        const tagged = withRiskFixture({ factors: [{ id: "debtLiquidity", value: "0.00%", level: "low" }] }, SEPOLIA, symbol)
+        expect(tagged.factors[0]!.level).toBe(usage >= Math.max(kink, 95) ? "high" : usage >= kink ? "moderate" : "low")
         const line = withSupplyApyLineFixture(
           { points: [0, 0, 0], timestamps: [1_000, 4_600, 8_200] },
           { fixture: true, symbol, supplyApyPct: supply },

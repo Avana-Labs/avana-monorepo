@@ -926,11 +926,11 @@ export function actionCardFacts(
 
 /** A chain card shown to a visitor with no wallet signed in reads "Connect a wallet first.": the reply says the same, never that a wallet confirms it. */
 export const CONNECT_FIRST_GUIDANCE =
-  "No wallet is connected, so the card below asks them to connect one first and cannot run yet. In one short sentence say what the card is set to do (the action, the token or pair, the amount and multiple when given), then say they connect a wallet first to use it. Give no fee, debt or health factor, and never say that a wallet confirms it or that a yes runs it."
+  "No wallet is connected, so this cannot run yet. In one short, natural sentence say what it would do (the action, the token or pair, the amount and multiple when given), and that they need to connect a wallet first. Give no fee, debt or health factor, and never say that a wallet confirms it or that a yes runs it."
 
 /**
- * What the reply under an action card says: one short sentence on what the card does, its figures in a small table
- * (never strung through a sentence), and how it runs. `connected` is false for a chain card with no wallet signed in.
+ * What the reply above an action card says: what it would do, in everyday words, the figures that matter,
+ * and how it runs. Three or more figures go in a small table. `connected` is false for a chain card with no wallet signed in.
  */
 export function actionCardGuidance(facts: ActionCardFacts, sandbox: boolean, waits?: { unclear: boolean } | false, connected = true): string {
   if (!sandbox && !connected) return CONNECT_FIRST_GUIDANCE
@@ -950,14 +950,13 @@ export function actionCardGuidance(facts: ActionCardFacts, sandbox: boolean, wai
       : "",
     ...(loop && loop.debtAfterUsd > 0
       ? [
-          `Leverage: ${loop.leverage}x${loop.cappedAtMax ? ", this market's highest, below what they asked" : ""}`,
-          `Debt after: about ${loop.debtAfter ? `${loop.debtAfter} (${usd(loop.debtAfterUsd)})` : `${usd(loop.debtAfterUsd)}${loop.debtToken ? ` of ${loop.debtToken}` : ""}`}`,
+          loop.cappedAtMax ? `Leverage: ${loop.leverage}x, this market's highest, below what they asked` : "",
+          `Total debt: about ${loop.debtAfter ? `${loop.debtAfter} (${usd(loop.debtAfterUsd)})` : `${usd(loop.debtAfterUsd)}${loop.debtToken ? ` of ${loop.debtToken}` : ""}`}`,
           loop.debtAddedUsd
-            ? `New debt: ${loop.debtChange ?? `about ${usd(loop.debtAddedUsd)}`}`
+            ? Math.abs(loop.debtAddedUsd - loop.debtAfterUsd) < 0.01 ? "" : `Newly borrowed: ${loop.debtChange ?? `about ${usd(loop.debtAddedUsd)}`}`
             : loop.debtRepaidUsd
               ? `Repaid: ${loop.debtChange ? `${loop.debtChange} (${usd(loop.debtRepaidUsd)})` : usd(loop.debtRepaidUsd)}`
               : "",
-          loop.healthFactorAfter ? `Health factor: about ${loop.healthFactorAfter}${loop.healthFactorBefore ? ` (now ${loop.healthFactorBefore})` : ""}` : "",
         ]
       : []),
     facts.avanaFeeUsd != null
@@ -966,19 +965,25 @@ export function actionCardGuidance(facts: ActionCardFacts, sandbox: boolean, wai
         ? `Avana fee: ${facts.avanaFeeRate} of the ${feeBase || "amount"}, which the card shows in dollars`
         : "",
   ].filter(Boolean)
+  const health =
+    loop && loop.debtAfterUsd > 0 && loop.healthFactorAfter
+      ? `Say what it does to their health factor: ${loop.healthFactorBefore ? `from ${loop.healthFactorBefore} to about ${loop.healthFactorAfter}` : `about ${loop.healthFactorAfter}`}.`
+      : ""
   const figures =
-    rows.length > 1
-      ? `Under that sentence put the card's figures in a small two-column markdown table (Figure | Value), one row each, worded as given here, never inside a sentence: ${rows.join("; ")}.${loop?.cappedAtMax ? " Say in the sentence that the multiple stops at this market's highest." : ""}`
-      : rows.length === 1
-        ? `Give this figure in that sentence: ${rows[0]}.`
+    rows.length > 2
+      ? `Under those sentences put these in a small two-column markdown table, one row each, worded as given here, with the headers "After this" and "Amount" in their language, and repeat none of them in a sentence: ${rows.join("; ")}.${loop?.cappedAtMax ? " Say in a sentence that the multiple stops at this market's highest." : ""}`
+      : rows.length
+        ? `Work ${rows.length > 1 ? "these figures" : "this figure"} into your sentences, in everyday words and with no table: ${rows.join("; ")}.`
         : ""
   return [
+    "Nothing has run yet. Speak about what this would do for them, as you would say it out loud, never about a card, what it is set to, or where it is on the screen.",
+    health,
     figures,
     facts.blockers.length
-      ? `The card cannot run yet (${facts.blockers.join("; ")}): say so plainly, in these words, and what fixes it. Never say that a yes runs it.`
+      ? `It cannot run yet (${facts.blockers.join("; ")}): say so plainly, with these figures, and what fixes it. Never say that a yes runs it.`
       : sandbox
-        ? "End by telling them, in their language: \"Once it looks right, say or type yes and it runs.\" It is the Sandbox: simulated, no wallet, so never mention a wallet or say a wallet confirms it."
-        : "End by telling them, in their language: \"Once it looks right, say yes and your wallet asks you to confirm.\" Say nothing else about confirming.",
+        ? "Close with a few words of your own, in their language, that a yes from them goes ahead, worded differently from your earlier replies in this chat. The Sandbox has no wallet: never mention one, and never call any of it simulated."
+        : "Close with a few words of your own, in their language, that a yes from them goes ahead and their wallet then asks them to confirm, worded differently from your earlier replies in this chat. Say nothing else about confirming.",
     "Add nothing after that line, and no follow-up line.",
   ]
     .filter(Boolean)

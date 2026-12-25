@@ -75,7 +75,8 @@ export function SpokeDistributionSection({
     { id: "drawCap", label: t("Draw cap") },
     { id: "utilization", label: t("Utilization") },
   ] as const
-  if (borrowers.length === 0) return null
+  // With nothing borrowed through any Spoke there is no split to show, as on a Hub no Spoke draws from.
+  if (borrowing === 0) return null
   return (
     <section aria-label={t("Spoke distribution")} className="space-y-6" data-testid="spoke-distribution">
       <div className="space-y-1.5">

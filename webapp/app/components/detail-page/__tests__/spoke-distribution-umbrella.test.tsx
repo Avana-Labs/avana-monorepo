@@ -67,4 +67,11 @@ describe("ChainSpokeDistribution's Umbrella row", () => {
     const { container } = render(<DetailSpokeDistribution slug="gho" symbol="GHO" />)
     expect(container.querySelectorAll("[data-spoke-kind=umbrella]")).toHaveLength(1)
   })
+
+  it("shows no split while no Spoke has borrowed, even with draw room and Umbrella cover", () => {
+    state.data = { ...allocation(), rows: [{ spoke: "0x01", kind: "cdp", owedUsd: 0, headroomUsd: 5_000_000 }] }
+    state.markets = [market()]
+    const { container } = render(<DetailSpokeDistribution slug="sepolia-ethereum-usdt" symbol="USDT" />)
+    expect(container.querySelector("[data-testid=spoke-distribution]")).toBeNull()
+  })
 })

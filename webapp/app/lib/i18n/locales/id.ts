@@ -3062,7 +3062,7 @@ const dict: TranslationDictionary = {
   "Not possible now": "Belum bisa sekarang",
   "Connect a wallet to start using Avana.": "Hubungkan wallet untuk mulai memakai Avana.",
   "Read the LP risk primer": "Baca panduan risiko LP",
-  "Learn how LP collateral, health factor and liquidation work.": "Pelajari cara kerja jaminan LP, faktor kesehatan, dan likuidasi.",
+  "Learn how LP collateral and liquidation work.": "Pelajari cara kerja jaminan LP dan likuidasi.",
   "Pin a market to watch": "Sematkan pasar untuk dipantau",
   "Pin an Earn or Borrow market to follow its rates.": "Sematkan pasar Earn atau Borrow untuk memantau sukunya.",
   "Make your first swap": "Lakukan swap pertama Anda",

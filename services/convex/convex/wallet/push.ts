@@ -64,8 +64,13 @@ export const subscribe = mutation({
     checkSubscription(endpoint, p256dh, auth);
     const now = Date.now();
     const existing = await ctx.db.query("pushSubscriptions").withIndex("by_endpoint", (q) => q.eq("endpoint", endpoint)).first();
-    if (existing) {
-      await ctx.db.patch(existing._id, { wallet: w, p256dh, auth, createdAt: now });
+    if (existing && existing.wallet !== w) {
+      // Another wallet signed in on the same browser presents that browser's own keys: the old wallet's row goes and the caller gets a new one. The address alone never moves a subscription.
+      if (existing.p256dh !== p256dh || existing.auth !== auth) throw codedError("INVALID_SUBSCRIPTION: endpoint");
+      await ctx.db.delete(existing._id);
+      await ctx.db.insert("pushSubscriptions", { wallet: w, endpoint, p256dh, auth, createdAt: now });
+    } else if (existing) {
+      await ctx.db.patch(existing._id, { p256dh, auth, createdAt: now });
     } else {
       await ctx.db.insert("pushSubscriptions", { wallet: w, endpoint, p256dh, auth, createdAt: now });
     }

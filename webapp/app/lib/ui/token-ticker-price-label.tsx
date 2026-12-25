@@ -51,17 +51,37 @@ export function HoverFlip({
   )
 }
 
-/** Token line: the ticker, flipping to `detail` (a unit price, "$18.5M Supply"); ticker alone without one. */
-export function TickerPriceFlip({ symbol, detail }: { symbol: string; detail: string | undefined }) {
+/** Token line: the ticker, flipping to `detail` (a unit price, "$18.5M Supply"); ticker alone without one. With
+ * `noTicker` (the name above is already the ticker) only `detail` shows. */
+export function TickerPriceFlip({
+  symbol,
+  detail,
+  noTicker = false,
+}: {
+  symbol: string
+  detail: string | undefined
+  noTicker?: boolean
+}) {
+  if (noTicker) return detail === undefined ? null : <span className="block truncate">{detail}</span>
   const ticker = formatTokenDisplaySymbol(symbol)
   if (detail === undefined) return <>{ticker}</>
   return <HoverFlip front={ticker} back={detail} />
 }
 
 /** `TickerPriceFlip` with the live canonical (DefiLlama) unit price. */
-export function TokenTickerPriceLabel({ symbol, unitPriceUsd }: { symbol: string; unitPriceUsd?: number }) {
+export function TokenTickerPriceLabel({
+  symbol,
+  unitPriceUsd,
+  noTicker = false,
+}: {
+  symbol: string
+  unitPriceUsd?: number
+  noTicker?: boolean
+}) {
   const priceFor = useCanonicalPriceFor()
   const { price: formatPrice } = useCurrency()
   const price = priceFor(symbol) ?? unitPriceUsd
-  return <TickerPriceFlip symbol={symbol} detail={price === undefined ? undefined : formatPrice(price)} />
+  return (
+    <TickerPriceFlip symbol={symbol} detail={price === undefined ? undefined : formatPrice(price)} noTicker={noTicker} />
+  )
 }

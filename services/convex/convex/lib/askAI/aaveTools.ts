@@ -71,7 +71,7 @@ export function createAaveModelTools(deps: Dependencies) {
         ? {
             unavailable: true,
             message:
-              "This is Sandbox: its positions are simulated and no wallet is connected, so there is no on-chain Aave position to read. Aave's markets and rates can still be read and compared.",
+              "In the Sandbox no wallet is connected, so there is no on-chain Aave position to read. Aave's markets and rates can still be read and compared.",
           }
         : { walletRequired: true, message: "Connect your wallet to read your on-chain Aave position." }
     return execute(wallet)

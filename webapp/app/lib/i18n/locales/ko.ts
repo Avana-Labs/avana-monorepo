@@ -3024,7 +3024,7 @@ const dict: TranslationDictionary = {
   "Not possible now": "지금은 불가",
   "Connect a wallet to start using Avana.": "지갑을 연결해 Avana를 시작하세요.",
   "Read the LP risk primer": "LP 위험 안내 읽기",
-  "Learn how LP collateral, health factor and liquidation work.": "LP 담보, 헬스 팩터, 청산이 어떻게 작동하는지 알아보세요.",
+  "Learn how LP collateral and liquidation work.": "LP 담보와 청산이 어떻게 작동하는지 알아보세요.",
   "Pin a market to watch": "관심 마켓 고정하기",
   "Pin an Earn or Borrow market to follow its rates.": "Earn 또는 Borrow 마켓을 고정해 이율을 확인하세요.",
   "Make your first swap": "첫 스왑하기",

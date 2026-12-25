@@ -85,7 +85,7 @@ import {
   stressPositionTool,
   createAskAITurnTools,
 } from "./askAIAgentTools"
-import { asksSomething, cardAsRun, cardInWords, cardOutcomesNote, CARD_REPLY_MS } from "./lib/askAI/cardPolicy"
+import { asksSomething, cardAsRun, cardInWords, cardOutcomesNote, CARD_REPLY_MS, portfolioCardFor } from "./lib/askAI/cardPolicy"
 import { yesNoAnyLanguage } from "./lib/askAI/yesNo"
 
 // Re-exported for existing importers (tests); the source of truth now lives in agent-instructions.ts.
@@ -227,7 +227,7 @@ const ENGLISH_ONLY = new Set("deposit borrow repay withdraw supply lend stake un
 const ENGLISH_SHARED = new Set("ok okay do in on at a an i me it's no not go so earn loop umbrella max half quarter third percent k x".split(" "))
 
 export const CHECKIN_NOTE =
-  "This turn is about check-ins, and you can set them from here with create_checkin. When its result says ok, the check-in is set: confirm it in one sentence. When it says alreadySet, say it is already set. Never say that you can't set an alert, unless the tool's result refuses it, and then give its reason. Set each one once."
+  "This turn is about check-ins, and you can set them from here with create_checkin. When its result says ok, the check-in is set: confirm it in one short sentence that says you'll let them know and at what level, in words of your own. Nothing about where the alert shows, and nothing about the Sandbox. When it says alreadySet, say it is already set. Never say that you can't set an alert, unless the tool's result refuses it, and then give its reason. Set each one once."
 
 export function isEnglishMessage(message: string): boolean {
   if (isNonEnglishPrompt(message)) return false
@@ -284,6 +284,10 @@ export function readsPositions(prefetched: PrefetchedTurnData | undefined): bool
   )
 }
 
+/** The app draws the holdings table itself, and leaves it out when the reply writes one of its own. */
+export const HOLDINGS_LISTED_NOTE =
+  "The app lists every holding in a table under your reply, so write no table, no list and no product by product rundown. In two or three short, everyday sentences give the net value (portfolio totals.netValueUsd), where most of it sits, and one thing worth knowing, such as the loan or loop with the lowest health factor."
+
 export const PORTFOLIO_BESIDE_NOTE =
   "portfolio holds the user's own positions, as their Portfolio shows them: when the question asks about their money (what they hold, owe, pay or earn), answer from it, in their language. Never say you cannot see their positions."
 
@@ -322,7 +326,7 @@ export const SANDBOX_REFERENCE_NOTE =
 
 /** How a market answer quotes Avana's rates, on Sandbox and on a chain alike: each figure and unit as its page shows it. */
 export const MARKET_RATES_NOTE =
-  "Quote every rate exactly as given, with two decimals and the unit named here. Borrow rows are one Spoke each: name the Spoke, give its borrowApyPct as the borrow APY (never an APY) and, when riskPremiumPct is there, the risk premium beside it (\"5.02% APY + 0.51% risk premium\"); riskPremiumMinPct and riskPremiumMaxPct are the premium's range when it depends on the collateral pledged (\"5.02% APY plus a risk premium of 0.51% to 2.54%, depending on the collateral\"); borrowedUsd is how much is borrowed and drawCapUsd its draw cap (say \"draw cap\"). For the cheapest place to borrow, give the row with the lowest borrow APY. Earn rows give supplyApyPct as the deposit APY (say \"deposit APY\", never \"supply APY\"), with riskPremiumPct, when there, as the risk premium added on top of it (\"2.37% deposit APY plus a +0.55% risk premium\"). Always open the reply with one short sentence that answers the question, even when a card or table is shown. For more than one market (a ranking, a comparison, a list), follow that line with a small markdown table, one row a market, and never string the figures through a sentence. When a row has a path, its name in the table and in the sentence links to it as [name](path). Loop rows give netApyPct, the Net APY at targetLeverage (state both, as \"83.10% at 2.55×\"), and borrowApyPct, the base borrow APY, with riskPremiumPct as the risk premium beside it: call it the borrow APY, never an APY. A collateral row (an LP market, or a Borrow row with a collateral field) is borrowing against that LP: maxLtvPct is its Max LTV, liquidationThresholdPct its liquidation threshold, lpFeeApyPct the LP's fee APY, and each borrowRates entry (or the row itself) is what borrowing that asset against it costs, borrowApyPct with riskPremiumPct beside it. Never say a premium or rate is missing when its field is there."
+  "Quote every rate exactly as given, with two decimals and the unit named here. Borrow rows are one Spoke each: name the Spoke, give its borrowApyPct as the borrow APY (never an APY) and, when riskPremiumPct is there, the risk premium beside it (\"5.02% APY + 0.51% risk premium\"); riskPremiumMinPct and riskPremiumMaxPct are the premium's range when it depends on the collateral pledged (\"5.02% APY plus a risk premium of 0.51% to 2.54%, depending on the collateral\"); borrowedUsd is how much is borrowed and drawCapUsd its draw cap (say \"draw cap\"). For the cheapest place to borrow, give the row with the lowest borrow APY. Earn rows give supplyApyPct as the deposit APY (say \"deposit APY\", never \"supply APY\"), with riskPremiumPct, when there, as the risk premium added on top of it (\"2.37% deposit APY plus a +0.55% risk premium\"). Always open the reply with one short sentence that answers the question, even when a card or table is shown. When the answer is one market (\"what's the best…\"), say it in one or two everyday sentences, with its rate and what borrowing costs, and no table. For a list or comparison of several markets, follow the first line with a small markdown table, one row a market, and never string the figures through a sentence. When a row has a path, its name in the table and in the sentence links to it as [name](path). Loop rows give netApyPct, the Net APY at targetLeverage (state both, as \"83.10% at 2.55×\"), and borrowApyPct, the base borrow APY, with riskPremiumPct as the risk premium beside it: call it the borrow APY, never an APY. A collateral row (an LP market, or a Borrow row with a collateral field) is borrowing against that LP: maxLtvPct is its Max LTV, liquidationThresholdPct its liquidation threshold, lpFeeApyPct the LP's fee APY, and each borrowRates entry (or the row itself) is what borrowing that asset against it costs, borrowApyPct with riskPremiumPct beside it. Never say a premium or rate is missing when its field is there."
 
 export const AAVE_CHAINS_NOTE =
   "data.chains is Aave's own chain list, the chains its data covers. Answer from it: a chain in data.asked with served false, or one the user names that is not in data.chains, is not covered. No testnet is covered: Aave's data does not serve Ethereum Sepolia (chain id 11155111), so Avana's Sepolia markets are read from Avana itself. Name the versions (v3, v4) of each covered chain the user asks about; for a list, give the chain names."
@@ -956,7 +960,7 @@ const turnRun = {
           financialKind: lastCard.kind,
           payload: amended,
           modelContext: { card: cardInWords({ payload: amended }), ...(amountWaits ? {} : cardFacts(facts)) },
-          guidance: `${amountWaits ? "They asked for a part of a figure that is not known here: the card below has not run." : "They changed the amount: the card below has the new one and has not run. Say in one short sentence what it is now set to do."} ${actionCardGuidance(facts, sandboxTurn, amountWaits, connected)}`,
+          guidance: `${amountWaits ? "They asked for a part of a figure that is not known here: the card below has not run." : "They changed the amount: the card below has the new one and has not run. Say in one short sentence what it would now do."} ${actionCardGuidance(facts, sandboxTurn, amountWaits, connected)}`,
         }
       } else if (answersCard && lastCard) {
         const showAgain = cardReply === "confirm" && (lastCard.status === "waiting" || lastCard.status === "cancelled")
@@ -1114,7 +1118,7 @@ const turnRun = {
               ...cardFacts(facts),
             },
             guidance: [
-              "Say in one short sentence that this LP is already pledged and that the card below borrows that amount against it. If availableToBorrowUsd is below the amount in dollars, say this account lets them borrow that much at most.",
+              "Tell them this LP is already pledged and that they can borrow that amount against it right here. If availableToBorrowUsd is below the amount in dollars, say this account lets them borrow that much at most.",
               actionCardGuidance(facts, sandboxTurn, undefined, connected),
             ].join(" "),
           }
@@ -1137,8 +1141,8 @@ const turnRun = {
             },
             guidance: [
               borrows
-                ? "Say in one short sentence that the card below pledges this LP and borrows that amount against it. If canBorrowIfPledgedUsd is below the amount in dollars, say this LP lets them borrow that much at most."
-                : "Say in one short sentence that the card below pledges this LP, with what it lets them borrow. If otherUnpledgedLps is above 0, add that another LP can be chosen on the card.",
+                ? "Tell them this would pledge the LP and borrow that amount against it, in one go. If canBorrowIfPledgedUsd is below the amount in dollars, say this LP lets them borrow that much at most."
+                : "Tell them this would pledge the LP, and how much that lets them borrow. If otherUnpledgedLps is above 0, add that they can pick another LP below.",
               actionCardGuidance(facts, sandboxTurn, undefined, connected),
             ].join(" "),
           }
@@ -1194,11 +1198,11 @@ const turnRun = {
             },
             guidance: [
               found.proposal.amount
-                ? "Say in one short sentence that the Loop card below opens on this pair with amountUsd in dollars put in, at leverage when it is given."
+                ? "Tell them this would put amountUsd dollars into a loop on this pair, at leverage when it is given."
                 : waits
-                  ? "Say in one short sentence that the Loop card below is open on this pair."
-                  : "Say in one short sentence that the Loop card below moves their whole existing loop on this pair to the multiple they asked, adding nothing from the wallet.",
-              found.proposal.amount ? "If alreadyLooped is true, add that it adds to their existing loop on this pair." : "",
+                  ? "Tell them you have this pair's loop ready."
+                  : "Tell them this would move their whole loop on this pair to the multiple they asked, with nothing added from the wallet.",
+              found.proposal.amount ? "If alreadyLooped is true, say it adds to the loop they already have on this pair." : "",
               actionCardGuidance(facts, sandboxTurn, waits, connected),
             ].join(" "),
           }
@@ -1244,9 +1248,9 @@ const turnRun = {
             payload: resolved.proposal,
             modelContext: { ...resolved.shown, ...(!cardNeedsAmount(resolved.proposal) ? cardFacts(facts) : facts.blockers.length ? { blockers: facts.blockers } : {}) },
             guidance: [
-              "The card below is prefilled from this data and has not run. In one or two short sentences say what it is set to do: the action, the token and amount, and the position, market or pool it acts on.",
+              "This data is what they asked for, ready to go but not run. In one or two short sentences tell them what it would do: the action, the token and amount, and the position, market or pool.",
               resolved.choices
-                ? `More than one of their positions fits (choices): ask which one they mean, naming each choice, and say the card is set to ${resolved.choices[0]} for now and that they can switch it on the card.`
+                ? `More than one of their positions fits (choices): ask which one they mean, naming each choice, and say you went with ${resolved.choices[0]} for now and that they can switch it below.`
                 : "",
               actionCardGuidance(facts, sandboxTurn, cardNeedsAmount(resolved.proposal) && { unclear: withPlainAmounts(asked).unclear }, connected),
             ]
@@ -1290,6 +1294,7 @@ const turnRun = {
           payload,
           modelContext: compactPortfolioContext(payload),
           dataProvenance: provenance,
+          ...(portfolioCardFor(turn.prompt).show && !payload.walletRequired ? { guidance: HOLDINGS_LISTED_NOTE } : {}),
         }
       } else if (route.intent === "risk") {
         const payload = await ctx.runQuery(internal.askAITools.positionRiskForTurn, { turnId: turn.turnId })

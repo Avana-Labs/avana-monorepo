@@ -35,6 +35,26 @@ type HeroAreaChartProps = {
   showAxes?: boolean
 }
 
+/**
+ * Half the axis value pill's height (11 px text, 2 px padding top and bottom) plus half a tick label's
+ * height and a 2 px gap: a tick label whose centre is nearer the pill's centre than this sits under it.
+ */
+export const HERO_Y_PILL_CLEARANCE = 18
+
+/** Indexes of the value axis tick labels the value pill at `pillY` would cover. The pill wins: those labels fade out. */
+export function axisTicksUnderPill(
+  ticks: ReadonlyArray<{ y: number }>,
+  pillY: number | null | undefined,
+  clearance = HERO_Y_PILL_CLEARANCE,
+): Set<number> {
+  const covered = new Set<number>()
+  if (pillY == null || !Number.isFinite(pillY)) return covered
+  ticks.forEach((tick, index) => {
+    if (Math.abs(tick.y - pillY) < clearance) covered.add(index)
+  })
+  return covered
+}
+
 type PlotPoint = ChartPoint & { x: number; y: number }
 type AxisTick = { value: number; y: number; label: string }
 type XAxisTick = { x: number; label: string; anchor: "start" | "middle" | "end" }
@@ -294,6 +314,8 @@ export function HeroAreaChart({
   const leftFadeMaskId = `${gradientId}-leftMask`
   const plotRight = dimensions.width - geometry.right
   const scrubX = scrub?.x ?? plotRight
+  const showPill = Boolean(scrub && showYAxisPill && showAxes)
+  const ticksUnderPill = axisTicksUnderPill(geometry.axisTicks, showPill ? scrub?.y : null)
 
   return (
     <div
@@ -459,14 +481,16 @@ export function HeroAreaChart({
         ) : null}
         {showAxes && geometry.axisTicks.length > 0 ? (
           <g aria-hidden="true" data-testid="hero-value-axis">
-            {geometry.axisTicks.map((tick) => (
+            {geometry.axisTicks.map((tick, index) => (
               <g key={`${tick.value}-${tick.y}-label`}>
                 <text
                   x={dimensions.width - 2}
                   y={tick.y}
                   dominantBaseline="middle"
                   textAnchor="end"
-                  className="fill-muted-foreground font-data text-[12px] font-normal"
+                  className="fill-muted-foreground font-data text-[12px] font-normal transition-opacity duration-150"
+                  style={ticksUnderPill.has(index) ? { opacity: 0 } : undefined}
+                  data-under-pill={ticksUnderPill.has(index) ? "" : undefined}
                 >
                   {tick.label}
                 </text>
@@ -492,7 +516,7 @@ export function HeroAreaChart({
         ) : null}
       </svg>
 
-      {scrub && showYAxisPill && showAxes ? (
+      {scrub && showPill ? (
         <div
           className="pointer-events-none absolute z-10 -translate-y-1/2 rounded-md bg-muted px-1.5 py-0.5 font-data text-[11px] font-medium text-foreground shadow-sm"
           style={{ right: 2, top: scrub.y }}

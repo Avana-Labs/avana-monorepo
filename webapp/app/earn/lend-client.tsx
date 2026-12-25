@@ -1,11 +1,11 @@
 "use client"
 
 import { PHONE_PAGE_TITLE_CLASS } from "@/app/lib/ui/type-scale"
-import { useMemo, useState } from "react"
+import { useMemo } from "react"
 import { useRouter } from "next/navigation"
 import { withLendRates, withOwnDeposits } from "@/app/lib/lend-system/own-deposits"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
-import { NO_SANDBOX_LEND_FIGURES, STARTER_SANDBOX_LEND_FIGURES, SandboxLendFiguresReader } from "@/app/lib/sandbox-mode/sandbox-own-deposits"
+import { NO_SANDBOX_LEND_FIGURES, SandboxLendFiguresReader, useSandboxLendFigures } from "@/app/lib/sandbox-mode/sandbox-own-deposits"
 import type { LendPageData } from "@/app/lib/data/providers/lend"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -17,7 +17,7 @@ export function LendClient({ pageData }: { pageData: LendPageData }) {
   const router = useRouter()
   const { t } = useTranslation()
   const sandbox = useIsSandbox()
-  const [figures, setFigures] = useState(STARTER_SANDBOX_LEND_FIGURES)
+  const [figures, setFigures] = useSandboxLendFigures(sandbox)
   const { own, rates } = sandbox ? figures : NO_SANDBOX_LEND_FIGURES
   const shown = useMemo(() => withLendRates(withOwnDeposits(pageData, own), rates), [own, pageData, rates])
   const { markets, assetGroups, featuredGho } = shown

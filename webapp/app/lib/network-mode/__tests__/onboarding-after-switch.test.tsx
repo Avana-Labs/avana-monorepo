@@ -117,6 +117,15 @@ describe("onboarding after a switch to a chain mode", () => {
     expect(nav.router.push).not.toHaveBeenCalled()
   })
 
+  it("goes back to the page it was leaving when Sandbox is pressed before onboarding opens", () => {
+    const view = switchToSepolia("guest")
+    expect(nav.router.push.mock.calls).toEqual([["/onboarding"]])
+    view.rerender(<Chrome mode="ethereum-sepolia" status="guest" target="sandbox" />)
+    fireEvent.click(screen.getByRole("button", { name: "switch" }))
+    expect(nav.router.push.mock.calls).toEqual([["/onboarding"], ["/earn"]])
+    expect(screen.getByRole("button", { name: "switch" })).toHaveAttribute("data-hold", "false")
+  })
+
   it("opens nothing on a page load on Sepolia, without a switch", () => {
     render(<Chrome mode="ethereum-sepolia" status="guest" />)
     expect(nav.router.push).not.toHaveBeenCalled()

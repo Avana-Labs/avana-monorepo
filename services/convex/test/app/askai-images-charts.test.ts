@@ -4,9 +4,10 @@
 import { register as registerAgent } from "@convex-dev/agent/test"
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
 import { convexTest } from "convex-test"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import schema from "../../convex/schema"
 import { api, internal } from "../../convex/_generated/api"
+import { UNSENT_UPLOAD_AGE_MS } from "../../convex/askAI"
 import type { Id } from "../../convex/_generated/dataModel"
 import { ASK_AI_IMAGE_LIMITS } from "../../convex/lib/askAI/config"
 import {
@@ -157,6 +158,43 @@ describe("images on a question", () => {
     for (const id of [image, pdf, docx, sent]) expect(await exists(id)).toBe(true)
     // An upload older than the window is left to earlier runs.
     expect(await t.mutation(internal.askAI.sweepStrayUploads, { after: Date.now() + 1 })).toEqual({ scanned: 0, deleted: 0 })
+  })
+
+  it("deletes an allowed upload no question carries once it is a day old, and never one a question carries", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    try {
+      const start = Date.UTC(2026, 11, 20, 12, 0)
+      vi.setSystemTime(start)
+      const t = setup()
+      const guest = t.withIdentity({ subject: "ask-guest:files-unsent" })
+      const thread = await guest.mutation(api.askAI.create, {})
+      const unsent = await store(t, 10, "application/pdf")
+      const sent = await store(t, 10, "image/png")
+      await guest.mutation(api.askAI.enqueueTurn, { threadId: thread.threadId, prompt: "Look", clientRequestId: "u1", imageStorageIds: [sent] })
+      const exists = (id: Id<"_storage">) => t.run(async (ctx) => (await ctx.db.system.get(id)) !== null)
+
+      // Just under a day old: both stay.
+      vi.setSystemTime(start + UNSENT_UPLOAD_AGE_MS - 60_000)
+      await t.mutation(internal.askAI.sweepStrayUploads, {})
+      expect(await exists(unsent)).toBe(true)
+      expect(await exists(sent)).toBe(true)
+
+      // Past a day: the unsent file goes, the sent one stays with its chat.
+      vi.setSystemTime(start + UNSENT_UPLOAD_AGE_MS + 60 * 60 * 1_000)
+      expect(await t.mutation(internal.askAI.sweepStrayUploads, {})).toEqual({ scanned: 2, deleted: 1 })
+      expect(await exists(unsent)).toBe(false)
+      expect(await exists(sent)).toBe(true)
+      const shown = await guest.query(api.askAI.messageImages, { threadId: thread.threadId })
+      expect(shown[0]!.images.map((file) => file.storageId)).toEqual([sent])
+
+      // A pass over all older uploads reads only files past a day old and still keeps the sent one.
+      const fresh = await store(t, 10, "application/pdf")
+      expect(await t.mutation(internal.askAI.sweepStrayUploads, { after: 0, aged: true })).toEqual({ scanned: 1, deleted: 0 })
+      expect(await exists(fresh)).toBe(true)
+      expect(await exists(sent)).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("keeps a deleted chat, its turns, messages and images stored, and hides it from its owner", async () => {

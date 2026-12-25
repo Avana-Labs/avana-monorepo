@@ -201,11 +201,25 @@ describe("submitSupportRequest: visitors without a wallet", () => {
   })
 
   test("calls that name no visitor cannot use up the visitors' shared cap", async () => {
-    vi.stubEnv("CONVEX_RATE_LIMIT_SECRET", SECRET)
     const t = harness()
     await send(t, MAX_ANONYMOUS_REQUESTS_PER_HOUR)
     await expect(t.mutation(api.support.submitSupportRequest, request())).rejects.toThrow(/RATE_LIMITED/)
+    vi.stubEnv("CONVEX_RATE_LIMIT_SECRET", SECRET)
     await t.mutation(api.support.submitSupportRequest, from("203.0.113.7"))
+  })
+
+  test("with the visitor secret set, a call with neither a visitor nor a wallet is refused; the app's two paths still send", async () => {
+    vi.stubEnv("CONVEX_RATE_LIMIT_SECRET", SECRET)
+    const t = harness()
+    await expect(t.mutation(api.support.submitSupportRequest, request())).rejects.toThrow(/UNAUTHORIZED/)
+    await expect(
+      t.withIdentity({ subject: "ask-guest:2f6a9c1e-guest" }).mutation(api.support.submitSupportRequest, request()),
+    ).rejects.toThrow(/UNAUTHORIZED/)
+    expect(await rows(t)).toEqual([])
+    // /api/support names the visitor; a signed-in wallet sends under its own.
+    await t.mutation(api.support.submitSupportRequest, from("203.0.113.7"))
+    await t.withIdentity({ subject: WALLET }).mutation(api.support.submitSupportRequest, request())
+    expect(await rows(t)).toHaveLength(2)
   })
 
   test("the shared cap still bounds all named visitors together", async () => {

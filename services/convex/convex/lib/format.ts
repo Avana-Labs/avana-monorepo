@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Avana Labs
 // Labels built on the server, where the viewer's currency is unknown: compact USD with a literal "$", percentages, short wallets and hashes, chain slugs and default page slugs.
 
+import { getAddress, isAddress } from "viem";
+
 export function poolSeriesKey({ chainId, pool }: { chainId: number; pool: string }): string {
   const normalized = pool.toLowerCase();
   const poolId = /^0x0{24}[\da-f]{40}$/.test(normalized) ? `0x${normalized.slice(-40)}` : normalized;
@@ -20,8 +22,10 @@ export function pct(value: number, digits = 2): string {
   return `${value.toFixed(digits)}%`;
 }
 
+/** The checksummed form, as the app writes every address; text that is not an address stays as given. */
 export function shortWallet(address: string): string {
-  return `${address.slice(0, 6)}…${address.slice(-4)}`;
+  const shown = isAddress(address, { strict: false }) ? getAddress(address) : address;
+  return `${shown.slice(0, 6)}…${shown.slice(-4)}`;
 }
 
 export function shortHash(hash: string): string {

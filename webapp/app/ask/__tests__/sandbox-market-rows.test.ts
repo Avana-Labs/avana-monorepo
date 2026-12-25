@@ -260,4 +260,16 @@ describe("the stress test card", () => {
     expect(card.rows?.[0]?.icons).toEqual(["ETH", "GHO"])
     expect(card.rows?.[0]?.cells[2]).toBe("$32.00K → $29.90K")
   })
+
+  it("says No debt for a position with no health factor, and keeps the arrow when debt appears", () => {
+    const row = (healthFactorBefore: number | null, healthFactorAfter: number | null) =>
+      buildFinancialCard("stress_position", {
+        stress: {
+          shocks: [{ symbol: "ETH", changePct: -30 }],
+          positions: [{ where: "weETH / WETH · Curve Correlated LPs", exposed: true, healthFactorBefore, healthFactorAfter, collateralUsd: 10_380, collateralAfterUsd: 7_260 }],
+        },
+      })!.rows?.[0]?.cells[1]
+    expect(row(null, null)).toBe("No debt")
+    expect(row(null, 1.4)).toBe("∞ → 1.40")
+  })
 })

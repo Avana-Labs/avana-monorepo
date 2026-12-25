@@ -241,6 +241,26 @@ describe("the paid node's bill with 10,000 visitors and the free node down", () 
     expect(paidCalls).toHaveLength(25)
   })
 
+  it("leaves any other wide eth_getLogs to the free node, and answers the app's 5,000-block windows", async () => {
+    vi.stubEnv("RPC_PAID_USER_READS", "1")
+    const { POST } = await import("../route")
+    const logs = (filter: Record<string, unknown>, ip: string) => POST(call({ jsonrpc: "2.0", id: 1, method: "eth_getLogs", params: [filter] }, ip), ctx)
+    // Wide ranges that are not the app's history read: never the paid node.
+    await logs({ fromBlock: "0x0", toBlock: "0x989680" }, "10.8.0.1")
+    await logs({ fromBlock: "earliest", toBlock: "latest" }, "10.8.0.2")
+    await logs({ fromBlock: "0x0" }, "10.8.0.3")
+    await logs({ address: "0x1", fromBlock: "0x0", toBlock: "0x1389" }, "10.8.0.4")
+    await logs({ address: ["0x1", "0x2"], topics: ["0xddf2", null, wallet(1)], fromBlock: "0x0" }, "10.8.0.5")
+    await logs({ fromBlock: "0x0", toBlock: "nonsense" }, "10.8.0.6")
+    expect(paidCalls).toEqual([])
+    // The app's windows (5,000 blocks), the head alone, and one block by hash: the paid node may answer.
+    await logs({ address: "0x1", topics: ["0xddf2", null, wallet(2)], fromBlock: "0x1", toBlock: "0x1388" }, "10.8.0.7")
+    await logs({ fromBlock: "0x1", toBlock: "0x1388" }, "10.8.0.8")
+    await logs({ fromBlock: "latest", toBlock: "latest" }, "10.8.0.9")
+    await logs({ blockHash: `0x${"ab".repeat(32)}` }, "10.8.0.10")
+    expect(paidCalls).toHaveLength(4)
+  })
+
   it("lets the paid node answer wallet reads only with the outage switch on", async () => {
     vi.stubEnv("RPC_PAID_USER_READS", "1")
     const { POST } = await import("../route")

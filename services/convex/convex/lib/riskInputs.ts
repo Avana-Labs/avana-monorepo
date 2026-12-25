@@ -4,7 +4,7 @@
 import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { type MarketDoc, type World, lastPoolState, poolPricing, symbolOf } from "../model.ts";
-import { POOL_CONTRACT_KINDS, heldTvlUsd, poolAddressOfKey } from "../poolBalances.ts";
+import { POOL_CONTRACT_KINDS, V4_SERIES_BUCKETS, heldTvlUsd, poolAddressOfKey, sampledHeldAmounts, seriesHeldAmounts, v4PoolKey } from "../poolBalances.ts";
 import { type StoredPoint, combineSources } from "./charts.ts";
 import { chainMarketKey, poolSeriesKey } from "./format.ts";
 import { latestPrice } from "./poolBands.ts";
@@ -15,7 +15,7 @@ import { marketRisk } from "./riskTotals.ts";
 
 const WEEK_MS = 7 * 86_400_000;
 /** Newest hourly buckets that carry a pool's latest price and amounts. */
-const POOL_BUCKETS = 48;
+const POOL_BUCKETS = V4_SERIES_BUCKETS;
 
 interface ChainFacts {
   readonly kinds: ReadonlyMap<number, string>;
@@ -61,12 +61,11 @@ export function marketScorer(ctx: QueryCtx, w: World, now: number): (m: MarketDo
   const depthUsd = async (m: MarketDoc, kind: string | undefined, buckets: Doc<"series">[]): Promise<number | null> => {
     const pricing = poolPricing(w, m);
     if (kind === "uniswap-v2") return poolTvlUsd(lastPoolState(combineSources("pool", buckets as StoredPoint[])), pricing, true);
-    if (kind && POOL_CONTRACT_KINDS.has(kind)) {
-      const row = await ctx.db.query("poolBalances").withIndex("by_pool", (q) => q.eq("chainId", m.chainId).eq("pool", poolAddressOfKey(m.pool))).unique();
-      return heldTvlUsd(row ? [row.balance0, row.balance1] : null, pricing);
-    }
-    const last = buckets.find((p) => p.source === "live" && p.values.tvl0 !== undefined && p.values.tvl1 !== undefined);
-    return heldTvlUsd(last ? [last.values.tvl0!, last.values.tvl1!] : null, pricing);
+    if (kind && POOL_CONTRACT_KINDS.has(kind)) return heldTvlUsd(await sampledHeldAmounts(ctx, m.chainId, poolAddressOfKey(m.pool)), pricing);
+    // A v4 pool: the indexer's amounts, else the sampler's reading of its liquidity.
+    const indexed = seriesHeldAmounts(buckets);
+    if (indexed || kind !== "uniswap-v4") return heldTvlUsd(indexed, pricing);
+    return heldTvlUsd(await sampledHeldAmounts(ctx, m.chainId, v4PoolKey(m.pool)), pricing);
   };
 
   return async (m) => {

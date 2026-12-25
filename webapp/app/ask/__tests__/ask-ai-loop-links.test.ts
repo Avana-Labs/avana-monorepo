@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { sandboxMarketRows, withoutRowLinks } from "../sandbox-market-rows"
-import { buildFinancialCard } from "../ask-ai-page-client"
-import { appMarketLink, markdownTableRows } from "../components/ask-ai-markdown"
+import { answersWithLink, buildFinancialCard } from "../ask-ai-page-client"
+import { appMarketLink, holdsLongText, markdownTableRows } from "../components/ask-ai-markdown"
 import { pageMarketsAnswer } from "@/convex/lib/askAI/sandboxSnapshot"
 
 describe("the Loop rows Ask AI is sent", () => {
@@ -30,6 +30,22 @@ describe("the Loop rows Ask AI is sent", () => {
   })
 })
 
+describe("a table in an answer", () => {
+  it("shows a cell with a list in it as text, whole, and short figures as a table", () => {
+    expect(holdsLongText([["Earn", "13.01 wstETH ($25,644.79), 209,416.60 ARB ($22,284.52), 14.38 cbETH ($25,920.70)"]])).toBe(true)
+    expect(holdsLongText([["DAI / GHO", "18.40% at 5.50×", "5.02% APY + 0.51% risk premium"]])).toBe(false)
+  })
+})
+
+describe("an answer to a request for a link", () => {
+  it("is the link alone, with no table of other markets", () => {
+    const answer = "Here's the [USDC / GHO loop](/loop/sandbox/uniswap-v4-loop-stable/usdc-gho?borrow=gho)."
+    expect(answersWithLink("Give me the link to the USDC / GHO loop", answer)).toBe(true)
+    expect(answersWithLink("USDC / GHO loop rate", answer)).toBe(false)
+    expect(answersWithLink("link to the USDC / GHO loop", "No loop has that pair.")).toBe(false)
+  })
+})
+
 describe("a Loop table in an answer", () => {
   it("links each loop to its page and names its section", () => {
     const card = buildFinancialCard("market", {
@@ -43,6 +59,8 @@ describe("a Loop table in an answer", () => {
 
   it("keeps a link the answer writes to one of the app's market pages, and no other", () => {
     expect(appMarketLink("/loop/sandbox/uniswap-v4-loop-stable/dai-gho?borrow=gho")).toBe("/loop/sandbox/uniswap-v4-loop-stable/dai-gho?borrow=gho")
+    for (const host of ["https://avana.finance", "https://app.avana.cc"]) expect(appMarketLink(`${host}/loop/sandbox/uniswap-v4-loop-stable/usdc-gho?borrow=gho`)).toBe("/loop/sandbox/uniswap-v4-loop-stable/usdc-gho?borrow=gho")
+    for (const href of ["https://avana.evil.example/loop/sandbox/x/y", "https://evil-avana.example/loop/sandbox/x/y", "https://avana.finance/settings"]) expect(appMarketLink(href)).toBeUndefined()
     for (const href of ["/settings", "//evil.example/loop", "/loop/../api/x", "javascript:alert(1)"]) expect(appMarketLink(href)).toBeUndefined()
     const cell = (children: unknown[]) => ({ type: "element", tagName: "td", children })
     const table = {

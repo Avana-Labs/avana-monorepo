@@ -3059,7 +3059,7 @@ const dict: TranslationDictionary = {
   "Not possible now": "Şu anda mümkün değil",
   "Connect a wallet to start using Avana.": "Avana'yı kullanmaya başlamak için bir cüzdan bağlayın.",
   "Read the LP risk primer": "LP risk rehberini okuyun",
-  "Learn how LP collateral, health factor and liquidation work.": "LP teminatı, sağlık faktörü ve tasfiyenin nasıl işlediğini öğrenin.",
+  "Learn how LP collateral and liquidation work.": "LP teminatının ve tasfiyenin nasıl işlediğini öğrenin.",
   "Pin a market to watch": "İzlemek için bir piyasa sabitleyin",
   "Pin an Earn or Borrow market to follow its rates.": "Oranlarını takip etmek için bir Earn veya Borrow piyasası sabitleyin.",
   "Make your first swap": "İlk swap'ınızı yapın",

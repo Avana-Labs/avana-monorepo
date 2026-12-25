@@ -203,8 +203,8 @@ function InterestRateModelCardBody({
 
   return (
     <section className={cn("min-w-0", className)} aria-label={t("Interest rate model")}>
-      <div className="flex items-center gap-1.5">
-        <h2 className={SECTION_TITLE_CLASS}>
+      <div className="flex items-center gap-1.5 pb-2">
+        <h2 className={cn(SECTION_TITLE_CLASS, "mb-0")}>
           {t("Interest rate model")}
         </h2>
         <ActionMetricHelp text={helpText} topic="Interest rate model" />

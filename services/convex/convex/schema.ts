@@ -548,9 +548,10 @@ export default defineSchema({
   }).index("by_key", ["chainId", "address"]),
 
   /**
-   * Token balances of each concentrated-liquidity pool a market lists on Uniswap v3 or Aerodrome Slipstream: the
-   * pool contract's own `balanceOf` of its two tokens, read by the sampler (poolBalances.ts). A Uniswap
-   * v4 pool shares the PoolManager's balance, so its amounts come from the indexer's pool series (`tvl0`, `tvl1`).
+   * Token balances of each concentrated-liquidity pool a market lists, read by the sampler (poolBalances.ts). On
+   * Uniswap v3 or Aerodrome Slipstream `pool` is the pool contract and the balances its own `balanceOf` of its two
+   * tokens. A Uniswap v4 pool shares the PoolManager's balance: its amounts come from the indexer's pool series (`tvl0`,
+   * `tvl1`), and where those are missing a row keyed by its pool id holds what its liquidity is worth at its price.
    */
   poolBalances: defineTable({
     chainId: v.number(),

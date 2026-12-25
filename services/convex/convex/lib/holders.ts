@@ -247,17 +247,22 @@ export function rankHolders(
   inputs: readonly HolderInput[],
   o: { decimals: number; priceUsd8: string | bigint; limit: number; offset: number; leverage: boolean; totals?: { readonly holders: number; readonly amount: bigint } },
 ): TopHolders {
+  // One wallet seen in two letter cases is one row, shown in its mixed-case form when there is one.
   const grouped = new Map<string, { amount: bigint; lastActivityAt: number; debtUsd: number }>();
+  const shown = new Map<string, string>();
   for (const x of inputs) {
-    const g = grouped.get(x.holder) ?? { amount: 0n, lastActivityAt: 0, debtUsd: 0 };
+    const key = x.holder.toLowerCase();
+    if (!shown.has(key) || shown.get(key) === key) shown.set(key, x.holder);
+    const g = grouped.get(key) ?? { amount: 0n, lastActivityAt: 0, debtUsd: 0 };
     g.amount += x.amount;
     g.lastActivityAt = Math.max(g.lastActivityAt, x.lastActivityAt);
     g.debtUsd += x.debtUsd ?? 0;
-    grouped.set(x.holder, g);
+    grouped.set(key, g);
   }
   const ranked = [...grouped.entries()].filter(([, g]) => g.amount > 0n).sort(([a, x], [b, y]) => (y.amount > x.amount ? 1 : y.amount < x.amount ? -1 : a.localeCompare(b)));
   const total = o.totals?.amount ?? ranked.reduce((s, [, g]) => s + g.amount, 0n);
-  const rows = ranked.slice(o.offset, o.offset + o.limit).map(([address, g]): HolderRow => {
+  const rows = ranked.slice(o.offset, o.offset + o.limit).map(([key, g]): HolderRow => {
+    const address = shown.get(key) ?? key;
     const amountUsd = usdOf(g.amount, o.decimals, o.priceUsd8);
     const equity = amountUsd - g.debtUsd;
     return {
@@ -284,17 +289,22 @@ const usdUnits = (usd: number) => usd.toFixed(2);
 
 /** The bands' vault tokens differ, so `amount` and `totalAmount` are USD with 2 decimals. */
 export function rankLoopers(inputs: readonly LoopHolderInput[], o: { limit: number; offset: number; totals?: { readonly holders: number; readonly usd: number } }): TopHolders {
+  // One wallet can arrive in two letter cases (a proxy's owner and a direct pledge): it is one row.
   const grouped = new Map<string, { usd: number; debtUsd: number; lastActivityAt: number }>();
+  const shown = new Map<string, string>();
   for (const x of inputs) {
-    const g = grouped.get(x.holder) ?? { usd: 0, debtUsd: 0, lastActivityAt: 0 };
+    const key = x.holder.toLowerCase();
+    if (!shown.has(key) || shown.get(key) === key) shown.set(key, x.holder);
+    const g = grouped.get(key) ?? { usd: 0, debtUsd: 0, lastActivityAt: 0 };
     g.usd += x.collateralUsd;
     g.debtUsd += x.debtUsd;
     g.lastActivityAt = Math.max(g.lastActivityAt, x.lastActivityAt);
-    grouped.set(x.holder, g);
+    grouped.set(key, g);
   }
   const ranked = [...grouped.entries()].filter(([, g]) => g.usd > 0).sort(([a, x], [b, y]) => y.usd - x.usd || a.localeCompare(b));
   const total = o.totals?.usd ?? ranked.reduce((s, [, g]) => s + g.usd, 0);
-  const rows = ranked.slice(o.offset, o.offset + o.limit).map(([address, g]): HolderRow => {
+  const rows = ranked.slice(o.offset, o.offset + o.limit).map(([key, g]): HolderRow => {
+    const address = shown.get(key) ?? key;
     const equity = g.usd - g.debtUsd;
     return {
       address,

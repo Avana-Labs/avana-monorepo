@@ -7,13 +7,34 @@ vi.mock("convex/browser", () => ({
     mutation = mutation
   },
 }))
+const signing = vi.hoisted(() => ({ error: null as Error | null }))
 vi.mock("@/app/lib/siwe/jwt", () => ({
-  mintAskGuestJwt: (id: string) => `jwt-for-${id}`,
+  mintAskGuestJwt: (id: string) => {
+    if (signing.error) throw signing.error
+    return `jwt-for-${id}`
+  },
   resolveIssuer: (origin: string) => origin,
 }))
 vi.mock("../../../_lib/bot-check", () => ({ rejectBots: async () => null }))
 
-vi.spyOn(console, "error").mockImplementation(() => undefined)
+const logged = vi.spyOn(console, "error").mockImplementation(() => undefined)
+
+describe("Ask AI guest session without a usable signing key", () => {
+  it("answers 503 and logs a fixed line, never the parse error that can quote the key", async () => {
+    signing.error = new SyntaxError(`Unexpected token 'x', "{"d":"KEY-PART-x"}" is not valid JSON`)
+    logged.mockClear()
+    try {
+      const { POST } = await import("../route")
+      const response = await POST(new Request("https://app.avana.cc/api/ask-ai/session", { method: "POST" }))
+      expect(response.status).toBe(503)
+      const line = logged.mock.calls.find((args) => String(args[0]).includes("guest sessions not configured"))
+      expect(line).toEqual(["[ask-ai] guest sessions not configured: cannot sign the guest token"])
+      expect(JSON.stringify(logged.mock.calls)).not.toContain("KEY-PART")
+    } finally {
+      signing.error = null
+    }
+  })
+})
 
 describe("Ask AI durable guest identity", () => {
   it("reuses a valid durable guest cookie", () => {

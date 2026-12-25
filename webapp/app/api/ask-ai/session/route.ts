@@ -17,9 +17,9 @@ export async function POST(request: Request) {
   let token: string
   try {
     token = mintAskGuestJwt(guestId, resolveIssuer(new URL(request.url).origin))
-  } catch (error) {
-    // No signing key on this server (SIWE_JWT_PRIVATE_JWK): say Ask AI is not set up instead of a bare 500.
-    console.error("[ask-ai] guest sessions not configured: cannot sign the guest token", error)
+  } catch {
+    // No signing key on this server (SIWE_JWT_PRIVATE_JWK), or one that does not parse: say Ask AI is not set up instead of a bare 500. The error is not logged, since a parse error can quote part of the key.
+    console.error("[ask-ai] guest sessions not configured: cannot sign the guest token")
     return Response.json(
       { code: "not_configured", error: "Ask AI is not set up on this server yet. Contact Avana Support." },
       { status: 503, headers: { "Cache-Control": "no-store, private" } },
