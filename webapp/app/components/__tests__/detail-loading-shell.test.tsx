@@ -45,7 +45,7 @@ describe("detail page loading shell", () => {
 
     // The detail client's own wrappers, and nothing in the picture can be focused or clicked.
     expect(shell.tagName).toBe("MAIN")
-    expect(shell.className).toBe("pb-24 pt-6 md:pb-12 md:pt-10")
+    expect(shell.className).toBe("overflow-x-clip pb-24 pt-6 md:pb-12 md:pt-10")
     expect(shell.closest("[inert]")).not.toBeNull()
     expect(shell.closest('[aria-hidden="true"]')).not.toBeNull()
     // M5 put the breadcrumb on a row with the page's round links: the row holds the 16px gap, the nav truncates.
