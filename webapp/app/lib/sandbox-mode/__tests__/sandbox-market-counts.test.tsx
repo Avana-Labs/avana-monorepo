@@ -78,7 +78,7 @@ async function sandboxPageCounts() {
   // /borrow's Trending carousel, drawn from the page's own data.
   const hero = render(<BorrowPageHero pageData={{ ...borrow, poolCatalog: pools }} />)
   const trending = new Set(
-    Array.from(hero.container.querySelectorAll('a[href^="/borrow/collateral/"]')).map((link) => link.getAttribute("href")),
+    Array.from(hero.container.querySelectorAll('a[href^="/borrow/sandbox/collateral/"]')).map((link) => link.getAttribute("href")),
   ).size
   cleanup()
   return {

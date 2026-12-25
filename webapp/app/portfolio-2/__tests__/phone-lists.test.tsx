@@ -8,6 +8,13 @@ import type { DashboardWalletBalanceRow } from "@/app/lib/swap-system/wallet-bal
 import { groupBorrowAccountsBySpoke, type MarketPlacement } from "../borrow-groups"
 import { BorrowTab } from "../tabs/borrow-tab"
 import type { UnpledgedPool } from "../unpledged-pools"
+import { installMarketAddresses } from "@/app/lib/market-address/book"
+
+installMarketAddresses([
+  { kind: "pool", id: "a", path: "/borrow/sepolia/collateral/test/a" },
+  { kind: "pool", id: "b", path: "/borrow/sepolia/collateral/test/b" },
+  { kind: "loop", id: "m0.162", path: "/loop/sepolia/test/m0.162?borrow=usdc" },
+])
 
 vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/lib/network-mode/client")>()),
@@ -121,7 +128,7 @@ describe("an open Borrow position on a phone", () => {
     const links = within(card).getAllByRole("link")
     expect(links).toHaveLength(1)
     expect(links[0]!.textContent).toBe("WETH / USDC")
-    expect(links[0]!.getAttribute("href")).toBe("/borrow/collateral/a")
+    expect(links[0]!.getAttribute("href")).toBe("/borrow/sepolia/collateral/test/a")
     expect(links[0]!.className).toContain("after:inset-0")
     // One account: the tab's totals would repeat the card.
     expect(screen.getByText("Total collateral").closest(".max-md\\:hidden")).not.toBeNull()
@@ -134,8 +141,8 @@ describe("an open Borrow position on a phone", () => {
     expect(within(free).getByTestId("portfolio2-phone-health").textContent).toBe("No debt")
     expect(screen.queryAllByRole("button")).toHaveLength(0)
     expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
-      "/borrow/collateral/b",
-      "/borrow/collateral/a",
+      "/borrow/sepolia/collateral/test/b",
+      "/borrow/sepolia/collateral/test/a",
     ])
   })
 })
@@ -236,6 +243,6 @@ describe("Available to loop on a phone", () => {
     const links = within(card).getAllByRole("link")
     expect(links).toHaveLength(1)
     expect(links[0]!.textContent).toBe("USDC / WETH")
-    expect(links[0]!.getAttribute("href")).toBe("/loop/markets/m0.162")
+    expect(links[0]!.getAttribute("href")).toBe("/loop/sepolia/test/m0.162?borrow=usdc")
   })
 })

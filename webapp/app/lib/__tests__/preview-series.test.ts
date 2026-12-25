@@ -9,6 +9,7 @@ import {
 } from "@/app/lib/market-fixtures"
 import { loopMarketForBand, loopMarketsFromRows, type ServerLoopMarketRow } from "@/app/lib/loop-system/data"
 import { buildLoopPageData, loopNetApy } from "@/app/lib/loop-system/read-model"
+import { installMarketAddresses } from "@/app/lib/market-address/book"
 
 const SEPOLIA = 11155111
 const token = (n: string) => `0x00000000000000000000000000000000000000${n}`
@@ -88,6 +89,7 @@ describe("one Net APY for a Loop market", () => {
       assets: [{ symbol: "USDC", borrowApr: 5.61, availableUsd: 1e6, utilization: 66 }],
     }))
     const hot = loopMarketsFromRows(rows)
+    installMarketAddresses(listed.map((market) => ({ kind: "loop" as const, id: market.id, path: `/loop/sepolia/test/${market.id}` })))
     const page = buildLoopPageData(listed)
     for (const market of listed) {
       const pct = market.netApyAtMax * 100
