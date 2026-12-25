@@ -14,7 +14,7 @@ export const ROUTE_BUDGETS = {
   "borrow/page": 430 * KiB, // 416
   // Not measured yet: set at the old Portfolio page it replaced (443 KiB); lower after the first build.
   "portfolio/page": 460 * KiB,
-  "swap/page": 540 * KiB, // 520 on CI (was 414); back toward 430 is open work
+  "actions/swap/page": 540 * KiB, // 520 on CI (was 414); back toward 430 is open work
   "ask/page": 265 * KiB, // 256 on CI (was 230); back toward 245 is open work
   "earn/[network]/[token]/page": 485 * KiB, // 467
   "borrow/[network]/collateral/[spoke]/[pair]/page": 490 * KiB, // 475
