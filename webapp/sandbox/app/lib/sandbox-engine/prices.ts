@@ -294,7 +294,19 @@ async function writeQuote(ctx: MutationCtx, row: Infer<typeof quoteRow>): Promis
     .query("tokenPrices")
     .withIndex("by_symbol", (q) => q.eq("symbol", row.symbol))
     .unique()
-  if (existing && quoteUnchanged(existing, row)) return false
+  if (existing && quoteUnchanged(existing, row)) {
+    // The same quote again still counts as checked now: a price that never moves (GHO's fixed $1) would otherwise
+    // age past PRICE_INVALID_AFTER_MS and every action priced in it would fail as if the price were missing.
+    if (row.updatedAt > existing.updatedAt) {
+      await ctx.db.patch(existing._id, {
+        updatedAt: row.updatedAt,
+        fetchedAt: row.fetchedAt,
+        snapshotAt: row.snapshotAt,
+        sourceUpdatedAt: row.sourceUpdatedAt,
+      })
+    }
+    return false
+  }
   if (existing) await ctx.db.patch(existing._id, row)
   else await ctx.db.insert("tokenPrices", row)
   return true
