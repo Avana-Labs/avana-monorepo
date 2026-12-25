@@ -1546,7 +1546,7 @@ export default defineSchema({
     pausedUntil: v.optional(v.number()),
     pausedAt: v.optional(v.number()),
     pauseReason: v.optional(v.union(v.literal("burst"), v.literal("repeat"), v.literal("network"), v.literal("voice"), v.literal("stops"))),
-    /** A network pause covers the guest sessions minted from it at or after this time (0: all of them). */
+    /** Unused: older rows of network pauses carry it. A pause is one sender's only. */
     pauseCoversMintsFrom: v.optional(v.number()),
     updatedAt: v.number(),
   }).index("by_key", ["key"]),
@@ -1556,7 +1556,7 @@ export default defineSchema({
     guestSubject: v.string(),
     networkHash: v.string(),
     mintedAt: v.number(),
-    /** Its device (network, browser, language) as a salted hash: the guest's daily messages count under it too. */
+    /** Unused: older rows carry a salted hash of the session's device. Nothing is counted or paused by it. */
     deviceHash: v.optional(v.string()),
   }).index("by_guest", ["guestSubject"]),
 
@@ -1587,8 +1587,10 @@ export default defineSchema({
     /** Set while the turn waits in line for a place (askAIWaitingTurns); `slotId` is the place it was given. */
     waitingSince: v.optional(v.number()),
     slotId: v.optional(v.id("askAIGenerationSlots")),
-    /** How often the model's provider was too busy to begin the answer (askAI.waitForProvider). */
+    /** How often the model's provider was too busy for the answer and the turn went back to wait (askAI.waitForProvider). */
     providerRetries: v.optional(v.number()),
+    /** How often the answer was started afresh after the provider broke it off mid-answer. */
+    answerRestarts: v.optional(v.number()),
     /** A chat's first message alone: the title it gave the chat, which its answer's job replaces with a better one. */
     firstTitle: v.optional(v.string()),
     budgetReservationId: v.optional(v.id("askAIBudgetReservations")),

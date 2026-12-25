@@ -16,8 +16,13 @@ import type { MutationCtx, QueryCtx } from "../../_generated/server"
  *
  * Never a refusal: a turn without a place waits in line (askAIWaitingTurns), oldest question first, until a running job
  * has room beside its answers or one of them ends. Slots and lines are spread over shards, so only turns that share one can meet.
+ *
+ * A shard is small on purpose (50 of them for 200 jobs). A new turn reads one shard's line and, only when that is
+ * empty, its few job rows; a write to a row somebody else just read makes that one start over, so the fewer rows a
+ * turn reads the fewer start over. With every job taken a new turn reads the head of one line and adds itself behind:
+ * 10,000 messages in a minute are about 3 a second in each line, and none of them reads what another writes.
  */
-export const JOBS_PER_SHARD = 20
+export const JOBS_PER_SHARD = 4
 /** Shards a new turn looks in before it waits, and a freed place looks in for someone waiting. */
 const SHARDS_TRIED = 3
 /** A turn quiet for this long is dead, whatever its row says: twice the watchdog's 90 s. */
@@ -101,8 +106,13 @@ export async function takeGenerationSlot(ctx: MutationCtx, turn: Doc<"askAITurns
   const first = Math.floor(Math.random() * shards)
   for (let step = 0; step < Math.min(SHARDS_TRIED, shards); step += 1) {
     const shard = (first + step) % shards
-    const rows = await jobRows(ctx, shard)
-    if (rows.length >= jobsIn(shard) || (await firstInLine(ctx, shard))) continue
+    // The line is read first: where one stands the turn joins it, and the job rows (written at every answer's start
+    // and end) are not read at all.
+    if (await firstInLine(ctx, shard)) {
+      if (step === 0) break
+      continue
+    }
+    if ((await jobRows(ctx, shard)).length >= jobsIn(shard)) continue
     const slotId = await ctx.db.insert("askAIGenerationSlots", { shard, turnId: turn._id, turnIds: [turn._id], takenAt: now })
     await ctx.db.patch(turn._id, { slotId })
     return true

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-import { queueRetryDelay } from "./lib/askAI/queueBackoff"
+import { providerRetryDelay, queueRetryDelay } from "./lib/askAI/queueBackoff"
 import {
   abortStream,
   createThread,
@@ -35,8 +35,6 @@ import {
   askAIPausedUntil,
   recordAskAIEarlyStop,
   recordAskAIVoice,
-  deviceHashOf,
-  guestDeviceKey,
   networkHashOf,
   recordAskAIMessage,
   recordGuestOrigin,
@@ -250,10 +248,8 @@ async function enforceAskAICostGate(
   // The rate limiter throws its own ConvexError ({ kind: "RateLimited", … }); re-mapped to the shared Ask AI error
   // shape so the client gets a friendly, redaction-safe message.
   try {
-    // A guest's message counts under its session and its device, so clearing cookies keeps the day's count. One full
-    // key refuses the message, and the mutation's rollback keeps the other key's count as it was.
-    for (const key of await messageCountKeys(ctx, ownerSubject))
-      await askAIRateLimiter.limit(ctx, MESSAGES_DAILY, { key, throws: true })
+    // Counted under the sender alone: one guest session or one wallet, never a network or a device.
+    await askAIRateLimiter.limit(ctx, MESSAGES_DAILY, { key: ownerSubject, throws: true })
   } catch (error) {
     if (isRateLimitError(error)) throw askAIError("ASK_AI_RATE_LIMITED", ASK_AI_DAILY_LIMIT_MESSAGE)
     throw error
@@ -283,20 +279,8 @@ async function currentMessagesWindow(ctx: AskAICtx, ownerSubject: string, now: n
   return { value, ts }
 }
 
-/**
- * The keys one person's 50 a day is counted under: the session (a wallet, or a guest session), and for a guest also
- * the device it was minted on (lib/askAI/botGuard.ts guestDeviceKey). The same 50, never a second limit.
- */
-async function messageCountKeys(ctx: AskAICtx, ownerSubject: string): Promise<string[]> {
-  const device = await guestDeviceKey(ctx, ownerSubject)
-  return device ? [ownerSubject, device] : [ownerSubject]
-}
-
-/** The person's day: the fullest of their keys' windows (messageCountKeys). */
-async function personMessagesWindow(ctx: AskAICtx, ownerSubject: string, now: number) {
-  const windows = await Promise.all((await messageCountKeys(ctx, ownerSubject)).map((key) => currentMessagesWindow(ctx, key, now)))
-  return windows.reduce((fullest, window) => (window.value < fullest.value ? window : fullest))
-}
+/** The person's day: their own session's or wallet's count, shared with nobody. */
+const personMessagesWindow = currentMessagesWindow
 
 function askAICostBucketStart(timestamp: number) {
   return Math.floor(timestamp / ASK_AI_COST_BUCKET_MS) * ASK_AI_COST_BUCKET_MS
@@ -448,6 +432,15 @@ export async function requireOwnerSubject(ctx: AskAICtx): Promise<string> {
 }
 
 /**
+ * The caller of a list a page asks for as it opens, before its guest session may exist: null then, and the list
+ * answers empty instead of failing (the page asks again by itself once it has its session). Nothing is read without a
+ * session, so whose data a session may read is unchanged. An ended wallet sign-in still says so.
+ */
+export async function ownerSubjectIfAny(ctx: AskAICtx): Promise<string | null> {
+  return (await getSessionIdentity(ctx))?.subject || null
+}
+
+/**
  * The caller, for a write that spends no message (a new chat, a rename, a pin, feedback): held to the shared write
  * budget (writeRateLimit.ts), far above any person's pace, so a script cannot fill the tables.
  */
@@ -592,7 +585,8 @@ export const listPage = query({
     network: v.optional(askAINetworkValidator),
   },
   handler: async (ctx, { status, paginationOpts, network }) => {
-    const ownerSubject = await requireOwnerSubject(ctx)
+    const ownerSubject = await ownerSubjectIfAny(ctx)
+    if (!ownerSubject) return { page: [], isDone: true, continueCursor: "" }
     const rows = ctx.db
       .query("askAIThreads")
       .withIndex("by_owner_status_updated", (q) => q.eq("ownerSubject", ownerSubject).eq("status", status))
@@ -674,10 +668,12 @@ export const messageParts = query({
 export const quota = query({
   args: {},
   handler: async (ctx) => {
-    const ownerSubject = await requireOwnerSubject(ctx)
+    const ownerSubject = await ownerSubjectIfAny(ctx)
     const now = Date.now()
-    const window = await personMessagesWindow(ctx, ownerSubject, now)
     const limit = ASK_AI_CONFIG.limits.messagesPerDay
+    // No session yet: a day nobody has used, as its first read with one will say.
+    if (!ownerSubject) return { used: 0, limit, resetsAt: now + 24 * 60 * 60 * 1_000, tokensUsed: 0, pausedUntil: null, sendShape: 2 }
+    const window = await personMessagesWindow(ctx, ownerSubject, now)
     const remaining = Math.max(0, Math.min(limit, Math.floor(window.value)))
     const { usedTokens, reservedTokens } = await readAskAICostTotals(ctx, ownerSubject, now)
     return {
@@ -719,33 +715,26 @@ export const recordVoice = internalMutation({
 })
 
 // Called by the pre-auth /api/ask-ai/session route (server secret required) for each NEW guest session: files the
-// session under its network's salted hash (never the IP) for the bot guard (lib/askAI/botGuard.ts). It never refuses
-// a session: there is no per-IP limit, and BotID screens bots at the route. Always `ok: true`
-// (the shape the route reads). With the browser and language (userAgent, language) it files the session's device too,
-// so the 50 a day holds when cookies are cleared (lib/askAI/botGuard.ts guestDeviceKey); only salted hashes are kept.
+// session under its network's salted hash (never the IP), as a record only. It never refuses a session and nothing is
+// counted or paused by it: there is no per-IP or per-device limit, and BotID screens bots at the route. Always
+// `ok: true` (the shape the route reads).
 export const recordGuestMint = mutation({
   args: {
     ip: v.string(),
     secret: v.string(),
     guestSubject: v.optional(v.string()),
+    // Still sent by the app, and unread: nothing is kept about a browser.
     userAgent: v.optional(v.string()),
-    // Still sent by the app; a changed language gave a new 50, so it no longer tells devices apart.
     language: v.optional(v.string()),
   },
-  handler: async (ctx, { ip, secret, guestSubject, userAgent }) => {
+  handler: async (ctx, { ip, secret, guestSubject }) => {
     const requiredSecret = process.env.CONVEX_RATE_LIMIT_SECRET
     if (!requiredSecret || !safeEqual(secret, requiredSecret)) {
       throw new Error("UNAUTHORIZED: guest-mint secret required")
     }
     const network = (ip || "unknown").slice(0, 100)
     if (guestSubject)
-      await recordGuestOrigin(
-        ctx,
-        guestSubject,
-        await networkHashOf(network, requiredSecret),
-        Date.now(),
-        userAgent === undefined ? undefined : await deviceHashOf(network, userAgent, requiredSecret),
-      )
+      await recordGuestOrigin(ctx, guestSubject, await networkHashOf(network, requiredSecret), Date.now())
     return { ok: true, retryAfterMs: 0 }
   },
 })
@@ -1030,27 +1019,49 @@ async function startQueuedTurn(ctx: MutationCtx, turn: Doc<"askAITurns">) {
   }
 }
 
-/** Tries a turn gets when the model's provider is too busy to begin: about a minute and a half, then it fails. */
-export const PROVIDER_RETRIES = 5
+/** Fresh starts an answer gets when the provider breaks it off after its first words (waitForProvider `begun`). */
+export const ANSWER_RESTARTS = 1
 
 /**
- * Puts a running turn back to wait because the provider refused it for being busy (lib/askAI/providerBusy.ts) before a
- * word was written. Each wait is longer than the last and differs per turn, so the refused ones do not all come back
- * at once. False when the run is over or out of tries: the caller then ends it as failed.
+ * Puts a running turn back to wait because the provider refused it for being busy (lib/askAI/providerBusy.ts). Before
+ * a word was written there is no end to it: the turn waits and is asked again until the provider answers, each wait
+ * longer than the last up to a minute, never shorter than the provider's own Retry-After, and different per turn so
+ * the refused ones do not all come back at once. The page shows it as waiting (turnQueue), and the person can stop it.
+ *
+ * `begun`: the provider broke the answer off after its first words. The words are dropped and the answer is written
+ * afresh, once; a second break ends the turn as failed, with its message given back. Only once, because a question
+ * that breaks its own answer every time would be paid for again and again, and only for a run whose tools changed
+ * nothing (the caller checks), because a fresh start runs them again.
+ *
+ * False when the run is over or has no fresh start left: the caller then ends it as failed.
  */
 export const waitForProvider = internalMutation({
-  args: { turnId: v.id("askAITurns"), budgetReservationId: v.optional(v.id("askAIBudgetReservations")), attempt: v.optional(v.number()) },
-  handler: async (ctx, { turnId, ...run }): Promise<boolean> => {
+  args: {
+    turnId: v.id("askAITurns"),
+    budgetReservationId: v.optional(v.id("askAIBudgetReservations")),
+    attempt: v.optional(v.number()),
+    /** The wait the provider's refusal asked for. */
+    retryAfterMs: v.optional(v.number()),
+    begun: v.optional(v.boolean()),
+  },
+  handler: async (ctx, { turnId, retryAfterMs, begun, ...run }): Promise<boolean> => {
     const turn = await ctx.db.get(turnId)
     if (!turn || !isCurrentRun(turn, run)) return false
+    const restarts = turn.answerRestarts ?? 0
+    if (begun && restarts >= ANSWER_RESTARTS) return false
     const retries = turn.providerRetries ?? 0
-    if (retries >= PROVIDER_RETRIES) return false
     const now = Date.now()
-    const delay = queueRetryDelay(retries, String(turnId))
+    const delay = providerRetryDelay(retries, String(turnId), retryAfterMs)
+    if (begun) {
+      // Its streams end with it, so the page stops showing the dropped words.
+      const streams = await listStreams(ctx, components.agent, { threadId: turn.threadId, includeStatuses: ["streaming"] })
+      await Promise.all(streams.map((stream) => abortStream(ctx, components.agent, { streamId: stream.streamId, reason: "Provider broke off" })))
+    }
     await releaseGenerationSlot(ctx, turnId)
     await ctx.db.patch(turnId, {
       status: "queued",
       providerRetries: retries + 1,
+      ...(begun ? { answerRestarts: restarts + 1 } : {}),
       nextCapacityRetryAt: now + delay,
       lastProgressAt: undefined,
       updatedAt: now,
@@ -1277,6 +1288,7 @@ export const retryFailedTurn = mutation({
       budgetReservationId,
       failureCode: undefined,
       providerRetries: undefined,
+      answerRestarts: undefined,
       nextCapacityRetryAt: undefined,
       updatedAt: Date.now(),
     })
@@ -1540,12 +1552,10 @@ export const failTurn = internalMutation({
 
 // A failed answer gives its daily message back (capped at the limit) so a broken reply never uses up quota.
 async function refundAskAIMessage(ctx: MutationCtx, ownerSubject: string) {
-  // Back on each key it was counted under (messageCountKeys), each capped at the limit.
-  for (const key of await messageCountKeys(ctx, ownerSubject)) {
-    const current = await currentMessagesWindow(ctx, key, Date.now())
-    if (current.value + 1 > ASK_AI_CONFIG.limits.messagesPerDay) continue
-    await askAIRateLimiter.limit(ctx, MESSAGES_DAILY, { key, count: -1 })
-  }
+  const current = await currentMessagesWindow(ctx, ownerSubject, Date.now())
+  // Never above the day's 50.
+  if (current.value + 1 > ASK_AI_CONFIG.limits.messagesPerDay) return
+  await askAIRateLimiter.limit(ctx, MESSAGES_DAILY, { key: ownerSubject, count: -1 })
 }
 
 const FEEDBACK_CATEGORIES = [
@@ -1755,7 +1765,8 @@ function threadNetworkOf(thread: { ownerSubject: string; network?: AskAINetwork 
 export const listProjects = query({
   args: { network: askAINetworkValidator },
   handler: async (ctx, { network }) => {
-    const ownerSubject = await requireOwnerSubject(ctx)
+    const ownerSubject = await ownerSubjectIfAny(ctx)
+    if (!ownerSubject) return []
     const rows = await ctx.db
       .query("askAIProjects")
       .withIndex("by_owner_network_status_updated", (q) =>

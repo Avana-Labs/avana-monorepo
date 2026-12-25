@@ -9,17 +9,18 @@ import { convexTest } from "convex-test"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { api, components, internal } from "../../convex/_generated/api"
 import type { Id } from "../../convex/_generated/dataModel"
-import { PROVIDER_RETRIES } from "../../convex/askAI"
+import { ANSWER_RESTARTS } from "../../convex/askAI"
+import { PROVIDER_WAIT_MAX_MS } from "../../convex/lib/askAI/queueBackoff"
 import schema from "../../convex/schema"
 
 const modules = import.meta.glob("../../convex/**/*.*s")
 const WORDS = "Avana lends against liquidity positions so your fees keep coming while you borrow against them today".split(" ")
 
-type Reply = { status: number; code: string } | { wordEveryMs: number }
+type Reply = { status: number; code: string; retryAfterMs?: number } | { wordEveryMs: number; breaksAfterWords?: number }
 
 /** A model provider that streams WORDS, or refuses, and counts what it was asked. */
 function provider(replyTo: (question: string, call: number) => Reply) {
-  const seen = { answers: 0, titles: 0, now: 0, most: 0, order: [] as string[] }
+  const seen = { answers: 0, titles: 0, now: 0, most: 0, refused: 0, order: [] as string[], written: new Map<string, number>() }
   vi.stubGlobal(
     "fetch",
     vi.fn(async (_url: string, init: { body: string }) => {
@@ -34,7 +35,13 @@ function provider(replyTo: (question: string, call: number) => Reply) {
       const question = /Hello number \d+/.exec(JSON.stringify(body.input))?.[0] ?? ""
       seen.answers += 1
       const reply = replyTo(question, seen.answers)
-      if ("status" in reply) return Response.json({ error: { message: "busy", type: reply.code, param: null, code: reply.code } }, { status: reply.status })
+      if ("status" in reply) {
+        seen.refused += 1
+        return Response.json(
+          { error: { message: "busy", type: reply.code, param: null, code: reply.code } },
+          { status: reply.status, headers: reply.retryAfterMs === undefined ? {} : { "retry-after-ms": String(reply.retryAfterMs) } },
+        )
+      }
       seen.order.push(question)
       seen.now += 1
       seen.most = Math.max(seen.most, seen.now)
@@ -43,10 +50,16 @@ function provider(replyTo: (question: string, call: number) => Reply) {
           const send = (event: object) => controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`))
           send({ type: "response.created", response: { id: "r", created_at: 1, model: "m" } })
           send({ type: "response.output_item.added", output_index: 0, item: { type: "message", id: "a" } })
-          for (const word of WORDS) {
+          for (const [index, word] of WORDS.entries()) {
+            if (index === reply.breaksAfterWords) {
+              send({ type: "error", sequence_number: index, error: { type: "server_error", code: "server_error", message: "The server had an error", param: null } })
+              seen.now -= 1
+              return controller.close()
+            }
             await new Promise((resolve) => setTimeout(resolve, reply.wordEveryMs))
             send({ type: "response.output_text.delta", item_id: "a", output_index: 0, content_index: 0, delta: `${word} ` })
           }
+          seen.written.set(question, (seen.written.get(question) ?? 0) + 1)
           send({ type: "response.output_item.done", output_index: 0, item: { type: "message", id: "a" } })
           send({ type: "response.completed", response: { incomplete_details: null, usage: { input_tokens: 100, output_tokens: 20 } } })
           seen.now -= 1
@@ -143,15 +156,65 @@ test("a spent provider account fails at once: waiting would not help", async () 
   expect(await owner.query(api.askAI.quota, {})).toMatchObject({ used: 0 })
 }, 30_000)
 
-test("a provider that stays busy ends the message after its tries", async () => {
+test("a provider that stays busy never ends the message: it waits again, a minute at most between tries", async () => {
   provider(() => ({ wordEveryMs: 1 }))
   const { t, turn } = app()
+  const { threadId } = await t.withIdentity({ subject: "ask-guest:x" }).mutation(api.askAI.create, {})
   const turnId = await t.run((ctx) =>
-    ctx.db.insert("askAITurns", { threadId: "x", ownerSubject: "ask-guest:x", promptMessageId: "x", prompt: "Hello", status: "running", attempt: 6, providerRetries: PROVIDER_RETRIES, createdAt: 1, updatedAt: 1 }),
+    ctx.db.insert("askAITurns", { threadId, ownerSubject: "ask-guest:x", promptMessageId: "x", prompt: "Hello", status: "running", attempt: 501, providerRetries: 500, createdAt: 1, updatedAt: 1 }),
   )
-  expect(await t.mutation(internal.askAI.waitForProvider, { turnId, attempt: 6 })).toBe(false)
-  expect((await turn(turnId))?.status).toBe("running")
+  const before = Date.now()
+  expect(await t.mutation(internal.askAI.waitForProvider, { turnId, attempt: 501 })).toBe(true)
+  const waiting = (await turn(turnId))!
+  expect(waiting).toMatchObject({ status: "queued", providerRetries: 501 })
+  expect(waiting.nextCapacityRetryAt! - before).toBeGreaterThanOrEqual(PROVIDER_WAIT_MAX_MS)
+  expect(waiting.nextCapacityRetryAt! - before).toBeLessThanOrEqual(PROVIDER_WAIT_MAX_MS * 1.2 + 1_000)
+  const next = await t.run(async (ctx) => (await ctx.db.system.query("_scheduled_functions").collect()).filter((job) => job.name.startsWith("askAIAgent")))
+  expect(next).toHaveLength(1)
+  await t.run((ctx) => ctx.scheduler.cancel(next[0]!._id))
 })
+
+test("the provider's own Retry-After is the least a refused message waits", async () => {
+  // The request's own three tries inside one run are refused; then the turn goes back to wait.
+  provider((_question, call) => (call <= 3 ? { status: 429, code: "rate_limit_exceeded", retryAfterMs: 4_000 } : { wordEveryMs: 1 }))
+  const { ask, turn } = app()
+  const { turnId } = await ask(1)
+  await vi.waitFor(async () => expect(await turn(turnId)).toMatchObject({ status: "queued", providerRetries: 1 }), { timeout: 30_000, interval: 50 })
+  const waiting = (await turn(turnId))!
+  // Our own first wait is 2.5 to 3 s: 4 s and over is the provider's.
+  expect(waiting.nextCapacityRetryAt! - waiting.updatedAt).toBeGreaterThanOrEqual(4_000)
+  expect(waiting.nextCapacityRetryAt! - waiting.updatedAt).toBeLessThanOrEqual(4_800)
+  await vi.waitFor(async () => expect((await turn(turnId))?.status).toBe("complete"), { timeout: 20_000, interval: 100 })
+}, 60_000)
+
+test("an answer the provider breaks off after its first words is written afresh once, and shown once", async () => {
+  expect(ANSWER_RESTARTS).toBe(1)
+  const seen = provider((_question, call) => (call === 1 ? { wordEveryMs: 20, breaksAfterWords: 6 } : { wordEveryMs: 1 }))
+  const { t, ask, turn, left } = app()
+  const { turnId, threadId, owner } = await ask(1)
+  await vi.waitFor(async () => expect(await turn(turnId)).toMatchObject({ status: "queued", answerRestarts: 1 }), { timeout: 20_000, interval: 20 })
+  // Back to waiting with no place held, and the page is told.
+  expect(await left()).toEqual([])
+  expect(await owner.query(api.askAI.turnQueue, { threadId })).toMatchObject([{ id: turnId, status: "queued", waiting: true }])
+  await vi.waitFor(async () => expect(await turn(turnId)).toMatchObject({ status: "complete", attempt: 2 }), { timeout: 20_000, interval: 50 })
+  expect(seen.answers).toBe(2)
+  const { page } = await t.run((ctx) => ctx.runQuery(components.agent.messages.listMessagesByThreadId, { threadId, order: "asc", paginationOpts: { cursor: null, numItems: 20 } }))
+  const answers = page.filter((message) => message.message?.role === "assistant")
+  expect(answers.map((message) => message.text?.trim())).toEqual([WORDS.join(" ")])
+  expect(await t.run((ctx) => ctx.runQuery(components.agent.streams.list, { threadId, statuses: ["streaming"] }))).toEqual([])
+  expect(await owner.query(api.askAI.quota, {})).toMatchObject({ used: 1 })
+}, 60_000)
+
+test("an answer broken off a second time ends as failed, with its message given back", async () => {
+  const seen = provider(() => ({ wordEveryMs: 5, breaksAfterWords: 4 }))
+  const { ask, turn, left } = app()
+  const { turnId, owner } = await ask(1)
+  await vi.waitFor(async () => expect((await turn(turnId))?.status).toBe("failed"), { timeout: 30_000, interval: 50 })
+  expect(seen.answers).toBe(2)
+  expect(await turn(turnId)).toMatchObject({ answerRestarts: 1 })
+  expect(await left()).toEqual([])
+  expect(await owner.query(api.askAI.quota, {})).toMatchObject({ used: 0 })
+}, 40_000)
 
 type Syscalls = { asyncSyscall: (op: string, args: string) => Promise<string> }
 
@@ -207,3 +270,53 @@ test("one answer's cost: one job, one model request and its title's, a few strea
   const [streamOnly, withMessages] = [await read(0), await read(10)]
   expect(streamOnly.bytesRead).toBeLessThan(withMessages.bytesRead!)
 }, 30_000)
+
+// Last in the file: its thousand watchdogs still fire after it, and would be counted by a test that counts reads.
+test("a thousand people at once while the provider refuses most calls: everyone is answered once, nobody fails, no place stays held", async () => {
+  vi.stubEnv("ASK_AI_GENERATION_JOBS", "10")
+  vi.stubEnv("ASK_AI_ANSWERS_PER_JOB", "4")
+  const PEOPLE = 1_000
+  // Four people in five are refused four times before the provider recovers for them: the three tries of their first
+  // run, so the message goes back to wait, and the first try of the next.
+  const calls = new Map<string, number>()
+  const seen = provider((question) => {
+    const call = (calls.get(question) ?? 0) + 1
+    calls.set(question, call)
+    return Number(question.split(" ").at(-1)) % 5 !== 0 && call <= 4 ? { status: 429, code: "rate_limit_exceeded", retryAfterMs: 50 } : { wordEveryMs: 1 }
+  })
+  const { t, ask, left } = app()
+  const asked: Awaited<ReturnType<typeof ask>>[] = []
+  for (let index = 0; index < PEOPLE; index += 1) asked.push(await ask(index))
+  const turns = () => t.run((ctx) => ctx.db.query("askAITurns").collect())
+  let sawLine = 0
+  await vi.waitFor(
+    async () => {
+      const rows = await turns()
+      sawLine = Math.max(sawLine, rows.filter((row) => row.status === "queued" && (row.waitingSince !== undefined || row.providerRetries)).length)
+      // Nothing ever ends a message here but its answer.
+      expect(rows.filter((row) => row.status === "failed" || row.status === "cancelled")).toEqual([])
+      expect(rows.filter((row) => row.status === "complete")).toHaveLength(PEOPLE)
+    },
+    { timeout: 540_000, interval: 1_000 },
+  )
+  const rows = await turns()
+  expect(rows.every((row) => row.status === "complete" && row.timeoutOutcome === "completed" && row.slotId === undefined && row.waitingSince === undefined)).toBe(true)
+  // Most were refused at least once and waited; the page had them as waiting, not failed.
+  expect(seen.refused).toBe(3_200)
+  expect(rows.filter((row) => (row.providerRetries ?? 0) > 0)).toHaveLength(800)
+  expect(sawLine).toBeGreaterThan(100)
+  // Never more answers at once than the jobs hold.
+  expect(seen.most).toBeLessThanOrEqual(40)
+  // Each question was answered by the provider exactly once, and each chat holds exactly one answer.
+  expect(seen.written.size).toBe(PEOPLE)
+  expect([...seen.written.values()].every((count) => count === 1)).toBe(true)
+  expect(seen.answers).toBe(seen.refused + PEOPLE)
+  for (const { threadId } of asked) {
+    const { page } = await t.run((ctx) => ctx.runQuery(components.agent.messages.listMessagesByThreadId, { threadId, order: "asc", paginationOpts: { cursor: null, numItems: 10 } }))
+    const answers = page.filter((message) => message.message?.role === "assistant")
+    expect(answers.map((message) => message.text?.trim())).toEqual([WORDS.join(" ")])
+  }
+  // No place and no line row is left, and every message counted once for its sender.
+  await vi.waitFor(async () => expect(await left()).toEqual([]), { timeout: 10_000 })
+  for (const index of [0, 499, 999]) expect(await asked[index]!.owner.query(api.askAI.quota, {})).toMatchObject({ used: 1 })
+}, 600_000)

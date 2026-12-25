@@ -37,6 +37,10 @@ export const ASK_AI_CONFIG = {
   // How often a streaming answer is saved and sent. The page plays the words out on its own frames, about 0.6 s behind
   // (ask-ai-reveal.ts), so they flow at half the writes of 150 ms. At 400 the first word stood alone for 0.35 s.
   streamThrottleMs: 300,
+  // The same while every job is taken and people wait in line (a job then writes several answers at once): half the
+  // saves, so 800 answers streaming together are about 1,300 saves a second, not 2,700. The page still plays the words
+  // out on its own frames.
+  busyStreamThrottleMs: 600,
   limits: {
     // Ask AI's ONLY limit: 50 messages a day per person (a guest session or a wallet), never per IP. Used up, the
     // person still reads every chat and sends again after the reset. No token budget, spacing,
@@ -63,9 +67,7 @@ export const ASK_AI_CONFIG = {
       repeatMessages: 5,
       repeatWindowMs: 10 * 60 * 1_000,
       repeatMinCharacters: 20,
-      // Every guest session minted from one network (its hashed IP) together: 200 inside 2 minutes. A mobile carrier
-      // can put hundreds of real people behind one IP, so this sits far above a busy shared network.
-      networkBurstMessages: 200,
+      // Nothing counts a network's guests together: hundreds of people share an office's or a carrier's address.
       // Voice has no cap; only recordings arriving faster than a person speaks pause: 20
       // inside 2 minutes, or half again more speech inside 10 minutes than 10 minutes hold.
       voiceBurstRecordings: 20,

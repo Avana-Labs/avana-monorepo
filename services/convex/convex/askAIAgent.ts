@@ -5,7 +5,7 @@ import { AaveMcpClient, sanitizeAaveData } from "./lib/askAI/aaveMcp"
 import { createAaveModelTools, isAaveModelTool } from "./lib/askAI/aaveTools"
 import { aaveToolArgsFromPrompt, type AaveModelTool } from "./lib/askAI/aaveRouting"
 import { askAIInstructions, askAIPromptCache, askAIRequestPolicy } from "./lib/askAI/requestPolicy"
-import { queueRetryDelay } from "./lib/askAI/queueBackoff"
+import { queueRetryDelay, retryAfterMsOf } from "./lib/askAI/queueBackoff"
 import { isProviderBusy } from "./lib/askAI/providerBusy"
 import { Agent, listMessages } from "@convex-dev/agent"
 import { createOpenAI } from "@ai-sdk/openai"
@@ -72,6 +72,7 @@ import { ungroundedNumbers } from "./lib/askAI/grounding"
 import { DEFAULT_FEE_RULES, type FeeRules } from "./lib/fees"
 import { api, components, internal } from "./_generated/api"
 import { internalAction, type ActionCtx } from "./_generated/server"
+import type { FunctionArgs } from "convex/server"
 import { searchAvanaKnowledge, searchAvanaKnowledgeTool } from "./askAIRag"
 import {
   readBorrowCapacityTool,
@@ -756,6 +757,21 @@ function checkedFigures(...args: Parameters<typeof unverifiedAnswerFigures>): st
 
 type TurnId = PreparedTurn["turnId"]
 
+/** Tries of the write that puts a refused turn back to wait: lost, the turn would end as failed for a busy moment. */
+const SEND_BACK_TRIES = 6
+
+/** askAI.waitForProvider, tried again when the write itself fails (many turns sent back in the same moment). */
+async function sendBack(ctx: ActionCtx, args: FunctionArgs<typeof internal.askAI.waitForProvider>): Promise<boolean> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await ctx.runMutation(internal.askAI.waitForProvider, args)
+    } catch (error) {
+      if (attempt >= SEND_BACK_TRIES) throw error
+      await new Promise((resolve) => setTimeout(resolve, 200 * attempt + Math.random() * 300))
+    }
+  }
+}
+
 /** How often a job with room looks for someone waiting. */
 const LINE_CHECK_MS = 1_000
 
@@ -787,15 +803,20 @@ export const generateTurn = internalAction({
   handler: async (ctx, { turnId, beside = [], failedClaims }): Promise<GeneratedTurn | null> => {
     const titles: Promise<void>[] = []
     let failure: ReturnType<typeof toClientAskAIError> | undefined
+    // Answers this job is writing right now. More than one only happens while people wait in line.
+    let writing = 0
     const answerOne = async (turn: PreparedTurn) => {
       if (turn.firstTitle) titles.push(nameThread(ctx, { threadId: turn.threadId, prompt: turn.prompt, title: turn.firstTitle }))
+      writing += 1
       try {
-        return await turnRun.answer(ctx, turn)
+        return await turnRun.answer(ctx, turn, writing > 1)
       } catch (error) {
         failure = toClientAskAIError(error)
         // Whatever broke, the turn ends now: an error before its first read held the chat for 90 s. Already ended, this does nothing.
         await ctx.runMutation(internal.askAI.failTurn, { turnId: turn.turnId, budgetReservationId: turn.budgetReservationId, attempt: turn.attempt })
         return null
+      } finally {
+        writing -= 1
       }
     }
     let slotId: PreparedTurn["slotId"]
@@ -847,13 +868,16 @@ export const generateTurn = internalAction({
 })
 
 const turnRun = {
-  answer: async (ctx: ActionCtx, turn: PreparedTurn): Promise<GeneratedTurn | null> => {
+  /** `beside`: the job is writing other answers too, which it only does while people wait: the stream is saved less often. */
+  answer: async (ctx: ActionCtx, turn: PreparedTurn, beside = false): Promise<GeneratedTurn | null> => {
     const startedAt = Date.now()
     // Aborted once this run is stopped, timed out or replaced by a Retry (askAI.touchRunningTurn): it writes no more.
     const stopped = new AbortController()
     // What the provider itself answered, when it refused or broke off: the agent hides it behind "no response saved".
     let providerError: unknown
     let begun = false
+    // A tool that changes something was called (a card, a check-in): such a run is never written afresh on its own.
+    let acted = false
     // Route to the smallest capable tool subset + model tier + step budget. Classified
     // SERVER-SIDE from the prompt, never a client arg, so a simple price question cannot be
     // coerced into loading every tool.
@@ -1649,6 +1673,7 @@ const turnRun = {
             firstChunk = false
             // Its own lifecycle and error events come through here too; only these are something the model wrote.
             if (/^(?:text|reasoning|tool|source|file)/.test(chunk.type)) begun = true
+            if (chunk.type.startsWith("tool") && ACTION_TOOL_NAMES.has(String((chunk as { toolName?: unknown }).toolName))) acted = true
           },
           onError: ({ error }) => {
             providerError ??= error
@@ -1697,7 +1722,7 @@ const turnRun = {
           },
           saveStreamDeltas: {
             chunking: "word",
-            throttleMs: ASK_AI_CONFIG.streamThrottleMs,
+            throttleMs: beside ? ASK_AI_CONFIG.busyStreamThrottleMs : ASK_AI_CONFIG.streamThrottleMs,
           },
         },
       )
@@ -1952,11 +1977,18 @@ const turnRun = {
     } catch (error) {
       await progressSent
       if (stopped.signal.aborted) return null
-      // The provider was too busy to begin: the turn waits and is asked again, instead of an error the person has to
-      // retry. Once anything came back it is never replayed, as a tool may already have acted.
+      // The provider was too busy: the turn waits and is asked again until it answers, instead of an error the person
+      // has to retry. An answer broken off after its first words is written afresh once, unless a tool of the run
+      // already changed something (askAI.waitForProvider).
       const cause = providerError ?? error
-      if (!begun && isProviderBusy(cause)) {
-        const waits = await ctx.runMutation(internal.askAI.waitForProvider, { turnId: turn.turnId, budgetReservationId: turn.budgetReservationId, attempt: turn.attempt })
+      if (isProviderBusy(cause) && !(begun && acted)) {
+        const waits = await sendBack(ctx, {
+          turnId: turn.turnId,
+          budgetReservationId: turn.budgetReservationId,
+          attempt: turn.attempt,
+          ...(retryAfterMsOf(cause) === undefined ? {} : { retryAfterMs: retryAfterMsOf(cause) }),
+          ...(begun ? { begun: true } : {}),
+        })
         if (waits) {
           console.warn("ask ai: the model provider is busy, a turn waits and is asked again")
           return null

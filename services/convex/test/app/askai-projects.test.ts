@@ -206,7 +206,8 @@ describe("Ask AI projects", () => {
     )
     // Without a session: refused.
     await expect(t.mutation(api.askAI.createProject, { name: "Anon", network: "sandbox" })).rejects.toThrow("session required")
-    await expect(t.query(api.askAI.listProjects, { network: "sandbox" })).rejects.toThrow("session required")
+    // The list a page asks for before its session exists is empty, never someone's projects.
+    expect(await t.query(api.askAI.listProjects, { network: "sandbox" })).toEqual([])
 
     expect((await owner.query(api.askAI.listProjects, { network: "sandbox" })).map((p) => p.name)).toEqual(["Mine"])
   })
