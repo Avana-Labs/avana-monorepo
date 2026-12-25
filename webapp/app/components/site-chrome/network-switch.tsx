@@ -1,6 +1,7 @@
 "use client"
 
 /* eslint-disable @next/next/no-img-element */
+import { useEffect, useState } from "react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import {
@@ -10,6 +11,7 @@ import {
   type NetworkMode,
   type NetworkModeId,
 } from "@/app/lib/network-mode/modes"
+import { requestOnboardingAfterSwitch } from "@/app/lib/network-mode/onboarding-after-switch"
 import { useNetworkMenu } from "@/app/lib/network-mode/use-network-menu"
 import { leaveOpenWalletRequest } from "@/app/lib/routers/wallet-steps"
 import { cn } from "@/lib/utils"
@@ -70,7 +72,16 @@ export function NetworkModeSwitch({ variant = "header" }: { variant?: "header" |
   const { t } = useTranslation()
   const mode = useNetworkMode()
   const network = useNetworkMenu()
-  const pill = useSlidingIndicator<HTMLDivElement>(network.current)
+  // A press while a switch is still loading waits for it to land, then runs: the last press wins.
+  const [next, setNext] = useState<NetworkModeId | null>(null)
+  const shown = next ?? network.current
+  const { current, select, switching } = network
+  useEffect(() => {
+    if (!next || switching) return
+    setNext(null)
+    if (next !== current) select(next)
+  }, [current, next, select, switching])
+  const pill = useSlidingIndicator<HTMLDivElement>(shown)
   if (!mode) return null
 
   return (
@@ -89,7 +100,7 @@ export function NetworkModeSwitch({ variant = "header" }: { variant?: "header" |
         style={pill.style}
       />
       {networkSwitchTabs(network.current).map((tab) => {
-        const active = tab.id === network.current
+        const active = tab.id === shown
         return (
           <button
             key={tab.id}
@@ -106,9 +117,12 @@ export function NetworkModeSwitch({ variant = "header" }: { variant?: "header" |
               radios[(radios.indexOf(event.currentTarget) + step + radios.length) % radios.length]?.focus()
             }}
             onClick={() => {
-              if (active || network.switching) return
+              if (active) return
               leaveOpenWalletRequest()
-              network.select(tab.id)
+              if (!switching) return select(tab.id)
+              // The switch under way opens a chain's onboarding only if the viewer stays on that chain.
+              requestOnboardingAfterSwitch(tab.id === "sandbox" ? null : tab.id)
+              setNext(tab.id === current ? null : tab.id)
             }}
             className={cn(TAB_CLASS, TAB_WIDTH[variant], "tap-area-y relative")}
           >

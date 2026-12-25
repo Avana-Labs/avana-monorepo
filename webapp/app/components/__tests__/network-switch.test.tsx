@@ -1,5 +1,5 @@
 import type { AnchorHTMLAttributes } from "react"
-import { cleanup } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const switchTo = vi.hoisted(() => vi.fn())
@@ -28,11 +28,13 @@ vi.mock("@/app/components/display-preferences", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/components/display-preferences")>()),
   useLocaleDisplayPreferences: () => ({ language: "EN", currency: "USD", setLanguage: vi.fn(), setCurrency: vi.fn() }),
 }))
-import { networkSwitchTabs } from "@/app/components/site-chrome/network-switch"
+import { NetworkModeSwitch, networkSwitchTabs } from "@/app/components/site-chrome/network-switch"
+import { beginNetworkSwitch, finishNetworkSwitch, NetworkModeProvider } from "@/app/lib/network-mode/client"
 import { availableNetworkModes } from "@/app/lib/network-mode/modes"
 
 afterEach(() => {
   cleanup()
+  finishNetworkSwitch()
   switchTo.mockReset()
   vi.unstubAllEnvs()
 })
@@ -58,5 +60,34 @@ describe("network switch tabs", () => {
       ["sandbox", "Sandbox"],
       ["anvil", "Anvil"],
     ])
+  })
+})
+
+describe("a press while a switch is still loading", () => {
+  const pressTwice = (last: "Sandbox" | "Sepolia") => {
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "11155111")
+    const tree = (mode: "sandbox" | "ethereum-sepolia") => (
+      <NetworkModeProvider mode={mode}>
+        <NetworkModeSwitch />
+      </NetworkModeProvider>
+    )
+    const { rerender } = render(tree("sandbox"))
+    act(() => void beginNetworkSwitch("ethereum-sepolia", "sandbox"))
+    fireEvent.click(screen.getByRole("radio", { name: "Sandbox" }))
+    if (last === "Sepolia") fireEvent.click(screen.getByRole("radio", { name: "Sepolia" }))
+    expect(switchTo).not.toHaveBeenCalled()
+    expect(screen.getByRole("radio", { name: last })).toHaveAttribute("aria-checked", "true")
+    rerender(tree("ethereum-sepolia"))
+    act(() => finishNetworkSwitch())
+  }
+
+  it("runs once that switch lands", () => {
+    pressTwice("Sandbox")
+    expect(switchTo.mock.calls).toEqual([["sandbox"]])
+  })
+
+  it("is dropped when the next press goes back to the network on its way", () => {
+    pressTwice("Sepolia")
+    expect(switchTo).not.toHaveBeenCalled()
   })
 })
