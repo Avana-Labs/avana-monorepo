@@ -21,14 +21,14 @@ describe("faucet-stock", () => {
   })
 
   it("adds the LP lines' USD at the feed price, and sends only what the stock lacks", () => {
-    // USDC at $1 (8-decimal feed): 25,000 for the wallet line, 4 LP lines of $1,000 and the 500 staked.
+    // USDC at $1 (8-decimal feed): 12,500 for the wallet line, 4 LP lines of $500 and the 250 staked.
     const row = stockRow({ symbol: "USDC", decimals: 6, price: 100_000_000n, held: parseUnits("100000", 6), grants: 10, lpLines: 4 })
-    expect(row.perGrant).toBe(parseUnits("29500", 6))
-    expect(row.target).toBe(parseUnits("295000", 6))
-    expect(row.send).toBe(parseUnits("195000", 6))
+    expect(row.perGrant).toBe(parseUnits("14750", 6))
+    expect(row.target).toBe(parseUnits("147500", 6))
+    expect(row.send).toBe(parseUnits("47500", 6))
 
-    // A USD line at the feed price: DAI at $1 is 12,500 plus 4,000 for the LP lines.
-    expect(stockRow({ symbol: "DAI", decimals: 18, price: 100_000_000n, held: 0n, grants: 1, lpLines: 4 }).perGrant).toBe(parseUnits("16500", 18))
+    // A USD line at the feed price: DAI at $1 is 6,250 plus 2,000 for the LP lines.
+    expect(stockRow({ symbol: "DAI", decimals: 18, price: 100_000_000n, held: 0n, grants: 1, lpLines: 4 }).perGrant).toBe(parseUnits("8250", 18))
     expect(() => stockRow({ symbol: "DAI", decimals: 18, price: undefined, held: 0n, grants: 1, lpLines: 4 })).toThrow(/no primary USD feed/)
 
     // A token with no wallet line is not stocked, even with a feed; a full stock sends nothing.
