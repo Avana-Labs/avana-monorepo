@@ -23,17 +23,13 @@ export interface RpcLogger {
 }
 
 export interface AvanaRPCManagerOptions {
-  /** Provider credentials by variable name. */
   readonly credentials?: Credentials;
-  /** Provider order for every chain (default alchemy, quicknode). */
   readonly providers?: readonly string[];
   /** Per-chain settings: provider order, explicit endpoints, freshness limits. */
   readonly chains?: Readonly<Record<number, ChainSettings>>;
-  /** Extra providers (or replacements), by id. */
   readonly registry?: Readonly<Record<string, RpcProvider>>;
   readonly transport?: Partial<TransportSettings>;
   readonly health?: Partial<HealthPolicy>;
-  /** Where failovers and recoveries are reported (redacted); console.warn by default, null for none. */
   readonly logger?: RpcLogger | null;
   readonly now?: () => number;
   readonly sleep?: (ms: number) => Promise<void>;
@@ -86,7 +82,6 @@ export class AvanaRPCManager {
     }
   }
 
-  /** A manager configured by the environment (config.ts lists the variables). */
   static fromEnv(env: Readonly<Record<string, string | undefined>> = process.env, options: Omit<AvanaRPCManagerOptions, "credentials" | "providers" | "chains"> = {}): AvanaRPCManager {
     const c = configFromEnv(env);
     return new AvanaRPCManager({ ...options, credentials: c.credentials, providers: c.providers, chains: c.chains });
@@ -96,10 +91,6 @@ export class AvanaRPCManager {
     return rpcChain(chainId);
   }
 
-  /**
-   * The chain's endpoints of `kind`, primary first: the explicit endpoint alone when one is set (RPC_<SYM>, as the
-   * Aave toolbox's getExplicitRPC), else every configured provider serving the chain, in the chain's order.
-   */
   endpoints(chainId: number, kind: EndpointKind = "http"): Endpoint[] {
     const c = rpcChain(chainId);
     const s = this.#chains[chainId] ?? {};
@@ -153,17 +144,14 @@ export class AvanaRPCManager {
     });
     layer = { rpc, transports };
     this.#layers.set(key, layer);
-    // Instantiate eagerly so a WebSocket connects (and reconnects) on its own.
     for (const e of health.endpoints) instance(e);
     return layer;
   }
 
-  /** The failover layer of the chain (health, probes, the send ledger). */
   failover(chainId: number, kind: EndpointKind = "http"): FailoverRpc {
     return this.#layer(chainId, kind).rpc;
   }
 
-  /** A viem transport over the chain's endpoints with failover: for wallet clients and anything built on viem. */
   transport(chainId: number, kind: EndpointKind = "http"): Transport {
     const layer = this.#layer(chainId, kind);
     const subscribe =
@@ -182,7 +170,6 @@ export class AvanaRPCManager {
     return this.#client(chainId, "http");
   }
 
-  /** The chain's PublicClient over WebSocket, one per chain: subscriptions, and requests with failover. */
   getWebSocketClient(chainId: number): PublicClient {
     return this.#client(chainId, "ws");
   }
@@ -197,17 +184,13 @@ export class AvanaRPCManager {
     return c;
   }
 
-  /** Probes every endpoint of the chain now and returns their health (no URL in it). */
   async probe(chainId: number, kind: EndpointKind = "http"): Promise<EndpointReport[]> {
     const layer = this.#layer(chainId, kind);
     await layer.rpc.probe();
     return layer.rpc.health.report();
   }
 
-  /**
-   * Probes the chain's endpoints and returns the one to use: the first in order that is in use after the probe. For a
-   * child process (forge, cast) that takes one URL. Throws, redacted, when every endpoint failed its probe.
-   */
+  /** Probes the chain's endpoints and returns the one to use: the first in order that is in use after the probe. For a child process (forge, cast) that takes one URL. */
   async selectHealthy(chainId: number, kind: EndpointKind = "http"): Promise<Endpoint> {
     const layer = this.#layer(chainId, kind);
     const results = await layer.rpc.probe();
@@ -218,7 +201,6 @@ export class AvanaRPCManager {
     return e;
   }
 
-  /** Takes `provider` out of use on the chain (a child process reported an infrastructure failure through it). */
   reportFailure(chainId: number, provider: string, failure: Parameters<HealthTracker["recordFailure"]>[1], kind: EndpointKind = "http"): void {
     const layer = this.#layer(chainId, kind);
     const e = layer.rpc.health.endpoints.find((x) => x.provider === provider);
@@ -235,7 +217,6 @@ export class AvanaRPCManager {
     return this.redactor.text(text);
   }
 
-  /** Closes the WebSocket connections. */
   async close(): Promise<void> {
     for (const layer of this.#layers.values()) {
       for (const t of layer.transports.values()) {

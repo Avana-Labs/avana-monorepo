@@ -21,7 +21,6 @@ import type { Redactor } from "./redact.ts";
 export type RequestArgs = { readonly method: string; readonly params?: unknown };
 export type RequestFn = (args: RequestArgs) => Promise<unknown>;
 
-/** What the failover layer of one chain and endpoint kind works with. */
 export interface FailoverContext {
   readonly chainId: number;
   readonly health: HealthTracker;
@@ -40,11 +39,8 @@ export interface SendRecord {
   readonly hash: Hex;
   readonly from: Hex;
   readonly nonce: number;
-  /** A provider accepted it (or it was found on chain or in a mempool). */
   accepted: boolean;
-  /** Providers whose send failed with an unknown outcome. */
   readonly unknownOn: string[];
-  /** Providers the bytes were sent to (including failed sends). */
   readonly sentTo: string[];
 }
 
@@ -53,7 +49,6 @@ const DATA = new Set(["eth_call", "eth_getCode", "eth_getStorageAt"]);
 const ALREADY_SENT = /already known|known transaction|already imported|already exists|ALREADY_EXISTS/i;
 const MAX_RETRY_AFTER_MS = 60_000;
 
-/** Checks the shape of a result (the content of a malformed one is not echoed). */
 function validate(chainId: number, method: string, result: unknown): void {
   if (QUANTITY.has(method) && !(typeof result === "string" && /^0x[0-9a-fA-F]+$/.test(result))) throw new InvalidRpcResponseError(method, `expected a hex quantity, got ${typeof result}`);
   if (DATA.has(method) && !(typeof result === "string" && /^0x([0-9a-fA-F]{2})*$/.test(result))) throw new InvalidRpcResponseError(method, `expected hex data, got ${typeof result}`);
@@ -114,7 +109,6 @@ export class FailoverRpc {
     throw new RpcUnavailableError(this.ctx.chainId, args.method, attempts, last?.error);
   }
 
-  /** Waits before attempt `i`, unless it moves to an endpoint in use (a failover is immediate). */
   async #backoff(i: number, e: Endpoint, last: { e: Endpoint; error: unknown } | undefined): Promise<void> {
     if (i === 0 || !last || (e !== last.e && !this.ctx.health.isDown(e))) return;
     const header = (last.error as { headers?: { get?: (n: string) => string | null } } | undefined)?.headers?.get?.("Retry-After");
@@ -122,7 +116,6 @@ export class FailoverRpc {
     await this.ctx.sleep(retryAfter ?? ~~(1 << (i - 1)) * this.ctx.settings.retryDelay);
   }
 
-  /** Scrubs `error`; rethrows it when it is not an infrastructure failure; else counts it and returns its kind. */
   #failure(e: Endpoint, error: unknown, method: string, attempt: number, t0: number): InfraFailure {
     this.ctx.redactor.error(error);
     const failure = classifyError(error);
@@ -172,7 +165,6 @@ export class FailoverRpc {
       await this.#backoff(i, e, last);
       const t0 = this.ctx.now();
       if (rec.unknownOn.length) {
-        // An earlier send may have reached the network: settle it on this endpoint before sending anything.
         let found: Awaited<ReturnType<FailoverRpc["lookup"]>>;
         try {
           found = await this.lookup(e, rec);
@@ -223,7 +215,6 @@ export class FailoverRpc {
     return pending > BigInt(rec.nonce) ? "nonce-pending" : "absent";
   }
 
-  /** Starts the probes that are due (recovery of endpoints out of use; the periodic freshness check), not awaited. */
   maintain(): void {
     if (this.#probing) return;
     const due = this.ctx.health.fullProbeDue() ? [...this.ctx.health.endpoints] : this.ctx.health.recoveryDue();
@@ -240,7 +231,6 @@ export class FailoverRpc {
     await this.#probing;
   }
 
-  /** Probes `endpoints` (all by default): chain ID, latest head, latency; applies the results to the health. */
   async probe(endpoints: readonly Endpoint[] = this.ctx.health.endpoints): Promise<Map<Endpoint, ProbeResult>> {
     const results = new Map<Endpoint, ProbeResult>(await Promise.all(endpoints.map(async (e) => [e, await this.#probeOne(e)] as const)));
     const { out, back } = this.ctx.health.applyProbes(results);
@@ -277,10 +267,7 @@ export class FailoverRpc {
   }
 }
 
-/**
- * A viem transport over the failover layer. Its own retries are off: FailoverRpc retries. For WebSocket endpoints
- * `subscribe` goes to the endpoint in use (viem's socket re-subscribes after it reconnects).
- */
+/** A viem transport over the failover layer. Its own retries are off: FailoverRpc retries. */
 export function failoverTransport(rpc: FailoverRpc, kind: "http" | "ws", subscribe?: (args: unknown) => Promise<unknown>): Transport {
   const providers = rpc.health.endpoints.map((e) => e.provider).join(",");
   return () =>

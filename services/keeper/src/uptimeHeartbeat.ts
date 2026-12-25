@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The uptime heartbeat: after a pass, a GET to the Better Stack heartbeat URL (KEEPER_UPTIME_HEARTBEAT_URL_FILE), at
-// most once a minute. Better Stack alerts when the beats stop, which a stalled or crashed runner cannot report itself.
-// The URL is a credential (anyone holding it can keep the monitor green), so it is read from a file and never logged:
-// a failure logs its status or error with the URL cut out. A beat is never retried and never blocks the pass.
+// Better Stack alerts when the beats stop, which a stalled or crashed runner cannot report itself.
 
 /** At most one beat per this interval; the passes between send none. */
 export const UPTIME_HEARTBEAT_MIN_INTERVAL_MS = 60_000;

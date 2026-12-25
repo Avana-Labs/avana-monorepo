@@ -1,17 +1,11 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// One chain's endpoints and their health. The first endpoint not out of use serves (the configured order: Alchemy,
-// then QuickNode). An endpoint goes out of use after `failoverAfter` consecutive infrastructure failures, or at once
-// when a probe finds its head stale or its chain wrong. It comes back only after `recoverAfter` consecutive good
-// probes, the first one `recoverCooldownMs` after it went out and the next ones `probeIntervalMs` apart, so a provider
-// that answers once between failures does not take the traffic back (no flapping).
+// One chain's endpoints and their health. An endpoint goes out of use after `failoverAfter` consecutive infrastructure failures, or at once when a probe finds its head stale or its chain wrong.
 
 import type { HealthPolicy } from "./config.ts";
 import type { InfraFailure } from "./errors.ts";
 import type { EndpointKind } from "./providers.ts";
 
-/** An endpoint of one chain. Its URL carries the provider's credentials: it is not enumerable, and an endpoint prints
- * as `provider:chain:kind`. */
 export class Endpoint {
   readonly provider: string;
   readonly chainId: number;
@@ -89,14 +83,12 @@ export class HealthTracker {
     return this.#s(e).down;
   }
 
-  /** The endpoints in the order to try: those in use in configured order, then those out of use, longest out first. */
   order(): Endpoint[] {
     const up = this.endpoints.filter((e) => !this.#s(e).down);
     const down = this.endpoints.filter((e) => this.#s(e).down).sort((a, b) => this.#s(a).downAt - this.#s(b).downAt);
     return [...up, ...down];
   }
 
-  /** The endpoint that serves now. */
   current(): Endpoint {
     return this.order()[0]!;
   }
@@ -109,7 +101,6 @@ export class HealthTracker {
     if (s.down && this.endpoints.every((x) => this.#s(x).down)) s.down = false;
   }
 
-  /** Counts an infrastructure failure; true when it takes the endpoint out of use. */
   recordFailure(e: Endpoint, failure: InfraFailure): boolean {
     const s = this.#s(e);
     s.failures++;
@@ -127,7 +118,6 @@ export class HealthTracker {
     return false;
   }
 
-  /** Endpoints out of use whose next recovery probe is due. */
   recoveryDue(): Endpoint[] {
     const t = this.now();
     return this.endpoints.filter((e) => {
@@ -141,11 +131,7 @@ export class HealthTracker {
     return this.policy.backgroundProbes && this.now() - this.lastFullProbeAt >= this.policy.probeIntervalMs;
   }
 
-  /**
-   * Applies probe results. A probe is good when it answered within maxLatencyMs, its head is at most maxLagBlocks
-   * behind the best head of this round (or the best head known) and at most maxHeadAgeMs old. Returns the endpoints
-   * whose use changed, for the log.
-   */
+  /** Applies probe results. A probe is good when it answered within maxLatencyMs, its head is at most maxLagBlocks behind the best head of this round (or the best head known) and at most maxHeadAgeMs old. */
   applyProbes(results: ReadonlyMap<Endpoint, ProbeResult>): { readonly out: Endpoint[]; readonly back: Endpoint[] } {
     const t = this.now();
     const out: Endpoint[] = [];
@@ -166,7 +152,6 @@ export class HealthTracker {
         else if (t - Number(r.timestamp) * 1000 > this.limits.maxHeadAgeMs) failure = "stale";
       }
       if (failure === undefined) {
-        // A good probe counts towards recovery only after the cool-down (a freshness probe can come sooner).
         if (s.down && t - s.downAt >= this.policy.recoverCooldownMs) {
           s.goodProbes++;
           if (s.goodProbes >= this.policy.recoverAfter) {
