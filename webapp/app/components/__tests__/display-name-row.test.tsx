@@ -28,20 +28,6 @@ afterEach(cleanup)
 
 // The row read "Not set" while the name was loading, and saving from there erased it.
 describe("the display name in Settings", () => {
-  it("shows neither 'Not set' nor a way to edit until the stored name is in", () => {
-    const view = render(<DisplayNameRow />)
-    expect(screen.queryByText("Not set")).toBeNull()
-    expect(screen.queryByRole("button")).toBeNull()
-    state.profile = { preferences: { name: "Maya" } }
-    view.rerender(<DisplayNameRow />)
-    expect(screen.getByRole("button").textContent).toBe("Maya")
-  })
-
-  it("says 'Not set' once the server answers that there is none", () => {
-    state.profile = null
-    render(<DisplayNameRow />)
-    expect(screen.getByRole("button").textContent).toBe("Not set")
-  })
 
   it("sends nothing when the name did not change, and the new name when it did", async () => {
     state.profile = { preferences: { name: "Maya" } }

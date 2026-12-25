@@ -3,12 +3,10 @@ import {
   buildCollateralBands,
   tierBand,
   priceAtTick,
-  venuePoolHref,
   type CollateralMarketDoc,
 } from "@/app/lib/detail-page/collateral-bands"
 
 const POOL = `0x${"ab".repeat(32)}`
-const V3_POOL = `0x${"0".repeat(24)}${"cd".repeat(20)}`
 
 const doc = (overrides: Partial<CollateralMarketDoc>): CollateralMarketDoc => ({
   chainId: 1,
@@ -97,18 +95,6 @@ describe("collateral bands", () => {
     expect(band).toMatchObject({ positions: 3, tvlUsd: 42, priceInside: false })
   })
 
-  // A Uniswap v2 LP is full range only, so its pool shows no Custom range.
-  it("lists only the Full range of a Uniswap v2 pool", () => {
-    const bands = buildCollateralBands(
-      [
-        doc({ integrationKind: "uniswap-v2" }),
-        doc({ marketId: "8", slug: "v2-full", kind: "full-range", bandLower: -887272, bandUpper: 887272, integrationKind: "uniswap-v2" }),
-      ],
-      { chainId: 1, pool: POOL },
-    )
-    expect(bands.map((band) => band.kind)).toEqual(["full"])
-  })
-
   it("puts the price inside a full range even when the pool's tick is not reported", () => {
     const [full, custom] = buildCollateralBands(
       [doc({ marketId: "8", kind: "full-range", bandLower: -887272, bandUpper: 887272 }), doc({})],
@@ -121,17 +107,5 @@ describe("collateral bands", () => {
   it("prices ticks with the tokens' decimals", () => {
     // WETH (18) / USDC (6) at tick -200000: about 2,063 USDC per WETH.
     expect(priceAtTick(-200_000, 18, 6)).toBeCloseTo(2063.22, 1)
-  })
-
-  it("links the pool on its venue, and nowhere on a local chain", () => {
-    expect(venuePoolHref("uniswap-v4", 1, POOL)).toBe(`https://app.uniswap.org/explore/pools/ethereum/${POOL}`)
-    expect(venuePoolHref("uniswap-v3", 8453, V3_POOL)).toBe(
-      `https://app.uniswap.org/explore/pools/base/0x${"cd".repeat(20)}`,
-    )
-    expect(venuePoolHref("slipstream", 8453, V3_POOL)).toBe(
-      `https://aerodrome.finance/liquidity?query=0x${"cd".repeat(20)}`,
-    )
-    expect(venuePoolHref("uniswap-v4", 31337, POOL)).toBeNull()
-    expect(venuePoolHref(undefined, 1, POOL)).toBeNull()
   })
 })

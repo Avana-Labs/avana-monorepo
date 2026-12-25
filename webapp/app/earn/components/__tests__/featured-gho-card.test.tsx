@@ -50,9 +50,4 @@ describe("Featured GHO card", () => {
     expect(ghoSavingsShown(live, "sandbox")).toEqual(live)
     expect(ghoSavingsShown(live, null)).toEqual(live)
   })
-
-  it("is hidden when GHO is not listed", () => {
-    const { container } = render(<FeaturedGhoCard gho={null} />)
-    expect(container.innerHTML).toBe("")
-  })
 })

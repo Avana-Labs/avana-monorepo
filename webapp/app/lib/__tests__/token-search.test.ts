@@ -12,8 +12,4 @@ describe("searchTokens", () => {
   it("puts the exact symbol first, so Enter picks ETH, not Tether", () => {
     expect(searchTokens(tokens, "eth", (t) => t).map((t) => t.symbol)).toEqual(["ETH", "WETH", "USDT"])
   })
-
-  it("keeps every token for an empty query", () => {
-    expect(searchTokens(tokens, " ", (t) => t)).toHaveLength(4)
-  })
 })

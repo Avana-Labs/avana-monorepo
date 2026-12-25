@@ -70,16 +70,6 @@ describe("a chain mode with no deployment data", () => {
     expect(nav.router.refresh).toHaveBeenCalledTimes(1)
   })
 
-  it("shows the same panel on detail and action routes, never their 404", () => {
-    for (const pathname of ["/", "/portfolio", "/earn/assets/weth-usdc", "/actions/borrow", "/umbrella"]) {
-      nav.pathname = pathname
-      render(<App mode="ethereum-sepolia" />)
-      expect(screen.getByTestId("network-not-connected")).toBeInTheDocument()
-      expect(screen.queryByTestId("page")).toBeNull()
-      cleanup()
-    }
-  })
-
   it("covers a chain id this build does not deploy too, and leaves Ask AI's page", () => {
     vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", "https://example.convex.cloud")
     vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "1")

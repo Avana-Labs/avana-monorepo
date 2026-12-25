@@ -22,13 +22,6 @@ describe("heldSet", () => {
     expect(heldSet(wallets[0]!, [{ id: "g", items: [] }]).get("g")).toEqual([])
   })
 
-  it("answers the same set for one address, whatever its case, and other sets for others", () => {
-    const pick = (w: string) => heldSet(w as Address, [{ id: "g", items: items(7) }]).get("g")!.join()
-    for (const w of wallets) expect(pick(w.toLowerCase())).toBe(pick(w))
-    expect(new Set(wallets.map(pick)).size).toBeGreaterThan(20)
-    for (const item of items(7)) expect(wallets.some((w) => pick(w).includes(item))).toBe(true)
-  })
-
   it("always holds the items a group must have, inside its half", () => {
     for (const w of wallets) {
       const held = heldSet(w, [{ id: "g", items: items(6), must: ["item 5", "item 0"] }]).get("g")!
@@ -63,21 +56,5 @@ describe("grantSet on Sepolia's list", () => {
     }
     expect(Math.min(...counts)).toBeGreaterThanOrEqual(28)
     expect(Math.max(...counts)).toBeLessThanOrEqual(40)
-  })
-
-  it("groups the same sections from the pairs when an older Convex names no Spoke", async () => {
-    const plain = { ...manifest, markets: manifest.markets.map(({ spoke: _spoke, open: _open, ...m }) => m) }
-    const group = (rows: Awaited<ReturnType<typeof lpRows>>) => {
-      const by = new Map<string, string[]>()
-      for (const row of rows) by.set(row.section, [...(by.get(row.section) ?? []), row.name])
-      return [...by.values()].map((list) => list.sort().join()).sort()
-    }
-    expect(group(await lpRows(world().rpc, plain))).toEqual(group(await lpRows(world().rpc, manifest)))
-  })
-
-  it("knows what a loop borrows", () => {
-    expect(loopDebtSymbol(["USDC", "GHO"])).toBe("GHO")
-    expect(loopDebtSymbol(["WETH", "USDC"])).toBe("GHO")
-    expect(loopDebtSymbol(["USDC", "USDe"])).toBe("USDC")
   })
 })

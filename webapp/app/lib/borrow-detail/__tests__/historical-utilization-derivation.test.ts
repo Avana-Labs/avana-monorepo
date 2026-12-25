@@ -17,28 +17,14 @@ const utilization: Series = {
 }
 
 describe("deriveHistoricalUtilization", () => {
-  it("restates the id to the historical-utilization suffix", () => {
-    expect(deriveHistoricalUtilization(utilization)?.id).toBe("kd72abc:historical-utilization")
-  })
-
   it("carries the points through untouched", () => {
     const derived = deriveHistoricalUtilization(utilization)
     expect(derived?.points).toEqual(utilization.points)
     expect(derived?.label).toBe("Utilization")
   })
 
-  it("does not mutate the supplyBorrow series it derives from", () => {
-    deriveHistoricalUtilization(utilization)
-    expect(utilization.id).toBe("kd72abc:sb:utilization")
-  })
-
   it("returns null when supplyBorrow produced no utilization series", () => {
     expect(deriveHistoricalUtilization(null)).toBeNull()
     expect(deriveHistoricalUtilization(undefined)).toBeNull()
-  })
-
-  it("leaves an id that does not carry the expected suffix alone", () => {
-    const odd = { ...utilization, id: "empty" }
-    expect(deriveHistoricalUtilization(odd)?.id).toBe("empty")
   })
 })

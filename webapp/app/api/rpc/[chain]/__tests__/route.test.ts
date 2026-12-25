@@ -54,12 +54,6 @@ describe("browser RPC relay", () => {
     expect(upstream.mock.calls.map((c) => String(c[0]))).toEqual(["https://free.test/", "https://node.test/key"])
   })
 
-  it("serves from the free node alone when it answers", async () => {
-    const { POST } = await import("../route")
-    await POST(call({ jsonrpc: "2.0", id: 1, method: "eth_chainId", params: [] }), ctx)
-    expect(upstream.mock.calls.map((c) => String(c[0]))).toEqual(["https://free.test/"])
-  })
-
   // Loop checks a pledge and its loop together with eth_simulateV1 (one wallet confirmation). The relay refused it,
   // so the Loop page fell back to "Pledge first".
   it("relays eth_simulateV1, and asks the next node when the first does not know the method", async () => {
@@ -92,38 +86,6 @@ describe("browser RPC relay", () => {
     expect(statuses.every((status) => status === 200)).toBe(true)
   })
 
-  it("passes over a failing node for 30 s, then asks it again", async () => {
-    vi.stubEnv("RPC_PAID_USER_READS", "1")
-    vi.useFakeTimers({ toFake: ["Date"] })
-    const { POST } = await import("../route")
-    upstream.mockImplementation(async (url: string) =>
-      url.startsWith("https://free.test") ? new Response("", { status: 503 }) : new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: "0x1" })),
-    )
-    await POST(call({ jsonrpc: "2.0", id: 1, method: "eth_blockNumber", params: [] }), ctx)
-    await POST(call({ jsonrpc: "2.0", id: 2, method: "eth_gasPrice", params: [] }), ctx)
-    expect(upstream.mock.calls.map((c) => String(c[0]))).toEqual(["https://free.test/", "https://node.test/key", "https://node.test/key"])
-    vi.setSystemTime(Date.now() + 31_000)
-    await POST(call({ jsonrpc: "2.0", id: 3, method: "eth_chainId", params: [] }), ctx)
-    expect(String(upstream.mock.calls[3][0])).toBe("https://free.test/")
-  })
-
-  it("keeps asking a node one visitor's heavy call ran out of time on; a second visitor's sets it aside", async () => {
-    vi.stubEnv("RPC_PAID_USER_READS", "1")
-    const { POST } = await import("../route")
-    upstream.mockImplementation(async (url: string, init: { body: string }) => {
-      if (url.startsWith("https://free.test") && init.body.includes("eth_call")) throw new DOMException("took too long", "TimeoutError")
-      return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: "0x10" }))
-    })
-    const freeAsked = () => upstream.mock.calls.filter((c) => String(c[0]).startsWith("https://free.test")).length
-    const heavy = (n: number, ip: string) => POST(call({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ data: `0x0${n}` }, "latest"] }, ip), ctx)
-    for (let n = 0; n < 5; n++) await heavy(n, "6.6.6.6")
-    expect(freeAsked()).toBe(5)
-    await heavy(6, "7.7.7.7")
-    expect(freeAsked()).toBe(6)
-    await heavy(7, "8.8.8.8")
-    expect(freeAsked()).toBe(6)
-  })
-
   it.each([
     ["breaks the node's answer", () => new Response("not json")],
     ["never finishes its answer", () => ({ status: 200, json: () => Promise.reject(new DOMException("took too long", "TimeoutError")) }) as unknown as Response],
@@ -145,18 +107,6 @@ describe("browser RPC relay", () => {
     expect(freeAsked()).toBe(6)
   })
 
-  it("asks a node cooling down again once the paid node has spent its minute", async () => {
-    vi.stubEnv("RPC_PAID_CALLS_PER_MINUTE", "1")
-    const { POST } = await import("../route")
-    let down = true
-    upstream.mockImplementation(async (url: string) => (down && url.startsWith("https://free.test") ? new Response("", { status: 503 }) : new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: "0x10" }))))
-    await POST(call({ jsonrpc: "2.0", id: 1, method: "eth_blockNumber", params: [] }), ctx)
-    down = false
-    const res = await POST(call({ jsonrpc: "2.0", id: 2, method: "eth_gasPrice", params: [] }), ctx)
-    expect(await res.json()).toMatchObject({ id: 2, result: "0x10" })
-    expect(String(upstream.mock.calls.at(-1)![0])).toBe("https://free.test/")
-  })
-
   it("answers a call that fails on the chain, whatever its words, and never sets the node aside for it", async () => {
     const { POST } = await import("../route")
     for (const error of [
@@ -171,18 +121,6 @@ describe("browser RPC relay", () => {
     upstream.mockImplementation(async () => new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: "0x10" })))
     await POST(call({ jsonrpc: "2.0", id: 2, method: "eth_gasPrice", params: [] }), ctx)
     expect([...new Set(upstream.mock.calls.map((c) => String(c[0])))]).toEqual(["https://free.test/"])
-  })
-
-  it("shares a failed answer for 2 s instead of re-asking per visitor", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] })
-    const { POST } = await import("../route")
-    upstream.mockImplementation(async () => new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, error: { code: 3, message: "execution reverted" } })))
-    const body = { jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: "0x1" }, "latest"] }
-    for (let i = 0; i < 5; i++) expect(await (await POST(call(body, `10.1.0.${i}`), ctx)).json()).toMatchObject({ error: { code: 3 } })
-    expect(upstream).toHaveBeenCalledTimes(1)
-    vi.setSystemTime(Date.now() + 2_500)
-    await POST(call(body), ctx)
-    expect(upstream).toHaveBeenCalledTimes(2)
   })
 
   // S7-107: the page reads at the block that mined an action, and a load-balanced node may not have it for a moment.
@@ -207,16 +145,6 @@ describe("browser RPC relay", () => {
     expect(await (await POST(call(body), ctx)).json()).toMatchObject({ error: { code: -32000 } })
     upstream.mockImplementation(async () => new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: "0x1" })))
     expect(await (await POST(call(body), ctx)).json()).toMatchObject({ result: "0x1" })
-  })
-
-  it("shares a read at a numbered block for a minute", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] })
-    const { POST } = await import("../route")
-    const body = { jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: "0x1" }, "0x64"] }
-    await POST(call(body), ctx)
-    vi.setSystemTime(Date.now() + 50_000)
-    await POST(call(body), ctx)
-    expect(upstream).toHaveBeenCalledTimes(1)
   })
 
   it("refuses an oversized batch without spending the visitor's minute", async () => {

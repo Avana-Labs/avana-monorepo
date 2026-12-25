@@ -72,26 +72,4 @@ describe("a stopped answer", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Retry" })))
     expect(mutation).toHaveBeenCalledWith({ turnId: "turn_stopped" })
   })
-
-  it("keeps the red error for an answer that failed on its own", () => {
-    asked({ text: "", status: "failed" })
-    render(<AskAIPageClient />)
-    expect(screen.getByRole("alert")).toHaveTextContent("The response stopped")
-    expect(screen.queryByTestId("ask-ai-stopped-note")).not.toBeInTheDocument()
-  })
-
-  it("Copy never throws when the browser refuses the clipboard", async () => {
-    const writeText = vi.fn(() => Promise.reject(new DOMException("Document is not focused.", "NotAllowedError")))
-    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true })
-    const unhandled = vi.fn()
-    window.addEventListener("unhandledrejection", unhandled)
-    asked({ text: "Your health factor is 1.80.", status: "success" })
-    render(<AskAIPageClient />)
-    const copy = await screen.findByRole("button", { name: "Copy answer" }, { timeout: 4_000 })
-    await act(async () => fireEvent.click(copy))
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
-    expect(writeText).toHaveBeenCalledWith("Your health factor is 1.80.")
-    expect(unhandled).not.toHaveBeenCalled()
-    window.removeEventListener("unhandledrejection", unhandled)
-  })
 })

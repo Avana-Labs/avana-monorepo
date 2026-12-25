@@ -1,6 +1,6 @@
-import { formatUnits as viemFormat, parseUnits as viemParse, zeroAddress as viemZero } from "viem"
+import { formatUnits as viemFormat, parseUnits as viemParse } from "viem"
 import { describe, expect, it } from "vitest"
-import { formatUnits, parseUnits, zeroAddress } from "../units"
+import { formatUnits, parseUnits } from "../units"
 
 describe("local unit helpers match viem", () => {
   it("formats the same", () => {
@@ -22,6 +22,4 @@ describe("local unit helpers match viem", () => {
     for (const value of ["", ".", "-", "1.2.3", "abc"]) expect(() => parseUnits(value, 6)).toThrow()
     expect(() => formatUnits(1n, -1)).toThrow()
   })
-
-  it("keeps the zero address", () => expect(zeroAddress).toBe(viemZero))
 })

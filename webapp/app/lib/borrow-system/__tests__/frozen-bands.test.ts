@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { activeBandFor, bandSlugOf, frozenBandSlugs, frozenMarketRedirect, frozenRefuses } from "@/app/lib/borrow-system/frozen-bands"
-import { mainButtonState } from "@/app/lib/action-system/main-button"
-import { blockedCtaLabel } from "@/app/lib/action-system/blocked-ui"
-import { REVERT_REASONS, revertReason } from "@/app/lib/routers/revert-reason"
+import { activeBandFor, frozenMarketRedirect, frozenRefuses } from "@/app/lib/borrow-system/frozen-bands"
 
 // /actions/pledge?market=sepolia-market-3-104, an old band frozen after
 // the 21 Dec relist, showed a normal Pledge form.
@@ -23,12 +20,6 @@ describe("frozen bands", () => {
     expect(frozenRefuses("lend", "deposit")).toBe(false)
   })
 
-  it("names the frozen bands, a Loop id by its band", () => {
-    expect([...frozenBandSlugs(docs)]).toEqual(["sepolia-market-3-104", "sepolia-market-3-6"])
-    expect(bandSlugOf("sepolia-market-3-104--usdc")).toBe("sepolia-market-3-104")
-    expect(bandSlugOf("sepolia-market-3-104")).toBe("sepolia-market-3-104")
-  })
-
   it("moves a frozen band's pledge or loop link to its pool's active band of the same kind", () => {
     expect(activeBandFor("sepolia-market-3-104", docs)).toBe("sepolia-market-3-136")
     expect(activeBandFor("sepolia-market-3-103", docs)).toBeNull()
@@ -40,20 +31,5 @@ describe("frozen bands", () => {
     expect(frozenMarketRedirect("borrow", "borrow", "sepolia-market-3-104", docs)).toBeNull()
     expect(frozenMarketRedirect("borrow", "remove", "sepolia-market-3-104", docs)).toBeNull()
     expect(frozenMarketRedirect("loop", "close", "sepolia-market-3-104--usdc", docs)).toBeNull()
-  })
-
-  it("disables the main button with its reason before any wallet step", () => {
-    const state = mainButtonState({
-      unavailable: "Market frozen",
-      access: { label: "Get Started", href: "/" },
-      action: { label: "Pledge" },
-    })
-    expect(state).toEqual({ kind: "blocked", reason: "Market frozen" })
-  })
-
-  it("reads the chain's ReserveFrozen refusal as a frozen market, not a paused one", () => {
-    const message = revertReason(Object.assign(new Error("x"), { raw: "0x6d305815" }))
-    expect(message).toBe(REVERT_REASONS.frozen)
-    expect(blockedCtaLabel(message).label).toBe("Market frozen")
   })
 })

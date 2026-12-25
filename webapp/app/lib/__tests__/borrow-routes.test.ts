@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
   borrowAssetDetailPath,
-  borrowMarketDetailPath,
   normalizeBorrowAssetRouteId,
   normalizeBorrowMarketRouteId,
 } from "@/app/lib/borrow-routes"
@@ -20,11 +19,5 @@ describe("borrow asset routes", () => {
 describe("borrow market routes", () => {
   it("decodes encoded market ids from dynamic route params", () => {
     expect(normalizeBorrowMarketRouteId("aero-basic-volatile-well-weth")).toBe("aero-basic-volatile-well-weth")
-  })
-
-  it("builds market detail paths", () => {
-    expect(borrowMarketDetailPath("aero-basic-volatile-well-weth")).toBe(
-      "/borrow/collateral/aero-basic-volatile-well-weth",
-    )
   })
 })

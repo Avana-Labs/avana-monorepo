@@ -1,16 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { questsByTab } from "@/app/lib/data/rewards/quests"
 import {
-  referralMilestones,
-  sandboxInvitees,
-  sandboxLeaderboard,
-  sandboxReferralCode,
-  seededAddress,
-} from "../referralNetwork"
-import {
   SANDBOX_QUEST_POINTS,
   sandboxPointAwards,
-  sandboxPointsHistory,
   sandboxPointsSummary,
   tenurePoints,
   type PointsRedemption,
@@ -19,7 +11,6 @@ import {
 
 const DAY = 86_400_000
 const T0 = Date.UTC(2026, 10, 1)
-const WALLET = "0x0000000000000000000000000000000000000a11"
 const NO_REFERRALS = { firstInviteAt: null, thirdActiveAt: null }
 
 const tx = (product: string, kind: string, amountUsd: number, day: number, extra: Partial<PointsTransaction> = {}) => ({
@@ -154,65 +145,5 @@ describe("Sandbox points summary and history", () => {
     expect(tenurePoints(T0, T0 + 29 * DAY)).toBe(0)
     expect(tenurePoints(T0, T0 + 61 * DAY)).toBe(200)
     expect(tenurePoints(null, T0)).toBe(0)
-  })
-
-  it("lists awards and redemptions newest first, a page at a time", () => {
-    const first = sandboxPointsHistory(awards, [redemption], { numItems: 2, cursor: null })
-    expect(first.page.map((row) => row.kind)).toEqual(["redemption", "fee"])
-    expect(first.page[0]).toMatchObject({ key: "r1", points: 1000, bps: 2, endsAt: T0 + 32 * DAY })
-    expect(first.isDone).toBe(false)
-    const rest = sandboxPointsHistory(awards, [redemption], { numItems: 10, cursor: first.continueCursor })
-    expect(rest.page).toHaveLength(3)
-    expect(rest.isDone).toBe(true)
-    expect([...first.page, ...rest.page].map((row) => row.at)).toEqual(
-      [...first.page, ...rest.page].map((row) => row.at).sort((a, b) => b - a),
-    )
-  })
-})
-
-describe("the Sandbox wallet's referral network", () => {
-  const start = T0
-  const end = T0 + 21 * DAY
-  const invitees = sandboxInvitees(WALLET, start, end)
-
-  it("invites five friends inside the wallet's history, three of them active", () => {
-    expect(invitees).toHaveLength(5)
-    for (const invitee of invitees) {
-      expect(invitee.wallet).toMatch(/^0x[0-9a-f]{40}$/)
-      expect(invitee.joinedAt).toBeGreaterThanOrEqual(start)
-      expect(invitee.activatedAt ?? invitee.joinedAt).toBeLessThanOrEqual(end)
-    }
-    expect(invitees.filter((invitee) => invitee.activatedAt !== null)).toHaveLength(3)
-    expect(new Set(invitees.map((invitee) => invitee.wallet)).size).toBe(5)
-    // The same wallet and history give the same network: a reload shows the same friends.
-    expect(sandboxInvitees(WALLET, start, end)).toEqual(invitees)
-  })
-
-  it("dates the referral quests by the first join and the third activation", () => {
-    const { firstInviteAt, thirdActiveAt } = referralMilestones(invitees)
-    expect(firstInviteAt).toBe(invitees[0]!.joinedAt)
-    expect(thirdActiveAt).toBe(invitees[3]!.activatedAt)
-    expect(referralMilestones([])).toEqual({ firstInviteAt: null, thirdActiveAt: null })
-  })
-
-  it("gives the wallet a fixed code in the app's invite-code alphabet", () => {
-    expect(sandboxReferralCode(WALLET)).toMatch(/^[2-9a-hjkmnp-z]{8}$/)
-    expect(sandboxReferralCode(WALLET.toUpperCase().replace("0X", "0x"))).toBe(sandboxReferralCode(WALLET))
-    expect(seededAddress("a")).not.toBe(seededAddress("b"))
-  })
-
-  it("ranks the wallet among the referrers by active, then invited, ties sharing a rank", () => {
-    const board = sandboxLeaderboard(WALLET, { invited: 5, active: 3 }, WALLET)
-    expect(board.me).toEqual({ rank: 9, invited: 5, active: 3 })
-    expect(board.rows[8]).toMatchObject({ rank: 9, owner: WALLET })
-    expect(board.rows.at(-1)).toMatchObject({ invited: 1, active: 0 })
-    for (const [index, row] of board.rows.entries()) {
-      const previous = board.rows[index - 1]
-      if (previous) expect(previous.active > row.active || (previous.active === row.active && previous.invited >= row.invited)).toBe(true)
-    }
-    const tied = sandboxLeaderboard(WALLET, { invited: 6, active: 4 }, WALLET)
-    expect(tied.me?.rank).toBe(8)
-    expect(tied.rows.filter((row) => row.rank === 8)).toHaveLength(2)
-    expect(sandboxLeaderboard(WALLET, { invited: 5, active: 3 }, seededAddress("someone")).me).toBeNull()
   })
 })

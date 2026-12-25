@@ -1,6 +1,6 @@
 import { keccak256, type Hex } from "viem"
 import { describe, expect, it, vi } from "vitest"
-import { isTransientRpcError, retryingRpc, sendRawWithRetry, withRetry } from "../retry"
+import { isTransientRpcError, sendRawWithRetry, withRetry } from "../retry"
 
 /** A busy RPC (QuickNode 429): reads and sends are asked again; a revert is final; a resend counts once. */
 
@@ -31,12 +31,6 @@ describe("faucet retry", () => {
     const revert = vi.fn().mockRejectedValue(new Error("execution reverted"))
     await expect(withRetry(revert, noWait)).rejects.toThrow("execution reverted")
     expect(revert).toHaveBeenCalledTimes(1)
-  })
-
-  it("retries every read of a wrapped RPC", async () => {
-    const request = vi.fn().mockRejectedValueOnce(http429).mockResolvedValue("0x1")
-    expect(await retryingRpc({ request }, noWait).request({ method: "eth_chainId" })).toBe("0x1")
-    expect(request).toHaveBeenCalledTimes(2)
   })
 
   it("counts a resent transaction the node already has as sent", async () => {

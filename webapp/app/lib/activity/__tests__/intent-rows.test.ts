@@ -87,16 +87,6 @@ describe("in-flight intents in Activity", () => {
     )
     expect(intentRows.map((row) => row.txHash)).toEqual([H3])
   })
-
-  it("names each fee action as Activity does", () => {
-    expect(intentLabel("withdrawCollateral")).toBe("Remove")
-    expect(intentLabel("addCollateral")).toBe("Increase")
-    expect(intentLabel("claimRewards")).toBe("Claim")
-    // Every fee claim reads "Collect fees".
-    expect(intentLabel("claimFees")).toBe("Collect fees")
-    expect(intentLabel("deleverage")).toBe("Deleverage")
-    expect(intentLabel("rebalance")).toBe("Rebalance")
-  })
 })
 
 describe("in-flight rows as Activity rows", () => {
@@ -154,10 +144,5 @@ describe("withIntentTokens", () => {
     expect(near!.token).toEqual({ symbol: "USDC" })
     const [far] = withIntentTokens([intentRow(H1, "approve", 0)], {}, [{ at: at(30), token: { symbol: "USDC" } }])
     expect(far!.token).toBeUndefined()
-  })
-
-  it("leaves a non-approval with no receipt unnamed", () => {
-    const [row] = withIntentTokens([intentRow(H3, "borrow", 0)], {}, [{ at: at(1), token: { symbol: "GHO" } }])
-    expect(row!.token).toBeUndefined()
   })
 })

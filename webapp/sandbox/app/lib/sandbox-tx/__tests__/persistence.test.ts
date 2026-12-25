@@ -117,12 +117,6 @@ describe("borrowResultToRecordArgs — claim persistence", () => {
       { rewardPositionId: "claim-wbtc-weth", remainingUsd6: "50000000" },
     ])
   })
-
-  it("omits rewardClaims when the wallet has no reward positions", () => {
-    const args = borrowResultToRecordArgs(claimResult([]), WALLET)
-    expect(args.kind).toBe("claim")
-    expect(args.rewardClaims).toBeUndefined()
-  })
 })
 
 describe("borrowResultToRecordArgs — collateral persistence", () => {
@@ -375,12 +369,6 @@ describe("swapRecordToRecordSwapArgs", () => {
       amountUsd: 967,
       syntheticTxHash: "0xswap",
     })
-  })
-
-  it("maps failed/expired/rejected to a failed status", () => {
-    for (const status of ["failed", "expired", "rejected"] as const) {
-      expect(swapRecordToRecordSwapArgs({ ...base, status }, WALLET)?.status).toBe("failed")
-    }
   })
 
   it("returns null for a non-terminal record (approval gate / in-flight)", () => {

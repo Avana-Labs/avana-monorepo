@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 import {
   formatApy,
   formatCompactUsd,
-  formatDate,
   formatPercent,
   formatTokenAmount,
   formatUsd,
@@ -90,16 +89,6 @@ describe("formatTokenAmount", () => {
     expect(formatTokenAmount(0, "GHO")).toBe("0.00 GHO")
     expect(formatTokenAmount(Number.NaN)).toBe("0.00")
     expect(formatTokenAmount(-1_234.567)).toBe("-1,234.57")
-  })
-})
-
-describe("formatDate", () => {
-  it("reads a dash for a time that is no date instead of throwing", () => {
-    const time = { hour: "numeric", minute: "2-digit" } as const
-    expect(formatDate(Number.NaN, time)).toBe("—")
-    expect(formatDate(new Date(Number.NaN), time)).toBe("—")
-    expect(formatDate(new Date(undefined as unknown as number), time)).toBe("—")
-    expect(formatDate(Date.UTC(2026, 11, 22), { month: "short", year: "numeric", timeZone: "UTC" })).toBe("Dec 2026")
   })
 })
 

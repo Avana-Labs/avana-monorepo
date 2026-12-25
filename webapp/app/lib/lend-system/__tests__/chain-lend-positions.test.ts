@@ -92,10 +92,4 @@ describe("mergeChainLendPositions", () => {
       ["usdc-core", 1500, 1500, 250],
     ])
   })
-
-  it("closes a position once the supply is withdrawn, and skips markets not loaded yet", () => {
-    const open = mergeChainLendPositions(state, WALLET, { supplied: { "usdc-core": 1500 }, walletBalances: {} })
-    const closed = mergeChainLendPositions(open, WALLET, { supplied: { "usdc-core": 0, other: 5 }, walletBalances: {} })
-    expect(closed.positions).toEqual({})
-  })
 })

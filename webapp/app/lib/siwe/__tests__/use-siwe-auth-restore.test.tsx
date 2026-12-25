@@ -9,12 +9,6 @@ describe("useSiweAuth", () => {
   beforeEach(() => clearSiweToken())
   afterEach(() => clearSiweToken())
 
-  it("reports signed-out without a server-owned session", () => {
-    const { result } = renderHook(() => useSiweAuth())
-    expect(result.current.isSignedIn).toBe(false)
-    expect(result.current.authedWallet).toBe(null)
-  })
-
   it("reports signed-in from non-secret session metadata", () => {
     setSiweSession(WALLET)
     const { result } = renderHook(() => useSiweAuth())

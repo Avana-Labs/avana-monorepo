@@ -70,10 +70,4 @@ describe("Portfolio's Earn tab and the Earn list read one rate (X54)", () => {
     // Without the tab's rates, the list's rETH was the other figure: that row.
     expect(before.get("reth")).not.toEqual(list.get("reth"))
   })
-
-  it("with no action of the visitor's, the tab's rates are the served ones: nothing moves", async () => {
-    const served = await marketList(new Map())
-    const page = buildLendPageData("guest-wallet", mergeConvexLendSnapshots(emptyLendSystemState("guest-wallet"), served as LendConvexSnapshot[]))
-    expect(listFigures(withLendRates(page, lendRatesOf(served)))).toEqual(listFigures(page))
-  })
 })

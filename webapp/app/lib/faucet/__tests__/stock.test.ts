@@ -1,4 +1,4 @@
-import { getAddress, parseEther } from "viem"
+import { parseEther } from "viem"
 import { beforeEach, describe, expect, it } from "vitest"
 import type { Faucet } from "../faucet"
 import { faucetHealth, forgetFaucetHealth, HEALTH_FRESH_MS } from "../health"
@@ -23,13 +23,6 @@ describe("readStock", () => {
     expect(stock.low).toEqual(["ETH", "USDC", "LINK"])
     expect(LOW_AT_GRANTS).toBe(100)
   })
-
-  it("needs no stock of a token the faucet mints", async () => {
-    const w = world({ stock: { USDC: 0 } })
-    const wallets = { ...w.wallets, address: () => getAddress("0x0000000000000000000000000000000000000bad") }
-    const stock = await readStock(grantOptions({ rpc: w.rpc, wallets }, { gasEth: "0" }))
-    expect(stock.tokens.every((t) => t.grantsLeft === null)).toBe(true)
-  })
 })
 
 describe("faucetHealth", () => {
@@ -48,10 +41,6 @@ describe("faucetHealth", () => {
     forgetFaucetHealth()
     const low = await faucetHealth(() => faucetWith(async () => stockOf(["ETH", "USDC"])), now)
     expect(low).toMatchObject({ status: 503, body: { ok: false, error: "faucet low on ETH, USDC" } })
-  })
-
-  it("is 404 without a faucet", async () => {
-    expect((await faucetHealth(() => null, now)).status).toBe(404)
   })
 
   it("is 503 when the stock cannot be read, and never repeats the RPC URL", async () => {

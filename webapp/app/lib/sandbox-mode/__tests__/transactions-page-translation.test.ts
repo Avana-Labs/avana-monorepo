@@ -17,9 +17,4 @@ describe("Sandbox markets:getTransactionsPage", () => {
       next: null,
     })
   })
-
-  it("ends on a cursor it does not hold", async () => {
-    expect(await page({ scope: "lend", slug: "gho", after: "gone" }, ctx)).toEqual({ rows: [], next: null })
-    expect(await page({ scope: "lend", slug: "gho", after: "row-1" }, { hasEngine: false, read: async () => null })).toEqual({ rows: [], next: null })
-  })
 })

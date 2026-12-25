@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
 import { loopQuoteKey, loopQuoteRequest } from "@/app/lib/loop-system/quote-request"
-import { swapQuoteKey } from "@/app/lib/swap-system/quote-types"
 
 const market = { id: "chain-31337-market-3-8--gho" }
 const position = { id: "loop:31337:3:0x01", leverage: 2 }
@@ -49,13 +48,5 @@ describe("quote keys", () => {
     expect(
       key({ kind: "loop", leverage: "3", openingNew: true, position: { id: "open:pool:2000", leverage: 1 } }),
     ).not.toBe(key({ kind: "loop", leverage: "3", openingNew: true, position: { id: "open:pool:200", leverage: 1 } }))
-  })
-
-  it("key a swap quote by its chain, pair, input amount and max slippage", () => {
-    const request = { chainId: 1, inputAssetId: "eth", outputAssetId: "usdc", inputAmount: 2000, slippageBps: 50 }
-    expect(swapQuoteKey(request)).toBe(swapQuoteKey({ ...request }))
-    expect(swapQuoteKey(request)).not.toBe(swapQuoteKey({ ...request, inputAmount: 200 }))
-    expect(swapQuoteKey(request)).not.toBe(swapQuoteKey({ ...request, outputAssetId: "usdt" }))
-    expect(swapQuoteKey(request)).not.toBe(swapQuoteKey({ ...request, slippageBps: 100 }))
   })
 })

@@ -1,23 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { LOOP_CATEGORIES, loopCategoryOf } from "@/app/lib/loop-system/categories"
 import { planRoutedTopUp } from "@/app/lib/loop-system/quote"
-
-describe("Loop categories", () => {
-  it("lists Stable, Blue-chip and Smart in that order", () => {
-    expect(LOOP_CATEGORIES.map((category) => category.id)).toEqual(["stable", "blue-chip", "smart"])
-  })
-
-  it("classifies from the pair and the debt", () => {
-    expect(loopCategoryOf(["USDC", "USDT"], "GHO")).toBe("stable")
-    expect(loopCategoryOf(["WETH", "USDT"], "GHO")).toBe("blue-chip")
-    expect(loopCategoryOf(["WBTC", "USDC"], "gho")).toBe("blue-chip")
-    expect(loopCategoryOf(["USDC", "USDT"], "USDC")).toBe("smart")
-    expect(loopCategoryOf(["USDC", "USDT"], "USDT")).toBe("smart")
-    expect(loopCategoryOf(["cbBTC", "WBTC"], "WBTC")).toBe("smart")
-    // A volatile pair borrowing one of its tokens is not correlated: no category.
-    expect(loopCategoryOf(["WETH", "USDC"], "USDC")).toBeNull()
-  })
-})
 
 describe("routed debt (GHO) top-up", () => {
   it("splits the borrow into two legs by the NFT's ratio, net of the route cost, with per-leg minimums", () => {

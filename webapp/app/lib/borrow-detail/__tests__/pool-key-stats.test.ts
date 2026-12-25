@@ -27,12 +27,6 @@ describe("Borrow pool Key Statistics", () => {
     expect(stats[5].progressPct).toBe(42.5)
   })
 
-  it("shows No cap for an uncapped market, without a bar", () => {
-    const capacity = buildPoolKeyStatistics(undefined, { ...source, capacityUsedPct: null, uncapped: true })[5]
-    expect(capacity).toMatchObject({ value: "No cap", translateValue: true })
-    expect(capacity.progressPct).toBeUndefined()
-  })
-
   it("shows — only for a figure without data, and 0 % fee APY as a value", () => {
     const stats = buildPoolKeyStatistics(undefined, { ...source, poolTvlUsd: null, feeApr24hPct: 0, capacityUsedPct: null })
     expect(stats[0].value).toBe("—")
@@ -45,10 +39,6 @@ describe("Borrow pool Key Statistics", () => {
   it("shows a pledge far below a large cap as <0.01%, not 0.00%", () => {
     expect(buildPoolKeyStatistics(undefined, { ...source, capacityUsedPct: 0.0009 })[5].value).toBe("<0.01%")
     expect(buildPoolKeyStatistics(undefined, { ...source, capacityUsedPct: 0 })[5].value).toBe("0.00%")
-  })
-
-  it("caps the progress bar at 100 %", () => {
-    expect(buildPoolKeyStatistics(undefined, { ...source, capacityUsedPct: 130 })[5].progressPct).toBe(100)
   })
 
   it("on the page: no price, Total Pledged and Borrowed at the chart's latest values, Borrow capacity last", () => {

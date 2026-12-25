@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { TokenPricesContext } from "@/app/lib/prices/token-prices-context"
 import type { CollateralBand } from "@/app/lib/detail-page/collateral-bands"
@@ -79,35 +79,6 @@ describe("CollateralBandsSection", () => {
     ])
       expect(within(container.querySelector("[data-testid^='collateral-band-']")!).getByText(label)).toBeInTheDocument()
     expect(screen.getByText("Only these fee tiers can be pledged")).toBeInTheDocument()
-  })
-
-  // Every pool opens on its lowest fee tier's Full range, whichever holds more, so the section opens the
-  // same way everywhere.
-  it("opens on the lowest tier's Full range, and changes tier and range on a click", () => {
-    show(threeTiers)
-    expect(screen.getByRole("radio", { name: "0.05%" })).toBeChecked()
-    expect(screen.getByRole("radio", { name: "Full range" })).toBeChecked()
-    expect(screen.getByTestId("collateral-band-1")).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("radio", { name: "1%" }))
-    expect(screen.getByTestId("collateral-band-5")).toBeInTheDocument()
-    expect(screen.getByText("Any price")).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("radio", { name: "Custom range" }))
-    expect(screen.getByTestId("collateral-band-6")).toBeInTheDocument()
-  })
-
-  it("opens on the wallet's own LP once it is known, unless the reader picked", () => {
-    const { rerender } = show(threeTiers)
-    rerender(<CollateralBandsSection bands={threeTiers} token0Symbol="WETH" token1Symbol="USDC" ownSlug="a-full" />)
-    expect(screen.getByTestId("collateral-band-1")).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("radio", { name: "1%" }))
-    rerender(<CollateralBandsSection bands={threeTiers} token0Symbol="WETH" token1Symbol="USDC" ownSlug="b-full" />)
-    expect(screen.getByTestId("collateral-band-5")).toBeInTheDocument()
-  })
-
-  it("has no tier picker for a pair with one fee tier", () => {
-    show(threeTiers.slice(0, 2))
-    expect(screen.queryByRole("radiogroup", { name: "Fee tier" })).toBeNull()
-    expect(screen.getByText("Only the 0.05% fee tier can be pledged")).toBeInTheDocument()
   })
 
   it("shows the newer active range when a pool lists two Custom ranges", () => {

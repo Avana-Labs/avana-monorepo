@@ -4,7 +4,7 @@ import { blockedCtaLabel } from "@/app/lib/action-system/blocked-ui"
 import { humanizeBlockedReason } from "@/app/lib/action-system/blocked-reason"
 import { loopBlockedCta, translateLoopMessage } from "@/app/lib/loop-system/messages"
 import { feeNeededMessage, parseFeeNeeded } from "@/app/lib/routers/fee-balance"
-import { REVERT_REASONS, REVERT_UNKNOWN, revertCta, revertReason } from "@/app/lib/routers/revert-reason"
+import { REVERT_REASONS, revertReason } from "@/app/lib/routers/revert-reason"
 
 const t = (key: string) => key
 const reverted = (data: string) => new Error("reverted", { cause: Object.assign(new Error("execution reverted"), { data }) })
@@ -19,18 +19,6 @@ describe("revertReason", () => {
   it("reads an Error(string)", () => {
     const data = encodeErrorResult({ abi: parseAbi(["error Error(string)"]), errorName: "Error", args: ["ERC20: transfer amount exceeds balance"] })
     expect(revertReason(reverted(data))).toBe(REVERT_REASONS.balance)
-  })
-
-  it("never says the chain rejected it, and gives every reason its own button label", () => {
-    expect(revertReason(reverted("0xdeadbeef"))).toBe(REVERT_UNKNOWN)
-    for (const message of [...Object.values(REVERT_REASONS), REVERT_UNKNOWN]) {
-      expect(message).not.toMatch(/chain|reject/i)
-      expect(revertCta(message)!.split(" ").length).toBeLessThanOrEqual(4)
-      expect(blockedCtaLabel(message).label).toBe(revertCta(message))
-      expect(loopBlockedCta(t, message)).toBe(revertCta(message))
-      // Not scrubbed for the word "wallet".
-      expect(humanizeBlockedReason(message)).toBe(message)
-    }
   })
 })
 

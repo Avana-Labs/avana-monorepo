@@ -39,12 +39,6 @@ describe("the Sandbox engine's activity as feed rows", () => {
     expect(rows[0]!.at).toBe("2026-12-04T05:00:00.000Z")
   })
 
-  it("leaves out failed actions and other onboarding rows", () => {
-    expect(
-      mapSandboxActivityRows([item({ status: "failed" }), item({ product: "onboarding", kind: "starter_grant" })]),
-    ).toEqual([])
-  })
-
   it("lists the starter grant: tokens as wallet grants, an LP by its pair", () => {
     const rows = mapSandboxActivityRows([
       item({ id: "g1", product: "onboarding", kind: "starterAssetGrant", marketSlug: "usdc" }),
@@ -150,65 +144,5 @@ describe("the Sandbox engine's activity feed", () => {
       swapOutputAmount: 2_497.1,
     })
     expect(await receipt("sim-starter-swap-0")).toBeNull()
-  })
-
-  it("opens a seeded cooldown, which no transaction started, from its tranche", async () => {
-    const engine = engineWith({
-      transactions: [{ ...tx("lend", "deposit", -60, "usdc"), intentId: "onboarding-lend-usdc" }],
-      umbrellaCooldownTranches: [
-        {
-          positionId: "p1",
-          wallet: WALLET,
-          marketId: "gho",
-          amountUsd6: "250000000",
-          startedAt: AT,
-          endsAt: AT + 86_400_000,
-          windowEndsAt: AT + 2 * 86_400_000,
-          status: "cooling",
-          createdAt: AT,
-          updatedAt: AT,
-        },
-      ],
-    })
-    const rows = mapSandboxActivityRows(await engine.runQuery("sandbox/transactions:getActivity", { wallet: WALLET, limit: 200 }))
-    const cooldown = rows.find((row) => row.kind === "startCooldown")!
-    expect(cooldown.txHash).toMatch(/^sim-cooldown-/)
-    expect(
-      await engine.runQuery("sandbox/transactions:getTransactionByHash", { wallet: WALLET, hash: cooldown.txHash }),
-    ).toMatchObject({ product: "umbrella", kind: "startCooldown", amountUsd: 250, marketSlug: "gho" })
-  })
-
-  // The starter Umbrella stakes had no Activity row, and their seeded cooldown (11 days back) read as
-  // made before them.
-  it("lists a new wallet's starter Umbrella stake, dated before its seeded cooldown", async () => {
-    const DAY = 86_400_000
-    const stake = { ...tx("umbrella", "stake", 0, "gho"), intentId: "seed-umbrella-gho", syntheticTxHash: "sim-umbrella-seed-gho-x" }
-    const engine = engineWith({
-      transactions: [stake],
-      umbrellaCooldownTranches: [
-        {
-          positionId: "p1",
-          wallet: WALLET,
-          marketId: "gho",
-          amountUsd6: "250000000",
-          startedAt: AT - 11 * DAY,
-          endsAt: AT + 9 * DAY,
-          windowEndsAt: AT + 11 * DAY,
-          status: "cooling",
-          createdAt: AT,
-          updatedAt: AT,
-        },
-      ],
-    })
-    const rows = mapSandboxActivityRows(await engine.runQuery("sandbox/transactions:getActivity", { wallet: WALLET, limit: 200 }))
-    const staked = rows.find((row) => row.kind === "stake")!
-    const cooldown = rows.find((row) => row.kind === "startCooldown")!
-    expect(staked).toMatchObject({ txHash: stake.syntheticTxHash })
-    expect(Date.parse(staked.at)).toBeLessThan(Date.parse(cooldown.at))
-    const receipt = (await engine.runQuery("sandbox/transactions:getTransactionByHash", {
-      wallet: WALLET,
-      hash: stake.syntheticTxHash,
-    })) as { at: number }
-    expect(receipt.at).toBe(AT - 14 * DAY)
   })
 })

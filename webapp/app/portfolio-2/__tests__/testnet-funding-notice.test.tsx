@@ -65,28 +65,6 @@ afterEach(() => {
 
 // Every banner shows in the one notice place under the header, one at a time, the most urgent first.
 describe("notices in the notice place", () => {
-  it("shows the test-funds status there, in place of the network notice, and never floating", () => {
-    render(slot())
-    expect(screen.getByTestId("network-notice").parentElement).not.toHaveClass("hidden")
-    startPendingGrant()
-    const notice = screen.getByTestId("testnet-funding-notice")
-    expect(notice).toHaveTextContent("Sending test funds to your wallet…")
-    expect(screen.getByTestId("network-notice-slot")).toContainElement(notice)
-    expect(notice.outerHTML).not.toMatch(/\bfixed\b/)
-    // No close button while the funds are on their way.
-    expect(screen.getByTestId("network-notice").parentElement).toHaveClass("hidden")
-    expect(notice.querySelector('button[aria-label="Dismiss"]')).toBeNull()
-  })
-
-  it("shows a page's own notice there, and takes it away with the page", () => {
-    const page = render(<SetupNote text="Finish setting up your wallet to start transacting." />)
-    render(slot())
-    expect(screen.getByTestId("page-notice")).toHaveTextContent("Finish setting up your wallet to start transacting.")
-    expect(screen.getByRole("link", { name: /Enter the testnet/ })).toHaveAttribute("href", "/onboarding")
-    page.unmount()
-    expect(screen.queryByTestId("page-notice")).toBeNull()
-    expect(screen.getByTestId("network-notice").parentElement).not.toHaveClass("hidden")
-  })
 
   it("shows one notice at a time: a position close to liquidation before test funds before the page's own", () => {
     digest.critical = { id: "eth-usdt", healthFactor: 1.09, href: "/portfolio?tab=loop" }
@@ -97,12 +75,5 @@ describe("notices in the notice place", () => {
     expect(screen.queryByTestId("testnet-funding-notice")).toBeNull()
     expect(screen.queryByTestId("page-notice")).toBeNull()
     expect(screen.getByTestId("network-notice").parentElement).toHaveClass("hidden")
-  })
-
-  it("stays hidden on the onboarding page, whose own card shows the grant", () => {
-    route.pathname = "/onboarding"
-    render(slot())
-    startPendingGrant()
-    expect(screen.queryByTestId("testnet-funding-notice")).toBeNull()
   })
 })

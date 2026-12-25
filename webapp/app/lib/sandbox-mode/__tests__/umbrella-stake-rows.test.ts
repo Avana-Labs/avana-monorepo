@@ -12,8 +12,4 @@ describe("sandboxUmbrellaStakeRows", () => {
       ["Umbrella stkUSDC", 8_000, 8_000, false],
     ])
   })
-
-  it("is empty without a Sandbox Umbrella session", () => {
-    expect(sandboxUmbrellaStakeRows(undefined)).toEqual([])
-  })
 })

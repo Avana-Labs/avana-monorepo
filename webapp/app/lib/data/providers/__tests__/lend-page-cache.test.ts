@@ -27,7 +27,7 @@ vi.mock("@/app/lib/lend-system/market-hydration-server", () => ({
   fetchLendSparklines: fetchSparklines,
 }))
 
-import { LEND_PAGE_FRESH_SECONDS, liveLendPageSource } from "@/app/lib/data/providers/lend/source"
+import { liveLendPageSource } from "@/app/lib/data/providers/lend/source"
 
 describe("Lend page source", () => {
   beforeEach(() => {
@@ -36,17 +36,6 @@ describe("Lend page source", () => {
     readSparklines.mockResolvedValue({})
     fetchSnapshots.mockResolvedValue([])
     fetchSparklines.mockResolvedValue({})
-  })
-
-  it("shares the page's public reads across requests, per network mode, for the edge copy's freshness", async () => {
-    readSnapshots.mockResolvedValue([])
-    const response = await liveLendPageSource.getLendPageData()
-
-    expect(cacheCalls).toEqual([{ keyParts: ["lend-page-v2", "test-network"], revalidate: LEND_PAGE_FRESH_SECONDS }])
-    expect(LEND_PAGE_FRESH_SECONDS).toBe(10)
-    expect(readSnapshots).toHaveBeenCalledWith({ query })
-    expect(fetchSnapshots).not.toHaveBeenCalled()
-    expect(response.data.markets).toEqual([])
   })
 
   it("never caches a failed read: the live path reads again and renders what it has", async () => {

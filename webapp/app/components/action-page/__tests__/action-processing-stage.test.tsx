@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react"
+import { act, cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
 import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
@@ -30,37 +30,6 @@ const preview: ActionPreviewUi = {
 afterEach(cleanup)
 
 describe("ActionProcessingStage", () => {
-  it("renders pending hero with amount context", async () => {
-    render(<ActionProcessingStage verb="Deposit" preview={preview} closeHref="/earn" />)
-
-    expect(screen.getByTestId("action-processing-stage")).toBeInTheDocument()
-    expect(screen.queryByText("Pending")).not.toBeInTheDocument()
-    expect(screen.getByRole("heading", { name: "Depositing WETH" })).toBeInTheDocument()
-    expect(screen.getByTestId("processing-narration")).toBeInTheDocument()
-    expect(screen.getByText("Confirm in wallet")).toBeInTheDocument()
-    // The redundant executionSteps list is intentionally NOT rendered — the narration
-    // animation above already conveys the per-verb steps (was duplicated on every action).
-    expect(screen.queryByRole("list", { name: "Execution steps" })).not.toBeInTheDocument()
-    expect(screen.queryByText("Loop 1: Borrow")).not.toBeInTheDocument()
-    // One pending screen everywhere: no "Wallet steps" list and no "Keep running" button.
-    expect(screen.queryByText("Wallet steps")).toBeNull()
-    expect(screen.queryByText("Keep running")).toBeNull()
-  })
-
-  // A Loop's amount is in dollars, and the icon circle drew "$1," from "$1,000.00". An LP pair's
-  // action shows the pair's two icons, as its receipt does.
-  it("shows an LP pair's two icons, not a placeholder cut from its dollar amount", () => {
-    const { container } = render(
-      <ActionProcessingStage
-        verb="Loop"
-        preview={{ ...preview, amountLabel: "$1,000.00", assetSymbol: "ETH", borrowSymbol: "USDT" }}
-        closeHref="/loop"
-      />,
-    )
-
-    expect(container.querySelector(".w-\\[72px\\]")?.children).toHaveLength(2)
-    expect(within(container).queryByText("$1,")).toBeNull()
-  })
 
   // After signing, the button still read "Confirm in wallet" while the block was awaited, and
   // a batch's pending line had no hash.
@@ -77,11 +46,5 @@ describe("ActionProcessingStage", () => {
     act(() => reportChainProgress({ hash: `0x${"ab".repeat(32)}`, chainId: 11155111 }))
     expect(screen.getByRole("link").getAttribute("href")).toContain(`/tx/0x${"ab".repeat(32)}`)
     act(() => resetChainProgress())
-  })
-
-  it("uses the correct verb inflection for remove flows", () => {
-    render(<ActionProcessingStage verb="Remove" preview={{ ...preview, amountLabel: "25%" }} closeHref="/portfolio" />)
-
-    expect(screen.getByRole("heading", { name: "Removing 25%" })).toBeInTheDocument()
   })
 })

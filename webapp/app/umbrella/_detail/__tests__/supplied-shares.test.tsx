@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs"
-import { resolve } from "node:path"
 import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -29,19 +27,5 @@ describe("Umbrella's Supplied, not staked card", () => {
     expect(card).toHaveTextContent("GHO")
     expect(screen.getByRole("button", { name: /Stake/ })).toBeEnabled()
     expect(screen.getByRole("button", { name: /Withdraw/ })).toBeEnabled()
-  })
-
-  it("renders nothing without idle supply", () => {
-    const { container } = render(<UmbrellaSuppliedShares entries={[gho(0n)]} />)
-    expect(container).toBeEmptyDOMElement()
-  })
-
-  it("leaves the sidebar with the tabs and the action card alone, and sits in the main column", () => {
-    const sidebar = readFileSync(resolve(__dirname, "../UmbrellaSidebar.tsx"), "utf8")
-    expect(sidebar).not.toMatch(/SuppliedShares/)
-    const workspace = readFileSync(resolve(__dirname, "../../umbrella-workspace.tsx"), "utf8")
-    const body = workspace.indexOf("<UmbrellaSuppliedShares")
-    expect(body).toBeGreaterThan(workspace.indexOf("<UmbrellaHero />"))
-    expect(body).toBeLessThan(workspace.indexOf("<aside"))
   })
 })

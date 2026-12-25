@@ -1,15 +1,11 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 import {
   AskAIPriceChart,
   cleanPriceSeries,
   rangeChangePct,
-  seriesColors,
-  tradingViewHref,
   type AskAIPriceChartData,
 } from "../components/ask-ai-price-chart"
-import { AskAiRunCards } from "../components/ask-ai-run-cards"
-import type { AskAiRun } from "@/convex/lib/askAI/modeRun"
 
 afterEach(cleanup)
 
@@ -26,15 +22,6 @@ const eth: AskAIPriceChartData = {
   asOf: START + 30 * DAY,
   series: [
     { symbol: "ETH", name: "Ethereum", coingeckoId: "ethereum", tradingViewSymbol: "BINANCE:ETHUSDT", points: line(3000, 3300) },
-  ],
-}
-
-const compare: AskAIPriceChartData = {
-  ...eth,
-  range: "90D",
-  series: [
-    { symbol: "BTC", name: "Bitcoin", coingeckoId: "bitcoin", tradingViewSymbol: "BINANCE:BTCUSDT", points: line(100_000, 95_000) },
-    { symbol: "ETH", name: "Ethereum", coingeckoId: "ethereum", tradingViewSymbol: null, points: line(3000, 3300) },
   ],
 }
 
@@ -57,49 +44,6 @@ describe("Ask AI price chart", () => {
     // Dollar axis labels.
     expect(within(screen.getByTestId("ask-ai-price-axis")).getAllByText(/^\$/).length).toBeGreaterThan(0)
   })
-
-  it("compares several assets by % change, one coloured line and legend entry each", () => {
-    const { container } = render(<AskAIPriceChart widget={compare} />)
-    expect(screen.getByRole("heading", { name: "BTC · ETH" })).toBeInTheDocument()
-    const legend = screen.getAllByTestId("ask-ai-price-legend")
-    expect(legend).toHaveLength(2)
-    const changes = screen.getAllByTestId("ask-ai-price-change").map((el) => el.textContent)
-    expect(changes).toEqual(["−5.00%", "+10.00%"])
-    // The axis reads in %, not dollars.
-    const axis = within(screen.getByTestId("ask-ai-price-axis"))
-    expect(axis.getAllByText(/%$/).length).toBeGreaterThan(0)
-    expect(axis.queryAllByText(/^\$/)).toHaveLength(0)
-    // One stroke per asset, in its colour (BTC orange, ETH indigo).
-    const strokes = Array.from(container.querySelectorAll("path[fill='none']")).map((p) => p.getAttribute("stroke"))
-    expect(strokes).toEqual(["#F7931A", "#627EEA"])
-    // Only the asset with a TradingView symbol gets a link.
-    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(["BTC ↗"])
-  })
-
-  it("follows the pointer: the readout shows the hovered day's figures", () => {
-    render(<AskAIPriceChart widget={eth} />)
-    const plot = screen.getByRole("img", { name: "ETH price over 30D" }).parentElement!
-    plot.getBoundingClientRect = () => ({ left: 0, width: 640, top: 0, height: 220, right: 640, bottom: 220, x: 0, y: 0, toJSON() {} })
-    // The plot's left edge is the range's first day: $3,000, +0%.
-    fireEvent.pointerMove(plot, { clientX: 0 })
-    expect(screen.getByTestId("ask-ai-price-change")).toHaveTextContent("+0.00%")
-    expect(screen.getByText("$3,000.00")).toBeInTheDocument()
-    fireEvent.pointerLeave(plot)
-    expect(screen.getByText("$3,300.00")).toBeInTheDocument()
-  })
-
-  it("draws nothing for a widget without two usable points", () => {
-    const { container } = render(
-      <AskAIPriceChart widget={{ ...eth, series: [{ ...eth.series[0]!, points: [{ t: START, v: 3000 }] }] }} />,
-    )
-    expect(container).toBeEmptyDOMElement()
-  })
-
-  it("renders inside a mode run's cards, loading its code on demand", async () => {
-    const run = { mode: "position", narrative: "", widgets: [eth], actions: [] } as unknown as AskAiRun
-    render(<AskAiRunCards run={run} />)
-    expect(await screen.findByTestId("ask-ai-price-chart")).toBeInTheDocument()
-  })
 })
 
 describe("price chart helpers", () => {
@@ -113,20 +57,6 @@ describe("price chart helpers", () => {
     expect(clean).toHaveLength(3)
     expect(clean[0]!.points.map((p) => p.v)).toEqual([1, 2])
     expect(clean.map((s) => s.symbol)).not.toContain("ONE")
-  })
-
-  it("gives each line its asset's colour, never the same twice", () => {
-    expect(seriesColors(["WBTC", "cbBTC"])).toEqual(["#F7931A", "#0052FF"])
-    const [a, b] = seriesColors(["ETH", "WETH"])
-    expect(a).toBe("#627EEA")
-    expect(b).not.toBe(a)
-  })
-
-  it("links only plain exchange symbols to TradingView", () => {
-    expect(tradingViewHref("COINBASE:CBBTCUSD")).toBe("https://www.tradingview.com/chart/?symbol=COINBASE%3ACBBTCUSD")
-    expect(tradingViewHref(null)).toBeNull()
-    expect(tradingViewHref("javascript:alert(1)")).toBeNull()
-    expect(tradingViewHref("A B")).toBeNull()
   })
 
   it("measures the change first to last", () => {

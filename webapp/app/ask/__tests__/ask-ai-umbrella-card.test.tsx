@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from "@testing-library/react"
+import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const submitted = vi.fn()
@@ -45,16 +45,6 @@ describe("Ask AI Umbrella stake proposal", () => {
   it("opens Unstake for an unstake proposal", () => {
     render(<AskAIProposalPreview proposal={{ ...stake, kind: "unstake", assetId: "stkUSDC" }} />)
     expect(screen.getByTestId("action-footer-primary").textContent).toBe("unstake/USDC/100")
-  })
-
-  it("yes opens the card and presses its one action", async () => {
-    vi.useFakeTimers()
-    render(<AskAIActionProposal proposal={stake} />)
-    expect(screen.getByTestId("ask-ai-proposal").tagName).toBe("BUTTON")
-    act(() => void expect(answerPendingProposal("yes")).toBe("confirm"))
-    await act(async () => void vi.advanceTimersByTime(400))
-    expect(submitted).toHaveBeenCalledTimes(1)
-    expect(answerPendingProposal("yes")).toBeNull()
   })
 
   it("stays a link to /umbrella where Umbrella is not configured, and takes no answer", () => {

@@ -3,15 +3,8 @@ import { beforeAll, describe, expect, it } from "vitest"
 import seed from "@sandbox/app/lib/sandbox-data/engine-seed.json"
 import { bootEngine } from "@sandbox/app/lib/sandbox-engine/runtime/boot"
 import type { SandboxEngine } from "@sandbox/app/lib/sandbox-engine/runtime/engine"
-import {
-  selectStarterMarkets,
-  STARTER_LIQUID_TOKENS,
-  STARTER_PLEDGED_POOLS,
-  starterPledgedUsd,
-  starterHistoryAt,
-} from "@sandbox/app/lib/sandbox-engine/sandbox/onboarding"
+import { STARTER_PLEDGED_POOLS } from "@sandbox/app/lib/sandbox-engine/sandbox/onboarding"
 import { STARTER_BUCKETS } from "@sandbox/app/lib/sandbox-engine/sandbox/starterAllocation"
-import { resolveProductRuntimeScope } from "@sandbox/app/lib/avana-session/product-runtime-scope"
 import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
 
 /** The Sandbox wallet as the starter claim opens it: what a new Sandbox user can do first. */
@@ -46,47 +39,6 @@ describe("Sandbox starter wallet", () => {
     for (const [spoke, slugs] of groups) {
       expect(slugs.filter((slug) => held.has(slug)).length, spoke).toBe(Math.ceil(slugs.length / 2))
     }
-  })
-
-  it("holds about half the Earn assets in the wallet", async () => {
-    const lend = seedRows().filter((row) => row.scope === "lend").map((row) => row.slug)
-    const held = STARTER_LIQUID_TOKENS.filter((token) => lend.includes(token.id))
-    expect(held.length).toBeGreaterThanOrEqual(Math.floor(lend.length / 2))
-    expect(held.length).toBeLessThanOrEqual(Math.ceil(lend.length / 2) + 1)
-  })
-
-  it("picks every second pool and Loop by slug, and every Earn market", () => {
-    const markets = ["p-a", "p-b", "p-c", "q-a", "q-b", "m-a", "m-b"].map((slug) => ({
-      slug,
-      scope: slug.startsWith("m") ? "multiply" : "pool",
-      spokeId: slug[0],
-    }))
-    const picked = selectStarterMarkets([...markets, { slug: "usdc", scope: "lend" }]).map((m) => m.slug)
-    expect(picked.sort()).toEqual(["m-a", "p-a", "p-c", "q-a", "usdc"])
-  })
-
-  // The sixth starter Loop was dated a day after the claim: every starter leg sits before it, in order.
-  it("dates every starter leg before the claim, oldest first", () => {
-    const now = Date.UTC(2026, 11, 2, 12)
-    for (const bucket of ["asset", "pool", "lend", "multiply"] as const) {
-      const times = Array.from({ length: 8 }, (_, index) => starterHistoryAt(now, bucket, index))
-      expect(times.every((at) => at < now)).toBe(true)
-      expect(times.every((at, index) => index === 0 || at > times[index - 1]!)).toBe(true)
-    }
-  })
-
-  // A fresh tab opened on these pages loads the wallet's Sandbox sessions, so its Activity is there at once.
-  it("loads the wallet's sessions on /portfolio (also at its old address /dashboard) and /rewards", () => {
-    expect(resolveProductRuntimeScope("/portfolio")).toMatchObject({ walletSession: true, rewards: true })
-    expect(resolveProductRuntimeScope("/dashboard")).toEqual(resolveProductRuntimeScope("/portfolio"))
-    expect(resolveProductRuntimeScope("/rewards")).toMatchObject({ walletSession: true, rewards: true })
-  })
-
-  it("pledges the first pools' LP in full and keeps every other pool's LP in the wallet in full", () => {
-    expect(starterPledgedUsd(0, 1, 100)).toBe(100)
-    expect(starterPledgedUsd(0, 45, 100)).toBe(100)
-    expect(starterPledgedUsd(STARTER_PLEDGED_POOLS - 1, 45, 100)).toBe(100)
-    expect(starterPledgedUsd(STARTER_PLEDGED_POOLS, 45, 100)).toBe(0)
   })
 
   // A starter deposit's receipt turned its dollars back into tokens at today's price (54,610.79

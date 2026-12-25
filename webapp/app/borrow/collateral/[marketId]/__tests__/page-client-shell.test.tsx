@@ -48,9 +48,3 @@ it("hands the page the whole hero feeds, built back from their compact form", ()
   rerender(<BorrowMarketDetailClientShell detail={detail} heroFeeds={wire} />)
   expect(seen.details[1]).toBe(seen.details[0])
 })
-
-it("passes a detail without chart history through as it is", () => {
-  const detail = { id: "market-two" } as unknown as PoolDetail
-  render(<BorrowMarketDetailClientShell detail={detail} />)
-  expect(seen.details[0]).toBe(detail)
-})

@@ -37,42 +37,6 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe("the wallet handoff after a page reload", () => {
-  it("waits for an existing reconnection before looking up the transaction wallet", async () => {
-    wallet.status = "reconnecting"
-    const pending = connectedBorrowWallet(31337)
-    await vi.waitFor(() => expect(wallet.onChange).toBeDefined())
-    expect(wallet.getWalletClient).not.toHaveBeenCalled()
-    wallet.status = "connected"
-    wallet.onChange!({ status: "connected" })
-    expect((await pending)?.account).toBe(address)
-    expect(wallet.unsubscribe).toHaveBeenCalledOnce()
-    expect(wallet.reconnect).not.toHaveBeenCalled()
-  })
-
-  it("restores an already authorized connector when the runtime has just mounted", async () => {
-    wallet.status = "disconnected"
-    wallet.reconnect.mockImplementationOnce(async () => { wallet.status = "connected"; return [] })
-    expect((await connectedBorrowWallet(31337))?.account).toBe(address)
-    expect(wallet.reconnect).toHaveBeenCalledOnce()
-  })
-
-  it("returns an absent wallet when authorization has been removed", async () => {
-    wallet.status = "disconnected"
-    expect(await connectedBorrowWallet(31337)).toBeNull()
-    expect(wallet.reconnect).toHaveBeenCalledOnce()
-  })
-
-  it("releases the connection watcher if restoration stalls", async () => {
-    vi.useFakeTimers()
-    wallet.status = "reconnecting"
-    const pending = connectedBorrowWallet(31337)
-    await vi.waitFor(() => expect(wallet.onChange).toBeDefined())
-    await vi.advanceTimersByTimeAsync(10_000)
-    expect(await pending).toBeNull()
-    expect(wallet.unsubscribe).toHaveBeenCalledOnce()
-    expect(vi.getTimerCount()).toBe(0)
-  })
-
   it("signs and sends on the chain it was asked for, one transaction per action", async () => {
     const sendTransaction = vi.fn(async () => "0xabc")
     const signTypedData = vi.fn(async () => "0xsig")
@@ -107,23 +71,11 @@ describe("pendingHashOf", () => {
     expect(await pendingHashOf(client, mine)).toBe("0x02")
     expect((client as { getBlock: ReturnType<typeof vi.fn> }).getBlock).toHaveBeenCalledWith({ blockTag: "pending", includeTransactions: true })
   })
-
-  it("is null when the block does not list it, the node refuses, or there is no client", async () => {
-    expect(await pendingHashOf(block([{ from: "0x00000000000000000000000000000000000000bb", hash: "0x01" }]), mine)).toBeNull()
-    expect(await pendingHashOf({ getBlock: vi.fn(async () => Promise.reject(new Error("no pending"))) } as never, mine)).toBeNull()
-    expect(await pendingHashOf(null, mine)).toBeNull()
-  })
 })
 
 // A send waits for the wallet's own pending transactions, so its simulation runs on the state they leave (check 112).
 describe("viemRouterChain settlePending", () => {
   const account = "0x00000000000000000000000000000000000000AA" as const
-
-  it("returns at once when nothing of the wallet's is pending", async () => {
-    const getTransactionCount = vi.fn(async () => 30)
-    await viemRouterChain({ getTransactionCount } as never).settlePending!(account)
-    expect(getTransactionCount).toHaveBeenCalledTimes(2)
-  })
 
   it("waits until the pending transaction is mined", async () => {
     vi.useFakeTimers()

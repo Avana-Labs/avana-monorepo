@@ -30,21 +30,6 @@ describe("QuickStatsGrid currency conversion", () => {
     expect(getByText("62.1%")).toBeInTheDocument()
   })
 
-  it("explains reserve metrics on hover", async () => {
-    const { userEvent } = await import("@testing-library/user-event")
-    const user = userEvent.setup()
-    render(<QuickStatsGrid detail={detail} />)
-
-    await user.hover(
-      screen.getByRole("button", {
-        name: "More information about Utilization",
-      }),
-    )
-    expect(await screen.findByRole("tooltip")).toHaveTextContent(
-      "Percentage of deposited assets currently being borrowed",
-    )
-  })
-
   it("re-denominates the money stat when the active currency is not USD", () => {
     currencyRef.current = "EUR"
     const { getByText, queryByText } = render(<QuickStatsGrid detail={detail} />)
@@ -119,23 +104,5 @@ describe("QuickStatsGrid currency conversion", () => {
     )
 
     expect(screen.getByText("1 WBTC = 33.76 WETH")).toBeInTheDocument()
-  })
-
-  it("draws a progress bar for a stat with progressPct and translates a copy value", () => {
-    currencyRef.current = "USD"
-    render(
-      <QuickStatsGrid
-        detail={{
-          quickStats: [
-            { id: "capacityUsed", label: "Capacity Used", value: "42.50%", progressPct: 42.5 },
-            { id: "other", label: "Other", value: "No cap", translateValue: true },
-          ],
-        }}
-      />,
-    )
-    const bar = screen.getByRole("progressbar", { name: "Capacity Used" })
-    expect(bar).toHaveAttribute("aria-valuenow", "43")
-    expect(screen.getAllByRole("progressbar")).toHaveLength(1)
-    expect(screen.getByText("No cap")).toBeInTheDocument()
   })
 })

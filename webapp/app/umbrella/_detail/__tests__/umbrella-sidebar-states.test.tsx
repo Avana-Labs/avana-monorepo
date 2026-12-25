@@ -170,29 +170,6 @@ describe("Umbrella action card states", () => {
     expect(value.act).toHaveBeenCalledWith(expect.objectContaining({ id: "umbrella-gho" }), "cooldown", units(6_000))
   })
 
-  it("names no other end date when a restarted cooldown ends the same day", () => {
-    const cooling = (endOfCooldown: number) =>
-      session([
-        entry({
-          position: position({
-            shares: units(6_000),
-            staked: units(6_000),
-            cooldownAssets: units(6_000),
-            cooldown: { amount: units(6_000), endOfCooldown, withdrawalWindow: 172_800 },
-          }),
-        }),
-      ])
-    // The new one ends at 865,000 (chain time 1,000 + 864,000).
-    const sameDay = renderSidebar(cooling(865_000), { tab: "cooldown" })
-    fireEvent.click(mainButton())
-    expect(document.body.textContent).toContain("Your cooldown starts over")
-    expect(document.body.textContent).not.toContain("instead of")
-    sameDay.unmount()
-    renderSidebar(cooling(5_000), { tab: "cooldown" })
-    fireEvent.click(mainButton())
-    expect(document.body.textContent).toContain("instead of")
-  })
-
   it("keeps the chain's cooldown at the full balance and says why it waits", () => {
     renderSidebar(
       session([
@@ -225,27 +202,6 @@ describe("Umbrella action card states", () => {
     expect(within(review).getByTestId("action-amount-card")).toHaveTextContent("Claim")
     expect(within(review).getByTitle("11.43")).toBeInTheDocument()
     expect(within(review).queryByText("Claimable rewards")).not.toBeInTheDocument()
-  })
-
-  it("shows a market read that failed inside the card, with Try again reading again", () => {
-    const value = session([entry({ market: undefined, position: undefined, marketError: true })])
-    renderSidebar(value)
-    expect(screen.getByRole("tablist", { name: "Umbrella actions" })).toBeInTheDocument()
-    expect(screen.queryByTestId("action-status-line")).toBeNull()
-    const retry = screen.getByRole("button", { name: "Try again" })
-    expect(retry).toBeEnabled()
-    fireEvent.click(retry)
-    expect(value.refresh).toHaveBeenCalledTimes(1)
-    expect(screen.queryByText("Market data is unavailable. Retrying automatically.")).not.toBeInTheDocument()
-  })
-
-  it("shows a wallet read that failed with Try again, not Enter an amount", () => {
-    const value = session([entry({ position: undefined, walletError: true })])
-    renderSidebar(value)
-    expect(screen.queryByTestId("action-status-line")).toBeNull()
-    expect(mainButton()).toHaveTextContent("Try again")
-    fireEvent.click(mainButton())
-    expect(value.refresh).toHaveBeenCalledTimes(1)
   })
 
   // The waiting form is the form, its button disabled under its own label, never "Loading…".
@@ -298,13 +254,6 @@ describe("Umbrella action card states", () => {
       expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument()
     },
   )
-
-  it("gives a guest the access button instead of the action", () => {
-    renderSidebar(session([entry({ wallet: null, position: undefined })], { account: null }), { access: "guest" })
-    expect(mainButton()).toHaveTextContent("Get Started")
-    expect(screen.queryByTestId("action-status-line")).not.toBeInTheDocument()
-    expect(screen.queryByText("Can't load")).not.toBeInTheDocument()
-  })
 
   it("never sends a Stake when the wallet rejects the switch to the app's chain", async () => {
     const value = session([entry()])

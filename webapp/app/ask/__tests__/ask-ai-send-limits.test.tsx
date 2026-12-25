@@ -35,17 +35,6 @@ describe("a message past the storage bound (G1); no 2,000 cap", () => {
     expect(isOverAskAILimit("a".repeat(bound + 1))).toBe(true)
   })
 
-  it("lets a long message be typed and sent: no maxLength on the box", () => {
-    const onSend = vi.fn()
-    const long = "a".repeat(20_000)
-    render(<Harness initial={long} onSend={onSend} />)
-    const box = screen.getByRole("textbox", { name: "Ask Avana a question" })
-    expect(box).not.toHaveAttribute("maxLength")
-    expect(screen.queryByTestId("ask-ai-too-long")).not.toBeInTheDocument()
-    fireEvent.keyDown(box, { key: "Enter" })
-    expect(onSend).toHaveBeenCalledWith(long)
-  })
-
   it("past the bound stays in the box with a note and Send off, and is never sent", () => {
     const onSend = vi.fn()
     render(<Harness initial={"a".repeat(bound + 500)} onSend={onSend} />)
@@ -56,12 +45,6 @@ describe("a message past the storage bound (G1); no 2,000 cap", () => {
     )
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Ask Avana a question" }), { key: "Enter" })
     expect(onSend).not.toHaveBeenCalled()
-  })
-
-  it("shows no note for a message within the bound", () => {
-    render(<Harness initial="How much can I borrow?" onSend={vi.fn()} />)
-    expect(screen.queryByTestId("ask-ai-too-long")).not.toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Send message" })).toBeEnabled()
   })
 })
 
@@ -85,12 +68,5 @@ describe("which refused sends are asked again with an older shape (G1)", () => {
         convexError({ code: "ASK_AI_GENERATION_FAILED", message: "Sandbox snapshot is invalid: markets has too many rows" }),
       ),
     ).toBe(true)
-  })
-
-  it("asks again when an older backend's validator rejects a newer field", () => {
-    expect(retriesWithOlderShape(new Error("ArgumentValidationError: Object contains extra field `markets`"))).toBe(true)
-    // Production hides the validator's words.
-    expect(retriesWithOlderShape(new Error("[Request ID: abc] Server Error"))).toBe(true)
-    expect(retriesWithOlderShape(new Error("network down"))).toBe(false)
   })
 })

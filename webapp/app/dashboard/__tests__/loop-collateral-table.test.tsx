@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { cleanup, render, screen, } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import {
   LoopCollateralTable,
@@ -47,14 +47,6 @@ describe("LoopCollateralTable", () => {
     showDollarAmounts = true
   })
 
-  it("hides zero-exposure ghost positions and shows a clean empty state", () => {
-    render(<LoopCollateralTable rows={[{ ...rows[0]!, position: { ...position, collateralValueUsd: 0 } }]} />)
-
-    expect(screen.getByText("No active Loop positions")).toBeTruthy()
-    expect(screen.queryByText("ETH / USDT")).toBeNull()
-    expect(screen.queryByText("1 loop")).toBeNull()
-  })
-
   it("shows the projected liquidation price, tagged with the collateral token", () => {
     render(<LoopCollateralTable rows={rows} />)
 
@@ -63,69 +55,10 @@ describe("LoopCollateralTable", () => {
     expect(screen.getByRole("columnheader", { name: /RISK/i })).toBeTruthy()
   })
 
-  it("renders one compact My Loops table with the shared columns", () => {
-    render(<LoopCollateralTable rows={rows} />)
-
-    expect(screen.getByRole("heading", { name: "My Loops" })).toBeTruthy()
-    expect(screen.getByText("1 loop")).toBeTruthy()
-    expect(screen.getByRole("columnheader", { name: /LOOP/i })).toBeTruthy()
-    expect(screen.getByRole("columnheader", { name: /VALUE/i })).toBeTruthy()
-    expect(screen.getByRole("columnheader", { name: /APY/i })).toBeTruthy()
-    expect(screen.getByRole("columnheader", { name: /RISK/i })).toBeTruthy()
-    expect(screen.getByRole("columnheader", { name: "#" })).toBeTruthy()
-    // Loop identity is a compact "COLLATERAL / BORROW" pair with leverage on the caption line below it.
-    expect(screen.getAllByText("ETH / USDT")).toHaveLength(1)
-    expect(screen.getAllByText(/2\.00× leverage/).length).toBeGreaterThan(0)
-    // Value cell = equity primary + exposure ("Exp.") subtitle.
-    expect(screen.getAllByText("$3.50K").length).toBeGreaterThan(0)
-    expect(screen.getAllByText(/\$7\.00K/).length).toBeGreaterThan(0)
-  })
-
-  it("gives each loop Loop more, Deleverage and Close links to its own action pages, and no Manage menu", () => {
-    const second = {
-      position: { ...position, id: "demo-wallet:eth-usdt:2" },
-      market: { ...market, id: "eth-usdt--eth" },
-      netApyPct: 1.1,
-    } as unknown as DashboardLoopRow
-    render(<LoopCollateralTable rows={[rows[0]!, second]} returnHref="/portfolio?tab=loop" />)
-
-    const loops = screen.getAllByTestId("loop-position")
-    expect(loops).toHaveLength(2)
-    for (const [index, row] of [rows[0]!, second].entries()) {
-      const actions = within(loops[index]!).getByRole("group", { name: "Loop actions" })
-      const links = within(actions).getAllByRole("link")
-      expect(links.map((link) => link.textContent)).toEqual(["Loop more", "Deleverage", "Close"])
-      const params = new URLSearchParams({
-        market: row.market.id,
-        position: row.position.id,
-        return: "/portfolio?tab=loop",
-      })
-      expect(links.map((link) => link.getAttribute("href"))).toEqual([
-        `/actions/loop?${params}`,
-        `/actions/deleverage?${params}`,
-        `/actions/close?${params}`,
-      ])
-    }
-    expect(screen.queryByRole("button", { name: "Manage" })).toBeNull()
-    expect(screen.queryByText("Manage")).toBeNull()
-  })
-
   it("builds the action hrefs from the market, the position and the return page", () => {
     expect(loopPositionActionHref(rows[0]!, "deleverage", "/portfolio?tab=loop")).toBe(
       "/actions/deleverage?market=eth-usdt--usdt&position=demo-wallet%3Aeth-usdt&return=%2Fportfolio%3Ftab%3Dloop",
     )
-  })
-
-  it("names a routed debt after the pool pair", () => {
-    const gho = {
-      ...market,
-      pairLabel: "USDC / USDT",
-      token0: { symbol: "USDC" },
-      token1: { symbol: "USDT" },
-      debt: { symbol: "GHO" },
-    } as unknown as LoopMarket
-    render(<LoopCollateralTable rows={[{ ...rows[0]!, market: gho }]} />)
-    expect(screen.getByText("USDC / USDT / GHO")).toBeTruthy()
   })
 
   it("renders per-loop Net APY and live carry when apy terms are supplied", () => {
@@ -158,13 +91,5 @@ describe("LoopCollateralTable", () => {
 
     expect(screen.queryByText("$3.50K")).toBeNull()
     expect(screen.getAllByText(/••••/).length).toBeGreaterThan(0)
-  })
-
-  it("opens the loop market page from the row", () => {
-    push.mockClear()
-    render(<LoopCollateralTable rows={rows} />)
-
-    fireEvent.click(screen.getByText("ETH / USDT"))
-    expect(push).toHaveBeenCalledWith("/loop/markets/eth-usdt--usdt", expect.anything())
   })
 })

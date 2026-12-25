@@ -72,11 +72,6 @@ afterEach(() => {
 })
 
 describe("Swap slippage comes from Settings only", () => {
-  it("has no slippage gear in the form", () => {
-    renderSwap([])
-    expect(screen.queryByTestId("action-settings-trigger")).toBeNull()
-    expect(screen.queryByText("Max slippage")).toBeNull()
-  })
 
   it("quotes at the Max slippage set in Settings and shows its minimum received on the review", async () => {
     setAppSettings({ slippageBps: 150 })

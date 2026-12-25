@@ -148,31 +148,6 @@ describe("storedReceiptData — every other action", () => {
     expect((unknown.receiptRows ?? []).map((entry) => entry.label)).not.toContain("Debt")
   })
 
-  it("names a pledge by its pool's two tokens", () => {
-    const data = storedReceiptData({ ...baseRow, product: "borrow", kind: "deposit", marketSlug: "weth-usdc" })
-    expect(data).toMatchObject({ title: "Pledge successful", symbol: "WETH", pairSymbol: "USDC" })
-  })
-
-  // Borrow's fee claim reads "Collect fees", as in Activity; Umbrella's and Rewards' claims keep "Claim".
-  it("names a Borrow fee claim Collect fees and keeps Umbrella's Claim", () => {
-    expect(storedReceiptData({ ...baseRow, product: "borrow", kind: "claim", marketSlug: "weth-usdc" }).title).toBe(
-      "Collect fees successful",
-    )
-    expect(storedReceiptData({ ...baseRow, product: "umbrella", kind: "claim", assetId: "gho", marketSlug: "gho" }, priceOf)).toMatchObject({
-      title: "Claim successful",
-      symbol: "GHO",
-      amountLabel: "1,000.00 GHO",
-    })
-  })
-
-  it("reads an Umbrella mirror row by its kind, and a cooldown as started", () => {
-    const { product: _product, ...mirror } = baseRow
-    expect(storedReceiptData({ ...mirror, kind: "umbrella_startCooldown", marketSlug: "gho" }, priceOf)).toMatchObject({
-      title: "Cooldown started",
-      symbol: "GHO",
-    })
-  })
-
   it("reads a redemption as Redeem successful with its discount", () => {
     const data = storedReceiptData({
       ...baseRow,

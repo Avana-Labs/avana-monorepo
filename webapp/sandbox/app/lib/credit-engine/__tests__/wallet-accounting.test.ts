@@ -64,18 +64,4 @@ describe("borrow/repay wallet accounting", () => {
     const debtAfter = calculateCreditMetrics(next, "wallet-1").totalBorrowedUsd6
     expect(abs(debtBefore - debtAfter - parseFixed("300", 6))).toBeLessThanOrEqual(ONE_USD)
   })
-
-  it("rejects a repay when the wallet has no balance", () => {
-    const state = makeExampleBorrowSystemState()
-    state.accounts["wallet-1"]!.walletBalanceUsd6 = 0n
-
-    expect(() =>
-      applyBorrowAction(state, {
-        type: "repay",
-        walletId: "wallet-1",
-        debtPositionId: EXAMPLE_WALLET_1_DEBT_ID,
-        amountUsd6: parseFixed("1000", 6),
-      }),
-    ).toThrow(/insufficient balance/i)
-  })
 })

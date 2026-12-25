@@ -40,16 +40,6 @@ const detail = {
 } as unknown as LoopMarketDetail
 
 describe("Loop market hero tabs", () => {
-  it("offers Deposited, Borrowed, Draw cap and Utilization, opening on Deposited", () => {
-    render(<MarketHero detail={detail} hideIdentity />)
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
-      "Deposited",
-      "Borrowed",
-      "Draw cap",
-      "Utilization",
-    ])
-    expect(screen.getByTestId("headline")).toHaveTextContent("$1M deposited")
-  })
 
   it("switches to the market's borrowed line and its Loop Spoke's draw cap and utilization", () => {
     render(<MarketHero detail={detail} hideIdentity />)

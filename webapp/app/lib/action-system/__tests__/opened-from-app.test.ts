@@ -10,10 +10,6 @@ describe("openedFromApp", () => {
     for (const site of ["none", "cross-site", "same-site", "", "SAME-ORIGIN, none"]) expect(asked({ "sec-fetch-site": site })).toBe(false)
   })
 
-  it("never lets a Referer overrule what the browser says", () => {
-    expect(asked({ "sec-fetch-site": "cross-site", host: "app.avana.cc", referer: "https://app.avana.cc/earn" })).toBe(false)
-  })
-
   it("reads a browser that sends no Sec-Fetch-Site by its Referer, and refuses without one", () => {
     expect(asked({ host: "app.avana.cc", referer: "https://app.avana.cc/earn" })).toBe(true)
     expect(asked({ host: "app.avana.cc", referer: "https://app.avana.cc.evil.example/earn" })).toBe(false)

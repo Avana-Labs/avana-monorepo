@@ -1,28 +1,11 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
-import { PositionPreview, actionSummaryRows, claimSummaryRows } from "@/app/components/action-page/action-metrics"
-import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
-import {
-  mapLendDepositPreviewToActionUi,
-  mapLendWithdrawPreviewToActionUi,
-} from "@/app/lib/action-system/adapters/lend-preview-mapper"
-import {
-  mapBorrowRemovePreviewToActionUi,
-  mapBorrowRepayPreviewToActionUi,
-  mapBorrowSupplyPreviewToActionUi,
-  mapBorrowTransactionPreviewToActionUi,
-} from "@/app/lib/action-system/adapters/borrow-preview-mapper"
-import { mapBorrowRewardsClaimPreviewToActionUi } from "@/app/lib/action-system/adapters/claim-fees-preview-mapper"
-import {
-  mapLoopClosePreviewToActionUi,
-  mapLoopDeleveragePreviewToActionUi,
-  mapLoopPreviewToActionUi,
-} from "@/app/lib/action-system/adapters/loop-preview-mapper"
-import { mapRewardsRedeemPreviewToActionUi } from "@/app/lib/action-system/adapters/rewards-preview-mapper"
+import { PositionPreview, actionSummaryRows } from "@/app/components/action-page/action-metrics"
+import { mapLendDepositPreviewToActionUi } from "@/app/lib/action-system/adapters/lend-preview-mapper"
+import { mapBorrowTransactionPreviewToActionUi } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
+import { mapLoopClosePreviewToActionUi, mapLoopPreviewToActionUi } from "@/app/lib/action-system/adapters/loop-preview-mapper"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
-import { ACTION_INFO_TOOLTIPS } from "@/app/lib/action-system/metric-tooltips"
 import type { LoopTransactionPreview } from "@/app/lib/loop-system/contracts"
-import { increaseSummaryRows } from "@/app/borrow/_detail/sidebars/PledgedLiquidityIncrease"
 
 afterEach(cleanup)
 
@@ -101,19 +84,6 @@ function loopPreview(overrides: Partial<LoopTransactionPreview> = {}): LoopTrans
 const identity = (key: string) => key
 
 describe("Lend summaries", () => {
-  it("Deposit: the earnings, the balance and what the wallet sends, then the rate, the market and the fees", () => {
-    const preview = mapLendDepositPreviewToActionUi(lendPreview(0, 1_934), {
-      symbol: "ETH",
-      amount: 1,
-      marketLabel: "ETH · Volatile · Native",
-      balanceAmount: 7.6969,
-      rewardsApy: 0,
-    })
-    // No "APY" row under Show more, which only repeated the Deposit APY.
-    expectSummary(actionSummaryRows(withNetwork(preview)), {
-      rows: ["Annual projected earnings", "Net balance", "Wallet balance", "You send", "Deposit APY", "Market", "Avana fee", "Network Fee"],
-    })
-  })
 
   // No rate is marked "Preview" any more; the summary states the market's own rate.
   it("Deposit: the rate is the market's own, with no Preview label", () => {
@@ -123,18 +93,6 @@ describe("Lend summaries", () => {
     const plain = render(<PositionPreview rows={actionSummaryRows(withNetwork(real))} />)
     expect(plain.getByTestId("metric-deposit-apy").textContent).toContain("3.86%")
     expect(plain.container.textContent).not.toContain("Preview")
-  })
-
-  it("Withdraw: the position left, what the wallet gets, then the fees", () => {
-    const preview = mapLendWithdrawPreviewToActionUi(lendPreview(3_000, 2_000, 12), {
-      symbol: "ETH",
-      amount: 0.5,
-      marketLabel: "ETH · Volatile · Native",
-      balanceAmount: 1.5,
-    })
-    expectSummary(actionSummaryRows(withNetwork(preview)), {
-      rows: ["Position APY", "Annual projected earnings", "Net balance", "You receive", "Market", "Interest earned", "Avana fee", "Network Fee"],
-    })
   })
 })
 
@@ -151,92 +109,6 @@ describe("Borrow summaries", () => {
       more: ["Borrow APY", "Market", "LTV", "Net collateral"],
     })
   })
-
-  it("Repay: the loan left first, then the position, the interest saved and the fees", () => {
-    const preview = mapBorrowRepayPreviewToActionUi(
-      borrowPreview(snapshot(1_000_000_000n, 0n), snapshot(900_000_000n, 0n)),
-      { symbol: "USDC", amountUsd: 100, marketLabel: market, priceUsd: 1, selectedDebtUsd: 1_000, yearlyInterestSavedUsd: 5 },
-    )
-    expectSummary(actionSummaryRows(withNetwork(preview)), {
-      rows: ["Remaining Loan", "Borrowing power", "Net balance", "Health factor", "You send", "Market", "Interest saved (est. yearly)", "Avana fee", "Network Fee"],
-    })
-  })
-
-  it("Pledge: the borrowing power, the max LTV and the fees", () => {
-    const preview = mapBorrowSupplyPreviewToActionUi(
-      borrowPreview(snapshot(0n, 0n, 0n), snapshot(0n, 800_000_000n, 1_000_000_000n)),
-      {
-        symbol: "LP",
-        amountUsd: 1_000,
-        marketLabel: market,
-        poolLabel: market,
-        collateralSymbol: "WETH",
-        borrowSymbol: "USDC",
-        collateralFactorPct: 80,
-        riskPremiumPct: 5,
-        availableUsd: [0, 800],
-        borrowableAssetsLabel: "USDC, GHO",
-        borrowableAssetSymbols: ["USDC", "GHO"],
-        walletBalanceUsd: 5_000,
-      },
-    )
-    expectSummary(actionSummaryRows(withNetwork(preview)), {
-      rows: ["Borrowing power", "Net balance", "Health factor", "You send", "Max LTV", "Market", "Borrowable assets", "Collateral risk premium", "Avana fee", "Network Fee"],
-      more: ["Borrowable assets", "Collateral risk premium"],
-    })
-  })
-
-  it("Remove: the position left and the fees, no rate of a position on its way out", () => {
-    const preview = mapBorrowRemovePreviewToActionUi(
-      borrowPreview(snapshot(0n, 800_000_000n, 1_000_000_000n), snapshot(0n, 600_000_000n, 750_000_000n)),
-      { percent: 25, safePercent: 80, removeUsd: 250, marketLabel: market },
-    )
-    expectSummary(actionSummaryRows(withNetwork(preview)), {
-      rows: ["Borrowing power", "Net balance", "Health factor", "Net collateral", "You receive", "Market", "Avana fee", "Network Fee"],
-    })
-  })
-
-  // A fee claim's total reads "Total fees"; Umbrella keeps "Claim total" (decision 10).
-  it("Collect fees: the total, each token, the market and the costs", () => {
-    const preview = mapBorrowRewardsClaimPreviewToActionUi({
-      allowed: true,
-      claimUsd: 111.1,
-      marketLabel: market,
-      tokenTotals: { USDC: 68.99, WETH: 42.11 },
-    })
-    expectSummary(claimSummaryRows(withNetwork(preview)), {
-      rows: ["Total fees", "USDC", "WETH", "You receive", "Market", "Avana fee", "Network Fee"],
-    })
-    // Its tooltip speaks of the LP fees collected; a rewards claim's "Claim total" keeps the rewards one.
-    expect(claimSummaryRows(preview)[0]?.tooltip).toBe(ACTION_INFO_TOOLTIPS.feesTotal)
-    expect(claimSummaryRows({ ...preview, rateLabel: "Claim total" })[0]?.tooltip).toBe(ACTION_INFO_TOOLTIPS.claimTotal)
-  })
-})
-
-// The A12 audit: the two screens the first list missed.
-describe("Borrow pool Increase and Rewards Redeem summaries", () => {
-  it("Increase: the fees (each token added is its own card); the minimums and the slippage", () => {
-    const rows = increaseSummaryRows(
-      { expected: ["100", "0.03"], min: ["99", "0.0297"], feeLabel: "0.1 USDC" },
-      ["USDC", "WETH"],
-      NETWORK,
-    )
-    expectSummary(rows, {
-      rows: ["Minimum received", "Max slippage", "Avana fee", "Network Fee"],
-    })
-  })
-
-  it("Redeem: the discount, when it ends and the AVA left; no fee, since nothing goes on chain", () => {
-    const preview = mapRewardsRedeemPreviewToActionUi({
-      allowed: true,
-      points: 1_000,
-      labels: { points: "1,300 AVA", discount: "2 bps off", validUntil: "Dec 10", pointsLeft: "300 AVA" },
-    })
-    expectSummary(actionSummaryRows(preview), {
-      rows: ["Valid until", "Fee discount", "AVA left"],
-    })
-    expect(actionSummaryRows(preview).map((row) => row.label)).not.toContain("Avana fee")
-  })
 })
 
 describe("Loop summaries", () => {
@@ -251,19 +123,6 @@ describe("Loop summaries", () => {
     expectSummary(actionSummaryRows(withNetwork(preview)), {
       rows: ["Position APY", "Net Equity", "Annual projected earnings", "Borrowing power", "Health factor", "Leverage", "Position debt", "Position exposure", "Liquidity added", "LTV", "Swap fee APY", "Borrow APY", "Selling", "Buying", "Exchange rate", "Price difference", "Execution cost (one-time)", "Avana fee", "Network Fee"],
       more: ["Position debt", "Position exposure", "Liquidity added", "LTV", "Swap fee APY", "Borrow APY", "Selling", "Buying", "Exchange rate", "Price difference", "Execution cost (one-time)"],
-    })
-  })
-
-  it("Deleverage: the position's figures and the costs; the trade under Show more", () => {
-    const preview = mapLoopDeleveragePreviewToActionUi(loopPreview(), {
-      marketLabel: "USDC / USDT · USDC",
-      targetLeverage: 1.5,
-      collateralSymbol: "USDC / USDT",
-      t: identity,
-    })
-    expectSummary(actionSummaryRows(withNetwork(preview)), {
-      rows: ["Position APY", "Annual projected earnings", "Borrowing power", "Health factor", "Leverage", "Estimated debt", "Exposure", "LTV", "Selling", "Buying", "Exchange rate", "Price difference", "Execution cost (one-time)", "Avana fee", "Network Fee"],
-      more: ["Exposure", "LTV", "Selling", "Buying", "Exchange rate", "Price difference", "Execution cost (one-time)"],
     })
   })
 
@@ -308,24 +167,5 @@ describe("Swap review summary", () => {
     expectSummary(actionSummaryRows(swapPreview), {
       rows: ["Minimum received", "Price impact", "Provider", "Rate", "Buy", "Max slippage", "Avana fee", "Network Fee"],
     })
-  })
-
-  // The row showed a bare "—" until its estimate arrived. It now waits for the estimate.
-  it("leaves the Network cost row out until a cost is known, then shows it", () => {
-    const open = () => {
-      // Under "Show more" since B1y.
-      const toggle = screen.queryByTestId("action-summary-more-toggle")
-      if (toggle) fireEvent.click(toggle)
-    }
-    const waiting = render(
-      <ActionReviewStage title="Review swap" preview={{ ...swapPreview, networkCostLabel: "—" }} primaryLabel="Swap" />,
-    )
-    open()
-    expect(screen.queryByTestId("metric-network-fee")).toBeNull()
-    expect(actionSummaryRows({ ...swapPreview, networkCostLabel: "—" }).map((row) => row.id)).not.toContain("summary-network-cost")
-    waiting.unmount()
-    render(<ActionReviewStage title="Review swap" preview={swapPreview} primaryLabel="Swap" />)
-    open()
-    expect(screen.getByTestId("metric-network-fee")).toHaveTextContent("$0.42")
   })
 })

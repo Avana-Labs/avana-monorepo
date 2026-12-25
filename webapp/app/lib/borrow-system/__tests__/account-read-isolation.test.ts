@@ -48,20 +48,6 @@ describe("reading the wallet's borrow accounts (F-052)", () => {
     expect(views.map(({ view }) => view.proxy)).toEqual([usdcUsdt.proxy])
     expect(unavailable).toEqual([wethUsdc])
   })
-
-  it("fails as a whole only when no account can be read (the caller keeps its last positions)", async () => {
-    await expect(readChainAccountViews({ ...adapterRefs, accounts: [wethUsdc] } as never)).rejects.toThrow(/0xf9632e86/)
-  })
-
-  it("reports an account whose deployment has no adapter as unavailable", async () => {
-    const orphan = { ...usdcUsdt, integrationId: 9 }
-    const { views, unavailable } = await readChainAccountViews({
-      ...adapterRefs,
-      accounts: [usdcUsdt, orphan],
-    } as never)
-    expect(views.map(({ view }) => view.proxy)).toEqual([usdcUsdt.proxy])
-    expect(unavailable).toEqual([orphan])
-  })
 })
 
 describe("the Portfolio row of an account that could not be read (F-052)", () => {

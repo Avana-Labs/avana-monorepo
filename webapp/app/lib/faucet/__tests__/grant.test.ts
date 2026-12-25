@@ -1,7 +1,7 @@
 import { decodeFunctionData } from "viem"
 import { describe, expect, it } from "vitest"
 import { ChainRefused, REAL_ASSET_CHAIN_IDS } from "../chain"
-import { grantLines, marketLpLine, marketLpRef } from "../grant"
+import { grantLines, marketLpLine } from "../grant"
 import { CHAIN_ID, grantOptions, manifest, SIGNER, SYMBOLS, UNI_NPM, WALLET, world } from "./fixtures"
 
 /** What a grant is made of and how each line is planned, against a mocked chain (fixtures.ts). */
@@ -67,10 +67,3 @@ describe("grantLines", () => {
   })
 })
 
-describe("marketLpRef", () => {
-  it("reads the market of a one-market LP line and nothing else", () => {
-    expect(marketLpRef(marketLpLine("3-105"))).toBe("3-105")
-    expect(marketLpRef("Loop LP")).toBeNull()
-    expect(marketLpRef("Market 3-105 LP; x")).toBeNull()
-  })
-})

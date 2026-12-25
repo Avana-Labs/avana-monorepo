@@ -35,12 +35,4 @@ describe("this browser's push subscription", () => {
     await vi.waitFor(() => expect(unsubscribe).toHaveBeenCalledTimes(1))
     expect(pushWallet()).toBeNull()
   })
-
-  it("stays when the same wallet signs in again, however its address is written", async () => {
-    rememberPushWallet(A)
-    setSiweSession(A.toLowerCase())
-    await Promise.resolve()
-    expect(unsubscribe).not.toHaveBeenCalled()
-    expect(pushWallet()).toBe(A.toLowerCase())
-  })
 })

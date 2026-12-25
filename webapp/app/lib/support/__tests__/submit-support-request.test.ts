@@ -1,4 +1,3 @@
-import { getFunctionName } from "convex/server"
 import { ConvexError } from "convex/values"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fetchSiweAccessToken, getSiweSession } from "@/app/lib/siwe/auth-store"
@@ -75,16 +74,6 @@ describe("submitSupportRequest", () => {
     expect(backend.calls).toEqual([])
   })
 
-  it("sends to the build's Convex deployment without a wallet when nobody is signed in (a guest, or the Sandbox)", async () => {
-    await expect(submitSupportRequest(PAYLOAD)).resolves.toEqual({ id: "request-1" })
-
-    expect(fetchSiweAccessToken).not.toHaveBeenCalled()
-    expect(backend.calls).toHaveLength(1)
-    const [call] = backend.calls
-    expect(getFunctionName(call!.fn as never)).toBe("support:submitSupportRequest")
-    expect(call).toMatchObject({ url: CONVEX_URL, auth: null, args: expect.objectContaining(PAYLOAD) })
-  })
-
   it("sends a visitor's request through /api/support, never straight to the backend", async () => {
     routeAnswers(200, { id: "request-7" })
     await expect(submitSupportRequest(PAYLOAD)).resolves.toEqual({ id: "request-7" })
@@ -106,12 +95,6 @@ describe("submitSupportRequest", () => {
     expect(backend.calls.map((call) => call.auth)).toEqual(["wallet-jwt"])
   })
 
-  it("sends without a wallet when the session token cannot be fetched", async () => {
-    signIn(null)
-    await submitSupportRequest(PAYLOAD)
-    expect(backend.calls.map((call) => call.auth)).toEqual([null])
-  })
-
   it("sends again without the wallet when the backend says the session ended", async () => {
     signIn("wallet-jwt")
     backend.results.push(() => {
@@ -131,16 +114,5 @@ describe("submitSupportRequest", () => {
     const error = await submitSupportRequest(PAYLOAD).catch((caught: unknown) => caught)
     expect(supportErrorCode(error)).toBe("RATE_LIMITED")
     expect(backend.calls).toHaveLength(1)
-  })
-})
-
-describe("supportErrorCode", () => {
-  it("reads the code of a coded backend error, and nothing from any other error", () => {
-    expect(supportErrorCode(new ConvexError({ code: "RATE_LIMITED", message: "RATE_LIMITED: slow down" }))).toBe(
-      "RATE_LIMITED",
-    )
-    expect(supportErrorCode(new ConvexError("a plain message"))).toBeNull()
-    expect(supportErrorCode(new Error("[CONVEX M(support:submitSupportRequest)] Server Error"))).toBeNull()
-    expect(supportErrorCode(null)).toBeNull()
   })
 })

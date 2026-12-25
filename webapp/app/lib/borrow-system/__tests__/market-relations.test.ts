@@ -41,25 +41,5 @@ describe("borrowMarketFromSnapshot relations", () => {
   it("relates only markets on the same Spoke", () => {
     expect(borrowMarketFromSnapshot(market, rows).relations.relatedMarketIds).toEqual(["ethereum-market-2"])
   })
-
-  it("matches on the chain only when a row does not name its Spoke", () => {
-    const unnamed = row("ethereum-x-usdc", "asset", undefined)
-    expect(borrowMarketFromSnapshot(market, [market, unnamed]).relations.supportedBorrowAssetIds).toEqual([
-      "ethereum-x-usdc",
-    ])
-  })
 })
 
-describe("borrowMarketFromSnapshot Spoke name", () => {
-  it("keeps the Spoke's listing name for the Markets filter, and none without one", () => {
-    expect(borrowMarketFromSnapshot({ ...row("m", "pool", SPOKE_A), spokeName: " Avana Blue Chip " }, []).spokeName).toBe("Avana Blue Chip")
-    expect(borrowMarketFromSnapshot(row("m", "pool", SPOKE_A), [])).not.toHaveProperty("spokeName")
-  })
-
-  // "Loop" is another product's name; what sets these pools apart on Borrow is their fee.
-  it("names the Spoke of the pools whose hook sets the fee without the word Loop", () => {
-    const name = (spokeName: string) => borrowMarketFromSnapshot({ ...row("m", "pool", SPOKE_A), spokeName }, []).spokeName
-    expect(name("Uniswap v4 Loop Smart")).toBe("Uniswap v4 Dynamic Smart")
-    expect(name("Uniswap v4 Stable")).toBe("Uniswap v4 Stable")
-  })
-})

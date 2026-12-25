@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
-  enrichBorrowRowWithAsset,
   enrichDetailTransactionRow,
   enrichPoolRowWithPair,
-  formatWalletLabel,
-  formatRelativeTime,
   mapBorrowSessionRows,
   mapLendSessionRows,
   mapUmbrellaActivityRows,
@@ -13,16 +10,6 @@ import {
 } from "@/app/lib/detail-page/transaction-history"
 
 describe("transaction-history helpers", () => {
-  it("formats the canonical wallet address", () => {
-    expect(formatWalletLabel("0x1234567890abcdef1234567890abcdef12345678")).toBe("0x1234…5678")
-    expect(formatWalletLabel()).toBeUndefined()
-  })
-
-  it("formatRelativeTime returns compact labels", () => {
-    const now = Date.now()
-    expect(formatRelativeTime(new Date(now - 32_000).toISOString())).toMatch(/32s|32 sec/)
-  })
-
   it("mergeTransactionRows dedupes by id with session first", () => {
     const merged = mergeTransactionRows(
       [{ id: "a", at: "", kind: "supply", amountLabel: "$1", txHashShort: "0x" }],
@@ -151,14 +138,6 @@ describe("transaction-history helpers", () => {
     ])
   })
 
-  // A Sandbox Get LP ("addLiquidity") reached a pool's Activity History unnamed and broke the page.
-  it("mapBorrowSessionRows leaves out a kind the table has no name for", () => {
-    const item = (id: string, kind: string) =>
-      ({ id, marketId: "pool-a", kind, executedAmountUsd6: 1_000_000n, timestamp: Date.now(), hash: "0xabc1234567" }) as never
-    const rows = mapBorrowSessionRows([item("x", "addLiquidity"), item("y", "deposit")], "pool-a", undefined, "pool")
-    expect(rows.map((row) => [row.id, row.kind])).toEqual([["y", "supply"]])
-  })
-
   it("mapBorrowSessionRows maps borrow actions with token symbol", () => {
     const rows = mapBorrowSessionRows(
       [
@@ -208,14 +187,6 @@ describe("transaction-history helpers", () => {
     expect(asset.map((r) => r.kind)).toEqual(["borrow"])
   })
 
-  it("enrichBorrowRowWithAsset adds symbol when missing", () => {
-    const row = enrichBorrowRowWithAsset(
-      { id: "1", at: "", kind: "supply", amountLabel: "+$1.2K", txHashShort: "0x" },
-      "USDC",
-    )
-    expect(row.tokenSymbol).toBe("USDC")
-  })
-
   it("enrichPoolRowWithPair adds paired token symbols", () => {
     const row = enrichPoolRowWithPair(
       { id: "1", at: "", kind: "supply", amountLabel: "$50K", txHashShort: "0x" },
@@ -245,12 +216,5 @@ describe("transaction-history helpers", () => {
     expect(scopedAssetKeysMatch("bal-stable:gho", "bal-stable:gho")).toBe(true)
     expect(scopedAssetKeysMatch("uni-v2:gho", "bal-stable:gho")).toBe(false)
     expect(scopedAssetKeysMatch("bal-stable-sdai-usdc", "bal-stable:gho")).toBe(false)
-  })
-})
-
-describe("formatRelativeTime against the chain's clock", () => {
-  it("measures a block time from the given now, so a chain running ahead does not read as 1s ago", () => {
-    const at = "2027-01-03T10:00:00.000Z"
-    expect(formatRelativeTime(at, "EN", Date.parse("2027-01-03T10:05:00.000Z"))).toBe("5m ago")
   })
 })

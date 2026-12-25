@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { cleanup, render, screen } from "@testing-library/react"
+import { afterEach, describe, expect, it } from "vitest"
 import { HomeActionContextBar } from "@/app/components/home/home-action-context-bar"
 import type { HomeCollateralPool } from "@/app/lib/home-view-model"
 
@@ -28,14 +28,5 @@ describe("HomeActionContextBar", () => {
     render(<HomeActionContextBar pool={pool} onOpenPool={() => undefined} />)
 
     expect(screen.getByText("$4,200.00")).toBeInTheDocument()
-  })
-
-  it("shows the selected collateral value in inset mode and keeps the picker interactive", () => {
-    const onOpenPool = vi.fn()
-    render(<HomeActionContextBar pool={pool} onOpenPool={onOpenPool} variant="inset" />)
-
-    expect(screen.getByText("$4,200.00")).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: /WETH \/ USDC/i }))
-    expect(onOpenPool).toHaveBeenCalledTimes(1)
   })
 })

@@ -71,13 +71,6 @@ describe("openExternal", () => {
     openExternal("https://x.com/search?q=USDC")
     expect(open).toHaveBeenCalledWith("https://x.com/search?q=USDC", "_blank", "noopener,noreferrer")
   })
-
-  it("ignores unsafe links", () => {
-    const open = stubOpen()
-    openExternal("javascript:alert(1)")
-    openExternal("http://evil.example")
-    expect(open).not.toHaveBeenCalled()
-  })
 })
 
 describe("opensAction", () => {

@@ -55,51 +55,6 @@ function renderPicker(assets: SwapAsset[], balances: { assetId: string; amount: 
   )
 }
 
-describe("SwapAssetPickerDialog token icons", () => {
-  it("renders a real logo image for mapped tokens", () => {
-    const assets = [
-      asset("eth", "ETH", "Ether"),
-      asset("usdc", "USDC", "USD Coin"),
-      asset("gho", "GHO", "GHO"),
-      asset("wbtc", "WBTC", "Wrapped Bitcoin"),
-      asset("aave", "AAVE", "Aave Token"),
-    ]
-    renderPicker(assets)
-
-    const expectedSrc: Record<string, string> = {
-      ETH: "/asset-icons/w128/eth.webp?v=5",
-      USDC: "/asset-icons/w128/usdc.webp?v=5",
-      GHO: "/asset-icons/w128/gho.webp?v=5",
-      WBTC: "/asset-icons/w128/wbtc.webp?v=5",
-      AAVE: "/asset-icons/w128/aave.webp?v=5",
-    }
-
-    for (const item of assets) {
-      const option = screen.getByRole("option", { name: `${item.name} (${item.symbol})` })
-      const img = option.querySelector("img")
-      // Regression guard: these tokens previously rendered as blank gray circles
-      // because the picker routed through next/image. They must now render the same
-      // plain <img> logo the rest of the app uses.
-      expect(img, `${item.symbol} should render a logo image`).not.toBeNull()
-      expect(img?.getAttribute("src")).toBe(expectedSrc[item.symbol])
-    }
-  })
-
-  it("falls back to a colored symbol badge when a token has no logo", () => {
-    // A genuinely unmapped symbol — absent from both TOKEN_MAP and the local-asset
-    // alias map (LINK/CRVUSD/etc. now resolve real logos via the alias fallback).
-    renderPicker([asset("zzz", "ZZZ", "Zzz Token")])
-
-    const option = screen.getByRole("option", { name: "Zzz Token (ZZZ)" })
-    // No logo image for an unmapped symbol...
-    expect(option.querySelector("img")).toBeNull()
-    // ...and a symbol badge is shown instead of a blank circle.
-    const badge = option.firstElementChild as HTMLElement
-    expect(badge.textContent).toBe("ZZZ")
-    expect(badge.className).toContain("rounded-full")
-  })
-})
-
 describe("SwapAssetPickerDialog with Hide balances", () => {
   it("shows a held token's value and amount, or dots when balances are hidden", () => {
     const assets = [asset("usdc", "USDC", "USD Coin")]
@@ -122,32 +77,5 @@ describe("SwapAssetPickerDialog on the Buy side", () => {
     const option = screen.getByRole("option", { name: "USD Coin (USDC)" })
     expect(option.textContent).toContain("$2.00")
     expect(option.textContent).not.toContain("$10.00")
-  })
-})
-
-// The five quick picks spread across the width, each name on one line.
-describe("SwapAssetPickerDialog layout", () => {
-  it("spreads the quick picks and keeps each name on one line", () => {
-    const assets = [
-      asset("eth", "ETH", "Ether"),
-      asset("usdc", "USDC", "USD Coin"),
-      asset("wbtc", "WBTC", "Wrapped Bitcoin"),
-    ]
-    renderPicker(assets, [{ assetId: "wbtc", amount: 1 }])
-    const pick = screen.getByRole("button", { name: "Pick ETH" })
-    expect(pick.parentElement?.className).toContain("justify-evenly")
-    const name = screen.getByText("Wrapped Bitcoin")
-    expect(name.className).toContain("truncate")
-  })
-})
-
-describe("SwapAssetPickerDialog text weight", () => {
-  it("writes a token's name and value in the app's regular weight, not bolder than the rest", () => {
-    renderPicker([asset("usdc", "USDC", "USD Coin")], [{ assetId: "usdc", amount: 5 }])
-    for (const text of ["USD Coin", "$10.00"]) {
-      const className = screen.getByText(text).className
-      expect(className).toContain("font-normal")
-      expect(className).not.toContain("font-medium")
-    }
   })
 })

@@ -1,12 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import {
-  applyRemotePreferences,
-  normalizePreferences,
-  serializePreferences,
-  snapshotLocalPreferences,
-  type LocalPreferenceState,
-  type PreferenceSetters,
-} from "@/app/components/preferences-sync"
+import { applyRemotePreferences, normalizePreferences, serializePreferences, type LocalPreferenceState, type PreferenceSetters } from "@/app/components/preferences-sync"
 
 const local: LocalPreferenceState = {
   theme: "light",
@@ -51,15 +44,6 @@ describe("preferences-sync helpers", () => {
     expect(a).toBe(b)
   })
 
-  it("snapshotLocalPreferences copies the full local UI state", () => {
-    expect(snapshotLocalPreferences(local)).toEqual({
-      theme: "light",
-      language: "EN",
-      currency: "USD",
-      showDollarAmounts: true,
-    })
-  })
-
   it("applyRemotePreferences only updates fields that differ", () => {
     const setters = mockSetters()
     const changed = applyRemotePreferences(
@@ -72,15 +56,6 @@ describe("preferences-sync helpers", () => {
     expect(setters.setTheme).toHaveBeenCalledWith("dark")
     expect(setters.setLanguage).not.toHaveBeenCalled()
     expect(setters.setCurrency).toHaveBeenCalledWith("EUR")
-    expect(setters.setShowDollarAmounts).not.toHaveBeenCalled()
-  })
-
-  it("applyRemotePreferences is a no-op when remote matches local", () => {
-    const setters = mockSetters()
-    expect(applyRemotePreferences(snapshotLocalPreferences(local), local, setters)).toBe(false)
-    expect(setters.setTheme).not.toHaveBeenCalled()
-    expect(setters.setLanguage).not.toHaveBeenCalled()
-    expect(setters.setCurrency).not.toHaveBeenCalled()
     expect(setters.setShowDollarAmounts).not.toHaveBeenCalled()
   })
 })

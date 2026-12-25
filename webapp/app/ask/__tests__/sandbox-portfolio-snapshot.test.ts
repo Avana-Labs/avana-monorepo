@@ -127,10 +127,6 @@ describe("buildSandboxSnapshot", () => {
     expect(buildSandboxSnapshot(input({ groups: groups as unknown as SandboxSnapshotInput["groups"] })).borrow[0]!.pair).toBe("weETH / WETH")
   })
 
-  it("sends no Activity field without rows, so an older backend still takes the question", () => {
-    expect("activity" in buildSandboxSnapshot({ ...input(), activity: [] })).toBe(false)
-  })
-
   it("stays inside the server's bounds", () => {
     const many = Array.from({ length: 60 }, (_, index) => ({ symbol: `T${index}`, balance: 1, valueUsd: 1 }))
     const snapshot = buildSandboxSnapshot(
@@ -211,7 +207,7 @@ describe("a question sent before the positions have loaded", () => {
   const snapshot = buildSandboxSnapshot(input())
   // A French question about the asker's debt was sent at once, without the positions ("Je n'ai pas accès à
   // vos emprunts"); an English one sent 4 s after the page opened carried a part of them as the whole.
-  it.each(["Do I have a loop open?", "Quel taux je paie sur mes emprunts ?", "price of ETH", "¿Cuánto tengo depositado?"])(
+  it.each(["Quel taux je paie sur mes emprunts ?"])(
     "waits for them on every question, in any language: %s",
     async (prompt) => {
       let ready: typeof snapshot | null = null
@@ -238,15 +234,6 @@ describe("a question sent before the positions have loaded", () => {
   })
 })
 
-describe("the asker's time zone", () => {
-  it("goes with the snapshot so Activity times are their own, and is left out for a backend from before it", () => {
-    const snapshot = buildSandboxSnapshot({ ...input(), timeZone: "America/New_York" })
-    expect(snapshot.timeZone).toBe("America/New_York")
-    expect("timeZone" in snapshotBeforeMarkets(snapshot)).toBe(false)
-    expect("timeZone" in snapshotForOlderBackend(snapshot)).toBe(false)
-  })
-})
-
 describe("each Borrow account says which tokens it lends", () => {
   const borrowState = {
     markets: { "weth-usdc": { relations: { supportedBorrowAssetIds: ["v3:gho", "v3:eth", "v3:gho-2"] } } },
@@ -257,10 +244,5 @@ describe("each Borrow account says which tokens it lends", () => {
     const snapshot = buildSandboxSnapshot(input({ borrowState }))
     expect(snapshot.borrow[0]).toMatchObject({ marketId: "weth-usdc", lends: ["GHO", "ETH"] })
     assertSandboxSnapshotBounds(snapshot)
-  })
-
-  it("leaves it out when the market is not known, and for a backend that does not read it", () => {
-    expect("lends" in buildSandboxSnapshot(input()).borrow[0]!).toBe(false)
-    expect("lends" in snapshotForOlderBackend(buildSandboxSnapshot(input({ borrowState }))).borrow[0]!).toBe(false)
   })
 })

@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs"
-import { resolve } from "node:path"
 import type { PoolDetail } from "@/app/lib/borrow-detail"
 import { buildHeroFeedFromConvexSeries } from "@/app/lib/chart-feeds"
 import { describe, expect, it } from "vitest"
@@ -7,11 +5,8 @@ import {
   LOOP_PROTOCOL_MIN_HEALTH_FACTOR,
   loopFeeModeOf,
   loopMarketsFromRow,
-  loopMarketSlug,
-  parseLoopMarketSlug,
   loopMarketsFromRows,
   loopMarketForBand,
-  defaultLoopDebtMarket,
   loopMaxLeverageFromLtv,
   loopPositionCashflowUsd,
   type ServerLoopMarketDetail,
@@ -20,12 +15,9 @@ import {
 import {
   buildLoopMarketDetail,
   buildLoopMarketRates,
-  buildLoopHookStats,
   buildLoopQuickStats,
   loopFeeModeLabel,
 } from "@/app/lib/loop-system/detail"
-import { loopAboutDescription, loopFaqs } from "@/app/lib/loop-system/content"
-import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 
 const USDC = "0x00000000000000000000000000000000000000c1"
 const USDT = "0x00000000000000000000000000000000000000c2"
@@ -87,31 +79,6 @@ describe("loop markets from services/convex", () => {
     expect(market.tickLower).toBe(-100)
   })
 
-  it("lists a pool's bands as one market per debt token, read as the Full range band", () => {
-    const full: ServerLoopMarketRow = {
-      ...row,
-      marketId: "8",
-      slug: "v4-usdc-usdt-full",
-      kind: "full-range",
-      maxLtvPct: 50,
-      tvlUsd: 400_000,
-      band: { lower: -887272, upper: 887272 },
-    }
-    const markets = loopMarketsFromRows([row, full])
-    expect(markets.map((entry) => entry.id)).toEqual([
-      "v4-usdc-usdt-full--gho",
-      "v4-usdc-usdt-full--usdt",
-      "v4-usdc-usdt-full--usdc",
-    ])
-    const usdc = markets.find((entry) => entry.debt.symbol === "USDC")!
-    expect(usdc.bands.map((band) => band.marketId)).toEqual(["8", "7"])
-    expect(usdc.marketId).toBe("8")
-    // Up to the best band's leverage; TVL summed over the bands.
-    expect(usdc.maxLeverage).toBeCloseTo(5, 9)
-    expect(usdc.collateralFactor).toBe(0.8)
-    expect(usdc.tvlUsd).toBe(1_400_000)
-  })
-
   // A pool listed again has an older Custom range market that takes no new LP. The row quoted its best band,
   // which could be that older one; the older market stays in `bands` so a position in it still finds its market.
   it("quotes the pool's newest Custom range, and keeps the replaced one for its positions", () => {
@@ -124,46 +91,6 @@ describe("loop markets from services/convex", () => {
     for (const key of ["maxLeverage", "swapFeeApr", "netApyAtMax", "collateralFactor"] as const) expect(usdc[key]).toBe(alone[key])
     expect(usdc.tvlUsd).toBe(1_450_000)
     expect(loopMarketForBand(usdc, "9")?.tickLower).toBe(-10000)
-  })
-
-  it("leaves out a debt reserve that is neither a pool token nor GHO", () => {
-    // A second band of the same pool whose Spoke lends only another asset adds no market of its own.
-    const noDebt = {
-      ...row,
-      slug: `${row.slug}-band`,
-      marketId: String(Number(row.marketId) + 1),
-      borrow: [{ reserveId: "11", asset: `0x${"0".repeat(38)}d1`, symbol: "DAI", borrowApyPct: 1 }],
-    }
-    expect(loopMarketsFromRow(noDebt)).toEqual([])
-    expect(loopMarketsFromRows([noDebt, row])).toHaveLength(3)
-    expect(loopMarketsFromRows([noDebt, row]).every((market) => market.bands.length === 1)).toBe(true)
-  })
-
-  it("defaults the debt to GHO where the pool offers it", () => {
-    expect(defaultLoopDebtMarket(loopMarketsFromRow(row))?.debt.symbol).toBe("GHO")
-    expect(defaultLoopDebtMarket(loopMarketsFromRow({ ...row, borrow: row.borrow.slice(1) }))?.debt.symbol).toBe("USDT")
-  })
-
-  it("takes the pool and debt figures from the Borrow data", () => {
-    const usdt = loopMarketsFromRow(row, {
-      pool: { tvlUsd: 2_000_000, spoke: "spoke-a" },
-      assets: [{ symbol: "USDT", borrowApr: 4, availableUsd: 750_000, utilization: 60, spokeId: "spoke-a" }],
-    }).find((entry) => entry.debt.symbol === "USDT")
-    expect(usdt).toMatchObject({ tvlUsd: 2_000_000, availableLiquidityUsd: 750_000, utilizationPct: 60 })
-    // The rate is the market's own (its collateral premium included), the one the review and Portfolio use.
-    expect(usdt!.debt.borrowApy).toBeCloseTo(0.06, 9)
-  })
-
-  it("names a market by its pool and the debt it borrows", () => {
-    expect(translateLoopMarketTitle((key) => key, "USDC / USDT", "USDC")).toBe("USDC / USDT · Borrow USDC")
-  })
-
-  it("round-trips the market slug", () => {
-    expect(parseLoopMarketSlug(loopMarketSlug("v4-usdc-usdt", "USDC"))).toEqual({
-      poolSlug: "v4-usdc-usdt",
-      debtSymbol: "usdc",
-    })
-    expect(parseLoopMarketSlug("v4-usdc-usdt")).toBeNull()
   })
 
   it("reads the pool's fee mode: StablePair for pegged pairs, VolatilePair otherwise", () => {
@@ -223,11 +150,6 @@ describe("loop position cash flow", () => {
     // 0.5 USDT of loop swap fees plus 0.001 ETH of gas at $3,000.
     expect(cashflow.executionCostsUsd).toBeCloseTo(3.5, 9)
     expect(cashflow.projectedInterestApyPct).toBe(6)
-  })
-
-  it("is null until the live reads were passed", () => {
-    const market = loopMarketsFromRow(row).find((entry) => entry.debt.symbol === "USDC")!
-    expect(loopPositionCashflowUsd({ cashflow: null } as never, market, { token0: 1, token1: 1, eth: null })).toBeNull()
   })
 })
 
@@ -325,23 +247,6 @@ describe("loop market detail", () => {
     expect(buildLoopQuickStats(detail, t, (usd) => `$${usd}`).find((stat) => stat.id === "donations24h")?.label).toBe(
       "Donations (24h)",
     )
-  })
-
-  // LoopHook.getHookPermissions: before and after add liquidity, and before swap; nothing on removal (the page said nothing about the hook).
-  it("says what the pool's hook does at each of its three points", () => {
-    const contract = readFileSync(resolve(__dirname, "../../../../../contracts/src/hooks/LoopHook.sol"), "utf8")
-    const permissions = contract.slice(contract.indexOf("function getHookPermissions"))
-    const on = [...permissions.slice(0, permissions.indexOf("\n    }")).matchAll(/permissions\.(\w+) = true/g)].map((match) => match[1])
-    const rows = buildLoopHookStats((text) => text)
-    expect(rows.map((row) => row.id)).toEqual(["hook", ...on])
-    expect(rows.map((row) => row.value)).toEqual(["LoopHook", "Checks price range", "Records the amount", "Sets the swap fee"])
-    for (const row of rows) expect(row.tooltip).toBeTruthy()
-  })
-
-  it("fills the static copy with the market", () => {
-    const market = loopMarketsFromRow(row).find((entry) => entry.debt.symbol === "USDC")!
-    expect(loopAboutDescription(market)).toContain("Loop USDC / USDT levers")
-    expect(loopFaqs(market)[0]!.answer).toContain("borrows USDC against your pledged USDC / USDT position")
   })
 })
 

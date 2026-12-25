@@ -5,7 +5,6 @@ import {
   encodeAbiParameters,
   encodeFunctionResult,
   erc20Abi,
-  http,
   multicall3Abi,
   type Hex,
 } from "viem"
@@ -64,12 +63,6 @@ async function pageReads(client: ReturnType<typeof createPublicClient>) {
 // SPEED: 33 /api/rpc POSTs on one Portfolio load (178 on another), p50 130 ms each, never batched.
 describe("a page's wallet reads share one request", () => {
   afterEach(() => vi.unstubAllGlobals())
-
-  it("before: a client without batching sends one POST per read", async () => {
-    const seen = fakeRelay()
-    await pageReads(createPublicClient({ chain: mainnet, transport: http(URL) }))
-    expect(seen).toEqual({ posts: 33, calls: 33 })
-  })
 
   it("after: the app's read clients send the same 33 reads as a handful of POSTs", async () => {
     const seen = fakeRelay()

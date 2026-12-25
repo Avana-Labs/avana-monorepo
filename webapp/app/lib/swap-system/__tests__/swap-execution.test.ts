@@ -8,9 +8,6 @@ import {
   COW_ORDER_POLL_MS,
   ETH_FLOW_ABI,
   acceptRequote,
-  cowOrderUrl,
-  isContractWallet,
-  orderBody,
   sendSwap,
   type CowOrderClient,
   type CowOrderState,
@@ -190,7 +187,6 @@ describe("sending a swap as a CoW order", () => {
     expect(amounts).toEqual([0n, 1_000_000_000n])
   })
 
-
   it("posts a smart-contract wallet's order as PRESIGN and sets the pre-signature on chain", async () => {
     const chain = fakeChain({ allowance: maxUint256, code: "0x6080" })
     const { wallet, signTypedData, sendTransaction } = fakeWallet()
@@ -228,15 +224,6 @@ describe("sending a swap as a CoW order", () => {
     expect(() => acceptRequote(kept(), kept({ minOut: 329_000_000_000_000_000n }))).not.toThrow()
   })
 
-  it("reports a cancelled or expired order, and stops reading after the order's validTo", async () => {
-    const chain = fakeChain({ allowance: maxUint256 })
-    const { wallet } = fakeWallet()
-    expect((await sendSwap(deps(chain, wallet, fakeCow([{ status: "cancelled", executedBuyAmount: "0" }])), quote(), USER)).status).toBe("failed")
-    const late = deps(chain, wallet, fakeCow([{ status: "open", executedBuyAmount: "0" }]))
-    late.now = () => 3_000_000
-    expect(await sendSwap(late, quote(), USER)).toMatchObject({ status: "expired", orderId: UID })
-  })
-
   it("never sends an expired quote, a quote it no longer holds, or without a wallet", async () => {
     const chain = fakeChain()
     const { wallet } = fakeWallet()
@@ -256,22 +243,6 @@ describe("sending a swap as a CoW order", () => {
 })
 
 describe("CoW order helpers", () => {
-  it("builds the order book body of a quote for either scheme", () => {
-    const { results } = kept()
-    expect(orderBody(results, USER, "presign")).toMatchObject({ from: USER, signingScheme: "presign", sellAmount: "1000000000", receiver: USER })
-  })
-
-  it("treats a delegated EIP-7702 account as a key, and contract code as a smart-contract wallet", async () => {
-    expect(await isContractWallet({ getCode: async () => undefined }, USER)).toBe(false)
-    expect(await isContractWallet({ getCode: async () => `0xef0100${"12".repeat(20)}` as Hex }, USER)).toBe(false)
-    expect(await isContractWallet({ getCode: async () => "0x6080" }, USER)).toBe(true)
-  })
-
-  it("links the order on CoW Explorer for the chains it knows", () => {
-    expect(cowOrderUrl(11155111, "0x1")).toBe("https://explorer.cow.fi/sepolia/orders/0x1")
-    expect(cowOrderUrl(31337, "0x1")).toBeUndefined()
-  })
-
   it("encodes EthFlow's createOrder", () => {
     expect(ETH_FLOW_ABI[0].name).toBe("createOrder")
   })

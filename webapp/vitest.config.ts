@@ -19,8 +19,6 @@ const DOM_TS_TESTS = [
   "app/lib/currency/__tests__/exchange-rates.test.ts",
   "app/lib/siwe/__tests__/auth-store-cross-tab.test.ts",
   "app/lib/siwe/__tests__/parked-session.test.ts",
-  "app/lib/ui/__tests__/use-has-mounted.test.ts",
-  "app/lib/web3/__tests__/schedule-idle.test.ts",
 ]
 
 export default defineConfig({

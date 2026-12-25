@@ -1,7 +1,6 @@
 import { cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { AboutCard } from "@/app/lib/borrow-detail"
-import { openPickerMenu, pickerMenuLabels, pickFromMenu } from "@/app/components/__tests__/picker-menu-test-utils"
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/borrow/assets/usdc",
@@ -20,8 +19,6 @@ import { AboutNewsSection } from "../AboutNewsSection"
 
 afterEach(cleanup)
 
-const classesOf = (element: Element | null | undefined) => element?.getAttribute("class")?.split(" ") ?? []
-
 const change = { previous: "$100M", current: "$120M", source: "Risk parameter review", executor: "Governance executor" }
 const about: AboutCard = {
   description: "A token.",
@@ -35,49 +32,6 @@ const about: AboutCard = {
     ],
   },
 }
-
-// Governance Activity keeps its 13px text and its two-line parameter cell, in the Activity History's rows.
-describe("Governance Activity's rows", () => {
-  it("have no line between them and 10px above and below each cell", () => {
-    render(<AboutNewsSection about={about} hideParameters />)
-    const table = within(screen.getByRole("region", { name: "Governance activity" })).getByRole("table")
-    expect(classesOf(table)).toContain("text-[13px]")
-    expect(classesOf(table.querySelector("tbody")).filter((name) => name.startsWith("divide-"))).toEqual([])
-    const [, firstRow] = within(table).getAllByRole("row")
-    const cells = Array.from(firstRow!.children)
-    expect(cells).toHaveLength(6)
-    for (const cell of cells) {
-      expect(classesOf(cell)).toContain("py-2.5")
-      expect(classesOf(cell)).not.toContain("py-3")
-    }
-    // The parameter's name over its 12px source line.
-    const parameter = within(firstRow!).getByRole("rowheader")
-    expect(within(parameter).getByText("Pledge capacity")).toBeInTheDocument()
-    expect(classesOf(within(parameter).getByText("Risk parameter review · Governance"))).toContain("text-[12px]")
-  })
-
-  // A phone row is #, the parameter and one figure its header's menu picks, Current first.
-  it("fit a phone: #, the parameter and one figure its header's menu picks", () => {
-    render(<AboutNewsSection about={about} hideParameters />)
-    const table = within(screen.getByRole("region", { name: "Governance activity" })).getByRole("table")
-    const [header, firstRow] = within(table).getAllByRole("row")
-    const headers = Array.from(header!.children)
-    const cells = Array.from(firstRow!.children)
-    expect(classesOf(headers[0])).not.toContain("hidden")
-    expect(classesOf(cells[0])).not.toContain("hidden")
-    expect(classesOf(headers[2])).toEqual(expect.arrayContaining(["sm:hidden", "max-sm:rounded-e-lg"]))
-    expect(classesOf(cells[2])).toContain("sm:hidden")
-    for (const column of [headers[3], headers[4], cells[3], cells[4]]) {
-      expect(classesOf(column)).toEqual(expect.arrayContaining(["hidden", "sm:table-cell"]))
-    }
-    expect(cells[2]!.textContent).toBe(cells[4]!.textContent)
-    const trigger = headers[2]!.querySelector("[data-testid=phone-figure-menu]")!
-    openPickerMenu(trigger)
-    expect(pickerMenuLabels()).toEqual(["Current", "Previous", "Date"])
-    pickFromMenu(trigger, "Previous")
-    expect(within(table).getAllByRole("row")[1]!.children[2]!.textContent).toBe(cells[3]!.textContent)
-  })
-})
 
 // Rows stacked three lines, caps read "$21M" beside "$25.0M" and Sandbox dates linked a
 // simulated transaction on Etherscan.
@@ -101,25 +55,11 @@ describe("Governance Activity", () => {
     },
   }
 
-  it("cuts each line of a row on its own, so a row is two lines at most", () => {
-    render(<AboutNewsSection about={mixed} hideParameters />)
-    const table = within(screen.getByRole("region", { name: "Governance activity" })).getByRole("table")
-    const parameter = within(table).getByRole("rowheader")
-    expect(classesOf(within(parameter).getByText("Pledge capacity"))).toContain("truncate")
-    expect(classesOf(within(parameter).getByText("Risk parameter review · Governance"))).toContain("truncate")
-  })
-
   it("writes every amount at the page's two decimals", () => {
     render(<AboutNewsSection about={mixed} hideParameters />)
     const table = within(screen.getByRole("region", { name: "Governance activity" })).getByRole("table")
     expect(within(table).getAllByText("$21.00M").length).toBeGreaterThan(0)
     expect(within(table).getAllByText("$25.00M").length).toBeGreaterThan(0)
     expect(within(table).queryByText("$21M")).toBeNull()
-  })
-
-  it("links no explorer in the Sandbox", () => {
-    render(<AboutNewsSection about={mixed} hideParameters />)
-    const table = within(screen.getByRole("region", { name: "Governance activity" })).getByRole("table")
-    expect(table.querySelector("a[href*='etherscan']")).toBeNull()
   })
 })

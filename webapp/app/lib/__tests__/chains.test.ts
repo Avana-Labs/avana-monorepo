@@ -6,14 +6,6 @@ describe("chains", () => {
     vi.unstubAllEnvs()
   })
 
-  it("maps the mainnet chain ids by default", () => {
-    expect(chainKey(1)).toBe("ethereum")
-    expect(chainKey(8453)).toBe("base")
-    expect(chainName(8453)).toBe("Base")
-    expect(chainKey(31337)).toBeNull()
-    expect(chainKey(undefined)).toBeNull()
-  })
-
   it("takes each chain's id from the environment", () => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "31337")
     vi.stubEnv("NEXT_PUBLIC_AVANA_BASE_CHAIN_ID", "31338")

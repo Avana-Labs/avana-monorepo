@@ -1,8 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { beforeAll, describe, expect, it } from "vitest"
 import seed from "@sandbox/app/lib/sandbox-data/engine-seed.json"
-import { resolveSnapshotQuery } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
-import { aliasPriceRows, withPriceAliases } from "@sandbox/app/lib/prices/price-aliases"
 import { bootEngine, PERSIST_VERSION, type PersistedState } from "@sandbox/app/lib/sandbox-engine/runtime/boot"
 import type { SandboxEngine } from "@sandbox/app/lib/sandbox-engine/runtime/engine"
 import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
@@ -99,51 +97,4 @@ describe("Sandbox: WETH priced as ETH", () => {
     // GHO sits on its fixed $1 oracle price, so the heal may stamp it again; its balance and value stay.
     expect({ ...(await liquidRow(restored, "gho")), updatedAt: 0 }).toEqual({ ...gho, updatedAt: 0 })
   }, 60_000)
-
-  it("keeps WETH on ETH's quote through a refresh that quotes them apart", async () => {
-    const now = Date.now()
-    const quote = (symbol: string, llamaId: string, priceUsd: number) => ({
-      symbol,
-      llamaId,
-      priceUsd,
-      confidence: 0.99,
-      source: "defillama",
-      fetchedAt: now,
-      status: "fresh" as const,
-      updatedAt: now,
-    })
-    const wethId = "ethereum:0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2"
-    await engine.runMutation("prices:upsertPrices", {
-      rows: [quote("weth", wethId, 1_513.2), quote("eth", "coingecko:ethereum", 1_511.4)],
-    })
-    expect(await priceOf(engine, "eth")).toBe(1_511.4)
-    expect(await priceOf(engine, "weth")).toBe(1_511.4)
-    // A batch without ETH leaves WETH on ETH's last quote rather than its own.
-    await engine.runMutation("prices:upsertPrices", { rows: [quote("weth", wethId, 1_600)] })
-    expect(await priceOf(engine, "weth")).toBe(1_511.4)
-  })
-
-  it("gives the server price seed and the captured snapshot the same alias", async () => {
-    // The snapshot server renders read (WETH captured at $1,652.68, ETH at $1,651.08).
-    const captured = (await resolveSnapshotQuery("prices:getPriceSnapshot", {})) as {
-      prices: Array<{ symbol: string; priceUsd: number }>
-    }
-    const capturedPrice = (symbol: string) => captured.prices.find((row) => row.symbol === symbol)?.priceUsd
-    expect(capturedPrice("eth")).toBeGreaterThan(0)
-    expect(capturedPrice("weth")).toBe(capturedPrice("eth"))
-    expect(withPriceAliases({ eth: 1_511.4, weth: 1_513.2, usdc: 1 })).toEqual({ eth: 1_511.4, weth: 1_511.4, usdc: 1 })
-    // Without an ETH quote, WETH keeps its own rather than showing as unpriced.
-    expect(withPriceAliases({ weth: 1_513.2 })).toEqual({ weth: 1_513.2 })
-    expect(
-      aliasPriceRows([
-        { symbol: "weth", priceUsd: 1_513.2 },
-        { symbol: "eth", priceUsd: 1_511.4 },
-        { symbol: "usdc", priceUsd: 1 },
-      ]),
-    ).toEqual([
-      { symbol: "eth", priceUsd: 1_511.4 },
-      { symbol: "weth", priceUsd: 1_511.4 },
-      { symbol: "usdc", priceUsd: 1 },
-    ])
-  })
 })

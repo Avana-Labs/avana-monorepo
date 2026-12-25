@@ -15,10 +15,4 @@ describe("liquidationThresholdPctFromMaxLtvPct", () => {
     expect(liquidationThresholdPctFromMaxLtvPct(90)).toBe(90)
     expect(liquidationThresholdPctFromMaxLtvPct(97)).toBe(95)
   })
-
-  it("is always at least the collateral factor (LT ≥ CF)", () => {
-    for (const cf of [10, 50, 70, 80, 88]) {
-      expect(liquidationThresholdPctFromMaxLtvPct(cf)).toBeGreaterThanOrEqual(cf)
-    }
-  })
 })

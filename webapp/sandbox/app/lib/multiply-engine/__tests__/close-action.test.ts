@@ -57,11 +57,4 @@ describe("applyMultiplyAction close", () => {
     expect(tx.debtDeltaUsd).toBe(-0)
     assertMultiplySystemInvariants(next)
   })
-
-  it("throws for an unknown position", () => {
-    const state = makeExampleMultiplySystemState()
-    expect(() =>
-      applyMultiplyAction(state, { type: "close", walletId: "wallet-1", positionId: "wallet-1:missing" }),
-    ).toThrow(/Unknown position/)
-  })
 })

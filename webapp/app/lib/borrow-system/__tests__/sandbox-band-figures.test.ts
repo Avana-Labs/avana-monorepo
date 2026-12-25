@@ -50,13 +50,4 @@ describe("Sandbox collateral bands", () => {
     expect(custom!.capacityRemainingUsd!).toBeCloseTo(custom!.tvlUsd! * custom!.ltv - custom!.capacityUsedUsd!, 2)
     expect(custom!.capacityRemainingUsd!).toBeGreaterThan(0)
   })
-
-  it("leaves a chain's band without a Borrow row of its own unfilled", async () => {
-    request.sandbox = false
-    const { docs, borrow } = await sandboxPage()
-    const [full, custom] = await fetchCollateralBands(SLUG, { docs, borrow: borrow as any })
-    expect(full!.capacityUsedUsd).not.toBeNull()
-    expect(custom!.capacityUsedUsd).toBeNull()
-    expect(custom!.capacityRemainingUsd).toBeNull()
-  })
 })

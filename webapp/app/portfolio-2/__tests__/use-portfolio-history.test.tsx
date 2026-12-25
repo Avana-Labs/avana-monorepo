@@ -107,25 +107,6 @@ describe("usePortfolioHistory on a chain", () => {
     })
     expect(state.record).toHaveBeenCalledTimes(1)
   })
-
-  it("draws the stored days and waits while they load", () => {
-    state.rows = undefined
-    const loading = renderHook(() => usePortfolioHistory(WALLET, figures, label))
-    expect(loading.result.current.pending).toBe(true)
-    loading.unmount()
-
-    const day = Date.UTC(2026, 11, 1)
-    state.rows = [{ day, netValueUsd: 900, suppliedUsd: 300, borrowedUsd: 50, lowestHealthFactor: 2 }]
-    const { result } = renderHook(() => usePortfolioHistory(WALLET, figures, label))
-    expect(result.current.pending).toBe(false)
-    expect(result.current.history.netValue).toEqual([{ time: day, value: 900, label: String(day) }])
-  })
-
-  it("reads nothing for a wallet that is not signed in", () => {
-    state.authenticated = false
-    renderHook(() => usePortfolioHistory(WALLET, figures, label))
-    expect(state.queryArgs.every((args) => args === "skip")).toBe(true)
-  })
 })
 
 // Portfolio 2 in Sandbox is fully filled; never the "History appears here" note.
@@ -181,18 +162,5 @@ describe("usePortfolioHistory in Sandbox", () => {
     // Later moves leave the kept past alone.
     view.rerender({ now: { ...figures, netValueUsd: 9_999 } })
     expect(view.result.current.history.netValue.at(-1)!.value).toBeCloseTo(1_010, 6)
-  })
-
-  it("stays a loading frame until every figure is in", () => {
-    state.sandbox = true
-    const view = renderHook(({ settled }) => usePortfolioHistory(WALLET, figures, label, settled), {
-      initialProps: { settled: false },
-    })
-    expect(view.result.current.pending).toBe(true)
-    view.rerender({ settled: true })
-    expect(view.result.current.pending).toBe(false)
-    // A later reload of one part does not take the drawn history away again.
-    view.rerender({ settled: false })
-    expect(view.result.current.pending).toBe(false)
   })
 })

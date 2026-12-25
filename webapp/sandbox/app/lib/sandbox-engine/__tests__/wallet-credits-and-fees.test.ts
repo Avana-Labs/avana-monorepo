@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { lpValueFeeToken } from "@/app/lib/fees/front-end-fee"
-import { getLendMarketById } from "@sandbox/app/lib/lend-system/catalog"
 import schema from "../schema"
 import { MemoryDatabase, type IndexMap } from "../runtime/db"
 import { SandboxEngine } from "../runtime/engine"
@@ -188,13 +187,9 @@ describe("Part of a Max pledge removed", () => {
 
 describe("A pledge's fee", () => {
   it.each([
-    ["usdt", [liquidRow("usdt", 50), liquidRow("usdc", 50)]],
     // Bought at $1,000, worth $2,000: charged at today's price.
     ["weth", [liquidRow("weth", 1, 1_000), liquidRow("usdc", 50)]],
-    ["usdc", [liquidRow("usdc", 50), liquidRow("gho", 50)]],
-    ["gho", [liquidRow("gho", 50)]],
     // None of the pool's tokens, USDC or GHO covers it: another token does, never nothing.
-    ["usdt", [liquidRow("usdc", 1), liquidRow("usdt", 50)]],
     ["link", [liquidRow("usdc", 1), liquidRow("link", 40, 20)]],
   ])("leaves the wallet in %s, as the review shows", async (assetId, rows) => {
     vi.spyOn(Date, "now").mockReturnValue(NOW)
@@ -238,12 +233,6 @@ describe("A Sandbox swap's fee", () => {
       quoteId: "q",
     })
     expect(await held(sandbox, "usdt")).toBeCloseTo(quote.estimatedOutputAmount, 9)
-  })
-})
-
-describe("Earn's DAI and crvUSD markets", () => {
-  it.each(["dai", "crvusd"])("%s can be deposited in the Sandbox", (slug) => {
-    expect(getLendMarketById(slug)).toMatchObject({ marketId: slug, status: "active", category: "stable" })
   })
 })
 

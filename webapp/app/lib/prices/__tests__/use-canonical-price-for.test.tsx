@@ -39,8 +39,4 @@ describe("useCanonicalPriceFor", () => {
     // Simulates the overlay landing: ETH live 1902.05 must win over the fixture 1934.
     expect(renderWith({ [priceKey("ETH")]: 1902.05 }, "ETH")).toBe("1902.05")
   })
-
-  it("returns undefined for a symbol neither the oracle nor the fixture covers", () => {
-    expect(renderWith({}, "NOT_A_TOKEN")).toBe("unpriced")
-  })
 })

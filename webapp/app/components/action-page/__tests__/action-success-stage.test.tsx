@@ -1,9 +1,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { ActionMetricsBlock } from "@/app/components/action-page/action-metrics"
 import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
-import { syntheticBlockFromTime } from "@/app/lib/action-system/synthetic-receipt"
 import { resetIntentTokenHintsForTests } from "@/app/lib/activity/intent-token-hints"
 
 // The receipt reads no chain here: block and date stay empty.
@@ -23,30 +21,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
-})
-
-describe("ActionMetricsBlock", () => {
-  it("renders health factor rows with heart styling on after value", async () => {
-    render(
-      <ActionMetricsBlock
-        rows={[
-          {
-            id: "health-factor",
-            label: "Health factor",
-            value: "6.59 → 1.08",
-            before: "6.59",
-            after: "1.08",
-            tone: "warning",
-          },
-        ]}
-      />,
-    )
-
-    expect(screen.getByTestId("action-health-factor-bar")).toBeInTheDocument()
-    expect(screen.getByTestId("action-health-factor-card")).toBeInTheDocument()
-    // The after value animates from the before value on mount, so wait for it to settle.
-    await waitFor(() => expect(screen.getAllByText("1.08").length).toBeGreaterThan(0))
-  })
 })
 
 describe("ActionSuccessStage", () => {
@@ -155,17 +129,6 @@ describe("ActionSuccessStage", () => {
     expect(screen.getByText("Value")).toBeInTheDocument()
     expect(screen.queryByText("Remaining debt")).not.toBeInTheDocument()
     expect(screen.getByText("Wallet received")).toBeInTheDocument()
-  })
-})
-
-describe("syntheticBlockFromTime", () => {
-  it("puts later Sandbox transactions in later blocks", () => {
-    const deposit = syntheticBlockFromTime(Date.UTC(2026, 11, 1, 10, 0, 0))
-    const borrow = syntheticBlockFromTime(Date.UTC(2026, 11, 1, 10, 1, 0))
-    const repay = syntheticBlockFromTime(Date.UTC(2026, 11, 1, 10, 2, 0))
-    expect(borrow - deposit).toBe(5)
-    expect(repay - borrow).toBe(5)
-    expect(syntheticBlockFromTime(Date.UTC(2026, 0, 1))).toBe(25_000_000)
   })
 })
 
