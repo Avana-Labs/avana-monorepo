@@ -93,7 +93,7 @@ export const publicConvexClient = requestCache((): PublicReadClient | null => {
  * The request's reader with its mode already resolved, and the cache-key part of that mode. The live client is made
  * only after `io()` (Next's mark for a value drawn per request; it resolves at once in a request or a cached scope),
  * and only for a chain mode: its constructor draws `Math.random()`, which Next's prerender check reported from the root
- * layout ("encountered the unstable value Math.random() while prerendering", 23 Dec). The Sandbox reads its snapshot.
+ * layout ("encountered the unstable value Math.random() while prerendering"). The Sandbox reads its snapshot.
  */
 export async function scopedPublicConvexClient(): Promise<{ client: PublicReadClient | null; scopeKey: string }> {
   const url = process.env.NEXT_PUBLIC_CONVEX_URL ?? ""

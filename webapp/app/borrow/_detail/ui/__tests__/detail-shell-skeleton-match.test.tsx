@@ -37,7 +37,7 @@ function shell(pathname: string, testId: string) {
   return { root, articles: Array.from(statistics.querySelectorAll("article")) }
 }
 
-// fdbac383 (23 Dec 2026): the detail shells matched their pages' boxes, so nothing moves when the page replaces them.
+// fdbac383: the detail shells matched their pages' boxes, so nothing moves when the page replaces them.
 describe("detail shells' Key statistics match the page", () => {
   it("draws the green risk-premium line's box under Supply APY on an Earn page and under Borrow APY on a Borrow asset page", () => {
     // Earn: Price, Available Liquidity, Supply APY (+ premium), Deposit capacity.

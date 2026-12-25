@@ -115,7 +115,7 @@ export function sandboxPoolBandDocs(row: any, index: number): CollateralMarketDo
   const fullShare = fullRangeOnly ? 1 : 0.32 + unit(slug, "full-share") * 0.14
   // Both bands carry the pool's own Max LTV and the engine's liquidation threshold (liquidation-threshold.ts), the
   // figures the Borrow action's health factor, Protocol Parameters and the list read: a band at Max LTV + 5 and a
-  // Custom range 3 points lower read 83% / 80% beside an action at 88% (22 Dec QA, R2#2, R5#9).
+  // Custom range 3 points lower read 83% / 80% beside an action at 88% (R2#2, R5#9).
   const ltvBps = Math.round(num(row.maxLtvPct) * 100)
   const ltBps = Math.round(liquidationThresholdPctFromMaxLtvPct(ltvBps / 100) * 100)
   const bonusBps =

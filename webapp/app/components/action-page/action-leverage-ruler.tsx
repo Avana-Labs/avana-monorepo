@@ -23,7 +23,7 @@ const THUMB_PX = 44
 
 /**
  * Pill / live value: the app's one multiple style, 2 decimals ("5.50×"), as the Loop list shows the same leverage
- * (it read "5.50×" there and "5.5×" on the slider, QA 22 Dec).
+ * (it read "5.50×" there and "5.5×" on the slider).
  */
 function formatMultiplier(value: number) {
   return Number.isFinite(value) ? formatMultiple(value) : "—×"
@@ -147,7 +147,7 @@ export function ActionLeverageRuler({
   const fraction = max > min ? clamp((currentValue - min) / (max - min), 0, 1) : 0
   const ticks = useMemo(() => buildScaleTicks(min, max), [min, max])
   // A leverage range writes no figures under the bar: the thumb holds the value, and "1x" and the max underneath read as
-  // clutter on Loop and Deleverage alike (S7-31, run 7). A percentage keeps its round, clickable marks.
+  // clutter on Loop and Deleverage alike (S7-31). A percentage keeps its round, clickable marks.
   const labels = valueSuffix ? ticks : []
   const segments = useMemo(() => leverageSegments(ticks.length, fraction), [fraction, ticks.length])
   const thumbLabel = formatThumbValue(currentValue, valueSuffix)
@@ -198,7 +198,7 @@ export function ActionLeverageRuler({
           <button
             type="button"
             onClick={() => publishValue(max)}
-            className="tabular-nums transition-colors hover:text-foreground"
+            className="tap-area-y relative tabular-nums transition-colors [--tap-min:32px] hover:text-foreground"
             data-testid="action-leverage-max"
           >
             {`${t("Max")} ${formatThumbValue(max, valueSuffix)}`}
@@ -206,7 +206,8 @@ export function ActionLeverageRuler({
         ) : null}
       </div>
 
-      <div className={cn("relative px-2", variant === "embedded" ? "mt-6" : "mt-7")}>
+      {/* Left to right in Arabic too, as the health bar: the thumb and the fill are placed from the left. */}
+      <div dir="ltr" className={cn("relative px-2", variant === "embedded" ? "mt-6" : "mt-7")}>
         {/* The track: the loading shell draws this same bar (SidebarShellLeverage); here it holds the segments. */}
         <div
           className="pointer-events-none absolute inset-x-2 top-1/2 z-0 h-1.5 -translate-y-1/2 rounded-full bg-border/70"
@@ -260,6 +261,7 @@ export function ActionLeverageRuler({
 
       {labels.length ? (
       <div
+        dir="ltr"
         className={cn("mt-3 grid px-1 font-data text-[12px] font-medium text-muted-foreground", pending && "invisible")}
         style={{ gridTemplateColumns: `repeat(${labels.length}, minmax(0, 1fr))` }}
         data-testid="action-leverage-ticks"
@@ -278,7 +280,7 @@ export function ActionLeverageRuler({
             aria-hidden={tick === currentValue ? true : undefined}
             tabIndex={tick === currentValue ? -1 : undefined}
             className={cn(
-              "tabular-nums transition-colors hover:text-foreground",
+              "tap-area-y relative tabular-nums transition-colors [--tap-min:32px] hover:text-foreground",
               index === 0 ? "text-left" : index === labels.length - 1 ? "text-right" : "text-center",
               tick === currentValue && "invisible",
             )}

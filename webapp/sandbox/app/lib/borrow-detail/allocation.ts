@@ -14,7 +14,7 @@ import { formatPercent } from "@sandbox/app/lib/format"
 
 /**
  * The one risk band and gauge score of a collateral risk premium, on Aave's 10–50% scale: the webapp's, so the Sandbox
- * and Sepolia never band a premium apart (22 Dec QA).
+ * and Sepolia never band a premium apart.
  */
 export { riskLevelFromBps, riskLevelLabel, riskScoreFromBps } from "@/app/lib/borrow-detail/allocation"
 

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 /**
- * Next's prerender check (cacheComponents) reported `Math.random()` from the root layout (23 Dec): the Convex HTTP
+ * Next's prerender check (cacheComponents) reported `Math.random()` from the root layout: the Convex HTTP
  * client's constructor draws it, and the layout's price seed made one before anything marked the render as per
  * request. The client is now made only after `io()`, and never for the Sandbox, which reads its snapshot.
  */

@@ -1,7 +1,6 @@
 import { render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { NetworkBadge, networkBadgeLabel } from "../network-badge"
-import styles from "../network-badge.module.css"
 
 describe("NetworkBadge", () => {
   afterEach(() => {
@@ -12,7 +11,7 @@ describe("NetworkBadge", () => {
     const { container } = render(<NetworkBadge label="Local" />)
 
     expect(screen.getByText("Local")).toBeInTheDocument()
-    expect(container.querySelector("img")).toHaveAttribute("src", "/asset-icons/w64/network.webp")
+    expect(container.querySelector("img")).toHaveAttribute("src", "/asset-icons/w128/network.webp?v=5")
     // The network icon plus three sparkles.
     expect(container.querySelectorAll('[aria-hidden="true"]')).toHaveLength(4)
   })
@@ -20,7 +19,7 @@ describe("NetworkBadge", () => {
   it("supports a compact size for the homepage action card", () => {
     const { container } = render(<NetworkBadge label="Local" size="compact" />)
 
-    expect(container.firstElementChild).toHaveClass(styles.compact)
+    expect(container.firstElementChild).toHaveClass("network-badge-compact")
   })
 
   it("renders nothing without a network label", () => {

@@ -12,7 +12,7 @@ import { selectAllAvailableCollateralPools, selectBorrowCollateralPools } from "
 import { selectHomeDebtMap } from "@/app/lib/borrow-system/home-runtime"
 import { computeHealthFactor } from "@/app/components/home/shared"
 
-// anvil-qa F-051 (2 Dec 2026): two markets of one pool on the same Spoke, each with its own account (proxy). Account
+// anvil-qa F-051: two markets of one pool on the same Spoke, each with its own account (proxy). Account
 // 1:1 holds $87,499.91 and owes $2,000 (HF 39.37); account 1:2 holds $9,950.61 and owes $5,000 (HF 1.79, 56% of its
 // own $8,955.55 limit). The UI added the two together: "HF 17.54", "6% used · Liq. $87,705.47".
 const SPOKE = "0x00000000000000000000000000000000000000aa"

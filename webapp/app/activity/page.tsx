@@ -6,7 +6,7 @@ import { ActivityPageContent } from "./activity-page-content"
 import { localizedTitle } from "@/app/lib/i18n/server-title"
 
 /**
- * The wallet's full Activity (check 108, Josue 17 Dec: "View all" from the Portfolio's Activity rail): every row, a
+ * The wallet's full Activity (check 108: "View all" from the Portfolio's Activity rail): every row, a
  * page at a time, filtered by product. Like every account page it stays out of the index.
  */
 export async function generateMetadata(): Promise<Metadata> {

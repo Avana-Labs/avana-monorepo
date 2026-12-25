@@ -16,14 +16,14 @@ const bar = (tab: PortfolioTabId, input: Partial<PhoneBarInput>) => portfolioPho
 const labels = (model: ReturnType<typeof bar>) => [model.main.label, ...model.more.map((action) => action.label)]
 const query = (href: string) => new URLSearchParams(href.split("?")[1] ?? "")
 
-// C23 (Josue, 7 and 21 Dec): one bar pinned at the bottom, the tab's main action and Manage. "Loop | Manage" and
+// C23: one bar pinned at the bottom, the tab's main action and Manage. "Loop | Manage" and
 // "Borrow | Manage" were repeated under every position.
 describe("the Portfolio's phone bar, by tab", () => {
   it("Borrow: only Borrow with nothing pledged, and Pledge beside it once the wallet holds an LP", () => {
     expect(labels(bar("borrow", {}))).toEqual(["Borrow"])
     const withLp = bar("borrow", { pledgeable: ["p1"] })
     expect(labels(withLp)).toEqual(["Borrow", "Pledge"])
-    expect(withLp.more[0]!.href).toContain("/actions/borrow/supply?market=p1")
+    expect(withLp.more[0]!.href).toContain("/actions/pledge?market=p1")
   })
 
   it("Borrow: no Repay without debt; with one account every action opens on it and comes back to the tab", () => {
@@ -35,7 +35,7 @@ describe("the Portfolio's phone bar, by tab", () => {
     }
     const owing = bar("borrow", { accounts: [{ marketId: "a", debt: { marketId: "a", debtId: "a:debt" } }] })
     expect(labels(owing)).toEqual(["Borrow", "Repay", "Pledge", "Remove", "Collect"])
-    expect(owing.more[0]!.href).toContain("/actions/borrow/repay?market=a&debt=a%3Adebt")
+    expect(owing.more[0]!.href).toContain("/actions/repay?market=a&debt=a%3Adebt")
   })
 
   it("Borrow: with several accounts the action page picks, so no market is named", () => {
@@ -54,7 +54,7 @@ describe("the Portfolio's phone bar, by tab", () => {
     expect(labels(bar("loop", {}))).toEqual(["Loop"])
     const fresh = bar("loop", { loopable: ["m1"] })
     expect(labels(fresh)).toEqual(["Loop"])
-    expect(fresh.main.href).toContain("/actions/loop/loop?market=m1")
+    expect(fresh.main.href).toContain("/actions/loop?market=m1")
     const one = bar("loop", { loops: [{ marketId: "m1", positionId: "l1" }], loopable: ["m2", "m3"] })
     expect(labels(one)).toEqual(["Loop", "Deleverage", "Close"])
     for (const action of [one.main, ...one.more]) {
@@ -69,7 +69,7 @@ describe("the Portfolio's phone bar, by tab", () => {
     expect(labels(bar("lend", { depositable: ["usdc", "gho"] }))).toEqual(["Deposit"])
     const one = bar("lend", { deposits: ["usdc"] })
     expect(labels(one)).toEqual(["Deposit", "Withdraw"])
-    expect(one.more[0]!.href).toContain("/actions/lend/withdraw?market=usdc")
+    expect(one.more[0]!.href).toContain("/actions/withdraw?market=usdc")
     expect(query(bar("lend", { deposits: ["usdc", "gho"] }).more[0]!.href).get("market")).toBeNull()
   })
 
@@ -128,7 +128,7 @@ describe("PortfolioPhoneBar", () => {
   it("Borrow: Borrow and Manage, whose sheet lists what the accounts allow", async () => {
     renderBar({ tab: "borrow", borrowGroups: [group([{ id: "a", debtUsd: 500 }])] })
     const borrow = screen.getByRole("link", { name: "Borrow" })
-    expect(borrow.getAttribute("href")).toContain("/actions/borrow/borrow?market=a")
+    expect(borrow.getAttribute("href")).toContain("/actions/borrow?market=a")
     fireEvent.click(screen.getByRole("button", { name: "Manage" }))
     const sheet = await screen.findByTestId("manage-sheet-actions", {}, SHEET_WAIT)
     expect(within(sheet).getAllByRole("link").map((link) => link.textContent)).toEqual(["Repay", "Pledge", "Remove", "Collect"])
@@ -156,6 +156,6 @@ describe("PortfolioPhoneBar", () => {
 
   it("a guest gets the one access button, as on the detail pages", () => {
     renderBar({ tab: "borrow", borrowGroups: [group([{ id: "a", debtUsd: 500 }])] }, "guest")
-    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["Connect wallet"])
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["Get Started"])
   })
 })

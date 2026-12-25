@@ -157,7 +157,7 @@ describe("Portfolio 2 WalletTab", () => {
     expect(screen.queryByTestId("portfolio2-wallet-tab")).toBeNull()
   })
 
-  // The placeholder holds the stats the loaded tab will show (coordinator, 17 Dec): no P/L slot without a cost basis.
+  // The placeholder holds the stats the loaded tab will show (coordinator): no P/L slot without a cost basis.
   it("draws its placeholder with the stats the loaded tab shows", () => {
     state.balances = undefined
     state.basis = undefined
@@ -188,7 +188,7 @@ describe("Portfolio 2 WalletTab", () => {
     }
     // Tokens $300 + $4,000 and the unpledged LP's $700.
     expect(statText("Tokens + LPs")).toBe("Tokens + LPs$5,000")
-    // No cost basis recorded: the stat is hidden, never "$0.00" or a bare dash (Josue, 17 Dec).
+    // No cost basis recorded: the stat is hidden, never "$0.00" or a bare dash.
     expect(screen.queryByText("Unrealized P/L")).toBeNull()
     expect(screen.getByText("2 bps off")).toBeTruthy()
     expect(screen.getByText(formatMemberSince(1_700_000_000_000))).toBeTruthy()
@@ -214,7 +214,7 @@ describe("Portfolio 2 WalletTab", () => {
 
   // M1: below sm the token table keeps the Asset and the value, right-aligned with the amount under it; Balance comes
   // back from sm; the # and Swap columns show only in the full table (xl), and below it the row's tap opens Swap (P32).
-  // C49 (Josue 7 Dec 2026): a phone row is #, the asset and one figure its header's menu picks, the value first.
+  // C49: a phone row is #, the asset and one figure its header's menu picks, the value first.
   it("fits its tokens to a phone: #, the asset, then the value, the menu switching to the balance", () => {
     state.balances = [usdc]
     state.basis = { usdc: 0.5 }
@@ -234,7 +234,7 @@ describe("Portfolio 2 WalletTab", () => {
     expect(table.className.split(/\s+/)).toContain("!min-w-0")
     const token = screen.getByTestId("portfolio2-wallet-token")
     expect(within(token).queryByText("300 USDC")).toBeNull()
-    // F30 (Josue, 23 Dec): the P/L stays under the value on a phone, one line, cut rather than wrapped.
+    // F30: the P/L stays under the value on a phone, one line, cut rather than wrapped.
     const pnl = within(token).getByText(/100\.00%/).className.split(/\s+/)
     expect(pnl).toContain("truncate")
     expect(pnl.some((name) => /^max-(sm|md):hidden$/.test(name) || name === "hidden")).toBe(false)
@@ -262,7 +262,7 @@ describe("Portfolio 2 WalletTab", () => {
     renderTab()
     const token = screen.getByTestId("portfolio2-wallet-token")
     expect(token.className).toContain("h-[66px]")
-    // The name big, the ticker under it (Josue: name over ticker, as on Earn).
+    // The name big, the ticker under it (name over ticker, as on Earn).
     const name = within(token).getByText("USD Coin")
     expect(name.closest("[class*='text-[15px]']")).toBeTruthy()
     expect(within(token).getAllByText("USDC").length).toBeGreaterThan(0)
@@ -308,21 +308,21 @@ describe("Portfolio 2 WalletTab", () => {
     expect(within(asset).getByText("v3 · Full range")).toBeTruthy()
     expect(within(asset).getByTestId("portfolio2-venue-icon").getAttribute("src")).toContain("uni")
     expect(within(row).getByText("75%")).toBeTruthy()
-    expect(within(row).getByText("0.35%")).toBeTruthy()
+    expect(within(row).getByText("35 bps")).toBeTruthy()
     expect(within(row).getByText("$700.00")).toBeTruthy()
     expect(within(row).getByText("In range")).toBeTruthy()
     expect(within(row).getByRole("link", { name: "Pledge" }).getAttribute("href")).toBe(
-      "/actions/borrow/supply?market=weth-usdc-full&return=%2Fportfolio%3Ftab%3Dwallet",
+      "/actions/pledge?market=weth-usdc-full&return=%2Fportfolio%3Ftab%3Dwallet",
     )
     // The pledged LP belongs to the Borrow tab.
     expect(screen.queryByText("$900.00")).toBeNull()
     const tables = screen.getAllByRole("table")
     expect(tables).toHaveLength(2)
-    // The LP table: no # column.
+    // The LP table numbers its rows as every table does, and reads the premium under the LTV.
     expect(within(tables[1]!).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+      "#",
       "Pool",
-      "Max LTV",
-      "Risk premium",
+      "LTV / Risk",
       "Value",
       "Quick actions",
     ])
@@ -395,7 +395,7 @@ describe("Portfolio 2 WalletTab", () => {
     expect(state.queryArgs.every((args) => args === "skip")).toBe(true)
   })
 
-  // Audit 22 Dec: before the Sandbox's engine answered, its wallet read empty and the tab read "$0.00 · 0 tokens · No
+  // Before the Sandbox's engine answered, its wallet read empty and the tab read "$0.00 · 0 tokens · No
   // wallet balances found"; then seed-priced figures. While the page's figures are pending it shows its loading frame.
   it("shows the loading frame, never an empty wallet, while the page's figures are pending", () => {
     state.balances = []
@@ -489,7 +489,7 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
     expect(tokens[0].textContent).toContain("▲ +$1000.00 · 33.33%")
   })
 
-  // Josue, 22 Dec: Umbrella stakes live on the Umbrella page, not in the wallet's token list.
+  // Umbrella stakes live on the Umbrella page, not in the wallet's token list.
   it("leaves a chain wallet's Umbrella stake out of its tokens", () => {
     state.sandbox = false
     state.balances = [usdc]

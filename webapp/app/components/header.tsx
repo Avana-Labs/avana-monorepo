@@ -15,7 +15,7 @@ import { DesktopHeader } from "./site-chrome/desktop-header"
 import { LazyHeaderMore } from "./lazy-header-more"
 
 /**
- * The phone header's round buttons (Josue, 23 Dec, header B after pro.aave.com): each icon in a 36px circle with the
+ * The phone header's round buttons (header B after pro.aave.com): each icon in a 36px circle with the
  * hairline border, black in light mode and white in dark, like the Connect pill beside them.
  */
 const ROUND_ICON =

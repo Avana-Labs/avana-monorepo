@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
 import type { LoopTransactionPreview } from "@/app/lib/loop-system/contracts"
@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: state.replace }),
-  usePathname: () => "/actions/loop/loop",
+  usePathname: () => "/actions/loop",
 }))
 vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({
   useLoopSessionContext: () => state.session,
@@ -140,7 +140,7 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
 
     const field = screen.getByRole("textbox", { name: "Add collateral amount" })
     expect(field).not.toHaveAttribute("readonly")
-    // Like Borrow's field: the typed dollars under it, no "Total collateral" detail (Josue, 23 Dec).
+    // Like Borrow's field: the typed dollars under it, no "Total collateral" detail.
     expect(screen.queryByText(/Total collateral:/)).toBeNull()
     expect(screen.getByRole("button", { name: /Available/ })).toBeInTheDocument()
 
@@ -158,6 +158,43 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
     expect(screen.getByTestId("action-footer-primary")).toBeEnabled()
   })
 
+  // Ask AI's "Loop 500 USDC on USDC/USDT at 3x" opened on a held loop with Add collateral 0 and "Increase leverage".
+  it("an amount in the link fills the field, so the card loops it in at the leverage asked", async () => {
+    state.session = sessionWith([held])
+    render(<LoopActionPageClient kind="loop" initialMarketId={market.id} initialAmount="500" initialLeverage="2" />)
+    expect(screen.getByRole("textbox", { name: "Add collateral amount" })).toHaveValue("500")
+    await waitFor(() => expect(state.previewTransaction).toHaveBeenCalled(), { timeout: 2_000 })
+    const intent = state.previewTransaction.mock.calls.at(-1)![0] as { positionId: string }
+    expect(intent.positionId).toBe("sandbox-add:pos-1:500")
+    expect(screen.getByTestId("action-footer-primary")).not.toHaveTextContent("Increase leverage")
+  })
+
+  // The page's 3.14x (its Net APY's) and the slider's figure were both just "Leverage".
+  it("names the slider's figure as the visitor's own", () => {
+    state.session = sessionWith([])
+    render(<LoopActionPageClient kind="loop" initialMarketId={market.id} />)
+    expect(screen.getByText("Your leverage")).toBeInTheDocument()
+    // No "Max" at the slider's end.
+    expect(screen.queryByTestId("action-leverage-max")).toBeNull()
+  })
+
+  // The pool's chip is its two icons only, on the full page, the market's sidebar and Ask AI's card.
+  it("shows the pool as its two icons, with no letters", () => {
+    state.session = sessionWith([])
+    const { rerender } = render(<LoopActionPageClient kind="loop" initialMarketId={market.id} />)
+    // What is seen: the pair's name is there for screen readers alone.
+    const seen = () => {
+      const card = screen.getAllByTestId("action-amount-card")[0]!.cloneNode(true) as HTMLElement
+      card.querySelectorAll(".sr-only").forEach((node) => node.remove())
+      return card.textContent
+    }
+    expect(seen()).not.toMatch(/LP|USDC|GHO/)
+    rerender(<LoopActionPageClient kind="loop" embedded initialMarketId={market.id} />)
+    expect(seen()).not.toMatch(/LP|USDC|GHO/)
+    rerender(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
+    expect(seen()).not.toMatch(/LP|USDC|GHO/)
+  })
+
   it("names the collateral the loop leaves on Review", async () => {
     state.session = sessionWith([held])
     render(<LoopActionPageClient kind="loop" initialMarketId={market.id} />)
@@ -173,13 +210,14 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
     )
     fireEvent.click(screen.getByTestId("action-footer-primary"))
 
+    fireEvent.click(await screen.findByTestId("action-summary-more-toggle"))
     const row = (await screen.findByText("Total collateral")).closest("[data-testid], div")!.parentElement!
     // Both sides in full, to the cent (F4): never "$40,201.50 → $101.16K".
     expect(row).toHaveTextContent("$40,201.50→$101,158.55")
   })
 
-  // QA #15, #50 (23 Dec): a Sandbox loop holds its token, not an LP; the close card read "Full close · LP $5.01".
-  it("names the collateral token on a Sandbox close, never an LP", async () => {
+  // The card names the pool's LP as the form does; "You receive" names the token the Sandbox pays out.
+  it("keeps the form's LP on a Sandbox close and names the token it pays out, each figure once", async () => {
     state.session = sessionWith([held])
     state.previewTransaction.mockImplementation(async (intent: Record<string, unknown>) => ({
       ...preview(intent, { collateralValueUsd: 0, debtValueUsd: 0 }),
@@ -198,9 +236,13 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
     )
     fireEvent.click(screen.getByTestId("action-footer-primary"))
 
-    await screen.findByText("Debt repaid")
-    expect(screen.queryByText("LP")).toBeNull()
-    expect(screen.queryByText("USDC / GHO LP")).toBeNull()
-    expect(screen.getAllByText("USDC").length).toBeGreaterThan(0)
+    const review = await screen.findByTestId("action-review-stage")
+    // What was unwound and repaid reads once, as the collateral and the debt going to nothing.
+    expect(within(review).getByText("Total collateral")).toBeInTheDocument()
+    expect(within(review).getByText("Debt")).toBeInTheDocument()
+    expect(within(review).queryByText("Debt repaid")).toBeNull()
+    expect(within(review).queryByText("LP")).toBeNull()
+    expect(within(review).getByTestId("metric-you-receive")).toHaveTextContent("26,800.00 USDC")
+    expect(within(review).queryByText("Minimum received")).toBeNull()
   })
 })

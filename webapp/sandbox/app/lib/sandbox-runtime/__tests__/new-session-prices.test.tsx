@@ -31,7 +31,7 @@ async function bootWith(pagePrices: Record<string, number>) {
 describe("a new Sandbox session's prices", () => {
   it("are the page's, with no second token price request, and live ones follow a minute later", async () => {
     const timers = vi.spyOn(window, "setTimeout")
-    // WETH is priced as ETH (priceAliases.ts), so the page's ETH price is the one that counts.
+    // WETH is priced as ETH (price-aliases.ts), so the page's ETH price is the one that counts.
     const prices = await bootWith({ eth: 4321, weth: 4300, usdc: 1 })
     expect(prices.eth).toBe(4321)
     expect(prices.weth).toBe(4321)

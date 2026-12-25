@@ -7,6 +7,7 @@
  * read the same mode. A new tab opens on the default, Sandbox, unless a wallet finished onboarding
  * on a chain mode in this browser: then it opens on that chain mode (`LAST_CHAIN_MODE_STORAGE_KEY`).
  */
+import { actionOfHref, resolveActionCloseHref } from "@/app/lib/action-system/contracts"
 import { chainIds, type ChainKey } from "@/app/lib/chains"
 
 export type NetworkModeId = "anvil" | "sandbox" | "ethereum-sepolia" | "base-sepolia"
@@ -29,6 +30,12 @@ export const NETWORK_MODE_COOKIE = "avana_network_mode"
 export const DEFAULT_NETWORK_MODE: NetworkModeId = "sandbox"
 /** localStorage: the chain mode an onboarded wallet last used in this browser; a new tab opens there. */
 export const LAST_CHAIN_MODE_STORAGE_KEY = "avana.network-mode.last-chain"
+/**
+ * The same mode for the server: a year's copy of `LAST_CHAIN_MODE_STORAGE_KEY`. The tab's own cookie ends with the
+ * browser session, so without it the first page of the next visit was rendered in Sandbox and then loaded again.
+ */
+export const LAST_CHAIN_MODE_COOKIE = "avana_last_chain_mode"
+export const LAST_CHAIN_MODE_COOKIE_SECONDS = 31_536_000
 
 export const ETHEREUM_SEPOLIA_CHAIN_ID = 11155111
 export const BASE_SEPOLIA_CHAIN_ID = 84532
@@ -170,9 +177,10 @@ export function networkSwitchDestination(pathname: string, target: NetworkModeId
   if (pathname.startsWith("/sandbox/")) return target === "sandbox" ? pathname : "/portfolio"
   if (target === "sandbox" && (pathname === "/onboarding" || pathname.startsWith("/onboarding/"))) return "/"
   if (!MODE_SCOPED_ROUTES.some((route) => pathname.startsWith(route))) return pathname
-  // A market of one deployment opens its product's list in the new mode, so the user stays where they were. A Hub
-  // asset (/earn/assets/<id>) and a deposit (/actions/lend/...) are listed on Earn, at /earn.
-  const product = pathname.match(/^\/(?:actions\/)?(lend|earn|borrow|loop|umbrella|swap)\b/)?.[1]
-  if (product === "lend") return "/earn"
+  // A market of one deployment opens its product's list in the new mode, so the user stays where they were; an action
+  // opens the page its Close goes to (a deposit's is Earn).
+  const action = actionOfHref(pathname)
+  if (action) return resolveActionCloseHref(action.product)
+  const product = pathname.match(/^\/(earn|borrow|loop)\//)?.[1]
   return product ? `/${product}` : "/portfolio"
 }

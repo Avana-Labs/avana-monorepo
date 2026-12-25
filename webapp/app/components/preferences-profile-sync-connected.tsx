@@ -19,7 +19,16 @@ import {
   setAppSettings,
   toRemoteAppSettings,
   useAppSettings,
+  type AppSettings,
 } from "@/app/lib/settings/app-settings"
+
+/**
+ * A profile's settings as a patch that replaces the per-position alert levels too: `setAppSettings` merges the alerts,
+ * so a profile without any kept the previous wallet's, and its "under your 2.00 alert" beside Settings' own level.
+ */
+function withOwnPositionAlerts(remote: AppSettings): AppSettings {
+  return { ...remote, alerts: { ...remote.alerts, positions: remote.alerts.positions } }
+}
 
 /**
  * Keeps signed-in display preferences (theme / language / currency / show-$) aligned
@@ -133,9 +142,12 @@ export function PreferencesProfileSyncConnected({ wallet }: { wallet: string }) 
       settingsBootstrappedRef.current = wallet
       if (remote) {
         lastSettingsKeyRef.current = serializeAppSettings(remote)
-        setAppSettings(remote)
+        setAppSettings(withOwnPositionAlerts(remote))
+      } else {
+        // No remote settings yet: the push below seeds them from this browser, but never with the per-position alert
+        // levels another wallet set here (they are that wallet's positions, not this one's).
+        setAppSettings({ alerts: { positions: undefined } })
       }
-      // No remote settings yet: the push below seeds them from this browser.
       return
     }
     if (!remote) return
@@ -143,7 +155,7 @@ export function PreferencesProfileSyncConnected({ wallet }: { wallet: string }) 
     if (remoteKey === lastSettingsKeyRef.current) return
     if (remoteIsStale(profile?.preferencesUpdatedAt)) return
     lastSettingsKeyRef.current = remoteKey
-    setAppSettings(remote)
+    setAppSettings(withOwnPositionAlerts(remote))
   }, [isAuthenticated, profile, wallet])
 
   useEffect(() => {

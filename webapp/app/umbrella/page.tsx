@@ -1,4 +1,6 @@
 import { connection } from "next/server"
+import { headers } from "next/headers"
+import { openedFromApp } from "@/app/lib/action-system/opened-from-app"
 import type { Metadata } from "next"
 import { umbrellaDeployments, type UmbrellaDeployment } from "@/app/lib/umbrella/deployment"
 import { UmbrellaProvider } from "@/app/lib/umbrella/session"
@@ -37,8 +39,8 @@ export default async function UmbrellaPage({
   const initialAction = parseUmbrellaTab(params[UMBRELLA_TAB_PARAM])
   // `&asset=USDC` (a Portfolio stake row's Unstake) opens on that reserve.
   const initialAsset = parseUmbrellaAsset(params[UMBRELLA_ASSET_PARAM])
-  // `&amount=100` (an Ask AI stake proposal) prefills the action's amount.
-  const initialAmount = parseUmbrellaAmount(params[UMBRELLA_AMOUNT_PARAM])
+  // `&amount=100` (an Ask AI stake proposal) prefills the action's amount; an outside link never does.
+  const initialAmount = openedFromApp(await headers()) ? parseUmbrellaAmount(params[UMBRELLA_AMOUNT_PARAM]) : undefined
   // Sandbox: the Sandbox's Umbrella markets and the simulated wallet's stakes.
   if (await isSandboxRequest()) {
     return (

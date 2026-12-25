@@ -17,7 +17,7 @@ import {
   shownTokenAmount,
 } from "../../convex/askAIAgent"
 
-/** The QA review of 23 Dec, Ask AI list: each item checked the way the reviewer found it. */
+/** Each item checked the way the reviewer found it. */
 
 type Row = NonNullable<SandboxSnapshot["markets"]>[number]
 const BASE: SandboxSnapshot = { asOf: 1, netValueUsd: 0, walletUsd: 0, suppliedUsd: 0, borrowedUsd: 0, availableToBorrowUsd: 0, wallet: [], lend: [], borrow: [], loops: [] }
@@ -50,8 +50,8 @@ describe("3: a best-Loop question ranks every Loop", () => {
     const loops = answer.markets.filter((row) => row.kind === "loop")
     expect(loops.map((row) => row.name)).toEqual(["USDT / WETH", "USDC / WETH", "ETH / GHO"])
     expect(loops[0]).toMatchObject({ netApyPct: 20.12, maxLtvPct: 80 })
-    expect(answer.note).toContain("best first")
-    expect(answer.note).toContain("maxLtvPct its Max LTV")
+    expect(String(answer.note)).toContain("best first")
+    expect(String(answer.note)).toContain("maxLtvPct its Max LTV")
   })
   it("keeps a named Borrow token's own rows for the cheapest of it", () => {
     const answer = pageMarketsAnswer(SEPOLIA_ROWS, "What is the cheapest place to borrow GHO?")
@@ -59,7 +59,7 @@ describe("3: a best-Loop question ranks every Loop", () => {
     expect(answer.markets[0]).toMatchObject({ name: "GHO", collateral: "GHO / USDC", borrowApyPct: 5.02 })
     for (const row of answer.markets) expect(row.name === "GHO" || /GHO/.test(row.collateral ?? "")).toBe(true)
     expect(answer.markets.some((row) => row.kind === "loop")).toBe(false)
-    expect(answer.note).not.toContain("best first")
+    expect(String(answer.note)).not.toContain("best first")
   })
 })
 
@@ -177,7 +177,7 @@ describe("13: figures and words as the app writes them", () => {
     expect(localTimeLabel("2026-12-23T06:27:00.000Z", "America/New_York")).toBe("Dec 23, 2026, 1:27 AM")
     expect(localTimeLabel("2026-12-23T06:27:00.000Z")).toBe("Dec 23, 2026, 6:27 AM UTC")
   })
-  it("tells the model the asker's zone and clock, and lets it convert (24 Dec: 'Time in Congo')", () => {
+  it("tells the model the asker's zone and clock, and lets it convert ('Time in Congo')", () => {
     const note = userTimeNote("America/New_York", Date.parse("2026-12-24T02:17:00.000Z"))!
     expect(note).toContain("America/New_York")
     expect(note).toContain("Dec 23, 2026, 9:17 PM")
@@ -208,7 +208,7 @@ describe("13: figures and words as the app writes them", () => {
   })
 })
 
-// Live check 23 Dec: "What is the best Loop right now?" was answered from the docs ("I can't identify the best Loop"):
+// "What is the best Loop right now?" was answered from the docs ("I can't identify the best Loop"):
 // its "what is" read as an explanation, so the ranked Loop rows were never read.
 describe("3b: a 'best Loop' question with no rate word reads the markets", () => {
   it("routes every wording to the market search, and leaves explanations to the docs", async () => {

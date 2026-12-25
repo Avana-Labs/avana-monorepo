@@ -71,7 +71,7 @@ describe("a chain mode with no deployment data", () => {
   })
 
   it("shows the same panel on detail and action routes, never their 404", () => {
-    for (const pathname of ["/", "/portfolio", "/earn/assets/weth-usdc", "/actions/borrow/weth", "/umbrella"]) {
+    for (const pathname of ["/", "/portfolio", "/earn/assets/weth-usdc", "/actions/borrow", "/umbrella"]) {
       nav.pathname = pathname
       render(<App mode="ethereum-sepolia" />)
       expect(screen.getByTestId("network-not-connected")).toBeInTheDocument()

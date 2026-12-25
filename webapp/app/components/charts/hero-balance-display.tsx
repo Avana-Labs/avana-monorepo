@@ -94,7 +94,14 @@ export function HeroBalanceDisplay({
   valueMorph = false,
   valuePending = false,
   deltaPending = false,
-}: HeroBalanceDisplayProps & { valueMorph?: boolean; valuePending?: boolean; deltaPending?: boolean }) {
+  mutedCents = false,
+}: HeroBalanceDisplayProps & {
+  valueMorph?: boolean
+  valuePending?: boolean
+  deltaPending?: boolean
+  /** The part after the decimal point in gray, as Aave Pro writes its net worth. */
+  mutedCents?: boolean
+}) {
   return (
     <div className={cn("space-y-1.5", className)}>
       {label ? (
@@ -113,7 +120,7 @@ export function HeroBalanceDisplay({
                 variant === "hero"
                 ? HERO_FIGURE_CLASS
                 : variant === "stat"
-                ? // Portfolio's balance under its greeting: one notch over the tab figures' 20px (C30, Josue 7 Dec).
+                ? // Portfolio's balance under its greeting: one notch over the tab figures' 20px (C30).
                   cn(STAT_VALUE_CLASS, "text-[24px]")
                 : variant === "quiet"
                 ? "font-data text-[clamp(1.15rem,1.25vw,1.5rem)] font-normal tracking-[-0.02em]"
@@ -121,13 +128,13 @@ export function HeroBalanceDisplay({
           )}
         >
           {valuePending ? (
-            // The figure is not complete yet: a gray pill, never a partial sum (Portfolio headline, 17 Dec).
+            // The figure is not complete yet: a gray pill, never a partial sum (Portfolio headline).
             <Skeleton data-testid="hero-balance-pending" className="inline-block h-[1em] w-28 align-middle" />
           ) : hidden ? (
             "••••••••"
           ) : (
             // S7-98: $100M in IDR ran over the chart beside it.
-            <FitFigure value={value} />
+            <FitFigure value={value} render={mutedCents ? withMutedCents : undefined} />
           )}
         </span>
         </MaybeHereFigure>
@@ -162,6 +169,20 @@ export function resolveDeltaTone(delta: string): "positive" | "negative" {
 }
 
 /** The detail hero's balance figure receives the pressed row's figure (`HereMorph`). */
+/** "$1,058,680" in the figure's own colour, ".26" in gray; the viewer's own decimal mark, the last one with two digits. */
+export function withMutedCents(text: string): ReactNode {
+  const cents = /[.,\u066b]\p{Nd}{2}(?=\P{Nd}*$)/u.exec(text)
+  if (!cents) return text
+  const end = cents.index + cents[0].length
+  return (
+    <>
+      {text.slice(0, cents.index)}
+      <span className="text-muted-foreground">{cents[0]}</span>
+      {text.slice(end)}
+    </>
+  )
+}
+
 function MaybeHereFigure({ on, children }: { on: boolean; children: ReactNode }) {
   return on ? <HereMorph part="figure">{children}</HereMorph> : <>{children}</>
 }

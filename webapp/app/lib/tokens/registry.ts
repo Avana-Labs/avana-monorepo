@@ -74,6 +74,11 @@ export function registryIconPath(symbol: string): string | undefined {
   return getRegistryToken(symbol)?.iconPath
 }
 
+/** The icon path of every registered token. */
+export function registryIconPaths(): string[] {
+  return Object.values(TOKEN_REGISTRY).flatMap((token) => token.iconPath ?? [])
+}
+
 /** User-facing ticker casing for a registered symbol, or undefined. */
 export function registryDisplaySymbol(symbol: string): string | undefined {
   const token = getRegistryToken(symbol)

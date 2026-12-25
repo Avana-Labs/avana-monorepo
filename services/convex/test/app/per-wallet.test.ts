@@ -146,7 +146,7 @@ describe("askAI.claimGuestThreads", () => {
   test("a guest's messages today count toward the wallet's day once it connects, and a repeat claim counts none twice", async () => {
     vi.stubEnv("ASK_AI_CLAIM_SECRET", SECRET)
     // The answers are held: each queued turn would run on a timer, fail with no model here and refund its message,
-    // so how many were still counted at the claim depended on the machine's speed (a flaky full run, 23 Dec).
+    // so how many were still counted at the claim depended on the machine's speed (a flaky full run).
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] })
     onTestFinished(() => {
       vi.useRealTimers()

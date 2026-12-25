@@ -9,7 +9,7 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { FunctionArgs, FunctionReference, FunctionReturnType } from "@sandbox/app/lib/sandbox-engine/_generated/api"
-import { aliasPriceRows } from "@sandbox/app/lib/sandbox-engine/priceAliases"
+import { aliasPriceRows } from "@sandbox/app/lib/prices/price-aliases"
 import { MARKET_SNAPSHOT_LOADERS } from "./snapshot/index"
 import { withSandboxRiskModule } from "./risk-module"
 import {
@@ -155,6 +155,14 @@ async function loadLedger() {
   return buildLedger((await loadRawGlobals())["markets.listMarketSnapshots"] ?? [], ledgerDeltas)
 }
 
+/**
+ * The captured market list as the server serves it, before the visitor's own deltas: the rows the Earn page starts
+ * from before it adds the visitor's deposits (`withOwnDeposits`), so Ask AI's Earn totals are the page's.
+ */
+export async function capturedMarketList(): Promise<any[]> {
+  return ledgerListRows((await loadRawGlobals())["markets.listMarketSnapshots"] ?? [], new Map())
+}
+
 let globalsPromise: Promise<Record<string, any>> | null = null
 /** The global reads, the market list on the Hub / Spoke ledger (DAI and crvUSD Earn markets included). */
 function loadGlobals() {
@@ -164,8 +172,7 @@ function loadGlobals() {
     return {
       ...raw,
       "markets.listMarketSnapshots": ledgerListRows(raw["markets.listMarketSnapshots"] ?? [], deltas),
-      // Each Loop market carries its Loop Spoke's utilization (borrowed ÷ draw cap), the Loop list's Utilization column
-      // (Josue, 22 Dec), the same figure as its Spoke's row in the Hub asset's Spoke distribution.
+      // Each Loop market carries its Loop Spoke's utilization (borrowed ÷ draw cap), the Loop list's Utilization column, the same figure as its Spoke's row in the Hub asset's Spoke distribution.
       "markets.listMultiplyMarketSnapshots": (raw["markets.listMultiplyMarketSnapshots"] ?? []).map((row: any) => {
         const loop = ledger.loops.get(row?.slug)
         const spoke = loop && ledger.loopSpokes.get(loop.hubSlug)?.find((line) => line.spokeKey === loop.spokeKey)
@@ -259,7 +266,7 @@ const tokenAmount = (label: unknown) => {
 
 /**
  * A market's activity at its tokens' prices. The captured rows priced cbBTC, cbETH, rETH, weETH and GNO at $1: a
- * $14.57K cbBTC / WETH withdrawal read "7,285.33 CBBTC", $344.5M at cbBTC's price on a $66.1M pool (B12, 23 Dec QA).
+ * $14.57K cbBTC / WETH withdrawal read "7,285.33 CBBTC", $344.5M at cbBTC's price on a $66.1M pool (B12).
  * A token amount whose value at the token's price is out of scale with the row's USD is redone from that USD (the
  * pair's other token keeps its share); every symbol is spelt as the market spells it ("CBBTC" → "cbBTC").
  */
@@ -507,7 +514,7 @@ async function sandboxHubAllocation(slug: unknown) {
   }
   if (rows.length === 0) {
     // A Hub no Spoke asset row draws still lends (BAL, TSLA). No Borrow Spoke lists the asset, so its borrowed is not
-    // named after one ("borrowed through Balancer Weighted", whose Borrow page offers no BAL: E5, 23 Dec QA): it reads
+    // named after one ("borrowed through Balancer Weighted", whose Borrow page offers no BAL: E5): it reads
     // as the Hub's other Spokes, off the Borrow list.
     const hubFigures = ledger.hubs.get(slug)
     const line = hubFigures ? standaloneSpokeLine(hubFigures) : null

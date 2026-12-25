@@ -12,6 +12,7 @@ import { marketScorer } from "./lib/riskInputs.ts";
 import { RISK_MODEL } from "./lib/riskScore.ts";
 import { marketRisk } from "./lib/riskTotals.ts";
 import { assetRiskParameters, contentRiskAssessment, debtRiskAssessment, lendRiskAssessment, lendRiskParameters, liquidationRisk, poolRiskAssessment, poolRiskParameters, spokePremiumRange, type LiquidationWindow } from "./lib/riskViews.ts";
+import { MAX_SPOKE_CAP } from "@avana/services-common/views";
 import type { ChangelogRow, ContractAddressRow, PageScope } from "./lib/uiTypes.ts";
 import { type World, bySlug, contentOf, hubLabelOf, lendKey, marketVenue, reserveKey, seriesNow, sliceOf, symbolOf } from "./model.ts";
 import { liquidationTotals } from "./lib/rollups.ts";
@@ -81,7 +82,7 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
   if (market) {
     const events = (address: string, kind: string) => ctx.db.query("ingestedLogs")
       .withIndex("by_contract_event", (q) => q.eq("chainId", page.chainId).eq("address", address).eq("kind", kind));
-    // One reserve's events of a kind, by index: never the Spoke's other reserves' logs (23 Dec: 1,000 read per page).
+    // One reserve's events of a kind, by index: never the Spoke's other reserves' logs (1,000 read per page).
     const reserveEvents = (kind: string, reserveId: string, n: number) => ctx.db.query("ingestedLogs")
       .withIndex("by_contract_event_reserve", (q) => q.eq("chainId", page.chainId).eq("address", market.spoke).eq("kind", kind).eq("args.reserveId", reserveId))
       .order("desc")
@@ -113,7 +114,7 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
     // wide bands frozen after the relist), named by band ("Custom range": Active → Frozen). From the stored status
     // changes and, for those imported before they were recorded, the retained `UpdateReserveConfig` logs. When the pair
     // has bands in several pools (two fee tiers), each row names its pool's fee tier: two "Custom range: Active →
-    // Frozen" rows read the same (23 Dec).
+    // Frozen" rows read the same.
     const bands = await pairBands(ctx, market);
     const severalPools = new Set(bands.map((b) => b.pool.toLowerCase())).size > 1;
     for (const band of bands) {
@@ -135,7 +136,7 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
       for (const s of statuses) {
         if (s.current === previous) continue;
         // A pool relisted with a new band of the same kind: the older band is the previous one, so its freeze never
-        // reads as the band the page shows (23 Dec: "Custom range · 0.01% Active → Frozen" beside an active one).
+        // reads as the band the page shows ("Custom range · 0.01% Active → Frozen" beside an active one).
         const replaced = bands.some((b) => b !== band && b.kind === band.kind && b.pool.toLowerCase() === band.pool.toLowerCase() && BigInt(b.marketId) > BigInt(band.marketId));
         const parameter = band.kind === "full-range" ? (replaced ? "Previous full range" : "Full range") : replaced ? "Previous custom range" : "Custom range";
         observations.push({ ...s, parameter, previous, source: "AaveSpoke.UpdateReserveConfig", track, ...(fee ? { band: fee } : {}) });
@@ -227,9 +228,17 @@ export function readRiskParameters(w: World, scope: PageScope, slug: string) {
   const m = row as MarketDoc;
   const head = headlineReserve(w.reserves.filter((r) => r.chainId === m.chainId), m.spoke);
   const asset = head ? w.assetsByKey.get(hubAssetKey(head)) : undefined;
-  const room = readPoolBorrowables(w, slug).map((b) => b.availableNowUsd);
-  const borrowRoomUsd = room.length > 0 && room.every((x) => x !== null) ? room.reduce<number>((acc, x) => acc + (x ?? 0), 0) : null;
-  return poolRiskParameters(slug, m, asset?.drawnRateRay ?? null, borrowRoomUsd);
+  // The draw caps of what the market can borrow, as its asset pages state each one: the room left, which falls as people
+  // borrow, stood under "Borrow cap · The most this market lets borrowers draw in total".
+  const caps = w.reserves
+    .filter((r) => r.chainId === m.chainId && r.spoke === m.spoke && r.borrowable)
+    .map((r) => {
+      const slice = sliceOf(w, r);
+      const priced = w.assetsByKey.get(hubAssetKey(r));
+      return slice && priced && BigInt(slice.drawCap) !== MAX_SPOKE_CAP ? (Number(slice.drawCap) * Number(priced.priceUsd8)) / 1e8 : null;
+    });
+  const borrowCapUsd = caps.length > 0 && caps.every((x) => x !== null) ? caps.reduce<number>((acc, x) => acc + (x ?? 0), 0) : null;
+  return poolRiskParameters(slug, m, asset?.drawnRateRay ?? null, borrowCapUsd);
 }
 
 /**

@@ -88,7 +88,7 @@ describe("BorrowWorkspace Borrowable tab", () => {
       </DisplayPreferencesProvider>,
     )
 
-    // Desktop: each Spoke has its own Collateral / Borrowable tabs (Josue, 23 Dec); the page's switch is the phone's.
+    // Desktop: each Spoke has its own Collateral / Borrowable tabs; the page's switch is the phone's.
     const section = screen.getByRole("heading", { name: /^Uniswap v3 Bluechip/ }).closest("section") as HTMLElement
     fireEvent.click(within(section).getByRole("button", { name: "Borrowable" }))
 

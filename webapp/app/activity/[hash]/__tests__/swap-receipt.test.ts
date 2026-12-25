@@ -110,7 +110,7 @@ describe("storedReceiptData — every other action", () => {
     expect(data).toMatchObject({ title: "Withdraw successful", symbol: "WETH", amountLabel: "0.50 WETH" })
   })
 
-  // The owner's report (21 Dec): a Loop's receipt showed a grey "USD" circle for "USDC-GHO".
+  // The owner's report: a Loop's receipt showed a grey "USD" circle for "USDC-GHO".
   it("shows a Loop's two tokens, its leverage and Loop successful", () => {
     const data = storedReceiptData(
       { ...baseRow, product: "multiply", kind: "multiply", marketSlug: "usdc-gho", multiplierAfter: 3 },
@@ -128,7 +128,7 @@ describe("storedReceiptData — every other action", () => {
     })
   })
 
-  // Review 22 Dec: a starter Loop's receipt read only "Loop $20,051.59" and its fee.
+  // A starter Loop's receipt read only "Loop $20,051.59" and its fee.
   it("gives a Loop receipt its pool, the leverage it stored, its debt and date", () => {
     const row = { ...baseRow, amountUsd: 20_051.59, product: "multiply", kind: "multiply", marketSlug: "usdc-gho" }
     const data = storedReceiptData({ ...row, multiplierBefore: 1, multiplierAfter: 1.5 }, priceOf)
@@ -191,7 +191,7 @@ describe("storedReceiptData — every other action", () => {
     })
   })
 
-  // Review 23 Dec (R3#3, R3#4): a Pledge receipt had no Avana fee row, a Cooldown's read "You received 2,500.00 GHO".
+  // A Pledge receipt had no Avana fee row, a Cooldown's read "You received 2,500.00 GHO".
   it("gives every kind the wallet and fee rows its own receipt showed", () => {
     const pledge = storedReceiptData({ ...baseRow, product: "borrow", kind: "deposit", marketSlug: "weth-usdc" })
     expect(pledge).toMatchObject({ walletSends: "WETH / USDC LP ($1,000.00)", platformFeeUsd: 1 })

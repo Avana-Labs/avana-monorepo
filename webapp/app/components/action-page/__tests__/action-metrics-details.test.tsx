@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it } from "vitest"
-import { ActionDetailsLine, ActionMetricsBlock } from "@/app/components/action-page/action-metrics"
+import { ActionCostLine, ActionDetailsLine, ActionMetricsBlock } from "@/app/components/action-page/action-metrics"
 import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 
@@ -98,7 +98,7 @@ describe("What the wallet moves", () => {
   it("lists it before the fee and the network cost", () => {
     const given = { ...preview(rows), walletSends: "1,001 USDC", walletReceives: "WETH / USDC LP", networkCostLabel: "~ $0.42" }
     render(<ActionReviewStage title="Review" preview={given} primaryLabel="Loop" />)
-    const ids = ["metric-you-send", "metric-you-receive", "metric-avana-fee", "metric-network-cost"]
+    const ids = ["metric-you-send", "metric-you-receive", "metric-avana-fee", "metric-network-fee"]
     const found = ids.map((id) => screen.getByTestId(id))
     expect(found[0]).toHaveTextContent("1,001 USDC")
     expect(found[1]).toHaveTextContent("WETH / USDC LP")
@@ -107,8 +107,20 @@ describe("What the wallet moves", () => {
   })
 })
 
+describe("ActionCostLine", () => {
+  it("moves the fee and the gas under a rate they do not fit beside, so a phone reads the rate whole", () => {
+    render(<ActionCostLine conversion="1 USDC = 0.0000206 WBTC" fee="<$0.01" cost="< $0.01 · < 0.0001 ETH" />)
+    const line = screen.getByTestId("action-details-closed").firstElementChild!
+    expect(line).toHaveClass("flex-wrap")
+    // Each part wraps with its own dot, which the line's pull to the start hides where it opens a line.
+    expect([...line.children].map((part) => part.textContent)).toEqual(["1 USDC = 0.0000206 WBTC", "·Avana fee <$0.01", "·< $0.01 · < 0.0001 ETH"])
+    expect(line).toHaveClass("-ms-4")
+    expect(screen.getByTestId("action-details-closed")).toHaveClass("overflow-hidden")
+  })
+})
+
 describe("ActionDetailsLine", () => {
-  // 22 Dec: the closed line is only the cost (Avana fee · gas); the chevron opens the rest, never the fee again.
+  // The closed line is only the cost (Avana fee · gas); the chevron opens the rest, never the fee again.
   it("states only the Avana fee and the network cost on the closed line; the chevron opens the rest", () => {
     render(
       <ActionDetailsLine
@@ -144,7 +156,7 @@ describe("ActionDetailsLine", () => {
     const closed = screen.getByTestId("action-details-closed")
     expect(closed).toHaveTextContent("~ $0.93 · 0.0006 ETH")
     expect(closed).not.toHaveTextContent("90.00%")
-    expect(closed.className).toContain("flex-nowrap")
+    expect(closed.firstElementChild).toHaveClass("flex-nowrap")
     expect(closed.innerHTML).not.toMatch(/truncate/)
     fireEvent.click(screen.getByTestId("action-details-toggle"))
     expect(screen.getByTestId("metric-collateral-factor")).toHaveTextContent("90.00%")

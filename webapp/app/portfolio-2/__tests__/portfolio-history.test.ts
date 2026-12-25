@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
+  DRAWN_POINT_MS,
+  drawnPoints,
   SEEDED_DAYS,
   SEEDED_HOURLY_DAYS,
   seededSandboxHistory,
@@ -18,7 +20,7 @@ const label = (time: number) => new Date(time).toISOString()
 
 const figures: HistoryFigures = { netValueUsd: 1_000_000, suppliedUsd: 250_000, borrowedUsd: 120_000, lowestHealthFactor: 1.62 }
 
-// Josue (2 Dec 2026): on a chain, Portfolio 2's lines come from the wallet's daily snapshot; the note shows only until
+// On a chain, Portfolio 2's lines come from the wallet's daily snapshot; the note shows only until
 // real history exists.
 describe("snapshotHistory", () => {
   const row = (daysAgo: number, net: number, hf: number | null = 1.5) => ({
@@ -29,7 +31,7 @@ describe("snapshotHistory", () => {
     lowestHealthFactor: hf,
   })
 
-  // #27 (Josue, 16 Dec): the chart moves the same day, so today's earlier points draw too; only a future one does not.
+  // #27: the chart moves the same day, so today's earlier points draw too; only a future one does not.
   it("draws every point before now, oldest first, today's included", () => {
     const history = snapshotHistory([row(0, 99), row(1, 30), row(3, 10), { ...row(0, 1), day: NOW + 1 }], [], NOW, label)
     expect(history.netValue.map((point) => point.value)).toEqual([10, 30, 99])
@@ -44,7 +46,7 @@ describe("snapshotHistory", () => {
     expect(history.healthFactor.map((point) => point.value)).toEqual([1.5, 1.5])
   })
 
-  // Josue (22 Dec): the hero's Pledged and Staked follow the hover; rows recorded before they were kept have none.
+  // The hero's Pledged and Staked follow the hover; rows recorded before they were kept have none.
   it("keeps pledged and staked from the rows that have them, not drawn lines", () => {
     const history = snapshotHistory([row(2, 20), { ...row(1, 30), pledgedUsd: 800, stakedUsd: 5_000 }], [], NOW, label)
     expect(history.pledged!.map((point) => [point.time, point.value])).toEqual([[utcDayStart(NOW) - DAY, 800]])
@@ -59,6 +61,14 @@ describe("withPoints and figuresMoved", () => {
     const next = withPoints(base, [{ at: 5, figures }, { at: 20, figures }], label)
     expect(next.netValue.map((point) => point.time)).toEqual([10, 20])
     expect(next.supplied.map((point) => point.time)).toEqual([5, 20])
+  })
+
+  it("draws several actions within minutes as their latest point, not a scribble", () => {
+    const start = Math.floor(NOW / DRAWN_POINT_MS) * DRAWN_POINT_MS
+    const point = (at: number, lowestHealthFactor: number) => ({ at, figures: { ...figures, lowestHealthFactor } })
+    const kept = drawnPoints([point(start, 1.6), point(start + 20_000, 9), point(start + 70_000, 1.4), point(start + DRAWN_POINT_MS, 1.5)])
+    expect(kept.map(({ at, figures: f }) => [at, f.lowestHealthFactor])).toEqual([[start + 70_000, 1.4], [start + DRAWN_POINT_MS, 1.5]])
+    expect(drawnPoints([])).toEqual([])
   })
 
   it("counts a transaction as a move, not price noise", () => {
@@ -77,7 +87,7 @@ describe("withPoints and figuresMoved", () => {
   })
 })
 
-// Josue (2 Dec 2026): Portfolio 2 in Sandbox is fully filled, every range, never the "History appears here" note.
+// Portfolio 2 in Sandbox is fully filled, every range, never the "History appears here" note.
 describe("seededSandboxHistory", () => {
   const anchor = { at: NOW, figures }
 
@@ -112,6 +122,19 @@ describe("seededSandboxHistory", () => {
     expect(a.borrowed.every((point) => point.value >= 0 && Number.isFinite(point.value))).toBe(true)
     expect(a.healthFactor.every((point) => point.value >= 1.05)).toBe(true)
     expect(a.netValue.every((point) => Number.isFinite(point.value))).toBe(true)
+  })
+
+  it("formats each time's label once, and every line carries it", () => {
+    const asked: number[] = []
+    const history = seededSandboxHistory({ at: NOW, figures: { ...figures, pledgedUsd: 800, stakedUsd: 5_000 } }, "0xa11:portfolio", (time) => {
+      asked.push(time)
+      return label(time)
+    })
+    expect(asked).toEqual(seededTimeline(NOW))
+    for (const points of Object.values(history)) {
+      expect(points).toHaveLength(asked.length)
+      expect(points.every((point) => point.label === label(point.time))).toBe(true)
+    }
   })
 
   it("keeps a zero figure at zero and draws no health factor without debt", () => {

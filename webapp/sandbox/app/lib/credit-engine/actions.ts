@@ -166,7 +166,7 @@ function applySupplyCollateralAction(
 
   let tokenAmount = usd6ToTokenAmount(action.amountUsd6, market.snapshot.lpTokenPriceUsd6)
   // The whole balance pledges every LP token held: the USD balance and the live LP price can sit a tick apart, and a
-  // few wei over the wallet's tokens was refused ("more LP than you hold", 17 Dec run).
+  // few wei over the wallet's tokens was refused ("more LP than you hold").
   const heldTokens = account.walletLpTokens?.[action.marketId]
   if (heldTokens !== undefined && heldTokens > 0n && (tokenAmount > heldTokens || action.amountUsd6 === walletLpBalanceUsd6)) {
     tokenAmount = heldTokens

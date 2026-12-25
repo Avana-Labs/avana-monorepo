@@ -168,7 +168,7 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
   return (
     <div
       ref={shellRef}
-      // No grey box: the plot sits on the card itself, as Aave draws it (Josue, 22 Dec 2026).
+      // No grey box: the plot sits on the card itself, as Aave draws it.
       className={cn("relative min-w-0", className)}
       data-testid="interest-rate-model-chart"
     >
@@ -239,7 +239,7 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
             fill="none"
             className="text-[hsl(var(--brand))]"
             stroke="currentColor"
-            strokeWidth={2.5}
+            strokeWidth={1.25}
             strokeLinejoin="round"
             strokeLinecap="round"
           />
@@ -267,9 +267,9 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
           <circle
             cx={currentX}
             cy={currentY}
-            r={4.5}
+            r={4}
             className="fill-[hsl(var(--brand))] stroke-background"
-            strokeWidth={2}
+            strokeWidth={1.5}
           />
 
           {hoverX != null && hoverY != null ? (
@@ -287,9 +287,9 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
               <circle
                 cx={hoverX}
                 cy={hoverY}
-                r={5}
+                r={4}
                 className="fill-[hsl(var(--brand))] stroke-background"
-                strokeWidth={2}
+                strokeWidth={1.5}
               />
             </>
           ) : null}

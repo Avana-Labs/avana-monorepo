@@ -6,7 +6,8 @@ import { SlidersHorizontal } from "lucide-react"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { localIconSrc } from "@/app/lib/local-asset-icons"
+import { MENU_DIVIDER, MENU_ROW_TEXT } from "@/app/lib/ui/menu-surface"
 import { RAIL_FADE_CLASS, useRailFade } from "@/app/lib/ui/use-rail-fade"
 import { TokenIcon } from "@/app/components/token-icon"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
@@ -42,11 +43,11 @@ import { networkModeFor } from "@/app/lib/network-mode/modes"
 
 // ----- Icons (inline so they stay crisp at 16–18px and inherit currentColor) ------------------
 
-function SearchIcon({ className }: { className?: string }) {
+function SearchIcon({ className, strokeWidth = 1.8 }: { className?: string; strokeWidth?: number }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={cn("size-[18px] shrink-0", className)}>
-      <path d="m20 20-3.6-3.6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      <circle cx="10.75" cy="10.75" r="6.25" stroke="currentColor" strokeWidth="1.8" />
+      <path d="m20 20-3.6-3.6" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" />
+      <circle cx="10.75" cy="10.75" r="6.25" stroke="currentColor" strokeWidth={strokeWidth} />
     </svg>
   )
 }
@@ -66,7 +67,7 @@ function OptionIcon({ option, size }: { option: FilterOption; size: number }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- tiny local icons, no layout shift at a fixed box
     <img
-      src={sizedLocalIconSrc(option.iconSrc, size)}
+      src={localIconSrc(option.iconSrc)}
       alt=""
       aria-hidden="true"
       width={size}
@@ -109,15 +110,15 @@ function PanelSearch({
 }) {
   const { t } = useTranslation()
   return (
-    <label className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3 text-muted-foreground dark:border-white/[0.07]">
-      <SearchIcon className="size-4 text-muted-foreground/80" />
+    <label className={cn("flex h-9 shrink-0 items-center gap-2.5 border-b px-3.5 text-muted-foreground", MENU_DIVIDER)}>
+      <SearchIcon className="size-[15px]" strokeWidth={1.5} />
       <input
         ref={inputRef}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="min-w-0 flex-1 bg-transparent text-[14px] text-foreground outline-none placeholder:text-muted-foreground/70 dark:text-white"
+        className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground max-md:text-[16px]"
       />
       {value ? (
         <button
@@ -136,13 +137,13 @@ function PanelSearch({
 function SectionHeader({ label, canClear, onClear }: { label: string; canClear: boolean; onClear: () => void }) {
   const { t } = useTranslation()
   return (
-    <div className="flex shrink-0 items-center justify-between px-3 pb-1 pt-2.5">
-      <span className="text-[13px] text-muted-foreground">{label}</span>
+    <div className="flex shrink-0 items-center justify-between px-3.5 pb-1 pt-2">
+      <span className="text-[12px] text-muted-foreground">{label}</span>
       <button
         type="button"
         disabled={!canClear}
         onClick={onClear}
-        className="text-[13px] font-medium text-brand transition-opacity hover:opacity-80 disabled:invisible"
+        className="text-[12px] text-brand transition-opacity hover:opacity-80 disabled:invisible"
       >
         {t("Clear")}
       </button>
@@ -186,20 +187,24 @@ function OptionRow({
       onClick={onToggle}
       style={{ ["--i" as string]: index }}
       className={cn(
-        "flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left outline-none transition-colors",
-        "hover:bg-hover focus-visible:bg-hover disabled:cursor-default disabled:hover:bg-transparent",
+        "flex min-h-8 w-full items-center gap-2.5 rounded-lg px-2.5 py-1 text-left outline-none transition-colors [@media(pointer:coarse)]:min-h-10",
+        MENU_ROW_TEXT,
+        // As the row menu's items: grey, dark on a soft fill when pointed at, and dark while picked.
+        "hover:bg-hover hover:text-foreground focus-visible:bg-hover focus-visible:text-foreground",
+        "disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-muted-foreground",
+        checked && "text-foreground",
       )}
     >
       <span
         aria-hidden="true"
         data-checked={checked ? "true" : "false"}
         className={cn(
-          "check-pop inline-flex size-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors duration-200",
+          "check-pop inline-flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors duration-200",
           checked ? "border-brand bg-brand text-white" : "border-foreground/25 dark:border-white/25",
           disabled && "opacity-40",
         )}
       >
-        <DrawnCheck drawn={checked} className="size-3" strokeWidth={2.8} />
+        <DrawnCheck drawn={checked} className="size-2.5" strokeWidth={2.8} />
       </span>
       {leading ? <span className={cn("inline-flex", disabled && "opacity-40")}>{leading}</span> : null}
       <span
@@ -208,16 +213,9 @@ function OptionRow({
           disabled ? "opacity-45" : count === 0 && !checked && "opacity-55",
         )}
       >
-        <span
-          className={cn(
-            "whitespace-normal break-words text-[14px]",
-            checked ? "font-medium text-foreground" : "text-foreground",
-          )}
-        >
-          {label}
-        </span>
+        <span className="whitespace-normal break-words">{label}</span>
         {secondary ? (
-          <span className="shrink-0 text-[13px] text-muted-foreground dark:text-white/45">{secondary}</span>
+          <span className="shrink-0 text-[12px] text-muted-foreground/70">{secondary}</span>
         ) : null}
       </span>
       {soon ? (
@@ -225,7 +223,7 @@ function OptionRow({
           {t("Soon")}
         </span>
       ) : showCount && typeof count === "number" ? (
-        <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground/80 dark:text-white/35">{count}</span>
+        <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground/70">{count}</span>
       ) : null}
     </button>
   )
@@ -264,8 +262,8 @@ function matchesQuery(query: string, ...values: string[]) {
 type FacetChange = (update: (current: readonly string[]) => string[]) => void
 
 /** The options list scrolls inside its pill's panel; in the phone sheet the sheet scrolls instead. */
-const PANEL_LIST_CLASS = "min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-1.5"
-const SHEET_LIST_CLASS = "px-1.5 pb-1.5"
+const PANEL_LIST_CLASS = "min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-1"
+const SHEET_LIST_CLASS = "px-1 pb-1"
 
 /**
  * A facet's options: its search (when given), heading with Clear, and checkbox rows. Its pill's panel shows it, and
@@ -359,7 +357,7 @@ function OptionListFacet({
       facet={facet}
       trigger={trigger}
       // Markets lists long Spoke names ("Aerodrome Concentrated 100 (Slipstream) LPs"): its panel grows to fit each on
-      // one line, never wrapping or cutting one (22 Dec review). Chains keep the narrow panel.
+      // one line, never wrapping or cutting one. Chains keep the narrow panel.
       panelWidth={facet === "markets" ? 440 : 288}
       fitContent
       rowCount={options.length}
@@ -438,12 +436,15 @@ function AssetBody({
         ref={underline.containerRef}
         role="tablist"
         aria-label={t("Asset type")}
-        className="relative flex shrink-0 items-end gap-3.5 overflow-x-auto border-b border-border px-3 [scrollbar-width:none] dark:border-white/[0.07] [&::-webkit-scrollbar]:hidden"
+        className={cn(
+          "relative flex shrink-0 items-end gap-3.5 overflow-x-auto border-b px-3.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          MENU_DIVIDER,
+        )}
       >
         {/* The active tab's line slides from tab to tab. */}
         <span
           aria-hidden
-          className="sliding-indicator !top-auto bottom-0 border-b-2 border-brand"
+          className="sliding-indicator !top-auto bottom-0 border-b border-brand"
           data-instant={underline.instant || undefined}
           style={underline.box ? { transform: `translateX(${underline.box.x}px)`, width: underline.box.w } : { opacity: 0 }}
         />
@@ -458,9 +459,7 @@ function AssetBody({
               onClick={() => onTabChange(entry.id)}
               className={cn(
                 "relative shrink-0 whitespace-nowrap pb-2 pt-2.5 text-[13px] transition-colors",
-                active
-                  ? "font-medium text-foreground dark:text-white"
-                  : "text-muted-foreground hover:text-foreground dark:text-white/45 dark:hover:text-white/80",
+                active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
               {t(entry.label)}
@@ -539,7 +538,7 @@ function AssetFacet({
  * Phones' filters (M13): below sm the filter row is the search, How it works and one Filters button, which opens this
  * bottom sheet (the shared dialog, a bottom sheet on phones). Choices apply as they are made, as in the pills' panels;
  * Done closes it. On Lend, Borrow and Loop the sheet holds Assets alone, its search and tabs pinned over the scrolling
- * list (F29, Josue 23 Dec: the network and Markets lists add nothing there); the Activity page keeps every section.
+ * list (F29: the network and Markets lists add nothing there); the Activity page keeps every section.
  */
 function FiltersSheet({
   open,
@@ -598,7 +597,7 @@ function FiltersSheet({
       <DialogContent
         aria-describedby={undefined}
         // The app's one sheet: grabber only, no title row or ×; the lists scroll inside it, Done stays put.
-        className="flex flex-col gap-0 p-0 sm:max-w-[420px] sm:p-0 md:max-h-[min(86dvh,calc(100dvh-2.75rem))]"
+        className="flex flex-col gap-0 bg-background p-0 sm:max-w-[420px] sm:p-0 md:max-h-[min(86dvh,calc(100dvh-2.75rem))]"
         data-testid="market-filters-sheet"
         data-sheet-facets={facets}
       >
@@ -671,6 +670,7 @@ function PageSearch({
   className?: string
 }) {
   const { t } = useTranslation()
+  // As tall as the pills beside it, on phones and desktop.
   // The words just cleared: they dissolve, one after another, where they were typed.
   const [cleared, setCleared] = useState<string | null>(null)
   const clear = () => {
@@ -681,7 +681,7 @@ function PageSearch({
   return (
     <label
       className={cn(
-        "group/search flex h-9 items-center gap-2.5 rounded-full border px-3.5 text-muted-foreground transition-[border-color,box-shadow,background-color] duration-200",
+        "group/search flex h-9 items-center sm:h-8 gap-2.5 rounded-full border px-3.5 text-muted-foreground transition-[border-color,box-shadow,background-color] duration-200",
         "border-border bg-card focus-within:border-brand/50 focus-within:shadow-[0_0_0_4px_hsl(var(--brand)/0.12)] dark:border-white/[0.07] dark:bg-transparent dark:focus-within:border-brand/50",
         className,
       )}
@@ -693,10 +693,10 @@ function PageSearch({
           value={value}
           onChange={(event) => onChange(event.target.value)}
           placeholder={cleared ? "" : placeholder}
-          className="min-w-0 flex-1 bg-transparent text-[14px] text-foreground outline-none placeholder:text-muted-foreground/70 dark:text-white"
+          className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground/70 dark:text-white"
         />
         {cleared && !value ? (
-          <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center gap-[0.28em] overflow-hidden whitespace-pre text-[14px] text-foreground dark:text-white">
+          <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center gap-[0.28em] overflow-hidden whitespace-pre text-[13px] text-foreground dark:text-white">
             {cleared.split(/\s+/).filter(Boolean).map((word, index) => (
               <span key={index} className="word-dissolve" style={{ ["--i" as string]: index }}>
                 {word}
@@ -895,18 +895,19 @@ export function MarketFiltersBar({
 
   return (
     // One render for every width: phones show the search and a Filters button; from sm up it is one line, the pills
-    // left and How it works + the search right, the search taking only the room left (Josue, 22 Dec: never two rows).
+    // left and How it works + the search right, the search taking only the room left (never two rows).
     <div
       className={cn("flex w-full flex-col gap-3 sm:flex-row sm:items-center", className)}
       data-testid="market-filters"
     >
       {/* Below lg the pills stay on one line, whole, and scroll sideways (edge to edge of a phone's screen); each
-          edge with more pills past it fades, so a cut pill never reads as the end of the row (M2). */}
+          edge with more pills past it fades, so a cut pill never reads as the end of the row (M2). The same room above
+          and below them, so they sit level with the search. */}
       <div
         ref={rail.ref}
         data-fade={rail.fade}
         className={cn(
-          "flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 max-sm:hidden sm:flex-none lg:flex-1 [scrollbar-width:none] md:gap-2.5 lg:flex-wrap lg:overflow-visible lg:pb-0 [&::-webkit-scrollbar]:hidden",
+          "flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-0.5 max-sm:hidden sm:flex-none lg:flex-1 [scrollbar-width:none] md:gap-2.5 lg:flex-wrap lg:overflow-visible lg:py-0 [&::-webkit-scrollbar]:hidden",
           FILTER_RAIL_BLEED_CLASS,
           PHONE_HIDDEN_PILLS_CLASS,
           RAIL_FADE_CLASS.lg,
@@ -939,7 +940,7 @@ export function MarketFiltersBar({
           value={search}
           onChange={onSearchChange}
           placeholder={searchPlaceholder}
-          // Phones: the search first, then How it works and Filters (F29, Josue 23 Dec); from sm How it works leads.
+          // Phones: the search first, then How it works and Filters (F29); from sm How it works leads.
           className="w-full min-w-0 max-sm:order-first sm:max-w-[260px] lg:w-[260px] xl:w-[300px] xl:max-w-[300px]"
         />
         {/* Phones: one row, the search, How it works and this toggle, which opens the filters sheet. */}
@@ -951,14 +952,14 @@ export function MarketFiltersBar({
           onClick={() => setSheetOpen(true)}
           className={cn(
             PILL_BASE,
-            "relative size-10 shrink-0 justify-center px-0 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden",
+            "relative size-9 shrink-0 justify-center px-0 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden",
             sheetOpen && PILL_OPEN,
           )}
           data-testid="market-filters-toggle"
         >
           <SlidersHorizontal aria-hidden className="size-[18px] text-foreground/80 dark:text-white/80" />
           {anyActive ? (
-            <span aria-hidden className="absolute right-1.5 top-1.5 size-2 rounded-full bg-brand ring-2 ring-background" />
+            <span aria-hidden className="absolute right-1 top-1 size-2 rounded-full bg-brand ring-2 ring-background" />
           ) : null}
         </button>
       </div>

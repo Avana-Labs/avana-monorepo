@@ -7,7 +7,7 @@ import { fundTestnetWallet, TESTNET_GRANT_URL } from "@/app/lib/onboarding/testn
 /**
  * The testnet's "Get test funds" next step for a wallet that lacks a card's token or LP: the faucet grant, which
  * includes LP and is safe to repeat (the faucet grants each network once). None in the Sandbox, whose simulated wallet
- * never shows wallet funding (empty-states spec, Josue 2 Dec 2026), or without a wallet.
+ * never shows wallet funding (empty-states spec), or without a wallet.
  */
 export function testFundsStep(wallet: string | null | undefined, label: string): { label: string; onSelect: () => void } | null {
   if (!wallet || !/^0x[0-9a-fA-F]{40}$/.test(wallet) || isSandboxPage()) return null
@@ -16,8 +16,7 @@ export function testFundsStep(wallet: string | null | undefined, label: string):
 
 /**
  * "Get LP" on the testnet: the faucet mints the wallet one LP of this market (`POST /api/faucet/grant { chain, lp }`),
- * for a funded wallet whose grant covered other pools, so a Pledge or Loop card never ends on "No LP yet" (Sepolia run,
- * 20 Dec 2026). Resolves once the LP is minted and the wallet's LPs are read again; rejects when the faucet refused.
+ * for a funded wallet whose grant covered other pools, so a Pledge or Loop card never ends on "No LP yet". Resolves once the LP is minted and the wallet's LPs are read again; rejects when the faucet refused.
  */
 export async function grantMarketLp(wallet: string, market: { chainId: number; integrationId?: number; marketId: string }) {
   const chain = chainKey(market.chainId)

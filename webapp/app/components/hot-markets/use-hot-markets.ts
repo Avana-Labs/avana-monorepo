@@ -45,9 +45,20 @@ export type HotMarketsState = { markets: HotMarket[]; loading: boolean }
 
 const NO_LOOPS: LoopMarket[] = []
 
+/** The last answer of each one-time read this tab made, so a page that draws the card again has its rows in its first frame. */
+const lastReads = new Map<string, unknown>()
+const LAST_READS_KEPT = 24
+
+function keepRead(key: string, value: unknown) {
+  lastReads.delete(key)
+  lastReads.set(key, value)
+  if (lastReads.size > LAST_READS_KEPT) lastReads.delete(lastReads.keys().next().value as string)
+}
+
 /**
  * A one-time read, again only when `key` changes; undefined until it answers, `fallback` when it fails. The stored
- * trends are read this way, so a page gains no live subscription for the card.
+ * trends are read this way, so a page gains no live subscription for the card. A read this tab already made (the card
+ * on a page opened earlier) answers at once with what it got then, and is still made again.
  */
 function useReadOnce<T>(load: (() => Promise<T>) | null, key: string, fallback: T): T | undefined {
   const [result, setResult] = useState<{ key: string; value: T } | null>(null)
@@ -58,7 +69,10 @@ function useReadOnce<T>(load: (() => Promise<T>) | null, key: string, fallback: 
     if (!enabled || !loadRef.current) return
     let current = true
     loadRef.current().then(
-      (value) => current && setResult({ key, value }),
+      (value) => {
+        keepRead(key, value)
+        if (current) setResult({ key, value })
+      },
       () => current && setResult({ key, value: fallback }),
     )
     return () => {
@@ -66,7 +80,8 @@ function useReadOnce<T>(load: (() => Promise<T>) | null, key: string, fallback: 
     }
     // Keyed by `key` alone: `load` is a new closure every render and `fallback` a constant of the caller.
   }, [enabled, key])
-  return result?.key === key ? result.value : undefined
+  if (result?.key === key) return result.value
+  return enabled ? (lastReads.get(key) as T | undefined) : undefined
 }
 
 type ChainRows = { snapshots: MarketSnapshotRowLike[] | undefined; loops: LoopMarket[]; loading: boolean }
@@ -96,7 +111,7 @@ function useConvexChainRows(enabled: boolean): ChainRows {
 /**
  * Every market the page can rank, as hot-market candidates. Sandbox: its product sessions, which it seeds on every page.
  * A chain network: the public rows (`useChainRows`). Both add the network's Umbrella stake markets. Loading until every
- * source is in: in the Sandbox, until its sessions have hydrated, never their seed catalog's markets (21 Dec, Josue: a
+ * source is in: in the Sandbox, until its sessions have hydrated, never their seed catalog's markets (A
  * refresh listed other markets, then swapped).
  */
 function useHotMarketCandidates(): {
@@ -153,23 +168,19 @@ function withFixtureTrend(market: HotMarket): HotMarket {
 /**
  * The top active markets by APY: every product by default (Loop, Borrow pools, Umbrella and Lend, each product's best
  * first), or only `products`. Trend lines come from each product's existing series: the Borrow pool rows' trend,
- * Lend's 24 h supply-APY sparklines, Loop's stored rate history. `minTvlUsd` lowers the TVL floor for a caller that
- * applies its own (Portfolio 2's For you). `trends` off for a caller that draws no lines (For you, too): it then reads
- * no history and waits for none.
+ * Lend's 24 h supply-APY sparklines, Loop's stored rate history.
  */
 export function useHotMarkets(
   products: readonly HotMarketProduct[] = HOT_MARKET_PRODUCTS,
   limit = HOT_MARKET_LIMIT,
-  minTvlUsd = HOT_MARKET_MIN_TVL_USD,
-  trends = true,
 ): HotMarketsState {
   const sandbox = useNetworkMode() === "sandbox"
   const { candidates, loops, testNetwork, loading } = useHotMarketCandidates()
   // A caller's inline array is a new one on every render: rank on its contents.
   const productsKey = products.join(",")
   const options = useMemo(
-    () => ({ products: productsKey.split(",") as HotMarketProduct[], limit, minTvlUsd }),
-    [limit, minTvlUsd, productsKey],
+    () => ({ products: productsKey.split(",") as HotMarketProduct[], limit, minTvlUsd: HOT_MARKET_MIN_TVL_USD }),
+    [limit, productsKey],
   )
   const wanted = useMemo(
     () => candidates.filter((candidate) => options.products.includes(candidate.product)),
@@ -181,9 +192,8 @@ export function useHotMarkets(
     [sandbox, wanted],
   )
   const ranked = useMemo(() => rankHotMarkets(shown, options), [shown, options])
-  const { series, loading: seriesLoading } = useHotMarketSeries(trends ? ranked : NO_MARKETS, loops, trends)
+  const { series, loading: seriesLoading } = useHotMarketSeries(ranked, loops)
   const markets = useMemo(() => {
-    if (!trends) return ranked
     const rows = rankHotMarkets(
       shown.map((candidate) => {
         const extra = series.get(`${candidate.product}:${candidate.id}`)
@@ -192,7 +202,7 @@ export function useHotMarkets(
       options,
     )
     return testNetwork ? rows.map(withFixtureTrend) : rows
-  }, [options, ranked, series, shown, testNetwork, trends])
+  }, [options, series, shown, testNetwork])
   // The rows wait for their first trends too, so a level placeholder line never turns into the real one. Only the first:
   // a later read (the ranking moved) keeps the rows on screen.
   const trendsShown = useRef(false)
@@ -200,24 +210,36 @@ export function useHotMarkets(
   return { markets, loading: loading || (seriesLoading && !trendsShown.current) }
 }
 
-const NO_MARKETS: HotMarket[] = []
 const NO_SERIES = new Map<string, number[]>()
 const NO_SPARKLINES: SparklineRow[] = []
 const NO_RATES: LoopRateHistory[] = []
 
 type ReferenceSeries = (index: number, endValue: number) => number[]
 
+/** The Sandbox's reference lines once their module has loaded. */
+let loadedReference: ReferenceSeries | null = null
+
 /**
  * Sandbox: the Featured cards' reference lines (`sandbox-mode/featured-reference-paths`), loaded only in the Sandbox,
  * for the markets whose rate history the Sandbox does not store (its Loops and Umbrella).
  */
 function useSandboxReferenceSeries(sandbox: boolean): { reference: ReferenceSeries | null; loading: boolean } {
-  const [read, setRead] = useState<{ reference: ReferenceSeries | null } | null>(null)
+  // Already loaded by an earlier card: its lines are there in the first frame.
+  const [read, setRead] = useState<{ reference: ReferenceSeries | null } | null>(() =>
+    loadedReference ? { reference: loadedReference } : null,
+  )
   useEffect(() => {
     if (!sandbox) return
+    if (loadedReference) {
+      // Loaded by another card since this one was first drawn.
+      const reference = loadedReference
+      setRead((known) => known ?? { reference })
+      return
+    }
     let current = true
     void import("@/app/lib/sandbox-mode/featured-reference-paths")
       .then((module) => {
+        loadedReference = module.sandboxFeaturedReferenceSeries
         if (current) setRead({ reference: module.sandboxFeaturedReferenceSeries })
       })
       // A failed load draws level lines rather than holding the rows forever.
@@ -239,10 +261,9 @@ function useSandboxReferenceSeries(sandbox: boolean): { reference: ReferenceSeri
 function useHotMarketSeries(
   ranked: readonly HotMarket[],
   loops: readonly LoopMarket[],
-  trends: boolean,
 ): { series: Map<string, number[]>; loading: boolean } {
   const sandbox = useNetworkMode() === "sandbox"
-  const { reference, loading: referenceLoading } = useSandboxReferenceSeries(sandbox && trends)
+  const { reference, loading: referenceLoading } = useSandboxReferenceSeries(sandbox)
   const { series: stored, loading: storedLoading } = useStoredSeries(ranked, loops, sandbox)
   const series = useMemo(() => {
     const out = new Map(stored)
@@ -291,14 +312,16 @@ function useStoredSeriesWithConvex(
         return band ? [{ market, slug: band.slug }] : []
       })
   const loopKeys = loopMarkets.map(({ market, slug }) => ({ slug, reserveId: market.debt.reserveId }))
+  // Each read is kept under its network's name: two networks can list the same slugs.
+  const mode = useNetworkMode()
   const lendRows = useReadOnce(
     lendSlugs.length ? () => convex.query(api.markets.getLendSparklines, { slugs: lendSlugs }) as Promise<SparklineRow[]> : null,
-    lendSlugs.join(","),
+    `${mode}:lend:${lendSlugs.join(",")}`,
     NO_SPARKLINES,
   )
   const loopRows = useReadOnce(
     loopKeys.length ? () => convex.query(api.loop.rateHistory, { markets: loopKeys }) as Promise<LoopRateHistory[]> : null,
-    loopKeys.map((entry) => `${entry.slug}|${entry.reserveId}`).join(","),
+    `${mode}:loop:${loopKeys.map((entry) => `${entry.slug}|${entry.reserveId}`).join(",")}`,
     NO_RATES,
   )
   const marketsKey = loopMarkets.map(({ market }) => market.id).join(",")

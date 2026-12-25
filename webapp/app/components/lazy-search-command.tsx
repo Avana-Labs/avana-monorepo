@@ -19,10 +19,14 @@ const loadSearchCommand = () => {
 function IntentLoadedSearch({ iconOnly = false, tone = "nav" }: { iconOnly?: boolean; tone?: "nav" | "brand" | "header" }) {
   const [requested, setRequested] = useState(false)
   const [Loaded, setLoaded] = useState<SearchComponent | null>(null)
-  const request = () => setRequested(true)
+  const request = () => {
+    prefetchSearchIndex()
+    setRequested(true)
+  }
 
   // Once the page is idle, the palette's code and its results load, so a press opens it on its results (never on
-  // "Loading results", Josue 23 Dec). Idle only: it never competes with the page's own first load.
+  // "Loading results"). Idle only: it never competes with the page's own first load. The CDN answers the
+  // read, and a pointer or the focus reaching the trigger first asks for it at once.
   useEffect(() => {
     const warm = () => {
       void loadSearchCommand()

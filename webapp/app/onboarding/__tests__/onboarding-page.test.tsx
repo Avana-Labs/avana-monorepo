@@ -150,4 +150,15 @@ describe("a signed-in wallet on /onboarding", () => {
     expect(screen.queryByTestId("testnet-welcome-skeleton")).toBeNull()
     expect(router.replace).not.toHaveBeenCalled()
   })
+
+  it("goes to the Portfolio when another wallet that had already entered signs in on the card", () => {
+    state.gate = { onboardingStep: "wallet", economy: {} }
+    const view = render(<OnboardingPageConnected wallet="0xabc" />)
+    expect(screen.getByTestId("onboarding-flow")).toBeInTheDocument()
+
+    state.gate = { onboardingStep: "done", economy: null }
+    view.rerender(<OnboardingPageConnected wallet="0xdef" />)
+    expect(router.replace).toHaveBeenCalledWith("/portfolio")
+    expect(screen.queryByTestId("onboarding-flow")).toBeNull()
+  })
 })

@@ -6,7 +6,6 @@ import { useCallback, useMemo, useState, type ReactNode } from "react"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
-import { useMediaQuery } from "@/app/lib/use-media-query"
 import { resolveAvailableRanges, resolveOpeningRange, resolveSeriesChange, resolveSeriesTone, distinctPointCount } from "./chart-data"
 import { ChartRangeSelector } from "./chart-range-selector"
 import { formatChartAxis, formatChartValue } from "./format"
@@ -14,17 +13,13 @@ import { HeroBalanceDisplay, type HeroBalanceVariant } from "./hero-balance-disp
 import type { HeroScrubSample } from "./hero-scrub"
 import { CHART_CONTROLS_ROW_CLASS, CHART_RANGE_OPTIONS, CHART_TAB_CLASS, type ChartFeed, type ChartPoint, type ChartRangeOption, type ChartValueFormat } from "./types"
 import { ChartSkeleton } from "./chart-skeleton"
+import { CHART_DOT_GRID_CLASS } from "./dot-grid"
 import { Skeleton } from "@/components/ui/skeleton"
 
 /** Masked axis characters shown when the privacy toggle hides amounts. */
 export const HERO_AXIS_MASK = "••"
 
 const NO_POINTS: ChartPoint[] = []
-
-/** The row of line tabs and ranges (30px) and its 12px gap: what the chart grows by when they sit over its foot. */
-export const HERO_CONTROLS_OVER_CHART_HEIGHT = 42
-/** The line's clearance over the chart's bottom edge under those controls: their row and a 20px buffer above it. */
-export const HERO_CONTROLS_OVER_CHART_INSET = 50
 
 /**
  * Y-axis label formatter. When the privacy toggle hides amounts (`hideValue`), the
@@ -62,8 +57,6 @@ type MarketHeroChartProps = {
   metricTabs?: readonly string[]
   activeMetricTab?: string
   onMetricTabChange?: (tab: string) => void
-  /** A legend mark before a tab's label, keyed by the label (Portfolio: each line's coloured dot, so tab and line link). */
-  metricTabMarks?: Readonly<Record<string, ReactNode>>
   chartTone?: "positive" | "negative" | "neutral"
   balanceVariant?: HeroBalanceVariant
   balanceClassName?: string
@@ -93,20 +86,14 @@ type MarketHeroChartProps = {
   showAxes?: boolean
   /**
    * A panel for a left column (UX13, Portfolio's hero as Aave Pro's home): the balance and this panel sit on the left,
-   * the chart with its ranges and tabs on the right, stacked on a phone. The balance keeps following the hover.
+   * the chart on the right under its range menu, stacked on a phone. The balance keeps following the hover.
    */
   aside?: ReactNode
-  /** With an aside: a title over the balance, at the top of the left column (Portfolio's greeting). */
-  asideTitle?: ReactNode
-  /**
-   * From md, lay the line tabs and ranges over the chart's foot: the chart grows down by their row, the line stays clear
-   * of them and its fill fades out under them. On a phone, where the row wraps, they stay under the chart.
-   */
-  controlsOverChart?: boolean
+  /** With an aside: the balance's own name over it ("Net value"). */
+  asideLabel?: ReactNode
   /**
    * The history is still loading: the plot shows the detail pages' loading wave (ChartSkeleton) and the balance no
-   * change, instead of a flat line at today's figure whose color then flips once the history lands (C43, Josue 7 Dec
-   * 2026: one loading look).
+   * change, instead of a flat line at today's figure whose color then flips once the history lands (C43: one loading look).
    */
   loading?: boolean
   /**
@@ -123,7 +110,6 @@ type MarketHeroChartProps = {
   renderPlot?: (plot: {
     range: ChartRangeOption
     height: number | undefined
-    footerInset: number
     onScrub: (sample: { value: number; label: string } | null) => void
   }) => ReactNode
 }
@@ -144,7 +130,6 @@ export function MarketHeroChart({
   metricTabs,
   activeMetricTab,
   onMetricTabChange,
-  metricTabMarks,
   chartTone,
   balanceVariant = "default",
   balanceClassName,
@@ -156,8 +141,7 @@ export function MarketHeroChart({
   emptyMessage,
   showAxes = true,
   aside,
-  asideTitle,
-  controlsOverChart = false,
+  asideLabel,
   loading = false,
   loadingLook = "wave",
   valuePending = false,
@@ -217,7 +201,7 @@ export function MarketHeroChart({
 
   const deltaAbs = scrub ? displayValue - firstValue : rangeChange.changeAbs
   const deltaPct = scrub ? scrubPct : rangeChange.pct
-  // A rate's change is its points ("45.20% → 47.30%" reads +2.10%), never also a % of a % (R1#18, 23 Dec 2026).
+  // A rate's change is its points ("45.20% → 47.30%" reads +2.10%), never also a % of a % (R1#18).
   const pointsDelta = feed.valueFormat === "percent"
   const deltaText = pointsDelta
     ? `${fixedDigits(Math.abs(deltaAbs), 2)} pp`
@@ -229,10 +213,7 @@ export function MarketHeroChart({
   // At rest, respect `showMeta` for the feed's headline meta.
   const meta = scrub ? scrub.label || undefined : showMeta ? feed.headlineMeta : undefined
 
-  const showFooter = showRangeSelector || Boolean(metricTabs?.length)
-  const wide = useMediaQuery("(min-width: 768px)")
-  const footerOverChart = controlsOverChart && showFooter && wide
-  const chartHeight = footerOverChart && height ? height + HERO_CONTROLS_OVER_CHART_HEIGHT : height
+  const showFooter = !aside && (showRangeSelector || Boolean(metricTabs?.length))
 
   const balance = (
     <HeroBalanceDisplay
@@ -248,6 +229,7 @@ export function MarketHeroChart({
       subtitle={balanceSubtitle}
       valuePending={valuePending}
       valueMorph
+      mutedCents={Boolean(aside)}
     />
   )
   const ranges = showRangeSelector ? (
@@ -256,21 +238,21 @@ export function MarketHeroChart({
       onRangeChange={setRequestedRange}
       ranges={availableRanges}
       compactOnPhone={Boolean(metricTabs?.length)}
+      menu={Boolean(aside)}
     />
   ) : null
   const footer = showFooter ? (
-    // C26 (Josue, 7 Dec 2026): every chart, phones and desktop, puts its line tabs on the left of the row and its ranges
+    // C26: every chart, phones and desktop, puts its line tabs on the left of the row and its ranges
     // on the right, so the two never trade sides between pages.
     <div
-      className={cn(footerOverChart ? "absolute inset-x-0 bottom-0" : "mt-3", CHART_CONTROLS_ROW_CLASS)}
-      data-hero-chart-footer={footerOverChart ? "over" : "under"}
+      className={cn("mt-3", CHART_CONTROLS_ROW_CLASS)}
+      data-hero-chart-footer=""
     >
       {metricTabs?.length ? (
         <ChartMetricSelector
           tabs={metricTabs}
           activeTab={activeMetricTab ?? metricTabs[0]}
           onTabChange={onMetricTabChange}
-          marks={metricTabMarks}
         />
       ) : (
         <span />
@@ -282,16 +264,12 @@ export function MarketHeroChart({
     <>
       {/* A custom height is reserved here so the 210/240px loading placeholder doesn't make the
           page jump when the chart chunk arrives (detail heroes render at 310px). */}
-      <div data-hero-chart-slot className="relative" style={chartHeight ? { minHeight: chartHeight } : undefined}>
+      <div data-hero-chart-slot className="relative" style={height ? { minHeight: height } : undefined}>
       {loading ? (
-        <div aria-hidden className="relative h-[210px] sm:h-[240px]" style={chartHeight ? { height: chartHeight } : undefined}>
+        <div aria-hidden className="relative h-[210px] sm:h-[240px]" style={height ? { height } : undefined}>
           {loadingLook === "skeleton" ? (
-            // The plot's own box, clear of the controls over its foot, so nothing moves when the chart lands.
-            <Skeleton
-              data-testid="hero-chart-pending"
-              className="absolute inset-x-0 top-2 rounded-[10px]"
-              style={{ bottom: footerOverChart ? HERO_CONTROLS_OVER_CHART_INSET : 0 }}
-            />
+            // The plot's own box, so nothing moves when the chart lands.
+            <Skeleton data-testid="hero-chart-pending" className="absolute inset-x-0 bottom-0 top-2 rounded-[10px]" />
           ) : (
             <ChartSkeleton />
           )}
@@ -299,8 +277,7 @@ export function MarketHeroChart({
       ) : renderPlot ? (
         renderPlot({
           range: activeRange,
-          height: chartHeight,
-          footerInset: footerOverChart ? HERO_CONTROLS_OVER_CHART_INSET : 0,
+          height,
           onScrub: (sample) =>
             setScrub(sample ? { x: 0, y: 0, time: 0, indexFloor: 0, progress: 0, ...sample } : null),
         })
@@ -308,7 +285,7 @@ export function MarketHeroChart({
       <HeroAreaChart
         data={points}
         activeRange={activeRange}
-        height={chartHeight}
+        height={height}
         gradientId={gradientId}
         tone={chartTone ?? (scrub ? tone : rangeTone)}
         formatValue={formatValue}
@@ -316,7 +293,6 @@ export function MarketHeroChart({
         valueCeiling={pointsDelta ? 100 : undefined}
         onScrubChange={setScrub}
         showAxes={showAxes}
-        footerInset={footerOverChart ? HERO_CONTROLS_OVER_CHART_INSET : 0}
       />
       )}
       {!loading && !renderPlot && (emptyMessage || points.length < 2) ? (
@@ -324,25 +300,38 @@ export function MarketHeroChart({
           {emptyMessage ?? (allZero ? t("No data available yet.") : "Not enough history for this range")}
         </p>
       ) : null}
-      {footerOverChart ? footer : null}
       </div>
-      {footerOverChart ? null : footer}
+      {footer}
     </>
   )
 
   if (aside) {
     return (
-      <div className="grid gap-6 md:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] md:gap-10" data-hero-chart-split="">
-        {/* The left column's title starts level with the rail's first title (Portfolio's Hot markets, 6px under the
-            column's top); its aside follows the balance 20px below, not pushed down to the metric tabs (Josue, 22 Dec). */}
-        <div className="flex min-w-0 flex-col gap-5 md:pt-1.5" data-hero-chart-aside="">
-          <div>
-            {asideTitle}
-            {balance}
-          </div>
+      // A phone reads the balance, the chart, then the panel; from md the balance and the panel
+      // stack on the chart's left. The chart sits on the detail pages' dots, with no fill, its range menu inside.
+      <div
+        className="grid gap-y-6 max-md:gap-y-4 md:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] md:grid-rows-[auto_1fr] md:gap-x-10 md:gap-y-0"
+        data-hero-chart-split=""
+      >
+        <div className="min-w-0">
+          {asideLabel ? <div className="mb-1.5 text-[13px] leading-5 text-muted-foreground">{asideLabel}</div> : null}
+          {balance}
+        </div>
+        <div
+          className={cn(
+            "relative min-w-0 pb-2 md:col-start-2 md:row-span-2 md:row-start-1",
+            // The menu's own line: a full-height peak never runs under it.
+            ranges ? "pt-9" : "pt-2",
+            CHART_DOT_GRID_CLASS,
+          )}
+          data-hero-chart-dots=""
+        >
+          {ranges ? <div className="absolute end-0 top-0 z-10 flex">{ranges}</div> : null}
+          {plot}
+        </div>
+        <div className="min-w-0 md:col-start-1 md:row-start-2" data-hero-chart-aside="">
           {aside}
         </div>
-        <div className="relative min-w-0">{plot}</div>
       </div>
     )
   }
@@ -363,15 +352,13 @@ function ChartMetricSelector({
   tabs,
   activeTab,
   onTabChange,
-  marks,
 }: {
   tabs: readonly string[]
   activeTab: string
   onTabChange?: (tab: string) => void
-  marks?: Readonly<Record<string, ReactNode>>
 }) {
-  // Marked tabs, and four or more (the Loop page's Deposited · Borrowed · Draw cap · Utilization), never wrap a label.
-  const tight = Boolean(marks) || tabs.length >= 4
+  // Four or more (the Loop page's Deposited · Borrowed · Draw cap · Utilization) never wrap a label.
+  const tight = tabs.length >= 4
   return (
     <div
       className={cn(
@@ -382,7 +369,6 @@ function ChartMetricSelector({
     >
       {tabs.map((tab) => {
         const active = tab === activeTab
-        const mark = marks?.[tab]
         return (
           <button
             key={tab}
@@ -392,13 +378,11 @@ function ChartMetricSelector({
             onClick={() => onTabChange?.(tab)}
             className={cn(
               CHART_TAB_CLASS,
-              // A marked tab keeps to its label's width with the mark, so four still fit beside the ranges (on a phone,
-              // a notch smaller).
+              // Each keeps to its label's width, so four still fit beside the ranges (on a phone, a notch smaller).
               tight && "shrink-0 gap-1 whitespace-nowrap px-1.5 max-sm:px-[5px] max-sm:text-[11px]",
               active ? "bg-muted text-foreground" : "text-foreground/75 hover:text-foreground",
             )}
           >
-            {mark}
             {tab}
           </button>
         )

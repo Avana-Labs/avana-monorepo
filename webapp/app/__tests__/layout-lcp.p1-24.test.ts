@@ -15,18 +15,18 @@ describe("root layout LCP", () => {
     expect(layout).not.toMatch(/<link rel="preload" as="font"/)
     expect(preloader).toContain('preload(DIATYPE_FONT_URL, { as: "font", type: "font/woff2", crossOrigin: "" })')
     expect(layout).toMatch(/<style nonce=\{nonce\} dangerouslySetInnerHTML=\{\{ __html: diatypeFontFaceCss \}\} \/>/)
-    expect(font).toContain('"/fonts/diatype/core/ABCDiatypeVariable-Trial-latin.woff2"')
+    expect(font).toContain('"/fonts/diatype/core/ABCDiatypeVariable-latin.woff2"')
     expect(font).toContain("font-weight:100 900")
     expect(font).toContain("font-display:block")
     expect(font).toContain("--font-diatype-variable")
     expect(font).not.toMatch(/font-display:(optional|swap)/)
-    expect(font).not.toContain("ABCDiatype-Regular-Trial.woff2")
+    expect(font).not.toContain("ABCDiatype-Regular.woff2")
   })
 
   // The main text waits for this file (display:block), so on a phone its size is the LCP: the subset is about a
   // third of the full font's 303 KB.
   it("serves the subset font, small enough not to hold the main text back on a phone", () => {
-    const served = resolve(__dirname, "../../public/fonts/diatype/core/ABCDiatypeVariable-Trial-latin.woff2")
+    const served = resolve(__dirname, "../../public/fonts/diatype/core/ABCDiatypeVariable-latin.woff2")
     expect(statSync(served).size).toBeLessThan(110 * 1024)
   })
 
@@ -55,9 +55,9 @@ describe("root layout LCP", () => {
     expect(tailwind.theme.extend.fontWeight).toMatchObject({
       light: "360",
       normal: "360",
-      medium: "450",
-      semibold: "520",
-      bold: "620",
+      medium: "420",
+      semibold: "480",
+      bold: "540",
     })
   })
 })

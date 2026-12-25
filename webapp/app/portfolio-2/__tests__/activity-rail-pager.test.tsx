@@ -69,7 +69,7 @@ function renderFeed(count: number, pageSize?: number) {
   return within(container)
 }
 
-// Josue (2 Dec 2026), P13: Portfolio 2's Activity rail gets v4's footer, "1–6 of N" beside numbered pages.
+// P13: Portfolio 2's Activity rail gets v4's footer, "1–6 of N" beside numbered pages.
 describe("Activity feed pager", () => {
   it("keeps the current Portfolio's feed as it was: ten rows, then Show more, no pager", () => {
     const view = renderFeed(14)
@@ -197,6 +197,7 @@ describe("Activity rail's large rows", () => {
     expect(panel.icon).toContain("size-8")
     const rail = readFileSync(resolve(__dirname, "../activity-rail.tsx"), "utf8")
     expect(rail).not.toContain('rowSize="large"')
-    expect(rail).toContain('pageSize={RAIL_PAGE_ROWS} pager="plain"')
+    expect(rail).toContain("pageSize={RAIL_PAGE_ROWS}")
+    expect(rail).toContain('pager="plain"')
   })
 })

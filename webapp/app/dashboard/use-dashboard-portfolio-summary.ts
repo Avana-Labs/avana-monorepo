@@ -5,7 +5,7 @@ import { buildDashboardWalletBalanceRows, selectDashboardWalletValueRows } from 
 import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useBorrowSessionContext, useLendSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
-import { useHasMounted } from "@/app/lib/ui/use-has-mounted"
+import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 import { buildPortfolioLendData } from "@/app/lib/lend-system/read-model"
 import { buildBorrowBalanceMetrics, buildLendDashboardMetrics, repriceLendInvestments } from "@/app/dashboard/dashboard-tab-metrics"
 import { sumWalletValueUsd } from "@/app/dashboard/dashboard-wallet-tab"
@@ -32,7 +32,9 @@ type DashboardPortfolioSummary = {
  * and Net APY (equity-weighted blend of Lend / Borrow session metrics).
  */
 export function useDashboardPortfolioSummary(walletId: string | undefined): DashboardPortfolioSummary {
-  const hasMounted = useHasMounted()
+  // False only in the server's page and the render that adopts it: a page opened by a click reads its figures in its
+  // first render, so it never draws its loading frame first and its whole content again.
+  const hasMounted = useHydrated()
   const balances = useConvexProductWalletBalances(walletId)
   const priceFor = useCanonicalPriceFor()
   const borrowSession = useBorrowSessionContext()

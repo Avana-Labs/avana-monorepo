@@ -4,19 +4,22 @@ import { anyOverlayOpen } from "./one-overlay"
 /**
  * Where a right-anchored header panel's corner sits (Settings, the wallet panels): the header's right edge (its last
  * control, the wallet), at the trigger's height. On a wide screen the panel then opens in the page's corner instead
- * of under its icon, so every such panel lines up on the same edge.
+ * of under its icon, so every such panel lines up on the same edge. In Arabic the header is mirrored: its end is the
+ * left edge, which the panel's `align="end"` lines up with there.
  */
 export function headerEndRect(trigger: HTMLElement | null): DOMRect {
   const own = trigger?.getBoundingClientRect()
-  const end = (trigger?.closest("[data-header-end]") ?? trigger)?.getBoundingClientRect()
-  const right = end?.right ?? 0
+  const endElement = trigger?.closest("[data-header-end]") ?? trigger
+  const end = endElement?.getBoundingClientRect()
+  const rtl = endElement ? getComputedStyle(endElement).direction === "rtl" : false
+  const edge = (rtl ? end?.left : end?.right) ?? 0
   const top = own?.top ?? 0
   const height = own?.height ?? 0
   return {
-    x: right,
+    x: edge,
     y: top,
-    left: right,
-    right,
+    left: edge,
+    right: edge,
     top,
     bottom: top + height,
     width: 0,

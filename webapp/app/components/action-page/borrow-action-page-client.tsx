@@ -1,5 +1,7 @@
 "use client"
 
+import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
+import { useKeptDraft } from "@/app/lib/action-system/use-kept-draft"
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { feeActionForKind } from "@/app/lib/fees/front-end-fee"
 import { useFrontendFeeRules } from "@/app/lib/fees/use-frontend-fee-rules"
@@ -26,13 +28,15 @@ import { useWalletBorrowAccounts } from "@/app/lib/borrow-system/use-wallet-borr
 import { borrowMarketDetailPath } from "@/app/lib/borrow-routes"
 import { useAvanaIdentity, useBorrowSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
 import type { ActionKind, ActionPreviewUi, ActionStage } from "@/app/lib/action-system/contracts"
-import { getActionDescriptor, actionPagePath } from "@/app/lib/action-system/contracts"
+import { actionOfHref, getActionDescriptor, actionPagePath } from "@/app/lib/action-system/contracts"
 import {
   mapBorrowSuccessToActionUi,
   mapBorrowRemovePreviewToActionUi,
   mapBorrowRepayPreviewToActionUi,
   mapBorrowSupplyPreviewToActionUi,
   mapBorrowTransactionPreviewToActionUi,
+  repayMaxTokens,
+  reviewReceiptRows,
   type LpFeeHoldings,
 } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
 import { mapBorrowRewardsClaimPreviewToActionUi } from "@/app/lib/action-system/adapters/claim-fees-preview-mapper"
@@ -58,7 +62,7 @@ import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { humanizeBlockedReason } from "@/app/lib/action-system/blocked-reason"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
 import { formatBorrowLpSymbolLabel, formatBorrowMarketLabel } from "@/app/lib/borrow-system/market-labels"
-import { availableToBorrowUsd } from "@/app/lib/borrow-system/dashboard-selectors"
+import { availableToBorrowUsd, positionYield } from "@/app/lib/borrow-system/dashboard-selectors"
 import {
   assetAvailableUsd,
   borrowAssetForPool,
@@ -133,6 +137,7 @@ function supplyPreviewUi(
   const assets = session.getBorrowableAssetsForMarket(marketId)
   const pledgeUsd6 = preview.after.collateralValueUsd6 - preview.before.collateralValueUsd6
   return mapBorrowSupplyPreviewToActionUi(preview, {
+    position: positionYield(session.state, walletId, marketId),
     symbol: formatBorrowLpSymbolLabel(market),
     amountUsd,
     marketLabel,
@@ -159,6 +164,21 @@ function maxBorrowAfterPledge(preview: TransactionPreview, pledging: boolean): n
   if (!pledging) return usd6ToNumber(preview.before.availableBorrowCapacityUsd6)
   const room = preview.after.borrowCapacityUsd6 - preview.before.totalBorrowedUsd6
   return usd6ToNumber(room > 0n ? room : 0n)
+}
+
+/** The wallet's tokens and the pool's own two: a Sandbox pledge's or Remove's fee is paid in one of the pool's tokens. */
+function lpFeeHoldingsFor(
+  session: ReturnType<typeof useBorrowSessionContext>,
+  marketId: string,
+  rows: NonNullable<LpFeeHoldings>["rows"] | null,
+): LpFeeHoldings {
+  if (!rows) return null
+  // A token's value at today's price where the session has one (the ledger's too), not the row's cost basis.
+  const priced = rows.map((row) => {
+    const priceUsd = usd6ToNumber(session.state.assets[row.assetId ?? ""]?.snapshot.priceUsd6 ?? 0n)
+    return priceUsd > 0 ? { ...row, valueUsd: row.amount * priceUsd } : row
+  })
+  return { rows: priced, poolSymbols: (session.state.markets[marketId]?.display.visuals ?? []).map((visual) => visual.symbol) }
 }
 
 /** A borrow that pledges a wallet LP in the same batch: the LP its review says leaves the wallet, with its fee. */
@@ -198,7 +218,7 @@ export function BorrowActionPageClient({
   layout?: "default" | "home"
   /**
    * An Ask AI card: a Borrow with nothing pledged opens on an LP from the wallet and pledges it in the borrow's own
-   * batch, as Trade does, instead of an empty card whose picker leaves the chat for the Pledge page (Josue, 21 Dec).
+   * batch, as Trade does, instead of an empty card whose picker leaves the chat for the Pledge page.
    */
   pledgeInPlace?: boolean
   initialAssetId?: string
@@ -291,7 +311,7 @@ export function BorrowActionPageClient({
     (isAddress(walletId) && (!session.positionsLoaded || session.lpBalancesLoaded === false))
   const catalogRead = Object.keys(session.state.markets).length > 0
   // Remove and Collect open on the market a link names, pledged there or not: with nothing pledged the form says so,
-  // instead of opening another market and rewriting the address (crvUSD / USDC opened weETH / ETH, 22 Dec review).
+  // instead of opening another market and rewriting the address (crvUSD / USDC opened weETH / ETH).
   const linksAnyMarket = usesAllMarketPools || kind === "remove" || kind === "claim"
   // A linked market is unknown only once what it is checked against has been read.
   const hasInvalidInitialMarket = Boolean(
@@ -334,7 +354,7 @@ export function BorrowActionPageClient({
     setStage,
     fallbackMessage: "Transaction was cancelled",
   })
-  const [assetId, setAssetId] = useState(resolvedInitialAsset)
+  const [assetId, setAssetId] = useKeptDraft(`borrow:${kind}:${initialMarketId ?? initialPositionId ?? ""}:asset`, resolvedInitialAsset)
   /**
    * The asset the user chose that the current collateral cannot lend (anvil-qa F-056): the page asks for another one
    * instead of switching it silently (USDC became GHO, and the GHO borrow was executed).
@@ -361,7 +381,7 @@ export function BorrowActionPageClient({
     if (adoptedLinkedMarketRef.current || embedded || !initialMarketId || initialAssetId || hasInvalidInitialMarket) return
     adoptedLinkedMarketRef.current = true
     // The linked market wins over the largest-account default that may have filled first (Remove for WBTC/WETH opened
-    // WBTC/USDC, 14 Dec 2026). This runs once, before the user can pick, so it never overrides a choice.
+    // WBTC/USDC). This runs once, before the user can pick, so it never overrides a choice.
     // The form leaves the picker even when the pool was already set (the Remove link's hold below sets it first, and a
     // reloaded link sat on the picker, #60).
     setStage((current) => (current === "select" && kind !== "borrow" && kind !== "repay" ? "configure" : current))
@@ -380,12 +400,12 @@ export function BorrowActionPageClient({
     if (kind === "remove" || kind === "claim") return
     setStage((current) => (current === "configure" ? "select" : current))
   }, [catalogRead, embedded, hasInvalidInitialMarket, initialAssetId, kind, resolvedInitialAsset, walletReading])
-  const [amount, setAmount] = useState(initialAmount)
+  const [amount, setAmount] = useKeptDraft(`borrow:${kind}:${initialMarketId ?? initialPositionId ?? ""}:amount`, initialAmount)
   // The input stays bound to `amount` for instant typing feedback, but the expensive
   // engine preview (previewTransaction) below keys off this deferred value so it runs
   // on the settled value instead of once per keystroke — the main INP lever here.
   const deferredAmount = useDeferredValue(amount)
-  const [percent, setPercent] = useState(() => (kind === "remove" ? initialAmount : "25"))
+  const [percent, setPercent] = useKeptDraft(`borrow:${kind}:${initialMarketId ?? initialPositionId ?? ""}:percent`, () => (kind === "remove" ? initialAmount : "25"))
   // Same rationale as deferredAmount: the remove-collateral slider feeds the engine
   // preview, so defer it too and drag stays smooth without an engine call per pointer move.
   const deferredPercent = useDeferredValue(percent)
@@ -469,7 +489,7 @@ export function BorrowActionPageClient({
   // A linked or kept market stands only while the wallet holds something there the action can use (or the page is that
   // pool's own); otherwise the wallet's largest account does, never a market it holds nothing in.
   // Remove keeps a linked pool the wallet has pledged in even while its debt blocks the removal, so the button says
-  // "Repay debt first" there instead of the page opening another pool (#60, 17 Dec run).
+  // "Repay debt first" there instead of the page opening another pool.
   const keepsMarket = (id: string) =>
     !picker ||
     lockedToPage ||
@@ -485,7 +505,7 @@ export function BorrowActionPageClient({
       ? ""
       : (marketId && keepsMarket(marketId) ? marketId : "") || (isHomeZeroState ? "" : fallbackMarketId)
   const selectMarketId = activeMarketId
-  // A frozen band takes no new pledge or borrow (Sepolia, 22 Dec): the button says so; Remove, Repay and Collect work.
+  // A frozen band takes no new pledge or borrow: the button says so; Remove, Repay and Collect work.
   const { reason: frozenReason, pending: frozenPending } = useFrozenMarket("borrow", kind, activeMarketId || marketId)
   /** The wallet LP the borrow's batch pledges first, on Home, when one was picked for this market. */
   const pledgeFor = useCallback(
@@ -505,7 +525,7 @@ export function BorrowActionPageClient({
   )
   // The wallet's LP in this pool is part of the key: after Get LP the pledge preview runs again (it said Insufficient LP).
   // The preview's engine catches up with a Get LP a moment after the balance shows it, so a finished Get LP also asks
-  // for the preview again shortly after (it kept "Insufficient LP" until the amount was retyped, 17 Dec run).
+  // for the preview again shortly after (it kept "Insufficient LP" until the amount was retyped).
   const [lpRefresh, setLpRefresh] = useState(0)
   // Odd while that catch-up runs: no preview is asked for, so the button waits instead of flashing "Insufficient LP".
   const lpSyncing = lpRefresh % 2 === 1
@@ -526,7 +546,7 @@ export function BorrowActionPageClient({
 
   const debts = useMemo(() => selectHomeDebtMap(session.state, walletId), [session.state, walletId])
   // Removing collateral that still backs a debt is refused on chain: the button says why ("Repay debt first"), never
-  // a bare "Not available" (B1x, 15 Dec Sepolia run).
+  // a bare "Not available" (B1x).
   const previewUi = useMemo(() => {
     if (kind !== "remove" || !rawPreviewUi || !rawPreviewUi.blockedReason) return rawPreviewUi
     if (!((debts[marketId] ?? 0) > 0)) return rawPreviewUi
@@ -566,7 +586,7 @@ export function BorrowActionPageClient({
     () => (activeMarketId ? selectHomeRepayTokensForMarket(session.state, walletId, activeMarketId) : []),
     [activeMarketId, session.state, walletId],
   )
-  // SW5 (5 Dec): the full Pledge page names its pool in the same collateral card (a pool page's sidebar is that pool).
+  // SW5: the full Pledge page names its pool in the same collateral card (a pool page's sidebar is that pool).
   const usesCollateralContext =
     kind === "borrow" || kind === "repay" || kind === "remove" || kind === "claim" || (kind === "supply" && !embedded)
   // With no account to act on yet, the card stays as its "Select pool" placeholder, whose picker lists what the wallet
@@ -640,7 +660,7 @@ export function BorrowActionPageClient({
         setClaimPositionId("")
       }
       // Pledge, Remove and Collect: the address names the pool now shown, as Borrow's does (it kept the first pool
-      // after a switch, 17 Dec run), so a reload or a shared link opens this pool.
+      // after a switch), so a reload or a shared link opens this pool.
       if ((kind === "supply" || kind === "remove" || kind === "claim") && !embedded && typeof window !== "undefined") {
         const url = actionPagePath("borrow", kind, { market: poolId, ...actionReturnParams() })
         window.history.replaceState(window.history.state, "", url)
@@ -682,7 +702,7 @@ export function BorrowActionPageClient({
     const listedMarketId = pickerOpenedBeforeWallet ? undefined : selectMarketId || undefined
     const items = borrowSelectItemsForMarket(session, listedMarketId, walletId, t)
     // The full list keeps its rows, but a link that names a pool puts that pool's assets first: the order comes from
-    // the link and the catalog, so nothing moves when the wallet lands (v2 GHO led for a v3 pool's link, 17 Dec run).
+    // the link and the catalog, so nothing moves when the wallet lands (v2 GHO led for a v3 pool's link).
     const linkedMarketId = !initialAssetId && resolvedInitialMarket ? resolvedInitialMarket : undefined
     if (listedMarketId || !linkedMarketId) return items
     const linkedIds = new Set(session.getBorrowableAssetsForMarket(linkedMarketId).map((asset) => asset.id))
@@ -823,20 +843,42 @@ export function BorrowActionPageClient({
   // A test wallet that already holds tokens (#39: "Get test funds" to a wallet with $216K) is not sent to the faucet:
   // the button says it holds no LP of this pool (the test chain's venue has no page to add liquidity on).
   const walletTokens = useConvexProductWalletBalances(lpSource === "faucet" && lpMissing ? walletId : null)
-  // A Sandbox pledge's or Remove's fee leaves the wallet in a stablecoin it holds (`lpValueFeeToken`): the review names
-  // which, from the same balances the ledger reads (F3). Read through a ref so the previews keep their dependencies.
+  // A Sandbox pledge's or Remove's fee leaves the wallet in one of the pool's own tokens it holds (`lpValueFeeToken`):
+  // the review names which, from the same balances the ledger reads (F3). Read through a ref so the previews keep
+  // their dependencies.
   const sandboxFeeHoldings = useConvexProductWalletBalances(
     networkMode === "sandbox" && (kind === "supply" || kind === "remove" || kind === "borrow") ? walletId : null,
   )
-  const lpFeeHoldingsRef = useRef<LpFeeHoldings>(null)
-  lpFeeHoldingsRef.current = sandboxFeeHoldings?.filter((row) => row.sourceType === "wallet") ?? null
+  const lpFeeHoldingsRef = useRef<NonNullable<LpFeeHoldings>["rows"] | null>(null)
+  // At today's price, as the ledger charges it: a stored row's value is what the token cost.
+  const feePriceFor = useCanonicalPriceFor()
+  lpFeeHoldingsRef.current =
+    sandboxFeeHoldings
+      ?.filter((row) => row.sourceType === "wallet")
+      .map((row) => {
+        const price = feePriceFor(row.assetId)
+        return price ? { ...row, valueUsd: row.amount * price } : row
+      }) ?? null
+  // What the wallet holds of the debt token, so Repay's Max never asks for more than it can pay. Null until it is read.
+  const repayHoldings = useConvexProductWalletBalances(kind === "repay" && isAddress(walletId) ? walletId : null)
+  const repayAssetId = debtPosition?.assetId.toLowerCase()
+  const repaySymbol = debtPosition ? session.state.assets[debtPosition.assetId]?.symbol.toLowerCase() : undefined
+  const repayWalletBalance = useMemo(() => {
+    if (kind !== "repay" || !repayAssetId || !repayHoldings || !isAddress(walletId)) return null
+    const held = repayHoldings.filter((row) => row.sourceType === "wallet")
+    // The Sandbox pays from the token the debt's id names ("uni-v2:usdc" from "usdc"), and its wallet rows carry no
+    // symbol; a chain wallet's rows are found by the debt token's symbol.
+    const byId = held.filter((row) => [repayAssetId, repayAssetId.split(":").pop()].includes(row.assetId.toLowerCase()))
+    const rows = byId.length > 0 ? byId : held.filter((row) => repaySymbol !== undefined && row.symbol?.toLowerCase() === repaySymbol)
+    return rows.reduce((sum, row) => sum + row.amount, 0)
+  }, [kind, repayAssetId, repayHoldings, repaySymbol, walletId])
   // Whether the wallet holds tokens decides between "Get LP" and "Get test funds": neither shows before it is known.
   const lpStepReading = lpSource === "faucet" && lpMissing && walletTokens === undefined
   const walletFunded = Boolean(walletTokens?.some((balance) => balance.sourceType === "wallet" && balance.amount > 0))
   const poolHref = usePoolVenueHref(marketId, lpSource === "venue" && lpMissing)
   const venueHref =
     lpSource === "venue-pools" ? venuePoolsPageHref(session.state.markets[marketId]?.display.venue) : poolHref
-  // C44 (Josue 7 Dec 2026): the mainnet button names its DEX and carries its logo ("Add on Uniswap"); the Sandbox's
+  // C44: the mainnet button names its DEX and carries its logo ("Add on Uniswap"); the Sandbox's
   // turns the wallet's tokens into this pool's LP in place (`session.getLp`, the engine's recordLpMint).
   const lpDex = useMemo(
     () => dexLinksFor({ venue: session.state.markets[marketId]?.display.venue, chainLabel: "", realNetwork: false }),
@@ -856,7 +898,7 @@ export function BorrowActionPageClient({
       () => setLpMint({ marketId, state: "failed" }),
     )
   }, [getLp, marketId])
-  // The testnet's Get LP: the faucet mints this market's LP to a funded wallet (no "No LP yet" dead end, 20 Dec 2026).
+  // The testnet's Get LP: the faucet mints this market's LP to a funded wallet (no "No LP yet" dead end).
   const faucetLpMarket = useMemo(
     () => (lpSource === "faucet" && walletId ? chainBorrowRefs(walletId)?.markets?.find((m) => m.poolSlug === marketId) : undefined),
     [lpSource, walletId, marketId],
@@ -1063,7 +1105,7 @@ export function BorrowActionPageClient({
 
   useEffect(() => {
     // Remove, Collect fees and Pledge act on the pool picked or linked: a debt elsewhere moved Remove for DAI/USDC to
-    // WETH/cbBTC (#60, 17 Dec run).
+    // WETH/cbBTC.
     if (kind === "remove" || kind === "claim" || kind === "supply") return
     if (debtPosition?.marketId) setMarketId(debtPosition.marketId)
   }, [debtPosition?.marketId, kind])
@@ -1091,7 +1133,7 @@ export function BorrowActionPageClient({
     if (!picker || !borrowAccounts.loaded || session.lpBalancesLoaded === false || isHomeZeroState || lockedToPage) return
     // A Remove or Collect link holds its pool until the positions have loaded, and keeps it while the wallet has pledged
     // there: on a direct load the pool lists fill in steps, and an early read without the linked pool moved DAI/USDC to
-    // the largest account for good (#60, 17 Dec run).
+    // the largest account for good.
     if ((kind === "remove" || kind === "claim") && initialMarketId && !linkedPoolSettledRef.current) {
       const pledgedThere =
         borrowAccounts.supplies.some((supply) => supply.pool.id === initialMarketId) ||
@@ -1127,7 +1169,7 @@ export function BorrowActionPageClient({
     const held = picker.rows.filter((row) => row.source === "wallet" && lends(row.pool.id))
     // An unpledged LP the question named is pledged in the borrow's own batch even when other LPs are pledged already:
     // "Borrow 100 GHO against my TRUMP / USDC LP" showed a "Pledge LP" button over "Available to borrow: 0", a second
-    // step, for a wallet with eight pledged LPs (22 Dec localhost Ask AI).
+    // step, for a wallet with eight pledged LPs.
     const namedUnpledged =
       Boolean(initialMarketId) &&
       held.some((row) => row.pool.id === initialMarketId) &&
@@ -1201,6 +1243,7 @@ export function BorrowActionPageClient({
           const maxBorrowUsd = maxBorrowAfterPledge(preview, Boolean(pledgeFor(activeMarketId).pledgeLpUsd6))
           setPreviewUi(
             mapBorrowTransactionPreviewToActionUi(preview, {
+              position: positionYield(session.state, walletId, activeMarketId, resolvedBorrowAssetId),
               symbol: token?.symbol ?? "Asset",
               amountUsd: usdValue,
               priceUsd,
@@ -1211,7 +1254,12 @@ export function BorrowActionPageClient({
               balanceUsd: maxBorrowUsd,
               liquidationThresholdPct,
               maxBorrowUsd,
-              ...pledgeOptions(session, activeMarketId, pledgeFor(activeMarketId).pledgeLpUsd6, lpFeeHoldingsRef.current),
+              ...pledgeOptions(
+                session,
+                activeMarketId,
+                pledgeFor(activeMarketId).pledgeLpUsd6,
+                lpFeeHoldingsFor(session, activeMarketId, lpFeeHoldingsRef.current),
+              ),
               availableLiquidityUsd: assetAvailableUsd(session.state, resolvedAssetId),
               creditScopeLabel: creditScopeLabel ?? undefined,
             }),
@@ -1252,7 +1300,7 @@ export function BorrowActionPageClient({
               amountUsd: safeAmount,
               marketLabel,
               creditScopeLabel,
-              lpFeeHoldings: lpFeeHoldingsRef.current,
+              lpFeeHoldings: lpFeeHoldingsFor(session, marketId, lpFeeHoldingsRef.current),
             }),
           )
         })
@@ -1288,6 +1336,9 @@ export function BorrowActionPageClient({
           const token = session.state.assets[debtPosition.assetId]
           setPreviewUi(
             mapBorrowRepayPreviewToActionUi(preview, {
+              position: debtPosition.marketId
+                ? positionYield(session.state, walletId, debtPosition.marketId, debtPosition.assetId)
+                : undefined,
               symbol: token?.symbol ?? "Asset",
               amountUsd: repayAmountUsd,
               priceUsd: repayPriceUsd,
@@ -1296,6 +1347,7 @@ export function BorrowActionPageClient({
               yearlyInterestSavedUsd: repayPreview.yearlyInterestSavedUsd,
               creditScopeLabel: creditScopeLabel ?? undefined,
               exceedsDebt: repayPreview.exceedsDebt,
+              walletBalance: repayWalletBalance,
             }),
           )
         })
@@ -1329,6 +1381,7 @@ export function BorrowActionPageClient({
           if (cancelled) return
           setPreviewUi(
             mapBorrowRemovePreviewToActionUi(preview, {
+              position: positionYield(session.state, walletId, marketId),
               percent: pct,
               safePercent: removePreview.safePercent,
               removeUsd: removePreview.removeUsd,
@@ -1336,7 +1389,7 @@ export function BorrowActionPageClient({
               creditScopeLabel: creditScopeLabel ?? undefined,
               poolLabel: session.state.markets[marketId]?.display.name ?? marketLabel,
               collateralSymbol: session.state.markets[marketId]?.display.visuals[0]?.symbol ?? "LP",
-              lpFeeHoldings: lpFeeHoldingsRef.current,
+              lpFeeHoldings: lpFeeHoldingsFor(session, marketId, lpFeeHoldingsRef.current),
             }),
           )
         })
@@ -1396,6 +1449,7 @@ export function BorrowActionPageClient({
     session,
     stage,
     walletId,
+    repayWalletBalance,
     walletLpKey,
     lpSyncing,
   ])
@@ -1434,6 +1488,13 @@ export function BorrowActionPageClient({
     walletId,
   ])
 
+  // The history as it stood before this submit: a success already in it belongs to an earlier action. The same borrow
+  // twice within seconds showed the first one's receipt and hash as the second's.
+  const earlierHistory = useRef<ReadonlySet<string>>(new Set())
+  useLayoutEffect(() => {
+    if (!isProcessingStage(stage)) earlierHistory.current = new Set(session.transactionHistory.map((item) => item.id))
+  }, [session.transactionHistory, stage])
+
   useLayoutEffect(() => {
     if (previewUi == null || successUi != null) return
     // Only recover the success screen while a submit is in flight. Matching on the
@@ -1444,7 +1505,7 @@ export function BorrowActionPageClient({
     const minTimestamp = Date.now() - 15_000
 
     const matchingHistory = session.transactionHistory.find((item) => {
-      if (item.status !== "success" || item.timestamp < minTimestamp) return false
+      if (item.status !== "success" || item.timestamp < minTimestamp || earlierHistory.current.has(item.id)) return false
       switch (kind) {
         case "borrow":
           if (item.kind !== "borrow") return false
@@ -1468,8 +1529,8 @@ export function BorrowActionPageClient({
 
     if (!matchingHistory) return
 
-    setSuccessUi(
-      mapBorrowSuccessToActionUi({
+    setSuccessUi({
+      ...mapBorrowSuccessToActionUi({
         title: `${descriptor.primaryVerb} successful`,
         receiptHash: matchingHistory.hash ?? null,
         metrics: previewUi.metrics,
@@ -1479,7 +1540,8 @@ export function BorrowActionPageClient({
         verb: descriptor.primaryVerb,
         feeAction: feeActionForKind(kind),
       }),
-    )
+      ...(kind === "claim" ? {} : { receiptRows: reviewReceiptRows(previewUi) }),
+    })
     setStage("success")
   }, [
     activeMarketId,
@@ -1597,6 +1659,7 @@ export function BorrowActionPageClient({
         const maxBorrowUsd = maxBorrowAfterPledge(preview, Boolean(pledgeFor(activeMarketId).pledgeLpUsd6))
         const priceUsd = usd6ToNumber(session.state.assets[resolvedBorrowAssetId ?? ""]?.snapshot.priceUsd6 ?? 0n)
         executionPreviewUi = mapBorrowTransactionPreviewToActionUi(preview, {
+          position: positionYield(session.state, walletId, activeMarketId, resolvedBorrowAssetId),
           symbol: token?.symbol ?? "Asset",
           amountUsd: priceUsd > 0 ? safeAmount * priceUsd : safeAmount,
           priceUsd,
@@ -1609,7 +1672,12 @@ export function BorrowActionPageClient({
             ? wadToPercent(borrowMarket.riskConfig.liquidationThresholdWad)
             : undefined,
           maxBorrowUsd,
-          ...pledgeOptions(session, activeMarketId, pledgeFor(activeMarketId).pledgeLpUsd6, lpFeeHoldingsRef.current),
+          ...pledgeOptions(
+            session,
+            activeMarketId,
+            pledgeFor(activeMarketId).pledgeLpUsd6,
+            lpFeeHoldingsFor(session, activeMarketId, lpFeeHoldingsRef.current),
+          ),
           availableLiquidityUsd: resolvedBorrowAssetId ? assetAvailableUsd(session.state, resolvedBorrowAssetId) : null,
           creditScopeLabel: creditScopeLabel ?? undefined,
         })
@@ -1621,7 +1689,7 @@ export function BorrowActionPageClient({
           amountUsd: safeAmount,
           marketLabel,
           creditScopeLabel,
-          lpFeeHoldings: lpFeeHoldingsRef.current,
+          lpFeeHoldings: lpFeeHoldingsFor(session, marketId, lpFeeHoldingsRef.current),
         })
       } else if (kind === "repay" && debtPosition) {
         const repay = repayUsdForTokenAmount(session.state, debtPosition, safeAmount, currentDebtValueUsd6(debtPosition))
@@ -1629,6 +1697,9 @@ export function BorrowActionPageClient({
         const { priceUsd: repayPriceUsd, amountUsd: repayAmountUsd } = repay
         const repayModel = buildRepayPreviewModel(session.state, walletId, debtPosition.id, repayAmountUsd)
         executionPreviewUi = mapBorrowRepayPreviewToActionUi(preview, {
+          position: debtPosition.marketId
+            ? positionYield(session.state, walletId, debtPosition.marketId, debtPosition.assetId)
+            : undefined,
           symbol: session.state.assets[debtPosition.assetId]?.symbol ?? "Asset",
           amountUsd: repayAmountUsd,
           priceUsd: repayPriceUsd,
@@ -1637,11 +1708,13 @@ export function BorrowActionPageClient({
           yearlyInterestSavedUsd: repayModel.yearlyInterestSavedUsd,
           creditScopeLabel: creditScopeLabel ?? undefined,
           exceedsDebt: repayModel.exceedsDebt,
+          walletBalance: repayWalletBalance,
         })
       } else if (kind === "remove") {
         const pct = (parseActionPercentBps(percent) ?? 0) / 100
         const removeModel = buildWithdrawPreviewModel(session.state, walletId, marketId, pct)
         executionPreviewUi = mapBorrowRemovePreviewToActionUi(preview, {
+          position: positionYield(session.state, walletId, marketId),
           percent: pct,
           safePercent: removeModel.safePercent,
           removeUsd: removeModel.removeUsd,
@@ -1649,7 +1722,7 @@ export function BorrowActionPageClient({
           poolLabel: session.state.markets[marketId]?.display.name ?? marketLabel,
           collateralSymbol: session.state.markets[marketId]?.display.visuals[0]?.symbol ?? "LP",
           creditScopeLabel: creditScopeLabel ?? undefined,
-          lpFeeHoldings: lpFeeHoldingsRef.current,
+          lpFeeHoldings: lpFeeHoldingsFor(session, marketId, lpFeeHoldingsRef.current),
         })
       }
 
@@ -1716,7 +1789,7 @@ export function BorrowActionPageClient({
           receiptChainId: result.receipt.chainId,
           metrics: executionPreviewUi.metrics,
           // A pledge reached from Loop goes back to the loop it was opened for (B1r).
-          ...(kind === "supply" && closeHref.startsWith("/actions/loop/")
+          ...(kind === "supply" && actionOfHref(closeHref)?.product === "loop"
             ? { href: closeHref, primaryCtaLabel: "Back to loop" }
             : { href: dashboardHrefForProduct("borrow"), primaryCtaLabel: successDashboardCtaLabel("borrow") }),
           preview: executedPreview,
@@ -1724,6 +1797,8 @@ export function BorrowActionPageClient({
           feeAction: feeActionForKind(kind),
           feeIncluded: result.receipt.feeIncluded,
         }),
+        // The review's own rows, as Earn's receipt keeps them.
+        ...(kind === "claim" ? {} : { receiptRows: reviewReceiptRows(executionPreviewUi) }),
       })
       setStage("success")
     })
@@ -1757,7 +1832,7 @@ export function BorrowActionPageClient({
     kind === "supply" && marketId ? (session.state.accounts[walletId]?.walletLpBalancesUsd6[marketId] ?? 0n) : 0n
   const showActionMax = kind === "borrow" || kind === "repay" || (kind === "supply" && pledgeAvailableUsd6 > 0n)
   // On a chain a pledge moves the whole LP position (one NFT), so the amount is that position's value, filled in and
-  // not typed: typing 1,000 of a $1,980 position pledged all $1,980 (B1j, 15 Dec Sepolia run).
+  // not typed: typing 1,000 of a $1,980 position pledged all $1,980 (B1j).
   const wholePositionPledge = kind === "supply" && networkMode !== "sandbox"
   // It opens at 0 like every form and one tap on the balance fills the whole position (S7-103). A linked or changed
   // amount on a chain is that position's value too, whatever it said.
@@ -1771,7 +1846,14 @@ export function BorrowActionPageClient({
     if (kind === "repay" && debtPosition) {
       const debtUsd6 = currentDebtValueUsd6(debtPosition)
       if (debtUsd6 <= 0n) return
-      setAmount(repayMaxFillAmount(debtUsd6, debtUnitPriceUsd6(session.state, debtPosition)))
+      const priceUsd6 = debtUnitPriceUsd6(session.state, debtPosition)
+      const priceUsd = priceUsd6 > 0n ? usd6ToNumber(priceUsd6) : 1
+      const debtTokens = usd6ToNumber(debtUsd6) / priceUsd
+      // Less in the wallet than is owed: what it holds, less the fee on top.
+      const max = repayMaxTokens(debtTokens, priceUsd, repayWalletBalance)
+      setAmount(
+        max < debtTokens ? maxFillAmount(max, tokenInputDecimals(priceUsd)) : repayMaxFillAmount(debtUsd6, priceUsd6),
+      )
       return
     }
     if (kind === "supply") {
@@ -1789,6 +1871,7 @@ export function BorrowActionPageClient({
     debtPosition,
     kind,
     pledgeAvailableUsd6,
+    repayWalletBalance,
     previewUi?.maxAmount,
     repayDebtHint?.maxTokens,
     borrowHint?.maxTokens,
@@ -1875,7 +1958,7 @@ export function BorrowActionPageClient({
       ? (activePool.collateralUsd ?? 0) <= 0 && (activePool.borrowPowerUsd ?? 0) <= 0
       : borrowAccounts.loaded && !isHomeZeroState && picker?.defaultId == null)
   // Uniswap's two boxes: the collateral card is the first (bordered) box, so the amount under it is the gray one.
-  // Repay reads "what you repay, then from which collateral" (Josue, 22 Dec): its amount leads and the collateral sits
+  // Repay reads "what you repay, then from which collateral": its amount leads and the collateral sits
   // under it, so Borrow and Repay no longer look the same with only the words changed.
   const amountVariantUnderCollateral = showCollateralContextBar && kind !== "repay" ? "inset" : "raised"
   const useSupplyWorkspace =
@@ -2096,7 +2179,7 @@ export function BorrowActionPageClient({
           sectionLabel={
             kind === "supply" ? "Supported pools" : kind === "remove" ? "Your collateral" : "Available assets"
           }
-          searchPlaceholder={kind === "supply" || kind === "remove" ? "Search pools" : "Search tokens"}
+          searchPlaceholder={kind === "supply" || kind === "remove" || kind === "claim" ? "Search pools" : "Search tokens"}
           emptyTitle={
             kind === "claim"
                 ? STATUS_LINES.noFees
@@ -2222,7 +2305,7 @@ export function BorrowActionPageClient({
           closeHref={closeHref}
           networkCost={networkCost}
           // On Home and in a detail page's sidebar the close link is the page itself, so "Done" did nothing: it returns
-          // to the form instead (Sandbox run 23 Dec, item 21).
+          // to the form instead.
           onSecondary={
             embedded || sidebar
               ? () => {
@@ -2238,7 +2321,6 @@ export function BorrowActionPageClient({
       {isConfigureVisibleStage(stage) ? (
         <ActionConfigureStage
           // A full page on a phone: the action in the one bar pinned to the screen's bottom, as Loop's.
-          pinPhoneButton={!embedded && !sidebar}
           // The whole position or nothing: its figure is filled by a tap, never typed.
           amountReadOnly={wholePositionPledge}
           networkCost={networkCost}

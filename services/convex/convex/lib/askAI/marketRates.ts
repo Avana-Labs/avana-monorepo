@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Avana Labs
 
 /**
- * Ask AI's chain market rows with the rates their pages show (23 Dec deep dive: Sepolia's Spokes were quoted as
+ * Ask AI's chain market rows with the rates their pages show (Sepolia's Spokes were quoted as
  * "4.90% APR" while the Borrow list showed 5.02% APY with a green "+X%", and Earn rows had no premium at all).
  *
  * The figures follow the app's own rules, so an answer never disagrees with the page beside it:

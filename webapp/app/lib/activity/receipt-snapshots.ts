@@ -5,7 +5,7 @@ import type { TransactionReceiptData } from "@/app/components/action-page/transa
 
 /**
  * The receipt each action showed when it finished, by its hash, so its Activity row opens the very same receipt
- * (/transactions/[hash]): the title, the token icons and the rows the action itself wrote, which no stored row
+ * (/activity/[hash]): the title, the token icons and the rows the action itself wrote, which no stored row
  * carries (a Loop's debt added and borrow APR, a Withdraw's earnings). Kept in this browser; a receipt opened elsewhere
  * is rebuilt from the stored transaction in the same layout.
  */

@@ -2,7 +2,7 @@ import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio/ty
 import { withoutIndexedSessionRows, type ActionRef } from "./indexed-session-rows"
 
 /**
- * The wallet's in-flight transactions in the Activity list (QA F-050: no separate Pending / Confirmed card). services/
+ * The wallet's in-flight transactions in the Activity list (no separate Pending / Confirmed card). services/
  * convex follows each transaction the app sends (`intents.listForWallet`): "pending" while sent and not mined,
  * "included" once mined and until the indexer's finalized export carries it. A reverted transaction ("failed") stays
  * as a Failed row with its hash, whatever page sent it. The other final statuses (indexed, confirmed, dropped) add

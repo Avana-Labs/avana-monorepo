@@ -84,7 +84,7 @@ function displayLabel(label: string | undefined): string {
 type FoldableRow = AssetDetail["allocation"][number]
 
 /**
- * One row per pair (Josue, 22 Dec: 42 rows, "USDC / GHO" six times, raw "univ4-USDC-USDe-100"): a pair's bands and
+ * One row per pair (42 rows, "USDC / GHO" six times, raw "univ4-USDC-USDe-100"): a pair's bands and
  * fee tiers on this Spoke fold into one row, as the Borrow list folds them. Its share and value add up; its collateral
  * factor is its best band's, as the list's LTV; it opens its largest pool; its fee tiers read lowest first.
  */
@@ -237,7 +237,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                 <tr className={TABLE_HEADER_ROW}>
                   <th className={cn(PHONE_INDEX_HEADER, INDEX_XL_ONLY)}>#</th>
                   <th
-                    className="px-2 text-left sm:max-xl:rounded-l-lg sm:max-xl:pl-4"
+                    className="px-2 text-left sm:max-xl:rounded-s-lg sm:max-xl:pl-4"
                     aria-sort={tableAriaSort(sortKey === "pool", sortDirection)}
                   >
                     <SortHeaderButton
@@ -275,7 +275,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
               </thead>
               <tbody>
                 {rows.map((row, index) => {
-                  const caption = [row.venueLabel, row.feeTier].filter(Boolean).join(" · ")
+                  const caption = [row.venueLabel, row.feeTier ? t(row.feeTier) : null].filter(Boolean).join(" · ")
                   return (
                     <tr
                       key={row.id}
@@ -288,7 +288,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                         className={cn(
                           DETAIL_CELL_CLASS,
                           DETAIL_HOVER_CLASS,
-                          "px-2 sm:max-xl:pl-4 sm:max-xl:group-hover:rounded-l-radius-lg",
+                          "px-2 sm:max-xl:pl-4 sm:max-xl:group-hover:rounded-s-radius-lg",
                         )}
                       >
                         {/* One line: the pair's two 20px icons (the second over the first, as the Activity History draws

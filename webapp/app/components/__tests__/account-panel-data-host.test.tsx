@@ -19,7 +19,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-// UX8 (Josue, 5 Dec): the first open still waited behind the placeholder, so the total settles before any click.
+// UX8: the first open still waited behind the placeholder, so the total settles before any click.
 describe("account panel data host", () => {
   it("starts settling a signed-in wallet's total once the page is idle, with the panel closed", () => {
     const view = render(<AccountPanelDataHost />)

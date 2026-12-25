@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState, type FormEvent } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react"
 import { encodeFunctionData, formatUnits, parseAbi, parseUnits, type Address } from "viem"
 import { api } from "@/convex/_generated/api"
 import { Button } from "@/components/ui/button"
@@ -40,6 +40,9 @@ export function UniswapV2PositionActions({ marketId, wallet }: { marketId: strin
   useEffect(() => {
     if (isV2Market) activateWallet?.()
   }, [activateWallet, isV2Market])
+  // The page stays mounted while hidden: "LP tokens wrapped." or the last error was still under the form when the pool
+  // was opened again. The line clears when the page is hidden.
+  useLayoutEffect(() => () => setStatus(""), [])
   if (!isV2Market) return null
 
   async function submit(event: FormEvent, action: "wrap" | "unwrap") {

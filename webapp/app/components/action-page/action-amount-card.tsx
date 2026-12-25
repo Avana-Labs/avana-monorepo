@@ -6,7 +6,7 @@ import { PillChevron, assetPillClass } from "@/app/components/action-page/asset-
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
-import { PercentChips, QuickPickIcons, fractionAmount, parseBalanceNumber } from "@/app/components/action-page/field-quick-chips"
+import { FIELD_LABEL_BESIDE_ASIDE_CLASS, PercentChips, QuickPickIcons, fractionAmount, parseBalanceNumber } from "@/app/components/action-page/field-quick-chips"
 import {
   ACTION_FIELD_RADIUS_CLASS,
   ACTION_SECONDARY_SURFACE_CLASS,
@@ -15,7 +15,7 @@ import { ActionMainButton } from "@/app/components/action-page/action-main-butto
 import type { MainButtonState } from "@/app/lib/action-system/main-button"
 import { AnimatedTextValue } from "@/app/components/action-page/action-live-value"
 import dynamic from "next/dynamic"
-import { groupDecimalInput, isAmountGroupChar, readGroupedDecimalInput } from "@/app/lib/action-system/amount-input"
+import { boundedAmount, groupDecimalInput, isAmountGroupChar, readGroupedDecimalInput } from "@/app/lib/action-system/amount-input"
 import {
   closePendingAmountSource,
   freshPendingSelection,
@@ -28,13 +28,14 @@ import {
   usePendingAmountKey,
   type PendingSelection,
 } from "@/app/components/action-page/pending-amount"
+import { translateDetailLine } from "@/app/lib/lend-system/market-labels"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useMediaQuery } from "@/app/lib/use-media-query"
 import type { HomeBorrowToken } from "@/app/lib/borrow-system/home-contracts"
 import { ScopedMorphIcon } from "@/app/components/morph"
 
 // The asset picker and the phone's asset sheet: Radix Dialog and its focus and scroll locks (about 22 KiB gzip) load
-// after the page is idle, not before the first paint (bundle analysis, 14 Dec 2026).
+// after the page is idle, not before the first paint (bundle analysis).
 const loadTokenPicker = () => import("@/app/components/home/token-picker-dialog")
 const loadAssetSheet = () => import("@/app/components/action-page/asset-menu-sheet")
 const TokenPickerDialog = dynamic(() => loadTokenPicker().then((mod) => mod.TokenPickerDialog), { ssr: false })
@@ -113,6 +114,8 @@ type ActionAmountCardProps = {
   amount: string
   onAmountChange: (value: string) => void
   approxUsdLabel: string
+  /** The decimal places the token holds; a longer amount is cut to them. 18 when left out. */
+  amountDecimals?: number
   assetLabel: string
   unitLabel?: string
   assetSymbol?: string
@@ -148,11 +151,6 @@ type ActionAmountCardProps = {
    *  market's rewards to claim). */
   allowAssetSwitchWhenReadOnly?: boolean
   /**
-   * An LP pair's pill names the pair ("ETH / USDT LP") beside its two icons, also while it switches pairs: the Loop
-   * form, where the field holds an amount and no other place names the pair.
-   */
-  showPairName?: boolean
-  /**
    * The form waiting for its data (A13): this card keeps what is typed for the real form, which takes it over with
    * the caret where it was (pending-amount.ts). Every other editable card takes over a waiting card's value.
    */
@@ -164,10 +162,11 @@ export function ActionAmountCard({
   amount,
   onAmountChange,
   approxUsdLabel,
+  amountDecimals,
   assetLabel,
   unitLabel,
   assetSymbol,
-  borrowSymbol,
+  borrowSymbol: secondSymbol,
   balanceLabel,
   balanceValue,
   onMax,
@@ -189,11 +188,12 @@ export function ActionAmountCard({
   assetPickerDisabled = false,
   onAssetPickerBlocked,
   allowAssetSwitchWhenReadOnly = false,
-  showPairName = false,
   pendingSource = false,
 }: ActionAmountCardProps) {
   const { t } = useTranslation()
-  const symbol = assetSymbol ?? assetLabel.split(" ").slice(-1)[0] ?? "Asset"
+  // A pool's label ("ETH / USDT") holds both its tokens, for a caller that passes only that.
+  const pairOfLabel = /^(\S+) \/ (\S+)/.exec(assetLabel)
+  const symbol = assetSymbol ?? pairOfLabel?.[1] ?? assetLabel.split(" ").slice(-1)[0] ?? "Asset"
   // The field shows the amount grouped with commas, like every amount in the app; the value handed
   // back stays plain ("22232.5"). The caret keeps its place among the digits as commas come and go.
   const displayAmount = groupDecimalInput(amount)
@@ -211,7 +211,7 @@ export function ActionAmountCard({
     input.setSelectionRange(position, position)
   }, [displayAmount])
   // Where the caret or the selection sat just before each edit, so the reader knows which characters are the field's
-  // own grouping and which the person put in (a select-all and "1.5" in German is 1.5, not 15; 23 Dec review).
+  // own grouping and which the person put in (a select-all and "1.5" in German is 1.5, not 15).
   const editSelection = useRef<{ start: number; end: number; text: string } | null>(null)
   useEffect(() => {
     const input = inputRef.current
@@ -231,18 +231,10 @@ export function ActionAmountCard({
   // No asset picked yet: the default label is the literal word "Asset". Show a clear
   // "Select token" call-to-action (and drop the neutral "?" glyph) instead.
   const isAssetPlaceholder = /^asset$/i.test(assetLabel.trim())
-  // LP collateral is labeled with its pair name ("WETH / USDC"); shorten it to a
-  // uniform "LP" so every collateral selector reads the same as the context pill
-  // (ActionContextSelectorCard / HomeActionContextBar). Single-asset labels — a
-  // ticker like "USDC", or a leveraged collateral like "WSTETH" — are left as-is.
-  const isLpPair = assetLabel.includes("/")
-  const displayAssetLabel = isAssetPlaceholder
-    ? t("Select token")
-    : isLpPair
-      ? showPairName
-        ? `${assetLabel} LP`
-        : "LP"
-      : assetLabel
+  // A pool's pill is its two icons only, never "LP" or the pair's name; screen readers hear the pair.
+  const borrowSymbol = secondSymbol ?? pairOfLabel?.[2]
+  const iconsOnly = Boolean(borrowSymbol)
+  const displayAssetLabel = isAssetPlaceholder ? t("Select token") : assetLabel
   // Every token switch opens the Swap-style token dialog (#20): Borrow passes its own tokens; any other card's single
   // tokens become the dialog's rows. A pick among LP pairs keeps the list, since a row there shows two icons.
   const optionTokens: HomeBorrowToken[] | undefined =
@@ -253,7 +245,7 @@ export function ActionAmountCard({
           id: option.id,
           name: option.label,
           symbol: option.symbol,
-          subtitle: option.sublabel ?? "",
+          subtitle: option.sublabel ? translateDetailLine(option.sublabel, t) : "",
           borrowApr: 0,
           balanceLabel: option.balanceLabel,
           balanceUsdLabel: option.balanceUsdLabel,
@@ -279,7 +271,6 @@ export function ActionAmountCard({
   // control so it can dim and route a click to the blocked handler (e.g. Connect).
   const gated = assetPickerDisabled
   const gatedClickable = gated && Boolean(onAssetPickerBlocked)
-  const showAssetLabel = !(borrowSymbol && variant !== "card") || !switchable || (showPairName && isLpPair)
   const [menuOpen, setMenuOpen] = useState(false)
   const [dialogOpen, setDialogOpen] = useState(false)
   // The picker and sheet mount on first open and stay (their close animation); before that their code is not needed.
@@ -362,7 +353,7 @@ export function ActionAmountCard({
         </span>
         {option.sublabel ? (
           <span className="min-w-0 truncate text-[13px] text-muted-foreground" title={option.sublabel}>
-            {option.sublabel}
+            {translateDetailLine(option.sublabel, t)}
           </span>
         ) : null}
       </span>
@@ -382,7 +373,8 @@ export function ActionAmountCard({
           type="button"
           onClick={onMax}
           title={t("Use max")}
-          className="max-w-full shrink-0 truncate text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+          // The padding is hit area only (26px): its own ellipsis would clip a `tap-area` box.
+          className="-my-1 max-w-full shrink-0 truncate py-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
         >
           {t(balanceLabel ?? "Balance")}: <span className="text-foreground">{balanceDisplay}</span>
         </button>
@@ -463,9 +455,8 @@ export function ActionAmountCard({
                 caretDigits.current = [...beforeCaret].filter((char) => !isAmountGroupChar(char)).length
                 const edit = editSelection.current
                 editSelection.current = null
-                onAmountChange(
-                  readGroupedDecimalInput(value, displayAmount, undefined, edit && edit.text === displayAmount ? edit : null),
-                )
+                const typed = readGroupedDecimalInput(value, displayAmount, undefined, edit && edit.text === displayAmount ? edit : null)
+                onAmountChange(boundedAmount(typed, amount, amountDecimals))
               }}
               style={{ fontSize: `${fit.fontPx}px` }}
               className={cn(
@@ -488,7 +479,8 @@ export function ActionAmountCard({
       {!hideAssetSelector ? (
         <div className="relative shrink-0 max-[360px]:self-end" ref={switchable ? menuRef : undefined}>
           {unitLabel ? (
-            <div className={cn(ASSET_PILL_CLASS, "cursor-default")}>
+            // A blank label holds the pill's place while the token is not known: nothing is drawn, so no empty chip shows.
+            <div className={cn(ASSET_PILL_CLASS, "cursor-default", !unitLabel.trim() && "invisible")}>
               <span>{unitLabel}</span>
             </div>
           ) : switchable || gated ? (
@@ -524,7 +516,7 @@ export function ActionAmountCard({
                     <ActionTokenIcon symbol={symbol} size="pill" />
                   </ScopedMorphIcon>
                 )}
-                {showAssetLabel ? <span className="truncate">{displayAssetLabel}</span> : null}
+                {iconsOnly ? null : <span className="truncate">{displayAssetLabel}</span>}
               </span>
               <PillChevron onBrand={isAssetPlaceholder && !borrowSymbol && !gated} />
             </button>
@@ -537,7 +529,7 @@ export function ActionAmountCard({
                   <ActionTokenIcon symbol={symbol} size="pill" />
                 </ScopedMorphIcon>
               )}
-              {showAssetLabel ? <span className="truncate">{displayAssetLabel}</span> : null}
+              <span className={iconsOnly ? "sr-only" : "truncate"}>{displayAssetLabel}</span>
               {/* The empty pill reads like every other "Select token": same arrow, greyed until a pool picks the token. */}
               {isAssetPlaceholder && !borrowSymbol ? <PillChevron /> : null}
             </div>
@@ -627,7 +619,7 @@ export function ActionAmountCard({
                 <span
                   className={cn(
                     "inline-block size-5 rounded-full bg-background transition-transform",
-                    receiveWeth ? "translate-x-5" : "translate-x-0.5",
+                    receiveWeth ? "translate-x-5 rtl:-translate-x-5" : "translate-x-0.5 rtl:-translate-x-0.5",
                   )}
                 />
               </button>
@@ -652,8 +644,8 @@ export function ActionAmountCard({
         data-testid="action-amount-card"
       >
         <div className="px-4 pb-4 pt-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-[14px] font-medium text-muted-foreground">{t(label)}</div>
+          <div className="relative flex items-center justify-between gap-2">
+            <div className={cn("text-[14px] font-medium text-muted-foreground", FIELD_LABEL_BESIDE_ASIDE_CLASS)}>{t(label)}</div>
             {aside}
           </div>
           {amountRow}
@@ -683,7 +675,7 @@ export function ActionAmountCard({
               <span
                 className={cn(
                   "inline-block size-5 rounded-full bg-background transition-transform",
-                  receiveWeth ? "translate-x-5" : "translate-x-0.5",
+                  receiveWeth ? "translate-x-5 rtl:-translate-x-5" : "translate-x-0.5 rtl:-translate-x-0.5",
                 )}
               />
             </button>

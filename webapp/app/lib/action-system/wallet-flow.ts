@@ -22,7 +22,7 @@ export type WalletFlow = {
 }
 
 /**
- * "999.00 DAI", "1.98 USDC", "0.000712 ETH": two decimals, as every token amount in the app reads (22 Dec review: a
+ * "999.00 DAI", "1.98 USDC", "0.000712 ETH": two decimals, as every token amount in the app reads (a
  * Deposit fee of "54.6037 USDT" and a Swap of "2,497.1 USDT"); six for an amount under a hundredth, so dust still shows.
  */
 export function tokenFigure(amount: number, symbol: string): string {
@@ -32,7 +32,7 @@ export function tokenFigure(amount: number, symbol: string): string {
 
 /**
  * A small amount (under 1 token) to 4 significant digits, a larger one as `tokenFigure`: two fees of 0.0028 and 0.0066
- * ETH both read "0.01 ETH" beside $8.59 and $19.93 (23 Dec review).
+ * ETH both read "0.01 ETH" beside $8.59 and $19.93.
  */
 export function smallTokenFigure(amount: number, symbol: string): string {
   const abs = Math.abs(amount)
@@ -50,6 +50,14 @@ export function feeUsdLabel(usd: number): string {
   return usd > 0 && usd < 0.01 ? `<${formatActionUsd(0.01, { exact: true })}` : formatActionUsd(usd, { exact: true })
 }
 
+/** "1.70 USDC", not "1.70 USDC ($1.70)": a dollar token's fee is one figure; any other keeps both ("0.0007 WETH ($1.72)"). */
+export function feeText(tokens: string | null | undefined, money: string): string {
+  if (!tokens) return money
+  const digits = (text: string) => Number(text.replace(/\D/g, ""))
+  const single = !tokens.includes(" + ") && /\d[.,]\d{2}\s/.test(tokens) && /\d[.,]\d{2}(\D|$)/.test(money)
+  return single && Math.abs(digits(tokens.split(/\s/)[0]!) - digits(money)) <= 1 ? tokens : `${tokens} (${money})`
+}
+
 /** One figure per token, in the order each token first appears. */
 function bySymbol(figures: readonly TokenFigure[]): TokenFigure[] {
   const totals = new Map<string, TokenFigure>()
@@ -62,6 +70,12 @@ function bySymbol(figures: readonly TokenFigure[]): TokenFigure[] {
   }
   return [...totals.values()]
 }
+
+/** A fee in its token: a dollar token to the cent ("0.85 USDC", not "0.8514 USDC ($0.85)"), any other as it reads. */
+const feeFigure = (fee: TokenFigure) =>
+  fee.amount >= 0.01 && Math.abs(fee.amount - fee.usd) <= fee.usd * 0.02
+    ? tokenFigure(fee.amount, fee.symbol)
+    : smallTokenFigure(fee.amount, fee.symbol)
 
 /** Under a millionth of a token: a float's remainder, not a transfer. */
 const NOTHING = 1e-6
@@ -82,7 +96,7 @@ export function walletFlowUi(
   // Under one token to four significant digits, as "You send" reads: a Remove's 0.0051 WBTC read "0.01 WBTC".
   const incoming = net.filter((figure) => figure.amount > NOTHING).map((figure) => smallTokenFigure(figure.amount, figure.symbol))
   // A fee in a token the action does not otherwise send (a pledge's 8.08 USDC beside its LP) stays on the fee's own row:
-  // in "You send" too it made the line run long and said the fee twice (Josue, 23 Dec).
+  // in "You send" too it made the line run long and said the fee twice.
   const sentSymbols = new Set((flow.sends ?? []).filter((figure) => figure.amount > 0).map((figure) => figure.symbol))
   const outgoing = net
     .filter((figure) => figure.amount < -NOTHING && sentSymbols.has(figure.symbol))
@@ -96,12 +110,12 @@ export function walletFlowUi(
   const receives = [...lp(flow.lpReceived, flow.lpReceivedUsd), ...incoming]
   const usd = fees.reduce((sum, fee) => sum + fee.usd, 0) + (flow.feesUsd ?? 0)
   // A fee known only in dollars beside one known in tokens: the tokens alone would understate it.
-  const tokens = flow.feesUsd ? "" : fees.map((fee) => smallTokenFigure(fee.amount, fee.symbol)).join(" + ")
+  const tokens = flow.feesUsd ? "" : fees.map(feeFigure).join(" + ")
   return {
     ...(sends ? { walletSends: [...lp(flow.lpSent, flow.lpSentUsd), ...outgoing].join(" + ") } : {}),
     ...(receives.length > 0 ? { walletReceives: receives.join(" + ") } : {}),
     platformFeeUsd: usd,
     ...(tokens ? { platformFeeTokens: tokens } : {}),
-    platformFeeLabel: tokens ? `${tokens} (${feeUsdLabel(usd)})` : feeUsdLabel(usd),
+    platformFeeLabel: feeText(tokens, feeUsdLabel(usd)),
   }
 }

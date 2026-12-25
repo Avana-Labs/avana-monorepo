@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react"
 import { useMediaQuery } from "@/app/lib/use-media-query"
 import { ActionPageLaunchCta } from "@/app/components/action-page/action-page-launch-cta"
 import { DetailSidebarActionCard } from "@/app/components/action-page/detail-sidebar-action-card"
+import { FreshOnEachVisit } from "@/app/components/action-page/fresh-on-each-visit"
 import {
   ActionLoadingCollateralContext,
   ActionLoadingCostContext,
@@ -104,7 +105,10 @@ export function ResponsiveDetailAction({
         <ActionLoadingVerbContext.Provider value={verb}>
           <ActionLoadingCollateralContext.Provider value={collateralPlace}>
             <ActionLoadingCostContext.Provider value={cost}>
-              {sidebar ? <DetailSidebarActionCard>{children}</DetailSidebarActionCard> : children}
+              {/* A new visit to the detail page starts the panel fresh, never on the last receipt. */}
+              <FreshOnEachVisit>
+                {sidebar ? <DetailSidebarActionCard>{children}</DetailSidebarActionCard> : children}
+              </FreshOnEachVisit>
             </ActionLoadingCostContext.Provider>
           </ActionLoadingCollateralContext.Provider>
         </ActionLoadingVerbContext.Provider>

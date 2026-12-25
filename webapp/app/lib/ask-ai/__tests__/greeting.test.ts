@@ -85,7 +85,7 @@ describe("formatAskAIGreeting", () => {
   })
 })
 
-describe("the greeting a new chat picks (Josue, 23 Dec)", () => {
+describe("the greeting a new chat picks", () => {
   const evening = new Date(2026, 11, 23, 19, 0, 0)
 
   it("has a time-of-day line and four for any time, each with the name only joining the same words", () => {
@@ -97,13 +97,13 @@ describe("the greeting a new chat picks (Josue, 23 Dec)", () => {
       "What are we looking at today?",
     ])
     expect(formatAskAIGreeting(null, evening, { pick: 0 })).toBe("Good evening!")
-    expect(formatAskAIGreeting("Josue", evening, { pick: 0 })).toBe("Good evening, Josue!")
-    expect(formatAskAIGreeting("Josue", evening, { pick: 1 })).toBe("What’s on your mind today, Josue?")
-    expect(formatAskAIGreeting("Josue", evening, { pick: 2 })).toBe("Good to see you, Josue!")
-    expect(formatAskAIGreeting("Josue", evening, { pick: 3 })).toBe("Back at it again, Josue?")
+    expect(formatAskAIGreeting("Maya", evening, { pick: 0 })).toBe("Good evening, Maya!")
+    expect(formatAskAIGreeting("Maya", evening, { pick: 1 })).toBe("What’s on your mind today, Maya?")
+    expect(formatAskAIGreeting("Maya", evening, { pick: 2 })).toBe("Good to see you, Maya!")
+    expect(formatAskAIGreeting("Maya", evening, { pick: 3 })).toBe("Back at it again, Maya?")
     expect(formatAskAIGreeting(null, evening, { pick: 4 })).toBe("What are we looking at today?")
     // A guest is never named; a pick out of range is the time of day.
-    expect(formatAskAIGreeting("Josue", evening, { pick: 2, guest: true })).toBe("Good to see you!")
+    expect(formatAskAIGreeting("Maya", evening, { pick: 2, guest: true })).toBe("Good to see you!")
     expect(formatAskAIGreeting(null, evening, { pick: 9 })).toBe("Good evening!")
   })
 

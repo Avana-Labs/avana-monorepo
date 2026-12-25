@@ -11,7 +11,7 @@ import { type Values, combineSources } from "./lib/charts.ts";
 import { poolSeriesKey } from "./lib/format.ts";
 import { hubAssetKey, headlineReserve } from "./lib/pages.ts";
 import { WINDOWS, type WindowId, lpFeeAprPct, rateAverages } from "./lib/windows.ts";
-import { type HubAssetDoc, type MarketDoc, type SpokeReserveDoc, bySlug, lastPoolState, loadWorld, poolPricing, scopePoints } from "./model.ts";
+import { type HubAssetDoc, type MarketDoc, type SpokeReserveDoc, bySlug, lastPoolState, loadWorldOf, poolPricing, scopePoints } from "./model.ts";
 
 const HOUR = 3_600;
 const DAY = 86_400;
@@ -36,7 +36,7 @@ async function buckets(ctx: Parameters<typeof scopePoints>[0], kind: string, key
 export const getRateWindows = query({
   args: { scope: v.union(v.literal("lend"), v.literal("asset"), v.literal("pool")), slug: v.string() },
   handler: async (ctx, { scope, slug }): Promise<{ slug: string; windows: RateWindow[] } | null> => {
-    const w = await loadWorld(ctx);
+    const w = await loadWorldOf(ctx, { slugs: [slug] });
     const row = bySlug(w, scope, slug);
     if (!row) return null;
     const now = Math.floor(Date.now() / 1000);

@@ -65,8 +65,7 @@ function renderTable(onViewMarket = vi.fn(), shown: DexGroup[] = groups, connect
   return { ...view, table }
 }
 
-// M1 (3 Dec 2026): on a phone the Collateral table cut "$65.8M" and its "Fee APR (24h)" header mid-word. C41 (7 Dec
-// 2026): a phone row is # · pair · one figure, picked in the header's menu; Total Pledged first, Utilization one pick away.
+// M1: on a phone the Collateral table cut "$65.8M" and its "Fee APR (24h)" header mid-word. C41: a phone row is # · pair · one figure, picked in the header's menu; Total Pledged first, Utilization one pick away.
 describe("Collateral table on phones", () => {
   it("shows one figure a header menu picks, Total Pledged first, and the fee APY from sm", () => {
     const { table } = renderTable()
@@ -84,6 +83,9 @@ describe("Collateral table on phones", () => {
       "Max LTV",
       "Utilization",
     ])
+    // A long heading ("Gebühren-APY") keeps its width over the asset's free header instead of an ellipsis.
+    expect(menu).toHaveClass("shrink-0", "max-w-44")
+    expect(menu.parentElement).toHaveClass("z-[3]", "justify-end")
     pickFromMenu(menu, "Max LTV")
     expect(phone()?.textContent).toBe(formatLtvPct(78))
     pickFromMenu(menu, "Utilization")
@@ -107,7 +109,7 @@ describe("Collateral table on phones", () => {
     cleanup()
     const zeroTier = [{ ...groups[0], spokes: [{ ...groups[0].spokes[0], rows: [{ ...zero, feeTier: "0.30%" }] }] }]
     const tiered = renderTable(vi.fn(), zeroTier as unknown as DexGroup[]).table.textContent
-    // Every tiered row flips on hover, as Earn's rows do (Josue, 22 Dec), a zero premium included.
+    // Every tiered row flips on hover, as Earn's rows do, a zero premium included.
     expect(tiered).toContain("0.30%")
     expect(tiered).toContain("Premium: 0.00%")
     cleanup()
@@ -139,7 +141,7 @@ describe("Collateral table on phones", () => {
 })
 
 // The list tables' row buttons read as one split button: the action's icon, then its label.
-// Josue (22 Dec 2026): a guest's table has no Wallet balance column; the rest share its room.
+// A guest's table has no Wallet balance column; the rest share its room.
 describe("Collateral table without a wallet", () => {
   it("drops the Wallet balance column, header and cells, and spans the rest", () => {
     const { table } = renderTable(vi.fn(), groups, false)

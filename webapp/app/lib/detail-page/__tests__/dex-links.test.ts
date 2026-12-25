@@ -3,7 +3,7 @@ import { dexLinksFor, isTestnetMode, versionedVenue } from "../dex-links"
 
 const POOL_ID = `0x${"ab".repeat(32)}`
 
-// UX21 (Josue, 5 Dec): an LP page's globe menu opens the pool on its DEX, the DEX's website and the explorer.
+// UX21: an LP page's globe menu opens the pool on its DEX, the DEX's website and the explorer.
 describe("dexLinksFor", () => {
   it("opens a Uniswap v4 pool's own explore page on a real chain", () => {
     expect(dexLinksFor({ venue: "Uniswap v4", chainLabel: "Base", poolKey: POOL_ID, realNetwork: true })).toEqual({
@@ -22,7 +22,7 @@ describe("dexLinksFor", () => {
     expect(links?.poolIsExact).toBe(false)
   })
 
-  // B8 (23 Dec): Uniswap lists no Sepolia or Anvil pool; its Ethereum list is mainnet's.
+  // B8: Uniswap lists no Sepolia or Anvil pool; its Ethereum list is mainnet's.
   it("gives a testnet pool no pool link, and tells the Sandbox from the testnets", () => {
     const links = dexLinksFor({ venue: "Uniswap v4", chainLabel: "Ethereum", poolKey: POOL_ID, realNetwork: false, testnet: true })
     expect(links).toMatchObject({ dex: "uniswap-v4", poolHref: null, poolIsExact: false, websiteHref: "https://uniswap.org" })

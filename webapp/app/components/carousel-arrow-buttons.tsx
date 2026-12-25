@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { ChevronLeft, ChevronRight } from "@/app/components/icons"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 
 const ARROW_CLASS =
   "inline-flex size-10 items-center justify-center rounded-full border border-border bg-muted text-foreground transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-40"
@@ -11,22 +12,24 @@ export function CarouselArrowButtons({
   canNext,
   onPrev,
   onNext,
-  prevLabel = "Previous",
-  nextLabel = "Next",
+  prevLabel,
+  nextLabel,
 }: {
   canPrev: boolean
   canNext: boolean
   onPrev: () => void
   onNext: () => void
+  /** Already translated by the caller; without one the arrows read the viewer's "Previous" / "Next". */
   prevLabel?: string
   nextLabel?: string
 }) {
+  const { t } = useTranslation()
   return (
     <div className="flex items-center gap-2">
-      <button type="button" aria-label={prevLabel} disabled={!canPrev} onClick={onPrev} className={ARROW_CLASS}>
+      <button type="button" aria-label={prevLabel ?? t("Previous")} disabled={!canPrev} onClick={onPrev} className={ARROW_CLASS}>
         <ChevronLeft className="h-5 w-5" />
       </button>
-      <button type="button" aria-label={nextLabel} disabled={!canNext} onClick={onNext} className={ARROW_CLASS}>
+      <button type="button" aria-label={nextLabel ?? t("Next")} disabled={!canNext} onClick={onNext} className={ARROW_CLASS}>
         <ChevronRight className="h-5 w-5" />
       </button>
     </div>
@@ -49,6 +52,9 @@ function smoothScrollBy(scroller: HTMLDivElement, left: number, generationRef: {
   window.setTimeout(restoreSnap, 550)
 }
 
+/** -1 where the cards run right to left: `scrollLeft` then goes from 0 down. */
+const readingSign = (scroller: HTMLElement) => (getComputedStyle(scroller).direction === "rtl" ? -1 : 1)
+
 /** Pointer travel (px) before a mouse press becomes a drag, so clicks on cards still work. */
 const DRAG_THRESHOLD_PX = 6
 
@@ -67,8 +73,9 @@ export function useOverflowCarousel({ dragToScroll = false }: { dragToScroll?: b
     const scroller = scrollerRef.current
     if (!scroller) return
     const maxScroll = scroller.scrollWidth - scroller.clientWidth
-    setCanPrev(scroller.scrollLeft > 4)
-    setCanNext(maxScroll > 4 && scroller.scrollLeft < maxScroll - 4)
+    const scrolled = Math.abs(scroller.scrollLeft)
+    setCanPrev(scrolled > 4)
+    setCanNext(maxScroll > 4 && scrolled < maxScroll - 4)
   }
 
   useEffect(() => {
@@ -127,13 +134,16 @@ export function useOverflowCarousel({ dragToScroll = false }: { dragToScroll?: b
       }, 0)
 
       // Settle on the card nearest the scroller's start edge, as the snap would.
-      const padStart = Number.parseFloat(getComputedStyle(scroller).scrollPaddingLeft) || 0
-      const edge = scroller.getBoundingClientRect().left + padStart
+      const rtl = readingSign(scroller) < 0
+      const style = getComputedStyle(scroller)
+      const padStart = Number.parseFloat(rtl ? style.scrollPaddingRight : style.scrollPaddingLeft) || 0
+      const startOf = (box: DOMRect) => (rtl ? box.right : box.left)
+      const edge = startOf(scroller.getBoundingClientRect()) + (rtl ? -padStart : padStart)
       const cards = Array.from(scroller.firstElementChild?.children ?? [])
       let offset = 0
       let best = Number.POSITIVE_INFINITY
       for (const card of cards) {
-        const delta = card.getBoundingClientRect().left - edge
+        const delta = startOf(card.getBoundingClientRect()) - edge
         if (Math.abs(delta) < best) {
           best = Math.abs(delta)
           offset = delta
@@ -170,7 +180,7 @@ export function useOverflowCarousel({ dragToScroll = false }: { dragToScroll?: b
     if (!scroller) return
     const card = scroller.querySelector("[data-carousel-card]") ?? scroller.querySelector(":scope > * > *")
     const distance = (card?.getBoundingClientRect().width ?? scroller.clientWidth / 3) + 12
-    smoothScrollBy(scroller, direction * distance, scrollGenerationRef)
+    smoothScrollBy(scroller, direction * readingSign(scroller) * distance, scrollGenerationRef)
   }
 
   return { scrollerRef, canPrev, canNext, scrollByCard }

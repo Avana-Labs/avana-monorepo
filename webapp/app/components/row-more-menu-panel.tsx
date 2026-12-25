@@ -5,34 +5,23 @@ import { usePathname } from "next/navigation"
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
 import { ActionSheetLink } from "@/app/components/action-page/action-sheet-link"
 import { ActionIcon } from "@/app/components/action-icon"
-import { ArrowUpRight, Info, MoreHorizontal } from "@/app/components/icons"
+import { ArrowUpRight, MoreHorizontal } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { ROW_MENU_DIVIDER, ROW_MENU_ITEM, ROW_MENU_PANEL } from "@/app/lib/ui/row-menu"
 import { cn } from "@/lib/utils"
 
 import { PRODUCT_INFO_LINKS, ROW_MORE_TRIGGER, type RowMoreItem, type RowMoreProduct } from "@/app/components/row-more-menu"
 
-/**
- * The header language menu's look (Josue: "looks beautiful"): the page's own surface, a hairline border, no gray slab;
- * it grows out of the ⋯ button.
- */
-const PANEL =
-  "menu-morph z-50 min-w-[208px] overflow-hidden rounded-xl border border-border bg-background p-1 text-foreground shadow-elev-2 dark:border-white/10"
-/** A row as the phone's Manage sheet: the action's icon, its name, a soft hover fill. */
-const ITEM =
-  "flex min-h-9 cursor-pointer select-none items-center gap-2.5 rounded-lg px-2.5 text-[14px] text-foreground outline-none transition-colors data-[highlighted]:bg-hover [&_svg]:size-4 [&_svg]:shrink-0"
-const ICON = "text-muted-foreground"
-const DIVIDER = "mx-1 my-1 h-px bg-border dark:bg-white/[0.07]"
-
 function ItemLink({ item }: { item: RowMoreItem }) {
   const body = (
     <>
-      <ActionIcon label={item.icon} className={ICON} />
+      <ActionIcon label={item.icon} strokeWidth={1.5} />
       <span className="min-w-0 flex-1">{item.label}</span>
-      {item.external ? <ArrowUpRight aria-hidden="true" className={ICON} /> : null}
+      {item.external ? <ArrowUpRight aria-hidden="true" strokeWidth={1.5} /> : null}
     </>
   )
   return (
-    <DropdownMenuPrimitive.Item asChild className={ITEM}>
+    <DropdownMenuPrimitive.Item asChild className={ROW_MENU_ITEM}>
       {item.external ? (
         <a href={item.href} target="_blank" rel="noopener noreferrer">
           {body}
@@ -79,7 +68,7 @@ export function RowMoreMenuPanel({
           onClick={(event) => event.stopPropagation()}
           className={cn(ROW_MORE_TRIGGER, className)}
         >
-          <MoreHorizontal className="size-5" strokeWidth={2.25} aria-hidden="true" />
+          <MoreHorizontal className="size-4" strokeWidth={1.5} aria-hidden="true" />
         </button>
       </DropdownMenuPrimitive.Trigger>
       <DropdownMenuPrimitive.Portal>
@@ -88,22 +77,21 @@ export function RowMoreMenuPanel({
           sideOffset={6}
           collisionPadding={12}
           onClick={(event) => event.stopPropagation()}
-          className={PANEL}
+          className={ROW_MENU_PANEL}
         >
           {sections.map((section, index) => (
             <Fragment key={index}>
-              {index > 0 ? <DropdownMenuPrimitive.Separator className={DIVIDER} /> : null}
+              {index > 0 ? <DropdownMenuPrimitive.Separator className={ROW_MENU_DIVIDER} /> : null}
               {section.map((item) => (
                 <ItemLink key={`${item.icon}:${item.href}`} item={item} />
               ))}
             </Fragment>
           ))}
-          <DropdownMenuPrimitive.Separator className={DIVIDER} />
-          <DropdownMenuPrimitive.Item asChild className={ITEM}>
+          <DropdownMenuPrimitive.Separator className={ROW_MENU_DIVIDER} />
+          <DropdownMenuPrimitive.Item asChild className={ROW_MENU_ITEM}>
             <a href={PRODUCT_INFO_LINKS[product]} target="_blank" rel="noopener noreferrer" data-testid="row-more-info">
-              <Info aria-hidden="true" className={ICON} />
               <span className="flex-1">{t("More information")}</span>
-              <ArrowUpRight aria-hidden="true" className={ICON} />
+              <ArrowUpRight aria-hidden="true" strokeWidth={1.5} />
             </a>
           </DropdownMenuPrimitive.Item>
         </DropdownMenuPrimitive.Content>

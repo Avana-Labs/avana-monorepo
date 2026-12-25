@@ -34,6 +34,10 @@ const withBundleAnalyzer = bundleAnalyzer({ enabled: process.env.ANALYZE === "1"
 export const IMMUTABLE_CACHE_HEADER = { key: "Cache-Control", value: "public, max-age=31536000, immutable" }
 export const IMMUTABLE_ICON_SOURCES = ["/asset-icons/:path*", "/stock-Icons/:path*"]
 export const SHELL_ASSET_CACHE_HEADER = { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }
+// Avana's own logos and drawings: a week from the browser itself, then refreshed behind the page. Asked again on every
+// load (the hosting default), the header's logo came in after the page.
+export const BRAND_ASSET_CACHE_HEADER = { key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=31536000" }
+export const BRAND_ASSET_SOURCES = ["/avana-:name.png", "/asset-rewards/:path*", "/illustrations/:path*"]
 export const SHELL_ASSET_SOURCES = ["/manifest.webmanifest", "/favicon.svg"]
 
 const securityHeaders = [
@@ -113,51 +117,20 @@ const nextConfig = {
     optimizePackageImports: ["framer-motion", "@hugeicons/react", "@hugeicons/core-free-icons"],
     // A lazily loaded part asks only for the code the page does not have yet. Without this each lazy part came as a
     // merged file with its own copy of what was already loaded: on Portfolio 633 copies, 942 KB (160 KB gzip) of the
-    // 3,461 KB the page downloads (run-7 preview 45a1bb49, 21 Dec 2026).
+    // 3,461 KB the page downloads (run-7 preview 45a1bb49).
     turbopackChunking: { generateComponentChunks: true },
   },
+  // Kept few on purpose: a moved page's links are changed where they are written, and links saved in the database are
+  // read at today's address (app/lib/stored-links.ts). Browsers keep a permanent redirect for good, so the address one
+  // ever sent them to must stay open; the other old ones shipped (/lend, /transactions, /multiply, /rewards,
+  // /portfolio) lead to pages that exist.
   async redirects() {
     return [
-      // The Portfolio redesign was reviewed at /portfolio-2 and is now the Portfolio itself. Temporary, so no browser
-      // keeps the redirect if the address is ever reused. Guarded by the portfolio-routing e2e smoke.
-      { source: "/portfolio-2", destination: "/portfolio", permanent: false },
-      { source: "/portfolio-2/:path*", destination: "/portfolio/:path*", permanent: false },
-      // The Audits & Proofs page was retired. Old links and search results land on the contract addresses on the
-      // docs site, which the footer and the More menu link to.
-      { source: "/audits", destination: "https://www.avana.cc/developers/reference/addresses", permanent: true },
-      // Earn lives at /earn and its asset pages at /earn/assets/<id>, as Borrow's are at /borrow/assets/<id> (Josue,
-      // 22 Dec 2026: "/hub is just confusing"). The old addresses (/lend, /lend/markets/<id>, /hub, /hub/assets/<id>:
-      // shared links, search results, notifications already sent) keep working, query string included. A Borrow
-      // market is a collateral at /borrow/collateral/<id>. Withdraw is the common word for taking collateral back,
-      // which the borrow actions call Remove.
+      // Earn's old name, still typed and linked.
       { source: "/lend", destination: "/earn", permanent: true },
-      { source: "/lend/markets/:path*", destination: "/earn/assets/:path*", permanent: true },
-      { source: "/lend/assets/:path*", destination: "/earn/assets/:path*", permanent: true },
-      { source: "/hub", destination: "/earn", permanent: true },
-      { source: "/hub/assets", destination: "/earn", permanent: true },
-      { source: "/hub/assets/:path*", destination: "/earn/assets/:path*", permanent: true },
-      { source: "/earn/assets", destination: "/earn", permanent: false },
+      // From 3 to 23 Dec 2026 a band's page sent browsers permanently to /borrow/markets/<its pair's band>, so that
+      // address must still open the collateral page.
       { source: "/borrow/markets/:path*", destination: "/borrow/collateral/:path*", permanent: true },
-      { source: "/actions/borrow/withdraw", destination: "/actions/borrow/remove", permanent: false },
-      // The full Activity page and its receipts live at /activity (Josue, 22 Dec 2026). The old /transactions addresses
-      // (receipt links in sent notifications) and the usual guesses land there; the Rewards page's old History tab is
-      // Activity's Rewards tab now.
-      { source: "/transactions", destination: "/activity", permanent: true },
-      { source: "/transactions/:hash", destination: "/activity/:hash", permanent: true },
-      { source: "/portfolio/activity", destination: "/activity", permanent: false },
-      {
-        source: "/rewards",
-        has: [{ type: "query", key: "tab", value: "history" }],
-        destination: "/activity?tab=rewards",
-        permanent: false,
-      },
-      // Multiply was renamed Loop and its pages are gone. A market keeps its id; an id from before the debt was part
-      // of it ("eth-gho") is moved to today's ("eth-gho--gho") by the Loop page itself.
-      { source: "/multiply", destination: "/loop", permanent: true },
-      { source: "/multiply/markets/:marketId", destination: "/loop/markets/:marketId", permanent: true },
-      { source: "/multiply/:path*", destination: "/loop", permanent: true },
-      // The nav says Trade (S7-49); swaps are on the home page.
-      { source: "/trade", destination: "/", permanent: false },
     ]
   },
   async rewrites() {
@@ -183,6 +156,7 @@ const nextConfig = {
       ...IMMUTABLE_ICON_SOURCES.map((source) => ({ source, headers: [IMMUTABLE_CACHE_HEADER] })),
       // The web manifest and favicon change rarely: a day in the browser, so no page asks for them again (a 304
       // round trip on every load before).
+      ...BRAND_ASSET_SOURCES.map((source) => ({ source, headers: [BRAND_ASSET_CACHE_HEADER] })),
       ...SHELL_ASSET_SOURCES.map((source) => ({ source, headers: [SHELL_ASSET_CACHE_HEADER] })),
     ]
   },
@@ -195,9 +169,8 @@ const nextConfig = {
     remotePatterns: [
       { protocol: "https", hostname: "cryptologos.cc" },
       { protocol: "https", hostname: "token-logos.family.co" },
-      { protocol: "https", hostname: "raw.githubusercontent.com" },
-      { protocol: "https", hostname: "cdn.prod.website-files.com" },
-      { protocol: "https", hostname: "avatars.githubusercontent.com" },
+      // One repository only: the whole host would resize anyone's pictures at our cost.
+      { protocol: "https", hostname: "raw.githubusercontent.com", pathname: "/trustwallet/assets/**" },
     ],
   },
   // The monorepo root: webapp/ imports the Convex API and Ask AI library from services/convex.

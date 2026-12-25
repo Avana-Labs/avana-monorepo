@@ -15,7 +15,7 @@
 // the full font (assets/fonts/) with only the Latin and Greek letters, symbols and layout features the app uses,
 // at slant 0, every weight kept (99 KB instead of 303 KB).
 
-export const DIATYPE_FONT_URL = "/fonts/diatype/core/ABCDiatypeVariable-Trial-latin.woff2"
+export const DIATYPE_FONT_URL = "/fonts/diatype/core/ABCDiatypeVariable-latin.woff2"
 
 export const DIATYPE_FONT_FAMILY = "Diatype"
 

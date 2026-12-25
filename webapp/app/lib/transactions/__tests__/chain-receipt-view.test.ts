@@ -135,7 +135,7 @@ describe("chainReceiptView", () => {
     expect(data.amountLabel).toBe("1.00 MYSTERY")
   })
 
-  // A6 (3 Dec 2026): every fee claim reads "Collect fees"; Umbrella's reward claim keeps "Claim" (decision 10).
+  // A6: every fee claim reads "Collect fees"; Umbrella's reward claim keeps "Claim" (decision 10).
   it("names an LP fee claim Collect fees, by its pool, and keeps Umbrella's Claim", () => {
     const pool = { label: "WETH / USDC", pair: ["WETH", "USDC"] as [string, string], spoke: null }
     const fees = view(

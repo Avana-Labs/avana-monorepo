@@ -4,7 +4,7 @@ import { resolveRequestedLendMarketId } from "@/app/lib/lend-system/market-ids"
 const market = (symbol: string) => ({ asset: { symbol } })
 
 // Lend market ids are services/convex slugs (`chain-31337-core-usdc`); links built from a token symbol (`?market=usdc`)
-// opened the picker instead of the market (QA F-036).
+// opened the picker instead of the market.
 describe("resolveRequestedLendMarketId", () => {
   const markets = {
     "chain-31337-core-usdc": market("USDC"),

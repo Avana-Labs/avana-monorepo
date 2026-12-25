@@ -8,7 +8,10 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
 }))
 
 vi.mock("@/app/lib/currency/use-currency", () => ({
-  useCurrency: () => ({ exact: (value: number) => `$${value.toFixed(2)}` }),
+  useCurrency: () => ({
+    exact: (value: number) => `$${value.toFixed(2)}`,
+    price: (value: number) => `$${value.toFixed(2)}`,
+  }),
 }))
 
 const display = vi.hoisted(() => ({ showDollarAmounts: true }))
@@ -37,12 +40,12 @@ const asset = (id: string, symbol: string, name: string): SwapAsset => ({
   maximumSwapAmount: 1,
 })
 
-function renderPicker(assets: SwapAsset[], balances: { assetId: string; amount: number }[] = []) {
+function renderPicker(assets: SwapAsset[], balances: { assetId: string; amount: number }[] = [], title = "Sell") {
   return render(
     <SwapAssetPickerDialog
       open
       onOpenChange={() => {}}
-      title="Select asset"
+      title={title}
       assets={assets}
       balances={balances.map((b) => ({ ...b, sourceType: "wallet" }) as never)}
       selectedAssetId={assets[0]?.id ?? ""}
@@ -64,11 +67,11 @@ describe("SwapAssetPickerDialog token icons", () => {
     renderPicker(assets)
 
     const expectedSrc: Record<string, string> = {
-      ETH: "/asset-icons/w96/eth.webp",
-      USDC: "/asset-icons/w96/usdc.webp",
-      GHO: "/asset-icons/w96/gho.webp",
-      WBTC: "/asset-icons/w96/wbtc.webp",
-      AAVE: "/asset-icons/w96/aave.webp",
+      ETH: "/asset-icons/w128/eth.webp?v=5",
+      USDC: "/asset-icons/w128/usdc.webp?v=5",
+      GHO: "/asset-icons/w128/gho.webp?v=5",
+      WBTC: "/asset-icons/w128/wbtc.webp?v=5",
+      AAVE: "/asset-icons/w128/aave.webp?v=5",
     }
 
     for (const item of assets) {
@@ -112,24 +115,29 @@ describe("SwapAssetPickerDialog with Hide balances", () => {
   })
 })
 
-// Josue (21 Dec): no search (a few dozen tokens), the five quick picks spread across the width, and a narrow box whose
-// value column sits near the names, each name on one line.
+// The tokens you can sell show what you hold; the Buy list shows each token's price instead.
+describe("SwapAssetPickerDialog on the Buy side", () => {
+  it("shows the token's price, not what the wallet holds", () => {
+    renderPicker([asset("usdc", "USDC", "USD Coin")], [{ assetId: "usdc", amount: 5 }], "Buy")
+    const option = screen.getByRole("option", { name: "USD Coin (USDC)" })
+    expect(option.textContent).toContain("$2.00")
+    expect(option.textContent).not.toContain("$10.00")
+  })
+})
+
+// The five quick picks spread across the width, each name on one line.
 describe("SwapAssetPickerDialog layout", () => {
-  it("has no search field, spreads the quick picks and keeps each name whole", () => {
+  it("spreads the quick picks and keeps each name on one line", () => {
     const assets = [
       asset("eth", "ETH", "Ether"),
       asset("usdc", "USDC", "USD Coin"),
       asset("wbtc", "WBTC", "Wrapped Bitcoin"),
     ]
     renderPicker(assets, [{ assetId: "wbtc", amount: 1 }])
-    const dialog = screen.getByRole("dialog")
-    expect(screen.queryByRole("textbox")).toBeNull()
-    expect(dialog.className).toContain("max-w-[380px]")
     const pick = screen.getByRole("button", { name: "Pick ETH" })
     expect(pick.parentElement?.className).toContain("justify-evenly")
     const name = screen.getByText("Wrapped Bitcoin")
-    expect(name.className).toContain("whitespace-nowrap")
-    expect(name.className).not.toContain("truncate")
+    expect(name.className).toContain("truncate")
   })
 })
 

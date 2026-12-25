@@ -285,7 +285,7 @@ describe("readChainWalletBalances", () => {
   })
 })
 
-// QA window (2 Dec 2026): the testnet grant mints the same LP twice and pledges one, so Portfolio 2 showed equal
+// The testnet grant mints the same LP twice and pledges one, so Portfolio 2 showed equal
 // "Pools" and "Collateral" values. They were two NFTs; this keeps the wallet's LP to the NFTs it still owns.
 describe("readWalletLpPositions on a Uniswap v4 market", () => {
   const V4_NPM = "0x0000000000000000000000000000000000000d04"

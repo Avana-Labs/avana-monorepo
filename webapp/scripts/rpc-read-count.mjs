@@ -144,7 +144,7 @@ async function confirmAction(page) {
   // The block the action is "mined" in: the chain's head now, asked for outside the page so it is not counted.
   const head = await fetch(`${BASE}/api/rpc/ethereum`, {
     method: "POST",
-    headers: { "content-type": "application/json", "x-forwarded-for": "rpc-read-count" },
+    headers: { "content-type": "application/json", origin: BASE, "x-forwarded-for": "rpc-read-count" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_blockNumber", params: [] }),
   }).then((response) => response.json()).then((reply) => reply.result, () => null)
   if (!head) return "no head block"

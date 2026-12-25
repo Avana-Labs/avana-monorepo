@@ -200,7 +200,7 @@ describe("SIWE sessions", () => {
     const t = convexTest(schema, modules);
     await t.mutation(api.siweSessions.open, { secret, sessionId: SID, wallet: WALLET, expiresAt: future() });
     await t.mutation(api.siweSessions.open, { secret, sessionId: "f".repeat(64), wallet: WALLET, expiresAt: future() });
-    const s = await t.query(api.wallet.rewards.summary, { wallet: WALLET });
+    const s = await t.withIdentity({ subject: WALLET }).query(api.wallet.rewards.summary, { wallet: WALLET });
     expect(s.completedQuests).toContain("connect-wallet");
     expect(s.questPoints).toBe(25);
   });
@@ -227,6 +227,24 @@ describe("SIWE sessions", () => {
     await expect(me.action(api.wallet.backfill.run, { wallet: WALLET })).rejects.toThrow(/SESSION_ENDED/);
     await expect(t.withIdentity({ subject: WALLET, scope: "wallet" }).query(api.askAI.list, {})).rejects.toThrow(/SESSION_ENDED/);
     expect(await t.withIdentity({ subject: "ask-guest:example" }).query(api.askAI.list, {})).toEqual([]);
+  });
+
+  test("a deployed backend refuses a wallet token that names no session; a local one takes it", async () => {
+    const t = convexTest(schema, modules);
+    const dev = t.withIdentity({ subject: WALLET, scope: "wallet-dev" });
+    const unscoped = t.withIdentity({ subject: WALLET });
+    try {
+      for (const issuer of ["https://app.avana.cc", "http://localhost.evil.example", ""]) {
+        vi.stubEnv("SIWE_JWT_ISSUER", issuer);
+        await expect(dev.query(api.wallet.profiles.getMine, {})).rejects.toThrow(/SESSION_ENDED/);
+        await expect(unscoped.query(api.wallet.profiles.getMine, {})).rejects.toThrow(/SESSION_ENDED/);
+      }
+      expect(await t.withIdentity({ subject: "ask-guest:example", scope: "ask-ai" }).query(api.askAI.list, {})).toEqual([]);
+      vi.stubEnv("SIWE_JWT_ISSUER", "http://localhost:3000");
+      expect(await dev.query(api.wallet.profiles.getMine, {})).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   test("prune clears a backlog larger than one batch", async () => {

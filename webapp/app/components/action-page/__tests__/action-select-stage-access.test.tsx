@@ -29,14 +29,14 @@ function renderPicker(access: TransactAccess, items = ITEMS, emptyAction?: { lab
 describe("ActionSelectStage empty state access", () => {
   afterEach(() => cleanup())
 
-  // B1z9: one clear state, a line and Connect wallet, with no empty-list text or search.
-  it("offers Connect wallet to a guest with an empty list", () => {
+  // B1z9: one clear state, a line and Get Started, with no empty-list text or search.
+  it("offers Get Started to a guest with an empty list", () => {
     render(
       <TransactAccessContext.Provider value="guest">
         <ActionSelectStage items={[]} onSelect={() => {}} emptyTitle="No assets in your wallet" />
       </TransactAccessContext.Provider>,
     )
-    expect(screen.getByRole("link", { name: "Connect wallet" })).toHaveAttribute("href", "/portfolio")
+    expect(screen.getByRole("link", { name: "Get Started" })).toHaveAttribute("href", "/portfolio")
     expect(screen.getByText("Connect your wallet")).toBeInTheDocument()
     expect(screen.queryByText("No assets in your wallet")).toBeNull()
     expect(screen.queryByRole("textbox")).toBeNull()
@@ -57,12 +57,12 @@ describe("ActionSelectStage empty state access", () => {
   })
 })
 
-// QA F-036 (2 Dec 2026): before the last onboarding step, Deposit read "No assets in your wallet" although the wallet
+// Before the last onboarding step, Deposit read "No assets in your wallet" although the wallet
 // held 100,000 USDC, GHO and USDT.
 describe("ActionSelectStage before onboarding is finished", () => {
   afterEach(() => cleanup())
 
-  // Empty-states spec, state 3 (Josue, 2 Dec 2026): no notice above the list; one "Enter the testnet" main button.
+  // Empty-states spec, state 3: no notice above the list; one "Enter the testnet" main button.
   it("gives an unfinished setup one Enter the testnet button under the list, and still lists the wallet's assets", () => {
     renderPicker("needs-onboarding")
     expect(screen.queryByTestId("action-select-setup-notice")).toBeNull()
@@ -93,7 +93,7 @@ describe("ActionSelectStage search", () => {
 
   it("says a search matched nothing instead of calling the wallet empty", () => {
     renderPicker("ready")
-    // What the QA run typed: an amount, into the picker's search box.
+    // An amount typed, into the picker's search box.
     fireEvent.change(screen.getByPlaceholderText("Search assets"), { target: { value: "1000" } })
     expect(screen.getByTestId("action-select-no-matches")).toHaveTextContent("No results found")
     expect(screen.queryByText("No assets in your wallet")).toBeNull()

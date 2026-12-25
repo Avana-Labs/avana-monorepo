@@ -108,7 +108,7 @@ export function AssetHero(props: Props) {
 
 function AssetHeroView({ detail, leading, actions, className, hideIdentity = false }: Props) {
   const { t } = useTranslation()
-  // One Spoke's page, its own three figures (Josue, 22 Dec): what its users borrowed, its draw cap (what the Hub lets it
+  // One Spoke's page, its own three figures: what its users borrowed, its draw cap (what the Hub lets it
   // borrow: borrowed + what it can still draw) and its utilization (borrowed ÷ draw cap). They equal its row in the Hub
   // asset's Spoke distribution. The Hub's totals are on the Hub asset's own page.
   const metricTabs = React.useMemo(() => [t("Borrowed"), t("Draw cap"), t("Utilization")], [t])

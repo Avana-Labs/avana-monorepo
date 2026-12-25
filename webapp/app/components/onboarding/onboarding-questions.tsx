@@ -21,34 +21,23 @@ import type { LpGreeting } from "@/app/lib/onboarding/last-lp-line"
 import { cn } from "@/lib/utils"
 import { ONBOARDING_CARD_BOX_CLASS, ONBOARDING_PRIMARY_CLASS, ONBOARDING_SECONDARY_CLASS } from "./testnet-welcome"
 import styles from "./onboarding-flow.module.css"
+import { localIconSrc } from "@/app/lib/local-asset-icons"
 
 /**
  * The two questions of the first onboarding (removed on 2 Dec 2026, back on 21 Dec 2026 for the wait while a wallet's
  * LP positions arrive): the wallet's name, language, currency and theme, then the DEXs it uses.
  *
- * Only their contents are the first onboarding's: the fields, the chips, the buttons' words and the copy. The page is
- * today's (S7-04, Josue, 21 Dec 2026): each question is a card in the funding screen's card box, where the grant's rows
- * were, with today's buttons under it, so the block stays as high as on every other step and nothing above it moves.
+ * Each is a card in the funding screen's card box, where the grant's rows were, with the buttons under it, so the block
+ * stays as high as on every other step (S7-04). The question itself is the page's title.
  */
-
+export const PERSONALIZE_TITLE = "Let's make Avana yours"
+export const DEX_SOURCES_TITLE = "Which DEXs do you use the most?"
 
 /** A question's card: the funding screen's card box, padded as the grant's rows are. */
 const QUESTION_CARD_CLASS = cn(ONBOARDING_CARD_BOX_CLASS, "px-4 py-4", styles.reveal)
 const FIELD_LABEL = "block text-[13px] font-medium text-muted-foreground"
 const FIELD_CONTROL =
   "mt-2 h-12 w-full rounded-2xl border border-border bg-background px-4 text-[15px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-brand"
-
-/** The question, at the top of its card: the first onboarding's two-tone words, in the card's small type. */
-function Question({ muted, active, note }: { muted: string; active: string; note?: string }) {
-  return (
-    <>
-      <h2 className="text-[15px] font-medium leading-6">
-        <span className="text-muted-foreground">{muted}</span> <span className="text-foreground">{active}</span>
-      </h2>
-      {note ? <p className="text-[13px] leading-5 text-muted-foreground">{note}</p> : null}
-    </>
-  )
-}
 
 /**
  * A labelled dropdown field that mirrors the header's language and currency pickers (the same DropdownMenu, rounded
@@ -126,7 +115,7 @@ function StepActions({
   return (
     <div className="mt-5 flex flex-wrap items-center gap-3">
       <button className={cn(ONBOARDING_PRIMARY_CLASS, "mt-0")} disabled={saving || disabled} onClick={(event) => {
-          // Each step hands over to the next inside the cyan wave (Josue, 22 Dec).
+          // Each step hands over to the next inside the cyan wave.
           void playDistortionWave(event.currentTarget)
           onContinue()
         }} type="button">
@@ -186,8 +175,7 @@ export function PersonalizeStep({
   return (
     <>
       <div className={QUESTION_CARD_CLASS} data-testid="onboarding-personalize">
-        <Question muted={t("Nice, your wallet's connected.")} active={t("Now let's make Avana yours.")} />
-        <div className="mt-3 space-y-4">
+        <div className="space-y-4">
           <div>
             <label className={FIELD_LABEL} htmlFor="onboarding-name">
               {t("What should we call you?")}
@@ -250,21 +238,11 @@ export function PersonalizeStep({
   )
 }
 
-/** A DEX's logo left of its name: its file in `public/asset-icons`, else its first letter in a plain circle. */
-function DexLogo({ label, icon }: { label: string; icon?: string }) {
-  if (!icon) {
-    return (
-      <span
-        aria-hidden="true"
-        className="grid size-[22px] shrink-0 place-items-center rounded-full bg-muted text-[10px] text-muted-foreground"
-      >
-        {label[0]}
-      </span>
-    )
-  }
+/** A DEX's logo left of its name. */
+function DexLogo({ icon }: { icon: string }) {
   return (
     <img
-      src={`/asset-icons/w64/${icon}.webp`}
+      src={localIconSrc(`/asset-icons/${icon}.png`)}
       alt=""
       width={22}
       height={22}
@@ -286,7 +264,6 @@ export function LiquiditySourceStep({
   onBack: () => void
   onContinue: (answers: LpGreeting) => void
 }) {
-  const { t } = useTranslation()
   const savePreferences = useMutation(api.wallet.profiles.savePreferences)
   const [selected, setSelected] = useState<Set<string>>(() => new Set(existing?.dexSources ?? []))
   const [saving, setSaving] = useState(false)
@@ -315,8 +292,7 @@ export function LiquiditySourceStep({
   return (
     <>
       <div className={QUESTION_CARD_CLASS} data-testid="onboarding-dex-sources">
-        <Question muted={t("Almost done.")} active={t("Which DEXs do you use the most?")} note={t("Select all that apply")} />
-        <div className="mt-3 grid w-full grid-cols-2 gap-3">
+        <div className="grid w-full grid-cols-2 gap-3">
           {DEX_SOURCES.map((dex) => {
             const active = selected.has(dex.id)
             return (
@@ -336,8 +312,8 @@ export function LiquiditySourceStep({
                     <Check className="size-3.5" strokeWidth={3} />
                   </span>
                 ) : null}
-                <DexLogo label={dex.label} icon={dex.icon} />
-                <span className="min-w-0 truncate">{dex.id === "other" ? t(dex.label) : dex.label}</span>
+                <DexLogo icon={dex.icon} />
+                <span className="min-w-0 truncate">{dex.label}</span>
               </button>
             )
           })}

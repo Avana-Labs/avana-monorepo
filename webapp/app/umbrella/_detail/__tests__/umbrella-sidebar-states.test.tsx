@@ -94,7 +94,7 @@ function renderSidebar(
 
 const mainButton = () => screen.getByTestId("action-footer-primary")
 
-// Empty-states spec (Josue, 2 Dec 2026), sections 3 and 4, on Umbrella's action card.
+// Empty-states spec, sections 3 and 4, on Umbrella's action card.
 describe("Umbrella action card states", () => {
   it("Stake with no GHO in the wallet buys GHO on /swap, with no line over the button and at most the details line under it", () => {
     renderSidebar(session([entry({ position: position({ balance: 0n }) })]))
@@ -142,6 +142,9 @@ describe("Umbrella action card states", () => {
     )
     expect(screen.queryByTestId("action-status-line")).not.toBeInTheDocument()
     expect(mainButton()).toHaveTextContent("Wait for cooldown")
+    // An amount well under the stake is not over it.
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "1" } })
+    expect(mainButton()).toHaveTextContent("Wait for cooldown")
   })
 
   // #22: the stake token's rule, in the Sandbox too: a cooldown covers the whole stake and restarts the timer. While one
@@ -167,6 +170,29 @@ describe("Umbrella action card states", () => {
     expect(value.act).toHaveBeenCalledWith(expect.objectContaining({ id: "umbrella-gho" }), "cooldown", units(6_000))
   })
 
+  it("names no other end date when a restarted cooldown ends the same day", () => {
+    const cooling = (endOfCooldown: number) =>
+      session([
+        entry({
+          position: position({
+            shares: units(6_000),
+            staked: units(6_000),
+            cooldownAssets: units(6_000),
+            cooldown: { amount: units(6_000), endOfCooldown, withdrawalWindow: 172_800 },
+          }),
+        }),
+      ])
+    // The new one ends at 865,000 (chain time 1,000 + 864,000).
+    const sameDay = renderSidebar(cooling(865_000), { tab: "cooldown" })
+    fireEvent.click(mainButton())
+    expect(document.body.textContent).toContain("Your cooldown starts over")
+    expect(document.body.textContent).not.toContain("instead of")
+    sameDay.unmount()
+    renderSidebar(cooling(5_000), { tab: "cooldown" })
+    fireEvent.click(mainButton())
+    expect(document.body.textContent).toContain("instead of")
+  })
+
   it("keeps the chain's cooldown at the full balance and says why it waits", () => {
     renderSidebar(
       session([
@@ -186,7 +212,7 @@ describe("Umbrella action card states", () => {
   })
 
   // SQ16: Claim shows what it claims and Review repeats it, at the precision of "You receive": in cents the claim read
-  // 11.42 while 11.4137 less its 0.0114 fee arrived as 11.4023 (22 Dec review).
+  // 11.42 while 11.4137 less its 0.0114 fee arrived as 11.4023.
   it("shows the claimable rewards on Claim and in its review", () => {
     const reward = { token: GHO, amount: 11_429_300_000_000_000_000n, symbol: "GHO", decimals: 18 }
     renderSidebar(session([entry({ position: position({ rewards: [reward] }) })]), { tab: "claim" })
@@ -194,9 +220,9 @@ describe("Umbrella action card states", () => {
     expect(screen.queryByText(/Staked balance/)).not.toBeInTheDocument()
     expect(screen.getByText(/Claimable rewards:/)).toHaveTextContent("Claimable rewards: 11.43")
     fireEvent.click(mainButton())
-    // The review keeps the form's amount card (Josue, 23 Dec), not a "Claimable rewards" row under it.
+    // The review keeps the form's amount card, not a "Claimable rewards" row under it.
     const review = screen.getByTestId("action-review-stage")
-    expect(within(review).getByText("Amount")).toBeInTheDocument()
+    expect(within(review).getByTestId("action-amount-card")).toHaveTextContent("Claim")
     expect(within(review).getByTitle("11.43")).toBeInTheDocument()
     expect(within(review).queryByText("Claimable rewards")).not.toBeInTheDocument()
   })
@@ -262,12 +288,12 @@ describe("Umbrella action card states", () => {
     expect(switchToTargetChain).not.toHaveBeenCalled()
   })
 
-  // The window's capture (2 Dec 2026): a guest saw "Can't load market data right now." where "Enter the testnet" goes.
+  // The window's capture: a guest saw "Can't load market data right now." where "Enter the testnet" goes.
   it.each<TransactAccess>(["guest", "needs-onboarding"])(
     "gives a %s the access button even when the reserve can't be read",
     (access) => {
       renderSidebar(session([entry({ market: undefined, marketError: true })], { account: undefined }), { access })
-      expect(mainButton()).toHaveTextContent(access === "guest" ? "Connect wallet" : "Enter the testnet")
+      expect(mainButton()).toHaveTextContent(access === "guest" ? "Get Started" : "Enter the testnet")
       expect(screen.queryByText("Can't load")).not.toBeInTheDocument()
       expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument()
     },
@@ -275,7 +301,7 @@ describe("Umbrella action card states", () => {
 
   it("gives a guest the access button instead of the action", () => {
     renderSidebar(session([entry({ wallet: null, position: undefined })], { account: null }), { access: "guest" })
-    expect(mainButton()).toHaveTextContent("Connect wallet")
+    expect(mainButton()).toHaveTextContent("Get Started")
     expect(screen.queryByTestId("action-status-line")).not.toBeInTheDocument()
     expect(screen.queryByText("Can't load")).not.toBeInTheDocument()
   })

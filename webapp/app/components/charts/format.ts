@@ -46,7 +46,7 @@ const HALF_DAY_MS = 43_200_000
  * The moment a UTC day's point is labelled by, in the viewer's zone: the day's noon (UTC), which is the same calendar day
  * from UTC−11 to UTC+11 (its midnight put every point a day early west of UTC, and a 1st-of-month point in the previous
  * month), and never later than now: today's UTC day, open since 7 PM in New York, read "Dec 23" at 9:58 PM on Dec 22
- * there (23 Dec QA).
+ * there.
  */
 export function dayLabelTime(dayStartMs: number, nowMs = Date.now()): number {
   return Math.min(dayStartMs + HALF_DAY_MS, nowMs)
@@ -86,7 +86,9 @@ export function formatChartValue(format: ChartValueFormat, value: number): strin
       const active = toActive(value)
       const { symbol, zeroDecimal } = getActiveCurrency()
       // A currency without cents shows none (S7-98: "Rp1,234,567.00"); a unit price keeps them.
-      const digits = zeroDecimal && format !== "price" ? 0 : 2
+      // A price under a cent keeps its first three figures ("$0.00000812"): with two decimals every point read "$0.00".
+      const small = format === "price" && active !== 0 && Math.abs(active) < 0.01 ? Math.min(12, 2 - Math.floor(Math.log10(Math.abs(active)))) : null
+      const digits = small ?? (zeroDecimal && format !== "price" ? 0 : 2)
       const body = formatNumber(Math.abs(active), { minimumFractionDigits: digits, maximumFractionDigits: digits })
       return `${signOf(active, body)}${symbol}${body}`
     }

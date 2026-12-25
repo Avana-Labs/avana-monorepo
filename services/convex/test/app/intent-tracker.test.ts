@@ -45,6 +45,41 @@ describe("intent tracker", () => {
     expect(await scheduled()).toBe(1)
   })
 
+  test("one wallet's backlog leaves every other wallet its place in the batch", async () => {
+    const { t, seed } = setup()
+    await seed(false)
+    const add = (wallet: string, n: number, at: number) =>
+      t.run(async (ctx) => {
+        for (let i = 0; i < n; i++)
+          await ctx.db.insert("intents", { wallet, chainId: 1, txHash: `0x${(at + i).toString(16).padStart(64, "0")}`, kind: "borrow", status: "pending", submittedAt: 1, open: true, checkedAt: 0, updatedAt: 1 })
+      })
+    await add(WALLET, 300, 1)
+    const late = ["01", "cc", "ff"].map((end) => `0x${end.padStart(40, "0")}`)
+    for (const [i, wallet] of late.entries()) await add(wallet, 1, 1_000 + i)
+    const { intents } = await t.query(internal.intents.open, { chainId: 1 })
+    // Twenty of the crowd's, and each of the others'.
+    expect(intents).toHaveLength(23)
+    expect(intents.slice(0, 4).map((i) => i.wallet).sort()).toEqual([WALLET, ...late].sort())
+  })
+
+  test("with more wallets than a batch holds, every one is reached within two runs", async () => {
+    const { t, seed, tracker } = setup()
+    await seed(false)
+    await t.run(async (ctx) => {
+      for (let i = 1; i <= 300; i++)
+        await ctx.db.insert("intents", { wallet: `0x${i.toString(16).padStart(40, "0")}`, chainId: 1, txHash: `0x${i.toString(16).padStart(64, "0")}`, kind: "borrow", status: "pending", submittedAt: 1, open: true, checkedAt: 0, updatedAt: 1 })
+    })
+    await t.mutation(internal.intents.wake, {})
+    const seen = new Set<string>()
+    for (let run = 0; run < 2; run++) {
+      const { intents, lastWallet } = await t.query(internal.intents.open, { chainId: 1 })
+      expect(new Set(intents.map((i) => i.wallet)).size).toBe(200)
+      for (const i of intents) seen.add(i.wallet)
+      await t.mutation(internal.intents.afterTrack, { chainId: 1, run: (await tracker())!.run, completed: true, lastWallet })
+    }
+    expect(seen.size).toBe(300)
+  })
+
   test("a run schedules the next while intents are open and stops the tracker once none are", async () => {
     const { t, seed, tracker, scheduled } = setup()
     await seed(true)
@@ -58,6 +93,42 @@ describe("intent tracker", () => {
     })
     await t.mutation(internal.intents.afterTrack, { chainId: 1, run: second })
     expect(await tracker()).toBeNull()
+  })
+
+  test("the next run follows soon while more are open than one run holds, and waits its interval otherwise", async () => {
+    const { t, seed, tracker } = setup()
+    await seed(true)
+    await t.run(async (ctx) => {
+      for (const i of await ctx.db.query("intents").collect()) await ctx.db.patch(i._id, { checkedAt: Date.now() - 60_000, submittedAt: Date.now() - 60_000 })
+    })
+    await t.mutation(internal.intents.wake, {})
+    const nextRunIn = async (full: boolean) => {
+      const from = Date.now()
+      await t.mutation(internal.intents.afterTrack, { chainId: 1, run: (await tracker())!.run, completed: true, full })
+      const runs = await t.run(async (ctx) => (await ctx.db.system.query("_scheduled_functions").collect()).filter((f) => f.name.endsWith(":track")))
+      return Math.round((Math.max(...runs.map((f) => f.scheduledTime)) - from) / 1_000)
+    }
+    expect(await nextRunIn(true)).toBe(3)
+    expect(await nextRunIn(false)).toBe(12)
+    // A hash the node never showed for minutes is made up: many wallets' worth of them no longer sets the pace.
+    await t.run(async (ctx) => {
+      for (const i of await ctx.db.query("intents").collect()) await ctx.db.patch(i._id, { checkedAt: Date.now() - 60_000, submittedAt: Date.now() - 6 * 60_000 })
+    })
+    expect(await nextRunIn(true)).toBe(12)
+  })
+
+  test("a wallet with a pile of made-up hashes never makes the tracker hurry", async () => {
+    const { t, seed, tracker } = setup()
+    await seed(false)
+    await t.run(async (ctx) => {
+      for (let i = 1; i <= 60; i++)
+        await ctx.db.insert("intents", { wallet: WALLET, chainId: 1, txHash: `0x${i.toString(16).padStart(64, "0")}`, kind: "borrow", status: "pending", submittedAt: 1, open: true, checkedAt: 0, updatedAt: 1 })
+    })
+    await t.mutation(internal.intents.wake, {})
+    const from = Date.now()
+    await t.mutation(internal.intents.afterTrack, { chainId: 1, run: (await tracker())!.run, completed: true, full: true })
+    const runs = await t.run(async (ctx) => (await ctx.db.system.query("_scheduled_functions").collect()).filter((f) => f.name.endsWith(":track")))
+    expect(Math.round((Math.max(...runs.map((f) => f.scheduledTime)) - from) / 1_000)).toBe(12)
   })
 
   test("a run that lost the chain to a newer one schedules nothing", async () => {

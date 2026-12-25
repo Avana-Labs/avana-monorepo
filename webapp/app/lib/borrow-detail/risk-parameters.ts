@@ -9,7 +9,7 @@ type GovernanceParameter = GovernanceParameters["parameters"][number]
 export const LIQUIDATION_BONUS_LABEL = "Liquidation bonus"
 const LIQUIDATION_BONUS_ALIASES = new Set(["liquidation penalty", "liquidation bonus", "max liquidation bonus"])
 
-/** The collateral factor's one display name, as every list, card and action summary says it (22 Dec QA). */
+/** The collateral factor's one display name, as every list, card and action summary says it. */
 export const MAX_LTV_LABEL = "Max LTV"
 const MAX_LTV_ALIASES = new Set(["collateral factor", "max ltv", "ltv", "cf"])
 
@@ -72,7 +72,7 @@ export const RISK_PARAMETER_LABELS = LEND_RISK_PARAMETERS.map((spec) => (spec.la
 
 /**
  * A Borrow asset page's own parameters: what borrowing the asset is bound by (its borrow cap and the Hub's reserve
- * factor), not a collateral's Max LTV, deposit capacity or liquidation bonus (23 Dec: the USDC borrow page listed
+ * factor), not a collateral's Max LTV, deposit capacity or liquidation bonus (the USDC borrow page listed
  * those). Its rate model has its own card.
  */
 const ASSET_RISK_PARAMETERS = [
@@ -167,7 +167,7 @@ export function normalizeGovernanceParameters(
   }
 
   const specs: readonly ParameterSpec[] = set === "asset" ? ASSET_RISK_PARAMETERS : LEND_RISK_PARAMETERS
-  // A pool page's cap is what can be pledged: "Pledge capacity", never "Deposit capacity" (23 Dec review, repeat).
+  // A pool page's cap is what can be pledged: "Pledge capacity", never "Deposit capacity" (repeat).
   const pledge = set === "collateral"
   const parameters = specs
     .map((spec) => pickParameter(spec, byId, byLabel))

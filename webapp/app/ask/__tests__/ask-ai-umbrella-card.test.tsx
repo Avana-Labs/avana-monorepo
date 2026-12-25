@@ -11,8 +11,8 @@ vi.mock("@/app/lib/avana-session/avana-sessions-context", async (original) => {
 })
 vi.mock("@/app/components/action-page/action-page-client", () => ({ ActionPageClient: () => null }))
 vi.mock("@/app/swap/swap-page-client", () => ({ SwapPageClient: () => null }))
+vi.mock("@/app/umbrella/umbrella-card-available", () => ({ umbrellaCardAvailable: () => available() }))
 vi.mock("@/app/umbrella/umbrella-stake-card", () => ({
-  umbrellaCardAvailable: () => available(),
   UmbrellaStakeCard: (p: { tab?: string; asset?: string; amount?: string }) => (
     <button data-testid="action-footer-primary" data-look="ready" onClick={() => submitted(p)}>
       {`${p.tab}/${p.asset}/${p.amount}`}
@@ -21,7 +21,11 @@ vi.mock("@/app/umbrella/umbrella-stake-card", () => ({
 }))
 
 import { AskAIActionProposal, AskAIProposalPreview } from "../components/ask-ai-action-proposal"
+import { preloadAskAIActionForms } from "../components/ask-ai-lazy"
 import { answerPendingProposal } from "../components/ask-ai-voice"
+
+// Fetched ahead in the app; the tests draw the loaded parts.
+await preloadAskAIActionForms()
 
 const stake = { proposed: true, type: "action", product: "umbrella", kind: "stake", assetId: "sandbox:gho", amount: "100" } as const
 

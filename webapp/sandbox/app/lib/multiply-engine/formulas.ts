@@ -110,21 +110,35 @@ export function simulateCollateralLoop(params: {
   targetMultiplier: number
   maxLtv: number
   swapEfficiency: number
+  /** The debt already on `initialCollateralUsd` (an open position): only what is borrowed on top of it is swapped. */
+  initialDebtUsd?: number
   maxLoops?: number
 }): CollateralLoopResult {
   // Each pass borrows at most the max LTV of what is there, so near the max leverage the passes shrink by about
   // `maxLtv` each: 24 stopped a loop to the ruler's 8.33x at 8.02x (F14). 160 reach it, and cost nothing.
   const maxLoops = params.maxLoops ?? 160
-  const equity = params.initialCollateralUsd
+  const startDebt = Math.max(0, params.initialDebtUsd ?? 0)
+  const equity = params.initialCollateralUsd - startDebt
   let collateral = params.initialCollateralUsd
-  let debt = 0
+  let debt = startDebt
   let loops = 0
 
-  if (equity <= 0 || params.targetMultiplier <= 1) {
+  if (equity <= 0 || (startDebt === 0 && params.targetMultiplier <= 1)) {
     return { collateralUsd: collateral, debtUsd: debt, loops, achievedMultiplier: 1 }
   }
 
   const epsilon = 0.02
+
+  // Collateral added to an open position can put it under the target already: some is sold to repay debt, and only
+  // that sale pays the swap cost.
+  if (startDebt > 0 && collateral / equity > params.targetMultiplier + LEVERAGE_TOLERANCE) {
+    const perSold = 1 - params.targetMultiplier * (1 - params.swapEfficiency)
+    const wantedUsd = perSold > epsilon ? (collateral - params.targetMultiplier * equity) / perSold : 0
+    const soldUsd = Math.min(wantedUsd, debt / Math.max(params.swapEfficiency, 0.0001))
+    collateral -= soldUsd
+    debt = Math.max(0, debt - soldUsd * params.swapEfficiency)
+    return { collateralUsd: collateral, debtUsd: debt, loops: 1, achievedMultiplier: collateral / (collateral - debt) }
+  }
 
   while (loops < maxLoops) {
     const equityNow = collateral - debt

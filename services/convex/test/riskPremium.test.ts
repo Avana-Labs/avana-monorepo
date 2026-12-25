@@ -52,7 +52,7 @@ describe("Lend premium yield", () => {
   });
 });
 
-// Prod, 23 Dec: Sepolia's GHO debt reserves are flagged fixed but priced by Chainlink's GHO / USD feed at $0.99964181.
+// Sepolia's GHO debt reserves are flagged fixed but priced by Chainlink's GHO / USD feed at $0.99964181.
 describe("fixed debt price", () => {
   it("is fixed only when flagged and its oracle answers exactly $1.00", async () => {
     const { isFixedDebtPrice } = await import("../convex/lib/riskViews.ts");
@@ -76,7 +76,7 @@ describe("collateral premium wording", () => {
   });
 });
 
-// 22 Dec QA: a Borrow asset page read "High, 10–50%, 100/100" over a "Low 10–12%" premium row.
+// A Borrow asset page read "High, 10–50%, 100/100" over a "Low 10–12%" premium row.
 describe("Borrow asset Risk Module, one source", () => {
   it("reads its own Spoke's markets, as the premium row does", () => {
     const markets = [

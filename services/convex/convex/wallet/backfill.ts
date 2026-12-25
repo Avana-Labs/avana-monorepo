@@ -13,6 +13,7 @@ import { internal } from "../_generated/api";
 import { action } from "../_generated/server";
 import { NO_FACTS, addRecords } from "../lib/backfill.ts";
 import { exportClient } from "../lib/exportClient.ts";
+import { shortWallet } from "../lib/format.ts";
 import { rpcClient } from "../lib/rpc.ts";
 
 const PAGE_SIZE = 100;
@@ -55,7 +56,8 @@ export const run = action({
         await ctx.runMutation(internal.wallet.backfillStore.finish, { wallet: w, chainId: c.chainId, truncated, firstAtMs, quests, supplyUsd: facts.supplyUsd });
       } catch (e) {
         if (e instanceof ExportUnavailable) return { status: "unavailable" };
-        console.error(`history backfill ${c.chainId} ${w}: ${e instanceof Error ? e.message : String(e)}`);
+        // An export error names the page it asked for, the wallet in it.
+        console.error(`history backfill ${c.chainId} ${shortWallet(w)}: ${(e instanceof Error ? e.message : String(e)).replaceAll(w, shortWallet(w))}`);
         return { status: "error" };
       }
     }

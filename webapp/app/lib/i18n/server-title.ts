@@ -5,7 +5,7 @@ import { translateWith } from "@/app/lib/i18n/translate-core"
 
 /**
  * A page's tab title in the viewer's language (the language cookie the root layout reads), for generateMetadata: the
- * tab read "Deposit | Avana" on a German page (23 Dec review). English, or a language whose dictionary did not load,
+ * tab read "Deposit | Avana" on a German page. English, or a language whose dictionary did not load,
  * keeps the English title. The root layout's "%s | Avana" template is added after.
  */
 export async function localizedTitle(title: string): Promise<string> {

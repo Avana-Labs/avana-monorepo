@@ -1,5 +1,6 @@
 "use client"
 
+import { useKeptDraft } from "@/app/lib/action-system/use-kept-draft"
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { isAddress } from "viem"
 import { feeActionForKind } from "@/app/lib/fees/front-end-fee"
@@ -19,6 +20,7 @@ import type { ActionPreviewUi, ActionStage } from "@/app/lib/action-system/contr
 import { getActionDescriptor, actionPagePath } from "@/app/lib/action-system/contracts"
 import {
   lendDepositMax,
+  sandboxDepositAmount,
   mapLendDepositPreviewToActionUi,
   mapLendWithdrawPreviewToActionUi,
 } from "@/app/lib/action-system/adapters/lend-preview-mapper"
@@ -62,7 +64,32 @@ export function withdrawEarnedRows(metrics: ActionPreviewUi["metrics"], now = Da
   const live = earnings.liveUsd
   const years = live?.anchorMs != null ? Math.max(0, now - live.anchorMs) / (365 * 24 * 3600 * 1000) : 0
   const value = live ? formatActionUsd(live.before.baseUsd + years * live.before.ratePerYearUsd) : (earnings.before ?? earnings.value)
-  return value ? [{ id: "earned", label: "Earned", value }] : []
+  // The review's own label ("Interest earned"), so the two rows read alike.
+  return value ? [{ id: "earned", label: earnings.label, value }] : []
+}
+
+/**
+ * A Deposit's or a Withdraw's receipt rows, after the amount, the costs and the review's Deposit APY with its "Risk
+ * premium": the review's other rows in its order, so review rows = receipt rows (the withdraw receipt dropped
+ * Deposited, the APY, the premium and Market; the deposit receipt Deposited, Wallet balance, Market and Lifetime
+ * earnings). A before → after row reads where it ended, as a receipt names the health factor after a borrow; the
+ * interest earned is the review's live figure, frozen at `now`.
+ */
+export function lendReceiptRows(preview: Pick<ActionPreviewUi, "metrics" | "marketValue">, now = Date.now()) {
+  const row = (metric: ActionPreviewUi["metrics"][number]) => {
+    if (metric.id === "earnings") return withdrawEarnedRows([metric], now)
+    // The tokens left, not "4,775.98 USDC ($4,774.71)": the same figure twice.
+    const value = (metric.after ?? metric.value)?.trim().replace(/\s*\([^)]*\)$/, "")
+    return value ? [{ id: metric.id, label: metric.label, value }] : []
+  }
+  // The premium already reads under the Deposit APY.
+  const shown = preview.metrics.filter((metric) => metric.id !== "risk-premium")
+  const market = preview.marketValue?.trim()
+  return [
+    ...shown.filter((metric) => metric.priority !== "detail").flatMap(row),
+    ...(market ? [{ id: "market", label: "Market", value: market }] : []),
+    ...shown.filter((metric) => metric.priority === "detail").flatMap(row),
+  ]
 }
 
 export function LendActionPageClient({
@@ -98,8 +125,8 @@ export function LendActionPageClient({
   const isSandbox = useIsSandbox()
   const priceFor = useCanonicalPriceFor()
   const depositItems = useMemo(
-    () => (kind === "deposit" ? lendDepositSelectItems(session, walletId, t) : []),
-    [kind, session, walletId, t],
+    () => (kind === "deposit" ? lendDepositSelectItems(session, walletId) : []),
+    [kind, session, walletId],
   )
   const withdrawItems = useMemo(
     () => (kind === "withdraw" ? lendWithdrawSelectItems(session, walletId) : []),
@@ -109,15 +136,18 @@ export function LendActionPageClient({
   // unknown initial id (stale link) is treated as "no initial market" so the user
   // lands on the picker instead of a "Market unavailable" dead-end.
   // Prefer an explicit market id, then fall back to the asset id from the deep link. Either names the market's slug or
-  // its token symbol: ?market=usdc opens the USDC market when one Hub lends USDC (QA F-036 landed on the picker).
+  // its token symbol: ?market=usdc opens the USDC market when one Hub lends USDC.
   const requestedMarketId = initialMarketId ?? initialAssetId
   const validInitialMarketId = resolveRequestedLendMarketId(session.state.markets, requestedMarketId)
   // On Sepolia the markets arrive after the first render: a requested market is unknown only once they are in. Before
-  // that the page shows its loading card, never the picker it would then swap for the form (B1t, 16 Dec live check).
+  // that the page shows its loading card, never the picker it would then swap for the form (B1t).
   const marketsKnown = Object.keys(session.state.markets).length > 0
   const hasInvalidInitialMarket = Boolean(requestedMarketId) && !validInitialMarketId && marketsKnown
   const awaitingRequestedMarket = Boolean(requestedMarketId) && !validInitialMarketId && !marketsKnown
-  const [marketId, setMarketId] = useState(() => validInitialMarketId ?? (kind === "deposit" ? "gho" : ""))
+  const [marketId, setMarketId] = useKeptDraft(`lend:${kind}:${initialMarketId ?? initialAssetId ?? ""}:market`, 
+    // GHO only when no market was asked for: a requested one that is not found never becomes another token.
+    () => validInitialMarketId ?? (kind === "deposit" && !requestedMarketId ? "gho" : ""),
+  )
   const [stage, setStage] = useActionStage<ActionStage>(() => {
     if (embedded) return "configure"
     if (hasInvalidInitialMarket) return "select"
@@ -147,7 +177,7 @@ export function LendActionPageClient({
     setStage,
     fallbackMessage: "Unable to sign the transaction",
   })
-  const [amount, setAmount] = useState(initialAmount)
+  const [amount, setAmount] = useKeptDraft(`lend:${kind}:${initialMarketId ?? initialAssetId ?? ""}:amount`, initialAmount)
   // Input stays bound to `amount`; the engine preview below keys off the deferred value so
   // it runs on the settled input, not once per keystroke (the INP lever). See borrow client.
   const deferredAmount = useDeferredValue(amount)
@@ -187,7 +217,7 @@ export function LendActionPageClient({
           id: entry.marketId,
           label: entry.asset.symbol,
           symbol: entry.asset.symbol,
-          sublabel: formatLendMarketDropdownSublabel(entry.asset.symbol),
+          sublabel: formatLendMarketDropdownSublabel(entry.asset.symbol, t),
           balanceLabel: formatActionAmount(balance, entry.asset.symbol),
           balanceUsdLabel: price ? formatActionUsd(balance * price, { exact: true }) : undefined,
         }
@@ -195,7 +225,7 @@ export function LendActionPageClient({
     // Swap's order: the largest holding by USD value first.
     options.sort((a, b) => b.usd - a.usd)
     return options.length > 1 ? options.map(({ usd: _usd, ...option }) => option) : undefined
-  }, [kind, session.state, walletId, priceFor])
+  }, [kind, session.state, walletId, priceFor, t])
 
   useLayoutEffect(() => {
     if (embedded || kind !== "withdraw" || initialMarketId || marketId) return
@@ -206,8 +236,12 @@ export function LendActionPageClient({
     if (withdrawItems.length > 1) setStage("select")
   }, [embedded, initialMarketId, kind, marketId, router, withdrawItems])
 
+  // The address's market, taken once per address: a form rebuilt for another language or currency keeps the token picked
+  // in it (1,500 GHO became 1,500 cbBTC).
+  const adoptedMarketId = useRef(validInitialMarketId)
   useLayoutEffect(() => {
-    if (!validInitialMarketId) return
+    if (!validInitialMarketId || adoptedMarketId.current === validInitialMarketId) return
+    adoptedMarketId.current = validInitialMarketId
     setMarketId(validInitialMarketId)
     if (!embedded) setStage("configure")
   }, [embedded, validInitialMarketId])
@@ -246,11 +280,15 @@ export function LendActionPageClient({
     let cancelled = false
     const key = JSON.stringify([deferredAmount, marketId, walletId, kind])
     const setPreviewUi = (value: ActionPreviewUi | null) => setPreviewResult({ key, value })
-    const parsed = parsePositiveActionAmount(deferredAmount)
-    if (parsed == null) {
+    const typed = parsePositiveActionAmount(deferredAmount)
+    if (typed == null) {
       setPreviewUi(null)
       return
     }
+    const parsed =
+      isSandbox && kind === "deposit"
+        ? sandboxDepositAmount(typed, getWalletBalanceForLendMarket(session.state, walletId, market), assetPriceUsd)
+        : typed
 
     if (kind === "withdraw" && !position) {
       if (isAddress(walletId) && !session.positionsLoaded) {
@@ -265,7 +303,7 @@ export function LendActionPageClient({
         rateLabel: t("Withdrawal"),
         rateValue: "—",
         marketLabel: t("Market"),
-        marketValue: formatLendMarketValueLabel(market.asset.symbol),
+        marketValue: formatLendMarketValueLabel(market.asset.symbol, t),
         balanceLabel: t("Deposited"),
         balanceValue: "0",
         maxAmount: 0,
@@ -302,7 +340,7 @@ export function LendActionPageClient({
         ? mapLendDepositPreviewToActionUi(preview, {
             symbol: market.asset.symbol,
             amount: parsed,
-            marketLabel: formatLendMarketValueLabel(market.asset.symbol),
+            marketLabel: formatLendMarketValueLabel(market.asset.symbol, t),
             balanceAmount: getWalletBalanceForLendMarket(session.state, walletId, market),
             rewardsApy: market.rewardsApy,
             riskPremiumApy: market.riskPremiumApy,
@@ -311,7 +349,7 @@ export function LendActionPageClient({
         : mapLendWithdrawPreviewToActionUi(preview, {
             symbol: market.asset.symbol,
             amount: parsed,
-            marketLabel: formatLendMarketValueLabel(market.asset.symbol),
+            marketLabel: formatLendMarketValueLabel(market.asset.symbol, t),
             balanceAmount: position?.currentSuppliedAmount ?? 0,
             assetPriceUsd,
             accrualSinceMs,
@@ -426,8 +464,12 @@ export function LendActionPageClient({
     if (await blockWrongNetwork(networkGuardRef.current)) return
 
     await submit(async () => {
-      const parsed = parsePositiveActionAmount(amount)
-      if (parsed == null) throw new Error(t("Enter a valid amount"))
+      const typed = parsePositiveActionAmount(amount)
+      if (typed == null) throw new Error(t("Enter a valid amount"))
+      const parsed =
+        isSandbox && kind === "deposit"
+          ? sandboxDepositAmount(typed, getWalletBalanceForLendMarket(session.state, walletId, market), assetPriceUsd)
+          : typed
       const action =
         kind === "deposit"
           ? {
@@ -452,7 +494,7 @@ export function LendActionPageClient({
           ? mapLendDepositPreviewToActionUi(preview, {
               symbol: market.asset.symbol,
               amount: parsed,
-              marketLabel: formatLendMarketValueLabel(market.asset.symbol),
+              marketLabel: formatLendMarketValueLabel(market.asset.symbol, t),
               balanceAmount: getWalletBalanceForLendMarket(session.state, walletId, market),
               rewardsApy: market.rewardsApy,
               riskPremiumApy: market.riskPremiumApy,
@@ -461,7 +503,7 @@ export function LendActionPageClient({
           : mapLendWithdrawPreviewToActionUi(preview, {
               symbol: market.asset.symbol,
               amount: parsed,
-              marketLabel: formatLendMarketValueLabel(market.asset.symbol),
+              marketLabel: formatLendMarketValueLabel(market.asset.symbol, t),
               balanceAmount: position?.currentSuppliedAmount ?? 0,
               assetPriceUsd,
               // Same accrual as the review, so the receipt does not drop to the un-accrued $0.
@@ -485,7 +527,7 @@ export function LendActionPageClient({
       setSuccessUi({
         // The Swap's one small receipt: the amount, its rate and the hash; no barcode or rows card (#34, #37).
         compactReceipt: true,
-        receiptRows: kind === "withdraw" ? withdrawEarnedRows(executionPreviewUi.metrics) : [],
+        receiptRows: lendReceiptRows(executionPreviewUi),
         ...mapBorrowSuccessToActionUi({
           title: `${descriptor.primaryVerb} successful`,
           receiptHash: result.receipt.hash ?? null,
@@ -493,8 +535,8 @@ export function LendActionPageClient({
           metrics: executionPreviewUi.metrics,
           href: dashboardHrefForProduct("lend"),
           primaryCtaLabel: successDashboardCtaLabel("lend"),
-          // The APY of a supply on its way out says nothing on its receipt.
-          preview: kind === "withdraw" ? { ...executionPreviewUi, rateLabel: "", rateValue: "" } : executionPreviewUi,
+          // The review's Deposit APY and its green "Risk premium" row, kept on the receipt as Deposit's are.
+          preview: executionPreviewUi,
           verb: descriptor.primaryVerb,
           feeAction: feeActionForKind(kind),
           feeIncluded: result.receipt.feeIncluded,
@@ -504,6 +546,7 @@ export function LendActionPageClient({
     })
   }, [
     amount,
+    assetPriceUsd,
     closeHref,
     descriptor.primaryVerb,
     exact,
@@ -614,7 +657,7 @@ export function LendActionPageClient({
           closeHref={closeHref}
           networkCost={kind === "deposit" ? "lend-deposit" : "lend-withdraw"}
           // In a detail page's sidebar (or Home) the close link is the page itself, so "Done" did nothing: it returns to
-          // the form instead (Sandbox run 23 Dec, item 21; the same code on Sepolia).
+          // the form instead (the same code on Sepolia).
           onSecondary={
             embedded || sidebar
               ? () => {

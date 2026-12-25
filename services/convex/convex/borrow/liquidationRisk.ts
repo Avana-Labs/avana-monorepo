@@ -4,7 +4,7 @@
 
 import { v } from "convex/values";
 import { query } from "../_generated/server";
-import { loadWorld } from "../model.ts";
+import { loadWorldOf } from "../model.ts";
 import { readLiquidationRisk } from "../details.ts";
 
-export const getLiquidationRisk = query({ args: { slug: v.string() }, handler: async (ctx, { slug }) => readLiquidationRisk(ctx, await loadWorld(ctx), slug) });
+export const getLiquidationRisk = query({ args: { slug: v.string() }, handler: async (ctx, { slug }) => readLiquidationRisk(ctx, await loadWorldOf(ctx, { slugs: [slug] }), slug) });

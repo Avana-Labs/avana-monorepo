@@ -95,7 +95,7 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
 
   // Buttons outside this tree say "Confirm in wallet" while the signature waits. Only with a wallet connected: the SIWE
   // provider is also "loading" for about a second when the SDK starts (it checks for a session), and the onboarding
-  // button flashed grey "Confirm in wallet" on a guest's click before the wallet modal even showed (Josue, 24 Dec).
+  // button flashed grey "Confirm in wallet" on a guest's click before the wallet modal even showed.
   const awaitingSignature = signingIn && !isSignedIn && accountStatus === "connected"
   useEffect(() => {
     if (!isOnScreen(size)) return
@@ -138,7 +138,7 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
 
   const { cta, pill } = walletButtonClasses(size)
 
-  // Connect opens ConnectKit's wallet modal on every screen (Josue, 23 Dec): it lists MetaMask and Coinbase whether
+  // Connect opens ConnectKit's wallet modal on every screen: it lists MetaMask and Coinbase whether
   // installed or not and hands off to the wallet app on a phone, where our own panel found no wallet and showed only
   // "Other wallets". Once signed in, the account panel on the right takes over.
   const { open: modalOpen, setOpen: setModalOpen } = useModal()
@@ -149,7 +149,7 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
   // wallet that reconnects needs no panel.
   const pendingOpenRef = useRef(false)
   // From the click until the modal is up: "Connecting…" holds through the SDK's first frames, when the modal is asked
-  // for but not open yet (it read "Connect wallet" for a few frames there).
+  // for but not open yet (it read "Get Started" for a few frames there).
   const [opening, setOpening] = useState(() => isOnScreen(size) && peekAutoOpen())
   useEffect(() => {
     if (!isOnScreen(size)) return
@@ -210,7 +210,7 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
         }
         if (!isConnected) {
           // "Connecting…" from the click while the wallet modal is open (it stays open through the wallet's approval),
-          // then the account once connected; closing the modal brings "Connect wallet" back (Josue, 23 Dec 2026). Not
+          // then the account once connected; closing the modal brings "Get Started" back. Not
           // wagmi's "connecting": it stays there with no wallet installed. Both words share one box (WalletCtaText), so
           // the header never moves.
           const connecting = opening || modalOpen

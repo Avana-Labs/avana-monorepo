@@ -22,7 +22,7 @@ describe("performance route budgets", () => {
 
   it("includes detail and action routes in the lighthouse manifest", () => {
     expect(LIGHTHOUSE_ROUTES.some((route) => route.includes("/borrow/collateral/"))).toBe(true)
-    expect(LIGHTHOUSE_ROUTES.some((route) => route.includes("/hub/assets/"))).toBe(true)
+    expect(LIGHTHOUSE_ROUTES.some((route) => route.includes("/earn/assets/"))).toBe(true)
     expect(LIGHTHOUSE_ROUTES.some((route) => route.includes("/assets/"))).toBe(true)
     expect(ACTION_LIGHTHOUSE_ROUTES.length).toBeGreaterThanOrEqual(10)
     expect(ALL_LIGHTHOUSE_ROUTE_PATHS.length).toBeGreaterThan(LIGHTHOUSE_ROUTES.length)

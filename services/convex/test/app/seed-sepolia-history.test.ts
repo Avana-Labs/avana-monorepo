@@ -288,7 +288,7 @@ describe("a market nobody used at first (S7-100)", () => {
     expect(await allRows(t)).toEqual(real)
   })
 
-  // QA, 22 Dec: the day the seeded days join the real ones keeps that day's first sample, from before the market was
+  // The day the seeded days join the real ones keeps that day's first sample, from before the market was
   // used, so every chart fell to about $0 for that one day. The day reads its first hour, seeded like the days before.
   test("the day it joins the real samples runs on from the seeded days, never near zero", async () => {
     const { t } = await withEmptyStart()
@@ -317,7 +317,7 @@ describe("a market nobody used at first (S7-100)", () => {
     }
   })
 
-  // Reviewer, 22 Dec: the band markets relisted on 21 Dec have seeded days and a real day bucket from before their
+  // The band markets relisted on 21 Dec have seeded days and a real day bucket from before their
   // pledges, but no hour at the day's start (their first hour is 07:00), so the pool and Loop charts dipped for a day.
   test("a relisted band whose hours start later that day reads its first hour, not the empty day bucket", async () => {
     const t = await setup()
@@ -348,7 +348,7 @@ describe("a market nobody used at first (S7-100)", () => {
     }
   })
 
-  // Prod, 23 Dec (sepolia-market-3-118 and 52 other bands): seeded days end on 2 Dec, nothing until a real 22 Dec day
+  // Seeded days end on 2 Dec, nothing until a real 22 Dec day
   // bucket read at block 12386641 with $0, and real hours from 07:00 ($356,585). ALL showed $0 on 22 Dec.
   test("a band seeded weeks before its first real day reads that day's first hour, not $0", async () => {
     const t = await setup()

@@ -6,7 +6,7 @@ import { allowsStorelessSession, consumeSiweNonce, openSiweSession, sessionIdOf 
 import { verifySiweSignature } from "@/app/lib/siwe/signature"
 import { APP_CHAIN_IDS } from "@/app/lib/web3/target-chain"
 import { rejectBots } from "../../_lib/bot-check"
-import { assertSameOrigin, clientKey, rateLimitShared } from "../../_lib/request-guards"
+import { assertSameOrigin } from "../../_lib/request-guards"
 
 /**
  * Verify a SIWE signature and establish a server-owned browser session. The
@@ -16,9 +16,6 @@ export async function POST(req: Request) {
   if (!assertSameOrigin(req)) return Response.json({ error: "origin not allowed" }, { status: 403 })
   const bot = await rejectBots("/api/siwe/verify")
   if (bot) return bot
-  if (!(await rateLimitShared(`siwe-verify:${clientKey(req)}`, 20, 60_000))) {
-    return Response.json({ error: "too many verification attempts" }, { status: 429 })
-  }
 
   let body: { message?: unknown; signature?: unknown }
   try {
@@ -42,12 +39,13 @@ export async function POST(req: Request) {
   if (!expectedNonce) return Response.json({ error: "invalid or expired nonce" }, { status: 401 })
   const checked = checkSiweMessage(message, { host, nonce: expectedNonce, chainId: APP_CHAIN_IDS })
   if (!checked.ok) return Response.json({ error: checked.error }, { status: checked.status })
-  const { address } = checked
+  const { address, chainId } = checked
 
   const signatureIsValid = await verifySiweSignature({
     address,
     message,
     signature: signature as Hex,
+    chainId,
   })
   if (!signatureIsValid) {
     return Response.json({ error: "signature does not match address" }, { status: 401 })

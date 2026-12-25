@@ -28,7 +28,7 @@ function renderSwap() {
 
 describe("SwapPageClient", () => {
   // Prod 2026-09-23: a guest on /swap saw only a disabled "Select assets" button.
-  it("offers a guest Connect wallet instead of a disabled button", () => {
+  it("offers a guest Get Started instead of a disabled button", () => {
     render(
       <TransactAccessContext.Provider value="guest">
         <AvanaSessionsProvider walletId="demo-wallet" persistLocalState={false}>
@@ -36,7 +36,7 @@ describe("SwapPageClient", () => {
         </AvanaSessionsProvider>
       </TransactAccessContext.Provider>,
     )
-    expect(screen.getByRole("link", { name: "Connect wallet" })).toHaveAttribute("data-look", "step")
+    expect(screen.getByRole("link", { name: "Get Started" })).toHaveAttribute("data-look", "step")
     // A guest has no wallet: no balance line, never "Balance: 0".
     expect(screen.queryByText(/balance:/i)).toBeNull()
   })
@@ -55,7 +55,7 @@ describe("SwapPageClient", () => {
     expect(screen.getAllByText(/Step 1 of 3/).length).toBeGreaterThan(0)
   })
 
-  // QA #12 (23 Dec): a switch between Sell and Buy, keyboard reachable, off while Buy is empty.
+  // A switch between Sell and Buy, keyboard reachable, off while Buy is empty.
   it("switches the Sell and Buy tokens", () => {
     renderSwap()
     const flip = screen.getByRole("button", { name: "Switch tokens" })

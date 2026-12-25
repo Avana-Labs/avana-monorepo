@@ -82,7 +82,7 @@ describe("LoopDebtCard", () => {
     expect(within(card).getByRole("button", { name: /Current debt: 570\.67/ })).toBeInTheDocument()
   })
 
-  // M17 (3 Dec 2026): the field read "99.989495 USDT". It takes the amount fields' precision: two decimals for a
+  // M17: the field read "99.989495 USDT". It takes the amount fields' precision: two decimals for a
   // stablecoin, off its peg too, and about a cent's worth for any other token (six for ETH at $2,000).
   it("shows the debt at the amount fields' precision", () => {
     const shown = (debtSymbol: string, tokens: number, priceUsd: number) => {
@@ -120,7 +120,7 @@ describe("LoopDebtCard", () => {
     const [collateralCard, debtField] = screen.getAllByTestId("action-amount-card")
     expect(collateralCard).toHaveAttribute("data-tone", "raised")
     expect(within(collateralCard!).getByText("Collateral")).toBeInTheDocument()
-    expect(within(collateralCard!).getByText("LP")).toBeInTheDocument()
+    expect(within(collateralCard!).queryByText(/\bLP\b/)).toBeNull()
     expect(debtField).toHaveAttribute("data-tone", "inset")
     const ruler = screen.getByText("Target leverage")
     expect(debtField!.compareDocumentPosition(ruler) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

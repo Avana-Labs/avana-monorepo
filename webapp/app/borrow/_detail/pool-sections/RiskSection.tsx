@@ -22,7 +22,7 @@ type Props = {
   /**
    * What the card's premium is. A Borrow page's is a share of the base rate ("12.00% of base rate"). An Earn page's
    * (`depositYield`) is the APY points borrowers' risk premiums add to the Deposit APY, the row's green "+0.89%": it
-   * read "0.89% of base rate", which it is not (E2, 23 Dec).
+   * read "0.89% of base rate", which it is not (E2).
    */
   premiumKind?: "baseRateShare" | "depositYield"
 }
@@ -165,7 +165,7 @@ export function RiskSection({ detail, premiumKind = "baseRateShare" }: Props) {
   }, [risk.metrics])
 
   // The debt reserve's utilization is the Hub's, shared by every Spoke: it says so, so a Spoke page never reads it as
-  // its own (Josue, 22 Dec).
+  // its own.
   const factors = (risk.factors ?? []).map((factor) =>
     factor.id === "debtLiquidity" && factor.label === "Debt reserve utilization" ? { ...factor, label: "Hub utilization" } : factor,
   )
@@ -187,7 +187,7 @@ export function RiskSection({ detail, premiumKind = "baseRateShare" }: Props) {
   const noPremium = risk.premiumBps === 0 && !risk.premiumMaxBps
   // One band for the card, on both networks: the premium's, on Aave's 10–50% scale (`riskLevelFromBps`). The header,
   // the gauge and the premium row all read it; a 25% premium read "Moderate 35/100", "Low 20/100" and "High 68/100" on
-  // three pages (22 Dec QA). Each market check keeps its own pill on its row; a market's composite "Risk score" row
+  // three pages. Each market check keeps its own pill on its row; a market's composite "Risk score" row
   // keeps its points and reads its score on the same bands.
   const premiumBps = riskPremiumBpsOf(risk)
   const headlineLevel = noPremium ? risk.level : riskLevelFromBps(premiumBps)
@@ -199,7 +199,7 @@ export function RiskSection({ detail, premiumKind = "baseRateShare" }: Props) {
     risk.premiumMaxBps != null
       ? `${premiumPct(risk.premiumBps)}–${premiumPct(risk.premiumMaxBps)}%`
       : `${noPremium ? "0.00" : premiumPct(risk.premiumBps)}%`
-  // The bps is the headline and the share sits small beside it (Josue, 23 Dec: "2500 bps (25.00% of base rate)").
+  // The bps is the headline and the share sits small beside it.
   // Earn's needs no words: "(0.89%)".
   const premiumText = `${risk.premiumMaxBps != null ? `${risk.premiumBps}–${risk.premiumMaxBps}` : risk.premiumBps} bps`
   const premiumShare =
@@ -233,7 +233,7 @@ export function RiskSection({ detail, premiumKind = "baseRateShare" }: Props) {
                 </SectionCardSupportingLabel>
               ) : null}
             </div>
-            {/* Room on a phone for the help icon's 44px tap area, which ran 2px past a 375px screen (23 Dec QA). */}
+            {/* Room on a phone for the help icon's 44px tap area, which ran 2px past a 375px screen. */}
             <div className="flex flex-col items-center max-sm:pe-3.5">
               <div className="flex items-start gap-1">
                 <RiskGauge

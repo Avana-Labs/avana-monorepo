@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react"
 
 /**
- * Ask AI's phone chat, as the Claude app sets it (F24, 23 Dec): a "Previous message" pill that steps back through the
+ * Ask AI's phone chat: a "Previous message" pill that steps back through the
  * questions, a round ↓ to the latest answer, and a thread that sits on the keyboard.
  */
 
@@ -43,7 +43,19 @@ export function askAIQuestionTops(viewport: HTMLElement): number[] {
   )
 }
 
-type VisualViewportLike = { height: number; offsetTop: number; scale?: number }
+/**
+ * Whether a table sits under the "Previous message" pill (the view's top `ASK_AI_QUESTION_GAP` pixels): the pill hides
+ * there, so it never covers a table's header or a row's figures.
+ */
+export function askAITableUnderPill(viewport: HTMLElement): boolean {
+  const top = viewport.getBoundingClientRect().top
+  return Array.from(viewport.querySelectorAll("table")).some((table) => {
+    const box = table.getBoundingClientRect()
+    return box.top < top + ASK_AI_QUESTION_GAP && box.bottom > top
+  })
+}
+
+type VisualViewportLike ={ height: number; offsetTop: number; scale?: number }
 
 /**
  * The visible screen's height while a phone keyboard covers the page's bottom, else 0. A phone keyboard shrinks the

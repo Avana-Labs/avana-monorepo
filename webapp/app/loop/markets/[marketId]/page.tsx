@@ -1,7 +1,10 @@
 import { connection } from "next/server"
 import { OpenInNetwork } from "@/app/components/network-mode/open-in-network"
+import { SandboxOnlyMarket } from "@/app/components/network-mode/sandbox-only-market"
+import { networkWithoutSandboxMarket } from "@/app/lib/sandbox-mode/sandbox-only-market"
 import { isSandboxRequest, networkOfMissingMarket } from "@/app/lib/network-mode/server"
 import type { Metadata } from "next"
+import { localizedTitle } from "@/app/lib/i18n/server-title"
 import { notFound, permanentRedirect } from "next/navigation"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { fetchLoopMarketDetail } from "@/app/lib/loop-system/data-server"
@@ -18,7 +21,6 @@ type PageProps = {
 }
 
 // The root layout's title template adds " | Avana".
-const FALLBACK_TITLE = "Loop market"
 
 /** "USDC / USDT · Borrow USDC": the pool and the debt it borrows (English, for SEO). */
 function loopPageTitle(detail: LoopMarketDetail) {
@@ -31,7 +33,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   await connection()
   const { marketId } = await params
   const detail = await fetchLoopMarketDetail(marketId).catch(() => null)
-  if (!detail) return { title: FALLBACK_TITLE, description: FALLBACK_DESCRIPTION }
+  if (!detail) return { title: await localizedTitle("Page not found"), description: FALLBACK_DESCRIPTION }
   return buildSeoMetadata({
     title: `${loopPageTitle(detail)} · Loop`,
     description: loopAboutDescription(detail.market),
@@ -70,6 +72,8 @@ export default async function LoopMarketDetailPage({ params }: PageProps) {
     // Another network's market (a shared Sepolia link in a Sandbox tab) opens there, not on a 404.
     const elsewhere = await networkOfMissingMarket(marketId)
     if (elsewhere) return <OpenInNetwork mode={elsewhere} />
+    const network = await networkWithoutSandboxMarket("loop", marketId)
+    if (network) return <SandboxOnlyMarket product="loop" network={network} />
     notFound()
   }
   // One page per (pool, debt): a band's slug moves to the pool's canonical one.

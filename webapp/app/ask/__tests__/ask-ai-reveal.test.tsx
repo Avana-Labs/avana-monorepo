@@ -1,6 +1,6 @@
 import { act, cleanup, render, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { AskAIMarkdown, bulletsAsList } from "../components/ask-ai-markdown"
+import { AskAIMarkdown, bulletsAsList, withoutEmptyCents } from "../components/ask-ai-markdown"
 import { settleMarkdown, useRevealedText } from "../components/ask-ai-reveal"
 
 const ANSWER = "Your net value is $223,852.57. You supply 688.11 GHO and hold one pledged LP, DAI/USDT, worth $1,500."
@@ -47,6 +47,22 @@ describe("a reply being played out", () => {
     expect(result.current[0].length).toBeLessThan(ANSWER.length)
     frames(120)
     expect(result.current).toEqual([ANSWER, false])
+  })
+
+  it("plays the rest of a finished reply out in about 0.3 s, however long, still word by word", () => {
+    const long = ANSWER.repeat(20)
+    const { result, rerender } = renderHook(({ streaming }) => useRevealedText(long, streaming), { initialProps: { streaming: true } })
+    frames(10)
+    const before = result.current[0].length
+    expect(before).toBeLessThan(long.length / 2)
+    rerender({ streaming: false })
+    frames(9)
+    // Half the time, about half of what was left.
+    expect(result.current[0].length).toBeGreaterThan(before + (long.length - before) * 0.3)
+    expect(result.current[0].length).toBeLessThan(before + (long.length - before) * 0.75)
+    expect(result.current[0]).toMatch(/\s$/)
+    frames(12)
+    expect(result.current).toEqual([long, false])
   })
 
   it("shows what there is at once when motion is reduced", () => {
@@ -107,5 +123,16 @@ describe("the reply's words", () => {
       "Meteora DAMM V2: 2.32% APY.",
       "Uniswap v2: 3.55% APY.",
     ])
+  })
+
+  it("drop a large dollar amount's empty .00, and keep real cents, small amounts, token amounts and code", () => {
+    expect(withoutEmptyCents("GHO holds $20,275,371.00, of which $1,204.50 is yours.")).toBe(
+      "GHO holds $20,275,371, of which $1,204.50 is yours.",
+    )
+    for (const kept of ["$500.00", "10,000.00 USDC", "$1,000.005", "```\n$2,000.00\n```"]) expect(withoutEmptyCents(kept)).toBe(kept)
+    const table = "| Asset | Deposits |\n| --- | --- |\n| GHO | $20,275,371.00 |"
+    const { container } = render(<AskAIMarkdown text={table} />)
+    expect(container).toHaveTextContent("$20,275,371")
+    expect(container).not.toHaveTextContent(".00")
   })
 })

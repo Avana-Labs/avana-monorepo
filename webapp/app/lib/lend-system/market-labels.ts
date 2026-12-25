@@ -1,5 +1,6 @@
 import { CATEGORY_CHIPS, categorizeMarket } from "@/app/lib/markets/category"
 import { formatBorrowPairLabel } from "@/app/lib/borrow-market-rows"
+import { localizeFigureLabel } from "@/app/lib/currency/format"
 
 type LendMarketMeta = {
   /** The asset's group as Earn's list files it ("Forex Based"), from the list's own chips. */
@@ -12,7 +13,7 @@ type LendMarketMeta = {
  * Each Lend asset's market, as the Lend catalog names it (sandbox/app/lib/data/catalog/lend: ETH and BTC "Native",
  * stETH "Liquid Staking", GHO "Prime", …). Kept here, not imported, so the Lend card does not load the Sandbox catalog;
  * market-tiers.test.ts checks every catalog asset against it. Since becd753 ran Sandbox's Lend on this card, every
- * market read "Core" (A12, Josue 3 Dec 2026: ETH said "Native" before).
+ * market read "Core" (A12: ETH said "Native" before).
  */
 export const LEND_MARKET_TIERS: Readonly<Record<string, string>> = {
   USDC: "Core",
@@ -22,6 +23,8 @@ export const LEND_MARKET_TIERS: Readonly<Record<string, string>> = {
   GHO: "Prime",
   USDG: "Stable",
   RLUSD: "Stable",
+  DAI: "Core",
+  CRVUSD: "Core",
   ETH: "Native",
   STETH: "Liquid Staking",
   WSTETH: "Liquid Staking",
@@ -55,7 +58,7 @@ function marketTierOf(symbol: string): string {
 
 /**
  * One category source: an action names an asset's group as the Earn list groups it (`CATEGORY_CHIPS.lend`), so GHO is
- * "Forex Based" in both (it read "Stable" in the Deposit form, QA 22 Dec), then the catalog's market tier.
+ * "Forex Based" in both (it read "Stable" in the Deposit form), then the catalog's market tier.
  */
 function lendCategoryLabel(symbol: string): string {
   const id = categorizeMarket(symbol)
@@ -67,15 +70,25 @@ export function getLendMarketMeta(symbol: string): LendMarketMeta {
 }
 
 /** Dropdown sublabel: the Earn list's group and the market tier ("Forex Based · Prime"). */
-export function formatLendMarketDropdownSublabel(symbol: string) {
+export function formatLendMarketDropdownSublabel(symbol: string, t: Translate = asWritten) {
   const meta = getLendMarketMeta(symbol)
-  return `${meta.category} · ${meta.marketTier}`
+  return `${t(meta.category)} · ${t(meta.marketTier)}`
+}
+
+type Translate = (key: string) => string
+const asWritten: Translate = (key) => key
+
+/** A detail line's parts ("ETH Based · Liquid Staking", "v3 · 0.30%") in the viewer's language and digits. */
+export function translateDetailLine(line: string, t: Translate): string {
+  return line
+    .split(" · ")
+    .map((part) => localizeFigureLabel(t(part)))
+    .join(" · ")
 }
 
 /** Position / review market line (e.g. "GHO · Forex Based · Prime"). */
-export function formatLendMarketValueLabel(symbol: string) {
-  const meta = getLendMarketMeta(symbol)
-  return `${symbol} · ${meta.category} · ${meta.marketTier}`
+export function formatLendMarketValueLabel(symbol: string, t: Translate = asWritten) {
+  return `${symbol} · ${formatLendMarketDropdownSublabel(symbol, t)}`
 }
 
 /** A translation key and the values its placeholders take (each value translated in turn: "Full range"). */
@@ -154,6 +167,6 @@ export function formatLpPoolDetail(detail: LpDetailText | null, t: (key: string)
   if (!detail) return ""
   return t(detail.key).replace(/\{(\w+)\}/g, (match, name: string) => {
     const value = detail.vars?.[name]
-    return value == null ? match : t(value)
+    return value == null ? match : localizeFigureLabel(t(value))
   })
 }

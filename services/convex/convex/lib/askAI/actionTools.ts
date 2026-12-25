@@ -4,6 +4,7 @@ import { createTool } from "@convex-dev/agent"
 import { z } from "zod"
 import type { Id } from "../../_generated/dataModel"
 import { internal } from "../../_generated/api"
+import { healthWatchName, positionsNamed, type WatchablePosition } from "./sandboxSnapshot"
 import { ASK_AI_PRICE_SYMBOLS } from "./symbols"
 
 /**
@@ -57,7 +58,27 @@ const checkinInput = z.object({
   symbol: z.string().min(1).max(16).optional(),
   direction: z.enum(["above", "below"]),
   threshold: z.number().finite(),
+  /** Health only: the one loop or loan the user named, in their words ("USDC/GHO loop", "my WETH loan"). */
+  position: z.string().min(1).max(120).optional(),
 })
+
+/** The position a health check-in names: undefined for all of them, else the one it fits, or what to ask. */
+export function watchedPosition(input: { kind: string; position?: string }, positions: readonly WatchablePosition[]) {
+  if (input.kind !== "health" || !input.position) return undefined
+  const fits = positionsNamed(input.position, positions)
+  if (fits.length === 1) return { position: fits[0]! }
+  const names = (fits.length ? fits : positions).map((row) => row.label)
+  return {
+    refused: {
+      ok: false as const,
+      message: fits.length
+        ? `More than one position fits: ${names.join("; ")}. Ask which one.`
+        : names.length
+          ? `They hold no such position. Theirs are: ${names.join("; ")}.`
+          : "They have no open loop or loan to watch.",
+    },
+  }
+}
 
 const upper = (symbol?: string) => (symbol ?? "").toUpperCase()
 
@@ -65,22 +86,32 @@ const upper = (symbol?: string) => (symbol ?? "").toUpperCase()
  * A Sandbox check-in: the Sandbox tab keeps it (its engine checks it each time prices refresh and its bell shows the
  * alert), so the tool hands it back and the tab sets it from this answer (webapp ask-ai-sandbox-checkins.ts).
  */
-export function sandboxCheckin(input: z.infer<typeof checkinInput>) {
+export function sandboxCheckin(input: z.infer<typeof checkinInput>, position?: WatchablePosition) {
   if (input.kind !== "health" && !input.symbol) return { ok: false as const, message: "Name the token to watch." }
   const symbol = input.symbol?.toLowerCase().slice(0, 16)
-  const what = input.kind === "health" ? "Health factor" : input.kind === "price" ? `${upper(symbol)} price` : `${upper(symbol)} rate`
+  const what = input.kind === "health" ? healthWatchName(position) : input.kind === "price" ? `${upper(symbol)} price` : `${upper(symbol)} rate`
   const value = input.kind === "price" ? `$${input.threshold}` : input.kind === "rate" ? `${input.threshold}%` : `${input.threshold}`
   return {
     ok: true as const,
     sandbox: true as const,
-    checkin: { kind: input.kind, ...(symbol ? { symbol } : {}), direction: input.direction, threshold: input.threshold },
+    checkin: { kind: input.kind, ...(symbol ? { symbol } : {}), direction: input.direction, threshold: input.threshold, ...(position ? { position } : {}) },
     description: `${what} ${input.direction} ${value}`,
     note: "Set in this Sandbox: the alert shows in the bell, and the check-in is listed under Check-ins in the sidebar.",
+    say: CHECKIN_SET,
   }
 }
 
+const CHECKIN_SET = "The check-in IS set. Confirm it in one sentence, with what it watches. Never say it could not be set."
+
+/** The same check-in already on: asked for twice, it was added twice and alerted twice. A paused one does not count. */
+export function sameActiveCheckin(description: string, rows: ReadonlyArray<{ description: string; paused: boolean }>) {
+  return rows.some((row) => !row.paused && row.description === description)
+    ? { ok: true as const, alreadySet: true as const, description, say: "This check-in was already on, so nothing was added. Say in one sentence that it is already set, with what it watches." }
+    : null
+}
+
 export function createAskAIActionTools(turnId: Id<"askAITurns">) {
-  type Owner = { sandbox: true; checkins: { id: string; description: string; paused: boolean }[] } | { sandbox: false; wallet: string | null }
+  type Owner = { positions: WatchablePosition[] } & ({ sandbox: true; checkins: { id: string; description: string; paused: boolean }[] } | { sandbox: false; wallet: string | null })
   const ownerOf = (ctx: { runQuery: (q: typeof internal.askAITools.checkinOwnerForTurn, a: { turnId: Id<"askAITurns"> }) => Promise<Owner> }) =>
     ctx.runQuery(internal.askAITools.checkinOwnerForTurn, { turnId })
   return {
@@ -98,13 +129,24 @@ export function createAskAIActionTools(turnId: Id<"askAITurns">) {
     }),
     create_checkin: createTool({
       description:
-        "Create a read-only check-in that alerts the user in the app: a token price above/below a USD value, their lowest health factor below a value, or a token's lending rate (percent) above/below a value. Never trades.",
+        "Create a read-only check-in that alerts the user in the app: a token price above/below a USD value, a health factor below a value (their lowest of all positions, or one loop or loan when they name it: pass their words for it as position), or a token's lending rate (percent) above/below a value. Never trades.",
       inputSchema: checkinInput,
       execute: async (ctx, input): Promise<unknown> => {
         const owner = await ownerOf(ctx)
-        if (owner.sandbox) return sandboxCheckin(input)
+        const watched = watchedPosition(input, owner.positions)
+        if (watched?.refused) return watched.refused
+        const position = watched?.position
+        if (owner.sandbox) {
+          const made = sandboxCheckin(input, position)
+          return (made.ok && sameActiveCheckin(made.description, owner.checkins)) || made
+        }
         if (!owner.wallet) return { walletRequired: true, message: "Connect a wallet to set check-ins." }
-        return ctx.runMutation(internal.askAICheckins.createForWallet, { wallet: owner.wallet, ...input })
+        const { position: _named, ...watch } = input
+        const asked = sandboxCheckin(input, position)
+        const already = asked.ok && sameActiveCheckin(asked.description, await ctx.runQuery(internal.askAICheckins.listForWallet, { wallet: owner.wallet }))
+        if (already) return already
+        const made = await ctx.runMutation(internal.askAICheckins.createForWallet, { wallet: owner.wallet, turnId, ...watch, ...(position ? { position } : {}) })
+        return made.ok ? { ...made, say: CHECKIN_SET } : made
       },
     }),
     list_checkins: createTool({

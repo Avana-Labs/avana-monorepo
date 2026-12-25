@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react"
+import type { FunctionReference, FunctionReturnType } from "convex/server"
 import { fetchSiweAccessToken, getSiweSession } from "@/app/lib/siwe/auth-store"
 import { useLiveSiweToken } from "@/app/lib/siwe/use-siwe-auth"
 import {
@@ -19,8 +20,7 @@ import { AskAILoadingBody } from "./components/ask-ai-skeleton"
 import { CONVEX_CLIENT_OPTIONS } from "@/app/lib/convex/client-options"
 import { parkWhileHidden } from "@/app/lib/convex/park-hidden-socket"
 
-// Guest-session failures in plain words; never the raw status code. There is no per-network limit on guest sessions
-// (Josue, 23 Dec 2026), so any failure, a BotID 403 included, reads as "unavailable" with a Retry.
+// Guest-session failures in plain words; never the raw status code. There is no per-network limit on guest sessions, so any failure, a BotID 403 included, reads as "unavailable" with a Retry.
 // "not_configured" is a server without the settings Ask AI needs (no Convex URL in this build, no signing key): it says
 // so instead of failing silently, and retrying cannot help.
 const GUEST_SESSION_ERRORS = {
@@ -41,23 +41,46 @@ export function askAIBackendClient(): ConvexReactClient | null {
   return pageClientServesAsk && getSiweSession() ? getSiweConvexClient() : askAIConvexClient
 }
 
+/** The session's token: the wallet's, else the guest's, minted again when it has run out. */
+async function sessionToken(forceRefreshToken: boolean): Promise<string | null> {
+  // A wallet session whose token cannot be fetched (an expired cookie, a session from another network) asks as a
+  // guest instead of leaving Ask AI signed out, where every read fails.
+  if (getSiweSession()) {
+    const walletToken = await fetchSiweAccessToken(forceRefreshToken).catch(() => null)
+    if (walletToken) return walletToken
+  }
+  const current = getAskAIGuestToken()
+  if (current && !forceRefreshToken) return current.jwt
+  return (await refreshAskAIGuestToken()) ?? current?.jwt ?? null
+}
+
+/**
+ * One call to Ask AI's backend that does not need the page: dictation goes on while the person is on another page or
+ * tab, where the page's own connection is signed out (its provider is gone) or parked (park-hidden-socket.ts).
+ */
+export async function askAIDetachedAction<Action extends FunctionReference<"action">>(
+  action: Action,
+  args: Action["_args"],
+): Promise<FunctionReturnType<Action> | null> {
+  if (!askAIConvexClient || !convexUrl) return null
+  const token = await sessionToken(false)
+  if (!token) return null
+  const { ConvexHttpClient } = await import("convex/browser")
+  const client = new ConvexHttpClient(convexUrl)
+  client.setAuth(token)
+  return await client.action(action, args)
+}
+
 function useAskAIAuth() {
   const guest = useAskAIGuestToken()
   const siwe = useLiveSiweToken()
   // Convex calls this before the token expires (forceRefreshToken) and after any auth-expired
   // error. Reading the stores here (rather than closing over a snapshot) keeps it current, and
   // re-minting on refresh is what stops a guest session from silently dropping at the 1h TTL.
-  const fetchAccessToken = useCallback(async ({ forceRefreshToken }: { forceRefreshToken: boolean }) => {
-    // A wallet session whose token cannot be fetched (an expired cookie, a session from another network) asks as a
-    // guest instead of leaving Ask AI signed out, where every read fails.
-    if (getSiweSession()) {
-      const walletToken = await fetchSiweAccessToken(forceRefreshToken).catch(() => null)
-      if (walletToken) return walletToken
-    }
-    const current = getAskAIGuestToken()
-    if (current && !forceRefreshToken) return current.jwt
-    return (await refreshAskAIGuestToken()) ?? current?.jwt ?? null
-  }, [])
+  const fetchAccessToken = useCallback(
+    ({ forceRefreshToken }: { forceRefreshToken: boolean }) => sessionToken(forceRefreshToken),
+    [],
+  )
   const isAuthenticated = siwe != null || guest != null || getSiweSession() != null
   return { isLoading: false, isAuthenticated, fetchAccessToken }
 }

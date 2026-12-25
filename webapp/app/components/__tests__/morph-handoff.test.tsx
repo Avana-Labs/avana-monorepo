@@ -31,7 +31,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-// List <-> detail morph (Josue, 2 Dec 2026): the pressed row flies into the loading shell's hero, the page replaces
+// List <-> detail morph: the pressed row flies into the loading shell's hero, the page replaces
 // the shell in place, and the page's hero holds the names so going back shrinks it into its row.
 describe("detail hero morph handoff", () => {
   it("names the page's hero at once when the page arrives without a loading shell", () => {
@@ -123,7 +123,7 @@ describe("detail hero as the morph target of its own page", () => {
     navigation.pathname = "/loop"
     const href = "/loop/markets/pressed--usdt"
     const { unmount } = render(<PressableRow href={href} title="Pressed row" />)
-    fireEvent.pointerDown(screen.getByTestId("row"))
+    fireEvent.click(screen.getByTestId("row"))
     unmount()
 
     navigation.pathname = href
@@ -134,6 +134,29 @@ describe("detail hero as the morph target of its own page", () => {
       </>,
     )
     expect(screen.getByTestId("armed").dataset.title).toBe("Pressed row")
+  })
+
+  // Replaced before the click has run, the piece under the mouse loses it: the first click on a row did nothing.
+  it("keeps the pressed piece in place until the row's own click has run", () => {
+    navigation.pathname = "/borrow"
+    const open = vi.fn()
+    function Row() {
+      const morph = useMorphSource({ href: "/borrow/collateral/first-click", title: "First click", icons: [] })
+      return (
+        <button type="button" data-testid="row" {...morph.handlers} onClick={open}>
+          <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
+            <span data-testid="piece">First click</span>
+          </MorphPart>
+        </button>
+      )
+    }
+    render(<Row />)
+    const piece = screen.getByTestId("piece")
+    fireEvent.pointerDown(piece)
+    expect(screen.getByTestId("piece")).toBe(piece)
+    fireEvent.click(piece)
+    expect(open).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId("piece")).not.toBe(piece)
   })
 })
 

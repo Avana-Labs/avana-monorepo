@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
-  usePathname: () => "/actions/lend/deposit",
+  usePathname: () => "/actions/deposit",
   useSearchParams: () => new URLSearchParams(),
 }))
 vi.mock("@/app/components/action-page/sidebar-swap-action", () => ({
@@ -31,14 +31,14 @@ import { ActionPageClient } from "@/app/components/action-page/action-page-clien
 
 afterEach(() => cleanup())
 
-// C16 (Josue, 3 Dec 2026): a full-page action is the action alone. Swap is a tab of the detail pages' panels only.
+// C16: a full-page action is the action alone. Swap is a tab of the detail pages' panels only.
 describe("a full-page action", () => {
   it.each([
     ["lend", "deposit", "lend-deposit"],
     ["borrow", "borrow", "borrow-borrow"],
     ["borrow", "supply", "borrow-supply"],
     ["borrow", "repay", "borrow-repay"],
-  ] as const)("/actions/%s/%s shows the action with no tab row and no Swap tab", (product, kind, testId) => {
+  ] as const)("%s/%s shows the action with no tab row and no Swap tab", (product, kind, testId) => {
     render(<ActionPageClient product={product} kind={kind} />)
     expect(screen.getByTestId(testId)).toBeInTheDocument()
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument()

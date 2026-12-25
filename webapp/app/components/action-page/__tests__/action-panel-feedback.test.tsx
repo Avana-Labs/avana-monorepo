@@ -195,7 +195,7 @@ describe("loop leverage cap", () => {
 
 describe("closing a full action page", () => {
   it("returns to the page it was opened from", () => {
-    window.history.replaceState(null, "", "/actions/borrow/borrow?return=%2Fborrow%2Fassets%2Fusdc")
+    window.history.replaceState(null, "", "/actions/borrow?return=%2Fborrow%2Fassets%2Fusdc")
     expect(actionReturnParams()).toEqual({ return: "/borrow/assets/usdc" })
     const { result } = renderHook(() => useActionClose("/borrow/assets/usdc"))
     act(() => result.current())
@@ -204,8 +204,8 @@ describe("closing a full action page", () => {
   })
 
   it("goes back in the tab when it was opened without a return page", () => {
-    window.history.replaceState(null, "", "/actions/borrow/borrow")
-    window.history.pushState(null, "", "/actions/borrow/borrow")
+    window.history.replaceState(null, "", "/actions/borrow")
+    window.history.pushState(null, "", "/actions/borrow")
     const { result } = renderHook(() => useActionClose("/borrow"))
     act(() => result.current())
     expect(back).toHaveBeenCalled()

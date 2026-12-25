@@ -92,7 +92,7 @@ const expectAll = (text: string, labels: string[]) => {
 
 const RISK = ["Staked", "Staking target", "Avana Deficits Offset", "GHO reserve deficit"]
 
-// A12 (Josue, 3 Dec 2026): Umbrella's tabs use the same plain summary. 22 Dec: the closed line is only the cost
+// A12: Umbrella's tabs use the same plain summary. 22 Dec: the closed line is only the cost
 // (Avana fee · gas); the headline and the reserve's risk figures open from the chevron, never the fee again.
 describe("Umbrella summaries", () => {
   it("Stake: the fee on the line, Reward APY behind the chevron once an amount is typed", () => {
@@ -133,7 +133,7 @@ describe("Umbrella summaries", () => {
     expectAll(all, ["Claim total", "Covered reserve", ...RISK])
   })
 
-  // 17 Dec: the row waits for its estimate; no gas price is read here, so it is not drawn (it read a bare "—").
+  // The row waits for its estimate; no gas price is read here, so it is not drawn (it read a bare "—").
   it("leaves the network cost out while it cannot be read", () => {
     renderTab("stake")
     fireEvent.change(screen.getAllByRole("textbox")[0]!, { target: { value: "1" } })

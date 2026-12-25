@@ -175,12 +175,12 @@ export function LiveAccruingUsd({
   return <LiveUsd value={value} fractionDigits={fractionDigits} fit={fit} />
 }
 
-/** A "today" line's decimals: the app's two for every $ amount ("+$4.11", never "+$4.1119" or "+$0.0000", 23 Dec review). */
+/** A "today" line's decimals: the app's two for every $ amount ("+$4.11", never "+$4.1119" or "+$0.0000"). */
 const TODAY_DIGITS = 2
 
 /**
  * What a position has earned since midnight, counting up live: the line under Portfolio's Earned figure, as the 24h
- * change sits under a token's Value (Josue, 22 Dec). `ratePerYearUsd` = supplied × APY. Never more than the position's
+ * change sits under a token's Value. `ratePerYearUsd` = supplied × APY. Never more than the position's
  * whole interest (`totalUsd`, as of when it arrived): a deposit made this morning has earned only since then.
  */
 export function LiveEarnedTodayUsd({
@@ -194,6 +194,14 @@ export function LiveEarnedTodayUsd({
   asOfMs?: number | null
 }) {
   const today = useTodayUsd(ratePerYearUsd, totalUsd, asOfMs)
+  // Under half a cent reads as the wallet table's unchanged 24h line does: "• $0.00", no arrow and no green.
+  if (today < 0.005) {
+    return (
+      <span className="whitespace-nowrap tabular-nums text-muted-foreground">
+        • <LiveUsd value={0} fractionDigits={TODAY_DIGITS} />
+      </span>
+    )
+  }
   return (
     <span className="whitespace-nowrap tabular-nums text-success">
       ▲ +<LiveUsd value={today} fractionDigits={TODAY_DIGITS} />

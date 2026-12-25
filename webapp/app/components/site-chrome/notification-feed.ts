@@ -7,7 +7,7 @@ import {
   TrendingUp,
   type IconComponent,
 } from "@/app/components/icons"
-import { localizeFigureLabel } from "@/app/lib/currency/format"
+import { formatShortUnit, localizeFigureLabel } from "@/app/lib/currency/format"
 import { notificationPhrase, renderNotificationText } from "@/convex/lib/notificationText"
 
 /*
@@ -44,12 +44,12 @@ export function relativeTime(at: number, now: number): string {
   const seconds = Math.max(0, Math.floor((now - at) / 1000))
   if (seconds < 60) return "now"
   const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes}m`
+  if (minutes < 60) return formatShortUnit(minutes, "minute")
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours}h`
+  if (hours < 24) return formatShortUnit(hours, "hour")
   const days = Math.floor(hours / 24)
-  if (days < 7) return `${days}d`
-  return `${Math.floor(days / 7)}w`
+  if (days < 7) return formatShortUnit(days, "day")
+  return formatShortUnit(Math.floor(days / 7), "week")
 }
 
 const CATEGORY_ICONS: Record<NotificationCategory, { icon: IconComponent; tone: string }> = {

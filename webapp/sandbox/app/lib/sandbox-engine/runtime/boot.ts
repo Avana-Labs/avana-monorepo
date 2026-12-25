@@ -35,6 +35,8 @@ export const PERSIST_VERSION = 7
 async function healRestoredSession(engine: SandboxEngine, wallet: string) {
   await engine.runMutation("prices:requoteAliases", {}).catch(() => undefined)
   await engine.runMutation("sandbox/umbrella:healSeedBalances", { wallet }).catch(() => undefined)
+  // A position left below a health factor of 1.00 while the tab was closed is liquidated as the session opens.
+  await engine.runMutation("sandbox/liquidations:liquidateUnhealthy", { wallet }).catch(() => undefined)
 }
 
 /** Quote rows stamped "now" so validated-price reads treat them as fresh until the live refresh. */

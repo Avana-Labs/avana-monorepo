@@ -6,13 +6,25 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { parseLocaleNumber } from "@/app/lib/currency/locale-digits"
 import { cn } from "@/lib/utils"
 
+// Hidden chips leave the row to the label: a long one ("Sicherheiten hinzufügen") wrapped beside empty space.
+const HIDDEN_TAKES_NO_ROOM_CLASS =
+  "absolute end-0 group-hover/field:static group-focus-within/field:static [@media(hover:none)]:static"
+
+/** The label beside the chips: one line, cut only while the chips show. Touch screens always show them, so it wraps. */
+export const FIELD_LABEL_BESIDE_ASIDE_CLASS = "min-w-0 [@media(hover:hover)]:truncate"
+
 /**
  * Uniswap's hover helpers on a Sell/Buy box: they sit in the label row and show while the box is hovered or focused
  * (always on touch screens, which have no hover). The field must carry the `group/field` class (SwapStyleField does).
  */
 export function FieldHoverAside({ children }: { children: ReactNode }) {
   return (
-    <div className="-my-1 flex items-center gap-1 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100 opacity-0 transition-opacity duration-150 group-hover/field:opacity-100 group-focus-within/field:opacity-100 pointer-events-none group-hover/field:pointer-events-auto group-focus-within/field:pointer-events-auto">
+    <div
+      className={cn(
+        HIDDEN_TAKES_NO_ROOM_CLASS,
+        "-my-1 flex items-center gap-1 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100 opacity-0 transition-opacity duration-150 group-hover/field:opacity-100 group-focus-within/field:opacity-100 pointer-events-none group-hover/field:pointer-events-auto group-focus-within/field:pointer-events-auto",
+      )}
+    >
       {children}
     </div>
   )

@@ -16,7 +16,7 @@ export type SiweCheck = {
   now?: Date
 }
 
-export type SiweCheckResult = { ok: true; address: Address } | { ok: false; status: 400 | 401; error: string }
+export type SiweCheckResult = { ok: true; address: Address; chainId: number } | { ok: false; status: 400 | 401; error: string }
 
 const fail = (status: 400 | 401, error: string): SiweCheckResult => ({ ok: false, status, error })
 
@@ -67,5 +67,5 @@ export function checkSiweMessage(message: string, check: SiweCheck): SiweCheckRe
   if (!validateSiweMessage({ message: parsed, domain: check.host, nonce: check.nonce, time: now })) {
     return fail(401, "SIWE message is not valid now")
   }
-  return { ok: true, address }
+  return { ok: true, address, chainId }
 }

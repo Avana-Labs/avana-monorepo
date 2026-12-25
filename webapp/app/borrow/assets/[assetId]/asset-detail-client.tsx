@@ -34,7 +34,7 @@ import { plainFigure } from "@/app/lib/currency/locale-digits"
  * the base rate, with the green "+X%" range its collaterals' risk premiums add under it (`premiumApyRange` over the
  * Risk Module's lowest and highest premium, as the Borrowable list shows it). `exactAprPct` is the unrounded base APR
  * (the rate model's), so the APY is not compounded from the stat's two-decimal text (7.03% beside Loop's and the
- * list's 7.02%, 22 Dec QA).
+ * list's 7.02%).
  */
 function borrowApyStat<T extends { label: string; value: string; riskPremiumLabel?: string }>(
   stat: T,
@@ -89,7 +89,7 @@ export function AssetDetailClient({ detail: serverDetail }: Props) {
   const { walletAddress } = React.useContext(AvanaIdentityContext) ?? {}
   const session = useBorrowSessionContextOptional()
   const closeHref = `/borrow/assets/${detail.row.id}`
-  // UX19 (Josue, 5 Dec): the identity row names the pool family the asset is borrowed against ("Uniswap v3 Stable"),
+  // UX19: the identity row names the pool family the asset is borrowed against ("Uniswap v3 Stable"),
   // the name the Borrow list titles its Spoke's section with (its listing name, else its markets' venue, as Sandbox's
   // "Uniswap v3 Stable LPs"), when the asset's own labels carry none.
   const spokeName = React.useMemo(() => {
@@ -102,7 +102,7 @@ export function AssetDetailClient({ detail: serverDetail }: Props) {
     }
     return null
   }, [detail.row.spokeId, session?.state?.markets])
-  // The asset's own parameters (23 Dec): its borrow cap, and the Hub's reserve factor from Key Statistics' source.
+  // The asset's own parameters: its borrow cap, and the Hub's reserve factor from Key Statistics' source.
   const about = withGovernanceParameterView(
     detail.about,
     detail.protocolParameters,

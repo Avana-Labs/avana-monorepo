@@ -7,6 +7,7 @@ import {
   ActionSessionUnavailable,
   shouldShowActionSessionLoading,
 } from "@/app/components/action-page/action-session-loading"
+import { loopTokensOfId } from "@/app/components/action-page/link-tokens"
 import { DetailSidebarActionCard } from "@/app/components/action-page/detail-sidebar-action-card"
 import { TransactAccessContext } from "@/app/lib/transact-access"
 
@@ -18,7 +19,7 @@ describe("ActionSessionLoading", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Loading wallet position")
   })
 
-  // QA, 22 Dec: on Sepolia with no wallet the sidebar still said "Loading wallet position". A guest has none to wait
+  // On Sepolia with no wallet the sidebar still said "Loading wallet position". A guest has none to wait
   // for: the form at rest with its connect button.
   it("waits on no wallet position for a guest", () => {
     render(
@@ -28,10 +29,10 @@ describe("ActionSessionLoading", () => {
     )
     expect(screen.queryByText("Loading wallet position")).not.toBeInTheDocument()
     expect(screen.queryByRole("status")).not.toBeInTheDocument()
-    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Connect wallet")
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Get Started")
   })
 
-  // A13 (3 Dec 2026): the form waiting on its data is the form itself: its label, the amount at "0", "$0.00" and the
+  // A13: the form waiting on its data is the form itself: its label, the amount at "0", "$0.00" and the
   // action's own button, disabled. No grey bars and no "Loading…" button.
   it("draws the form with 0, $0.00 and its own disabled button, never bars or Loading…", () => {
     render(
@@ -59,7 +60,7 @@ describe("ActionSessionLoading", () => {
     expect(screen.getByTestId("action-footer-primary")).toBeDisabled()
   })
 
-  // T3 (3 Dec 2026): in a detail sidebar the loading card holds the loaded card's boxes, so nothing there moves when
+  // T3: in a detail sidebar the loading card holds the loaded card's boxes, so nothing there moves when
   // the panel loads (the card dropped 12px under the spoken line and was 16px shorter without the token pill).
   it("keeps the loaded card's boxes in a detail sidebar: the card first, with the token pill's box", () => {
     render(
@@ -74,11 +75,17 @@ describe("ActionSessionLoading", () => {
   })
 
   // B1t: every loaded card shows a pill, so the loading card keeps its box on full pages too.
-  it("keeps the empty pill box on a full page too, with the card first", () => {
+  it("keeps the pill's place on a full page too, drawing no empty chip", () => {
     render(<ActionSessionLoading />)
     const panel = screen.getByTestId("action-session-loading")
     expect(panel.firstElementChild).toBe(screen.getByTestId("action-amount-card"))
-    expect(panel.querySelector(".h-9.rounded-full")).not.toBeNull()
+    expect(panel.querySelector(".h-9.rounded-full")).toHaveClass("invisible")
+  })
+
+  it("names a loop's pool and debt from its link before the markets are read", () => {
+    expect(loopTokensOfId("eth-gho--gho")).toEqual({ pair: ["ETH", "GHO"], debt: "GHO" })
+    expect(loopTokensOfId("sepolia-market-3-105--usdc")).toEqual({ pair: null, debt: "USDC" })
+    expect(loopTokensOfId("")).toEqual({ pair: null, debt: undefined })
   })
 
   // State 5: a failed read is the card's own state: no status line, the button says Try again.

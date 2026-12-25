@@ -84,15 +84,15 @@ export function activityRowSearchMatches(row: PortfolioActivityRow, query: strin
 
 const NO_ROWS: readonly PortfolioActivityRow[] = []
 
-/** A guest's Activity: what a wallet shows here, and the app's one connect step ("Connect wallet"). */
-function ConnectToSeeActivity() {
+/** A guest's Activity: what a wallet shows here, and the app's one connect step ("Get Started"). */
+function ConnectToSeeActivity({ note = "Connect a wallet to see your activity." }: { note?: string }) {
   const { t } = useTranslation()
   const cta = useTransactAccessCta()
   return (
     <div className="flex flex-col items-center gap-4 px-4 py-10 text-center" data-testid="activity-connect">
-      <p className="mb-0 text-[13px] text-muted-foreground">{t("Connect a wallet to see your activity.")}</p>
+      <p className="mb-0 text-[13px] text-muted-foreground">{t(note)}</p>
       <Link href={cta.href} onClick={cta.onClick} className={primaryCtaClass({ size: "compact", className: "px-5" })}>
-        {t(cta.label ?? "Connect wallet")}
+        {t(cta.label ?? "Get Started")}
       </Link>
     </div>
   )
@@ -105,12 +105,12 @@ function ConnectToSeeActivity() {
 export function ActivityPageClient() {
   const { t } = useTranslation()
   // `loading`: the Sandbox engine's rows on their way draw the skeleton rows, as Portfolio's rail does; without it the
-  // page read "No recent activity." for a moment before the rows (QA, 23 Dec).
+  // page read "No recent activity." for a moment before the rows.
   const { rows, walletId, loading } = useSessionActivityRows()
-  // No wallet on a network: the app's connect step, never "No recent activity." (review, 22 Dec).
+  // No wallet on a network: the app's connect step, never "No recent activity.".
   const guest = useTransactAccess() === "guest"
   const rewardsWallet = useRewardsWallet()
-  // The address can open a tab (/activity?tab=rewards, where the Rewards page's old History tab lands); a tap keeps
+  // The address can open a tab (/activity?tab=rewards); a tap keeps
   // the address in step without a server round trip.
   const searchParams = useSearchParams()
   const [tab, setTabState] = useState<ActivityFilterId>(
@@ -174,8 +174,7 @@ export function ActivityPageClient() {
           onChange={setTab}
           ariaLabel={t("Activity filters")}
           // The Rewards page's tabs (Season 1, Referral, Leaderboard): the same size and gaps at every width. On a phone the
-          // seven tabs run past the screen and the row scrolls sideways inside itself, with no scrollbar (Josue, 23 Dec
-          // 2026: the 14px tabs squeezed to fit were too small).
+          // seven tabs run past the screen and the row scrolls sideways inside itself, with no scrollbar (the 14px tabs squeezed to fit were too small).
           listClassName={cn(TAB_LIST_CLASS, "max-sm:px-0")}
           tabClassName={TAB_CLASS}
         />
@@ -185,9 +184,7 @@ export function ActivityPageClient() {
         // transactions, so they stay off.
         <div className="overflow-hidden rounded-radius-md border border-border">
           {!rewardsWallet ? (
-            <p className="px-4 py-10 text-center text-[13px] text-muted-foreground">
-              {t("Connect a wallet to see your AVA history.")}
-            </p>
+            <ConnectToSeeActivity note="Connect a wallet to see your AVA history." />
           ) : hasConvexClient ? (
             <RewardsHistoryList wallet={rewardsWallet} pageSize={ACTIVITY_PAGE_ROWS} />
           ) : (

@@ -49,38 +49,10 @@
   }
 }
 
-/* One ring that opens out from the done screen's check mark and fades, once every fund is in the wallet. */
-.ring {
-  position: relative;
-}
-
-.ring::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 9999px;
-  border: 2px solid rgb(16 185 129);
-  opacity: 0;
-  animation: check-ring 900ms ease-out 120ms 1 both;
-}
-
-@keyframes check-ring {
-  from {
-    opacity: 0.7;
-    transform: scale(1);
-  }
-
-  to {
-    opacity: 0;
-    transform: scale(1.9);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .reveal,
   .wave,
-  .sweep,
-  .ring::after {
+  .sweep {
     animation: none;
   }
 }

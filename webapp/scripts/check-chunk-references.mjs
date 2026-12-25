@@ -2,7 +2,7 @@
 /**
  * Every client chunk the build's server output names (prerendered HTML, RSC payloads, manifests, server code) must be
  * in the build's static output. app.avana.cc's home and Ask AI pages preloaded two chunks each that answered 404 on
- * every visit (#118, 17 Dec 2026). A missing one fails CI and is listed with the server files that name it, which
+ * every visit. A missing one fails CI and is listed with the server files that name it, which
  * point at the route and module behind it.
  */
 import fs from "node:fs"

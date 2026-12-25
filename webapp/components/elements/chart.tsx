@@ -129,7 +129,7 @@ export function Chart({
             <polyline
               points={line}
               fill="none"
-              strokeWidth="1.75"
+              strokeWidth="1.25"
               strokeLinecap="round"
               strokeLinejoin="round"
               vectorEffect="non-scaling-stroke"

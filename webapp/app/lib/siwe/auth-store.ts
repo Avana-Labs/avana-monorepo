@@ -1,5 +1,6 @@
 "use client"
 
+import { endPushOfOtherWallet, forgetPush } from "@/app/lib/push/browser-subscription"
 import { shouldUseOpenGateSession } from "@/app/lib/test-mode"
 import { isJwtExpired } from "./token-expiry"
 import { SIWE_PARKED_COOKIE } from "./parked"
@@ -95,6 +96,7 @@ export function getSiweToken(): SiweToken | null {
 /** Accept an already-minted access token in dev/open-gate mode only. */
 export function setSiweToken(jwt: string, wallet: string) {
   const session = { wallet: wallet.toLowerCase() }
+  endPushOfOtherWallet(session.wallet)
   accessToken = { jwt, wallet: session.wallet }
   applySession(session)
   broadcastSession(session)
@@ -102,6 +104,7 @@ export function setSiweToken(jwt: string, wallet: string) {
 
 export function setSiweSession(wallet: string) {
   const session = { wallet: wallet.toLowerCase() }
+  endPushOfOtherWallet(session.wallet)
   unpark()
   applySession(session)
   broadcastSession(session)
@@ -198,6 +201,8 @@ export async function signOutSiwe(everywhere = false): Promise<boolean> {
   try {
     const response = await fetch(everywhere ? "/api/siwe/logout-all" : "/api/siwe/logout", { method: "POST" })
     if (!response.ok) return false
+    // Signed out: this browser stops getting the wallet's notifications.
+    await forgetPush()
     clearSiweToken()
     return true
   } catch {

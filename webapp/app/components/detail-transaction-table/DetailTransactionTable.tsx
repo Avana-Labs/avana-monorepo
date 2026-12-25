@@ -77,15 +77,15 @@ const WIDE_ONLY = "max-md:hidden lg:max-xl:hidden"
 
 /** The column that starts the row at sm and lg (the # is hidden there): the strip's rounded start and its inset. */
 const FIT_TIME_EDGE = {
-  header: "max-sm:hidden sm:max-md:rounded-l-lg sm:max-md:pl-4 lg:max-xl:rounded-l-lg lg:max-xl:pl-4",
-  cell: "max-sm:hidden sm:max-md:pl-4 lg:max-xl:pl-4 sm:max-md:group-hover:rounded-l-radius-lg lg:max-xl:group-hover:rounded-l-radius-lg",
+  header: "max-sm:hidden sm:max-md:rounded-s-lg sm:max-md:pl-4 lg:max-xl:rounded-s-lg lg:max-xl:pl-4",
+  cell: "max-sm:hidden sm:max-md:pl-4 lg:max-xl:pl-4 sm:max-md:group-hover:rounded-s-radius-lg lg:max-xl:group-hover:rounded-s-radius-lg",
 }
 /** The type follows the # on a phone, the phone figure column after it (C49). */
 const FIT_PHONE_START = { header: "", cell: "" }
 const FIT_PHONE_HIDDEN = { header: "max-sm:hidden", cell: "max-sm:hidden" }
 
 /**
- * The detail pages' Activity History at every width (M23, 3 Dec 2026: at 390px the 640px-wide table scrolled
+ * The detail pages' Activity History at every width (M23: at 390px the 640px-wide table scrolled
  * sideways). The table fills the detail page's main column: the whole screen below lg (591px and up at sm, 719px and
  * up at md), then the column beside the 360px sidebar (535 to 680px at lg, 680px from xl). Phones show #, the type and
  * one figure its header's menu picks (C49, the list tables' phone look); sm and lg drop the # (a pool also its wallet,
@@ -117,8 +117,8 @@ const FIT_COLUMNS: Record<DetailTransactionPreset, Partial<Record<DetailTransact
     // Ends the row at sm and lg, where the wallet is the value's sub-line.
     token1: {
       col: "w-[17%] max-sm:hidden sm:max-md:w-[24%] lg:max-xl:w-[24%]",
-      header: "max-sm:hidden sm:max-md:rounded-r-lg sm:max-md:pr-4 lg:max-xl:rounded-r-lg lg:max-xl:pr-4",
-      cell: "max-sm:hidden sm:max-md:pr-4 lg:max-xl:pr-4 sm:max-md:group-hover:rounded-r-radius-lg lg:max-xl:group-hover:rounded-r-radius-lg",
+      header: "max-sm:hidden sm:max-md:rounded-e-lg sm:max-md:pr-4 lg:max-xl:rounded-e-lg lg:max-xl:pr-4",
+      cell: "max-sm:hidden sm:max-md:pr-4 lg:max-xl:pr-4 sm:max-md:group-hover:rounded-e-radius-lg lg:max-xl:group-hover:rounded-e-radius-lg",
     },
     wallet: { col: cn("w-[20%]", WIDE_ONLY), header: WIDE_ONLY, cell: WIDE_ONLY },
   },
@@ -340,7 +340,7 @@ export function DetailTransactionRows({
                     dense ? "px-1.5" : "px-2",
                     !fitColumns &&
                       index === 0 &&
-                      (showIndex ? "max-sm:rounded-l-lg max-sm:pl-4" : dense ? "pl-3" : "pl-4"),
+                      (showIndex ? "max-sm:rounded-s-lg max-sm:pl-4" : dense ? "pl-3" : "pl-4"),
                     index === columns.length - 1 && (dense ? "pr-3" : "pr-4"),
                     fitColumns?.[column.id]?.header,
                   )}
@@ -461,7 +461,7 @@ export function DetailTransactionRows({
                     className={cn(
                       fitColumns ? cn(TABLE_CELL_INDEX, FIT_INDEX.cell) : TABLE_INDEX_BODY,
                       TABLE_ROW_HOVER_LEFT,
-                      "py-2.5 text-[13px] group-hover:rounded-l-radius-lg",
+                      "py-2.5 text-[13px] group-hover:rounded-s-radius-lg",
                     )}
                   >
                     {startIndex + rowIndex + 1}
@@ -474,13 +474,13 @@ export function DetailTransactionRows({
                   // A fitted row's ends move with its columns (FIT_COLUMNS); only the wallet ends it on every width
                   // that shows it.
                   const hoverClass = fitColumns
-                    ? cn(TABLE_ROW_HOVER_BG, last && "group-hover:rounded-r-radius-lg")
+                    ? cn(TABLE_ROW_HOVER_BG, last && "group-hover:rounded-e-radius-lg")
                     : first
                       ? showIndex
-                        ? `${TABLE_ROW_HOVER_BG} max-sm:group-hover:rounded-l-radius-lg`
-                        : `${TABLE_ROW_HOVER_LEFT} group-hover:rounded-l-radius-lg`
+                        ? `${TABLE_ROW_HOVER_BG} max-sm:group-hover:rounded-s-radius-lg`
+                        : `${TABLE_ROW_HOVER_LEFT} group-hover:rounded-s-radius-lg`
                       : last
-                        ? `${TABLE_ROW_HOVER_RIGHT} group-hover:rounded-r-radius-lg`
+                        ? `${TABLE_ROW_HOVER_RIGHT} group-hover:rounded-e-radius-lg`
                         : TABLE_ROW_HOVER_BG
                   const padX = fitColumns
                     ? last

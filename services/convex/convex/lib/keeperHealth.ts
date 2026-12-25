@@ -4,7 +4,8 @@
 // `KEEPER_HEALTH_SECRET`: `x-avana-signature` is the hex HMAC-SHA256 of `<timestamp>.<raw body>`, where the timestamp
 // is the `x-avana-timestamp` header in Unix seconds, so a captured request cannot be replayed with another time. A
 // request more than 5 minutes from Convex's clock is refused. The body is
-// `{ chainId, block, accounts: [{ spoke, proxy, healthFactorWad }] }`, every number of the accounts a decimal string.
+// `{ chainId, block, accounts: [{ spoke, proxy, healthFactorWad }] }`, every number of the accounts a decimal string. A
+// report longer than one post comes in pages, each with the `range` of accounts it covers.
 
 export const SIGNATURE_HEADER = "x-avana-signature";
 export const TIMESTAMP_HEADER = "x-avana-timestamp";
@@ -21,7 +22,8 @@ export async function hmacHex(secret: string, message: string): Promise<string> 
   return Array.from(mac, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-function sameText(a: string, b: string): boolean {
+/** Compares two secrets in a time that does not depend on where they differ. */
+export function sameText(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
@@ -42,10 +44,34 @@ export async function verifyHealthRequest(
   return sameText(expected, headers.signature.trim().toLowerCase()) ? { ok: true } : { ok: false, reason: "bad signature" };
 }
 
+/** An account's place in a report's order. */
+export const healthAccountKey = (a: { spoke: string; proxy: string }): string => `${a.spoke}:${a.proxy}`;
+
+/** The accounts a page speaks for: those after `after`, up to and with `through` (`healthAccountKey`); open where absent. */
+export interface HealthRange {
+  readonly after?: string;
+  readonly through?: string;
+}
+
 export interface HealthReport {
   readonly chainId: number;
   readonly block: string;
   readonly accounts: { spoke: string; proxy: string; healthFactorWad: string }[];
+  readonly range?: HealthRange;
+}
+
+const ACCOUNT_KEY = /^0x[0-9a-f]{40}:0x[0-9a-f]{40}$/;
+
+/** The page's range, undefined for a whole report, or null when it is malformed or does not hold the page's accounts. */
+function parseRange(raw: unknown, accounts: HealthReport["accounts"]): HealthRange | undefined | null {
+  if (raw === undefined) return undefined;
+  if (!raw || typeof raw !== "object") return null;
+  const { after, through } = raw as { after?: unknown; through?: unknown };
+  for (const end of [after, through]) if (end !== undefined && (typeof end !== "string" || !ACCOUNT_KEY.test(end))) return null;
+  const range = { ...(after ? { after: after as string } : {}), ...(through ? { through: through as string } : {}) };
+  if (range.after && range.through && range.after >= range.through) return null;
+  const outside = accounts.map(healthAccountKey).some((key) => (range.after !== undefined && key <= range.after) || (range.through !== undefined && key > range.through));
+  return outside ? null : range;
 }
 
 /** The report in the body, or null when it is not one. */
@@ -56,7 +82,7 @@ export function parseHealthReport(body: string): HealthReport | null {
   } catch {
     return null;
   }
-  const r = raw as { chainId?: unknown; block?: unknown; accounts?: unknown };
+  const r = raw as { chainId?: unknown; block?: unknown; accounts?: unknown; range?: unknown };
   if (!r || typeof r !== "object" || !Number.isSafeInteger(r.chainId) || (r.chainId as number) <= 0) return null;
   const block = typeof r.block === "number" && Number.isSafeInteger(r.block) ? String(r.block) : r.block;
   if (typeof block !== "string" || !/^\d{1,20}$/.test(block) || !Array.isArray(r.accounts)) return null;
@@ -67,5 +93,7 @@ export function parseHealthReport(body: string): HealthReport | null {
     if (!/^0x[0-9a-fA-F]{40}$/.test(x.spoke) || !/^0x[0-9a-fA-F]{40}$/.test(x.proxy) || !/^\d{1,78}$/.test(x.healthFactorWad)) return null;
     accounts.push({ spoke: x.spoke.toLowerCase(), proxy: x.proxy.toLowerCase(), healthFactorWad: x.healthFactorWad });
   }
-  return { chainId: r.chainId as number, block, accounts };
+  const range = parseRange(r.range, accounts);
+  if (range === null) return null;
+  return { chainId: r.chainId as number, block, accounts, ...(range ? { range } : {}) };
 }

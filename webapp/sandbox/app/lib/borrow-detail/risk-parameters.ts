@@ -27,6 +27,26 @@ export function liquidationBonusRange(maxBonusPct: number): string {
   return min === maxBonusPct ? formatPctValue(maxBonusPct) : `${formatPctValue(min)} – ${formatPctValue(maxBonusPct)}`
 }
 
+/** The stablecoins a Sandbox pool pairs: a pool of these alone lists the lower max liquidation bonus. */
+export const SANDBOX_STABLECOIN_SYMBOLS: ReadonlySet<string> = new Set(["USDC", "USDT", "DAI", "GHO", "FRAX", "CRVUSD", "USDS"])
+
+/** The max liquidation bonus (%) the Sandbox lists for a market of stablecoins alone. */
+export const STABLE_MAX_LIQUIDATION_BONUS_PCT = 5
+/** The max liquidation bonus (%) the Sandbox lists for every other market. */
+export const MAX_LIQUIDATION_BONUS_PCT = 7
+
+/** A Sandbox pool's max liquidation bonus (%), from its tokens: the lower one when every token is a stablecoin. */
+export function sandboxPoolMaxLiquidationBonusPct(symbols: readonly string[]): number {
+  return symbols.every((symbol) => SANDBOX_STABLECOIN_SYMBOLS.has(symbol.toUpperCase()))
+    ? STABLE_MAX_LIQUIDATION_BONUS_PCT
+    : MAX_LIQUIDATION_BONUS_PCT
+}
+
+/** The health factor a liquidation restores a Borrow market to, from its max LTV (%), as its Risk Parameters list it. */
+export function targetHealthFactorFromMaxLtvPct(maxLtvPct: number): number {
+  return Math.max(1.1, Math.round((1 / Math.max(0.5, maxLtvPct / 100)) * 100) / 100)
+}
+
 /**
  * Canonical Risk Parameters grid (2×4 on desktop, 2-col on mobile).
  * Morpho-aligned set without Hub/Market.
@@ -271,7 +291,7 @@ export function buildRiskParameterSet(input: {
   const cf = input.collateralFactorPct
   const lt = input.liquidationThresholdPct ?? Math.round(liquidationThresholdPctFromMaxLtvPct(cf) * 10) / 10
   const collateralRisk = Math.max(0, Math.round((lt - cf) * 100) / 100)
-  const targetHf = Math.max(1.1, Math.round((1 / Math.max(0.5, cf / 100)) * 100) / 100)
+  const targetHf = targetHealthFactorFromMaxLtvPct(cf)
 
   return [
     {

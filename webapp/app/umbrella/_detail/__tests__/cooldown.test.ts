@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { UmbrellaEntry } from "@/app/lib/umbrella/session"
-import { entryOf } from "@/app/lib/sandbox-mode/umbrella-provider"
-import { cooldownPlan, cooldownStatus, cooldownView, withdrawableAssets } from "../cooldown"
+import { entryOf } from "@/app/lib/sandbox-mode/umbrella-entry"
+import { cooldownPlan, cooldownStatus, cooldownStartedPreview, cooldownView, withdrawableAssets } from "../cooldown"
 
 type Position = NonNullable<UmbrellaEntry["position"]>
 
@@ -122,5 +122,23 @@ describe("cooldownPlan", () => {
     const entry = entryOf(session, "gho", 0, BigInt(now / 1000))
     expect(entry.position!.cooldown.endOfCooldown).toBe(Math.floor((now + 9_000) / 1000))
     expect(entry.position!.cooldownAssets).toBe(6_000n * TOKEN)
+  })
+})
+
+describe("cooldownStartedPreview", () => {
+  it("states the cooldown a receipt started: running, and until when", () => {
+    const review = {
+      metrics: [
+        { id: "cooldown-status", label: "Cooldown status", value: "Not started" },
+        { id: "active-cooldown", label: "Active cooldown", value: "2,500.00 GHO · 9d" },
+        { id: "cooled-stake", label: "Cooled stake", value: "5,000.00 GHO" },
+        { id: "cooldown", label: "Cooldown period", value: "20d" },
+      ],
+    }
+    expect(cooldownStartedPreview(review, (key) => key, "Jan 13, 2027").metrics).toEqual([
+      { id: "cooldown-status", label: "Cooldown status", value: "In cooldown" },
+      { id: "cooled-stake", label: "Cooled stake", value: "5,000.00 GHO" },
+      { id: "cooldown", label: "Cooldown ends", value: "Jan 13, 2027" },
+    ])
   })
 })

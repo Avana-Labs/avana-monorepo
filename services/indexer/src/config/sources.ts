@@ -47,7 +47,7 @@ export function chainSources() {
         rpc: [rpc.url, rpc.fallback],
         ws: rpc.ws,
         // Without a websocket (or after it fails) Ponder polls for a new block every second by default: 86,400 block
-        // reads a day on a 12 s chain (16 Dec: a quarter of the RPC plan). One poll per block is enough.
+        // reads a day on a 12 s chain (a quarter of the RPC plan). One poll per block is enough.
         pollingInterval: c.blockTimeSeconds * 1_000,
         reorgWindow: 600,
         ethGetLogsBlockRange: 10_000,
@@ -164,7 +164,7 @@ export const poolManagerSource = () =>
 /**
  * The PoolIds the manifest's Uniswap v4 markets list, lower-case. The PoolManager's Swap, ModifyLiquidity and Donate are
  * followed for these only, as a topic filter: a block whose log bloom holds none of them is skipped without a log or
- * block read (16 Dec: following every pool of Sepolia's shared PoolManager cost two extra RPC calls nearly every block).
+ * block read (following every pool of Sepolia's shared PoolManager cost two extra RPC calls nearly every block).
  * A pool listed after the manifest is followed once the manifest names it.
  */
 export function v4PoolIds(m: ServiceManifest): `0x${string}`[] {

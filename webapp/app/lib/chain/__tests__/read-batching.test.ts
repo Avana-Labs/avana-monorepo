@@ -61,7 +61,7 @@ async function pageReads(client: ReturnType<typeof createPublicClient>) {
   await Promise.all(reads)
 }
 
-// SPEED (Josue, 17 Dec): 33 /api/rpc POSTs on one Portfolio load (178 on another), p50 130 ms each, never batched.
+// SPEED: 33 /api/rpc POSTs on one Portfolio load (178 on another), p50 130 ms each, never batched.
 describe("a page's wallet reads share one request", () => {
   afterEach(() => vi.unstubAllGlobals())
 

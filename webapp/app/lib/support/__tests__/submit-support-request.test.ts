@@ -48,7 +48,14 @@ function signIn(token: string | null) {
   vi.mocked(fetchSiweAccessToken).mockResolvedValue(token)
 }
 
+// /api/support, which carries requests without a wallet; 503 is a server with no secret (local development).
+const visitorRoute = vi.fn<typeof fetch>()
+const routeAnswers = (status: number, body: unknown) => visitorRoute.mockResolvedValue(Response.json(body, { status }))
+
 beforeEach(() => {
+  visitorRoute.mockReset()
+  routeAnswers(503, { code: "not_configured" })
+  vi.stubGlobal("fetch", visitorRoute)
   backend.calls.length = 0
   backend.results.length = 0
   vi.mocked(getSiweSession).mockReset().mockReturnValue(null)
@@ -58,6 +65,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
 })
 
 describe("submitSupportRequest", () => {
@@ -75,6 +83,21 @@ describe("submitSupportRequest", () => {
     const [call] = backend.calls
     expect(getFunctionName(call!.fn as never)).toBe("support:submitSupportRequest")
     expect(call).toMatchObject({ url: CONVEX_URL, auth: null, args: expect.objectContaining(PAYLOAD) })
+  })
+
+  it("sends a visitor's request through /api/support, never straight to the backend", async () => {
+    routeAnswers(200, { id: "request-7" })
+    await expect(submitSupportRequest(PAYLOAD)).resolves.toEqual({ id: "request-7" })
+    expect(visitorRoute).toHaveBeenCalledWith("/api/support", expect.objectContaining({ method: "POST" }))
+    expect(JSON.parse(String(visitorRoute.mock.calls[0]![1]!.body))).toEqual(PAYLOAD)
+    expect(backend.calls).toEqual([])
+  })
+
+  it("keeps the visitor's limit: a refused request is not sent again another way", async () => {
+    routeAnswers(429, { code: "RATE_LIMITED", message: "RATE_LIMITED: more than 5 support requests in the last hour." })
+    const error = await submitSupportRequest(PAYLOAD).catch((caught: unknown) => caught)
+    expect(supportErrorCode(error)).toBe("RATE_LIMITED")
+    expect(backend.calls).toEqual([])
   })
 
   it("sends with the wallet's session token when a wallet is signed in", async () => {

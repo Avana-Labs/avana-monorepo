@@ -27,10 +27,11 @@ import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { VenueIcon } from "@/app/portfolio-2/tabs/group-primitives"
 import { PhoneFigureColumnCell, PhoneFigureColumnHeader } from "@/app/components/market-table-primitives"
+import { umbrellaCoverUsd } from "./umbrella-hub-supply"
 
 type PhoneFigure = "borrowed" | "share" | "drawCap" | "utilization"
 
-/** A Spoke's name and caption: each on its one line, never wrapped to a third (Josue, 22 Dec 2026). */
+/** A Spoke's name and caption: each on its one line, never wrapped to a third. */
 const NAME_LINE = "block min-w-0 truncate"
 const NAME_LINK = cn(NAME_LINE, "tap-area-y relative text-foreground underline-offset-4 [--tap-min:24px] hover:underline")
 const CAPTION_LINE = cn(NAME_LINE, "mt-0.5 text-[12px] leading-4 text-muted-foreground")
@@ -58,7 +59,7 @@ export type SpokeDistributionRow = {
 }
 
 /**
- * Where a Hub asset's money goes (Josue, 22 Dec): every Spoke that borrows it — the Borrow Spokes and the Loop Spokes,
+ * Where a Hub asset's money goes: every Spoke that borrows it — the Borrow Spokes and the Loop Spokes,
  * each with its draw cap (Aave V4's word: what the Hub lets that Spoke take, here borrowed + what it can still draw) and
  * its own utilization (borrowed ÷ draw cap) — then Umbrella, which borrows nothing and holds staked cover. The Borrowed
  * column adds up to the Hub's borrowed figure; the Hub's idle liquidity is stated once under the title. A row's
@@ -78,7 +79,7 @@ export function SpokeDistributionSection({
   const borrowers = useMemo(() => rows.filter((row) => row.kind !== "umbrella").sort((a, b) => b.owedUsd - a.owedUsd), [rows])
   const umbrella = rows.find((row) => row.kind === "umbrella" && (row.stakedUsd ?? 0) > 0)
   const borrowed = borrowers.reduce((sum, row) => sum + Math.max(0, row.owedUsd), 0)
-  // The sentence counts the Spokes that borrow: a listed Spoke with nothing owed is not "borrowed through" (23 Dec).
+  // The sentence counts the Spokes that borrow: a listed Spoke with nothing owed is not "borrowed through".
   const borrowing = borrowers.filter((row) => row.owedUsd > 0).length
   // Phones keep #, the Spoke and one figure its header's menu picks, as Earn's lists do (C41/C42).
   const [phoneFigure, setPhoneFigure] = useState<PhoneFigure>("borrowed")
@@ -261,21 +262,7 @@ function ChainSpokeDistribution({ slug, symbol }: { slug: string; symbol: string
   // assets at the oracle price, as on the Umbrella page), loaded after the table; its row joins at the end.
   const { markets: umbrellaMarkets } = useUmbrellaMarkets()
   const key = (data as { slices?: { chainId: number; hub: string; assetId: string }[] } | null | undefined)?.slices?.[0]
-  const coverUsd = useMemo(
-    () =>
-      key
-        ? umbrellaMarkets
-            .filter(
-              (market) =>
-                market.active &&
-                market.chainId === key.chainId &&
-                market.hub?.toLowerCase() === key.hub.toLowerCase() &&
-                String(market.assetId) === key.assetId,
-            )
-            .reduce((sum, market) => sum + (market.tvlUsd > 0 ? market.tvlUsd : 0), 0)
-        : 0,
-    [key, umbrellaMarkets],
-  )
+  const coverUsd = useMemo(() => umbrellaCoverUsd(umbrellaMarkets, key), [key, umbrellaMarkets])
   const rows = useMemo<SpokeDistributionRow[]>(
     () => {
       const indexed = (data?.rows ?? [])
@@ -297,9 +284,9 @@ function ChainSpokeDistribution({ slug, symbol }: { slug: string; symbol: string
           }
           return {
             spoke: row.spoke,
-            // A Spoke with a Borrow page reads the name Borrow gives it ("Uniswap v4 Dynamic Blue-chip", never the
+            // Every Spoke reads the name Borrow gives it ("Uniswap v4 Dynamic Blue-chip", never the
             // listing's "Uniswap v4 Loop Blue-chip" beside it: one Spoke, one name, B13).
-            ...(row.name ? { name: row.slug ? borrowSpokeName(row.name) : row.name } : {}),
+            ...(row.name ? { name: borrowSpokeName(row.name) } : {}),
             ...(row.slug ? { slug: row.slug } : {}),
             kind: (row.kind as string) === "umbrella" ? ("umbrella" as const) : ("cdp" as const),
             owedUsd: row.owedUsd,

@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 // The Environment's last row names where the positions are read: "Sandbox engine" in Sandbox, "Ethereum Sepolia" on
-// the testnet (Josue, 23 Dec; it read "Wallet").
+// the testnet (it read "Wallet").
 const mode = vi.hoisted(() => ({ sandbox: true }))
 vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/lib/network-mode/client")>()),

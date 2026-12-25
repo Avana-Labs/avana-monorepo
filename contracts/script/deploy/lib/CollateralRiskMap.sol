@@ -6,7 +6,7 @@ pragma solidity 0.8.28;
 /// @title CollateralRiskMap
 /// @notice The Aave V4 `collateralRisk` (bps of the drawn rate: a borrower pays drawn rate x (1 + risk)) of a
 /// vault-token reserve, by its CDP Spoke's label and its pool's two token symbols (either order). On Aave's own scale
-/// (Josue, 22 Dec 2026: Aave V4 configs use 10-80% of the rate), the same table as the Sandbox's premiums
+/// (Aave V4 configs use 10-80% of the rate), the same table as the Sandbox's premiums
 /// (webapp app/lib/rates/collateral-risk.ts):
 /// - stable pairs 1000 (USDC, USDT, DAI, USDS), 1200 with GHO or USDe; on a Loop Spoke 1200, 1500 with GHO or USDe;
 /// - liquid staked ETH / WETH: wstETH, cbETH 1500, rETH 1800; BTC pairs: cbBTC-WBTC 1500, tBTC-WBTC 2000;

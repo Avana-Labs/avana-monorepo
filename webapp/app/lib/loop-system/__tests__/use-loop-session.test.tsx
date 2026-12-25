@@ -28,7 +28,7 @@ afterEach(() => {
   read.positions.mockReset()
 })
 
-// 17 Dec Sepolia run: the Loop card said "No USDC / USDT LP", then "Pledge LP" four seconds later, because the wallet's
+// The Loop card said "No USDC / USDT LP", then "Pledge LP" four seconds later, because the wallet's
 // own LP NFTs arrive after the first read and nothing read again.
 describe("useLoopSession and the wallet's own LP NFTs", () => {
   it("does not say there is no position before the wallet's NFTs are read, and lists them when they land", async () => {

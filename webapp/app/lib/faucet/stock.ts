@@ -1,23 +1,19 @@
 import "server-only"
-import { getAddress, parseEther, parseUnits, type Hex } from "viem"
-import { checkChain, tokenBalance, tokenDecimals, tokenMinter } from "./chain"
-import type { ChainGrantOptions } from "./grant"
-import { mapLimit, READS_AT_ONCE } from "./lp-mint"
-import { resolveLine } from "./manifest"
-import { onceRpc } from "./retry"
+import { getAddress, parseEther, type Hex } from "viem"
+import { tokenBalance, tokenMinter } from "./chain"
+import { grantLines, type ChainGrantOptions } from "./grant"
 
 /**
- * How many more grants the faucet wallet can pay, for the low-balance alert (GET /api/faucet/health, watched by Better
- * Stack). ETH pays every new wallet's gas top-up plus the grant's own transactions; each token line comes from the
- * wallet's stock unless the faucet mints that token. The count is a rough one: a grant gives about half of the token
- * lines but also LPs and a stake (scripts/faucet-stock.mjs has the exact need), so the alert fires well before empty.
+ * How many more people the faucet wallet can fund, for the low-balance alert (GET /api/faucet/health, watched by Better
+ * Stack). ETH pays every wallet's top-up and the grants' own transactions; a token is counted by the most one wallet
+ * takes of it, its LPs and stake included, though a wallet gets about half of the tokens: the alert fires early.
  */
 
-/** Fewer grants left than this on ETH or any stocked token is "low". */
+/** Fewer people left than this on ETH or any stocked token is "low". */
 export const LOW_AT_GRANTS = 100
 
-/** The ETH one grant's own transactions cost, on top of the wallet's gas top-up (Sepolia fees, with room). */
-export const GRANT_FEES_ETH = "0.02"
+/** The ETH one person's share of the faucet's transactions costs: about 6M gas at the faucet's tip. */
+export const GRANT_FEES_ETH = "0.0004"
 
 export interface StockLine {
   readonly symbol: string
@@ -39,21 +35,19 @@ export interface FaucetStock {
 const grantsOf = (held: bigint, each: bigint) => (each > 0n ? Number(held / each) : Number.MAX_SAFE_INTEGER)
 
 export async function readStock(options: ChainGrantOptions, lowAt = LOW_AT_GRANTS): Promise<FaucetStock> {
-  const rpc = onceRpc(options.rpc)
-  const chainId = await checkChain(rpc, options.chainId)
-  const manifest = await options.manifest()
-  if (!manifest) throw new Error(`no deployment of chain ${chainId} in Convex`)
-  const wallet = getAddress(options.minter.address)
+  const { rpc, chainId } = options
+  const lines = await grantLines(options)
+  const wallet = options.wallets.address(0)
   const ethWei = BigInt((await rpc.request({ method: "eth_getBalance", params: [wallet, "latest"] })) as Hex)
   const ethGrantsLeft = grantsOf(ethWei, parseEther(options.gasEth) + parseEther(GRANT_FEES_ETH))
-  const tokens = await mapLimit(options.tokens, READS_AT_ONCE, async (line): Promise<StockLine> => {
-    const token = await resolveLine(rpc, chainId, manifest.external, line)
-    const address = getAddress(token.address)
-    const minter = await tokenMinter(rpc, address)
-    if (minter !== null && getAddress(minter) === wallet) return { symbol: token.symbol, grantsLeft: null }
-    const [decimals, held] = await Promise.all([tokenDecimals(rpc, address), tokenBalance(rpc, address, wallet)])
-    return { symbol: token.symbol, grantsLeft: grantsOf(held, parseUnits(token.amount, decimals)) }
-  })
+  const tokens = await Promise.all(
+    lines.tokens.map(async ({ symbol, address }): Promise<StockLine> => {
+      const minter = await tokenMinter(options.shared, address)
+      if (minter !== null && getAddress(minter) === wallet) return { symbol, grantsLeft: null }
+      const [each, held] = await Promise.all([lines.perPerson(symbol), tokenBalance(rpc, address, wallet)])
+      return { symbol, grantsLeft: grantsOf(held, each) }
+    }),
+  )
   const low = [
     ...(ethGrantsLeft < lowAt ? ["ETH"] : []),
     ...tokens.filter((t) => t.grantsLeft !== null && t.grantsLeft < lowAt).map((t) => t.symbol),

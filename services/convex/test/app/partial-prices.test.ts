@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// anvil QA F-052 (2 Dec 2026), Josue's call: the sampler writes the prices it read, and an asset whose oracle read failed
+// The sampler writes the prices it read, and an asset whose oracle read failed
 // keeps its last price, marked stale with the failure time, so only that asset reads "Price unavailable".
 import { convexTest } from "convex-test";
 import { describe, expect, test } from "vitest";

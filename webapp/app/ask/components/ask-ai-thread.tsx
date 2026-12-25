@@ -12,8 +12,9 @@ import { ASK_AI_COMPOSE_EVENT, AskAIPositionChip, AskAISettingsMenu } from "./as
 import { type ThreadMessage, ThreadPrimitive } from "@assistant-ui/react"
 import { useMutation } from "convex/react"
 import Link from "next/link"
-import { Archive, ArrowDown, ArrowUp, Check, ChevronDown, Copy, FileText, MoreHorizontal, Pencil, Square, ThumbsDown, ThumbsUp, X } from "lucide-react"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, FileText, MoreHorizontal, RefreshCw, Square, ThumbsDown, ThumbsUp, X } from "lucide-react"
+import { AskAIChatMenu, type AskAIChatActions, type AskAIChatRef } from "./ask-ai-chat-menu"
+import { splitAskAIFollowUp } from "../follow-up"
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react"
 import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
@@ -41,11 +42,12 @@ import {
 } from "@/components/elements/composer"
 import { ThinkingIndicator } from "@/components/elements/thinking-indicator"
 import { AskAIThreadSkeleton } from "./ask-ai-skeleton"
+import { readAskAIEarlyText, resumeAskAIEarlyInput, takenAskAIEarlyText } from "./ask-ai-early-text"
 import { ASK_AI_GREETING_CLASS, ASK_AI_WELCOME_CLASS } from "./ask-ai-frame"
 import { MessageQueue } from "@/components/elements/message-queue"
 import { RetrievalChunks, type RetrievalChunk } from "@/components/elements/retrieval-chunks"
 import { Sources, type Source } from "@/components/elements/sources"
-import { AskAIMarkdown } from "./ask-ai-markdown"
+import { LazyAskAIMarkdown, LazyAskAiRunCards, preloadAskAIMarkdown, useAskAIMarkdownReady } from "./ask-ai-lazy"
 import { settleMarkdown, useRevealedText } from "./ask-ai-reveal"
 import { AskAIAaveChart } from "./ask-ai-aave-chart"
 import { isPriceChartWidget, LazyAskAIPriceChart } from "./ask-ai-price-chart-lazy"
@@ -60,9 +62,8 @@ import { AskAIStarterRows } from "./ask-ai-starter-rows"
 import { ASK_AI_ANSWER_ATTR, ASK_AI_QUOTE_EVENT, AskAIQuoteBlock, AskAIQuoteButton, formatAskAIQuotes, splitAskAIQuotes } from "./ask-ai-quote"
 import { AskAISidebarGlyph } from "./ask-ai-rail"
 import { AskAIFinancialResultCard, type AskAIFinancialResult } from "./ask-ai-financial-result-card"
-import { AskAiRunCards } from "./ask-ai-run-cards"
 import type { AskAiRun } from "@/convex/lib/askAI/modeRun"
-import { askAIQuestionTops, isAskAIThreadAtBottom, previousAskAIQuestionTop } from "./ask-ai-phone-scroll"
+import { askAIQuestionTops, askAITableUnderPill, isAskAIThreadAtBottom, previousAskAIQuestionTop } from "./ask-ai-phone-scroll"
 
 const FEEDBACK_REASONS = ["Incorrect", "Outdated data", "Not helpful", "Missing context", "Unsafe", "Other"]
 
@@ -195,8 +196,10 @@ export function userMessageFiles(message: ThreadMessage): AskAIFileChip[] {
   })
 }
 
-/** A question taller than this (about nine lines) folds, with a fade and "Show more", as the Claude app's do. */
+/** A question taller than this (about nine lines) folds, with a fade and "Show more". */
 const USER_CLAMP_PX = 216
+/** The input at one line of text (24 px and its padding), with a little room for zoom. */
+const ONE_LINE_PX = 44
 
 /** The person's words in the bubble: a long question folds under a fade until "Show more" opens it. */
 function UserBubbleText({ text }: { text: string }) {
@@ -244,7 +247,7 @@ function UserBubbleText({ text }: { text: string }) {
 }
 
 /**
- * The person's message, as the Claude app shows it (Josue, 23 Dec F22): its images first, a row of rounded
+ * The person's message: its images first, a row of rounded
  * thumbnails on the right that wraps, then a soft grey bubble with no border, its quotes first (muted, behind a rule)
  * and then the words, a long one folded under "Show more".
  */
@@ -280,7 +283,7 @@ export function DirectUserMessage({ message }: { message: ThreadMessage }) {
         </div>
       ) : null}
       {images.length ? (
-        // Three to a row across the column, as the Claude app sets them; more wrap to the next row.
+        // Three to a row across the column; more wrap to the next row.
         <div className="flex w-full flex-wrap justify-end gap-2" data-testid="ask-ai-user-images">
           {images.map((url, index) => (
             <button
@@ -349,7 +352,7 @@ function StreamingText({
   useEffect(() => {
     onPlayingChange?.(playing)
   }, [playing, onPlayingChange])
-  return <AskAIMarkdown text={playing ? settleMarkdown(visible) : visible} fade={written} />
+  return <LazyAskAIMarkdown text={playing ? settleMarkdown(visible) : visible} fade={written} />
 }
 
 function DirectAssistantPart({
@@ -370,7 +373,7 @@ function DirectAssistantPart({
   if (part.name === "tool-activity")
     return <AskAIToolActivity steps={part.data as AskAIToolStep[]} streaming={Boolean(streaming)} />
   if (part.name === "financial-result") return <AskAIFinancialResultCard result={part.data as AskAIFinancialResult} />
-  if (part.name === "mode-run") return <AskAiRunCards run={part.data as AskAiRun} />
+  if (part.name === "mode-run") return <LazyAskAiRunCards run={part.data as AskAiRun} />
   if (part.name === "aave-apy") return <AskAIAaveChart visual={part.data as AaveApyVisual} />
   if (part.name === "price-chart")
     return isPriceChartWidget(part.data) ? <LazyAskAIPriceChart widget={part.data} /> : null
@@ -402,6 +405,11 @@ function isRenderableAssistantPart(part: ThreadMessage["content"][number]) {
   return ["tool-activity", "financial-result", "action-proposal", "mode-run", "chart", "aave-apy", "price-chart", "sources", "retrieval", "unverified"].includes(part.name)
 }
 
+/** Whether the question still waits for a place (`metadata.custom.waiting`): nothing is thinking about it yet. */
+function waitsInLine(message: ThreadMessage): boolean {
+  return (message.metadata?.custom as { waiting?: unknown } | undefined)?.waiting === true
+}
+
 /** A reply's stable key: the same while it streams and once it is saved (its id changes between the two). */
 function messageRenderKey(message: ThreadMessage): string {
   const renderKey = (message.metadata?.custom as { renderKey?: unknown } | undefined)?.renderKey
@@ -409,16 +417,31 @@ function messageRenderKey(message: ThreadMessage): string {
 }
 
 /**
- * An answer's last line "→ <what the person would ask next>" (agentInstructions): taken off the text and shown as a
- * one-tap reply, so a chat goes back and forth (Josue, 23 Dec). While it streams, a started "→" line is hidden too.
+ * An answer stopped with Stop: a neutral "Stopped" with the error's Retry control (a red "The response
+ * stopped" read as a fault). Stopped before its first word, the message is given back; with words on screen it counts.
  */
-const FOLLOW_UP_LINE = /\n[ \t]*(?:→|->)[ \t]*([^\n]*)\s*$/
-export function splitAskAIFollowUp(text: string): { text: string; followUp: string | null } {
-  const match = FOLLOW_UP_LINE.exec(`\n${text}`)
-  if (!match) return { text, followUp: null }
-  const body = `\n${text}`.slice(0, match.index).replace(/^\n/, "").trimEnd()
-  const followUp = (match[1] ?? "").replace(/^["“]|["”]$/g, "").trim()
-  return { text: body, followUp: followUp && followUp.length <= 120 ? followUp : null }
+export function AskAIStoppedNote({ onRetry }: { onRetry?: () => void | Promise<void> }) {
+  const { t } = useTranslation()
+  return (
+    <div
+      role="status"
+      data-testid="ask-ai-stopped-note"
+      className="flex w-full max-w-sm items-center gap-2.5 rounded-2xl bg-muted px-4 py-3 text-sm text-muted-foreground"
+    >
+      <Square className="size-3.5 shrink-0 fill-current" aria-hidden />
+      <p>{t("Stopped")}</p>
+      {onRetry ? (
+        <button
+          type="button"
+          onClick={() => void onRetry()}
+          className="ms-auto flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-background/60"
+        >
+          <RefreshCw className="size-3" aria-hidden />
+          {t("Retry")}
+        </button>
+      ) : null}
+    </div>
+  )
 }
 
 /** A card older than this no longer answers a "yes": the request it came from is stale. */
@@ -428,6 +451,7 @@ function DirectAssistantMessage({
   message,
   threadId,
   onRetry,
+  onRetryStopped,
   latest = false,
   thinkingSince,
   onFollowUp,
@@ -435,6 +459,8 @@ function DirectAssistantMessage({
   message: ThreadMessage
   threadId: string | null
   onRetry: () => void | Promise<void>
+  /** Asks a stopped answer's question again; none on an older answer. */
+  onRetryStopped?: () => void | Promise<void>
   /** Sends the answer's suggested next question; only the latest answer gets it. */
   onFollowUp?: (prompt: string) => void
   /** The last message in the thread. */
@@ -442,6 +468,7 @@ function DirectAssistantMessage({
   /** When the question was sent: the thinking clock counts from it. */
   thinkingSince?: number
 }) {
+  const { t } = useTranslation()
   const [mountedAt] = useState(() => Date.now())
   const live = latest && message.createdAt instanceof Date && mountedAt - message.createdAt.getTime() < LIVE_CARD_MS
   const submitFeedback = useMutation(api.askAI.submitFeedback)
@@ -471,13 +498,15 @@ function DirectAssistantMessage({
   const status = "status" in message ? message.status : undefined
   const complete = status?.type === "complete"
   const failed = status?.type === "incomplete"
+  // Stopped with Stop: a calm "Stopped", not an error.
+  const stopped = status?.type === "incomplete" && status.reason === "cancelled"
   const errorValue = failed && status && "error" in status ? status.error : undefined
   // Ask AI's bot guard paused this session: a calm note with the time it ends, no Retry.
   const pausedUntil = askAIPausedUntil(errorValue)
   const persisted = !message.id.endsWith("-assistant")
   const renderableContent = content.filter(isRenderableAssistantPart)
   return (
-    // No bubble: the answer reads across the column (Josue, 23 Dec F22, as the Claude app's do); its words can be quoted.
+    // No bubble: the answer reads across the column; its words can be quoted.
     <div className="group/msg px-2 text-[15px] leading-[25px] tracking-normal text-foreground md:text-[16px] md:leading-[26px]" {...{ [ASK_AI_ANSWER_ATTR]: "" }}>
       <div className="flex flex-col gap-4" aria-live="polite" aria-atomic="false">
         {renderableContent.length === 0 && !failed ? (
@@ -486,7 +515,7 @@ function DirectAssistantMessage({
           // first token (a long web search can sit here for many seconds), or
           // the brief gap before rich parts merge in. Keep the live indicator
           // for all of them so the chat never shows a blank turn.
-          <ThinkingIndicatorLive since={thinkingSince} />
+          <ThinkingIndicatorLive since={thinkingSince} label={waitsInLine(message) ? "One moment." : undefined} />
         ) : (
           // Keyed by place, not message id: the id changes when the streamed reply is saved, and a remount would show
           // the rest of the text at once.
@@ -502,10 +531,12 @@ function DirectAssistantMessage({
         )}
         {failed && pausedUntil !== null ? (
           <AskAIPausedNote until={pausedUntil} />
+        ) : stopped ? (
+          <AskAIStoppedNote onRetry={onRetryStopped} />
         ) : failed ? (
           <ErrorState
-            title="The response stopped"
-            detail={resolveAskAIErrorDetail(errorValue)}
+            title={t("The response stopped")}
+            detail={t(resolveAskAIErrorDetail(errorValue))}
             retrying={false}
             onRetry={persisted ? undefined : () => void onRetry()}
           />
@@ -517,12 +548,18 @@ function DirectAssistantMessage({
                 <>
                   <button
                     type="button"
-                    aria-label="Copy answer"
-                    onClick={async () => {
-                      await navigator.clipboard.writeText(responseText)
-                      setCopied(true)
-                      if (copyResetRef.current) clearTimeout(copyResetRef.current)
-                      copyResetRef.current = setTimeout(() => setCopied(false), 2000)
+                    aria-label={t("Copy answer")}
+                    onClick={() => {
+                      // As the app's other Copy buttons: a browser that refuses the clipboard (NotAllowedError, an
+                      // unfocused tab) leaves the icon as it was, never an uncaught error.
+                      void navigator.clipboard
+                        ?.writeText(responseText)
+                        .then(() => {
+                          setCopied(true)
+                          if (copyResetRef.current) clearTimeout(copyResetRef.current)
+                          copyResetRef.current = setTimeout(() => setCopied(false), 2000)
+                        })
+                        .catch(() => {})
                     }}
                     className="inline-flex size-8 items-center justify-center rounded-md hover:bg-muted hover:text-foreground"
                   >
@@ -530,7 +567,7 @@ function DirectAssistantMessage({
                   </button>
                   <button
                     type="button"
-                    aria-label="Mark answer as helpful"
+                    aria-label={t("Mark answer as helpful")}
                     disabled={helpful || !threadId}
                     onClick={async () => {
                       if (!threadId) return
@@ -543,7 +580,7 @@ function DirectAssistantMessage({
                   </button>
                   <button
                     type="button"
-                    aria-label="Report a problem with this answer"
+                    aria-label={t("Report a problem with this answer")}
                     onClick={() => setFeedbackOpen(true)}
                     className="inline-flex size-8 items-center justify-center rounded-md hover:bg-muted hover:text-foreground"
                   >
@@ -598,7 +635,7 @@ function resetLine(t: (key: string) => string, resetsAt: number | null | undefin
 }
 
 // Warm, in-voice quota nudge above the composer: a gentle heads-up as messages run low, and, once they're used up, the
-// one card in place of the composer (Josue, 23 Dec: the greyed-out box beside it said the same thing twice).
+// one card in place of the composer (the greyed-out box beside it said the same thing twice).
 export function QuotaNudge({ remaining, resetsAt }: { remaining: number; resetsAt?: number | null }) {
   const { t } = useTranslation()
   if (remaining > 4) return null
@@ -647,8 +684,8 @@ export function Composer({
   /** A chat with messages: the input is one thin line while the user reads, and opens up to type. */
   compact?: boolean
   /**
-   * A new chat: one thin line that stays a line, its buttons inside it, and grows as the words wrap (Josue, 23 Dec, as
-   * ChatGPT's). A file, a drop or dictation opens the full box.
+   * A new chat: one thin line with its buttons inside it. Words that wrap, a file, a drop
+   * or dictation open the full box, which then only grows with the text and stays open until the message is gone.
    */
   pill?: boolean
   /** The status row under the input. */
@@ -664,16 +701,17 @@ export function Composer({
 }) {
   const { t } = useTranslation()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => resumeAskAIEarlyInput(textareaRef.current), [])
   const attachments = useAskAIImageAttachments()
   const [dragging, setDragging] = useState(false)
   // Send waits for the images still uploading, and for a failed one to be taken out.
   const imagesBlock = attachments.busy || attachments.failed
   const hasReadyImage = attachments.drafts.some((draft) => draft.status === "ready")
-  // No length limit a person meets (the 2,000 cap went, Josue 23 Dec 2026). Past the storage bound (100,000 characters,
-  // ~25 pages) a message stays in the box with a note rather than being sent to fail (G1, 22 Dec: "Server Error" lines).
+  // No length limit a person meets (the 2,000 cap went). Past the storage bound (100,000 characters,
+  // ~25 pages) a message stays in the box with a note rather than being sent to fail (G1: "Server Error" lines).
   const tooLong = isOverAskAILimit(value)
   // When a spoken message's answer shows an action card, the mic opens again by itself to hear "yes" or "no". The
-  // message itself waits for Send (Josue, 21 Dec: a pause was sending half a sentence). Typing at any point takes over.
+  // message itself waits for Send (a pause was sending half a sentence). Typing at any point takes over.
   const sentByVoiceRef = useRef(false)
   const submittingRef = useRef(false)
   const voice = useVoiceInput({ value, onChange })
@@ -700,6 +738,12 @@ export function Composer({
     window.addEventListener(ASK_AI_PROPOSAL_PENDING_EVENT, onPending)
     return () => window.removeEventListener(ASK_AI_PROPOSAL_PENDING_EVENT, onPending)
   }, [])
+  // Stop took the focus with it: with a mouse, the caret goes back to the words (on a touch screen it raises the keyboard).
+  const wasRecordingRef = useRef(false)
+  useEffect(() => {
+    if (wasRecordingRef.current && !voice.recording && document.activeElement === document.body && canFocusTypingOnOpen()) textareaRef.current?.focus()
+    wasRecordingRef.current = voice.recording
+  }, [voice.recording])
   // While dictating, keep the newest words in view as the input grows.
   useEffect(() => {
     const el = textareaRef.current
@@ -728,17 +772,32 @@ export function Composer({
       images = attachments.takeReady()
     })
     submittingRef.current = false
-    // No wave for a message (Josue, 23 Dec: "deposit 50 USD into earn" waved before anything ran). The wave plays when
+    // No wave for a message ("deposit 50 USD into earn" waved before anything ran). The wave plays when
     // an action is sent: its card's send button plays it (ActionMainButton `hold`), also when a typed "yes" presses it.
     void (images.length ? onSend(prompt, images) : onSend(prompt))
   }
   const attachDisabled = disabled
-  // One thin line while reading a chat (Josue, 23 Dec, as the Claude app does): it opens up on a tap, on typing, on
+  // One thin line while reading a chat: it opens up on a tap, on typing, on
   // dictation and with a file in it, and goes back once it is empty and left.
   const [focused, setFocused] = useState(false)
+  // The mic's error label is long in some languages: the box opens to its two rows, so it never covers the placeholder.
   const thin =
-    compact && !focused && !value && quotes.length === 0 && attachments.drafts.length === 0 && !voice.recording && !tooLong && !dragging
-  const line = pill && !thin && quotes.length === 0 && attachments.drafts.length === 0 && !voice.recording && !dragging
+    compact && !focused && !value && quotes.length === 0 && attachments.drafts.length === 0 && !voice.recording && !voice.error && !tooLong && !dragging
+  // Once open the box stays open: it was going back to the line, with its words beside the buttons, each time the mic
+  // stopped. It closes when the message is sent or cleared, or when it is left empty.
+  const [opened, setOpened] = useState(false)
+  const hadWordsRef = useRef(false)
+  const mustOpen = quotes.length > 0 || attachments.drafts.length > 0 || voice.recording || Boolean(voice.error)
+  const line = pill && !thin && !opened && !mustOpen && !dragging
+  useLayoutEffect(() => {
+    const cleared = hadWordsRef.current && !value
+    hadWordsRef.current = Boolean(value)
+    if (mustOpen) return setOpened(true)
+    if (cleared) return setOpened(false)
+    // Words past one line open it before the browser paints them between the buttons.
+    const el = textareaRef.current
+    if (line && el && value && el.scrollHeight > ONE_LINE_PX) setOpened(true)
+  }, [line, mustOpen, value])
   const focusComposer = (event: ReactMouseEvent<HTMLElement>) => {
     const target = event.target as HTMLElement
     // Keep send/stop/context controls clickable; everything else focuses typing.
@@ -753,7 +812,9 @@ export function Composer({
       data-thin={thin || undefined}
       onFocusCapture={() => setFocused(true)}
       onBlurCapture={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false)
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+        setFocused(false)
+        if (!value && !mustOpen) setOpened(false)
       }}
       onSubmit={(event) => {
         event.preventDefault()
@@ -805,14 +866,14 @@ export function Composer({
           {quotes.length ? (
             <ul className="flex flex-col gap-1.5 px-1 pb-1 pt-0.5 text-[14px] leading-5" data-testid="ask-ai-quote-tray">
               {quotes.map((quote, index) => (
-                <li key={`${index}-${quote.slice(0, 24)}`} className="relative rounded-xl bg-muted py-2 pl-2.5 pr-9">
+                <li key={`${index}-${quote.slice(0, 24)}`} className="relative rounded-xl bg-muted py-2 ps-2.5 pe-9">
                   <AskAIQuoteBlock text={quote} clamp />
                   <button
                     type="button"
                     aria-label={t("Remove quote")}
                     title={t("Remove quote")}
                     onClick={() => setQuotes((current) => current.filter((_, at) => at !== index))}
-                    className="absolute right-2 top-2 inline-flex size-5 items-center justify-center rounded-full bg-foreground/75 text-background transition hover:bg-foreground"
+                    className="absolute end-2 top-2 inline-flex size-5 items-center justify-center rounded-full bg-foreground/75 text-background transition hover:bg-foreground"
                   >
                     <X className="size-3" aria-hidden />
                   </button>
@@ -823,6 +884,7 @@ export function Composer({
           <AskAIImageTray attachments={attachments} />
           <textarea
             ref={textareaRef}
+            data-ask-ai-composer
             value={value}
             onChange={(event) => {
               // Typing wins over dictation: the mic stops and the typed text stays (a typed "yes" was being
@@ -862,9 +924,9 @@ export function Composer({
             // nearly the whole composer is a real typing hit-target (not just one row).
             className={
               thin
-                ? "h-9 min-h-9 w-full resize-none overflow-hidden whitespace-nowrap bg-transparent py-1.5 pl-11 pr-24 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
+                ? "h-9 min-h-9 w-full resize-none overflow-hidden whitespace-nowrap bg-transparent py-1.5 ps-11 pe-24 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
                 : line
-                  ? "max-h-48 min-h-9 w-full resize-none [field-sizing:content] bg-transparent py-1.5 pl-11 pr-24 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
+                  ? "max-h-48 min-h-9 w-full resize-none [field-sizing:content] bg-transparent py-1.5 ps-11 pe-24 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
                   : "max-h-48 min-h-[5.25rem] w-full resize-none [field-sizing:content] bg-transparent px-2.5 pb-11 pt-1 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
             }
           />
@@ -875,24 +937,24 @@ export function Composer({
               <AskAIAttachButton disabled={attachDisabled} onFiles={attachments.add} />
             </div>
             {voice.recording ? (
-              <div className="pointer-events-auto ml-auto flex items-center gap-1.5" data-testid="ask-ai-voice-bar">
+              <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-1.5" data-testid="ask-ai-voice-bar">
                 <AskAIVoiceBar voice={voice} />
                 <button
                   type="submit"
-                  aria-label="Send message"
+                  aria-label={t("Send message")}
                   className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-brand text-white transition hover:opacity-90"
                 >
                   <ArrowUp className="size-[18px]" />
                 </button>
               </div>
             ) : (
-              <ComposerActions className="pointer-events-auto ml-auto">
+              <ComposerActions className="pointer-events-auto ms-auto">
                 {/* The context meter lives in the right panel's Environment (B1z15). */}
                 <PublishContextUsage usage={usage} />
                 {running ? (
                   <button
                     type="button"
-                    aria-label="Stop generating"
+                    aria-label={t("Stop generating")}
                     onClick={() => void onCancel()}
                     className="inline-flex size-9 items-center justify-center rounded-full bg-foreground text-background transition hover:bg-foreground/90"
                   >
@@ -903,7 +965,7 @@ export function Composer({
                   {voice.supported ? <AskAIVoiceButton disabled={disabled} voice={voice} /> : null}
                   <button
                     type="submit"
-                    aria-label="Send message"
+                    aria-label={t("Send message")}
                     disabled={disabled || (!value.trim() && !hasReadyImage && quotes.length === 0) || imagesBlock || tooLong}
                     className="inline-flex size-9 items-center justify-center rounded-full bg-brand text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-foreground/15 disabled:text-foreground/40"
                   >
@@ -929,8 +991,8 @@ export function Composer({
 }
 
 /**
- * Under the input, as the Claude app shows its folder and model: where the chat runs and who asks on the left, the
- * model that writes the answers and the day's messages left on the right (Josue, 23 Dec: the model name matters).
+ * Under the input: where the chat runs and who asks on the left, the
+ * model that writes the answers and the day's messages left on the right (the model name matters).
  */
 export function AskAIStatusRow({
   model,
@@ -969,6 +1031,11 @@ export function AskAIThread({
   onNewThread: _onNewThread,
   onRenameThread,
   onArchiveThread,
+  chatActions,
+  projectId,
+  projects,
+  onMoveThread,
+  onNewProject,
   threadId,
   usage,
   messagesRemaining = null,
@@ -979,6 +1046,7 @@ export function AskAIThread({
   runningPrompt,
   messages,
   onRetry,
+  onRetryStopped,
   onSend,
   onCancelRunning,
   onCancelQueued,
@@ -999,6 +1067,13 @@ export function AskAIThread({
   onNewThread?: () => void
   onRenameThread?: (threadId: string, title: string) => Promise<void>
   onArchiveThread?: (threadId: string) => Promise<void>
+  /** Pin, Share, Copy link and Delete, for the title's menu. */
+  chatActions?: AskAIChatActions
+  /** The project the open chat sits in, and the ones it can move to. */
+  projectId?: string
+  projects?: ReadonlyArray<{ projectId: string; name: string }>
+  onMoveThread?: (threadId: string, projectId: string | null) => Promise<void>
+  onNewProject?: (chat: AskAIChatRef) => void
   threadId: string | null
   usage?: AskAIUsage
   messagesRemaining?: number | null
@@ -1010,6 +1085,8 @@ export function AskAIThread({
   runningPrompt?: string
   messages: readonly ThreadMessage[]
   onRetry: () => void | Promise<void>
+  /** Asks a stopped answer's question again (the latest answer only). */
+  onRetryStopped?: () => void | Promise<void>
   onSend: (prompt: string, images?: AskAISentImage[]) => void | Promise<void>
   onCancelRunning: () => void | Promise<void>
   onCancelQueued: (turnId: string) => void | Promise<void>
@@ -1023,9 +1100,19 @@ export function AskAIThread({
 }) {
   const { t } = useTranslation()
   const isEmpty = messages.length === 0
+  // An opened chat keeps its skeleton until its answers can be drawn; a new chat fetches that code once the page rests.
+  const textReady = useAskAIMarkdownReady()
+  const opening = loading ? isEmpty : !textReady && messages.some((message) => message.role === "assistant" && message.status?.type === "complete")
+  useEffect(() => {
+    if (threadId) return void preloadAskAIMarkdown()
+    const timer = setTimeout(() => void preloadAskAIMarkdown(), 3_000)
+    return () => clearTimeout(timer)
+  }, [threadId])
   // A new chat's welcome: the greeting, the starters on a phone, the one-line input.
   const welcome = isEmpty && !loading
-  const [draft, setDraft] = useState("")
+  // Words typed while the page loaded are already in the box (ask-ai-early-text).
+  const [draft, setDraft] = useState(readAskAIEarlyText)
+  useEffect(() => takenAskAIEarlyText(), [])
   const [hoveredPrompt, setHoveredPrompt] = useState<string | null>(null)
   const composerValue = hoveredPrompt ?? draft
   // The position panel's rows and suggestions put their question in the composer, unsent.
@@ -1066,7 +1153,7 @@ export function AskAIThread({
   const viewportRef = useRef<HTMLDivElement>(null)
   const stickToBottomRef = useRef(true)
   const [showScrollToLatest, setShowScrollToLatest] = useState(false)
-  // Phones: "Previous message" while an answer is read from its middle (F24, the Claude app's pill).
+  // Phones: "Previous message" while an answer is read from its middle (F24).
   const [showPreviousMessage, setShowPreviousMessage] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [draftTitle, setDraftTitle] = useState("")
@@ -1094,7 +1181,7 @@ export function AskAIThread({
   }
 
   // Sending always brings the thread back to the bottom: an action card that scrolled itself into view had left the
-  // thread unstuck, and the next answer arrived below the fold (23 Dec).
+  // thread unstuck, and the next answer arrived below the fold.
   const send = (prompt: string, images?: AskAISentImage[]) => {
     stickToBottomRef.current = true
     setShowScrollToLatest(false)
@@ -1127,8 +1214,8 @@ export function AskAIThread({
       <div className="flex h-12 shrink-0 items-center gap-2 px-3 sm:px-4">
         <button
           type="button"
-          aria-label={threadsOpen ? "Hide sidebar" : "Open sidebar"}
-          title={threadsOpen ? "Hide sidebar" : "Open sidebar"}
+          aria-label={threadsOpen ? t("Hide sidebar") : t("Open sidebar")}
+          title={threadsOpen ? t("Hide sidebar") : t("Open sidebar")}
           onClick={onToggleThreads}
           // The list closed, from 768px its toggle is the rail's (ask-ai-rail): one button, where the icons are.
           className={cn(
@@ -1152,7 +1239,7 @@ export function AskAIThread({
             >
               <input
                 autoFocus
-                aria-label={`Rename ${title}`}
+                aria-label={t("Rename {title}").replace("{title}", title)}
                 value={draftTitle}
                 maxLength={80}
                 onChange={(event) => setDraftTitle(event.target.value)}
@@ -1171,42 +1258,37 @@ export function AskAIThread({
             </button>
           ) : null}
           {title && threadId && !renaming && (onRenameThread || onArchiveThread) ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="Chat options"
-                  className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                  data-testid="ask-ai-title-menu"
-                >
-                  <MoreHorizontal className="size-4" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="min-w-[160px]">
-                {onRenameThread ? (
-                  <DropdownMenuItem
-                    onSelect={() => {
+            <AskAIChatMenu
+              chat={{ threadId, title, ...(projectId ? { projectId } : {}) }}
+              actions={chatActions}
+              projects={projects}
+              onRename={
+                onRenameThread
+                  ? () => {
                       setDraftTitle(title)
                       setRenaming(true)
-                    }}
-                  >
-                    <Pencil className="size-4" aria-hidden />
-                    Rename
-                  </DropdownMenuItem>
-                ) : null}
-                {onArchiveThread ? (
-                  <DropdownMenuItem onSelect={() => void onArchiveThread(threadId)}>
-                    <Archive className="size-4" aria-hidden />
-                    Archive
-                  </DropdownMenuItem>
-                ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                    }
+                  : undefined
+              }
+              onArchive={onArchiveThread ? () => void onArchiveThread(threadId) : undefined}
+              onMove={onMoveThread ? (next) => void onMoveThread(threadId, next).catch(() => {}) : undefined}
+              onNewProject={onNewProject ? () => onNewProject({ threadId, title }) : undefined}
+            >
+              <button
+                type="button"
+                aria-label={t("Chat options")}
+                className="tap-area relative inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                data-testid="ask-ai-title-menu"
+              >
+                <MoreHorizontal className="size-4" />
+              </button>
+            </AskAIChatMenu>
           ) : null}
           {/* Check-ins: opened from the sidebar's Check-ins row; its menu anchors here without a visible button. */}
           <AskAISettingsMenu hiddenTrigger />
         </div>
-        <AskAIPositionChip className="ml-auto shrink-0 lg:hidden" />
+        {/* Not on a phone, where it took the title's room. */}
+        <AskAIPositionChip className="ml-auto hidden shrink-0 md:inline-flex lg:hidden" />
         {onTogglePanel ? (
           <button
             type="button"
@@ -1228,7 +1310,7 @@ export function AskAIThread({
       <ThreadPrimitive.Root className="relative flex min-h-0 flex-1 flex-col [--thread-max-width:48rem]">
         {welcome ? null : (
           <>
-            {/* Phones: the thread fades and blurs as it goes under the top row, as in the Claude app. */}
+            {/* Phones: the thread fades and blurs as it goes under the top row. */}
             <div
               aria-hidden
               data-testid="ask-ai-top-blur"
@@ -1255,19 +1337,21 @@ export function AskAIThread({
             stickToBottomRef.current = atBottom
             setShowScrollToLatest(!atBottom)
             setShowPreviousMessage(
-              !atBottom && previousAskAIQuestionTop(askAIQuestionTops(viewport), viewport.scrollTop) !== null,
+              !atBottom &&
+                previousAskAIQuestionTop(askAIQuestionTops(viewport), viewport.scrollTop) !== null &&
+                !askAITableUnderPill(viewport),
             )
           }}
           className="relative flex flex-1 flex-col overflow-x-auto overflow-y-auto"
         >
           <div
             ref={contentRef}
-            // A new chat (Josue, 23 Dec, as ChatGPT's): on a phone the greeting sits in the middle of the room above
+            // A new chat: on a phone the greeting sits in the middle of the room above
             // three starters and the input at the bottom; from 768px the greeting and the input sit together in the
             // middle of the page (its bottom padding matches the top row's 48px, so the pair centres on the page).
             className={cn("mx-auto flex w-full max-w-[48rem] flex-1 flex-col px-4", welcome ? "md:pb-12" : "pt-4")}
           >
-            {loading && isEmpty ? (
+            {opening ? (
               <AskAIThreadSkeleton />
             ) : welcome ? (
               <>
@@ -1287,7 +1371,7 @@ export function AskAIThread({
                       onClick={onLoadMoreMessages}
                       className="mx-auto rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
                     >
-                      Load earlier messages
+                      {t("Load earlier messages")}
                     </button>
                   ) : null}
                   {messages.map((message, index) =>
@@ -1302,6 +1386,7 @@ export function AskAIThread({
                         message={message}
                         threadId={threadId}
                         onRetry={onRetry}
+                        onRetryStopped={message === messages.at(-1) && !runningPrompt ? onRetryStopped : undefined}
                         latest={message === messages.at(-1)}
                         thinkingSince={messages[index - 1]?.createdAt?.getTime()}
                         onFollowUp={
@@ -1335,7 +1420,7 @@ export function AskAIThread({
                   aria-label={t("Scroll to latest")}
                   onClick={() => scrollToLatest(true)}
                   data-testid="ask-ai-scroll-to-latest"
-                  // Phones: the Claude app's round ↓ on a soft blurred fill; from 768px the small chevron, as before.
+                  // Phones: a round ↓ on a soft blurred fill; from 768px the small chevron, as before.
                   className="absolute -top-14 left-1/2 z-10 inline-flex size-10 -translate-x-1/2 items-center justify-center rounded-full border border-border/60 bg-popover/85 text-popover-foreground shadow-md backdrop-blur-md transition hover:bg-popover md:-top-12 md:size-9 md:border-border md:bg-card md:text-muted-foreground md:backdrop-blur-none md:hover:bg-card md:hover:text-foreground"
                 >
                   <ArrowDown className="size-5 md:hidden" aria-hidden />

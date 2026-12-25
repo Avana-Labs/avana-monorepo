@@ -38,10 +38,10 @@ export function LendHero({ markets }: { markets: ReadonlyArray<LendPageData["mar
   return (
     <section className="mb-4">
       {/* From md: Hub deposits on the left, the two averages on the right. No network tag: the header's strip names
-          the network (Josue, 23 Dec 2026). */}
+          the network. */}
       <div className="hidden w-full items-start justify-between gap-4 pb-4 md:flex">
         <div className="min-w-0 space-y-1.5">
-          {/* What the Hubs hold: Earn's markets are Hub assets (Josue, 22 Dec 2026). */}
+          {/* What the Hubs hold: Earn's markets are Hub assets. */}
           <p className={STAT_LABEL_CLASS}>{t("Hub deposits")}</p>
           <p className={cn("text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>{deposits}</p>
         </div>
@@ -59,7 +59,7 @@ export function LendHero({ markets }: { markets: ReadonlyArray<LendPageData["mar
         </div>
       </div>
 
-      {/* Phones: the three figures on one line, each under a one-word label (Josue, 23 Dec 2026). How it works sits
+      {/* Phones: the three figures on one line, each under a one-word label. How it works sits
           in the filter row beside the search there, as on Borrow and Loop. */}
       <div className="pb-4 md:hidden">
         <PhoneHeroStats

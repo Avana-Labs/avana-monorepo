@@ -7,6 +7,7 @@ import {
   type BorrowSystemState,
 } from "@/app/lib/borrow-system/model"
 import { TRANSACTIONS_UNAVAILABLE } from "@/app/lib/borrow-system/production-transaction-adapter"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import { debtBorrowAprPct } from "@/app/lib/borrow-system/selectors"
 
 // Local models of the Borrow flows, for the figures a page shows beside its preview (a repay's
@@ -69,7 +70,8 @@ export function buildRepayPreviewModel(
         )
       : 0
   const repaidUsd = Math.min(Math.max(0, amountUsd), currentDebtUsd)
-  const yearlyInterestSavedUsd = Number.isFinite(aprPct) && aprPct > 0 ? (repaidUsd * aprPct) / 100 : 0
+  // At the APY the row quotes, as Portfolio's yearly interest reads.
+  const yearlyInterestSavedUsd = Number.isFinite(aprPct) && aprPct > 0 ? (repaidUsd * aprToApyPct(aprPct)) / 100 : 0
   return {
     isEmpty: amountUsd <= 0,
     isValid: false,

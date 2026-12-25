@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils"
 
 /**
  * The card's numbers: the GHO market's own live ones on every network, so its APY is the one the Earn table and the
- * Deposit page show (B3, 8 Dec 2026: the card read a fixed 5.80% on Sepolia while the deposit read 0.00%).
+ * Deposit page show (B3: the card read a fixed 5.80% on Sepolia while the deposit read 0.00%).
  */
 export function ghoSavingsShown(gho: LendFeaturedGho, _mode?: NetworkModeId | null): LendFeaturedGho {
   return gho
@@ -34,11 +34,11 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
   const priceFor = useCanonicalPriceFor()
   if (!gho) return null
   const shown = ghoSavingsShown(gho)
-  // Valued as the Earn table's GHO row is, so the card and the row show one figure (items 23 and 25, 23 Dec).
+  // Valued as the Earn table's GHO row is, so the card and the row show one figure.
   const supplied =
     shown.suppliedTokens !== undefined && shown.unitPriceUsd !== undefined
       ? shownSuppliedUsd(
-          { totalSupplied: shown.suppliedTokens, totalSuppliedUsd: shown.suppliedUsd, assetPriceUsd: shown.unitPriceUsd },
+          { totalSupplied: shown.suppliedTokens, totalSuppliedUsd: shown.suppliedUsd, assetPriceUsd: shown.unitPriceUsd, usdTotals: shown.usdTotals },
           priceFor("GHO") ?? shown.unitPriceUsd,
         )
       : shown.suppliedUsd
@@ -54,8 +54,8 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
     >
       {/* The card's art: someone saving GHO in a piggy bank. The whole scene beside the text on wide screens, a
           cropped banner above it on narrow ones. */}
-      <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-2/3 md:w-1/2">
-        <div className="absolute inset-0 bg-gradient-to-l from-[#2EBA4A]/15 via-[#2EBA4A]/5 to-transparent" />
+      <div aria-hidden className="pointer-events-none absolute inset-y-0 end-0 w-2/3 md:w-1/2">
+        <div className="absolute inset-0 bg-gradient-to-l rtl:bg-gradient-to-r from-[#2EBA4A]/15 via-[#2EBA4A]/5 to-transparent" />
       </div>
       <Image
         src="/illustrations/gho-savings.svg"
@@ -65,7 +65,7 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
         height={232}
         unoptimized
         loading="eager"
-        className="pointer-events-none absolute inset-y-0 right-0 hidden h-full w-auto lg:block"
+        className="pointer-events-none absolute inset-y-0 end-0 hidden h-full w-auto lg:block"
         data-testid="lend-featured-gho-art"
       />
       <Image
@@ -92,8 +92,7 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
             <div>
               <dt className={STAT_LABEL_CLASS}>{t("APY")}</dt>
               <dd className={cn("mt-1 text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
-                {/* The APY alone: the green risk-premium "+X%" stays on the table's rows and the detail page (Josue,
-                    23 Dec 2026). */}
+                {/* The APY alone: the green risk-premium "+X%" stays on the table's rows and the detail page. */}
                 {apy}
               </dd>
             </div>
@@ -105,7 +104,7 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
             </div>
           </dl>
         </div>
-        {/* The primary CTA in brand cyan with white text, as every other primary button (22 Dec QA: it was GHO green).
+        {/* The primary CTA in brand cyan with white text, as every other primary button (it was GHO green).
             Below lg it is the pinned bottom bar's (the phone rule: no buttons in cards). */}
         <Link
           href={depositHref}

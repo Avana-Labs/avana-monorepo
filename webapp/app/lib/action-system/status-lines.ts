@@ -1,8 +1,7 @@
 /**
  * Every short reason an action surface gives when it can't do the action: the disabled main button's label (the
- * only text on an action card, owner's button design 8 Dec 2026: no line above the button, no hint under the amount),
- * the line of an empty picker and the empty list of an `/actions` select step. Each is two words, three at most
- * (3 Dec 2026).
+ * only text on an action card: no line above the button, no hint under the amount),
+ * the line of an empty picker and the empty list of an `/actions` select step. Each is two words, three at most.
  *
  * The values are English translation keys. Callers pass them through `t()` (the select step translates its own
  * props) and fill `{symbol}` or `{amount}` with `.replace`. They live in one place so a single test can hold each
@@ -51,7 +50,7 @@ export const STATUS_LINES = {
   aboveMaximum: "Maximum {amount}",
   keepGasReserve: "Keep {amount} ETH",
   insufficient: "Insufficient {symbol}",
-  // An Earn withdrawal over what is deposited, and an amount under a cent (R1#9, 23 Dec 2026).
+  // An Earn withdrawal over what is deposited, and an amount under a cent (R1#9).
   exceedsDeposit: "Exceeds deposit",
   // One wording on every action (P11: "Below minimum", "Too small" and "Unavailable" for the same dust amount).
   amountBelowMinimum: "Amount too small",
@@ -84,7 +83,7 @@ export const STATUS_LINES = {
   loadingPosition: "Loading wallet position",
   openOneFirst: "Open one first",
 
-  // The receipt page (/transactions/[hash]): the network has no such transaction, or it never answered. The buttons
+  // The receipt page (/activity/[hash]): the network has no such transaction, or it never answered. The buttons
   // under the line (the explorer, the dashboard) are the next step.
   receiptNotFound: "Not found",
   receiptNoResponse: "No response",

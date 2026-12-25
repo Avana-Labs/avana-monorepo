@@ -199,7 +199,7 @@ export function selectBorrowableAssets(
         asset.snapshot.utilizationPct ?? (totalLiquidityUsd > 0 ? (fixedToNumber(asset.snapshot.totalBorrowedUsd6, 6) / totalLiquidityUsd) * 100 : 0)
       // The premium the row's "+X%" names: in a market, that market's collateral risk; otherwise the range across its
       // Spoke's collaterals (`premiumApyRange`), as Aave V4 charges each borrower their own collateral's. A weighted
-      // mean (+1.37%) was a premium nobody pays beside the action's +1.48% (22 Dec QA).
+      // mean (+1.37%) was a premium nobody pays beside the action's +1.48%.
       const baseAprPct = fixedToNumber(asset.borrowConfig.baseBorrowAprWad, 18) * 100
       const spokeRange = market
         ? null
@@ -209,7 +209,7 @@ export function selectBorrowableAssets(
           )
       // In a market, the rate the borrow will pay: that market's premium, not another position's. With no market
       // picked, the base rate alone: the wallet's own weighted premium made the picker read 5.13% for the 4.80% every
-      // other page shows, with no green "+X%" (R2#2, 23 Dec).
+      // other page shows, with no green "+X%" (R2#2).
       const borrowApr = market
         ? debtBorrowAprPct(
             asset.borrowConfig.baseBorrowAprWad,

@@ -152,7 +152,7 @@ afterEach(() => {
 })
 
 describe("Borrow pool card with no LP in the wallet", () => {
-  // C44 (Josue 7 Dec 2026): the button names the DEX and carries its logo.
+  // C44: the button names the DEX and carries its logo.
   it("on mainnet, opens the pool on its venue: Add on Uniswap, with the DEX's logo", async () => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "1")
     vi.stubEnv("NEXT_PUBLIC_AVANA_BASE_CHAIN_ID", "8453")
@@ -183,7 +183,7 @@ describe("Borrow pool card with no LP in the wallet", () => {
     expect(listing).not.toHaveBeenCalled()
   })
 
-  // C44 (Josue 7 Dec 2026): in Sandbox, Get LP turns the wallet's tokens into this pool's LP in place.
+  // C44: in Sandbox, Get LP turns the wallet's tokens into this pool's LP in place.
   it("in Sandbox, Get LP mints the pool's LP through the session, then the button waits", async () => {
     state.mode = "sandbox"
     const open = vi.spyOn(window, "open").mockReturnValue(null)
@@ -215,7 +215,7 @@ describe("Borrow pool card with no LP in the wallet", () => {
     expect(getLp).toHaveBeenCalledTimes(2)
   })
 
-  // C20 (3 Dec 2026): a Sandbox session without Get LP shows the mainnet step. Its simulated pool has no address, so
+  // C20: a Sandbox session without Get LP shows the mainnet step. Its simulated pool has no address, so
   // the button opens the venue's own pools page.
   it("in Sandbox without Get LP, opens the venue's pools page", async () => {
     state.mode = "sandbox"
@@ -250,7 +250,7 @@ describe("Pledge with LP in the wallet", () => {
     fireEvent.click(within(card).getByRole("button", { name: /32,330|Max/ }))
     // The pool's LP pill (both tokens' icons), as every LP field shows it, not a "USD" pill.
     expect(within(card).queryByText("USD")).toBeNull()
-    expect(within(card).getByText("LP")).toBeInTheDocument()
+    expect(within(card).queryByText(/\bLP\b/)).toBeNull()
     expect(card.querySelectorAll("img[src*='weth'], img[src*='usdc']")).toHaveLength(2)
     expect(card).toHaveTextContent("32,330")
   })
@@ -293,7 +293,7 @@ describe("Remove collateral", () => {
     expect(screen.queryByText("Multiple positions")).toBeNull()
     expect(screen.getByRole("link", { name: "Remove LP" })).toHaveAttribute(
       "href",
-      `/actions/borrow/remove?market=${SLUG}&return=${encodeURIComponent(`/borrow/collateral/${SLUG}`)}`,
+      `/actions/remove?market=${SLUG}&return=${encodeURIComponent(`/borrow/collateral/${SLUG}`)}`,
     )
   })
 })
@@ -342,8 +342,8 @@ describe("Borrow Review (M21)", () => {
     fireEvent.click(reviewButton)
 
     const review = await screen.findByTestId("action-review-stage")
-    // The page title stays above the review, in the same place as on the form (B1t); the review draws no heading.
-    expect(within(review).queryByRole("heading")).toBeNull()
+    // The page title stays above the review, in the same place as on the form (B1t); the review's one heading names its rows.
+    expect(within(review).getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["Position preview"])
     const collateral = within(review).getByTestId("action-context-selector-card")
     const amount = within(review).getByTestId("action-amount-card")
     expect(follows(collateral, amount)).toBe(true)
@@ -384,7 +384,7 @@ describe("Borrow in an Ask AI card with nothing pledged", () => {
     )
   })
 
-  it("pledges the LP the question named in the borrow's batch, even with other LPs pledged (22 Dec localhost)", async () => {
+  it("pledges the LP the question named in the borrow's batch, even with other LPs pledged", async () => {
     state.mode = "sandbox"
     const borrowState = sandboxBorrowState()
     const account = borrowState.accounts[state.wallet]!
@@ -478,7 +478,7 @@ describe("Borrow asset picker (M22)", () => {
   })
 })
 
-// SW5 (5 Dec): the full Pledge page named no pool; it now leads with the Collateral card, as Borrow and Repay do. A pool
+// SW5: the full Pledge page named no pool; it now leads with the Collateral card, as Borrow and Repay do. A pool
 // page's sidebar is that pool's page, so it keeps no card.
 describe("Pledge names its pool", () => {
   it("on the full page, in the Collateral card over the amount", async () => {

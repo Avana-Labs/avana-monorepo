@@ -43,7 +43,7 @@ export function parseLocaleNumber(text: string | null | undefined, locale: strin
 
 /**
  * A figure that starts with a sign or ends with "×", held left to right in a right-to-left page: Arabic read "+0.39%"
- * as "0.39%+", "-$5" as "$5-" and "3.56×" as "×3.56" (23 Dec review), since the bidi algorithm moves a sign beside
+ * as "0.39%+", "-$5" as "$5-" and "3.56×" as "×3.56", since the bidi algorithm moves a sign beside
  * digits to the paragraph's side. A left-to-right isolate (U+2066 … U+2069) keeps it whole wherever it is written,
  * block or inline. Left-to-right languages get the text unchanged.
  */
@@ -57,7 +57,7 @@ export function bidiFigure(text: string, locale: string = getActiveLocale()): st
  * it was written: in English (a server's label) or in the viewer's language. Signs, units and letters stay. With both marks
  * the last one is the decimal point; a lone dot is one too, and a lone comma groups only before exactly three digits
  * ("1,234"; "0,125" and "3,15" are decimals): the app writes amounts and rates to 2 decimals, so a label read back is
- * never 100× off again (23 Dec: German health factor "3,15" read as 315).
+ * never 100× off again (German health factor "3,15" read as 315).
  */
 export function plainFigure(text: string): string {
   return text.replace(/\d[\d.,\u00a0\u202f]*\d|\d/g, (body) => {

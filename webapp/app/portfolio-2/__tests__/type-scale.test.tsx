@@ -27,12 +27,12 @@ afterEach(cleanup)
 
 const read = (file: string) => readFileSync(resolve(__dirname, "..", file), "utf8")
 
-// P28 (3 Dec 2026): one type scale, so nothing competes with the balance. Section titles are 16px medium, the
+// P28: one type scale, so nothing competes with the balance. Section titles are 16px medium, the
 // Wallet/Earn/Borrow/Loop tabs 14px medium (muted until chosen), and stat labels 12px muted. It replaces P1's 18/20px
 // sub-headings. DS1: tables take the Loop table's size, 15px text over 13px captions in 66px rows, with h-7 13px row
 // buttons.
 describe("Portfolio 2's type scale", () => {
-  // UX4, C22 (Josue, 7 Dec 2026): section titles at 17px, 18px from md, normal weight: a notch over the 15/16px text.
+  // UX4, C22: section titles at 17px, 18px from md, normal weight: a notch over the 15/16px text.
   it("titles a list's section at 17/18px regular, a notch over the body text (C22)", () => {
     render(<ListHeading title="Tokens" note="3 assets" />)
     const heading = screen.getByRole("heading", { level: 3, name: "Tokens" })
@@ -43,14 +43,11 @@ describe("Portfolio 2's type scale", () => {
     expect(heading.className).not.toContain("text-[20px]")
   })
 
-  it("titles Learn Avana and For you as sections, with Learn's card titles under them", () => {
+  it("titles Learn Avana as a section, with its card titles under it", () => {
     render(<LearnSection />)
     const learn = screen.getByRole("heading", { level: 2, name: "Learn Avana" })
     expect(learn.className.split(" ")).toEqual(expect.arrayContaining(["text-[17px]", "md:text-[18px]", "font-normal"]))
     for (const title of screen.getAllByRole("heading", { level: 3 })) expect(title.className).toContain("text-[14px]")
-    // For you: no title from md (its cards sit in a gray panel, 21 Dec); on a phone a small section title over the
-    // one-card row (23 Dec), at Learn's size.
-    expect(read("for-you.tsx")).toMatch(/className="mb-5 flex items-center justify-between gap-3 md:hidden"[\s\S]*?<h2 className=\{SECTION_TITLE_CLASS\}>/)
   })
 
   it("draws the Wallet/Earn/Borrow/Loop tabs at the section title's 17/18px regular", () => {
@@ -115,7 +112,7 @@ describe("Portfolio 2's type scale", () => {
     expect(button.className).not.toContain("h-auto")
   })
 
-  // U1 (3 Dec 2026): the scale moved to a shared module (lib/ui/type-scale) with the same classes, for every page that
+  // U1: the scale moved to a shared module (lib/ui/type-scale) with the same classes, for every page that
   // takes it.
   it("keeps P25's and P28's classes in the shared module, with DS1's table size", () => {
     // P29: the balance a quarter smaller than P25's 34/40px.

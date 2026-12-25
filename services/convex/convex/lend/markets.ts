@@ -4,7 +4,7 @@
 
 import { v } from "convex/values";
 import { query } from "../_generated/server";
-import { loadWorld } from "../model.ts";
+import { loadWorldOf } from "../model.ts";
 import { readSiloedMarket } from "../details.ts";
 
-export const getMarket = query({ args: { slug: v.string() }, handler: async (ctx, { slug }) => readSiloedMarket(await loadWorld(ctx), "lend", slug) });
+export const getMarket = query({ args: { slug: v.string() }, handler: async (ctx, { slug }) => readSiloedMarket(await loadWorldOf(ctx, { slugs: [slug] }), "lend", slug) });

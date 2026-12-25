@@ -2,7 +2,7 @@
  * A hero `ChartFeed` as it travels from a server page to its client components.
  *
  * A feed built from a daily series holds the same days six times, once per range, each point with its label: on a
- * market with a year of history, three feeds were 177 KB of a 425 KB page (Borrow market page, Sandbox, 22 Dec 2026).
+ * market with a year of history, three feeds were 177 KB of a 425 KB page (Borrow market page).
  * The ranges are slices of the one daily series and a label is a function of a point's time, so the page sends the
  * series once, as numbers, and the client builds the ranges back (`expandHeroFeed`) before anything reads them.
  */

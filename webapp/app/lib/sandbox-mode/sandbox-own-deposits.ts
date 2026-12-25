@@ -56,7 +56,7 @@ export const NO_SANDBOX_LEND_FIGURES: SandboxLendFigures = { own: NONE, rates: N
 
 /**
  * Reads the Sandbox's own Earn deposits and rates and hands them up. Mount it only in Sandbox: the queries need a
- * Convex client, and a chain's guest pages have none (24 Dec: Sepolia's Earn list crashed with "Could not find Convex
+ * Convex client, and a chain's guest pages have none (Sepolia's Earn list crashed with "Could not find Convex
  * client" when the page called these hooks itself, even skipped).
  */
 export function SandboxLendFiguresReader({ onChange }: { onChange: (figures: SandboxLendFigures) => void }): null {

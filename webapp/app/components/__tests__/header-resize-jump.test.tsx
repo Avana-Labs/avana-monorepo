@@ -58,7 +58,7 @@ afterEach(cleanup)
 
 const words = (element: Element | null) => (element?.getAttribute("class") ?? "").split(/\s+/)
 
-// Josue, 23 Dec 2026: dragging the window narrower made the header's pill and underline glide and bounce behind their
+// Dragging the window narrower made the header's pill and underline glide and bounce behind their
 // tab. A resize moves them at once; only a new page or tab glides.
 describe("the header's brand underline on a resize", () => {
   const underline = () => document.querySelector('[data-nav-underline="current"]')

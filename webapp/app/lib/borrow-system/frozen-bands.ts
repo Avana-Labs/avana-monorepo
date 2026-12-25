@@ -2,7 +2,7 @@ import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import type { CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
 
 /**
- * Frozen band markets (Sepolia, 22 Dec: the 53 old wide bands left from the 21 Dec relist). A frozen reserve takes no
+ * Frozen band markets (the 53 old wide bands left from the 21 Dec relist). A frozen reserve takes no
  * new pledge or borrow, so neither does an Avana market on it, and a loop opens with both; removing collateral,
  * repaying, deleveraging and closing still work. One rule for both networks: a Sandbox band is never frozen.
  */

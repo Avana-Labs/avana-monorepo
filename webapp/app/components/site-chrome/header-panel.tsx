@@ -14,7 +14,7 @@ import { useOneOverlay } from "./one-overlay"
 /**
  * Where a wallet panel opens. The desktop header (1024px and up) has room beside its last control for the panel
  * Settings opens; the phone and tablet header has none, so there the panel rises from the bottom as a sheet, as the
- * phone menu's Settings, Language, Currency and Notifications sheets do (C46, Josue 7 Dec 2026: not a full page).
+ * phone menu's Settings, Language, Currency and Notifications sheets do (C46: not a full page).
  */
 export type HeaderPanelVariant = "popover" | "sheet"
 
@@ -146,7 +146,7 @@ export function HeaderPanel({
 
 /**
  * A wallet panel's close control: a plain × with no fill. On a phone sheet it is a 44px hit area with a 24px × in the
- * foreground color (Josue 7 Dec 2026: the 20px muted × read too small); on desktop it is the Notifications panel's 28px ×.
+ * foreground color (the 20px muted × read too small); on desktop it is the Notifications panel's 28px ×.
  */
 export function HeaderPanelClose({ variant, onClose }: { variant: HeaderPanelVariant; onClose: () => void }) {
   const { t } = useTranslation()

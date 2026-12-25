@@ -314,15 +314,15 @@ export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
                       fill={`url(#${gradientId})`}
                     />
                   ) : null}
-                  <path d={d} fill="none" stroke={colors[index]} strokeWidth="2.25" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                  <path d={d} fill="none" stroke={colors[index]} strokeWidth="1.25" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
                   {hoverTime == null ? (
                     <circle
                       cx={scaleX(last.time, time, box)}
                       cy={scaleY(last.value, yDomain.min, yDomain.max, box)}
-                      r="4.5"
+                      r="4"
                       fill={colors[index]}
                       stroke="hsl(var(--background))"
-                      strokeWidth="2"
+                      strokeWidth="1.5"
                     />
                   ) : null}
                 </g>
@@ -347,10 +347,10 @@ export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
                       key={`dot-${index}`}
                       cx={cursorX}
                       cy={scaleY(value, yDomain.min, yDomain.max, box)}
-                      r="5"
+                      r="4"
                       fill={colors[index]}
                       stroke="hsl(var(--background))"
-                      strokeWidth="2.5"
+                      strokeWidth="1.5"
                     />
                   )
                 })}

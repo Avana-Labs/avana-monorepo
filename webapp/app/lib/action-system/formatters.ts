@@ -24,7 +24,7 @@ export function formatActionUsd(usdValue: number, options?: { compact?: boolean;
   const unit = options?.compact ? compactUnit(abs, 2) : null
   if (unit) return withCurrencySymbol(value, `${fixed(abs / unit.divisor, 2)}${unit.suffix}`)
   // Every dollar amount to the cent, in the viewer's digits ("$12,998.00", "12.998,00 $" grouping in German), as the
-  // token amounts beside it (22 Dec review: "$12,998" beside "$0.00"). `exact` is kept for callers; it is the default.
+  // token amounts beside it ("$12,998" beside "$0.00"). `exact` is kept for callers; it is the default.
   return withCurrencySymbol(value, fixed(abs, zeroDecimal ? 0 : 2))
 }
 
@@ -80,7 +80,7 @@ export function formatActionFeeSummary(action: string, amountUsd: number) {
 
 /**
  * A token amount as every surface writes it: two decimals, rounded, in the viewer's digits ("12,500.00 USDC",
- * "0.12 WBTC", "12.500,00 USDC" in German; 22 Dec review: "12,500", "0.1182 WBTC" and "11,714.1 USDC" on one page).
+ * "0.12 WBTC", "12.500,00 USDC" in German; it showed "12,500", "0.1182 WBTC" and "11,714.1 USDC" on one page).
  * An amount under a hundredth keeps up to `digits` decimals so dust still shows ("0.000712 ETH"); dust below that
  * reads "<0.000001 GHO", not "0 GHO" on a button that can still be pressed. Zero reads "0.00".
  */

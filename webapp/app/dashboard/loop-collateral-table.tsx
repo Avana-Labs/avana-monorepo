@@ -104,13 +104,13 @@ function formatNetApyPct(pct: number) {
 }
 
 function netApyToneClass(pct: number) {
-  return pct < 0 ? "text-danger" : "text-success"
+  return pct < 0 ? "text-danger" : "text-foreground"
 }
 
 export function LoopCollateralTable({
   rows,
   netApyByPosition,
-  returnHref = "/dashboard?tab=loop",
+  returnHref = "/portfolio?tab=loop",
   showHeading = true,
 }: {
   rows: DashboardLoopRow[]

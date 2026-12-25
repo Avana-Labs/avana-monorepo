@@ -62,7 +62,7 @@ export function buildContentSecurityPolicy({ nonce, isDev = false } = {}) {
     "'self'",
     ...convexConnectOrigins(),
     // The public Blob store holding the edge copies of public reads (app/lib/convex/edge-queries.ts).
-    ...[process.env.NEXT_PUBLIC_RPC_ETHEREUM, process.env.NEXT_PUBLIC_RPC_BASE, process.env.NEXT_PUBLIC_EDGE_BLOB_BASE].filter(Boolean).flatMap((raw) => {
+    ...[process.env.NEXT_PUBLIC_EDGE_BLOB_BASE].filter(Boolean).flatMap((raw) => {
       try {
         const url = new URL(raw)
         return ["http:", "https:"].includes(url.protocol) ? [url.origin] : []

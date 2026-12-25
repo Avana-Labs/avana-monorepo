@@ -63,7 +63,7 @@ const VERBS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     addLiquidity: "Get LP",
     liquidate: "Liquidation",
   },
-  multiply: { multiply: "Loop", deleverage: "Deleverage", close: "Close" },
+  multiply: { multiply: "Loop", deleverage: "Deleverage", close: "Close", liquidate: "Liquidation" },
   umbrella: { stake: "Stake", unstake: "Unstake", claim: "Claim", startCooldown: "Cooldown", withdraw: "Withdraw" },
   rewards: { claim: "Claim", redeem: "Redeem" },
   onboarding: { starterAssetGrant: "Grant" },
@@ -133,7 +133,7 @@ function receiptIcons(row: SandboxReceiptRow, product: string, kind: string): { 
  * The tokens a stored row moved: the amount the action stored, else its dollars at today's price (an older row). Null
  * when neither is known. The number itself, never read back from a printed label: a label is written in the reader's
  * language ("54.610,79 USDT" in German), and reading it as English made a receipt's sent amount and fee 1,000× off
- * (re-check 23 Dec, L2).
+ * (L2).
  */
 function storedTokenAmount(row: SandboxReceiptRow, symbol: string, priceOf: PriceOf | undefined): number | null {
   if (!symbol) return null
@@ -305,7 +305,7 @@ export function storedReceiptData(
   } satisfies Partial<TransactionReceiptData>
 
   // A Loop reads as the Loop page's receipt: its pool, the leverage it runs at, the debt it took, or that it closed, and
-  // when (review, 22 Dec: a Loop receipt read only "Loop $20,051.59" and its fee).
+  // when (a Loop receipt read only "Loop $20,051.59" and its fee).
   if (product === "multiply") {
     const before = receipt.multiplierBefore
     // A first loop on the market (no leverage before it).

@@ -39,7 +39,7 @@ async function readHistory(client: PublicReadClient, scope: MarketHistoryScope, 
 /**
  * The oldest cached history a page may show. Past its five minutes the cache still answers with what it holds, however
  * old, and refreshes behind that answer: a market nobody had opened for two days showed its first visitor a two-day-old
- * chart and a $0.00 headline from before the pools were funded (USDC/WETH on Sepolia, QA, 22 Dec 2026).
+ * chart and a $0.00 headline from before the pools were funded (USDC/WETH on Sepolia).
  * An answer older than this is read again before the page is drawn.
  */
 export const MAX_HISTORY_AGE_MS = 15 * 60_000

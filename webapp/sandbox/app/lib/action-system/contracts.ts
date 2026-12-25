@@ -265,11 +265,6 @@ export function isValidAction(product: string, kind: string): product is ActionP
   return Boolean(ACTION_DESCRIPTORS[product][normalizedKind as keyof (typeof ACTION_DESCRIPTORS)[typeof product]])
 }
 
-export function actionPagePath(product: ActionProduct, kind: ActionKind, params?: Record<string, string>) {
-  const search = params ? `?${new URLSearchParams(params).toString()}` : ""
-  return `/actions/${product}/${kind}${search}`
-}
-
 const ACTION_CLOSE_HREF: Record<ActionProduct, string> = {
   borrow: "/borrow",
   lend: "/earn",

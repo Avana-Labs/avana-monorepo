@@ -1,5 +1,6 @@
 import { ConvexHttpClient } from "convex/browser"
 import { NextResponse } from "next/server"
+import { clientKey, rateLimit } from "../_lib/request-guards"
 import { CONFIG_COPY, CONFIG_READS, EDGE_FRESH_SECONDS, EDGE_ONLY_READS, EDGE_QUERIES, EDGE_STALE_SECONDS, edgeSnapshotPath } from "@/app/lib/convex/edge-queries"
 
 /** The configuration reads the explorers copy carries (services/convex edgeSnapshot.ts writes the same). */
@@ -10,6 +11,18 @@ async function configReads(client: ConvexHttpClient): Promise<Record<string, unk
 }
 
 /**
+ * What the listed reads take: a few short values, or one list of market slugs. Every distinct argument is a cache miss
+ * and a Convex call, so anything longer or nested is refused before it costs one.
+ */
+const MAX_ARGS_CHARS = 4_000
+const isPlain = (value: unknown) =>
+  typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value)) || (typeof value === "string" && value.length <= 128)
+const allowedArgs = (args: Record<string, unknown>) =>
+  Object.keys(args).length <= 6 && Object.values(args).every((v) => isPlain(v) || (Array.isArray(v) && v.length <= 200 && v.every(isPlain)))
+/** Reads one visitor may cause a minute on one instance (a CDN copy does not reach this route): a page causes a dozen, and an office shares one address. */
+const MISSES_PER_MINUTE = 1_200
+
+/**
  * One public Convex read, cached at Vercel's edge (edge-queries.ts lists what may be read). The live deployment only:
  * Sandbox pages answer their reads in the tab and never call this.
  */
@@ -17,11 +30,17 @@ export async function GET(request: Request) {
   const url = new URL(request.url)
   const name = url.searchParams.get("f") ?? ""
   if (!EDGE_QUERIES.has(name) && !EDGE_ONLY_READS.has(name)) return NextResponse.json({ error: "unknown query" }, { status: 404 })
+  if (!rateLimit(`edge-read:${clientKey(request)}`, MISSES_PER_MINUTE, 60_000)) {
+    return NextResponse.json({ error: "too many reads" }, { status: 429, headers: { "Cache-Control": "no-store" } })
+  }
   let args: Record<string, unknown>
   try {
-    const parsed: unknown = JSON.parse(url.searchParams.get("a") || "{}")
+    const text = url.searchParams.get("a") || "{}"
+    if (text.length > MAX_ARGS_CHARS) throw new Error("args")
+    const parsed: unknown = JSON.parse(text)
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("args")
     args = parsed as Record<string, unknown>
+    if (!allowedArgs(args)) throw new Error("args")
   } catch {
     return NextResponse.json({ error: "bad args" }, { status: 400 })
   }

@@ -116,7 +116,7 @@ describe("Borrow pool groups", () => {
   })
 })
 
-// Sepolia (3 Dec 2026): a chain lists a pool per fee tier of a pair on a Spoke ("uni-USDC-USDS-100" and "-500"), each
+// Sepolia: a chain lists a pool per fee tier of a pair on a Spoke ("uni-USDC-USDS-100" and "-500"), each
 // with a Full range and a Custom band. The Borrow list showed USDC / USDS twice; it is one market, its fee tiers inside.
 describe("Borrow pairs with a pool per fee tier", () => {
   const SPOKE = "0x96cf5c8e409482ea4a5b64f31ec4f6c200a8888e"

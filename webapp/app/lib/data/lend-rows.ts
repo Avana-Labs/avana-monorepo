@@ -7,6 +7,8 @@ export type LendAssetRow = {
   apy: string
   apyValue: number
   unitPriceUsd?: number
+  /** Its USD totals are the stated figures and its token amounts are worked out from them (the Sandbox): the USD never moves with a price. */
+  usdTotals?: boolean
   totalDepositsPrimary: string
   totalDepositsSecondary: string
   totalDepositsValue: number

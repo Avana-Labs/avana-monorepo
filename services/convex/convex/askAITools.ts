@@ -11,6 +11,8 @@ import {
   sandboxBorrowCapacity,
   sandboxEngineSnapshot,
   sandboxActivity,
+  asksOwnLoans,
+  asksUmbrellaRates,
   pageMarketsAnswer,
   sandboxMarkets,
   sandboxPledgeTargets,
@@ -25,11 +27,16 @@ import {
   localTimeLabel,
   activityTimeNote,
   MARKET_ROWS_MAX,
+  standingContext,
   type SandboxSnapshot,
+  watchablePositions,
 } from "./lib/askAI/sandboxSnapshot"
 import { chainActivity, chainSnapshot } from "./lib/askAI/chainSnapshot"
+import { turnSnapshot } from "./lib/askAI/turnSnapshot"
 import { ASK_AI_PRICE_SYMBOLS } from "./lib/askAI/symbols"
+import { AAVE_SHARED_READ_MS } from "./lib/askAI/aaveMcp"
 import { withPageRates } from "./lib/askAI/marketRates"
+import { cardsOfParts, nextProposalOutcome, type ProposalOutcome, type RecentCard } from "./lib/askAI/cardPolicy"
 
 /** Money is shown to the cent, so the model is handed cents (not 962728.1321171904). */
 const toCents = (usd: number) => Math.round(usd * 100) / 100
@@ -57,14 +64,21 @@ export function toCentsTotals<T extends Record<string, unknown>>(totals: T): T {
 
 type PortfolioReadCtx = Pick<QueryCtx | MutationCtx, "auth" | "db">
 
-async function readRunningTurn(ctx: Pick<QueryCtx, "db">, turnId: Id<"askAITurns">) {
+/** The running turn alone, for a read that needs none of what its tab sent. */
+async function readRunningTurnRow(ctx: Pick<QueryCtx, "db">, turnId: Id<"askAITurns">) {
   const turn = await ctx.db.get(turnId)
   if (!turn || turn.status !== "running") throw new Error("Ask AI turn is not running")
   return turn
 }
 
+/** The running turn with the positions and market rows its tab sent. */
+async function readRunningTurn(ctx: Pick<QueryCtx, "db">, turnId: Id<"askAITurns">) {
+  const turn = await readRunningTurnRow(ctx, turnId)
+  return { ...turn, ...(await turnSnapshot(ctx, turn)) }
+}
+
 async function readRunningTurnWallet(ctx: Pick<QueryCtx, "db">, turnId: Id<"askAITurns">) {
-  return (await readRunningTurn(ctx, turnId)).wallet
+  return (await readRunningTurnRow(ctx, turnId)).wallet
 }
 
 // Scheduled actions have no client auth: the queue stamped this wallet from the authenticated
@@ -78,8 +92,9 @@ export const checkinOwnerForTurn = internalQuery({
   handler: async (ctx, { turnId }) => {
     const turn = await readRunningTurn(ctx, turnId)
     const shot = turn.sandboxSnapshot
-    if (shot && shot.source !== "wallet") return { sandbox: true as const, checkins: shot.checkins ?? [] }
-    return { sandbox: false as const, wallet: turn.wallet ?? null }
+    const positions = watchablePositions(shot)
+    if (shot && shot.source !== "wallet") return { sandbox: true as const, checkins: shot.checkins ?? [], positions }
+    return { sandbox: false as const, wallet: turn.wallet ?? null, positions }
   },
 })
 
@@ -115,8 +130,7 @@ async function walletReadForTurn(
   fromSandbox: (snapshot: SandboxSnapshot, prompt: string) => WalletToolAnswer,
 ): Promise<WalletToolAnswer> {
   const turn = await readRunningTurn(ctx, turnId)
-  // The tab sent its positions before its Portfolio had loaded them: no figure is computed from a part of them (23 Dec
-  // review: a 4 s old page answered "$55,777.62 deposited" while Portfolio read $301,234.00).
+  // The tab sent its positions before its Portfolio had loaded them: no figure is computed from a part of them (a 4 s old page answered "$55,777.62 deposited" while Portfolio read $301,234.00).
   if (turn.sandboxSnapshot && positionsStillLoading(turn.sandboxSnapshot)) return positionsLoadingAnswer(turn.sandboxSnapshot)
   if (turn.sandboxSnapshot) return fromSandbox(turn.sandboxSnapshot, turn.prompt)
   if (!turn.wallet) return { walletRequired: true as const, message: ASK_AI_WALLET_REQUIRED }
@@ -140,7 +154,7 @@ export const activityForTurn = internalQuery({
     if (shot && (tabStillReading || !(shot.source === "wallet" && !shot.activity?.length && turn.wallet))) return sandboxActivity(shot, limit)
     if (!turn.wallet) return { walletRequired: true as const, message: ASK_AI_WALLET_REQUIRED }
     const rows = await chainActivity(ctx, turn.wallet, limit)
-    // Times as the user's app shows them, in their own zone (23 Dec review: "6:27 AM UTC" where the app read 1:27 AM).
+    // Times as the user's app shows them, in their own zone ("6:27 AM UTC" where the app read 1:27 AM).
     return {
       dataSource: "onchain",
       timeNote: activityTimeNote(shot?.timeZone),
@@ -156,6 +170,21 @@ export const portfolioForTurn = internalQuery({
   // The Sandbox tab's, a connected tab's or the indexed chain positions alike: a list of one product lists only it.
   handler: (ctx, { turnId }) =>
     walletReadForTurn(ctx, turnId, (snapshot, prompt) => portfolioForQuestion(sandboxPortfolio(snapshot), prompt)),
+})
+
+/**
+ * Every turn's standing context: the user's whole position snapshot (the tab's, or the indexed chain positions), so a
+ * question routed to one product's read, in any language, still sees all of them. Null when there are none to give.
+ */
+export const standingContextForTurn = internalQuery({
+  args: { turnId: v.id("askAITurns") },
+  handler: async (ctx, { turnId }) => {
+    const turn = await readRunningTurn(ctx, turnId)
+    if (turn.sandboxSnapshot) return standingContext(turn.sandboxSnapshot)
+    if (!turn.wallet) return null
+    const onchain = await chainSnapshot(ctx, turn.wallet)
+    return onchain ? { ...standingContext(onchain), simulated: false, dataSource: "onchain", note: CHAIN_NOTE } : null
+  },
 })
 
 const engineSnapshotArgs = {
@@ -252,7 +281,7 @@ export async function readAskAIMarketSnapshots(
     .slice(0, boundedLimit)
 }
 
-export const marketSnapshots = query({
+export const marketSnapshots = internalQuery({
   args: {
     sources: v.optional(v.array(v.union(v.literal("coingecko"), v.literal("defillama"), v.literal("aave")))),
     kind: v.optional(v.union(v.literal("token_price"), v.literal("dex_pool"), v.literal("lending_market"))),
@@ -450,7 +479,7 @@ const positiveRate = (value: unknown): number | null => (typeof value === "numbe
 /**
  * The market rows an answer reads. Rows the question names come first, ranked by `marketRowScore`. A rate question
  * that names no market ("what's the best borrow rate?") matched nothing and the answer said the rate "isn't included
- * in the available market data" (QA, 22 Dec 2026): it now gets the best rows of every market, the lowest
+ * in the available market data": it now gets the best rows of every market, the lowest
  * borrow APY first for a borrow question (the Borrow list's figure, `withPageRates`) and the highest deposit APY first for
  * a yield one.
  */
@@ -483,7 +512,7 @@ export function marketsForQuestion<T extends RankedMarket>(
     .slice(0, limit)
 }
 
-export const searchMarkets = query({
+export const searchMarkets = internalQuery({
   args: { query: v.string(), limit: v.optional(v.number()) },
   handler: (ctx, args) => searchMarketsFor(ctx, args),
 })
@@ -498,20 +527,23 @@ export function asksOtherProtocol(text: string): boolean {
 
 /**
  * A turn's market search. A Sandbox turn whose tab sent its markets is answered from them: the chain's market rows are
- * not the Sandbox's ("cheapest place to borrow WBTC" found no WBTC figures, 22 Dec live Sandbox). Any other turn reads
+ * not the Sandbox's ("cheapest place to borrow WBTC" found no WBTC figures). Any other turn reads
  * the chain's markets, as searchMarkets does.
  */
 export const searchMarketsForTurn = internalQuery({
   args: { turnId: v.id("askAITurns"), query: v.string(), limit: v.optional(v.number()) },
   handler: async (ctx, { turnId, query: text, limit }) => {
     const turn = await readRunningTurn(ctx, turnId)
+    // The asker's own loans are in their positions, each with its rate and Spoke: no market's rows go beside them.
+    if (turn.sandboxSnapshot && asksOwnLoans(text)) return { pageRows: true as const, note: "The user's own loans hold their rates; no market is listed.", markets: [], providerData: [] }
     // Token prices are the same everywhere: a price question keeps the price read.
     const priceQuestion = /\b(?:price|prices|priced|worth|quote|trading at)\b/i.test(text)
     // A question about another protocol's markets reads that protocol's data, never the Sandbox's: "What are Aave's
-    // USDC supply and borrow rates on Ethereum?" was answered with Sandbox Spokes (22 Dec localhost).
+    // USDC supply and borrow rates on Ethereum?" was answered with Sandbox Spokes.
     const otherProtocol = asksOtherProtocol(text)
     const sandbox = turn.sandboxSnapshot && !priceQuestion && !otherProtocol ? sandboxMarkets(turn.sandboxSnapshot, text) : null
     if (sandbox) return sandbox
+    if (!otherProtocol && asksUmbrellaRates(text)) return { ...pageMarketsAnswer(turn.pageMarkets ?? [], text, turn.sandboxSnapshot), providerData: [] }
     const chain = await searchMarketsFor(ctx, { query: text, limit })
     // A chain tab sent its pages' own rows: the answer quotes them (test-network rates and premiums the backend's rows
     // lack), with the search's prices and reference rows beside them.
@@ -569,13 +601,49 @@ export const actionTargetsForTurn = internalQuery({
 export const previousPromptForTurn = internalQuery({
   args: { turnId: v.id("askAITurns") },
   handler: async (ctx, { turnId }): Promise<string | null> => {
-    const turn = await readRunningTurn(ctx, turnId)
+    const turn = await readRunningTurnRow(ctx, turnId)
     const previous = await ctx.db
       .query("askAITurns")
       .withIndex("by_thread_status_created", (q) => q.eq("threadId", turn.threadId).eq("status", "complete").lt("createdAt", turn.createdAt))
       .order("desc")
       .first()
     return previous && turn.createdAt - previous.createdAt < 15 * 60 * 1000 ? previous.prompt : null
+  },
+})
+
+/** The action cards of the chat's last answers and what became of each (lib/askAI/cardPolicy.ts), newest first. */
+export const recentCardsForTurn = internalQuery({
+  args: { turnId: v.id("askAITurns") },
+  handler: async (ctx, { turnId }): Promise<RecentCard[]> => {
+    const turn = await readRunningTurnRow(ctx, turnId)
+    const rows = await ctx.db
+      .query("askAIMessageParts")
+      .withIndex("by_thread", (q) => q.eq("threadId", turn.threadId))
+      .order("desc")
+      .take(10)
+    const now = Date.now()
+    return rows.flatMap((row) => cardsOfParts(row.parts, row.createdAt, now).map((card) => ({ ...card, messageId: row.messageId })).reverse()).slice(0, 5)
+  },
+})
+
+/**
+ * What a yes or no answered on the backend does to its card: a no drops it for good (the reply said it was dropped and
+ * its button stayed live), and a yes that shows the card again retires the earlier copy.
+ */
+export const settleCardForTurn = internalMutation({
+  args: { turnId: v.id("askAITurns"), messageId: v.string(), index: v.number(), status: v.union(v.literal("cancelled"), v.literal("replaced")) },
+  handler: async (ctx, { turnId, messageId, index, status }) => {
+    const turn = await readRunningTurnRow(ctx, turnId)
+    const row = await ctx.db
+      .query("askAIMessageParts")
+      .withIndex("by_message", (q) => q.eq("messageId", messageId))
+      .unique()
+    if (!row || row.threadId !== turn.threadId) return null
+    const parts = (row.parts && typeof row.parts === "object" ? row.parts : {}) as Record<string, unknown>
+    const outcomes = { ...((parts.proposalOutcomes ?? {}) as Record<string, ProposalOutcome>) }
+    const result = nextProposalOutcome(outcomes[String(index)], { status }, Date.now())
+    if (result.ok) await ctx.db.patch(row._id, { parts: { ...parts, proposalOutcomes: { ...outcomes, [String(index)]: result.outcome } } })
+    return null
   },
 })
 
@@ -607,6 +675,28 @@ export const priceChartCache = internalQuery({
   },
 })
 
+/** Another answer's Aave read of the last minute, as JSON (lib/askAI/aaveMcp.ts). */
+export const aaveRead = internalQuery({
+  args: { key: v.string(), now: v.number() },
+  handler: async (ctx, { key, now }): Promise<string | null> => {
+    const row = await ctx.db.query("askAIAaveReads").withIndex("by_key", (q) => q.eq("key", key)).first()
+    return row && now - row.fetchedAt < AAVE_SHARED_READ_MS ? row.json : null
+  },
+})
+
+/** Leaves an Aave read for the next answers: one row per request. */
+export const saveAaveRead = internalMutation({
+  args: { key: v.string(), json: v.string() },
+  handler: async (ctx, { key, json }) => {
+    const row = await ctx.db.query("askAIAaveReads").withIndex("by_key", (q) => q.eq("key", key)).first()
+    const now = Date.now()
+    // Many answers can read the same at once: the first copy serves them all.
+    if (row && now - row.fetchedAt < AAVE_SHARED_READ_MS / 2) return
+    if (row) await ctx.db.patch(row._id, { json, fetchedAt: now })
+    else await ctx.db.insert("askAIAaveReads", { key, json, fetchedAt: now })
+  },
+})
+
 /** Writes fetched price-chart series over the cached ones: one row per coin and range, so the table stays small. */
 export const savePriceCharts = internalMutation({
   args: {
@@ -629,7 +719,7 @@ const NETWORK_NAMES: Record<number, string> = { 1: "Ethereum", 11155111: "Ethere
 
 /**
  * A chain market row as an answer names it: an Earn row by its Hub, a Spoke's debt row by its Spoke, each with the
- * network's own name. The Sepolia card listed USDC five times at one rate under the venue "ethereum" (23 Dec QA): the
+ * network's own name. The Sepolia card listed USDC five times at one rate under the venue "ethereum": the
  * Spoke rows carried their Hub's supply APY, and a Hub's manifest label is a bare network word. A Spoke row's rate is
  * its borrow APY (`withPageRates`); the deposit APY is its Hub's Earn row.
  */
@@ -647,12 +737,17 @@ export function labelledMarketRow<R extends { scope: string; chainId?: number; h
   return { ...spokeRow, venueLabel: row.venueLabel ?? spoke ?? (hub ? `Spoke · ${hub}` : "Spoke") } as unknown as R
 }
 
+/** How much of a question the market search reads, and how many of its words. */
+const MAX_MARKET_QUERY = 2_000
+const MAX_MARKET_TERMS = 80
+
 async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { query: string; limit?: number }) {
   {
-    const queryText = rawQuery.trim().toLowerCase()
-    if (!queryText || queryText.length > 200) throw new Error("Market query must contain 1 to 200 characters")
+    // The whole question comes in: a long one is read from its start, never refused (it failed the turn).
+    const queryText = rawQuery.trim().toLowerCase().slice(0, MAX_MARKET_QUERY)
+    if (!queryText) throw new Error("Market query is empty")
     const boundedLimit = Math.min(Math.max(limit ?? 10, 1), 20)
-    const terms = queryText.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+    const terms = [...new Set(queryText.split(/[^\p{L}\p{N}]+/u).filter(Boolean))].slice(0, MAX_MARKET_TERMS)
     // Drop filler words so "best ETH pools on Uniswap" matches "eth"/"uniswap", falling back
     // to the raw terms when the query is entirely stopwords.
     const meaningfulTerms = terms.filter((term) => term.length >= 3 && !ASK_AI_SEARCH_STOPWORDS.has(term))
@@ -664,8 +759,7 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
     const wantsPools = /\b(pool|pools|liquidity|tvl|lp)\b/.test(queryText)
     const wantsYield = /\b(yield|yields|apr|apy|rate|rates|lend|lending|supply|borrow|pay|pays|earn)\b/.test(queryText)
     const wantsBorrow = /\b(borrow|borrowing|debt|loan)\b/.test(queryText)
-    // "What does it cost to borrow USDC" asks a rate, not a price: it was answered with USDC's price alone (22 Dec
-    // localhost, Sepolia). "cost" is a price word only when the question names no borrowing or rate.
+    // "What does it cost to borrow USDC" asks a rate, not a price: it was answered with USDC's price alone. "cost" is a price word only when the question names no borrowing or rate.
     const wantsPrice =
       /\b(price|prices|worth|value|quote)\b/.test(queryText) || (/\bcosts?\b/.test(queryText) && !wantsBorrow && !wantsYield)
     const wantsAaveProtocol =
@@ -734,7 +828,8 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
         const matched = searchTerms.filter((term) => haystack.includes(term)).length
         const history = historyBySymbol.get(price.symbol) ?? []
         const changes = {
-          change24hPct: priceChangePct(history, 1, price.priceUsd),
+          // The picker's own 24 hours. The daily closes land at 23:58 UTC, so one row back was up to 48 hours ago.
+          change24hPct: price.priceChange24hWad === undefined ? undefined : Number(price.priceChange24hWad) / 1e16,
           change7dPct: priceChangePct(history, 7, price.priceUsd),
           change30dPct: priceChangePct(history, 30, price.priceUsd),
         }
@@ -853,7 +948,7 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
   }
 }
 
-export const poolMetrics = query({
+export const poolMetrics = internalQuery({
   args: { marketId: v.string() },
   handler: async (ctx, { marketId }) => {
     const normalizedId = marketId.trim().toLowerCase()

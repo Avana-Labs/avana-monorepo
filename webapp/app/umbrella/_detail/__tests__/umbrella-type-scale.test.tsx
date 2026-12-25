@@ -115,10 +115,10 @@ function MainColumn() {
 
 const classes = (element: Element | null | undefined) => (element?.className ?? "").split(/\s+/)
 
-// U1 (3 Dec 2026): /umbrella takes Portfolio 2's type scale (P25, P28) from lib/ui/type-scale: one large figure,
+// U1: /umbrella takes Portfolio 2's type scale (P25, P28) from lib/ui/type-scale: one large figure,
 // 16px section titles, 14px tabs, 12px stat labels, and rows in 13px text over 12px captions with h-7 13px buttons.
 describe("Umbrella's type scale", () => {
-  // U4 (3 Dec 2026): from sm, the summary is four stats in one row at one size, with no large figure above them.
+  // U4: from sm, the summary is four stats in one row at one size, with no large figure above them.
   it("draws Net Value, Weighted APY, In cooldown and Ready to unstake as four equal stats in one row", () => {
     renderUmbrella(<UmbrellaHero />)
     const grid = screen.getByTestId("umbrella-hero-stats")
@@ -144,7 +144,7 @@ describe("Umbrella's type scale", () => {
     expect(cell).toEqual(expect.arrayContaining(["border-border", "[&:nth-child(n+2)]:border-l", "first:pl-0"]))
   })
 
-  // Josue, 23 Dec 2026: a phone's three figures sit on one line under short labels, centred in three columns, inside
+  // A phone's three figures sit on one line under short labels, centred in three columns, inside
   // Rewards' grey card (C27 had left the phone without one), as the Earn, Borrow and Loop heroes do; the weighted APY is
   // on each position.
   it("gives a phone Net value, Cooldown and Ready on one line, in the grey card", () => {
@@ -226,7 +226,7 @@ describe("Umbrella's type scale", () => {
     // The reserve's caption is its reward APR: the Rewards column holds dollars only.
     expect(classes(within(table).getByText("5.00% APY"))).toContain("text-[13px]")
     expect(classes(within(table).getByRole("button", { name: /Claim/ }))).toEqual(
-      // Below lg the pinned bar holds Claim: the row's button only shows from lg (run 7, 768px).
+      // Below lg the pinned bar holds Claim: the row's button only shows from lg (768px).
       expect.arrayContaining([...ROW_BUTTON_CLASS.split(" "), "max-lg:hidden"]),
     )
     // 32px icons, as every table's rows.
@@ -310,24 +310,13 @@ describe("Umbrella's type scale", () => {
   })
 })
 
-// Josue, 23 Dec 2026: Umbrella's title carries the network chip every detail page has, from sm up (a phone's header strip
-// names the network); and at 1024 its four stat labels show whole ("Ready to unst…" was cut with 16px cell padding).
+// Only the switch in the header names the network on Umbrella, so its title has no network chip; and
+// at 1024 its four stat labels show whole ("Ready to unst…" was cut with 16px cell padding).
 describe("Umbrella's title row and stat labels on desktop", () => {
-  it("shows the network chip beside the title from sm up", () => {
+  it("shows no network chip beside the title", () => {
     renderUmbrella(<UmbrellaHero />)
-    const title = screen.getByRole("heading", { level: 1, name: "Umbrella" })
-    const chip = screen.getByTestId("identity-network-chip")
-    // On the title's row, right after it.
-    expect(title.parentElement?.contains(chip)).toBe(true)
-    expect(title.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(chip.textContent).not.toBe("")
-    expect(chip.querySelector("img")).not.toBeNull()
-    // Hidden on a phone only: nothing between the chip and the row hides it from sm up.
-    const wrapper = chip.parentElement!
-    expect(classes(wrapper)).toContain("max-sm:hidden")
-    for (let node: Element | null = chip; node && node !== title.parentElement; node = node.parentElement) {
-      expect(classes(node).filter((name) => /^(hidden|(sm|md|lg|xl):hidden)$/.test(name))).toEqual([])
-    }
+    expect(screen.getByRole("heading", { level: 1, name: "Umbrella" })).toBeInTheDocument()
+    expect(screen.queryByTestId("identity-network-chip")).toBeNull()
   })
 
   it("pads the stat cells 12px below xl, so every label fits whole at 1024", () => {

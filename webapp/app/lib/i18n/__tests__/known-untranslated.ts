@@ -14,6 +14,8 @@
  * keys still awaiting a locale. Regenerated from actual coverage; it may only get shorter.
  */
 export const KNOWN_UNTRANSLATED: readonly string[] = [
+  // Ask AI's scheduled questions: German uses the word too.
+  "Check-ins",
   // Ask AI's beta tag: Spanish, German, Turkish, Indonesian and Portuguese use the same word.
   "Beta",
   // The testnet's name, as the network switch and pill show it in every language.
@@ -118,6 +120,8 @@ export const KNOWN_UNTRANSLATED: readonly string[] = [
   "See on Etherscan",
   "Short",
   "Source",
+  // Uniswap v4's own word for the contract; eight languages keep it.
+  "Hook",
   "Status",
   "Target",
   "Tokens",

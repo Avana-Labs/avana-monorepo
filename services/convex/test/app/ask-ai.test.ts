@@ -29,6 +29,9 @@ describe("Ask AI thread ownership", () => {
       threadId: thread.threadId,
       title: "ETH risk review",
     })
+    // A new name is not a new message: the chat keeps its place in the list.
+    const [row] = await t.run((ctx) => ctx.db.query("askAIThreads").collect())
+    expect(row!.updatedAt).toBe(row!.createdAt)
     await expect(owner.mutation(api.askAI.rename, { threadId: thread.threadId, title: "   " })).rejects.toThrow(
       "Thread title must contain 1 to 80 characters",
     )
@@ -164,7 +167,7 @@ describe("Ask AI turn lifecycle", () => {
     expect(queue.at(-1)?.promptMessageId).toBe("failed-74")
   })
 
-  test("a chat has no length cap: a 501st message is taken (Josue, 23 Dec 2026)", async () => {
+  test("a chat has no length cap: a 501st message is taken", async () => {
     const t = askAITest()
     const owner = t.withIdentity({ subject: "ask-guest:owner" })
     const thread = await owner.mutation(api.askAI.create, {})

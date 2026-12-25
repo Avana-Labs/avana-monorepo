@@ -1,10 +1,10 @@
 import { frontendFeeUsd, lpValueFeeToken } from "@/app/lib/fees/front-end-fee"
-import { DUST_AMOUNT } from "@/app/lib/action-system/adapters/lend-preview-mapper"
+import { DUST_AMOUNT, OVER_BALANCE, lendDepositMax } from "@/app/lib/action-system/adapters/lend-preview-mapper"
 import { formatFixed } from "@/app/lib/borrow-system/model"
 import type { TransactionPreview } from "@/app/lib/borrow-system/contracts"
 import type { ActionMetricRow, ActionPreviewUi, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { humanizeBlockedReason } from "@/app/lib/action-system/blocked-reason"
-import { borrowApyFigures, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
+import { marketBorrowApyFigures, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import {
   BORROW_RISK_ACKNOWLEDGEMENT,
@@ -43,6 +43,8 @@ function hfTone(value: number | null): "default" | "positive" | "warning" | "dan
 }
 
 function riskFromPreview(preview: TransactionPreview, healthAfter: number) {
+  // A repay, or any action that lifts the health factor, is no risk: it warned "Borrowing gets tighter" at 1.20 → 1.36.
+  if (healthAfter > hfToNumber(preview.before.healthFactorWad)) return null
   const band = healthFactorBand(healthAfter)
   if (preview.riskLabel === "danger" || band.id === "danger") {
     return {
@@ -63,14 +65,78 @@ function riskFromPreview(preview: TransactionPreview, healthAfter: number) {
   return null
 }
 
-// Collateral minus borrowed = position equity (surfaced in the UI as "Position
-// equity"). A borrow adds equal debt and cash, so equity is unchanged — the label
-// avoids reading like a borrow costs money.
+/** Collateral less debt: the "Net balance" row. */
 function netBalanceUsd(preview: TransactionPreview, side: "before" | "after") {
   const snapshot = side === "before" ? preview.before : preview.after
   const collateral = fixedToNumber(snapshot.collateralValueUsd6, 6)
   const borrowed = fixedToNumber(snapshot.totalBorrowedUsd6, 6)
   return collateral - borrowed
+}
+
+/** What the position earns and pays in a year, and the rates its collateral and the action's debt add (`positionYield`). */
+export type PositionYield = { earnsUsd: number; costsUsd: number; collateralApy: number; debtRate: number }
+
+/** pro.aave.com's figures of the position an action leaves: its APY, yearly earnings and net balance, before → after. */
+function positionRows(preview: TransactionPreview, position: PositionYield | undefined): ActionMetricRow[] {
+  const equity = { before: netBalanceUsd(preview, "before"), after: netBalanceUsd(preview, "after") }
+  const balance: ActionMetricRow = {
+    id: "net-balance",
+    label: "Net balance",
+    value: formatActionUsdBeforeAfter(equity.before, equity.after),
+    before: formatActionUsd(equity.before),
+    after: formatActionUsd(equity.after),
+  }
+  if (!position) return [balance]
+  const moved = (key: "collateralValueUsd6" | "totalBorrowedUsd6") =>
+    fixedToNumber(preview.after[key] - preview.before[key], 6)
+  const earns = {
+    before: position.earnsUsd - position.costsUsd,
+    after:
+      position.earnsUsd +
+      moved("collateralValueUsd6") * position.collateralApy -
+      (position.costsUsd + moved("totalBorrowedUsd6") * position.debtRate),
+  }
+  const apy = (side: "before" | "after") => (equity[side] > 0.005 ? (earns[side] / equity[side]) * 100 : 0)
+  return [
+    {
+      id: "position-apy",
+      label: "Position APY",
+      value: formatActionPercentBeforeAfter(apy("before"), apy("after")),
+      before: formatActionPercent(apy("before")),
+      after: formatActionPercent(apy("after")),
+    },
+    {
+      id: "annual-earnings",
+      label: "Annual projected earnings",
+      value: formatActionUsdBeforeAfter(earns.before, earns.after),
+      before: formatActionUsd(earns.before),
+      after: formatActionUsd(earns.after),
+    },
+    balance,
+  ]
+}
+
+/** The value of the pledged LP at which the position is liquidated: the collateral over its health factor. */
+function liquidationPriceRow(preview: TransactionPreview, healthBefore: number, healthAfter: number): ActionMetricRow {
+  const at = (side: "before" | "after", health: number) =>
+    Number.isFinite(health) && health > 0
+      ? formatActionUsd(fixedToNumber(preview[side].collateralValueUsd6, 6) / health)
+      : "—"
+  const before = at("before", healthBefore)
+  const after = at("after", healthAfter)
+  return { id: "liq-price", label: "Liquidation price", value: `${before} → ${after}`, before, after }
+}
+
+function borrowingPowerRow(preview: TransactionPreview): ActionMetricRow {
+  const before = safeBorrowingPowerUsd(preview, "before")
+  const after = safeBorrowingPowerUsd(preview, "after")
+  return {
+    id: "borrowing-power",
+    label: "Borrowing power",
+    value: formatActionUsdBeforeAfter(before, after),
+    before: formatActionUsd(before),
+    after: formatActionUsd(after),
+  }
 }
 
 function borrowingPowerUsd(preview: TransactionPreview, side: "before" | "after") {
@@ -99,16 +165,25 @@ function feeInToken(action: string, amountUsd: number, symbol: string, priceUsd:
   return { symbol, amount: usd / (priceUsd ?? 1), usd }
 }
 
-/** What the wallet holds, by token: the Sandbox's LP-value fee leaves it in the first stablecoin it holds enough of. */
-export type LpFeeHoldings = ReadonlyArray<{ assetId?: string; symbol?: string; amount: number }> | null | undefined
+/**
+ * What the wallet holds, by token, and the pool's two tokens: the Sandbox's LP-value fee leaves the wallet in the
+ * first of the pool's tokens it holds enough of, its stable side first (`lpValueFeeSymbols`).
+ */
+export type LpFeeHoldings =
+  | {
+      rows: ReadonlyArray<{ assetId?: string; symbol?: string; amount: number; valueUsd?: number }>
+      poolSymbols: readonly string[]
+    }
+  | null
+  | undefined
 
 /**
- * A pledge's or a Remove's fee, on the LP's value: named in the token the wallet pays it in when the holdings say
- * (the Sandbox ledger takes it from USDC, else GHO, USDT or DAI, F3), else in dollars only.
+ * A pledge's or a Remove's fee, on the LP's value: named in the pool's token the wallet pays it in when the holdings
+ * say (the Sandbox ledger takes the same one, F3), else in dollars only.
  */
 function lpValueFeeFlow(action: string, lpUsd: number, holdings: LpFeeHoldings): { fees: TokenFigure[] } | { feesUsd: number } {
   const usd = frontendFeeUsd(action, lpUsd)
-  const token = lpValueFeeToken(holdings, usd)
+  const token = holdings ? lpValueFeeToken(holdings.rows, usd, holdings.poolSymbols) : null
   return token ? { fees: [token] } : { feesUsd: usd }
 }
 
@@ -132,6 +207,8 @@ function creditScopeMetric(scopeLabel?: string): ActionMetricRow[] {
 export function mapBorrowTransactionPreviewToActionUi(
   preview: TransactionPreview,
   options: {
+    /** The position's yearly yield and cost, for its APY and earnings rows. */
+    position?: PositionYield
     symbol: string
     amountUsd: number
     marketLabel: string
@@ -212,14 +289,8 @@ export function mapBorrowTransactionPreviewToActionUi(
     : riskFromPreview(preview, healthAfter)
   // The rate is the Hub's × (1 + the market's collateral risk): the green row under it is the part the risk adds.
   // Quoted as an APY, as Loop quotes the same debt, each rate rounded once: the premium is the rounded total less the
-  // rounded base, so the two figures shown add up (4.69% + 0.47% read as 5.15%, 22 Dec review).
-  const premiumBps = options.riskPremiumBps
-  const rate = borrowApyFigures(
-    options.ratePct,
-    premiumBps != null && Number.isFinite(premiumBps) && premiumBps > 0
-      ? (options.ratePct * premiumBps) / (10_000 + premiumBps)
-      : 0,
-  )
+  // rounded base, so the two figures shown add up (4.69% + 0.47% read as 5.15%).
+  const rate = marketBorrowApyFigures(options.ratePct, options.riskPremiumBps)
   const premiumLabel = riskPremiumLabel(rate.premiumApyPct)
 
   return {
@@ -230,7 +301,7 @@ export function mapBorrowTransactionPreviewToActionUi(
     amountUsdLabel: formatActionApproxUsd(options.amountUsd),
     // The chain's simple-interest APR (baseBorrowAprWad) compounded into the APY every borrow figure quotes, Loop's too:
     // the base rate, as the asset page and the lists show a Borrow APY; the "Risk premium" row adds this market's
-    // collateral risk on top (22 Dec QA). Without a premium the two are the same figure.
+    // collateral risk on top. Without a premium the two are the same figure.
     rateLabel: options.rateLabel ?? "Borrow APY",
     rateValue: formatActionPercent(rate.baseApyPct),
     marketLabel: "Market",
@@ -240,7 +311,7 @@ export function mapBorrowTransactionPreviewToActionUi(
     balanceValue: formatActionUsd(Math.min(options.balanceUsd, maxBorrowUsd)),
     // Max is the safe maximum expressed in the same TOKEN unit the user types.
     maxAmount: price ? maxBorrowUsd / price : maxBorrowUsd,
-    // The summary's key rows (A12, Josue 3 Dec 2026): the Borrow APY (the position's rate, so no "Position APY" row),
+    // The summary's key rows (A12): the Borrow APY (the position's rate, so no "Position APY" row),
     // the debt before → after and the fees, with the health factor's bar; the borrowing power and the rest open under
     // "Show more".
     metrics: [
@@ -260,12 +331,14 @@ export function mapBorrowTransactionPreviewToActionUi(
         value: formatActionBeforeAfter(formatActionHealthFactor(healthBefore), formatActionHealthFactor(healthAfter)),
         before: formatActionHealthFactor(healthBefore),
         after: formatActionHealthFactor(healthAfter),
-        // The number itself: the bar and the tone never read the label back (German "3,15" read 315; 23 Dec review).
+        // The number itself: the bar and the tone never read the label back (German "3,15" read 315).
         rawAfter: healthAfter,
         tone: hfTone(healthAfter),
       },
+      ...positionRows(preview, options.position).filter((row) => row.id !== "annual-earnings"),
+      liquidationPriceRow(preview, healthBefore, healthAfter),
       // On the basis of "Available to borrow" and Max: the safe maximum (a health factor of 1.10), not the collateral
-      // factor's full capacity, so the form and its summary name one figure ($3,984 read as $4,175, 22 Dec review).
+      // factor's full capacity, so the form and its summary name one figure ($3,984 read as $4,175).
       ...details([
         {
           id: "borrowing-power",
@@ -293,8 +366,6 @@ export function mapBorrowTransactionPreviewToActionUi(
               },
             ]
           : []),
-        // No "Position equity" row: the borrowed tokens land in the wallet, so equity does not fall by the debt
-        // (it read as borrowing losing money). Total debt above shows the new debt.
         {
           id: "net-collateral",
           label: "Net collateral",
@@ -325,9 +396,16 @@ export function mapBorrowTransactionPreviewToActionUi(
   }
 }
 
+/** Repay's Max in tokens: the debt, or what the wallet holds less the fee on top when that is lower. */
+export function repayMaxTokens(debtTokens: number, priceUsd: number, walletBalance: number | null | undefined): number {
+  return walletBalance == null ? debtTokens : Math.min(debtTokens, lendDepositMax(walletBalance, priceUsd, "repay"))
+}
+
 export function mapBorrowRepayPreviewToActionUi(
   preview: TransactionPreview,
   options: {
+    /** The position's yearly yield and cost, for its APY and earnings rows. */
+    position?: PositionYield
     symbol: string
     amountUsd: number
     marketLabel: string
@@ -337,13 +415,15 @@ export function mapBorrowRepayPreviewToActionUi(
     yearlyInterestSavedUsd: number
     creditScopeLabel?: string
     exceedsDebt?: boolean
+    /** The debt token the wallet holds; null or omitted while it is not known. */
+    walletBalance?: number | null
   },
 ): ActionPreviewUi {
   const beforeDebt = options.selectedDebtUsd
   const repaidUsd = fixedToNumber(preview.before.totalBorrowedUsd6 - preview.after.totalBorrowedUsd6, 6)
   const afterDebt = Math.max(0, beforeDebt - repaidUsd)
   const healthBefore = hfToNumber(preview.before.healthFactorWad)
-  // Repaying it all leaves no debt: "∞", not the engine's rounding remainder (a Max repay showed "859.3M", 14 Dec 2026).
+  // Repaying it all leaves no debt: "∞", not the engine's rounding remainder (a Max repay showed "859.3M").
   // Only when no other debt is left on the position: clearing USDC while GHO is still owed is not ∞.
   const otherDebtAfter = Math.max(0, fixedToNumber(preview.after.totalBorrowedUsd6, 6) - afterDebt)
   const healthAfter =
@@ -351,9 +431,12 @@ export function mapBorrowRepayPreviewToActionUi(
   // Block over-debt repays here: the engine silently caps them instead of throwing, so an
   // inflated amount would otherwise reach the CTA and persist as the processed amount.
   const exceedsDebt = options.exceedsDebt ?? false
-  const allowed = preview.allowed && !exceedsDebt
   const price = options.priceUsd && options.priceUsd > 0 ? options.priceUsd : null
   const amountTokens = price ? options.amountUsd / price : options.amountUsd
+  const maxAmount = repayMaxTokens(price ? beforeDebt / price : beforeDebt, price ?? 1, options.walletBalance)
+  // The wallet pays the repayment and the fee on top: an amount over what it holds failed after Review.
+  const exceedsWallet = !exceedsDebt && options.walletBalance != null && amountTokens > maxAmount * (1 + 1e-9)
+  const allowed = preview.allowed && !exceedsDebt && !exceedsWallet
 
   return {
     quoteId: preview.intent.id,
@@ -371,23 +454,25 @@ export function mapBorrowRepayPreviewToActionUi(
     balanceValue: price
       ? formatActionAmount(beforeDebt / price, options.symbol, 4)
       : formatActionUsd(beforeDebt, { exact: true }),
-    maxAmount: price ? beforeDebt / price : beforeDebt,
+    maxAmount,
     // "Repay amount" repeats the amount, so the debt left is the key row with the fee and the health factor's bar.
     metrics: [
       {
         id: "remaining-debt",
-        label: "Remaining debt",
+        label: "Remaining Loan",
         value: formatActionUsdBeforeAfter(beforeDebt, afterDebt),
         before: formatActionUsd(beforeDebt),
         after: formatActionUsd(afterDebt),
       },
+      ...positionRows(preview, options.position).filter((row) => row.id !== "annual-earnings"),
+      borrowingPowerRow(preview),
       {
         id: "health-factor",
-        label: "Health factor after",
+        label: "Health factor",
         value: formatActionBeforeAfter(formatActionHealthFactor(healthBefore), formatActionHealthFactor(healthAfter)),
         before: formatActionHealthFactor(healthBefore),
         after: formatActionHealthFactor(healthAfter),
-        // The number itself: the bar and the tone never read the label back (German "3,15" read 315; 23 Dec review).
+        // The number itself: the bar and the tone never read the label back (German "3,15" read 315).
         rawAfter: healthAfter,
         tone: hfTone(healthAfter),
       },
@@ -410,8 +495,10 @@ export function mapBorrowRepayPreviewToActionUi(
       ? null
       : exceedsDebt
         ? `Amount exceeds outstanding debt. Maximum repay is ${price ? formatActionAmount(beforeDebt / price, options.symbol, 4) : formatActionUsd(beforeDebt, { exact: true })}.`
-        : (humanizeBlockedReason(preview.validationErrors[0]) ?? "Action unavailable"),
-    validationErrors: preview.validationErrors,
+        : exceedsWallet
+          ? OVER_BALANCE
+          : (humanizeBlockedReason(preview.validationErrors[0]) ?? "Action unavailable"),
+    validationErrors: exceedsWallet ? [OVER_BALANCE] : preview.validationErrors,
     ...(preview.walletSteps ? { walletSteps: preview.walletSteps } : {}),
     warnings: preview.warnings,
   }
@@ -420,6 +507,8 @@ export function mapBorrowRepayPreviewToActionUi(
 export function mapBorrowSupplyPreviewToActionUi(
   preview: TransactionPreview,
   options: {
+    /** The position's yearly yield and cost, for its APY and earnings rows. */
+    position?: PositionYield
     symbol: string
     amountUsd: number
     marketLabel: string
@@ -446,13 +535,14 @@ export function mapBorrowSupplyPreviewToActionUi(
   const creditedUsd = fixedToNumber(preview.after.collateralValueUsd6 - preview.before.collateralValueUsd6, 6)
   const pledgeUsdRaw = preview.allowed && creditedUsd > 0 ? creditedUsd : options.amountUsd
   // The amount typed when the engine credits it to the cent: typing 4,000 read "$3,999.99" after the USD → LP → USD
-  // round trip lost a micro-dollar (F11). The Pledge field's Max fills whole cents (`pledgeFillAmount`), so a $9,999.996
-  // LP filled 9,999.99 reads 9,999.99. Any other credited figure is rounded to the cent, never cut.
+  // round trip lost a micro-dollar (F11). The Pledge field's Max fills the value rounded to the cent (`pledgeFillAmount`), so a
+  // $9,999.996 LP filled 10,000 reads 10,000.00. Any other credited figure is rounded to the cent, never cut.
   const pledgeUsd =
     Math.abs(pledgeUsdRaw - options.amountUsd) < 0.01 && options.amountUsd > 0
       ? Math.round(options.amountUsd * 100) / 100
       : Math.round(pledgeUsdRaw * 100) / 100
-  const exceedsBalance = maxPledgeUsd > 0 && options.amountUsd > maxPledgeUsd
+  // The rounded Max can read up to half a cent over the raw balance.
+  const exceedsBalance = maxPledgeUsd > 0 && Math.round(options.amountUsd * 100) > Math.round(maxPledgeUsd * 100)
   // Under a cent the review read "Pledge $0.00" (F13): no such pledge.
   const dust = preview.allowed && options.amountUsd > 0 && pledgeUsd < 0.01
   const blockedReason = preview.allowed
@@ -478,7 +568,7 @@ export function mapBorrowSupplyPreviewToActionUi(
     borrowSymbol: options.borrowSymbol,
     amountUsd: pledgeUsd,
     amountUsdLabel: formatActionUsd(pledgeUsd, { exact: true }),
-    // "Max LTV", the collateral factor's one name on every page (22 Dec QA).
+    // "Max LTV", the collateral factor's one name on every page.
     rateLabel: "Max LTV",
     rateValue: formatActionPercent(options.collateralFactorPct),
     marketLabel: "Market",
@@ -492,18 +582,19 @@ export function mapBorrowSupplyPreviewToActionUi(
     metrics: [
       {
         id: "available-to-borrow",
-        label: "Available to borrow",
+        label: "Borrowing power",
         value: formatActionUsdBeforeAfter(availableBefore, availableAfter),
         before: formatActionUsd(availableBefore),
         after: formatActionUsd(availableAfter),
       },
+      ...positionRows(preview, options.position),
       {
         id: "hf",
         label: "Health factor",
         value: formatActionBeforeAfter(formatActionHealthFactor(healthBefore), formatActionHealthFactor(healthAfter)),
         before: formatActionHealthFactor(healthBefore),
         after: formatActionHealthFactor(healthAfter),
-        // The number itself: the bar and the tone never read the label back (German "3,15" read 315; 23 Dec review).
+        // The number itself: the bar and the tone never read the label back (German "3,15" read 315).
         rawAfter: healthAfter,
         tone: hfTone(healthAfter),
       },
@@ -546,6 +637,8 @@ export function mapBorrowSupplyPreviewToActionUi(
 export function mapBorrowRemovePreviewToActionUi(
   preview: TransactionPreview,
   options: {
+    /** The position's yearly yield and cost, for its APY and earnings rows. */
+    position?: PositionYield
     percent: number
     safePercent: number
     removeUsd: number
@@ -598,45 +691,24 @@ export function mapBorrowRemovePreviewToActionUi(
         before: formatActionUsd(beforeCollateral),
         after: formatActionUsd(afterCollateral),
       },
-      ...details([
-        {
-          id: "borrowing-power",
-          label: "Borrowing power",
-          value: formatActionUsdBeforeAfter(safeBorrowingPowerUsd(preview, "before"), safeBorrowingPowerUsd(preview, "after")),
-          before: formatActionUsd(safeBorrowingPowerUsd(preview, "before")),
-          after: formatActionUsd(safeBorrowingPowerUsd(preview, "after")),
-        },
-      ]),
+      ...positionRows(preview, options.position),
+      borrowingPowerRow(preview),
       {
         id: "hf",
         label: "Health factor",
         value: formatActionBeforeAfter(formatActionHealthFactor(healthBefore), formatActionHealthFactor(healthAfter)),
         before: formatActionHealthFactor(healthBefore),
         after: formatActionHealthFactor(healthAfter),
-        // The number itself: the bar and the tone never read the label back (German "3,15" read 315; 23 Dec review).
+        // The number itself: the bar and the tone never read the label back (German "3,15" read 315).
         rawAfter: healthAfter,
         tone: hfTone(healthAfter),
       },
       ...creditScopeMetric(options.creditScopeLabel),
-      // The collateral less the debt; without debt it only repeated the row above.
-      ...details(
-        netBalanceUsd(preview, "before") === beforeCollateral
-          ? []
-          : [
-              {
-                id: "net-balance",
-                label: "Position equity",
-                value: formatActionUsdBeforeAfter(netBalanceUsd(preview, "before"), netBalanceUsd(preview, "after")),
-                before: formatActionUsd(netBalanceUsd(preview, "before")),
-                after: formatActionUsd(netBalanceUsd(preview, "after")),
-              },
-            ],
-      ),
     ],
     ...walletFlowUi({
       // The whole position comes back as the LP it was. A part of it comes back as the pool's tokens on chain (the
       // quote's `receives`), and as that share of the LP, unpledged, in Sandbox, which quotes no tokens: it read
-      // "You receive WBTC + WETH" with no amounts while the wallet got $1,360.54 of LP and no token moved (QA #15, #50).
+      // "You receive WBTC + WETH" with no amounts while the wallet got $1,360.54 of LP and no token moved.
       ...(options.percent >= 100 || !preview.receives
         ? { lpReceived: options.poolLabel ?? "LP", lpReceivedUsd: removeUsd }
         : { receives: preview.receives }),
@@ -650,6 +722,33 @@ export function mapBorrowRemovePreviewToActionUi(
     ...(preview.walletSteps ? { walletSteps: preview.walletSteps } : {}),
     warnings: preview.warnings,
   }
+}
+
+/** Rows the receipt already states: the premium under its rate, the wallet's own rows and the fee. */
+const RECEIPT_STATED_ROWS = new Set(["risk-premium", "loop-risk-premium"])
+
+/**
+ * The review's rows on the receipt, each as the action left it, in the review's order with the market between the key
+ * rows and the detail ones (as Earn's receipt, `lendReceiptRows`). An endless or unknown health factor has no row.
+ */
+export function reviewReceiptRows(
+  preview: Pick<ActionPreviewUi, "metrics" | "marketValue">,
+  skip: readonly string[] = [],
+): Array<{ id: string; label: string; value: string }> {
+  const row = (metric: ActionMetricRow) => {
+    const value = (metric.after ?? metric.value)?.trim()
+    if (!value || RECEIPT_STATED_ROWS.has(metric.id) || skip.includes(metric.id)) return []
+    if ((metric.id === "hf" || metric.id === "health-factor") && (value === "∞" || value === "—")) return []
+    // A receipt states the result: "Health factor", not the review's "Projected health factor".
+    const label = metric.id === "hf" || metric.id === "health-factor" ? "Health factor" : metric.label
+    return [{ id: metric.id, label, value }]
+  }
+  const market = preview.marketValue?.trim()
+  return [
+    ...preview.metrics.filter((metric) => metric.priority !== "detail").flatMap(row),
+    ...(market ? [{ id: "market", label: "Market", value: market }] : []),
+    ...preview.metrics.filter((metric) => metric.priority === "detail").flatMap(row),
+  ]
 }
 
 export function mapBorrowSuccessToActionUi(options: {
@@ -682,7 +781,7 @@ export function mapBorrowSuccessToActionUi(options: {
   const healthFactor = options.metrics.find((row) => row.id === "hf" || row.id === "health-factor")
   const health = healthFactor?.after ?? healthFactor?.value
   // The review's risk premium under the rate (Deposit, Borrow, Loop), on the receipt too: the receipt never shows a
-  // rate without the "+X%" the review added to it (Sandbox run 23 Dec, items 18 and 29). One builder for both networks.
+  // rate without the "+X%" the review added to it. One builder for both networks.
   const premiumRow = options.metrics.find((row) => row.id === "risk-premium" || row.id === "loop-risk-premium")
   const ratePremium = options.preview?.rateValue?.trim() ? (premiumRow?.after ?? premiumRow?.value)?.trim() : undefined
   return {

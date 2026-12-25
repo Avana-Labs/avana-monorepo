@@ -285,6 +285,10 @@ jobs:
         if: matrix.part == 'build'
         run: node scripts/check-chunk-references.mjs
 
+      - name: Main pages open without waiting for the network
+        if: matrix.part == 'build'
+        run: npx --no-install playwright install --with-deps chromium-headless-shell && node scripts/check-page-speed.mjs
+
   gate:
     # Passes only when the changes job and every due package and image job passed; a job with nothing to check
     # (an empty list) is skipped by design.

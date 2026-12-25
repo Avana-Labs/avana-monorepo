@@ -6,6 +6,7 @@ import { SchemaMarkup, buildWebPageSchema } from "@/app/components/seo/schema"
 import { scopedPublicConvexClient } from "@/app/lib/convex/server-client"
 import { borrowPageSourceFor, fetchBorrowPage } from "@/app/lib/data/providers/borrow"
 import { LEND_PAGE_FRESH_SECONDS } from "@/app/lib/data/providers/lend/source"
+import { borrowOnlyTotals } from "@/app/lib/borrow-system/borrow-only-totals"
 import { groupBorrowRowsByPool } from "@/app/lib/detail-page/collateral-bands-server"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
@@ -30,9 +31,9 @@ export async function generateMetadata(): Promise<Metadata> {
  *
  * The key carries the rows' version: the cache outlives a deploy, so rows built by an older build are served on the
  * first load after it. Bump `BORROW_LIST_ROWS_VERSION` whenever a row's fields or their meaning change (v1 rows held a
- * debt-weighted premium and no range: Sepolia's first load read "+1.97%" for "+1.83–2.20%", 23 Dec).
+ * debt-weighted premium and no range: Sepolia's first load read "+1.97%" for "+1.83–2.20%").
  */
-const BORROW_LIST_ROWS_VERSION = "borrow-page-v2"
+const BORROW_LIST_ROWS_VERSION = "borrow-page-v3"
 
 async function readBorrowList() {
   const read = async (client?: Parameters<typeof borrowPageSourceFor>[0] | null) => {
@@ -59,18 +60,7 @@ export default async function BorrowPage() {
   const userAgent = requestHeaders.get("user-agent") ?? ""
   const initialIsDesktop = !/Android|iPhone|iPad|iPod|Mobile/i.test(userAgent)
   const { walletId, borrowableAssets, pendingRows } = pageData
-  // Loop pools' collateral is Loop's deposit: Borrow's headline counts only its own, so Borrow + Loop = every pledge,
-  // once (Josue, 22 Dec). The rows stay listed: a loop is a pledge on its Spoke.
-  const loopPledgedUsd = poolCatalog.reduce((sum, row) => sum + (row.loopPool && row.tvlUsd > 0 ? row.tvlUsd : 0), 0)
-  const heroMetrics =
-    loopPledgedUsd > 0
-      ? {
-          ...pageData.heroMetrics,
-          totalTvlUsd: Math.max(0, pageData.heroMetrics.totalTvlUsd - loopPledgedUsd),
-          totalCollateralUsd: Math.max(0, pageData.heroMetrics.totalCollateralUsd - loopPledgedUsd),
-          loopPledgedUsd,
-        }
-      : pageData.heroMetrics
+  const heroMetrics = borrowOnlyTotals(pageData.heroMetrics, poolCatalog, borrowableAssets)
 
   return (
     <PageTransition>

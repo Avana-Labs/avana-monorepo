@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { useState } from "react"
 
 /**
- * Voice end to end without a microphone (17 Dec run): the browser's speech recognition is replaced by a fake that
+ * Voice end to end without a microphone: the browser's speech recognition is replaced by a fake that
  * "hears" whatever the test feeds it, and the action card by one with the real card's stages (form → review →
  * wallet) and test ids. What is proven here: a spoken request waits for Send, the mic reopens for the answer, and a
  * spoken go-ahead takes the pending card all the way to its one wallet prompt. A real microphone and Chrome's own
@@ -20,7 +20,8 @@ vi.mock("@/app/lib/convex/siwe-convex-provider", () => ({ getSiweConvexClient: (
 vi.mock("@/convex/_generated/api", () => ({ api: { askAIVoice: { transcribe: "transcribe" }, askAI: {} } }))
 vi.mock("convex/react", () => ({ useMutation: () => vi.fn() }))
 vi.mock("@/app/swap/swap-page-client", () => ({ SwapPageClient: () => null }))
-vi.mock("@/app/umbrella/umbrella-stake-card", () => ({ UmbrellaStakeCard: () => null, umbrellaCardAvailable: () => true }))
+vi.mock("@/app/umbrella/umbrella-stake-card", () => ({ UmbrellaStakeCard: () => null }))
+vi.mock("@/app/umbrella/umbrella-card-available", () => ({ umbrellaCardAvailable: () => true }))
 vi.mock("../components/ask-ai-side-panel", () => ({
   ASK_AI_COMPOSE_EVENT: "ask-ai:compose",
   AskAIPositionChip: () => null,
@@ -54,8 +55,12 @@ function FakeCard() {
 vi.mock("@/app/components/action-page/action-page-client", () => ({ ActionPageClient: () => <FakeCard /> }))
 
 import { AskAIActionProposal, confirmThroughCard } from "../components/ask-ai-action-proposal"
+import { preloadAskAIActionForms } from "../components/ask-ai-lazy"
 import { Composer } from "../components/ask-ai-thread"
-import { ASK_AI_PENDING_PROPOSAL, answerPendingProposal, waveBarHeight, yesNoAnswer } from "../components/ask-ai-voice"
+import { ANSWER_SETTLE_MS, ASK_AI_PENDING_PROPOSAL, answerPendingProposal, waveBarHeight, yesNoAnswer } from "../components/ask-ai-voice"
+
+// Fetched ahead in the app; the tests draw the loaded parts.
+await preloadAskAIActionForms()
 
 class FakeRecognition {
   static all: FakeRecognition[] = []
@@ -181,7 +186,7 @@ describe("the confirm walks the card to the wallet", () => {
         <a data-testid="action-footer-primary" data-look="ready" href="/portfolio?tab=lend" onClick={(e) => (e.preventDefault(), receiptLink())}>
           View in portfolio
         </a>
-        <button data-testid="action-footer-primary" data-look="step" onClick={receiptLink}>Get gas</button>
+        <button data-testid="action-footer-primary" data-look="step" onClick={receiptLink}>Connect wallet</button>
         <button data-testid="action-footer-primary" data-look="blocked" disabled onClick={receiptLink}>Insufficient GHO</button>
       </div>,
     )
@@ -247,10 +252,52 @@ describe("voice, hands-free: say the request, say yes, one wallet prompt", () =>
     expect(screen.getByTestId("ask-ai-voice-wave")).toBeTruthy()
     act(() => rec.hear("Aave has the best rate"))
     expect(input().value).toBe("can you check if Aave has the best rate")
-    // Silence for good: the mic closes and the words stay for the user to send.
+    // Pause after pause it stays open (three minutes of silence close it: ask-ai-voice.test.tsx); Stop keeps the words.
     for (let i = 0; i < 4; i++) act(() => rec.onend?.())
+    expect(screen.getByTestId("ask-ai-voice-wave")).toBeTruthy()
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-voice-stop")))
     expect(screen.queryByTestId("ask-ai-voice-wave")).toBeNull()
     expect(input().value).toBe("can you check if Aave has the best rate")
+  })
+
+  // The box opened with the mic and went back to one line when it stopped, its words between the buttons.
+  it("opens a new chat's box with the mic and keeps that one shape until the message is gone", async () => {
+    function NewChat() {
+      const [value, setValue] = useState("")
+      return <Composer pill running={false} value={value} onChange={setValue} onSend={() => {}} onCancel={() => {}} />
+    }
+    render(<NewChat />)
+    const line = input().className
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+    const open = input().className
+    expect(open).not.toBe(line)
+    act(() => FakeRecognition.last.hear("hello"))
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-voice-stop")))
+    await act(async () => void vi.advanceTimersByTime(10_000))
+    expect(screen.queryByTestId("ask-ai-voice-wave")).toBeNull()
+    expect(input().value).toBe("hello")
+    expect(input().className).toBe(open)
+    fireEvent.change(input(), { target: { value: "" } })
+    expect(input().className).toBe(line)
+  })
+
+  it("opens for words past one line, and never for a short one", () => {
+    function NewChat() {
+      const [value, setValue] = useState("")
+      return <Composer pill running={false} value={value} onChange={setValue} onSend={() => {}} onCancel={() => {}} />
+    }
+    render(<NewChat />)
+    const line = input().className
+    fireEvent.change(input(), { target: { value: "short" } })
+    expect(input().className).toBe(line)
+    Object.defineProperty(input(), "scrollHeight", { configurable: true, get: () => 60 })
+    fireEvent.change(input(), { target: { value: "long enough to wrap" } })
+    const open = input().className
+    expect(open).not.toBe(line)
+    // Back under one line while editing, it does not jump shut.
+    Object.defineProperty(input(), "scrollHeight", { configurable: true, get: () => 36 })
+    fireEvent.change(input(), { target: { value: "long" } })
+    expect(input().className).toBe(open)
   })
 
   it("the mic reopens by itself for the card, and a spoken go-ahead opens the one wallet prompt", async () => {
@@ -268,9 +315,11 @@ describe("voice, hands-free: say the request, say yes, one wallet prompt", () =>
     expect(pending()).toBe(true)
     expect(FakeRecognition.all).toHaveLength(2)
     expect(FakeRecognition.last.started).toBe(true)
-    // 3. Josue's own words on 17 Dec, which the model answered with "I can't confirm transactions for you".
+    // 3. A person's own words on 17 Dec, which the model answered with "I can't confirm transactions for you".
     await act(async () => FakeRecognition.last.hear("go ahead and confirm this we want to make sure that this works"))
-    await act(async () => void vi.advanceTimersByTime(2_000))
+    // The settle first, then the card's own steps (each act lets the card draw its next step).
+    await act(async () => void (await vi.advanceTimersByTimeAsync(ANSWER_SETTLE_MS)))
+    await act(async () => void (await vi.advanceTimersByTimeAsync(2_000)))
     expect(walletPrompt).toHaveBeenCalledTimes(1)
     // Not a new question: nothing else was sent, and the input is empty.
     expect(onSend).toHaveBeenCalledTimes(1)
@@ -289,6 +338,17 @@ describe("voice, hands-free: say the request, say yes, one wallet prompt", () =>
     await act(async () => void vi.advanceTimersByTime(60_000))
     expect(onSend).toHaveBeenCalledTimes(1)
     expect(walletPrompt).not.toHaveBeenCalled()
+  })
+
+  it("a yes that goes on (\"yes… but wait\") runs nothing: the words wait in the input", async () => {
+    render(<Chat onSend={vi.fn()} card />)
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+    await act(async () => FakeRecognition.last.hear("yes"))
+    await act(async () => void (await vi.advanceTimersByTimeAsync(300)))
+    await act(async () => FakeRecognition.last.hear("yes but wait"))
+    await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)))
+    expect(walletPrompt).not.toHaveBeenCalled()
+    expect(pending()).toBe(true)
   })
 
   it("a spoken no drops the card and opens no wallet prompt", async () => {

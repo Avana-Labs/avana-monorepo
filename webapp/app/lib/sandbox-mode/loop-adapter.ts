@@ -291,6 +291,8 @@ export function useSandboxLoopAdapter(
 ): LoopSessionAdapter {
   const latest = useRef(multiply)
   latest.current = multiply
+  /** The markets the app lists: the rates Portfolio values a loop at, so the quote and the receipt state the same. */
+  const listedMarkets = useRef<readonly LoopMarket[]>([])
   const latestPrices = useRef(prices)
   latestPrices.current = prices
   const positionsKey = multiply
@@ -344,8 +346,11 @@ export function useSandboxLoopAdapter(
       const lt = record.risk.liquidationThreshold as number
       // The fee APR the Loop market quotes (the pair's listed figure on the Avana band), so the quote's Net APY
       // matches the market's.
-      const supplyApy = sandboxLoopBandFeeApr(record)
-      const borrowApy = record.economics.borrowApy as number
+      // The rates are the listed market's own: the engine's record can lag it, and a receipt read 18.19% where Portfolio
+      // read 18.38% seconds later.
+      const listed = listedMarkets.current.find((market) => market.poolSlug === record.id)
+      const supplyApy = listed?.swapFeeApr ?? sandboxLoopBandFeeApr(record)
+      const borrowApy = listed?.debt.borrowApy ?? (record.economics.borrowApy as number)
       const maxLeverage = record.risk.publicMaxMultiplier as number
       // A top-up's "before" is the position as it stands; its leverage once the top-up lands is the ruler's floor.
       const addUsd = position.addUsd ?? 0
@@ -411,13 +416,13 @@ export function useSandboxLoopAdapter(
         intent.actionType === "close" ? 0 : Math.max(0, equity - Math.max(0, afterCollateral - afterDebt))
       // The fee leaves the wallet in the collateral token, the one the action sends or a close hands back, as the
       // engine charges it (`recordTransaction`): named, so the review says what it takes (F3).
-      // The token's own casing: the market row's upper-cased symbol read "0.002034 CBETH" (QA, 23 Dec).
+      // The token's own casing: the market row's upper-cased symbol read "0.002034 CBETH".
       const collateralSymbol = canonicalTokenSymbol(record.collateralAsset.symbol as string) ?? (record.collateralAsset.symbol as string)
       const inToken = (usd: number) => (priceUsd > 0 ? [{ symbol: collateralSymbol, amount: usd / priceUsd, usd }] : undefined)
       const fees = platformFee.usd > 0 ? inToken(platformFee.usd) : undefined
       const pledgedUsd = position.opening ? position.collateralValueUsd : addUsd
       // What the wallet sends and gets back is the collateral token itself, as the engine debits and credits it
-      // (`multiplyLiquidDebit`, the close's released equity): no LP moves in a Sandbox loop (QA #15, #50). A close hands
+      // (`multiplyLiquidDebit`, the close's released equity): no LP moves in a Sandbox loop. A close hands
       // back the equity, the fee then taken from it in the same token.
       const sends = pledgedUsd > 0 ? inToken(pledgedUsd) : undefined
       const receives = intent.actionType === "close" && equity > 0 ? inToken(equity) : undefined
@@ -436,7 +441,7 @@ export function useSandboxLoopAdapter(
           borrowedUsd: Math.max(0, debtDelta),
           repaidUsd: Math.max(0, -debtDelta),
           liquidityValueChangeUsd: afterCollateral - before.collateralValueUsd,
-          // The fee comes out of what a close returns, as on chain: "Final withdrawal" left it in (14 Dec 2026).
+          // The fee comes out of what a close returns, as on chain: "Final withdrawal" left it in.
           returnedUsd: intent.actionType === "close" ? Math.max(0, equity - platformFee.usd) : 0,
         },
         rates: { swapFeeApr: supplyApy, borrowApy },
@@ -477,6 +482,7 @@ export function useSandboxLoopAdapter(
       previewTransaction: async (intent) => (await quote(intent)).preview,
       executeTransaction: (intent) => execute(intent),
       readPositions: async (walletId: string, markets: readonly LoopMarket[]): Promise<LoopPosition[]> => {
+        listedMarkets.current = markets
         const current = latest.current
         // Prices still on their way: a loop valued at the catalog's price would jump when the engine's arrive.
         if (!current || !walletRead || latestPrices.current === undefined) throw new Error("The Sandbox is still loading.")

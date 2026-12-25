@@ -6,7 +6,7 @@ import { formatPercent } from "@/app/lib/format"
 
 /**
  * The main button of every swap form (the home Swap card, /swap and every Swap tab), as one state for
- * `ActionMainButton` (owner's button design, 8 Dec 2026): the button is the form's only text. The first match wins:
+ * `ActionMainButton` (owner's button design): the button is the form's only text. The first match wins:
  * no swap on this chain, a token to pick, an empty wallet, no amount, an amount the swap rules refuse, a pair no venue
  * quotes, a quote that failed for now ("Try again"), a quote loading, then the swap itself, amber past 3 % impact.
  * The access and network steps and a swap being sent come first (`mainButtonState`).

@@ -6,6 +6,7 @@ import {
   formatCompactCurrency,
   formatExactCurrency,
   formatFixedCurrency,
+  formatPriceCurrency,
   formatTokenQuantity,
   redenominateCompactUsd,
 } from "@/app/lib/currency/format"
@@ -56,6 +57,15 @@ describe("currency formatting", () => {
   it("uses zero decimals for zero-decimal currencies in exact formatting", () => {
     expect(formatExactCurrency(10, currencyContext("JPY"))).toBe("¥1,510")
     expect(formatExactCurrency(10, currencyContext("USD"))).toBe("$10.00")
+  })
+
+  it("keeps a unit price's decimals in a currency whose amounts have none", () => {
+    const yen = currencyContext("JPY", 150)
+    // GHO at $0.0028 is ¥0.42, never "¥0"; USDC a hair off its peg is not a flat "¥150".
+    expect(formatPriceCurrency(0.0028, yen)).toBe("¥0.42")
+    expect(formatPriceCurrency(0.9996, yen)).toBe("¥149.94")
+    expect(formatPriceCurrency(0.05, yen)).toBe("¥7.50")
+    expect(formatExactCurrency(0.9996, yen)).toBe("¥150")
   })
 
   it("handles negative values with a leading sign", () => {

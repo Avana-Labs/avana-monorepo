@@ -6,7 +6,7 @@ import { useSteadyFigures } from "../use-steady-figures"
 
 type Figures = { netValueUsd: number }
 
-// Josue (17 Dec): "keeps flickering, $3,000, $4,000, $218,000 every time you refresh". Measured on a reload: $0.00,
+// "keeps flickering, $3,000, $4,000, $218,000 every time you refresh". Measured on a reload: $0.00,
 // $698.50, $4,128.37, then $218,025.63 as the wallet, Lend and Borrow parts arrived.
 describe("useSteadyFigures", () => {
   beforeEach(() => window.localStorage.clear())
@@ -45,7 +45,7 @@ describe("useSteadyFigures", () => {
     expect(mount("sepolia:0xbb", { netValueUsd: 0 }, false).result.current).toBeNull()
   })
 
-  // Josue (21 Dec): the Sandbox showed $0.00 on a refresh until its sessions hydrated.
+  // The Sandbox showed $0.00 on a refresh until its sessions hydrated.
   it("keeps no device copy without one: the Sandbox shows nothing until settled, then holds this visit's figures", () => {
     const view = renderHook(
       (props: { figures: Figures; settled: boolean }) =>

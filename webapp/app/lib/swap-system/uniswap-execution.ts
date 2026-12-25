@@ -1,7 +1,7 @@
 import { decodeEventLog, encodeFunctionData, formatUnits, maxUint256, parseAbi, type Address, type Hex, type Log } from "viem"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
 import { ERC20_PERMIT_ABI } from "@/app/lib/routers/pull"
-import { sendRouterCall } from "@/app/lib/routers/send"
+import { RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
 import { deadlineSeconds } from "@/app/lib/settings/app-settings"
 import type { UniswapOrderQuote, UniswapSwapConfig, UniswapSwapProvider, UniswapToken } from "./providers/uniswap"
@@ -271,6 +271,8 @@ export async function sendUniswapSwap(
   } catch (error) {
     if (isUserRejection(error)) return record("rejected", { ...hashes, failureReason: "User rejected swap." })
     if (error instanceof TransactionRevertedError) return record("failed", { ...hashes, failureReason: "Swap transaction reverted." })
+    // The chain's own reason, in the user's words ("The price moved too far for this size…"): nothing was sent.
+    if (error instanceof RouterCallRejectedError) return record("failed", { ...hashes, failureReason: error.message })
     return record("failed", { ...hashes, failureReason: "Swap failed." })
   }
 }

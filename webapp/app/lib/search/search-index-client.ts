@@ -3,8 +3,8 @@ import { NETWORK_MODE_COOKIE } from "@/app/lib/network-mode/modes"
 import type { SearchIndex } from "./search-index-server"
 
 /**
- * One read of the search index per network, shared: the page reads it while idle (`prefetchSearchIndex`), so the
- * search box opens on its results with no "Loading results" step (Josue, 23 Dec: "this should never happen. ever").
+ * One read of the search index per network, shared: it starts when the pointer or the focus reaches the search trigger
+ * (`prefetchSearchIndex`), so the search box opens on its results with no "Loading results" step.
  */
 let cache: { key: string; promise: Promise<SearchIndex | null>; value?: SearchIndex } | null = null
 
@@ -24,7 +24,7 @@ function networkKey(): string {
 if (typeof window !== "undefined") {
   onNetworkModeChange(() => {
     if (!cache || cache.key === networkKey()) return
-    // The page had warmed the old network's index: the new one is read at once, so the box opens on its results.
+    // The box was used on the old network: the new one is read at once, so the box opens on its results.
     cache = null
     void fetchSearchIndex()
   })

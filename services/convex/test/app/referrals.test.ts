@@ -49,7 +49,7 @@ describe("attribution", () => {
     expect(await asWallet(t, A).mutation(api.wallet.referrals.attribute, { wallet: A, code })).toEqual({ result: "attributed" })
     expect(await asWallet(t, A).mutation(api.wallet.referrals.attribute, { wallet: A, code })).toEqual({ result: "already" })
     expect(await asWallet(t, B).mutation(api.wallet.referrals.attribute, { wallet: B, code: code.toUpperCase() })).toEqual({ result: "attributed" })
-    expect(await t.query(api.wallet.rewards.summary, { wallet: OWNER })).toMatchObject({ questPoints: 40, completedQuests: ["invite-first-wallet"] })
+    expect(await t.withIdentity({ subject: OWNER }).query(api.wallet.rewards.summary, { wallet: OWNER })).toMatchObject({ questPoints: 40, completedQuests: ["invite-first-wallet"] })
     expect(await asWallet(t, OWNER).query(api.wallet.referrals.summary, { wallet: OWNER })).toEqual({ code, invited: 2, active: 0 })
   })
 
@@ -65,7 +65,7 @@ describe("attribution", () => {
     })
     expect(await asWallet(t, B).mutation(api.wallet.referrals.attribute, { wallet: B, code })).toEqual({ result: "not_new" })
     expect(await asWallet(t, C).mutation(api.wallet.referrals.attribute, { wallet: C, code })).toEqual({ result: "attributed" })
-    expect(await t.query(api.wallet.rewards.summary, { wallet: OWNER })).toMatchObject({ questPoints: 40 })
+    expect(await t.withIdentity({ subject: OWNER }).query(api.wallet.rewards.summary, { wallet: OWNER })).toMatchObject({ questPoints: 40 })
   })
 })
 
@@ -82,12 +82,12 @@ describe("activation", () => {
       await activateReferral(ctx, B, { intent: "supply" }, 4_000)
     })
     expect(await asWallet(t, OWNER).query(api.wallet.referrals.summary, { wallet: OWNER })).toMatchObject({ invited: 3, active: 2 })
-    expect((await t.query(api.wallet.rewards.summary, { wallet: OWNER })).completedQuests).toEqual(["invite-first-wallet"])
+    expect((await t.withIdentity({ subject: OWNER }).query(api.wallet.rewards.summary, { wallet: OWNER })).completedQuests).toEqual(["invite-first-wallet"])
     await t.run(async (ctx) => {
       await activateReferral(ctx, C, { log: "AaveAdapter.CollateralAdded" }, 5_000)
       await activateReferral(ctx, C, { log: "AaveAdapter.CollateralAdded" }, 6_000)
     })
-    expect(await t.query(api.wallet.rewards.summary, { wallet: OWNER })).toMatchObject({
+    expect(await t.withIdentity({ subject: OWNER }).query(api.wallet.rewards.summary, { wallet: OWNER })).toMatchObject({
       questPoints: 190,
       completedQuests: ["invite-first-wallet", "bring-3-active-users"],
     })

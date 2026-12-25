@@ -16,7 +16,7 @@ export const HEALTH_READS_PER_CALL = Math.floor(MULTICALL_BYTES / 36);
 
 /**
  * Reads issued in the same tick go out as one Multicall3 `eth_call` where the chain has Multicall3: an RPC plan bills
- * each `eth_call`, so one pass over hundreds of accounts costs one call, not hundreds (16 Dec: the keeper's separate
+ * each `eth_call`, so one pass over hundreds of accounts costs one call, not hundreds (the keeper's separate
  * reads spent most of the plan).
  */
 export function multicallBatch(chainId: number) {

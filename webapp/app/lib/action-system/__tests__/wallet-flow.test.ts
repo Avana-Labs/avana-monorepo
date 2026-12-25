@@ -11,7 +11,7 @@ describe("walletFlowUi", () => {
     expect(ui.walletSends).toBe("1,001.00 USDC")
     expect(ui.walletReceives).toBeUndefined()
     expect(ui.platformFeeTokens).toBe("1.00 USDC")
-    expect(ui.platformFeeLabel).toBe("1.00 USDC ($1.00)")
+    expect(ui.platformFeeLabel).toBe("1.00 USDC")
   })
 
   it("takes a borrow's or a withdrawal's fee out of what arrives", () => {
@@ -31,7 +31,7 @@ describe("walletFlowUi", () => {
     expect(ui.walletReceives).toBe("WETH / USDC LP + 9.67 USDC")
     const other = walletFlowUi({ lpReceived: "WETH / USDC", fees: [usdc(2.43)] })
     expect(other.walletSends).toBeUndefined()
-    expect(other.platformFeeLabel).toBe("2.43 USDC ($2.43)")
+    expect(other.platformFeeLabel).toBe("2.43 USDC")
   })
 
   it("states a fee known only in dollars, and never as none", () => {
@@ -40,7 +40,7 @@ describe("walletFlowUi", () => {
     expect(feeUsdLabel(0)).toBe("$0.00")
   })
 
-  it("writes one figure per size: two decimals, six under a hundredth (22 Dec review)", () => {
+  it("writes one figure per size: two decimals, six under a hundredth", () => {
     expect(tokenFigure(0.999999, "USDC")).toBe("1.00 USDC")
     expect(tokenFigure(54.6037, "USDT")).toBe("54.60 USDT")
     expect(tokenFigure(0.000712, "ETH")).toBe("0.000712 ETH")

@@ -34,6 +34,8 @@ export type LendMarket = {
   totalSuppliedUsd?: number
   totalBorrowedUsd?: number
   availableLiquidityUsd?: number
+  /** Its USD totals are the stated figures and its token amounts are worked out from them (the Sandbox): the USD never moves with a price. */
+  usdTotals?: boolean
   utilization: number
   reserveFactor: number
   supplyCap?: number

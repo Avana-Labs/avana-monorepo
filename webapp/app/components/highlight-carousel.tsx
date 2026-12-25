@@ -52,7 +52,7 @@ type HighlightCarouselProps = {
 const WHOLE_CARD_MIN_PX = 340
 /**
  * Whole cards rest on a card edge and move one card at a time: a row that drifted showed its first card cut off on the
- * left a few seconds after the page opened (Loop Featured, 17 Dec). The rest keeps the drift's pace, within bounds.
+ * left a few seconds after the page opened (Loop Featured). The rest keeps the drift's pace, within bounds.
  */
 const WHOLE_CARD_REST_MS = { min: 4_000, max: 8_000 }
 
@@ -404,7 +404,8 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
           marquee loop width (sequenceRef) is unaffected. */}
       <div
         ref={trackRef}
-        className={cn("flex w-max items-start", wholeCards ? "pl-0" : leadPadClassName)}
+        // The marquee's offsets run left to right, in an Arabic page too; the cards take their own direction back.
+        className={cn("flex w-max items-start [direction:ltr]", wholeCards ? "pl-0" : leadPadClassName)}
         // The layer stays promoted: dropping it on hover repainted the row (a flash).
         style={{ transform: "translate3d(0px, 0px, 0px)", willChange: "transform" }}
       >

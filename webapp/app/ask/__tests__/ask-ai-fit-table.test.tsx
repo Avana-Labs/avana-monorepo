@@ -98,7 +98,7 @@ describe("Ask AI card table (A4)", () => {
     expect(screen.getByText("$1,000.00")).toBeInTheDocument()
   })
 
-  it("names the venue in a one-figure row when rows differ only by Spoke, and keeps it out of the menu (22 Dec QA)", () => {
+  it("names the venue in a one-figure row when rows differ only by Spoke, and keeps it out of the menu", () => {
     const spokes: AskAIFinancialResult = {
       kind: "market",
       title: "Market results",
@@ -112,7 +112,7 @@ describe("Ask AI card table (A4)", () => {
     Object.assign(layout, { box: 291, table: 753, name: 100 })
     render(<AskAIFinancialResultCard result={spokes} />)
     const names = screen.getAllByTestId("ask-ai-result-row").map((row) => within(row).getAllByRole("cell")[0]!.textContent)
-    // The venue on a second line of its own (22 Dec review: "GHO · Aerodrom…" three times at 375), each line cut alone.
+    // The venue on a second line of its own ("GHO · Aerodrom…" three times at 375), each line cut alone.
     expect(names).toEqual(["USDCBlue-chip Spoke", "USDCStable Spoke"])
     expect(screen.getByText("Stable Spoke")).toHaveClass("truncate")
     expect(screen.getAllByText("USDC")[0]).toHaveClass("truncate")
@@ -149,7 +149,7 @@ describe("Ask AI card table (A4)", () => {
   })
 })
 
-// 23 Dec review: an answer's own markdown table measured 510 px in a 375 px phone, its last columns off screen.
+// An answer's own markdown table measured 510 px in a 375 px phone, its last columns off screen.
 describe("a table written in the answer's text", () => {
   const TEXT = [
     "Here are the rates:",

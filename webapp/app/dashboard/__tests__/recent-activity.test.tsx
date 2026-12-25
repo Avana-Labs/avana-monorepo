@@ -441,7 +441,7 @@ describe("RecentActivity amount sign convention (#F2)", () => {
   })
 })
 
-// A6 (3 Dec 2026): every fee claim reads "Collect fees". The feed records Borrow's fee claim, the reward claims and the
+// A6: every fee claim reads "Collect fees". The feed records Borrow's fee claim, the reward claims and the
 // onboarding grant all as "claim", and only the fee claim is renamed (decision 10 keeps Umbrella's "Claim").
 describe("Activity labels of a claim", () => {
   /** The rail rows' titles ("Collect fees ETH"), read from each row's accessible name. */
@@ -479,7 +479,7 @@ describe("Activity labels of a claim", () => {
   })
 })
 
-// Check 104 (Sepolia, 17 Dec): new rows read "10 USDC" beside older rows in $. Every row reads USD.
+// Check 104: new rows read "10 USDC" beside older rows in $. Every row reads USD.
 describe("Activity amounts, one unit", () => {
   const priceFor = (symbol: string) => ({ USDC: 1, GHO: 0.9997, WETH: 3000 })[symbol]
   const row = (over: Record<string, unknown>) =>

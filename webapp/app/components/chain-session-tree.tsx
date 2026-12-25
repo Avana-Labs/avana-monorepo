@@ -66,7 +66,7 @@ function SessionTree({ walletId, live, children }: { walletId: string; live: boo
 /**
  * A chain mode's session tree: Borrow, Lend, Swap and Loop state for the signed-in wallet (the guest id when none),
  * with markets from services/convex and positions from the chain. Its own module, loaded only in a chain mode: it
- * brings viem, the protocol ABIs and the chain readers, which a Sandbox page never runs (QA window, 2 Dec 2026: they
+ * brings viem, the protocol ABIs and the chain readers, which a Sandbox page never runs (they
  * were most of a Sandbox first visit's extra script).
  */
 export function ChainSessionProviders({ walletId, children }: { walletId?: string; children: ReactNode }) {

@@ -13,7 +13,7 @@ import { useMorphSource } from "@/app/components/morph"
 
 afterEach(cleanup)
 
-// The detail pages' loading shell is the page's own layout with grey bars for the values (QA, 2 Dec 2026: the shell
+// The detail pages' loading shell is the page's own layout with grey bars for the values (the shell
 // had two bars for the breadcrumb, no network pill or venue line, no Swap tab, one bar for the Loop panel and a sine
 // wave for the chart, so the page moved when it replaced the shell). The boxes themselves are compared with the
 // page's parts in app/borrow/_detail/ui/__tests__/detail-shell-parity.test.tsx.
@@ -72,8 +72,7 @@ describe("detail page loading shell", () => {
         : "Deposited"
     expect(within(hero).getByText(firstTab)).toBeTruthy()
 
-    // The identity row is one chip tall, as the page's is (C13), so the panel and chart do not move (QA window,
-    // 2 Dec 2026: they sat 19px low when the shell's line was shorter than the page's).
+    // The identity row is one chip tall, as the page's is (C13), so the panel and chart do not move (they sat 19px low when the shell's line was shorter than the page's).
     const identityRow = getByTestId("detail-contract-line-skeleton")
     expect(identityRow.className).toMatch(/\bmin-h-6\b/)
     for (const chip of Array.from(identityRow.children)) expect(chip.className).toMatch(/\bh-6\b/)
@@ -85,7 +84,7 @@ describe("detail page loading shell", () => {
     expect(within(sidebar).getAllByTestId("action-amount-card").length).toBeGreaterThan(0)
   })
 
-  // C32 (Josue, 7 Dec 2026): the shell drew a leverage ruler that then went. S7-103: the form now always shows its
+  // C32: the shell drew a leverage ruler that then went. S7-103: the form now always shows its
   // ruler, so the shell draws it too, at rest, and nothing appears or goes when the form takes over.
   it("draws Loop's panel with its two cards and the leverage ruler, and no stats strip under the chart", () => {
     navigation.pathname = "/loop/markets/eth-usdt--usdt"
@@ -94,7 +93,7 @@ describe("detail page loading shell", () => {
     expect(within(sidebar).getAllByTestId("action-amount-card")).toHaveLength(2)
     expect(within(sidebar).getByText("Collateral")).toBeTruthy()
     expect(within(sidebar).getByText("Debt")).toBeTruthy()
-    expect(within(sidebar).getByText("Leverage")).toBeTruthy()
+    expect(within(sidebar).getByText("Your leverage")).toBeTruthy()
     // L10: the figures moved to Key Statistics after About: four top figures, then the card's Fees and Collateral pool
     // groups (the debt has had its own section under it since 22 Dec).
     const page = getByTestId("loop-market-detail-skeleton")

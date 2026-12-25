@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 /**
  * A saved chat, rendered by the page from fixture data: the answer's last "→" line becomes a one-tap reply, and the
- * status row names the model that wrote it (Josue, 23 Dec).
+ * status row names the model that wrote it.
  */
 // One stable array: a fresh [] on every read would look like new data each render.
 const NO_PARTS: Array<{ messageId: string; parts: unknown }> = []
@@ -23,9 +23,9 @@ const messagesMock = vi.fn()
 vi.mock("@convex-dev/agent/react", () => ({ useUIMessages: () => messagesMock() }))
 
 import { AskAIPageClient } from "../ask-ai-page-client"
-import { splitAskAIFollowUp } from "../components/ask-ai-thread"
+import { splitAskAIFollowUp } from "../follow-up"
 
-// The chat this tab had open: /ask itself lands on a new chat (23 Dec deep dive), so these tests reopen it.
+// The chat this tab had open: /ask itself lands on a new chat, so these tests reopen it.
 beforeEach(() => window.sessionStorage.setItem("avana.ask-ai.active-thread", "thread-test"))
 afterEach(() => {
   cleanup()
@@ -52,6 +52,7 @@ describe("Ask AI follow-up reply", () => {
       followUp: "What if ETH falls 30%?",
     })
     expect(splitAskAIFollowUp("You can borrow $1,200.\n-> \"Borrow 500 USDC\"").followUp).toBe("Borrow 500 USDC")
+    expect(splitAskAIFollowUp("Gas is separate. → How much would a $1,000 swap cost?")).toEqual({ text: "Gas is separate.", followUp: "How much would a $1,000 swap cost?" })
     expect(splitAskAIFollowUp("A → B is the route.")).toEqual({ text: "A → B is the route.", followUp: null })
     // Mid-stream, a started arrow line is already hidden.
     expect(splitAskAIFollowUp("You can borrow $1,200.\n→").text).toBe("You can borrow $1,200.")

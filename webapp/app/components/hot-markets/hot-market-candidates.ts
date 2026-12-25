@@ -59,13 +59,14 @@ export function snapshotCandidates(rows: readonly MarketSnapshotRowLike[], price
         utilizationPct: stored.utilizationPct ?? 0,
       })
       const symbol = row.symbol?.trim() || row.slug.toUpperCase()
+      const rate = earnApyFigures(finite(row.supplyApyPct) ?? 0, finite(row.riskPremiumApyPct))
       return [
         {
           id: row.slug,
           product: "lend",
           name: formatTokenDisplaySymbol(symbol),
-          // The Earn row's headline: the base Deposit APY, the premium's green "+X%" not in it (`earnApyFigures`).
-          apyPct: earnApyFigures(finite(row.supplyApyPct) ?? 0, finite(row.riskPremiumApyPct)).baseApyPct,
+          // The Earn row's headline: the base Deposit APY, the risk premium not in it (`earnApyFigures`).
+          apyPct: rate.baseApyPct,
           tvlUsd: row.suppliedUsd,
           priceUsd: finite(priceFor(symbol)),
           active: true,
@@ -114,13 +115,14 @@ export type LendMarketLike = {
 }
 
 export function lendSessionCandidate(slug: string, market: LendMarketLike, priceFor: PriceFor): HotMarketCandidate {
+  const rate = earnMarketApyFigures(market)
   return {
     id: slug,
     product: "lend",
     name: formatTokenDisplaySymbol(market.asset.symbol),
     // The Earn list's headline, the base Deposit APY (`earnApyFigures`): with the rewards added, frxUSD read 3.51%
     // here and 2.51% on Earn.
-    apyPct: earnMarketApyFigures(market).baseApyPct,
+    apyPct: rate.baseApyPct,
     tvlUsd: market.totalSuppliedUsd ?? market.totalSupplied * (market.assetPriceUsd || 0),
     // The Lend page's price: the session's asset price, else the canonical one.
     priceUsd: market.assetPriceUsd > 0 ? market.assetPriceUsd : finite(priceFor(market.asset.symbol)),

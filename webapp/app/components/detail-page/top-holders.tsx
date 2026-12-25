@@ -2,6 +2,7 @@
 
 import { shortAddress } from "@/app/lib/short-address"
 import { fixedDigits, formatMultiple } from "@/app/lib/format"
+import Link from "next/link"
 import { useMemo, useState } from "react"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -44,6 +45,8 @@ export type TopHolder = {
   lastActivityAt: number | null
   /** Loop positions: the position's leverage. */
   leverage?: number
+  /** Umbrella's own supply of the asset (umbrella-hub-supply.ts): named, never an address. */
+  umbrella?: true
 }
 
 export type TopHoldersVariant = "depositors" | "borrowers" | "collateral" | "loopers"
@@ -76,7 +79,7 @@ const COPY: Record<TopHoldersVariant, { title: string; share: string; amount: st
 }
 
 /**
- * The columns each width shows (M12, 3 Dec 2026: at 390px the 640px-wide table was cut at "Collatera…"). The table
+ * The columns each width shows (M12: at 390px the 640px-wide table was cut at "Collatera…"). The table
  * fills the detail page's main column: the whole screen below lg, then the column beside the 360px sidebar (535px at
  * 1024, 680px from 1152). Phones show #, the holder and one figure its header's menu picks (C49, the list tables'
  * phone look: `PHONE_FIGURE_COL`); sm and lg show the holder, the share and the position; md and xl every column.
@@ -114,7 +117,7 @@ function ago(seconds: number, nowMs: number, language: LanguageCode): string {
   return formatRelativeTime(new Date(seconds * 1000).toISOString(), language, nowMs)
 }
 
-/** A holder's share at 2 decimals; a positive share under 0.01% reads "<0.01%", not "0.00%" (23 Dec). */
+/** A holder's share at 2 decimals; a positive share under 0.01% reads "<0.01%", not "0.00%". */
 function shareLabel(share: number): string {
   return share > 0 && share < 0.005 ? "<0.01%" : `${fixedDigits(share, 2)}%`
 }
@@ -147,7 +150,9 @@ export function TopHoldersSection({
   nowMs?: number
 }) {
   const { t, language } = useTranslation()
-  const { compact } = useCurrency()
+  const { compact: compactUsd, exact } = useCurrency()
+  // A holding worth less than a cent is never worth "$0.00" beside "<0.01 GHO".
+  const compact = (usd: number) => (usd > 0 && usd < 0.005 ? `<${exact(0.01)}` : compactUsd(usd))
   const copy = COPY[variant]
   const [ascending, setAscending] = useState(false)
   const [phoneFigure, setPhoneFigure] = useState<HolderPhoneFigure>("share")
@@ -212,11 +217,11 @@ export function TopHoldersSection({
                   />
                 </th>
                 {/* sm and lg end the strip at the last column they show, Latest activity being hidden there. */}
-                <th className={cn("px-2", columns.amount.hide, !valueColumn && "sm:max-md:rounded-r-lg lg:max-xl:rounded-r-lg")}>
+                <th className={cn("px-2", columns.amount.hide, !valueColumn && "sm:max-md:rounded-e-lg lg:max-xl:rounded-e-lg")}>
                   {t(copy.amount)}
                 </th>
                 {valueColumn ? (
-                  <th className={cn("px-2", valueColumn.hide, "sm:max-md:rounded-r-lg lg:max-xl:rounded-r-lg")}>{t("Value")}</th>
+                  <th className={cn("px-2", valueColumn.hide, "sm:max-md:rounded-e-lg lg:max-xl:rounded-e-lg")}>{t("Value")}</th>
                 ) : null}
                 <th className={cn("pl-2 pr-4", columns.activity.hide)}>{t("Latest activity")}</th>
               </tr>
@@ -254,9 +259,16 @@ export function TopHoldersSection({
                     <td className={DETAIL_INDEX_CELL_CLASS}>{pageStart + index + 1}</td>
                     <td
                       className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, DETAIL_ADDRESS_CLASS, "overflow-hidden px-2")}
-                      title={holder.address}
+                      title={holder.umbrella ? undefined : holder.address}
                     >
-                      {shortAddress(holder.address)}
+                      {holder.umbrella ? (
+                        // As Spoke distribution names it, in this table's one-line row.
+                        <Link href="/umbrella" className="tap-area-y relative underline-offset-4 [--tap-min:24px] hover:underline">
+                          {t("Umbrella")}
+                        </Link>
+                      ) : (
+                        shortAddress(holder.address)
+                      )}
                     </td>
                     <PhoneFigureColumnCell className={DETAIL_CELL_CLASS}>
                       {phoneFigure === "amount" && tokenPosition ? (
@@ -290,7 +302,7 @@ export function TopHoldersSection({
                         "overflow-hidden px-2",
                         columns.amount.hide,
                         !valueColumn &&
-                          "sm:max-md:group-hover:rounded-r-radius-lg lg:max-xl:group-hover:rounded-r-radius-lg",
+                          "sm:max-md:group-hover:rounded-e-radius-lg lg:max-xl:group-hover:rounded-e-radius-lg",
                       )}
                     >
                       {tokenPosition ?? usdPosition}
@@ -302,7 +314,7 @@ export function TopHoldersSection({
                           DETAIL_HOVER_CLASS,
                           "overflow-hidden px-2",
                           valueColumn.hide,
-                          "sm:max-md:group-hover:rounded-r-radius-lg lg:max-xl:group-hover:rounded-r-radius-lg",
+                          "sm:max-md:group-hover:rounded-e-radius-lg lg:max-xl:group-hover:rounded-e-radius-lg",
                         )}
                       >
                         <span className={DETAIL_FIGURE_MUTED_CLASS}>{compact(holder.valueUsd)}</span>

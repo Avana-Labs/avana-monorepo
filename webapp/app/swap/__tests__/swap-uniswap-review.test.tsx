@@ -69,7 +69,7 @@ beforeAll(async () => {
 
 afterEach(cleanup)
 
-// A11 (Josue): on Ethereum Sepolia the swap UI is unchanged and only the provider differs.
+// A11: on Ethereum Sepolia the swap UI is unchanged and only the provider differs.
 describe("the Swap review on Ethereum Sepolia", () => {
   it("quotes through Uniswap and names it as the provider", async () => {
     render(
@@ -88,7 +88,7 @@ describe("the Swap review on Ethereum Sepolia", () => {
     expect(within(stage).queryByText("CoW Protocol")).toBeNull()
   })
 
-  // Sepolia E2E (8 Dec 2026): Buy stayed empty while typing, and an unsupported pair offered "Try again".
+  // Sepolia E2E: Buy stayed empty while typing, and an unsupported pair offered "Try again".
   it("quotes Buy as soon as Sell has a number, even past the balance", async () => {
     render(
       <SepoliaSwap>

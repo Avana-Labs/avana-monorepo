@@ -186,7 +186,7 @@ export const listForWallet = query({
         return priceUsd ? { ...row, amount: row.valueUsd / priceUsd } : row
       })
 
-    const pledgedByMarket = new Map<string, { valueUsd: number; updatedAt: number }>()
+    const pledgedByMarket = new Map<string, { valueUsd: number; tokens: number | null; updatedAt: number }>()
     for (const position of borrowPositions) {
       if (position.status !== "open") continue
       const legs = await ctx.db
@@ -205,9 +205,12 @@ export const listForWallet = query({
           ? legValues.reduce((sum, value) => sum + value, 0)
           : Number(position.collateralValueUsd6 ?? "0") / 1_000_000,
       )
+      const marketLegs = legs.filter((leg) => leg.marketSlug === position.marketSlug)
+      const tokens = marketLegs.reduce((sum, leg) => sum + Number(leg.principalTokenAmount) / 1e18, 0)
+      const everyLegCounts = marketLegs.length > 0 && marketLegs.every((leg) => Number(leg.principalTokenAmount) >= 1e12)
       const existing = pledgedByMarket.get(position.marketSlug)
       if (!existing || position.lastUpdatedAt >= existing.updatedAt) {
-        pledgedByMarket.set(position.marketSlug, { valueUsd, updatedAt: position.lastUpdatedAt })
+        pledgedByMarket.set(position.marketSlug, { valueUsd, tokens: everyLegCounts ? tokens : null, updatedAt: position.lastUpdatedAt })
       }
     }
     const poolTotals = new Map<string, number>()
@@ -275,7 +278,16 @@ export const listForWallet = query({
       if (!row.marketId || (row.state !== "poolAvailable" && row.state !== "collateral")) {
         return { ...row, ltvPct: row.marketId ? ltvPctBySlug.get(row.marketId) : undefined }
       }
-      const pledgedUsd = Math.min(poolTotals.get(row.marketId) ?? 0, pledgedByMarket.get(row.marketId)?.valueUsd ?? 0)
+      // The pledge in the rows' own basis: its LP count at the claim price. The leg's dollars are the day's it was
+      // written, and taking those off a claim-price total left the wrong amount in the wallet (half of $5,130.31 read
+      // $2,565.16 pledged beside $2,501.08 unpledged).
+      const pledge = pledgedByMarket.get(row.marketId)
+      const claimUnit = claimLpBySlug.get(row.marketId)
+      const pledgeUsd =
+        pledge?.tokens != null && claimUnit !== undefined && Math.abs(claimUnit - 1) > 1e-3
+          ? pledge.tokens * claimUnit
+          : (pledge?.valueUsd ?? 0)
+      const pledgedUsd = Math.min(poolTotals.get(row.marketId) ?? 0, pledgeUsd)
       const frozenValueUsd =
         row.state === "collateral" ? pledgedUsd : Math.max(0, (poolTotals.get(row.marketId) ?? 0) - pledgedUsd)
       const claimPrice = row.amount > 0 && row.valueUsd > 0 ? row.valueUsd / row.amount : 1

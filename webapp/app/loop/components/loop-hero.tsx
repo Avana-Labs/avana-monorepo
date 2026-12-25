@@ -9,6 +9,7 @@ import type { LoopHeroMetrics } from "@/app/lib/loop-system/types"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { STAT_LABEL_CLASS, STAT_VALUE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
+import { shownBelow, shownFrom, useWindowTier } from "@/app/lib/ui/use-window-tier"
 
 const HIDDEN = "••••••"
 
@@ -16,6 +17,8 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const fc = useCurrency()
   const { t } = useTranslation()
+  // Only the layout this window shows is drawn (both in the server's HTML, where CSS picks).
+  const tier = useWindowTier()
 
   // Simple means over every market in the table below (all of it, not only the rows revealed so far): the Net APY
   // column and the Leverage column.
@@ -33,7 +36,8 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
   return (
     <section className="mb-4">
       {/* From md: Total Deposits on the left, the two averages on the right. No network tag: the header's strip names
-          the network (Josue, 23 Dec 2026). */}
+          the network. */}
+      {shownFrom(tier, "md") ? (
       <div className="hidden w-full items-start justify-between gap-4 pb-4 md:flex">
         <div className="min-w-0 space-y-1.5">
           <p className={STAT_LABEL_CLASS}>{t("Total Deposits")}</p>
@@ -55,18 +59,21 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
         </div>
 
       </div>
+      ) : null}
 
-      {/* Phones: the three figures on one line, each under a one-word label (Josue, 23 Dec 2026). */}
-      <div className="pb-4 md:hidden">
-        <PhoneHeroStats
-          testId="loop-hero-phone-stats"
-          stats={[
-            { label: t("Deposits"), value: deposits },
-            { label: t("Net APY"), value: stats[0]!.value },
-            { label: t("Leverage"), value: stats[1]!.value },
-          ]}
-        />
-      </div>
+      {/* Phones: the three figures on one line, each under a one-word label. */}
+      {shownBelow(tier, "md") ? (
+        <div className="pb-4 md:hidden">
+          <PhoneHeroStats
+            testId="loop-hero-phone-stats"
+            stats={[
+              { label: t("Deposits"), value: deposits },
+              { label: t("Net APY"), value: stats[0]!.value },
+              { label: t("Leverage"), value: stats[1]!.value },
+            ]}
+          />
+        </div>
+      ) : null}
     </section>
   )
 }

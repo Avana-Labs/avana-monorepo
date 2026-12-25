@@ -36,7 +36,7 @@ import { useFrozenMarket } from "@/app/lib/borrow-system/use-frozen-markets"
 
 /**
  * The pool's Increase: adds both tokens to a pledged LP position, on the same action card as Pledge, Remove and
- * Collect (B10, 8 Dec 2026): one amount card per token with its balance and Max, the fee, network cost, collateral and
+ * Collect (B10): one amount card per token with its balance and Max, the fee, network cost, collateral and
  * health factor rows, the brand "Increase" button, then Review, the wallet's one prompt and the receipt.
  */
 
@@ -81,7 +81,7 @@ export function increaseSummaryRows(
   const symbol = (index: number) => symbols?.[index] ?? ""
   return [
     { id: "summary-fee", label: "Avana fee", value: quote.feeLabel, tooltip: ACTION_INFO_TOOLTIPS.fee },
-    // The row waits for its estimate: no bare "—" before it (17 Dec).
+    // The row waits for its estimate: no bare "—" before it.
     ...(networkCostLabel !== undefined && networkCostLabel !== NETWORK_COST_UNAVAILABLE
       ? [
           {
@@ -517,7 +517,7 @@ export function PledgedLiquidityIncrease({
           onAmountChange={(value) => setAmount(0, value)}
           inputLabel={symbols?.[0]}
           assetSymbol={symbols?.[0]}
-          // The token's pill with its icon, as on every other amount card (Josue, 22 Dec): read-only, no picker.
+          // The token's pill with its icon, as on every other amount card: read-only, no picker.
           hideAssetSelector={!symbols}
           amountUsdLabel={exact(typedUsd[0]!)}
           preview={preview}

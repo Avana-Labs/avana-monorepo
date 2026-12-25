@@ -22,9 +22,9 @@ describe("TestnetWelcome while a sign-in waits", () => {
     expect(screen.getByTestId("onboarding-button").textContent).toBe("Enter the testnet")
   })
 
-  // Josue, 24 Dec: the guest's button said "Connect wallet" while the header said "Connecting…", and flashed grey.
+  // The guest's button said "Get Started" while the header said "Connecting…", and flashed grey.
   it("says Connecting… for a guest whose click is opening the wallet modal, still cyan and clickable", () => {
-    render(<TestnetWelcome mode="anvil" onEnter={() => undefined} enterLabel="Connect wallet" connecting />)
+    render(<TestnetWelcome mode="anvil" onEnter={() => undefined} enterLabel="Get Started" connecting />)
     const button = screen.getByTestId("onboarding-button") as HTMLButtonElement
     const shown = Array.from(button.querySelectorAll("span span")).filter((word) => !word.classList.contains("invisible"))
     expect(shown.map((word) => word.textContent)).toEqual(["Connecting…"])
@@ -33,10 +33,10 @@ describe("TestnetWelcome while a sign-in waits", () => {
     expect(button.disabled).toBe(false)
   })
 
-  it("says Connect wallet to a guest before the click", () => {
-    render(<TestnetWelcome mode="anvil" onEnter={() => undefined} enterLabel="Connect wallet" />)
+  it("says Get Started to a guest before the click", () => {
+    render(<TestnetWelcome mode="anvil" onEnter={() => undefined} enterLabel="Get Started" />)
     const button = screen.getByTestId("onboarding-button")
     const shown = Array.from(button.querySelectorAll("span span")).filter((word) => !word.classList.contains("invisible"))
-    expect(shown.map((word) => word.textContent)).toEqual(["Connect wallet"])
+    expect(shown.map((word) => word.textContent)).toEqual(["Get Started"])
   })
 })

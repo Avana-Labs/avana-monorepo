@@ -14,7 +14,6 @@ import {
 } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { PhoneHeroStats } from "@/app/components/phone-hero-stats"
-import { IdentityNetworkChip } from "@/app/components/hero-contract-line"
 import { cooldownStatus, withdrawableAssets } from "./cooldown"
 import { formatPct, formatUsd } from "./format"
 
@@ -32,7 +31,7 @@ const STAT_BAR_CLASS = "h-5 w-20 align-bottom"
  * one row instead (PhoneHeroStats).
  */
 const STAT_GRID_CLASS = "grid grid-cols-4"
-const STAT_CELL_CLASS = "min-w-0 border-border px-3 xl:px-4 first:pl-0 last:pr-0 [&:nth-child(n+2)]:border-l"
+const STAT_CELL_CLASS = "flex min-w-0 flex-col border-border px-3 xl:px-4 first:pl-0 last:pr-0 [&:nth-child(n+2)]:border-l"
 
 /** The sandbox portfolio summary, valued from the wallet's on-chain stake. */
 export function UmbrellaHero() {
@@ -40,7 +39,7 @@ export function UmbrellaHero() {
   const { showDollarAmounts } = useDisplayPreferences()
   const { entries, loaded } = useUmbrella()
   const readable = entries.filter((entry) => entry.market && entry.position)
-  // Empty-states spec, section 5 (Josue, 2 Dec 2026): grey bars while the reserves and the wallet's stake in them are
+  // Empty-states spec, section 5: grey bars while the reserves and the wallet's stake in them are
   // read; "Not available" when a read failed or there is no reserve to read, never a total that leaves one out; a real
   // zero reads "$0.00". A guest has no wallet values: one line replaces them. A guest by access, which is right from
   // the first render: a Sandbox or signed-in wallet still being read gets the grey bars, not the shorter guest line
@@ -135,14 +134,9 @@ export function UmbrellaHero() {
       <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 lg:mb-3 lg:min-h-9">
         {/* DS1: the page's title at Rewards' size; the Learn section below explains how Umbrella works. */}
         <h1 className={PAGE_TITLE_CLASS}>Umbrella</h1>
-        {/* The network chip every detail page carries, from sm up only (a phone's header strip names the network). Its
-            8px under-margin matches the title's, so the two share one centre line. */}
-        <span className="mb-2 flex max-sm:hidden">
-          <IdentityNetworkChip chainLabel="Ethereum" />
-        </span>
       </div>
       {/* The grey card at every width: on a phone it holds the three figures, as Rewards' Redeemable AVA card does
-          (Josue, 23 Dec 2026; C27 had left the phone without one). */}
+          (C27 had left the phone without one). */}
       <section
         className={cn(STAT_CARD_CLASS, "relative sm:px-5 sm:py-5")}
         aria-label={t("Umbrella portfolio summary")}
@@ -156,7 +150,7 @@ export function UmbrellaHero() {
         ) : (
           <>
             {/* A phone: Net value, In cooldown and Ready to unstake on one line under short labels, as the Earn, Borrow
-                and Loop heroes (Josue, 23 Dec 2026); each position's card below has its reward APY. */}
+                and Loop heroes; each position's card below has its reward APY. */}
             <PhoneHeroStats
               testId="umbrella-hero-phone"
               className="relative sm:hidden"
@@ -170,15 +164,13 @@ export function UmbrellaHero() {
             <div className={cn("relative max-sm:hidden", STAT_GRID_CLASS)} data-testid="umbrella-hero-stats">
               {stats.map((item) => (
                 <div key={item.label} className={STAT_CELL_CLASS}>
-                  {/* T14: one line, so the four values share one baseline (at 1024 "Weighted APY" wrapped and its value
-                      sat lower than its neighbours'). */}
-                  <div className={cn("flex min-w-0 items-center gap-1 whitespace-nowrap", STAT_LABEL_CLASS)}>
-                    <span className="min-w-0 truncate" title={t(item.label)}>
-                      {t(item.label)}
-                    </span>
+                  {/* T14: the value sits at the cell's foot, so the four share one baseline also when a long label
+                      ("Gewichteter APY" at 1024) takes two lines. */}
+                  <div className={cn("flex min-w-0 items-center gap-1", STAT_LABEL_CLASS)}>
+                    <span className="min-w-0 break-words">{t(item.label)}</span>
                     <ActionMetricHelp text={t(item.hint)} topic={t(item.label)} />
                   </div>
-                  <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">{figure(item)}</div>
+                  <div className="mt-auto flex flex-wrap items-baseline gap-x-2 gap-y-1 pt-2">{figure(item)}</div>
                 </div>
               ))}
             </div>

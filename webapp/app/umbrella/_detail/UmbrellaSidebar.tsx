@@ -14,6 +14,7 @@ import {
   ActionLoadingPanel,
   ActionSessionUnavailable,
 } from "@/app/components/action-page/action-session-loading"
+import { reviewReceiptRows } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
 import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import {
@@ -41,7 +42,7 @@ import {
   type UmbrellaEntry,
   type UmbrellaTransaction,
 } from "@/app/lib/umbrella/session"
-import { cooldownPlan, cooldownView } from "./cooldown"
+import { cooldownPlan, cooldownStartedPreview, cooldownView } from "./cooldown"
 import { duration, formatCompactUsd, formatPct, formatUsd, tokenAmount } from "./format"
 
 const tabs = [
@@ -105,7 +106,7 @@ const RECEIPT_KIND: Readonly<Record<UmbrellaAction, UmbrellaActionKind>> = {
 
 /**
  * The reserve's risk figures, the ones the Coverage panel shows, as summary rows under "Show more": the same plain rows
- * as the rest of the summary, so nothing below the input is a filled box (A12, Josue 3 Dec 2026).
+ * as the rest of the summary, so nothing below the input is a filled box (A12).
  */
 export function umbrellaRiskRows(t: (key: string) => string, entry: UmbrellaEntry): ActionMetricRow[] {
   const market = entry.market
@@ -179,6 +180,7 @@ export function UmbrellaSidebar({
   const [maxFilled, setMaxFilled] = useState<{ text: string; amount: bigint } | null>(null)
   const [review, setReview] = useState(false)
   // What a claim took, as its review showed it: the receipt leads with it, since the transaction carries no amount.
+  const [reviewedRows, setReviewedRows] = useState<{ tab: string; rows: ReturnType<typeof reviewReceiptRows> } | null>(null)
   const [claimedSummary, setClaimedSummary] = useState<{
     label: string
     usd: number | null
@@ -206,7 +208,10 @@ export function UmbrellaSidebar({
   // The tabs and the card stay on screen in every state: the tabs are part of the card.
   const card = (body: ReactNode) => (
     <div className="flex w-full flex-col" aria-label={t("Umbrella actions")}>
+      {/* On a phone the review and the receipt take the tabs' room: the sheet is 60% of the screen, and "Show more" sat
+          half under the buttons. Back and Done lead to the tabs again. */}
       <DetailActionTabs
+        className={review || currentTransaction ? "max-md:hidden" : undefined}
         items={tabs}
         value={tab}
         onChange={chooseTab}
@@ -220,7 +225,7 @@ export function UmbrellaSidebar({
     </div>
   )
 
-  // Empty-states spec, states 4 and 5 (Josue, 2 Dec 2026): grey bars and a disabled "Loading…" until the reserve and
+  // Empty-states spec, states 4 and 5: grey bars and a disabled "Loading…" until the reserve and
   // the wallet's position in it are read; a reserve that could not be read is the card's own state, "Can't load market
   // data right now." with "Try again", which reads again (reads also retry on their own).
   const walletPending = !!session.account && !!market && !position && !entry?.walletError
@@ -283,9 +288,10 @@ export function UmbrellaSidebar({
                   : null
   // Cooldown and Unstake act on the stake, not the wallet: over it reads "Exceeds stake" (#25). A stake below a
   // millionth of a token was enabled as "Stake <0.000001 GHO" (#27).
+  // While a stake cools none of it can leave: any amount keeps "Wait for cooldown", never "Exceeds stake".
   const dustLimit = decimals > 6 ? 10n ** BigInt(decimals - 6) : 1n
   const amountReason =
-    position && (tab === "cooldown" || tab === "unstake") && amount > limit && !(tab === "cooldown" && !canCooldown)
+    position && (tab === "cooldown" || tab === "unstake") && amount > limit && (tab === "cooldown" ? canCooldown : status === "ready")
       ? t("Exceeds stake")
       : position && tab === "stake" && amount > 0n && amount < dustLimit
         ? t("Amount too small")
@@ -360,7 +366,7 @@ export function UmbrellaSidebar({
   // A cooldown started while one runs starts the clock again for the whole stake: say from when to when (SM-9).
   const restarts = tab === "cooldown" && canCooldown && status === "cooling" && position
   // A cooldown that replaces a running one says so on its button: "Cooldown 5,000 GHO" read as a second cooldown
-  // beside the 2,500 already cooling (23 Dec review).
+  // beside the 2,500 already cooling.
   const actionVerb = restarts ? "Restart cooldown" : title
   const cooldownEnds = restarts
     ? {
@@ -390,8 +396,7 @@ export function UmbrellaSidebar({
       : "—",
     maxAmount: assetAmount(limit, decimals),
     // The summary shows the Reward APR and the fees; on Cooldown and Unstake the cooldown's state too, since those
-    // tabs act on it. The rest opens under "Show more" as the same plain rows, the reserve's risk figures last
-    // (Josue, 2 and 3 Dec 2026).
+    // tabs act on it. The rest opens under "Show more" as the same plain rows, the reserve's risk figures last.
     metrics: [
       ...(tab === "cooldown" || tab === "unstake"
         ? [
@@ -415,7 +420,14 @@ export function UmbrellaSidebar({
                     : []),
                   { id: "cooled-stake", label: "Cooled stake", value: tokenAmount(plan.partial ? plan.cooling + amount : amount, decimals, symbol) },
                   ...(cooldownEnds
-                    ? [{ id: "cooldown", label: "Cooldown ends", value: cooldownEnds.after, ...cooldownEnds }]
+                    ? [
+                        {
+                          id: "cooldown",
+                          label: "Cooldown ends",
+                          value: cooldownEnds.after,
+                          ...(cooldownEnds.before === cooldownEnds.after ? {} : cooldownEnds),
+                        },
+                      ]
                     : [{ id: "cooldown", label: "Cooldown period", value: duration(market.cooldown) }]),
                 ]
               : plan.cooling > 0n && status === "cooling"
@@ -457,9 +469,13 @@ export function UmbrellaSidebar({
           level: "warning",
           about: "time",
           title: t("Your cooldown starts over"),
-          message: t("It ends on {after} instead of {before}, for your whole stake.")
-            .replace("{after}", cooldownEnds.after)
-            .replace("{before}", cooldownEnds.before),
+          // Restarted the day it started, both end on one date: "Jan 13, 2027 instead of Jan 13, 2027" said nothing.
+          message:
+            cooldownEnds.before === cooldownEnds.after
+              ? t("A new cooldown replaces this one and restarts the timer for your whole stake.")
+              : t("It ends on {after} instead of {before}, for your whole stake.")
+                  .replace("{after}", cooldownEnds.after)
+                  .replace("{before}", cooldownEnds.before),
         }
       : null,
     // No note box on review (#32): the locked full-balance field already says what the cooldown covers.
@@ -472,6 +488,15 @@ export function UmbrellaSidebar({
     // On another chain the same click asks the wallet to switch first; a rejected switch stops like a cancel.
     if (network.isWrongNetwork && !(await network.switchToTarget())) return
     resetWalletStepProgress()
+    // The review's rows, kept for the receipt: once mined, the stake and its cooldown read as they are after it.
+    setReviewedRows({
+      tab,
+      rows: reviewReceiptRows(
+        tab === "cooldown" && position && market
+          ? cooldownStartedPreview(preview, t, chainDate(position.chainTime + market.cooldown))
+          : preview,
+      ),
+    })
     // The rewards a claim takes, kept for its receipt: once claimed, the position no longer holds them.
     if (tab === "claim") {
       setClaimedSummary({ label: claimLabel, usd: claimValue ?? null, flow: walletFlowUi(umbrellaFlow("claim", movedFigures)) })
@@ -515,6 +540,7 @@ export function UmbrellaSidebar({
           title: confirmedTitle(currentTransaction),
           receiptHash: currentTransaction.hash ?? null,
           receiptChainId: entry.deployments[0].chainId,
+          ...(reviewedRows?.tab === tab ? { receiptRows: reviewedRows.rows } : {}),
           receiptContext: claimReceipt
             ? {
                 verb: activeTitle,
@@ -557,6 +583,7 @@ export function UmbrellaSidebar({
         title={`Review ${title.toLowerCase()}`}
         hideHeader
         preview={preview}
+        amountLabel={title}
         primaryLabel={actionVerb}
         onPrimary={() => void submit()}
         onSecondary={() => setReview(false)}
@@ -575,6 +602,7 @@ export function UmbrellaSidebar({
           setInput(value)
           if (tab === "cooldown") setCooldownTyped(true)
         }}
+        amountDecimals={decimals}
         nextStep={nextStep}
         // The slashing note is Review's banner; the Stake button stays the brand "Stake 1,000 GHO" (B19).
         preview={tab === "stake" ? { ...preview, risk: null } : preview}

@@ -1,6 +1,5 @@
 /**
- * Sandbox: each collateral market's Aave V4 collateral risk (bps of the drawn rate), on Aave's own scale (Josue, 22 Dec:
- * "Aave-like"). A borrower pays the Hub rate × (1 + this ÷ 10,000). The snapshot's `premiumBps` (pools, Loop markets,
+ * Sandbox: each collateral market's Aave V4 collateral risk (bps of the drawn rate), on Aave's own scale. A borrower pays the Hub rate × (1 + this ÷ 10,000). The snapshot's `premiumBps` (pools, Loop markets,
  * and each Spoke asset's debt-weighted mean of its pools) was written from this table; `collateral-risk.test.ts` keeps
  * them equal. Sepolia reads the chain's own `collateralRisk` instead.
  *

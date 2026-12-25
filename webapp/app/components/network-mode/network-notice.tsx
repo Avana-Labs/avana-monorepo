@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, useSyncExternalStore } from "react"
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react"
+import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { ArrowRight, X } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -57,6 +58,97 @@ function useNetworkNoticeVisible(): boolean {
   )
 }
 
+// The strip's place holds one notice at a time. A notice more urgent than the network's takes the place while it
+// shows, the most urgent first, and the network notice comes back when they all leave.
+/** The notices that take the place, most urgent first. */
+export const NOTICE_RANK = { networkSwitch: 0, liquidation: 1, testFunds: 2, walletSetup: 3, goodNews: 4 } as const
+const placeTakers = new Map<number, number>()
+const placeListeners = new Set<() => void>()
+
+function subscribePlace(listener: () => void) {
+  placeListeners.add(listener)
+  return () => {
+    placeListeners.delete(listener)
+  }
+}
+
+/** The most urgent rank holding the place, or Infinity when none does. */
+function mostUrgentTaker(): number {
+  return placeTakers.size === 0 ? Infinity : Math.min(...placeTakers.keys())
+}
+
+function useMostUrgentTaker(): number {
+  return useSyncExternalStore(subscribePlace, mostUrgentTaker, () => Infinity)
+}
+
+function useNoticePlaceTaken(): boolean {
+  return useMostUrgentTaker() !== Infinity
+}
+
+/**
+ * While `active`, this notice holds the strip's place and the network notice steps aside. True while it is the most
+ * urgent one that does, so only that one draws its strip.
+ */
+export function useTakeNoticePlace(active: boolean, rank: number): boolean {
+  useEffect(() => {
+    if (!active) return
+    placeTakers.set(rank, (placeTakers.get(rank) ?? 0) + 1)
+    for (const listener of [...placeListeners]) listener()
+    return () => {
+      const left = (placeTakers.get(rank) ?? 1) - 1
+      if (left > 0) placeTakers.set(rank, left)
+      else placeTakers.delete(rank)
+      for (const listener of [...placeListeners]) listener()
+    }
+  }, [active, rank])
+  const urgent = useMostUrgentTaker()
+  return active && rank <= urgent
+}
+
+/** A link or button inside the strip, after its text: the look of "Try the real testnet". */
+export const NOTICE_LINK_CLASS =
+  "tap-area-y relative inline-flex min-h-7 items-center gap-1 rounded-full px-1.5 text-[13px] font-semibold leading-5 text-brand underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+
+/**
+ * Every notice under the header, in one look: a slim muted strip, its sentence and links centred, a close button at
+ * the end. The Sandbox / Sepolia notice, a wallet request left open, a slow network switch, a position close to
+ * liquidation, test funds on their way and a wallet still to set up all use it, in the same place.
+ */
+export function NoticeStrip({
+  children,
+  onDismiss,
+  testId,
+}: {
+  /** The sentence (role="status" or "alert") and its links. */
+  children: ReactNode
+  /** The close button; none while the notice cannot be closed yet (test funds still on their way). */
+  onDismiss?: () => void
+  testId: string
+}) {
+  const { t } = useTranslation()
+  return (
+    <div data-testid={testId} className="border-b border-border bg-muted/50 px-4 py-1.5 sm:px-6 dark:border-white/12">
+      {/* The text and its links wrap together; the close button keeps its own place beside them, never a line of its
+          own (S7-126). */}
+      <div className="mx-auto flex max-w-[1152px] items-center justify-center gap-x-3">
+        <div className={cn("flex min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 max-sm:flex-1", onDismiss && "max-sm:pl-7")}>
+          {children}
+        </div>
+        {onDismiss ? (
+          <button
+            type="button"
+            onClick={onDismiss}
+            aria-label={t("Dismiss")}
+            className="tap-area relative inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="size-3.5" aria-hidden />
+          </button>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
 /**
  * "You're in Sandbox. All activity is simulated." / "You're on Ethereum Sepolia. Testnet tokens have
  * no real value." A slim strip in the page flow under the header, so it takes its own space and never
@@ -78,40 +170,18 @@ export function NetworkNotice({
 
   if (!text) return null
   return (
-    <div
-      data-testid="network-notice"
-      className="border-b border-border bg-muted/50 px-4 py-1.5 sm:px-6 dark:border-white/12"
-    >
-      {/* The text and its link wrap together; the close button keeps its own place beside them, never a line of its
-          own (S7-126). */}
-      <div className="mx-auto flex max-w-[1152px] items-center justify-center gap-x-3">
-        <div className="flex min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 max-sm:flex-1 max-sm:pl-7">
-          <span role="status" className="min-w-0 text-center text-[13px] font-medium leading-5 text-foreground">
-            {text}
-          </span>
-          {mode === "sandbox" && onTryTestnet ? (
-            <button
-              type="button"
-              onClick={onTryTestnet}
-              data-testid="network-notice-try-testnet"
-              className="tap-area-y relative inline-flex min-h-7 items-center gap-1 rounded-full px-1.5 text-[13px] font-semibold leading-5 text-brand underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {/* Names the network the button opens, Ethereum Sepolia, by its short name. */}
-              {t("Try the real testnet on {network}").replace("{network}", tryTestnetName() ?? "")}
-              <ArrowRight className="size-3.5 rtl:rotate-180" aria-hidden />
-            </button>
-          ) : null}
-        </div>
-        <button
-          type="button"
-          onClick={onDismiss}
-          aria-label={t("Dismiss")}
-          className="tap-area relative inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <X className="size-3.5" aria-hidden />
+    <NoticeStrip onDismiss={onDismiss} testId="network-notice">
+      <span role="status" className="min-w-0 text-center text-[13px] font-medium leading-5 text-foreground">
+        {text}
+      </span>
+      {mode === "sandbox" && onTryTestnet ? (
+        <button type="button" onClick={onTryTestnet} data-testid="network-notice-try-testnet" className={NOTICE_LINK_CLASS}>
+          {/* Names the network the button opens, Ethereum Sepolia, by its short name. */}
+          {t("Try the real testnet on {network}").replace("{network}", tryTestnetName() ?? "")}
+          <ArrowRight className="size-3.5" aria-hidden />
         </button>
-      </div>
-    </div>
+      ) : null}
+    </NoticeStrip>
   )
 }
 
@@ -123,21 +193,67 @@ export function NetworkNotice({
 export function OpenWalletRequestNotice() {
   const { t } = useTranslation()
   return (
-    <div data-testid="open-wallet-request-notice" className="border-b border-border bg-warning/10 px-4 py-1.5 sm:px-6 dark:border-white/12">
-      <div className="mx-auto flex max-w-[1152px] items-center justify-center gap-x-3">
-        <span role="alert" className="min-w-0 text-center text-[13px] font-medium leading-5 text-foreground">
-          {t("A transaction is still waiting in your wallet. Confirm or reject it there.")}
-        </span>
-        <button
-          type="button"
-          onClick={dismissLeftOpenWalletRequest}
-          aria-label={t("Dismiss")}
-          className="tap-area relative inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <X className="size-3.5" aria-hidden />
-        </button>
-      </div>
-    </div>
+    <NoticeStrip onDismiss={dismissLeftOpenWalletRequest} testId="open-wallet-request-notice">
+      <span role="alert" className="min-w-0 text-center text-[13px] font-medium leading-5 text-foreground">
+        {t("A transaction is still waiting in your wallet. Confirm or reject it there.")}
+      </span>
+    </NoticeStrip>
+  )
+}
+
+/** A page's own notice (Portfolio's "Finish setting up your wallet"), drawn in the notice place while that page shows. */
+export type PageNotice = { readonly text: string; readonly link?: { readonly href: string; readonly label: string; readonly onClick?: () => void } }
+let pageNotice: PageNotice | null = null
+const pageNoticeListeners = new Set<() => void>()
+
+function setPageNotice(next: PageNotice | null) {
+  pageNotice = next
+  for (const listener of [...pageNoticeListeners]) listener()
+}
+
+/**
+ * Puts a page's notice in the notice place while the page shows. A layout effect, so it leaves in the same commit as
+ * the page: a page kept alive while hidden takes it away as it hides.
+ */
+export function usePageNotice(notice: PageNotice | null) {
+  const text = notice?.text
+  const href = notice?.link?.href
+  const label = notice?.link?.label
+  const onClick = notice?.link?.onClick
+  useLayoutEffect(() => {
+    if (!text) return
+    setPageNotice({ text, ...(href && label ? { link: { href, label, onClick } } : {}) })
+    return () => setPageNotice(null)
+  }, [text, href, label, onClick])
+}
+
+/** The page's notice in the strip's look; closed, it stays away until its text changes. */
+export function PageNoticeStrip() {
+  const notice = useSyncExternalStore(
+    (listener) => {
+      pageNoticeListeners.add(listener)
+      return () => {
+        pageNoticeListeners.delete(listener)
+      }
+    },
+    () => pageNotice,
+    () => null,
+  )
+  const [closed, setClosed] = useState<string | null>(null)
+  const shows = useTakeNoticePlace(notice !== null && closed !== notice.text, NOTICE_RANK.walletSetup)
+  if (!shows || !notice) return null
+  return (
+    <NoticeStrip testId="page-notice" onDismiss={() => setClosed(notice.text)}>
+      <span role="status" className="min-w-0 text-center text-[13px] font-medium leading-5 text-foreground">
+        {notice.text}
+      </span>
+      {notice.link ? (
+        <Link href={notice.link.href} onClick={notice.link.onClick} className={NOTICE_LINK_CLASS}>
+          {notice.link.label}
+          <ArrowRight className="size-3.5" aria-hidden />
+        </Link>
+      ) : null}
+    </NoticeStrip>
   )
 }
 
@@ -154,10 +270,16 @@ export function isAskAIPath(pathname: string): boolean {
 export function NetworkNoticeSlot({
   fullScreenFlow = false,
   connectAfterSwitch = true,
+  urgent = null,
 }: {
   fullScreenFlow?: boolean
   /** False for a second slot on the page (Ask AI's phone one), so one switch opens one wallet connect. */
   connectAfterSwitch?: boolean
+  /**
+   * Notices more urgent than the network's (a slow network switch, a position close to liquidation). Each draws its
+   * own strip only while it has something to say, and takes the place while it does (useTakeNoticePlace).
+   */
+  urgent?: ReactNode
 } = {}) {
   const { t } = useTranslation()
   const pathname = usePathname() ?? ""
@@ -168,36 +290,49 @@ export function NetworkNoticeSlot({
   useConnectAfterSwitch(connectAfterSwitch)
   const shown = pending?.target ?? mode
   // Only a switch fades the text in. The page-load notice paints with the page: fading it in from opacity 0 kept it
-  // out of the Largest Contentful Paint until after hydration, and it is the largest text on a phone (QA F-046,
-  // mobile LCP 4.2–7.4 s).
+  // out of the Largest Contentful Paint until after hydration, and it is the largest text on a phone (mobile LCP 4.2–7.4 s).
   const [pageLoadMode] = useState(shown)
   const fade = pending !== null || shown !== pageLoadMode
   // One slot per page carries the wallet warning (the one that also opens the connect).
   const leftOpen = useSyncExternalStore(subscribeWalletRequestLeftOpen, walletRequestLeftOpen, () => false)
-  const walletNotice = leftOpen && connectAfterSwitch ? <OpenWalletRequestNotice /> : null
-  if (!shown) return walletNotice
-  // A closed notice leaves its place empty from md up (Josue, 22 Dec): the strip fades out and the page stays where it
+  // One notice at a time: an urgent one first, then a wallet request left open, then the network's.
+  const placeTaken = useNoticePlaceTaken()
+  const walletNotice = leftOpen && connectAfterSwitch && !placeTaken ? <OpenWalletRequestNotice /> : null
+  if (!shown) {
+    return (
+      <>
+        {urgent}
+        {walletNotice}
+      </>
+    )
+  }
+  // A closed notice leaves its place empty from md up: the strip fades out and the page stays where it
   // was, so closing it never lifts everything under it. Phones give the room back.
-  const dismissed = !visible && !pending
+  const stepsAside = placeTaken || walletNotice !== null
+  const dismissed = !visible && !pending && !stepsAside
   // Ask AI keeps its own full-height layout: the right panel's Environment section already names the network.
-  if (isAskAIPath(pathname)) return walletNotice
+  if (isAskAIPath(pathname)) {
+    return (
+      <>
+        {urgent}
+        {walletNotice}
+      </>
+    )
+  }
   // Under the notice every page starts its first line at the same distance, Umbrella's (64px with the page's own top
-  // padding). Swap keeps its own layout, and Ask's chat fills the screen.
-  const spaced = networkNoticeText(shown, t) !== null && pathname !== "/swap" && !pathname.startsWith("/ask")
+  // padding). Ask's chat fills the screen.
+  const spaced = networkNoticeText(shown, t) !== null && !pathname.startsWith("/ask")
   // MB3: below md every page but Home opens 16px under the strip, which with the page's own 24px top padding puts each
-  // first line at one height as a phone moves between pages, detail pages too (Josue, 23 Dec 2026: they sat 24px lower,
+  // first line at one height as a phone moves between pages, detail pages too (they sat 24px lower,
   // "everything's down"). Home keeps its 40px. From md every page keeps 64px.
   const listPage = pathname !== "/"
   return (
-    <>
-      {walletNotice}
-      <div
+    <div
       key={shown}
       // An action flow is full screen below lg with its own "Step 2 of 4" header, which the strip sat above (MB6):
       // there the strip steps aside, and comes back from lg where the flow sits under the site header.
       className={cn(
-        // From md the strip's place stays pinned under the header while the page scrolls, shown or closed (Josue, 22
-        // Dec): a closed strip leaves an invisible band there, so scrolled content stops short of the header.
+        // From md the strip's place stays pinned under the header while the page scrolls, shown or closed: a closed strip leaves an invisible band there, so scrolled content stops short of the header.
         "md:sticky md:top-14 md:z-30 md:bg-background lg:top-12",
         fade && "network-notice-swap",
         spaced && (listPage ? "mb-4 md:mb-6" : "mb-10 md:mb-6"),
@@ -207,13 +342,20 @@ export function NetworkNoticeSlot({
       data-testid="network-notice-slot"
       data-dismissed={dismissed || undefined}
     >
+      {/* Urgent notices show at every width: from lg too, where the network's own notice is left to the header. */}
+      {urgent}
+      {walletNotice}
       <div
         aria-hidden={dismissed || undefined}
-        className={cn("transition-[opacity,visibility] duration-300", dismissed && "invisible opacity-0")}
+        // From lg the header's own switch names the network, so the strip shows only below it.
+        className={cn(
+          "transition-[opacity,visibility] duration-300 lg:hidden",
+          dismissed && "invisible opacity-0",
+          stepsAside && "hidden",
+        )}
       >
         <NetworkNotice mode={shown} onDismiss={dismissNetworkNotice} onTryTestnet={pending ? null : tryRealTestnet} />
       </div>
-      </div>
-    </>
+    </div>
   )
 }

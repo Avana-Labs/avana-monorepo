@@ -40,16 +40,34 @@ export function loadSandboxSessionProviders(): Promise<SandboxProvidersModule> {
   return sandboxProviders
 }
 
+type ChainProvidersModule = typeof import("@/app/components/chain-session-tree")
+
+let chainProviders: Promise<ChainProvidersModule> | null = null
+
+/** Loads a chain mode's sessions (viem, the protocol ABIs, the chain readers), which a Sandbox page never runs. */
+export function loadChainSessionProviders(): Promise<ChainProvidersModule> {
+  if (!chainProviders) {
+    const load = import("@/app/components/chain-session-tree")
+    chainProviders = load
+    // A failed load is tried again by the next caller.
+    load.catch(() => {
+      if (chainProviders === load) chainProviders = null
+    })
+  }
+  return chainProviders
+}
+
 /**
  * Starts the session's code as the page's own code runs, on a page that mounts the session at once (the layout decides
- * which, `product-runtime-providers.tsx`). In Sandbox the session's own tree is started with it, so the two arrive
- * together and not one after the other.
+ * which, `product-runtime-providers.tsx`). The network's own tree (Sandbox, or a chain's) is started with it, so the two
+ * arrive together and not one after the other.
  */
 export function startProductSessionRuntime(sandbox: boolean) {
   // Unit tests render the layout's providers without the session's code.
   if (process.env.NODE_ENV === "test" || typeof window === "undefined") return
   loadProductSessionRuntime().catch(() => undefined)
   if (sandbox) loadSandboxSessionProviders().catch(() => undefined)
+  else loadChainSessionProviders().catch(() => undefined)
 }
 
 /** Starts the load where a sidebar shows (desktop widths); phones never mount the sidebar's session. */

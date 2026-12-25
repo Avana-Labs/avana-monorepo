@@ -21,14 +21,14 @@ const row = (id: string) => ({
   deltaClassName: "",
 })
 
-// The first explore card's first row is the mobile LCP element on /borrow; lazy + low priority
-// made Lighthouse flag it and pushed LCP out.
-it("loads only the first row's icons eagerly at high priority when asked", () => {
+// The first explore card's first row is the mobile LCP element on /borrow: its icons go first. No icon is lazy: a lazy
+// one was asked for only after the page was laid out, and came in after its row.
+it("loads the first row's icons at high priority when asked, and none lazily", () => {
   const { container } = render(<HeroMarketCard rows={[row("a"), row("b")]} eagerFirstRow />)
   const imgs = [...container.querySelectorAll("img")]
-  expect(imgs.slice(0, 2).map((img) => img.getAttribute("loading"))).toEqual(["eager", "eager"])
   expect(imgs.slice(0, 2).map((img) => img.getAttribute("fetchpriority"))).toEqual(["high", "high"])
-  expect(imgs.slice(2).every((img) => img.getAttribute("loading") === "lazy")).toBe(true)
+  expect(imgs.slice(2).every((img) => img.getAttribute("fetchpriority") === null)).toBe(true)
+  expect(imgs.some((img) => img.getAttribute("loading") === "lazy")).toBe(false)
 })
 
 // C9: two lines per pool, the pair, then one muted "90% LTV · 4.40% APR" line whose APR names the 24h fee APR in its tooltip.
@@ -45,9 +45,4 @@ it("shows each pool on two fixed-height lines: the pair, then LTV · APY", () =>
   const apr = within(lines[1] as HTMLElement).getByText("4.40% APY")
   expect(apr).toHaveAttribute("title", "Fee APY (24h)")
   expect(apr).toHaveClass("text-apy-positive")
-})
-
-it("keeps every icon lazy by default", () => {
-  const { container } = render(<HeroMarketCard rows={[row("a")]} />)
-  expect([...container.querySelectorAll("img")].every((img) => img.getAttribute("loading") === "lazy")).toBe(true)
 })

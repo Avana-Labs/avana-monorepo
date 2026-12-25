@@ -1,15 +1,16 @@
 import { erc20Abi, isAddress, isAddressEqual, parseAbi, zeroAddress } from "viem"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import type { UmbrellaDeployment } from "@/app/lib/umbrella/deployment"
 import { umbrellaStakeUsd } from "./hot-markets-model"
 import type { UmbrellaMarketFigures } from "./use-umbrella-markets"
 
 /**
- * Hot markets' Umbrella figures on a chain: each stake market's reward APR and the value staked in it, with only the
+ * Hot markets' Umbrella figures on a chain: each stake market's reward APY and the value staked in it, with only the
  * views they take. The Umbrella page's reader (app/lib/umbrella/chain.ts) also brings the action router, its permits
  * and fees, which a list page never sends, so this module is loaded on its own, after the page, and only on a chain.
- * Its formulas are that reader's: staked = the stake token's total assets as Hub asset units; reward APR = a year of
- * the current emissions over the staked amount, when every reward is paid in the staked asset.
+ * Its formulas are that reader's: staked = the stake token's total assets as Hub asset units; reward APY = a year of
+ * the current emissions over the staked amount, compounded, when every reward is paid in the staked asset.
  */
 
 const stakeAbi = parseAbi(["function totalAssets() view returns (uint256)"])
@@ -26,6 +27,11 @@ const riskAbi = parseAbi([
 const spokeAbi = parseAbi(["function ORACLE() view returns (address)"])
 const priceAbi = parseAbi(["function getReservePrice(uint256 reserveId) view returns (uint256)"])
 const YEAR_SECONDS = 31_536_000n
+
+/** A stake market's reward APY (percent) as the Umbrella page shows it, null without a reward in the staked asset. */
+export function umbrellaRewardApy(annualReward: bigint | null, staked: bigint): number | null {
+  return annualReward !== null && staked > 0n ? aprToApyPct(Number((annualReward * 10_000n) / staked) / 100) : null
+}
 
 /** One stake market from its first covered Spoke; its reads go out as one multicall (`chainPublicClient`). */
 async function readStakeMarket(id: string, config: UmbrellaDeployment): Promise<UmbrellaMarketFigures> {
@@ -71,8 +77,8 @@ async function readStakeMarket(id: string, config: UmbrellaDeployment): Promise<
   return {
     id,
     symbol,
-    // Rewards paid in another token than the staked one have no APR here: the market is left out of the ranking.
-    apyPct: annualReward !== null && staked > 0n ? Number((annualReward * 10_000n) / staked) / 100 : Number.NaN,
+    // Rewards paid in another token than the staked one have no APY here: the market is left out of the ranking.
+    apyPct: umbrellaRewardApy(annualReward, staked) ?? Number.NaN,
     tvlUsd: umbrellaStakeUsd(staked, decimals, priceUsd8),
     // Live coverage, as the Umbrella page reads it: covered, its fee routed to the offset, its deficits settled here.
     active: covered && isAddressEqual(recipient, config.offsetWallet) && isAddressEqual(settler, umbrella),

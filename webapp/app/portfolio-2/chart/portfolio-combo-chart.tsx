@@ -77,7 +77,6 @@ export function PortfolioComboChart({
   onHover,
   onHoverTime,
   height = COMBO_CHART_HEIGHT,
-  footerInset = 0,
 }: {
   series: ComboSeries
   shown: readonly ComboLineId[]
@@ -88,8 +87,6 @@ export function PortfolioComboChart({
   /** The hovered time (ms), or null on leave, so the hero's summary can follow the same point. */
   onHoverTime?: (time: number | null) => void
   height?: number
-  /** Room kept free at the foot for controls laid over the chart. */
-  footerInset?: number
 }) {
   const ref = useRef<HTMLDivElement>(null)
   // The box's own width, measured before the first paint; until then nothing is drawn. The chart used to open 720px
@@ -98,9 +95,6 @@ export function PortfolioComboChart({
   const [measured, setWidth] = useState<number | null>(null)
   const width = measured ?? MIN_CHART_WIDTH
   const [hoverX, setHoverX] = useState<number | null>(null)
-  // T14: the line tabs and ranges laid over the foot wrap to a second row where the column is narrow (1024px), and the
-  // tab pill then sat on the Borrowed line: the plot keeps clear of the row's real height, not only its one-row inset.
-  const [footerHeight, setFooterHeight] = useState(0)
   const clipId = useId().replace(/:/g, "")
 
   useIsomorphicLayoutEffect(() => {
@@ -114,22 +108,9 @@ export function PortfolioComboChart({
     return () => observer.disconnect()
   }, [])
 
-  useIsomorphicLayoutEffect(() => {
-    const footer = footerInset > 0 ? ref.current?.parentElement?.querySelector<HTMLElement>('[data-hero-chart-footer="over"]') : null
-    if (!footer) return
-    const measure = () => setFooterHeight(footer.offsetHeight)
-    measure()
-    if (typeof ResizeObserver === "undefined") return
-    const observer = new ResizeObserver(measure)
-    observer.observe(footer)
-    return () => observer.disconnect()
-  }, [footerInset])
-
   const visible = shown.filter((id) => series[id].length > 0)
-  // The one-row inset leaves 8px over the row; a taller (wrapped) row keeps the same gap.
-  const plotHeight = height - (footerInset > 0 ? Math.max(footerInset, footerHeight + 8) : footerInset)
   const plotWidth = width - COMBO_CHART_END_GAP
-  const box = bands(plotWidth, plotHeight, visible)
+  const box = bands(plotWidth, height, visible)
 
   const model = (() => {
     const usd = sharedUsdDomain(series.supplied, series.borrowed)
@@ -236,28 +217,28 @@ export function PortfolioComboChart({
           ? layer(
               <>
                 <path d={model.net.area} fill={`url(#${gradientId})`} />
-                <path d={model.net.line} fill="none" stroke={netColor} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+                <path d={model.net.line} fill="none" stroke={netColor} strokeWidth={1.25} strokeLinejoin="round" strokeLinecap="round" />
               </>,
               "net",
             )
           : null}
         {visible.includes("healthFactor")
           ? layer(
-              <path d={model.health.line} fill="none" stroke={COMBO_LINE_COLORS.healthFactor} strokeWidth={1.5} strokeDasharray="5 4" />,
+              <path d={model.health.line} fill="none" stroke={COMBO_LINE_COLORS.healthFactor} strokeWidth={1} strokeDasharray="5 4" />,
               "hf",
             )
           : null}
         {visible.includes("supplied")
-          ? layer(<path d={model.supplied.line} fill="none" stroke={COMBO_LINE_COLORS.supplied} strokeWidth={1.5} />, "supplied")
+          ? layer(<path d={model.supplied.line} fill="none" stroke={COMBO_LINE_COLORS.supplied} strokeWidth={1} />, "supplied")
           : null}
         {visible.includes("borrowed")
-          ? layer(<path d={model.borrowed.line} fill="none" stroke={COMBO_LINE_COLORS.borrowed} strokeWidth={1.5} />, "borrowed")
+          ? layer(<path d={model.borrowed.line} fill="none" stroke={COMBO_LINE_COLORS.borrowed} strokeWidth={1} />, "borrowed")
           : null}
         {hoverX != null ? (
           <>
-            <line x1={hoverX} x2={hoverX} y1={0} y2={plotHeight} stroke="hsl(var(--muted-foreground))" strokeOpacity={0.6} strokeDasharray="3 3" />
+            <line x1={hoverX} x2={hoverX} y1={0} y2={height} stroke="hsl(var(--muted-foreground))" strokeOpacity={0.6} strokeDasharray="3 3" />
             {dots.map((dot) => (
-              <circle key={dot.id} cx={hoverX} cy={dot.y} r={3.5} fill={COMBO_LINE_COLORS[dot.id]} stroke="hsl(var(--background))" strokeWidth={1.5} />
+              <circle key={dot.id} cx={hoverX} cy={dot.y} r={3.5} fill={COMBO_LINE_COLORS[dot.id]} stroke="hsl(var(--background))" strokeWidth={1} />
             ))}
           </>
         ) : null}

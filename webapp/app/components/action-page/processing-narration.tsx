@@ -30,7 +30,7 @@ const WALLET_LINE = "Confirm in your wallet"
 const CHAIN_LINE = "Confirming on-chain"
 
 const SCRIPTS: Record<string, string[]> = {
-  // SW (5 Dec): no venue in the first line; a pool may be Aerodrome, Balancer or Uniswap v2, never always "Uniswap v3".
+  // SW: no venue in the first line; a pool may be Aerodrome, Balancer or Uniswap v2, never always "Uniswap v3".
   borrow: [
     "Preparing your transaction",
     "Verifying your collateral position",
@@ -138,7 +138,7 @@ function usePrefersReducedMotion() {
 
 /**
  * `waiting`: an on-chain action whose wallet and chain steps are real. The lines follow them as they happen (B1m,
- * 15 Dec Sepolia run: timed lines said "Connecting to Aave v4" after the wallet had signed, and the card looked
+ * Timed lines said "Connecting to Aave v4" after the wallet had signed, and the card looked
  * frozen): Confirm in your wallet → Sent, with the hash and a live seconds count → Confirmed in block N → Updating
  * your balances. Without `waiting` (the Sandbox, no wallet) the action's own lines play on a timer.
  */

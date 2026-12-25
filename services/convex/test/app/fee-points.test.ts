@@ -1,52 +1,54 @@
 // @vitest-environment edge-runtime
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Fee points: the ERC-20 fee transfer in a confirmed transaction's receipt, from the wallet to the fee recipient,
+// Fee points: the `FeePaid` events the Avana routers emit for the wallet in a confirmed transaction's receipt,
 // priced at the Hub asset's price: 1 point per whole dollar, once per transaction.
 import { convexTest } from "convex-test"
 import { keccak256, toBytes } from "viem"
 import { describe, expect, test } from "vitest"
 import { fixtureHubAsset } from "@avana/services-common/fixtures"
 import { internal, api } from "../../convex/_generated/api"
-import { awardFeePoints, feeTransfers, feeUsdOf, TRANSFER_TOPIC, type ReceiptLog } from "../../convex/lib/feePoints"
+import { awardFeePoints, FEE_PAID_TOPIC, feesPaid, feeUsdOf, type ReceiptLog } from "../../convex/lib/feePoints"
 import schema from "../../convex/schema"
 
 const modules = import.meta.glob("../../convex/**/*.*s")
 const WALLET = "0xAbC0000000000000000000000000000000000001"
+const ROUTER = "0x00000000000000000000000000000000000000A1"
 const RECIPIENT = "0x00000000000000000000000000000000000000f1"
 const TOKEN = fixtureHubAsset.underlying.toLowerCase()
 const TX = `0x${"ab".repeat(32)}`
 const pad = (a: string) => `0x${"0".repeat(24)}${a.slice(2).toLowerCase()}`
 const word = (n: bigint) => `0x${n.toString(16).padStart(64, "0")}`
-const transfer = (token: string, from: string, to: string, value: bigint): ReceiptLog => ({
-  address: token,
-  topics: [TRANSFER_TOPIC, pad(from), pad(to)],
-  data: word(value),
+const paid = (router: string, wallet: string, token: string, value: bigint): ReceiptLog => ({
+  address: router,
+  topics: [FEE_PAID_TOPIC, pad(wallet), `0x${"ab".repeat(4)}${"0".repeat(56)}`, pad(token)],
+  data: `${word(value)}${pad(RECIPIENT).slice(2)}`,
 })
 
-describe("fee transfers in a receipt", () => {
-  test("the topic is the ERC-20 Transfer event", () => {
-    expect(keccak256(toBytes("Transfer(address,address,uint256)"))).toBe(TRANSFER_TOPIC)
+describe("the fees in a receipt", () => {
+  test("the topic is the Avana routers' FeePaid event", () => {
+    expect(keccak256(toBytes("FeePaid(address,bytes4,address,uint256,address)"))).toBe(FEE_PAID_TOPIC)
   })
 
-  test("keeps the transfers from the wallet to the recipient, summed per token, and nothing else", () => {
+  test("keeps what our routers say the wallet paid, summed per token, and nothing else", () => {
     const other = "0x00000000000000000000000000000000000000e2"
     const logs: ReceiptLog[] = [
-      transfer(TOKEN, WALLET, RECIPIENT, 1_000_000n),
-      transfer(TOKEN, WALLET, RECIPIENT, 500_000n),
-      transfer(TOKEN, WALLET, other, 9n),
-      transfer(TOKEN, other, RECIPIENT, 9n),
-      transfer(other, WALLET, RECIPIENT, 7n),
-      { address: TOKEN, topics: [TRANSFER_TOPIC, pad(WALLET), pad(RECIPIENT), word(1n)], data: "0x" },
-      { address: TOKEN, topics: ["0x" + "11".repeat(32), pad(WALLET), pad(RECIPIENT)], data: word(5n) },
+      paid(ROUTER, WALLET, TOKEN, 1_000_000n),
+      paid(ROUTER.toLowerCase(), WALLET, TOKEN, 500_000n),
+      paid(ROUTER, WALLET, other, 7n),
+      paid(ROUTER, other, TOKEN, 9n),
+      // The same event from a contract of the caller's own, and a plain transfer to the fee wallet.
+      paid(other, WALLET, TOKEN, 9n),
+      { address: TOKEN, topics: [keccak256(toBytes("Transfer(address,address,uint256)")), pad(WALLET), pad(RECIPIENT)], data: word(5n) },
+      { ...paid(ROUTER, WALLET, TOKEN, 9n), data: "0x" },
     ]
-    expect(feeTransfers(logs, WALLET, RECIPIENT).sort((a, b) => a.token.localeCompare(b.token))).toEqual(
+    expect(feesPaid(logs, WALLET, [ROUTER]).sort((x, y) => x.token.localeCompare(y.token))).toEqual(
       [
         { token: TOKEN, amount: "1500000" },
         { token: other, amount: "7" },
-      ].sort((a, b) => a.token.localeCompare(b.token)),
+      ].sort((x, y) => x.token.localeCompare(y.token)),
     )
-    expect(feeTransfers([], WALLET, RECIPIENT)).toEqual([])
+    expect(feesPaid([], WALLET, [ROUTER])).toEqual([])
   })
 })
 
@@ -80,6 +82,6 @@ describe("fee points", () => {
     expect([first, again]).toEqual([12, 0])
     const small = await t.run((ctx) => awardFeePoints(ctx, { wallet: WALLET, chainId, txHash: `0x${"cd".repeat(32)}`, transfers: [{ token: TOKEN, amount: "900000" }], at: 1 }))
     expect(small).toBe(0)
-    expect(await t.query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ feePoints: 12, questPoints: 0 })
+    expect(await t.withIdentity({ subject: WALLET }).query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ feePoints: 12, questPoints: 0 })
   })
 })

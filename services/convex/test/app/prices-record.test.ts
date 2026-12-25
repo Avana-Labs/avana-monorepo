@@ -61,4 +61,24 @@ describe("refreshPrices populates identity + lineage (C1/C2)", () => {
     expect(eth?.contractAddress).toBeUndefined()
     expect(eth?.status).toBe("fresh")
   })
+  test("stores the day's change the token picker shows, and clears it when the source gives none", async () => {
+    const t = convexTest(schema, modules)
+    const quotes = (price: number, change?: number) =>
+      vi.fn(async (url: string) => ({
+        ok: true,
+        json: async () => ({
+          coins: url.includes("/percentage/")
+            ? change === undefined ? {} : { "coingecko:ethereum": change }
+            : { "coingecko:ethereum": { price, decimals: 18, confidence: 0.99 } },
+        }),
+      })) as unknown as typeof fetch
+    const change = async () =>
+      (await t.query(api.tokenPrices.getPrices, {})).find((row) => row.symbol === "eth")?.priceChange24hWad
+    vi.stubGlobal("fetch", quotes(1542.07, 1.26))
+    await t.action(internal.tokenPrices.refreshPrices, {})
+    expect(await change()).toBe("12600000000000000")
+    vi.stubGlobal("fetch", quotes(1550))
+    await t.action(internal.tokenPrices.refreshPrices, {})
+    expect(await change()).toBeUndefined()
+  })
 })

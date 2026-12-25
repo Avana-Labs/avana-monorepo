@@ -1,13 +1,12 @@
 "use client"
 
 import { useEffect, useMemo } from "react"
-import Image from "next/image"
 import { usePaginatedQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
 import { formatBpsValue, formatDate, formatDisplayDate, formatPointsValue } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { getLocalAssetIcon } from "@/app/lib/local-asset-icons"
+import { getLocalAssetIcon, localIconSrc } from "@/app/lib/local-asset-icons"
 import { rewardsHistoryLabel, type RewardsHistoryRow } from "@/app/lib/rewards/history-rows"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
@@ -27,7 +26,7 @@ function dayGroup(at: number, t: (key: string) => string, nowMs: number = Date.n
 }
 
 /**
- * The Activity page's Rewards tab: the wallet's AVA history (it was the Rewards page's History tab, Josue 22 Dec) in the
+ * The Activity page's Rewards tab: the wallet's AVA history (it was the Rewards page's History tab) in the
  * Activity feed's rows: the day in a left column, then the Avana mark, what the AVA was for over its time, and the
  * amount, twenty a page with the same pager.
  */
@@ -99,12 +98,12 @@ export function RewardsHistoryList({ wallet, pageSize }: { wallet: string; pageS
                   data-testid="rewards-history-row"
                   className="grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 px-3 py-3"
                 >
-                  <Image
-                    src={getLocalAssetIcon("AVA")}
+                  {/* eslint-disable-next-line @next/next/no-img-element -- a local icon already at its size */}
+                  <img
+                    src={localIconSrc(getLocalAssetIcon("AVA"))}
                     alt=""
                     width={32}
                     height={32}
-                    sizes="32px"
                     className="size-8 shrink-0 object-contain"
                     aria-hidden
                   />

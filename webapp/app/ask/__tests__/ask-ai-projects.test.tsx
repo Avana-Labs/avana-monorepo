@@ -13,7 +13,7 @@ import { AskAIThreadList, recentThreads } from "../components/ask-ai-thread-list
 
 afterEach(cleanup)
 
-// F25 (Josue, 23 Dec): "group all their Uniswap in one place and all their balancer in another".
+// F25: "group all their Uniswap in one place and all their balancer in another".
 const UNISWAP = { projectId: "p-uni", name: "Uniswap" }
 const BALANCER = { projectId: "p-bal", name: "Balancer" }
 const THREADS = [
@@ -61,6 +61,11 @@ function renderList(props: Partial<ComponentProps<typeof AskAIThreadList>> = {})
 function openMenu(button: HTMLElement) {
   fireEvent.pointerDown(button, { button: 0, ctrlKey: false })
   fireEvent.click(button)
+}
+
+/** The projects open beside the menu, from its "Move to project" row. */
+async function openProjects() {
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Move to project" }))
 }
 
 const rowTitles = (root: HTMLElement) =>
@@ -139,12 +144,14 @@ describe("Ask AI projects in the chat list", () => {
     openMenu(within(loose).getByRole("button", { name: "Chat options" }))
     expect(await screen.findByRole("menuitem", { name: "Rename" })).toBeInTheDocument()
     expect(screen.getByRole("menuitem", { name: "Archive" })).toBeInTheDocument()
+    await openProjects()
     // A chat in no project has nothing to be removed from.
     expect(screen.queryByRole("menuitem", { name: "Remove from project" })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole("menuitem", { name: "Balancer" }))
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Balancer" }))
     await waitFor(() => expect(onMoveThread).toHaveBeenCalledWith("t-loose", "p-bal"))
 
     openMenu(within(screen.getByRole("button", { name: "What is Umbrella?" }).parentElement!).getByRole("button", { name: "Chat options" }))
+    await openProjects()
     fireEvent.click(await screen.findByRole("menuitem", { name: "New project" }))
     const field = await screen.findByRole("textbox", { name: "Project name" })
     fireEvent.change(field, { target: { value: "Curve" } })
@@ -160,6 +167,7 @@ describe("Ask AI projects in the chat list", () => {
     })
     const row = screen.getByRole("button", { name: "Uniswap LP fees" }).parentElement!
     openMenu(within(row).getByRole("button", { name: "Chat options" }))
+    await openProjects()
     expect(await screen.findByRole("menuitem", { name: "Balancer" })).toBeInTheDocument()
     expect(screen.queryByRole("menuitem", { name: "Uniswap" })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole("menuitem", { name: "Remove from project" }))
@@ -200,7 +208,7 @@ describe("Ask AI projects in the chat list", () => {
   })
 })
 
-// F27 (Josue, 24 Dec): "Is this draggable on desktop at least? So you can drag to a specific project."
+// F27: "Is this draggable on desktop at least? So you can drag to a specific project."
 describe("dragging a chat into a project on desktop", () => {
   const desktop = (matches: boolean) =>
     vi.stubGlobal("matchMedia", (query: string) => ({ matches, media: query, addEventListener() {}, removeEventListener() {} }))
@@ -269,5 +277,15 @@ describe("dragging a chat into a project on desktop", () => {
     const dataTransfer = drag(rowOf("What is Umbrella?"), projectOf("Uniswap"))
     expect(dataTransfer.setData).not.toHaveBeenCalled()
     expect(onMoveThread).not.toHaveBeenCalled()
+  })
+})
+
+// A renamed chat's long title stacked three lines in the list: it is one line, cut with an ellipsis.
+describe("a chat's title in the list", () => {
+  it("stays on one line", () => {
+    renderList({ threads: [{ threadId: "t-long", title: "A very long renamed chat title about Uniswap LP fees and Loop health factors", updatedAt: 1 }] })
+    const title = screen.getByTestId("ask-ai-thread-title")
+    expect(title).toHaveClass("truncate")
+    expect(title.className).not.toContain("overflow-wrap:anywhere")
   })
 })

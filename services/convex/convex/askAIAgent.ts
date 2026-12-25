@@ -4,11 +4,15 @@ import { safeAskAIUrl } from "./lib/askAI/sources"
 import { AaveMcpClient, sanitizeAaveData } from "./lib/askAI/aaveMcp"
 import { createAaveModelTools, isAaveModelTool } from "./lib/askAI/aaveTools"
 import { aaveToolArgsFromPrompt, type AaveModelTool } from "./lib/askAI/aaveRouting"
-import { askAIInstructions, askAIRequestPolicy } from "./lib/askAI/requestPolicy"
+import { askAIInstructions, askAIPromptCache, askAIRequestPolicy } from "./lib/askAI/requestPolicy"
+import { queueRetryDelay } from "./lib/askAI/queueBackoff"
+import { isProviderBusy } from "./lib/askAI/providerBusy"
 import { Agent, listMessages } from "@convex-dev/agent"
 import { createOpenAI } from "@ai-sdk/openai"
 import { generateText, stepCountIs } from "ai"
 import { fitAskAIContext } from "./lib/askAI/contextBudget"
+import { earlierChatMessages } from "./lib/askAI/chatMemory"
+import { plainHistory } from "./lib/askAI/plainHistory"
 import { ConvexError, v } from "convex/values"
 import { ASK_AI_CONFIG, isAskAIImageType } from "./lib/askAI/config"
 import { attachmentParts, keepAttachmentUrls, type AskAITurnAttachment } from "./lib/askAI/attachments"
@@ -16,33 +20,58 @@ import { ASK_AI_AGENT_INSTRUCTIONS } from "./lib/askAI/agentInstructions"
 import {
   applyAskAITurnPreferences,
   asksHoldingsOverview,
+  asksHoldingsToo,
   isLoopRequest,
+  asksRatesInAnyLanguage,
   isNonEnglishPrompt,
   isPledgeRequest,
   routeAskAITurn,
   toolChoiceForAskAIStep,
   type AskAIModelTier,
 } from "./lib/askAI/domainGate"
-import { loopProposal, pledgeAnswer, type PledgedLp, type UnpledgedLp } from "./lib/askAI/pledge"
+import { withPlainAmounts } from "./lib/askAI/amounts"
+import { ASK_AI_PRICE_SYMBOLS } from "./lib/askAI/symbols"
+import { loopAmountUnread, loopProposal, pledgeAnswer, type PledgedLp, type UnpledgedLp } from "./lib/askAI/pledge"
 import {
   actionAskFromPrompt,
   actionAskInClauses,
+  amendedAsk,
+  amendedCard,
+  askInWords,
+  correctedRequest,
+  discussedLp,
+  referredAsk,
+  actionCardFacts,
+  actionCardGuidance,
+  cardNeedsAmount,
   isChoiceReply,
   normalizeAskAIPrompt,
   pickChoice,
+  shareNamed,
   resolveActionAsk,
   type ActionAsk,
+  withLoopLeverage,
 } from "./lib/askAI/actionIntent"
 import { questionWords } from "./lib/askAI/quotes"
-import { loadPriceChart, priceChartArgsFromPrompt } from "./lib/askAI/priceChart"
+import { asksRecentMove, loadPriceChart, priceChartArgsFromPrompt } from "./lib/askAI/priceChart"
 import { isValidPriceChartWidget, type AskAiWidget } from "./lib/askAI/widgets"
 import type { AskAiRun } from "./lib/askAI/modeRun"
 import { projectionDaysFromPrompt } from "./lib/askAI/projectionWindow"
-import { MARKET_ROWS_MAX, POSITIONS_LOADING_MESSAGE, shocksFromPrompt, userTimeNote, withoutChainMarkets } from "./lib/askAI/sandboxSnapshot"
+import {
+  MARKET_ROWS_MAX,
+  POSITIONS_LOADING_MESSAGE,
+  shocksFromPrompt,
+  standingInstructions,
+  userTimeNote,
+  withoutChainMarkets,
+  snapshotPriceUsd,
+  type AskAINetworkName,
+} from "./lib/askAI/sandboxSnapshot"
 import { THREAD_TITLE_INSTRUCTIONS, titleFromModel } from "./lib/askAI/threadTitle"
 import { ungroundedNumbers } from "./lib/askAI/grounding"
+import { DEFAULT_FEE_RULES, type FeeRules } from "./lib/fees"
 import { api, components, internal } from "./_generated/api"
-import { internalAction } from "./_generated/server"
+import { internalAction, type ActionCtx } from "./_generated/server"
 import { searchAvanaKnowledge, searchAvanaKnowledgeTool } from "./askAIRag"
 import {
   readBorrowCapacityTool,
@@ -55,13 +84,47 @@ import {
   stressPositionTool,
   createAskAITurnTools,
 } from "./askAIAgentTools"
+import { asksSomething, cardAsRun, cardInWords, cardOutcomesNote, CARD_REPLY_MS } from "./lib/askAI/cardPolicy"
+import { yesNoAnyLanguage } from "./lib/askAI/yesNo"
 
 // Re-exported for existing importers (tests); the source of truth now lives in agent-instructions.ts.
 export { ASK_AI_AGENT_INSTRUCTIONS }
 
 const ACTION_TOOL_NAMES = new Set<string>(["propose_action", "propose_swap", "create_checkin", "list_checkins", "update_checkin"])
+/** An action card's fee and blockers, as the reply's data (the figures it quotes are then read, not made up). */
+const cardFacts = (facts: ReturnType<typeof actionCardFacts>) => ({
+  ...(facts.avanaFeeUsd != null ? { avanaFeeUsd: facts.avanaFeeUsd } : {}),
+  ...(facts.avanaFeeRate ? { avanaFeeRate: facts.avanaFeeRate } : {}),
+  ...(facts.pledgesWholeLp ? { pledgesWholeLp: facts.pledgesWholeLp } : {}),
+  ...(facts.loop ? { afterThisCard: facts.loop } : {}),
+  ...(facts.blockers.length ? { blockers: facts.blockers } : {}),
+})
+/**
+ * The chat's last messages, newest first, the one being answered among them. The last reply is among them: a "yes" may
+ * answer its question, and its language is not the next question's.
+ */
+async function lastMessagesOf(ctx: Parameters<typeof listMessages>[0], threadId: string): Promise<Array<{ id: string; role: string; text: string }>> {
+  const { page } = await listMessages(ctx, components.agent, {
+    threadId,
+    excludeToolMessages: true,
+    paginationOpts: { cursor: null, numItems: 6 },
+  })
+  return page.flatMap((message) => (message.message && message.text ? [{ id: message._id, role: message.message.role, text: message.text }] : []))
+}
+
+/** What a reply's last question offers to do ("→ Open a 2× ETH / GHO loop with $1,000?"), for a "yes" to it: its card opens, never runs. */
+export function offeredRequest(reply: string): { ask: ActionAsk; words: string } | null {
+  const question = /((?:[^.!?？。\n]|\.(?=\d))+)[?？]\s*$/u.exec(reply.trim().replace(/^→\s*/gm, ""))?.[1]
+  const words = question
+    ?.trim()
+    .replace(/^(?:do you (?:mean|want)|did you mean|would you like|should i|shall i|want me to|(?:tu )?veux-tu|voulez-vous(?: dire)?|vous voulez(?: dire)?|tu veux(?: dire)?|¿?quieres(?: decir)?|möchtest du|willst du|meinst du|você quer(?: dizer)?|wil je|bedoel je)[\s:,]*(?:me to |that i |to )?/iu, "")
+  const ask = words ? actionAskFromPrompt(normalizeAskAIPrompt(words)) : null
+  return words && ask ? { ask, words } : null
+}
 /** How often a running turn tells its watchdog it is still answering (well inside the watchdog's 90 s). */
 export const ASK_AI_PROGRESS_INTERVAL_MS = 15_000
+/** How often a turn with no word out yet asks whether it was stopped, so a Stop ends the paid call at once. */
+export const ASK_AI_STOP_CHECK_MS = 500
 const openai = createOpenAI({ apiKey: process.env.OPENAI_API_KEY })
 
 // Model tiers: fast serves greetings, prices, pools and education; reasoning is reserved for
@@ -137,6 +200,12 @@ type PreparedTurn = {
   threadId: string
   ownerSubject: string
   promptMessageId: string
+  /** Which run of the turn this is (askAI.claimQueuedTurn). */
+  attempt: number
+  /** The place it holds (lib/askAI/generationSlots.ts). */
+  slotId?: import("./_generated/dataModel").Id<"askAIGenerationSlots">
+  /** The title a chat's first message gave it, for nameThread to better. */
+  firstTitle?: string
   prompt: string
   /** The wallet's model choice; absent is "auto". */
   model?: "auto" | "fast" | "thorough"
@@ -150,6 +219,8 @@ type PreparedTurn = {
   sandbox?: boolean
   /** The asker's IANA time zone (claimQueuedTurn): times are answered in it. */
   timeZone?: string
+  /** The network the turn is on (claimQueuedTurn), said to the model every turn. */
+  network?: AskAINetworkName
 }
 
 /** How-and-who words about Avana inside a position question (liquidation, cooldown, fees, Umbrella, how it works). */
@@ -171,12 +242,39 @@ export type PrefetchedTurnData = {
   extraResults?: Array<{ kind: (typeof FINANCIAL_TOOL_KINDS)[FinancialToolName]; payload: unknown }>
 }
 
+/** Said with every answer that does show one: "I don't have a new Loop card" stood above a live card. */
+export const CARD_SHOWN_NOTE =
+  "This answer's action card is on screen right below it. Never say there is no card, that you have no card or cannot make one, or that they should do it on a page instead. It has not run: never say anything was added, sent or changed yet."
+
 /**
  * Said with every answer that shows no action card. Replies said "ready in the action card below" when no card was
- * there (a Loop and a Borrow request, 22 Dec live Sandbox), copying earlier answers in the chat that had one.
+ * there (a Loop and a Borrow request), copying earlier answers in the chat that had one.
  */
 export const NO_CARD_NOTE =
   "No action card is shown with this answer. Never say there is a card, a button or a form below, and never say an action is ready to confirm."
+
+const ENGLISH_ONLY = new Set("deposit borrow repay withdraw supply lend stake unstake swap pledge close collect claim convert sell buy cancel said meant it of all then that this them those please yes don't won't want make instead just now more less another".split(" "))
+const ENGLISH_SHARED = new Set("ok okay do in on at a an i me it's no not go so earn loop umbrella max half quarter third percent k x".split(" "))
+
+/** Said with a turn that sets, lists or changes a check-in: a reply denied the alert it had just set. */
+export const CHECKIN_NOTE =
+  "This turn is about check-ins, and you can set them from here with create_checkin. When its result says ok, the check-in is set: confirm it in one sentence. When it says alreadySet, say it is already set. Never say that you can't set an alert, unless the tool's result refuses it, and then give its reason. Set each one once."
+
+/** An English question after a Spanish one was answered in Spanish: earlier replies set no language. */
+export function isEnglishMessage(message: string): boolean {
+  if (isNonEnglishPrompt(message)) return false
+  const words = message.toLowerCase().match(/[a-z][a-z0-9'’.]*/g)?.map((word) => word.replace(/\.$/, "")) ?? []
+  // "Deposit 100 USDC in Earn", "ok do it, deposit half of that": every word English or a token, and one that no other
+  // of the app's languages writes this way ("in", "do" and "loop" alone are German, Portuguese and everyone's).
+  if (words.some((word) => ENGLISH_ONLY.has(word)) && words.every((word) => ENGLISH_ONLY.has(word) || ENGLISH_SHARED.has(word) || ASK_AI_PRICE_SYMBOLS.has(word))) return true
+  return /\b(?:the|what|which|how|why|when|where|did|does|are|my|can|could|should|would|show|list|tell|give|into|to|for|and|with|from)\b/i.test(message)
+}
+
+export function languageNote(message: string): string {
+  return isEnglishMessage(message)
+    ? "LANGUAGE: the user's latest message is in English, so the whole answer is in English, even where earlier replies in this chat are in another language."
+    : "LANGUAGE: answer in the language of the user's latest message alone, whatever language earlier messages and replies in this chat are in. A message that is only a name, a token or a number keeps the chat's language."
+}
 
 /** Said with a news answer: web search finds the pages, and the reply keeps to what they say. */
 export const NEWS_NOTE =
@@ -251,7 +349,7 @@ export function isLoadingRead(payload: unknown): payload is { loading: true; not
 
 /**
  * The turn's read while the asker's positions are still loading: no card and no figure, only that they are loading
- * (23 Dec review: an answer 4 s after the page opened gave a part of the positions as the whole).
+ * (an answer 4 s after the page opened gave a part of the positions as the whole).
  */
 export function loadingPrefetchedData(prefetched: PrefetchedTurnData | undefined): PrefetchedTurnData | undefined {
   if (!prefetched) return prefetched
@@ -278,14 +376,14 @@ export function answersWithoutCard(prefetched: Pick<PrefetchedTurnData, "financi
 /**
  * A Sandbox turn answered from the market search (a pool question, an Aave rate question): its rows are reference data
  * and the chain's markets, not the Sandbox's. "Best Uniswap ETH/USDC pools" said "Avana has no matching ETH/USDC pool on
- * this network" while the Sandbox lists WETH / USDC markets on four venues (22 Dec localhost).
+ * this network" while the Sandbox lists WETH / USDC markets on four venues.
  */
 export const SANDBOX_REFERENCE_NOTE =
   "The user is in Sandbox. These rows are reference data from other protocols, not the Sandbox's own markets, which this data does not list: never say Avana or the Sandbox has no such market or pool. Name each row's protocol and network when the data gives them. The Sandbox's Borrow, Earn and Loop pages list its own markets."
 
 /**
  * How a market answer quotes Avana's rates, on Sandbox and on a chain alike: each figure and unit as its page shows it.
- * Sepolia's Spokes were quoted as "4.90% APR" while Borrow showed 5.02% APY with a green "+X%" (23 Dec deep dive).
+ * Sepolia's Spokes were quoted as "4.90% APR" while Borrow showed 5.02% APY with a green "+X%".
  */
 export const MARKET_RATES_NOTE =
   "Quote every rate exactly as given, with two decimals and the unit named here. Borrow rows are one Spoke each: name the Spoke, give its borrowApyPct as the borrow APY (never an APY) and, when riskPremiumPct is there, the risk premium beside it (\"5.02% APY + 0.51% risk premium\"); riskPremiumMinPct and riskPremiumMaxPct are the premium's range when it depends on the collateral pledged (\"5.02% APY plus a risk premium of 0.51% to 2.54%, depending on the collateral\"); borrowedUsd is how much is borrowed and drawCapUsd its draw cap (say \"draw cap\"). For the cheapest place to borrow, give the row with the lowest borrow APY. Earn rows give supplyApyPct as the deposit APY (say \"deposit APY\", never \"supply APY\"), with riskPremiumPct, when there, as the risk premium added on top of it (\"2.37% deposit APY plus a +0.55% risk premium\"). Always open the reply with at least one sentence that answers the question, even when a card or table is shown. Loop rows give netApyPct, the Net APY at targetLeverage (state both, as \"83.10% at 2.55×\"), and borrowApyPct, the base borrow APY, with riskPremiumPct as the risk premium beside it: call it the borrow APY, never an APY. A collateral row (an LP market, or a Borrow row with a collateral field) is borrowing against that LP: maxLtvPct is its Max LTV, liquidationThresholdPct its liquidation threshold, lpFeeApyPct the LP's fee APY, and each borrowRates entry (or the row itself) is what borrowing that asset against it costs, borrowApyPct with riskPremiumPct beside it. Never say a premium or rate is missing when its field is there."
@@ -294,8 +392,8 @@ export const MARKET_RATES_NOTE =
 export const AAVE_CHAINS_NOTE =
   "data.chains is Aave's own chain list, the chains its data covers. Answer from it: a chain in data.asked with served false, or one the user names that is not in data.chains, is not covered. No testnet is covered: Aave's data does not serve Ethereum Sepolia (chain id 11155111), so Avana's Sepolia markets are read from Avana itself. Name the versions (v3, v4) of each covered chain the user asks about; for a list, give the chain names."
 
-/** Whether a question asks what something pays or costs. */
-export const asksRates = (prompt: string): boolean => /\b(apy|apr|rates?|cost|premium|yield|earns?)\b/i.test(prompt)
+/** Whether a question asks what something pays or costs, in any of the app's languages ("taux", "tasa", "Zinssatz"). */
+export const asksRates = (prompt: string): boolean => /\b(apy|apr|rates?|cost|premium|yield|earns?)\b/i.test(prompt) || asksRatesInAnyLanguage(prompt)
 
 export function scopeMarketReference<T>(payload: T, prompt: string): T {
   if (!payload || typeof payload !== "object") return payload
@@ -393,7 +491,7 @@ export function compactPortfolioContext(payload: unknown) {
   if (!payload || typeof payload !== "object") return payload
   const record = payload as Record<string, unknown>
   // The answer is written with the tools off, so the ids a card opens on are left out, and each amount is the one the
-  // pages show (18,764.77 GHO, never 18,764.766: 23 Dec review).
+  // pages show (18,764.77 GHO, never 18,764.766).
   const withoutIds = (rows: unknown) =>
     Array.isArray(rows)
       ? rows.slice(0, 30).map((row) => {
@@ -413,9 +511,10 @@ export function compactPortfolioContext(payload: unknown) {
   const compactRows = (rows: unknown) =>
     (withoutIds(rows) ?? []).map((row) => {
       if (!row || typeof row !== "object") return row
-      // The rate stays: "my Earn deposits with APY" on Sepolia had no APY to give (23 Dec QA).
-      const { symbol, amount, valueUsd, state, apyPct, aprPct, venue } = row as Record<string, unknown>
-      return { symbol, amount, valueUsd, state, apyPct, aprPct, venue }
+      // The rate stays: "my Earn deposits with APY" on Sepolia had no APY to give.
+      // The base APY with its green "+X%" premium, as the Portfolio shows them (lib/askAI/sandboxSnapshot.ts earnRate).
+      const { symbol, amount, owed, valueUsd, state, apyPct, aprPct, borrowApyPct, riskPremiumPct, venue } = row as Record<string, unknown>
+      return { symbol, amount, owed, valueUsd, state, apyPct, aprPct, borrowApyPct, riskPremiumPct, venue }
     })
   return {
     walletRequired: record.walletRequired,
@@ -472,7 +571,7 @@ export function prefetchedInstructions(data: PrefetchedTurnData) {
     data.financialKind === "borrow_capacity"
       ? "For Borrow capacity, availableBorrowCapacityUsd is the amount available to borrow now, borrowCapacityUsd is the total Borrow-product limit, and totalBorrowedUsd is Borrow-product debt only. Do not recompute these values."
       : ""
-  // Borrow and Loop apart, as the Portfolio shows them (23 Dec deep dive: the loops' collateral was called Borrow collateral).
+  // Borrow and Loop apart, as the Portfolio shows them (the loops' collateral was called Borrow collateral).
   const productGuidance = JSON.stringify(data.modelContext ?? null).includes("borrowCollateralUsd")
     ? "Borrow and Loop are separate products, as the Portfolio shows them. Borrow collateral is borrowCollateralUsd (the pledged LPs) and Borrow debt borrowDebtUsd; a loop's value is its equity (loopNetValueUsd or loopEquityUsd: collateral less debt). collateralValueUsd counts every loan's collateral, Borrow and Loop together: never call it Borrow collateral. The product totals add up to netValueUsd."
     : ""
@@ -583,7 +682,7 @@ function toClientAskAIError(error: unknown): ConvexError<{ code: AskAIErrorCode;
   if (isCodedAskAIError(error)) return error
   const raw = (error instanceof Error ? error.message : String(error)).toLowerCase()
   // The AI provider's own rate limit is a busy moment, not a limit on the person: ASK_AI_RATE_LIMITED is kept for the
-  // 50 messages a day alone (Josue, 23 Dec 2026).
+  // 50 messages a day alone.
   if (/rate.?limit|too many|429|quota/.test(raw))
     return new ConvexError({
       code: "ASK_AI_UNAVAILABLE",
@@ -620,49 +719,146 @@ export function unverifiedAnswerFigures(answer: string, prompt: string, turn: { 
 
 /**
  * Names a chat after its first message, once per chat, beside the answer and never in its way: any failure leaves the
- * title the message gave it.
+ * title the message gave it. It runs in the answer's own job: a job of its own took another of the plan's places.
  */
-export const nameThread = internalAction({
-  args: { threadId: v.string(), prompt: v.string(), title: v.string() },
-  handler: async (ctx, { threadId, prompt, title }): Promise<null> => {
-    if (!process.env.OPENAI_API_KEY) return null
-    try {
-      const { text } = await generateText({
-        model: openai(FAST_MODEL),
-        instructions: THREAD_TITLE_INSTRUCTIONS,
-        prompt: prompt.slice(0, 500),
-        maxOutputTokens: 300,
-        maxRetries: 0,
-        providerOptions: { openai: { ...askAIRequestPolicy(process.env, "fast") } },
-      })
-      const next = titleFromModel(text)
-      if (next) await ctx.runMutation(internal.askAI.setThreadTitle, { threadId, from: title, title: next })
-    } catch (error) {
-      console.warn(`chat title: ${error instanceof Error ? error.name : "failed"}`)
-    }
-    return null
-  },
-})
+async function nameThread(ctx: ActionCtx, { threadId, prompt, title }: { threadId: string; prompt: string; title: string }): Promise<void> {
+  if (!process.env.OPENAI_API_KEY) return
+  try {
+    const { text } = await generateText({
+      model: openai(FAST_MODEL),
+      instructions: THREAD_TITLE_INSTRUCTIONS,
+      prompt: prompt.slice(0, 500),
+      maxOutputTokens: 300,
+      maxRetries: 0,
+      // The job ends only once its titles have.
+      abortSignal: AbortSignal.timeout(20_000),
+      providerOptions: { openai: { ...askAIRequestPolicy(process.env, "fast") } },
+    })
+    const next = titleFromModel(text)
+    if (next) await ctx.runMutation(internal.askAI.setThreadTitle, { threadId, from: title, title: next })
+  } catch (error) {
+    console.warn(`chat title: ${error instanceof Error ? error.name : "failed"}`)
+  }
+}
 
+/** Tries to start a queued turn whose claim failed: about a minute of them, then askAI.restartWaitingTurns takes over. */
+const CLAIM_RETRIES = 5
+
+/** The figure check beside a finished answer: whatever it meets, the answer stands. */
+function checkedFigures(...args: Parameters<typeof unverifiedAnswerFigures>): string[] {
+  try {
+    return unverifiedAnswerFigures(...args)
+  } catch (error) {
+    console.error(`ask ai: the figure check failed: ${error instanceof Error ? error.message.slice(0, 200) : "failed"}`)
+    return []
+  }
+}
+
+type TurnId = PreparedTurn["turnId"]
+
+/** How often a job with room looks for someone waiting. */
+const LINE_CHECK_MS = 1_000
+
+/** Marks a queued turn running and reads what it needs; null when it does not start now (askAI.claimQueuedTurn). */
+async function claimTurn(ctx: ActionCtx, turnId: TurnId, failedClaims = 0): Promise<PreparedTurn | null> {
+  try {
+    return (await ctx.runMutation(internal.askAI.claimQueuedTurn, { turnId })) as PreparedTurn | null
+  } catch (error) {
+    // The turn is still queued and nothing else would start it: a failed claim left the message hanging for good.
+    console.error(`ask ai: a queued turn did not start (try ${failedClaims + 1}): ${error instanceof Error ? error.message.slice(0, 300) : "failed"}`)
+    if (failedClaims < CLAIM_RETRIES)
+      await ctx.scheduler.runAfter(queueRetryDelay(failedClaims, String(turnId)), internal.askAIAgent.generateTurn, { turnId, failedClaims: failedClaims + 1 })
+    return null
+  }
+}
+
+/**
+ * One job: answers its turn, and while people wait in line also the turns `beside` it, then the next in line as each
+ * one ends (lib/askAI/generationSlots.ts). Every answer stands alone: one that fails ends itself and no other.
+ */
 export const generateTurn = internalAction({
   args: {
     turnId: v.id("askAITurns"),
+    /** Turns that waited in line and are answered at the same time, in the same job. */
+    beside: v.optional(v.array(v.id("askAITurns"))),
+    /** How many claims of this turn have failed in a row. */
+    failedClaims: v.optional(v.number()),
   },
-  handler: async (ctx, { turnId }): Promise<GeneratedTurn | null> => {
-    const startedAt = Date.now()
-    let turn: PreparedTurn
-    try {
-      const claimed = await ctx.runMutation(internal.askAI.claimQueuedTurn, { turnId })
-      if (!claimed) return null
-      turn = claimed as PreparedTurn
-    } catch (error) {
-      throw toClientAskAIError(error)
+  handler: async (ctx, { turnId, beside = [], failedClaims }): Promise<GeneratedTurn | null> => {
+    const titles: Promise<void>[] = []
+    let failure: ReturnType<typeof toClientAskAIError> | undefined
+    const answerOne = async (turn: PreparedTurn) => {
+      if (turn.firstTitle) titles.push(nameThread(ctx, { threadId: turn.threadId, prompt: turn.prompt, title: turn.firstTitle }))
+      try {
+        return await turnRun.answer(ctx, turn)
+      } catch (error) {
+        failure = toClientAskAIError(error)
+        // Whatever broke, the turn ends now: an error before its first read held the chat for 90 s. Already ended, this does nothing.
+        await ctx.runMutation(internal.askAI.failTurn, { turnId: turn.turnId, budgetReservationId: turn.budgetReservationId, attempt: turn.attempt })
+        return null
+      }
     }
+    let slotId: PreparedTurn["slotId"]
+    const answerInTurn = async (first: TurnId, claimsFailed?: number) => {
+      let answered: GeneratedTurn | null = null
+      for (let next: TurnId | null = first; next; ) {
+        const turn: PreparedTurn | null = await claimTurn(ctx, next, next === first ? claimsFailed : 0)
+        if (!turn) break
+        slotId ??= turn.slotId
+        const done = await answerOne(turn)
+        if (next === first) answered = done
+        next = turn.slotId ? await ctx.runMutation(internal.askAI.nextWaitingTurn, { slotId: turn.slotId }) : null
+      }
+      return answered
+    }
+    const lanes: Promise<GeneratedTurn | null>[] = []
+    const openLane = (first: TurnId, claimsFailed?: number) =>
+      lanes.push(
+        answerInTurn(first, claimsFailed).catch((error) => {
+          failure ??= toClientAskAIError(error)
+          return null
+        }),
+      )
+    openLane(turnId, failedClaims)
+    for (const id of beside) openLane(id)
+
+    // Beside the answers: a line that forms while they are written fills this job's other places at once, instead of
+    // when the first of them ends.
+    let ended = () => {}
+    const allEnded = new Promise<true>((resolve) => (ended = () => resolve(true)))
+    const fillPlaces = async () => {
+      while (!(await Promise.race([allEnded, new Promise<false>((resolve) => setTimeout(() => resolve(false), LINE_CHECK_MS))]))) {
+        if (!slotId || !(await ctx.runQuery(internal.askAI.someoneWaits, { slotId, now: Date.now() }))) continue
+        const next = await ctx.runMutation(internal.askAI.nextWaitingTurn, { slotId })
+        if (next) openLane(next)
+      }
+    }
+    const filling = fillPlaces().catch((error) => console.error(`ask ai: the line was not read: ${error instanceof Error ? error.message.slice(0, 200) : "failed"}`))
+    for (let index = 0; index < lanes.length; index += 1) await lanes[index]
+    ended()
+    await filling
+    // One may have been taken in while the last ended.
+    await Promise.all(lanes)
+    await Promise.all(titles)
+    // Thrown last, so the job reads as failed in the logs without cutting another answer short.
+    if (failure) throw failure
+    return (await lanes[0]) ?? null
+  },
+})
+
+const turnRun = {
+  answer: async (ctx: ActionCtx, turn: PreparedTurn): Promise<GeneratedTurn | null> => {
+    const startedAt = Date.now()
+    // Aborted once this run is stopped, timed out or replaced by a Retry (askAI.touchRunningTurn): it writes no more.
+    const stopped = new AbortController()
+    // What the provider itself answered, when it refused or broke off: the agent hides it behind "no response saved".
+    let providerError: unknown
+    let begun = false
     // Route to the smallest capable tool subset + model tier + step budget. Classified
     // SERVER-SIDE from the prompt, never a client arg, so a simple price question cannot be
     // coerced into loading every tool.
     // The wallet's own choices then pin the tier or drop the Aave tools; they never add tools.
-    // "The EURC one" right after a card asked "which one?": the same request, on the position they picked (23 Dec).
+    // "The EURC one" right after a card asked "which one?": the same request, on the position they picked.
     let pickedAsk: ActionAsk | null = null
     let pickedFrom: string | null = null
     // A quote-reply's own words ("> …" lines first): the request patterns read a request from its first word.
@@ -680,7 +876,54 @@ export const generateTurn = internalAction({
         }
       }
     }
-    const route = applyAskAITurnPreferences(routeAskAITurn(pickedFrom ?? turn.prompt), { model: turn.model, aaveData: turn.aaveData })
+    const [recentCards, lastMessages] = await Promise.all([
+      ctx.runQuery(internal.askAITools.recentCardsForTurn, { turnId: turn.turnId }).catch(() => []),
+      lastMessagesOf(ctx, turn.threadId).catch(() => []),
+    ])
+    const lastCard = recentCards[0]
+    const lastAnswer = lastMessages.find((message) => message.role === "assistant")
+    const lastReply = lastAnswer?.text ?? ""
+    // The last reply's own card is what a yes is about; the suggested next question under it is only a button. An
+    // older card is not: "yes" under "→ Open a 2× ETH / GHO loop with $1,000?" was told it started nothing.
+    const cardWaits = Boolean(lastCard && lastCard.ageMs < CARD_REPLY_MS && lastCard.status === "waiting" && lastCard.messageId === lastAnswer?.id)
+    // "Do you mean borrow 250 USDC?" → "yes" → "I can't prepare the loan": the yes asks for what the question names.
+    let offeredWords: string | null = null
+    if (!pickedAsk && yesNoAnyLanguage(ownWords) === "confirm" && (!cardWaits || asksSomething(lastReply))) {
+      const offered = offeredRequest(lastReply)
+      if (offered) {
+        pickedAsk = offered.ask
+        pickedFrom = offered.words
+        offeredWords = offered.words
+      }
+    }
+    const newRequest = actionAskFromPrompt(normalizeAskAIPrompt(ownWords))
+    // "Actually make it 500, and GHO not USDC" on a waiting card: the same action with another token, read afresh.
+    const amendedTo =
+      !pickedAsk && !newRequest && lastCard && lastCard.ageMs < CARD_REPLY_MS && (lastCard.status === "waiting" || lastCard.status === "cancelled") ? amendedAsk(lastCard.payload, ownWords) : null
+    if (amendedTo) {
+      pickedAsk = amendedTo
+      pickedFrom = askInWords(amendedTo)
+    }
+    // "Ok do it, deposit half of that": the amount and token are the ones the chat just named.
+    if (!pickedAsk && !newRequest) {
+      const referred = referredAsk(normalizeAskAIPrompt(ownWords), [])
+      const named = referred || /\b(?:it|that|this|them|those|same)\b/i.test(ownWords) ? lastMessages : []
+      const found = named.length ? referredAsk(normalizeAskAIPrompt(ownWords), named.filter((message) => message.id !== turn.promptMessageId).map((message) => message.text)) : referred
+      if (found) {
+        pickedAsk = found
+        pickedFrom = askInWords(found)
+      }
+    }
+    // "And for GHO?" after a rate question: the same question about that token ("I don't have the borrow rate").
+    let followUpOf: string | null = null
+    const followUp = /^(?:and|what about|how about|et|y|und|e|en|а|ve|dan|و|और|那)?\s*(?:for|about|with|pour|para|für|voor|для|untuk|का|呢)?\s*(?:the\s+)?([a-z][a-z0-9.]{2,9})\s*(?:呢|은|는|は|için|का)?\s*[?？؟]+$/iu.exec(ownWords.trim())
+    if (!pickedAsk && followUp && ASK_AI_PRICE_SYMBOLS.has(followUp[1]!.toLowerCase())) {
+      const previous = await ctx.runQuery(internal.askAITools.previousPromptForTurn, { turnId: turn.turnId })
+      const earlier = previous?.split(/[^A-Za-z0-9.]+/).find((word) => ASK_AI_PRICE_SYMBOLS.has(word.toLowerCase()))
+      if (previous && earlier && !actionAskFromPrompt(normalizeAskAIPrompt(previous)) && routeAskAITurn(previous).tools.includes("search_markets"))
+        followUpOf = previous.replaceAll(earlier, followUp[1]!.toUpperCase())
+    }
+    const route = applyAskAITurnPreferences(routeAskAITurn(pickedFrom ?? followUpOf ?? turn.prompt), { model: turn.model, aaveData: turn.aaveData })
     const { model: turnModel } = ASK_AI_AGENTS[route.modelTier]
     let prefetched: PrefetchedTurnData | undefined
     // Data for a turn whose tool still runs (a pledge that points back at the chat).
@@ -688,37 +931,59 @@ export const generateTurn = internalAction({
     let cacheReadTokens = 0
     let cacheWriteTokens = 0
     let observedUsage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 }
-    const settleBudget = async (complete: boolean) => {
+    const settleBudget = async () => {
       if (turn.budgetReservationId)
         await ctx.runMutation(internal.askAI.settleBudgetReservation, {
           reservationId: turn.budgetReservationId,
           threadId: turn.threadId,
           model: turnModel,
-          complete,
           usage: observedUsage,
         })
     }
     // Signs of life while the turn reads and streams: the watchdog (askAI.timeoutRunningTurn) fails a turn only after
-    // 90 s without one. A long answer still streaming at 90 s from its claim was failed mid-word (23 Dec).
+    // 90 s without one. A long answer still streaming at 90 s from its claim was failed mid-word.
+    // The answer never waits for one: it is sent beside the stream, one at a time, and `progressSent` settles before the
+    // action ends (a failed one is dropped, the next follows within 15 s).
     let lastProgressAt = Date.now()
-    const markProgress = async (force = false) => {
+    let progressSent: Promise<unknown> = Promise.resolve()
+    const markProgress = (force = false) => {
       if (!force && Date.now() - lastProgressAt < ASK_AI_PROGRESS_INTERVAL_MS) return
       lastProgressAt = Date.now()
-      await ctx
-        .runMutation(internal.askAI.touchRunningTurn, { turnId: turn.turnId, budgetReservationId: turn.budgetReservationId })
-        .catch(() => undefined)
+      progressSent = progressSent.then(() =>
+        ctx
+          .runMutation(internal.askAI.touchRunningTurn, { turnId: turn.turnId, budgetReservationId: turn.budgetReservationId, attempt: turn.attempt })
+          .then((current) => {
+            if (!current) stopped.abort("stopped")
+          })
+          .catch(() => undefined),
+      )
+    }
+    // Until its first word nothing else tells the run it was stopped (from then on the stream's own writes do): the model
+    // kept thinking, at our cost, up to 15 s after a Stop. A failed check changes nothing; the next follows.
+    let watching = true
+    const watchStop = async () => {
+      while (watching && !stopped.signal.aborted) {
+        await new Promise((resolve) => setTimeout(resolve, ASK_AI_STOP_CHECK_MS))
+        if (!watching) return
+        const current = await ctx
+          .runQuery(internal.askAI.turnIsRunning, { turnId: turn.turnId, budgetReservationId: turn.budgetReservationId, attempt: turn.attempt })
+          .catch(() => true)
+        if (!current) stopped.abort("stopped")
+      }
     }
     // Without the model key the stream aborts inside the agent before this action's catch runs, which left the
     // turn "running" until the 90 s timeout. Fail it at once with the not-configured code instead.
     if (!process.env.OPENAI_API_KEY) {
-      await settleBudget(false)
+      await settleBudget()
       await ctx.runMutation(internal.askAI.failTurn, {
         turnId: turn.turnId,
         budgetReservationId: turn.budgetReservationId,
+        attempt: turn.attempt,
         failureCode: "ASK_AI_NOT_CONFIGURED",
       })
       return null
     }
+    void watchStop()
     const aaveTool = route.tools.find(isAaveModelTool)
     const turnTools = {
       web_search: ASK_AI_TOOLS.web_search,
@@ -726,7 +991,10 @@ export const generateTurn = internalAction({
       ...createAskAITurnTools(turn.turnId, turn.prompt),
       // With Aave data off the route carries no Aave tool, so none is active and the MCP is never called.
       ...createAaveModelTools({
-        client: new AaveMcpClient(),
+        client: new AaveMcpClient(undefined, undefined, undefined, {
+          read: (key) => ctx.runQuery(internal.askAITools.aaveRead, { key, now: Date.now() }),
+          save: (key, json) => ctx.runMutation(internal.askAITools.saveAaveRead, { key, json }),
+        }),
         allowedTool: aaveTool,
         prompt: turn.prompt,
         wallet: () => ctx.runQuery(internal.askAITools.aaveWalletForTurn, { turnId: turn.turnId }),
@@ -748,12 +1016,87 @@ export const generateTurn = internalAction({
       PROTOCOL_EXPLAIN_PATTERN.test(turn.prompt) && !route.tools.some((tool) => ACTION_TOOL_NAMES.has(tool))
         ? searchAvanaKnowledge(turn.prompt, 3)
         : undefined
+    // Every turn's whole position snapshot, read beside the turn's own data whatever its route or language ("Analyze my positions" said "Earn: No positions returned" beside 9 deposits; two-part questions lost the health
+    // factor). A failed read leaves the turn as it was.
+    const standing = ctx.runQuery(internal.askAITools.standingContextForTurn, { turnId: turn.turnId }).catch(() => null)
     // The question as it was routed (common typos fixed), so a card is found for the request the route saw.
-    const asked = normalizeAskAIPrompt(ownWords)
-    const actionAsk =
+    const asked = normalizeAskAIPrompt(followUpOf ?? offeredWords ?? correctedRequest(ownWords)?.after ?? ownWords)
+    // The Avana fee an action card's reply states: the fee rules the card itself reads (Convex feeConfig).
+    const feeRules = async (): Promise<FeeRules> => {
+      try {
+        const { maxBps: _maxBps, ...rules } = await ctx.runQuery(api.frontendFee.getConfig, {})
+        return rules
+      } catch {
+        return DEFAULT_FEE_RULES
+      }
+    }
+    const sandboxTurn = Boolean(turn.sandbox)
+    // A yes or no that reached the backend: the app runs a waiting card itself, so this one had no card to run (a
+    // question came between, or the page was reloaded). It answers the last card unless the last reply asked something.
+    const cardReply =
+      lastCard && lastCard.ageMs < CARD_REPLY_MS && !pickedAsk && !turn.attachments?.length ? yesNoAnyLanguage(ownWords) : null
+    const answersCard = cardReply !== null && !asksSomething(lastReply)
+    const amended =
+      lastCard && cardReply === null && lastCard.ageMs < CARD_REPLY_MS && (lastCard.status === "waiting" || lastCard.status === "cancelled") && !pickedAsk && !actionAskFromPrompt(normalizeAskAIPrompt(ownWords))
+        ? amendedCard(
+            lastCard.payload,
+            ownWords,
+            shareNamed(ownWords) ? (await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId }).catch(() => ({ snapshot: null }))).snapshot : null,
+          )
+        : null
+    // A note above the chat did not outweigh four Spanish replies: an English question after one says so itself.
+    const answerInEnglish = cardReply === null && isEnglishMessage(ownWords) && isNonEnglishPrompt(lastReply)
+    let actionAsk =
       pickedAsk ?? (route.tools.includes("propose_action") || route.tools.includes("propose_swap") ? actionAskFromPrompt(asked) : null)
     try {
-      if (route.tools.includes("price_chart")) {
+      // The card the new request replaces is retired, so one yes never leaves two live cards.
+      if (amendedTo && lastCard?.messageId !== undefined && lastCard.index !== undefined)
+        await ctx.runMutation(internal.askAITools.settleCardForTurn, { turnId: turn.turnId, messageId: lastCard.messageId, index: lastCard.index, status: "replaced" })
+      if (amended && lastCard) {
+        if (lastCard.messageId !== undefined && lastCard.index !== undefined)
+          await ctx.runMutation(internal.askAITools.settleCardForTurn, { turnId: turn.turnId, messageId: lastCard.messageId, index: lastCard.index, status: "replaced" })
+        const targets = await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId })
+        const facts = actionCardFacts(amended as Parameters<typeof actionCardFacts>[0], targets.snapshot, await feeRules())
+        const amountWaits = cardNeedsAmount(amended as Parameters<typeof cardNeedsAmount>[0]) && { unclear: false }
+        prefetched = {
+          toolName: lastCard.kind === "swap" ? "propose_swap" : "propose_action",
+          financialKind: lastCard.kind,
+          payload: amended,
+          modelContext: { card: cardInWords({ payload: amended }), ...(amountWaits ? {} : cardFacts(facts)) },
+          guidance: `${amountWaits ? "They asked for a part of a figure that is not known here: the card below has not run." : "They changed the amount: the card below has the new one and has not run. Say in one short sentence what it is now set to do."} ${actionCardGuidance(facts, sandboxTurn, amountWaits)}`,
+        }
+      } else if (answersCard && lastCard) {
+        const showAgain = cardReply === "confirm" && (lastCard.status === "waiting" || lastCard.status === "cancelled")
+        const targets = showAgain ? await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId }) : null
+        const facts = showAgain
+          ? actionCardFacts(lastCard.payload as Parameters<typeof actionCardFacts>[0], targets?.snapshot ?? null, await feeRules())
+          : null
+        const settled =
+          cardReply === "cancel"
+            ? lastCard.status === "done"
+              ? "Say in one short sentence that this action already ran, so it cannot be cancelled, and what would undo it."
+              : lastCard.status === "running"
+                ? "Say in one short sentence that it is already running, so it cannot be stopped from here, and its card shows when it is done."
+              : "Say in one short sentence that it is dropped and nothing was sent."
+            : lastCard.status === "done"
+              ? "Say in one short sentence that this action already ran, once. To do it again they ask for it again."
+              : "Say in one short sentence that it is still running, and its card shows when it is done; if the page was reloaded meanwhile, they check Activity before saying yes again in two minutes."
+        const settles = showAgain ? "replaced" : cardReply === "cancel" && lastCard.status !== "done" && lastCard.status !== "running" ? "cancelled" : null
+        if (settles && lastCard.messageId !== undefined && lastCard.index !== undefined)
+          await ctx.runMutation(internal.askAITools.settleCardForTurn, { turnId: turn.turnId, messageId: lastCard.messageId, index: lastCard.index, status: settles })
+        prefetched = {
+          toolName: lastCard.kind === "swap" ? "propose_swap" : "propose_action",
+          ...(showAgain ? { financialKind: lastCard.kind } : {}),
+          payload: showAgain ? lastCard.payload : null,
+          modelContext: { card: cardAsRun(lastCard), status: lastCard.status, ...(facts ? cardFacts(facts) : {}) },
+          guidance: facts
+            ? [
+                "Their yes reached no waiting card, so nothing has run and nothing was sent. The same card is shown again below. Say in one short sentence that it has not run yet and what it does.",
+                actionCardGuidance(facts, sandboxTurn, cardNeedsAmount(lastCard.payload as Parameters<typeof cardNeedsAmount>[0]) && { unclear: false }),
+              ].join(" ")
+            : settled,
+        }
+      } else if (route.tools.includes("price_chart")) {
         // The tokens and range are read from the question, so the chart costs one model call. A question naming no
         // token the chart knows leaves the tool to the model.
         const args = priceChartArgsFromPrompt(turn.prompt)
@@ -823,7 +1166,7 @@ export const generateTurn = internalAction({
         // A Sandbox market or rate question reads the Sandbox markets its tab sent; pools stay on the market search.
         const searched =
           route.intent === "pool"
-            ? await ctx.runQuery(api.askAITools.searchMarkets, { query: turn.prompt, limit: 5 })
+            ? await ctx.runQuery(internal.askAITools.searchMarkets, { query: turn.prompt, limit: 5 })
             : await ctx.runQuery(internal.askAITools.searchMarketsForTurn, { turnId: turn.turnId, query: turn.prompt, limit: 5 })
         const sandboxRows = (searched as { simulated?: unknown }).simulated === true
         // A chain tab's own page rows answer a rate question as a Sandbox tab's do: never cut to a token price.
@@ -874,7 +1217,9 @@ export const generateTurn = internalAction({
         // The LP is known but not the token or amount to borrow: the model fills those in, on that LP only.
         if (answer?.kind === "choose") toolContext = pledgeInstructions({ unpledgedLps: lps }, borrow)
         else if (answer?.kind === "card" && borrow && !borrows) toolContext = pledgeInstructions({ unpledgedLps: [answer.lp] }, true)
-        else if (answer?.kind === "card" && answer.pledged && borrows)
+        else if (answer?.kind === "card" && answer.pledged && borrows) {
+          const targets = await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId })
+          const facts = actionCardFacts(borrows, targets.snapshot, await feeRules())
           prefetched = {
             toolName: "propose_action",
             financialKind: "action",
@@ -887,11 +1232,18 @@ export const generateTurn = internalAction({
               collateralUsd: answer.lp.valueUsd,
               availableToBorrowUsd: pledged.find((row) => row.marketId === answer.lp.marketId)?.availableUsd,
               borrows: `${borrows.amount} ${(borrows.assetId ?? "").toUpperCase()}`,
+              ...cardFacts(facts),
             },
-            guidance:
-              "Say in one short sentence that this LP is already pledged and that the card below borrows that amount against it, which the wallet confirms. If availableToBorrowUsd is below the amount in dollars, say this account lets them borrow that much at most.",
+            guidance: [
+              "Say in one short sentence that this LP is already pledged and that the card below borrows that amount against it. If availableToBorrowUsd is below the amount in dollars, say this account lets them borrow that much at most.",
+              actionCardGuidance(facts, sandboxTurn),
+            ].join(" "),
           }
-        else if (answer?.kind === "card")
+        } else if (answer?.kind === "card") {
+          // An LP is pledged whole, and its pledge pays the Avana fee on the LP's value (a $7,351 LP, $7.45 fee).
+          // The prices, so a borrow of a token that is no dollar stablecoin has its fee in dollars too.
+          const targets = await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId })
+          const facts = actionCardFacts(answer.proposal, targets.snapshot, await feeRules(), { pair: answer.lp.pair, valueUsd: answer.lp.valueUsd })
           prefetched = {
             toolName: "propose_action",
             financialKind: "action",
@@ -904,12 +1256,16 @@ export const generateTurn = internalAction({
               canBorrowIfPledgedUsd: answer.lp.canBorrowIfPledgedUsd,
               otherUnpledgedLps: answer.others,
               ...(borrows ? { borrows: `${borrows.amount} ${(borrows.assetId ?? "").toUpperCase()}` } : {}),
+              ...cardFacts(facts),
             },
-            guidance: borrows
-              ? "Say in one short sentence that the card below pledges this LP and borrows that amount against it, and that the wallet confirms it. If canBorrowIfPledgedUsd is below the amount in dollars, say this LP lets them borrow that much at most."
-              : "Say in one short sentence that the card below pledges this LP and that the wallet confirms it, with what it lets them borrow. If otherUnpledgedLps is above 0, add that another LP can be chosen on the card.",
+            guidance: [
+              borrows
+                ? "Say in one short sentence that the card below pledges this LP and borrows that amount against it. If canBorrowIfPledgedUsd is below the amount in dollars, say this LP lets them borrow that much at most."
+                : "Say in one short sentence that the card below pledges this LP, with what it lets them borrow. If otherUnpledgedLps is above 0, add that another LP can be chosen on the card.",
+              actionCardGuidance(facts, sandboxTurn),
+            ].join(" "),
           }
-        else
+        } else
           // No LP to open a card on: the reply says which, and never that a card is below (it never is here).
           prefetched = {
             toolName: "read_portfolio",
@@ -936,8 +1292,20 @@ export const generateTurn = internalAction({
         // "Loop ETH / GHO at 2x using 1 ETH": the market is found here from the wallet's loops and the Sandbox's Loop
         // markets, so the card opens on a real market. With no list to look in (a chain turn), the model proposes it.
         const { markets, listed } = await ctx.runQuery(internal.askAITools.loopMarketsForTurn, { turnId: turn.turnId })
-        const found = loopProposal(asked, markets)
-        if (found)
+        const pick = loopProposal(asked, markets)
+        if (pick) {
+          // The wallet and the loop itself, so the reply states the card's own debt, health factor and fee.
+          const targets = await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId })
+          // "Using 0.1 ETH": in dollars, as the card's field is. An amount that cannot be read leaves the card empty and
+          // without its multiple, so a yes never moves the whole loop in its place.
+          const unread = loopAmountUnread(asked)
+          const priceUsd = unread?.symbol && targets.snapshot ? snapshotPriceUsd(targets.snapshot, unread.symbol) : undefined
+          const { leverage: _multiple, ...withoutMultiple } = pick.proposal
+          const named: typeof pick.proposal = !unread ? pick.proposal : priceUsd ? { ...pick.proposal, amount: (Number(unread.amount) * priceUsd).toFixed(2) } : withoutMultiple
+          const held = markets.some((row) => row.held && row.marketId === pick.proposal.marketId)
+          const waits = !named.amount && (unread || !held || !named.leverage) && { unclear: withPlainAmounts(asked).unclear }
+          const found = { ...pick, proposal: withLoopLeverage(named, targets.snapshot) }
+          const facts = actionCardFacts(found.proposal, targets.snapshot, await feeRules())
           prefetched = {
             toolName: "propose_action",
             financialKind: "action",
@@ -946,11 +1314,21 @@ export const generateTurn = internalAction({
               cardShown: "Loop",
               pair: found.pair,
               ...(found.proposal.leverage ? { leverage: `${found.proposal.leverage}x` } : {}),
-              alreadyLooped: markets.some((row) => row.held && row.marketId === found.proposal.marketId),
+              ...(found.proposal.amount ? { amountUsd: Number(found.proposal.amount) } : {}),
+              alreadyLooped: held,
+              ...(waits ? {} : cardFacts(facts)),
             },
-            guidance:
-              "Say in one short sentence that the Loop card below opens on this pair, at the multiple asked when there is one, that they enter the amount there and that the wallet confirms it. If alreadyLooped is true, add that it adds to their existing loop on this pair.",
+            guidance: [
+              found.proposal.amount
+                ? "Say in one short sentence that the Loop card below opens on this pair with amountUsd in dollars put in, at leverage when it is given."
+                : waits
+                  ? "Say in one short sentence that the Loop card below is open on this pair."
+                  : "Say in one short sentence that the Loop card below moves their whole existing loop on this pair to the multiple they asked, adding nothing from the wallet.",
+              found.proposal.amount ? "If alreadyLooped is true, add that it adds to their existing loop on this pair." : "",
+              actionCardGuidance(facts, sandboxTurn, waits),
+            ].join(" "),
           }
+        }
         else if (listed)
           prefetched = {
             toolName: "read_portfolio",
@@ -962,47 +1340,80 @@ export const generateTurn = internalAction({
         // "Borrow 100 USDC", "repay all my GHO", "close my loop": the card is found from the asker's positions, so it
         // opens on a real market in one model call. With no positions to look in, the model reads and proposes.
         const needsPositions = !(actionAsk.type === "swap" || (actionAsk.product === "lend" && actionAsk.kind === "deposit") || (actionAsk.product === "umbrella" && actionAsk.kind === "stake"))
-        const targets = needsPositions ? await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId }) : { snapshot: null, wallet: false }
+        // An amount is checked against the wallet before the reply says a yes runs it ("Insufficient GHO").
+        const targets =
+          needsPositions || actionAsk.share || ("amount" in actionAsk && actionAsk.amount)
+            ? await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId })
+            : { snapshot: null, wallet: false }
+        // "那就借 2000 USDC 吧": the LP the last messages were about comes before the one with the most room.
+        if (actionAsk.type === "action" && actionAsk.kind === "borrow" && !actionAsk.pick && !actionAsk.lp && targets.snapshot) {
+          const texts = lastMessages.map((message) => message.text)
+          const pick = discussedLp(actionAsk, targets.snapshot, texts)
+          if (pick) actionAsk = { ...actionAsk, pick }
+        }
         const resolved = resolveActionAsk(actionAsk, targets.snapshot)
-        if ("loading" in targets && targets.loading)
+        if (needsPositions && "loading" in targets && targets.loading)
           prefetched = {
             toolName: "read_portfolio",
             payload: { loading: true, notReadYet: ["positions"], message: POSITIONS_LOADING_MESSAGE },
             modelContext: { loading: true, notReadYet: ["positions"] },
             guidance: POSITIONS_LOADING_MESSAGE,
           }
-        else if (resolved.kind === "card")
+        else if (resolved.kind === "card") {
+          const pledgesLp = typeof resolved.shown.pledgesLp === "string" && typeof resolved.shown.lpValueUsd === "number"
+          const facts = actionCardFacts(
+            resolved.proposal,
+            targets.snapshot,
+            await feeRules(),
+            pledgesLp ? { pair: resolved.shown.pledgesLp as string, valueUsd: resolved.shown.lpValueUsd as number } : undefined,
+          )
           prefetched = {
             toolName: resolved.proposal.type === "swap" ? "propose_swap" : "propose_action",
             financialKind: resolved.proposal.type === "swap" ? "swap" : "action",
-            // Never runs by itself (Josue, 23 Dec): the card waits for the asker's "yes".
+            // Never runs by itself: the card waits for the asker's "yes".
             payload: resolved.proposal,
-            modelContext: resolved.shown,
+            modelContext: { ...resolved.shown, ...(!cardNeedsAmount(resolved.proposal) ? cardFacts(facts) : facts.blockers.length ? { blockers: facts.blockers } : {}) },
             guidance: [
               "The card below is prefilled from this data and has not run. In one or two short sentences say what it is set to do: the action, the token and amount, and the position, market or pool it acts on.",
               resolved.choices
                 ? `More than one of their positions fits (choices): ask which one they mean, naming each choice, and say the card is set to ${resolved.choices[0]} for now and that they can switch it on the card.`
                 : "",
-              !resolved.proposal.amount ? "Ask how much: they say it or enter it on the card." : "",
-              turn.sandbox
-                ? "End with: once it looks right, they say or type yes and it runs. It is the Sandbox: simulated, no wallet, so never mention a wallet."
-                : "End with: once it looks right, they say yes and their wallet asks them to confirm; on a real network Ask AI never confirms for them.",
+              actionCardGuidance(facts, sandboxTurn, cardNeedsAmount(resolved.proposal) && { unclear: withPlainAmounts(asked).unclear }),
             ]
               .filter(Boolean)
               .join(" "),
           }
-        else if (resolved.kind === "none")
+        } else if (resolved.kind === "none")
           prefetched = {
             toolName: "read_portfolio",
             payload: null,
             modelContext: { notHeld: resolved.missing, ...resolved.shown },
-            guidance: `No card is shown, because the wallet has no ${resolved.missing.replace(/^an? /, "")} here. Say so in one sentence, name what they do hold from this data when it lists anything, and say what they can do instead.`,
+            guidance: `No card is shown, because the wallet has no ${resolved.missing.replace(/^an? /, "")} here. Say so in one sentence, name what they do hold from this data when it lists anything, and say what they can do instead.${resolved.shown.ask ? " Then ask which one they want to use: never choose another in its place." : ""}`,
           }
+      } else if (correctedRequest(ownWords) && (route.tools.includes("propose_action") || route.tools.includes("propose_swap"))) {
+        // "Borrow 100 GHO, no wait, …" with a correction that does not read as a request: no card on a guess.
+        prefetched = {
+          toolName: "read_portfolio",
+          payload: null,
+          modelContext: { correctedTo: correctedRequest(ownWords)?.after.slice(0, 200) },
+          guidance: "They took back what they first asked and it is not clear what they want instead, so no card is shown. Ask in one short question what they want to do, with which token and how much.",
+        }
       } else if (route.tools.some((tool) => ACTION_TOOL_NAMES.has(tool))) {
         // Action and check-in turns call their own tool; a portfolio prefetch would switch tools off.
       } else if (route.tools.includes("read_activity")) {
         const payload = await ctx.runQuery(internal.askAITools.activityForTurn, { turnId: turn.turnId, limit: 10 })
-        prefetched = { toolName: "read_activity", payload, modelContext: payload }
+        // "How much GHO have I deposited in Earn, and what were my last 3 activities?": the holdings ride along, so the
+        // answer gives both ("I can't see your Earn balance", beside a Deposit card).
+        const holdings = asksHoldingsToo(turn.prompt) ? await ctx.runQuery(internal.askAITools.portfolioForTurn, { turnId: turn.turnId }) : null
+        prefetched =
+          holdings && !holdings.walletRequired
+            ? {
+                toolName: "read_activity",
+                payload,
+                modelContext: { activity: payload, portfolio: compactPortfolioContext(holdings) },
+                extraResults: [{ kind: "portfolio" as const, payload: holdings }],
+              }
+            : { toolName: "read_activity", payload, modelContext: payload }
       } else if (route.intent === "position") {
         const payload = await ctx.runQuery(internal.askAITools.portfolioForTurn, { turnId: turn.turnId })
         // Wallet tools answer "not available yet", or from a Sandbox snapshot, and carry no chain provenance.
@@ -1115,6 +1526,12 @@ export const generateTurn = internalAction({
             sources: [...(prefetched.sources ?? []), ...(docs.sources as AskAISource[])],
           }
       }
+      // A rate question that also asks how a token moved gets that token's price history with the market rows.
+      const moved = prefetched?.toolName === "search_markets" && asksRecentMove(turn.prompt) ? priceChartArgsFromPrompt(turn.prompt) : null
+      if (prefetched && moved) {
+        const { summary } = await loadPriceChart(ctx, moved)
+        if (summary) prefetched = { ...prefetched, modelContext: { data: prefetched.modelContext, priceMoves: summary } }
+      }
       // A question about the wallet's position that also asks a rate ("what does borrowing against my LP cost?") was
       // answered "I don't have a Borrow APY": the markets' own rows ride along (a named token's rate from the docs too).
       if (prefetched && prefetched.toolName !== "search_markets" && (["position", "risk", "borrow_simulation"].includes(route.intent) || (prefetched.toolName === "search_avana_knowledge" && /\b(usdc|usdt|gho|dai|weth|eth|wbtc|cbbtc)\b/i.test(turn.prompt))) && asksRates(turn.prompt)) {
@@ -1127,7 +1544,7 @@ export const generateTurn = internalAction({
         }
       }
       // A request to act inside a question that asks something else too keeps its card: "…Then deposit 100 USDC into
-      // Earn for me" beside an Aave question got "I can't prepare it from here" and no card (23 Dec review).
+      // Earn for me" beside an Aave question got "I can't prepare it from here" and no card.
       let mixedCard: { kind: "action" | "swap"; payload: unknown } | undefined
       let mixedNote: string | undefined
       // (A turn whose model still holds propose_action proposes it itself.)
@@ -1143,13 +1560,13 @@ export const generateTurn = internalAction({
           const resolved = resolveActionAsk(ask, targets.snapshot)
           if (resolved.kind === "card") {
             mixedCard = { kind: resolved.proposal.type === "swap" ? "swap" : "action", payload: resolved.proposal }
-            mixedNote = `The user also asked ${clause}: the action card below does it, prefilled (${JSON.stringify(sanitizeAaveData(withoutUndefined(resolved.shown)))}). Answer the rest of the question first, then say in one short sentence what the card does (the action, the amount and token when given, the market) and that their wallet confirms it. Never say it cannot be prepared here.`
+            mixedNote = `The user also asked ${clause}: the action card below does it, prefilled (${JSON.stringify(sanitizeAaveData(withoutUndefined(resolved.shown)))}). Answer the rest of the question first, then say in one short sentence what the card does (the action, the amount and token when given, the market). ${actionCardGuidance(actionCardFacts(resolved.proposal, targets.snapshot, await feeRules()), sandboxTurn, cardNeedsAmount(resolved.proposal) && { unclear: withPlainAmounts(mixed.clause).unclear })} Never say it cannot be prepared here.`
           } else if (resolved.kind === "none")
             mixedNote = `The user also asked ${clause}, but the wallet has no ${resolved.missing.replace(/^an? /, "")} here, so no card is shown for it: say so in one sentence.`
         }
       }
       // A question in another language reads the asker's positions whatever its words: the routing words are not every
-      // language's ("Quel taux je paie sur mes emprunts" was told "Je n'ai pas accès à vos emprunts", 23 Dec review).
+      // language's ("Quel taux je paie sur mes emprunts" was told "Je n'ai pas accès à vos emprunts").
       if (isNonEnglishPrompt(turn.prompt) && !readsPositions(prefetched)) {
         const portfolio = await ctx.runQuery(internal.askAITools.portfolioForTurn, { turnId: turn.turnId })
         const usable = !portfolio.walletRequired && !portfolio.unavailable && !(portfolio as { empty?: unknown }).empty
@@ -1165,21 +1582,43 @@ export const generateTurn = internalAction({
       }
       // Positions still loading in the asker's tab: the answer says so, with no card and no figure from a part of them.
       prefetched = loadingPrefetchedData(prefetched)
+      const standingRead = await standing
+      // The notes above the chat lost to the chat itself: "nope" to a card was answered about the question before it,
+      // and "I can't prepare a new Loop card" stood over the card. What the turn is about goes with the question.
+      const cardShown = Boolean(prefetched?.payload) && (prefetched?.financialKind === "action" || prefetched?.financialKind === "swap")
+      const promptNote = [
+        answersCard && lastCard ? `(This answers the action card "${cardAsRun(lastCard)}", nothing else in this chat. ${prefetched?.guidance ?? ""})` : "",
+        cardShown && !answersCard ? `(The action card for this request is shown right below your reply. ${prefetched?.guidance ?? ""})` : "",
+        mixedCard && mixedNote ? `(${mixedNote})` : "",
+        answerInEnglish ? "(Answer in English.)" : "",
+      ].filter(Boolean).join("\n")
       const turnInstructions = askAIInstructions(
         ASK_AI_AGENT_INSTRUCTIONS,
         [
+          standingInstructions(turn.network ?? (turn.sandbox ? "sandbox" : "sepolia"), standingRead),
           prefetched ? prefetchedInstructions(prefetched) : toolContext,
           route.intent === "news" && !prefetched ? NEWS_NOTE : undefined,
           ...attachmentNotes(turn.attachments),
           mixedNote,
+          // A turn that opens a new card is about that card alone: beside this list the reply described an older one
+          // ("still set to 15 USDC" over a 1,500 USDC card).
+          !answersCard && (prefetched?.financialKind === "action" || prefetched?.financialKind === "swap") ? undefined : cardOutcomesNote(recentCards),
           userTimeNote(turn.timeZone, Date.now()),
-          !mixedCard && answersWithoutCard(prefetched, route.tools) ? NO_CARD_NOTE : undefined,
+          // A check-in is set, not proposed: beside "never say it is ready" the reply denied the alert it had just set.
+          !prefetched && route.tools.includes("create_checkin") ? CHECKIN_NOTE : !mixedCard && answersWithoutCard(prefetched, route.tools) ? NO_CARD_NOTE : undefined,
+          cardShown ? CARD_SHOWN_NOTE : undefined,
+          // Last, so nothing said above outweighs it.
+          cardReply ? undefined : languageNote(ownWords),
         ]
           .filter(Boolean)
           .join("\n\n") || undefined,
       )
       // The reads above can take a while (Aave, web, the docs): the watchdog hears from the turn before it streams.
-      await markProgress(true)
+      // Stopped while they ran, it ends here: the message was given back, so no answer may follow.
+      markProgress(true)
+      await progressSent
+      if (stopped.signal.aborted) return null
+      let firstChunk = true
       const result = await turnAgent.streamText<typeof turnTools>(
         ctx,
         { threadId: turn.threadId, userId: turn.ownerSubject },
@@ -1187,12 +1626,15 @@ export const generateTurn = internalAction({
           promptMessageId: turn.promptMessageId,
           // Files go to the model with this turn's question only; the saved message stays text, so a later turn never
           // re-sends them. Each stays a URL (keepAttachmentUrls): OpenAI fetches it as an image or an input_file.
-          ...(turn.attachments?.length
+          ...(turn.attachments?.length || promptNote
             ? {
                 prompt: [
                   {
                     role: "user" as const,
-                    content: [{ type: "text" as const, text: turn.prompt }, ...attachmentParts(turn.attachments)],
+                    content: [
+                      { type: "text" as const, text: promptNote ? `${turn.prompt}\n\n${promptNote}` : turn.prompt },
+                      ...attachmentParts(turn.attachments ?? []),
+                    ],
                   },
                 ],
                 experimental_download: keepAttachmentUrls,
@@ -1200,14 +1642,25 @@ export const generateTurn = internalAction({
             : {}),
           instructions: turnInstructions,
           // Every streamed word, tool call and result is a sign of life (sent at most every 15 s).
-          onChunk: () => markProgress(),
+          onChunk: ({ chunk }) => {
+            if (chunk.type === "text-delta") watching = false
+            // The first asks at once: a Stop between the check above and the stream's own row found nothing to abort.
+            markProgress(firstChunk)
+            firstChunk = false
+            // Its own lifecycle and error events come through here too; only these are something the model wrote.
+            if (/^(?:text|reasoning|tool|source|file)/.test(chunk.type)) begun = true
+          },
+          onError: ({ error }) => {
+            providerError ??= error
+          },
+          abortSignal: stopped.signal,
           onStepFinish: async ({ usage }) => {
             cacheReadTokens += usage.inputTokenDetails.cacheReadTokens ?? 0
             cacheWriteTokens += usage.inputTokenDetails.cacheWriteTokens ?? 0
             observedUsage.inputTokens += usage.inputTokens ?? 0
             observedUsage.outputTokens += usage.outputTokens ?? 0
             observedUsage.totalTokens += usage.totalTokens ?? 0
-            await markProgress()
+            markProgress()
           },
           maxOutputTokens: ASK_AI_CONFIG.maxOutputTokens,
           stopWhen: stepCountIs(prefetched ? 1 : route.maxSteps),
@@ -1215,8 +1668,7 @@ export const generateTurn = internalAction({
           providerOptions: {
             openai: {
               ...askAIRequestPolicy(process.env, route.modelTier),
-              // One cache key for every turn: requests sharing the instructions prefix land where it is cached.
-              promptCacheKey: ASK_AI_CONFIG.agentName,
+              ...askAIPromptCache(prefetched || route.tools.length === 0 ? "one call" : "several calls"),
             },
           },
           // Force the selected read for the FIRST step only. A named tool left forced after
@@ -1230,14 +1682,18 @@ export const generateTurn = internalAction({
         },
         {
           // 50,000 tokens a turn: older history is dropped first, the question never (lib/askAI/contextBudget.ts).
-          contextHandler: async (_ctx, args) => fitAskAIContext(args),
+          // Memory on: the asker's earlier chats are searched for messages about this question, deleted
+          // chats left out (lib/askAI/chatMemory.ts). Off: this chat only.
+          contextHandler: async (_ctx, args) =>
+            fitAskAIContext({
+              ...args,
+              search: turn.memory ? await earlierChatMessages(ctx, turn) : plainHistory(args.search),
+              recent: plainHistory(args.recent),
+              existingResponses: plainHistory(args.existingResponses),
+            }),
           contextOptions: {
             recentMessages: ASK_AI_CONFIG.recentMessageLimit,
             excludeToolMessages: true,
-            // Memory on: the asker's earlier chats are searched for messages about this question. Off: this chat only.
-            ...(turn.memory
-              ? { searchOtherThreads: true, searchOptions: { limit: 6, textSearch: true, messageRange: { before: 1, after: 1 } } }
-              : {}),
           },
           saveStreamDeltas: {
             chunking: "word",
@@ -1246,6 +1702,8 @@ export const generateTurn = internalAction({
         },
       )
       await result.consumeStream()
+      await progressSent
+      if (stopped.signal.aborted) return null
       const assistantMessage = result.savedMessages?.findLast((message) => message.message?.role === "assistant")
       if (!assistantMessage) throw new Error("Ask AI did not persist an assistant response")
       const providerUsage = await result.usage
@@ -1255,7 +1713,6 @@ export const generateTurn = internalAction({
         totalTokens: providerUsage.totalTokens ?? 0,
       }
       observedUsage = usage
-      await settleBudget(providerUsage.totalTokens !== undefined)
       const steps = await result.steps
       const tools = [
         ...new Set([
@@ -1407,17 +1864,18 @@ export const generateTurn = internalAction({
       // The message the answer is in: the streamed one, or the one written below when the stream wrote no prose.
       let answerMessageId = assistantMessage._id
       if (!answer.trim()) {
-        // A turn never ends with no prose (23 Dec review: tool steps and nothing under them). The answer is written
+        // A turn never ends with no prose (tool steps and nothing under them). The answer is written
         // once more from what the turn read, with the tools off; still nothing, and the turn fails (and is refunded).
         const reads = steps.flatMap((step) => step.toolResults.map((toolResult) => ({ tool: toolResult.toolName, output: toolResult.output })))
-        await markProgress(true)
+        markProgress(true)
         const retried = await generateText({
           model: openai(turnModel),
           instructions: turnInstructions,
           prompt: emptyAnswerRetryPrompt(turn.prompt, reads),
           maxOutputTokens: ASK_AI_CONFIG.maxOutputTokens,
           maxRetries: 0,
-          providerOptions: { openai: { ...askAIRequestPolicy(process.env, "fast"), promptCacheKey: ASK_AI_CONFIG.agentName } },
+          abortSignal: stopped.signal,
+          providerOptions: { openai: { ...askAIRequestPolicy(process.env, "fast"), ...askAIPromptCache("one call") } },
         })
         usage.inputTokens += retried.usage.inputTokens ?? 0
         usage.outputTokens += retried.usage.outputTokens ?? 0
@@ -1433,8 +1891,10 @@ export const generateTurn = internalAction({
         answer = retried.text
         answerMessageId = saved.messageId
       }
-      const read = [prefetched?.payload, prefetched?.modelContext, prefetched?.extraResults?.map((entry) => entry.payload), toolContext, steps.flatMap((step) => step.toolResults.map((toolResult) => toolResult.output))]
-      let unverifiedFigures = unverifiedAnswerFigures(answer, turn.prompt, { read, tools })
+      // The standing snapshot is checked against only beside the turn's own data: a turn that read nothing is not checked.
+      const ownRead = [prefetched?.payload, prefetched?.modelContext, prefetched?.extraResults?.map((entry) => entry.payload), toolContext, steps.flatMap((step) => step.toolResults.map((toolResult) => toolResult.output))]
+      const read = ownRead.some((part) => part !== undefined && !(Array.isArray(part) && part.length === 0)) ? [...ownRead, standingRead, cardOutcomesNote(recentCards)] : ownRead
+      let unverifiedFigures = checkedFigures(answer, turn.prompt, { read, tools })
       if (unverifiedFigures.length > 0) {
         // The model is also given the chat's recent messages: a figure repeated from them was read in its own turn.
         const { page } = await listMessages(ctx, components.agent, {
@@ -1443,13 +1903,14 @@ export const generateTurn = internalAction({
           paginationOpts: { cursor: null, numItems: ASK_AI_CONFIG.recentMessageLimit + 2 },
         })
         const earlier = page.filter((message) => message._id !== answerMessageId).map((message) => message.text ?? "")
-        unverifiedFigures = unverifiedAnswerFigures(answer, turn.prompt, { read: [...read, earlier], tools })
+        unverifiedFigures = checkedFigures(answer, turn.prompt, { read: [...read, earlier], tools })
       }
       if (unverifiedFigures.length > 0) console.warn(`ask ai: ${unverifiedFigures.length} figure(s) in a ${route.intent} answer match nothing the turn read`)
       await ctx.runMutation(internal.askAI.completeGeneratedTurn, {
         turnId: turn.turnId,
         assistantMessageId: answerMessageId,
         budgetReservationId: turn.budgetReservationId,
+        attempt: turn.attempt,
         model: turnModel,
         usage,
         richParts: {
@@ -1463,6 +1924,8 @@ export const generateTurn = internalAction({
           ...(unverifiedFigures.length > 0 ? { unverifiedFigures } : {}),
         },
       })
+      // After the answer's cards are up: nobody waits for the token count.
+      await settleBudget()
       await ctx.runMutation(internal.askAITelemetry.record, {
         attemptId: String(turn.budgetReservationId ?? turn.turnId),
         ownerSubject: turn.ownerSubject,
@@ -1487,10 +1950,23 @@ export const generateTurn = internalAction({
         usage,
       }
     } catch (error) {
-      await settleBudget(false)
+      await progressSent
+      if (stopped.signal.aborted) return null
+      // The provider was too busy to begin: the turn waits and is asked again, instead of an error the person has to
+      // retry. Once anything came back it is never replayed, as a tool may already have acted.
+      const cause = providerError ?? error
+      if (!begun && isProviderBusy(cause)) {
+        const waits = await ctx.runMutation(internal.askAI.waitForProvider, { turnId: turn.turnId, budgetReservationId: turn.budgetReservationId, attempt: turn.attempt })
+        if (waits) {
+          console.warn("ask ai: the model provider is busy, a turn waits and is asked again")
+          return null
+        }
+      }
+      await settleBudget()
       await ctx.runMutation(internal.askAI.failTurn, {
         turnId: turn.turnId,
         budgetReservationId: turn.budgetReservationId,
+        attempt: turn.attempt,
         // A deployment without the model key fails every turn: the asker is told the server is not set up, not to retry.
         ...(process.env.OPENAI_API_KEY ? {} : { failureCode: "ASK_AI_NOT_CONFIGURED" as const }),
       })
@@ -1511,10 +1987,15 @@ export const generateTurn = internalAction({
         tools: [],
         routeIntent: route.intent,
         toolBudget: route.tools.length,
-        error: error instanceof Error ? error.message.slice(0, 500) : "Unknown Ask AI failure",
+        error: cause instanceof Error ? cause.message.slice(0, 500) : error instanceof Error ? error.message.slice(0, 500) : "Unknown Ask AI failure",
       })
       // ...but only surface a sanitized, typed ConvexError to the client.
-      throw toClientAskAIError(error)
+      throw toClientAskAIError(cause)
+    } finally {
+      watching = false
+      await progressSent
+      // A stopped run's tokens were still spent (settling twice changes nothing).
+      if (stopped.signal.aborted) await settleBudget().catch(() => undefined)
     }
   },
-})
+}

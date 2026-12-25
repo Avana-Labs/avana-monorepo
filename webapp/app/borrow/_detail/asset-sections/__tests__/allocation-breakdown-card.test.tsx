@@ -114,7 +114,7 @@ describe("Supported Collateral in the Activity History's look", () => {
   })
 })
 
-// Josue (22 Dec 2026): the Sepolia GHO page listed 42 rows, "USDC / GHO" six times with no fee tier, and raw
+// The Sepolia GHO page listed 42 rows, "USDC / GHO" six times with no fee tier, and raw
 // "univ4-USDC-USDe-100" with broken icons. One row per pair, readable, with its fee tiers.
 describe("Supported Collateral folds a pair's pools into one readable row", () => {
   const raw = (id: string, poolName: string, sharePct: number, valueUsd: number, venueLabel = "") => ({

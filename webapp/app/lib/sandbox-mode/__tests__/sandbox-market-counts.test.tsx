@@ -38,7 +38,7 @@ const BUILDS: Record<string, Record<string, string>> = {
 }
 
 const PINNED = {
-  // DAI and crvUSD Earn markets added (22 Dec).
+  // DAI and crvUSD Earn markets added.
   lend: { all: 33, ethereum: 33, base: 0, solana: 0 },
   lendFeatured: 1,
   borrowPools: { all: 80, ethereum: 35, base: 21, solana: 24 },

@@ -124,7 +124,7 @@ export async function decodeRecord(r: ExportRecord, at: number, res: Resolver): 
     case "AaveAdapter.Repaid":
       return { log: { ...base, ...marketOf(args.marketId), wallet: a(args.wallet) }, changes };
     // Removing liquidity from, or adding it to, a pledged position: filed under the position's market so the pool page's
-    // table lists it (B1z11, 15 Dec: Remove and Increase never showed there).
+    // table lists it (B1z11: Remove and Increase never showed there).
     case "AaveAdapter.Withdrawn":
     case "AaveAdapter.LiquidityAdded": {
       const marketKey = integrationId !== null && res.marketOfPosition ? await res.marketOfPosition(integrationId, String(args.positionKey).toLowerCase()) : null;

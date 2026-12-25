@@ -17,7 +17,7 @@ describe("ActionLeverageRuler", () => {
     expect(screen.getByTestId("action-leverage-thumb")).toHaveTextContent("1.00×")
     expect(screen.getByTestId("action-leverage-value")).toHaveTextContent("1.00×")
 
-    // Run 7: no "1x" or max written under a leverage bar (Loop and Deleverage).
+    // No "1x" or max written under a leverage bar (Loop and Deleverage).
     expect(screen.queryByTestId("action-leverage-ticks")).toBeNull()
   })
 
@@ -79,7 +79,7 @@ describe("ActionLeverageRuler", () => {
   })
 })
 
-// C25 (Josue, 3 Dec 2026): the Robinhood pattern.
+// C25: the Robinhood pattern.
 describe("ActionLeverageRuler as a segmented track", () => {
   it("draws a segment between each pair of marks of the market's range, filled up to the value", () => {
     render(<ActionLeverageRuler value="2" onChange={() => {}} min={1} max={3} />)

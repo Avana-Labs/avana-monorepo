@@ -60,7 +60,7 @@ export function PoolHeroIdentity({
   const heroMorphKey = useHereMorphKey()
   const contract = detail.hero.contract ?? null
   const [first, second] = detail.hero.visuals
-  // The identity row's chips, also handed to this page's next loading shell (T4). UX19 (Josue, 5 Dec): three, the
+  // The identity row's chips, also handed to this page's next loading shell (T4). UX19: three, the
   // network, the pool's family ("Uniswap v3 Stable") and its address; the fee tier is in About.
   const identity = {
     chainLabel: detail.hero.chain,
@@ -114,7 +114,7 @@ export function PoolHero(props: PoolHeroProps) {
 
 function PoolHeroView({ detail, leading, actions, className, hideIdentity = false }: PoolHeroProps) {
   const { t } = useTranslation()
-  // A pool page holds pledged collateral: its first tab is "Pledged", as Key Statistics names it (23 Dec).
+  // A pool page holds pledged collateral: its first tab is "Pledged", as Key Statistics names it.
   const metricTabs = React.useMemo(() => [t("Pledged"), t("Borrowed"), t("Utilization")], [t])
   const [activeMetricTab, setActiveMetricTab] = React.useState(metricTabs[0])
   React.useEffect(() => {

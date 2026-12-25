@@ -342,7 +342,7 @@ describe("decodeReceiptAction: claims", () => {
     })
   })
 
-  // A6 (3 Dec 2026): an LP fee claim reads "Collect fees", so it is its own kind; Umbrella's claim stays "claim".
+  // A6: an LP fee claim reads "Collect fees", so it is its own kind; Umbrella's claim stays "claim".
   it("reads LP fees collected in both tokens", () => {
     const action = decodeReceiptAction({
       tx: borrowTx("collectFees"),

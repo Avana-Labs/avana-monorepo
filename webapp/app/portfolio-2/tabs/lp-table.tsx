@@ -15,19 +15,20 @@ import {
   STAT_LABEL_CLASS,
   TABLE_CAPTION_CLASS,
   TABLE_CELL_CLASS,
+  TABLE_CELL_INDEX_CLASS,
   TABLE_HEADER_CELL_CLASS,
   TABLE_HEADER_ROW_CLASS,
   TABLE_ROW_CLASS,
 } from "@/app/lib/ui/type-scale"
 import { TABLE_BASE, TABLE_FIXED, TABLE_ROW_HOVER_BG } from "@/app/lib/ui/table-row-hover"
-import { useEvenColumnGaps, type EvenGapRole } from "@/app/lib/ui/even-column-gaps"
+import { evenGapColWidths, type EvenGapColumn } from "@/app/lib/ui/even-column-gaps"
 import { cn } from "@/lib/utils"
 import { usageLevel, type LpAccountFigures, type UsageLevel } from "../lp-account-model"
 import { BAND_FILL, HealthChip, StatusPill, VenueIcon } from "./group-primitives"
 
 /*
- * The Portfolio's LP tables (Borrow's accounts, Loop's loops and markets, Wallet's pools), Josue's final wireframe
- * (lp-row-final, 21 Dec 2026): no # column; an asset cell of exactly two lines, never cut (the pair, then the venue's
+ * The Portfolio's LP tables (Borrow's accounts, Loop's loops and markets, Wallet's pools)
+ * (lp-row-final): a # column only where asked (`numbered`: Wallet's pools); an asset cell of exactly two lines, never cut (the pair, then the venue's
  * logo and the pool's kind); figures sized so the longest real names and numbers ("WETH / WBTC / USDC",
  * "$17,482,961.37") fit whole in the page's 732px main column; one row button, and a chevron that opens the account's
  * own grey card under the row. Below md each row stacks as a card: the asset and its chevron, then its figures, each
@@ -41,13 +42,17 @@ import { BAND_FILL, HealthChip, StatusPill, VenueIcon } from "./group-primitives
 const LpExpandAllContext = createContext<{ open: boolean; version: number } | null>(null)
 
 /**
- * A value column: its header and its width (px, padding included) from md. `wideOnly` columns give way between lg and
+ * A value column: its header and its widest content (px, padding included), which the table spaces out evenly from md. `wideOnly` columns give way between lg and
  * xl, where the rail beside the table leaves the Asset column too little room for a fourth figure.
  */
 export type LpTableColumn = { id: string; label: ReactNode; px: number; wideOnly?: boolean }
 
 /** The table's columns, so each row's cell can give way where its column does. */
 const LpColumnsContext = createContext<readonly LpTableColumn[]>([])
+const LpNumberedContext = createContext(false)
+
+/** The # column, as the Tokens table's above it. */
+const LP_INDEX_PX = 48
 
 /** The class of a `wideOnly` column's col, header and cells. */
 const WIDE_ONLY_CLASS = "lg:max-xl:hidden"
@@ -62,10 +67,34 @@ const VALUE_CELL_PADDING = "px-3 py-2"
 const ASSET_CELL_PADDING = "py-2 pl-4 pr-3"
 const ACTION_CELL_PADDING = "py-2 pl-0 pr-4"
 
-/** An LP table's columns in `useEvenColumnGaps`: the pair and its figures share the gaps, the row buttons keep theirs. */
-function lpColumnRole(index: number, count: number): EvenGapRole {
-  if (index === count - 1) return "fixed"
-  return index === 0 ? "identity" : "figure"
+/** The longest real pair beside its icons ("WETH / WBTC / USDC"), its padding included. */
+const LP_ASSET_PX = 224
+/** The page's main column from xl, and at 1024 beside the rail. */
+const LP_ROW_PX = { full: 732, lg: 595 } as const
+
+/**
+ * The value columns' widths with even gaps (F17), known before the rows are: the pair and its figures share the room,
+ * the row buttons keep theirs. The tab's stacked tables (one per Spoke) have the same columns, so they line up.
+ */
+export function lpColumnWidths(
+  columns: readonly LpTableColumn[],
+  actionPx: number,
+  numbered = false,
+): { base: string; lg: string }[] {
+  const widthsAt = (shown: readonly LpTableColumn[], rowPx: number) => {
+    const sized: EvenGapColumn[] = [
+      ...(numbered ? [{ role: "fixed", width: LP_INDEX_PX } as EvenGapColumn] : []),
+      { role: "identity", width: LP_ASSET_PX },
+      ...shown.map((column): EvenGapColumn => ({ role: "figure", width: column.px })),
+      { role: "fixed", width: actionPx },
+    ]
+    return evenGapColWidths(sized, rowPx)
+  }
+  const kept = columns.filter((column) => !column.wideOnly)
+  const base = widthsAt(columns, LP_ROW_PX.full)
+  const lg = widthsAt(kept, LP_ROW_PX.lg)
+  const first = numbered ? 2 : 1
+  return columns.map((column, index) => ({ base: base[index + first], lg: lg[kept.indexOf(column) + first] }))
 }
 
 /**
@@ -78,9 +107,12 @@ export function LpTable({
   assetLabel,
   actionLabel,
   actionPx,
+  numbered = false,
   children,
 }: {
   columns: readonly LpTableColumn[]
+  /** A # column before the asset; each row then takes its `index`. */
+  numbered?: boolean
   assetLabel?: ReactNode
   actionLabel?: string
   actionPx: number
@@ -88,23 +120,28 @@ export function LpTable({
 }) {
   const { t } = useTranslation()
   const [expandAll, setExpandAll] = useState({ open: false, version: 0 })
-  const tableRef = useRef<HTMLTableElement | null>(null)
-  // Even gaps from lg (F17): each column at its widest figure plus an equal share of the rest; no figure is cut.
-  useEvenColumnGaps(tableRef, lpColumnRole, [columns.length, actionPx])
+  const widths = lpColumnWidths(columns, actionPx, numbered)
   return (
     <LpExpandAllContext.Provider value={expandAll}>
     <LpColumnsContext.Provider value={columns}>
-    <table ref={tableRef} className={cn(TABLE_FIXED, TABLE_BASE, "max-md:block")} data-testid="portfolio2-lp-table">
+    <LpNumberedContext.Provider value={numbered}>
+    <table className={cn(TABLE_FIXED, TABLE_BASE, "max-md:block")} data-testid="portfolio2-lp-table">
       <colgroup className="max-md:hidden">
+        {numbered ? <col style={{ width: LP_INDEX_PX }} /> : null}
         <col />
-        {columns.map((column) => (
-          <col key={column.id} style={{ width: column.px }} className={cn(column.wideOnly && WIDE_ONLY_CLASS)} />
+        {columns.map((column, index) => (
+          <col
+            key={column.id}
+            style={{ "--lp-col": widths[index].base, "--lp-col-lg": widths[index].lg } as CSSProperties}
+            className={cn("w-[var(--lp-col)] lg:max-xl:w-[var(--lp-col-lg)]", column.wideOnly && WIDE_ONLY_CLASS)}
+          />
         ))}
         <col style={{ width: actionPx }} />
       </colgroup>
       <thead className="max-md:hidden">
         <tr className={TABLE_HEADER_ROW_CLASS}>
-          <th className={cn(TABLE_HEADER_CELL_CLASS, "pl-4 pr-3")}>{assetLabel ?? t("Asset")}</th>
+          {numbered ? <th className={cn(TABLE_HEADER_CELL_CLASS, "pl-4 pr-2")}>#</th> : null}
+          <th className={cn(TABLE_HEADER_CELL_CLASS, numbered ? "px-3" : "pl-4 pr-3")}>{assetLabel ?? t("Asset")}</th>
           {columns.map((column) => (
             <th key={column.id} className={cn(TABLE_HEADER_CELL_CLASS, "px-3", column.wideOnly && WIDE_ONLY_CLASS)}>
               {column.label}
@@ -113,7 +150,8 @@ export function LpTable({
           <th className={cn(TABLE_HEADER_CELL_CLASS, "pl-0 pr-4 text-right")}>
             <span className="sr-only">{actionLabel ?? t("Quick actions")}</span>
             {/* Rows end on their button and ⋯ as /lend, /borrow and /loop do; this one chevron opens or closes every
-                account's card (a row's tap opens its own). */}
+                account's card (a row's tap opens its own). The wallet's pools have no card to open, so none there. */}
+            {actionPx === LP_ACTION_PX.chipAndChevron ? (
             <button
               type="button"
               aria-expanded={expandAll.open}
@@ -124,11 +162,13 @@ export function LpTable({
             >
               <ChevronDown className={cn("size-5 transition-transform", expandAll.open && "rotate-180")} strokeWidth={2.2} />
             </button>
+            ) : null}
           </th>
         </tr>
       </thead>
       <tbody className="max-md:block">{children}</tbody>
     </table>
+    </LpNumberedContext.Provider>
     </LpColumnsContext.Provider>
     </LpExpandAllContext.Provider>
   )
@@ -138,7 +178,7 @@ export function LpTable({
  * An LP's two lines: the pair alone ("WETH / WBTC / USDC"), then its venue's 16px logo and the pool's kind
  * ("v4 · 0.01% fee tier", "80/20 weighted", "Stable pool", "Blue-chip loop"). Each stays on one line; the table sizes
  * its columns so the longest real pair fits, and where the rail leaves it less (1024, lg with the rail) a line ends in an
- * ellipsis rather than running under the next column ("USDC / USDT$38,505.36", 22 Dec review).
+ * ellipsis rather than running under the next column ("USDC / USDT$38,505.36").
  */
 export function LpAssetCell({
   icon,
@@ -214,8 +254,11 @@ export function LpTableRow({
   href,
   linkLabel,
   testId = "portfolio2-account-row",
+  index,
 }: {
   asset: ReactNode
+  /** The row's place in a `numbered` table, from 0. */
+  index?: number
   cells: readonly ReactNode[]
   action?: ReactNode
   card?: ReactNode
@@ -232,6 +275,7 @@ export function LpTableRow({
   const toggle = () => setOpen((value) => !value)
   const expandAll = useContext(LpExpandAllContext)
   const columns = useContext(LpColumnsContext)
+  const numbered = useContext(LpNumberedContext)
   useEffect(() => {
     if (expandAll && expandAll.version > 0) setOpen(expandAll.open)
   }, [expandAll])
@@ -255,9 +299,15 @@ export function LpTableRow({
         onClick={expandable ? toggle : href ? () => linkRef.current?.click() : undefined}
         data-testid={testId}
       >
+        {numbered ? (
+          <td className={cn(TABLE_CELL_INDEX_CLASS, TABLE_ROW_HOVER_BG, "py-2 pl-4 pr-2 max-md:hidden")}>
+            {index == null ? null : index + 1}
+          </td>
+        ) : null}
         <td
           className={cn(
             ASSET_CELL_PADDING,
+            numbered && "pl-3",
             TABLE_ROW_HOVER_BG,
             // Stacked, the asset fills the first line beside the chevron.
             "max-md:min-w-0 max-md:p-0",
@@ -309,8 +359,8 @@ export function LpTableRow({
       </tr>
       {expandable && open ? (
         <tr id={cardId} className="max-md:block">
-          <td colSpan={cells.length + 2} className="pb-3 pt-0.5 max-md:block max-md:pt-3">
-            {/* The card grows out of the row's chevron as the menus grow out of their buttons (Josue: morph everywhere,
+          <td colSpan={cells.length + (numbered ? 3 : 2)} className="pb-3 pt-0.5 max-md:block max-md:pt-3">
+            {/* The card grows out of the row's chevron as the menus grow out of their buttons (morph everywhere,
                 the Portfolio spoke arrow too). */}
             <div className="menu-morph" data-state="open" style={{ "--menu-origin": "top right" } as CSSProperties}>
               {card}
@@ -445,11 +495,11 @@ export function fillSentence(template: string, parts: Readonly<Record<string, Re
   })
 }
 
-/** The summary's colours: what the fees earn green, what the interest costs orange, the net green or red. */
-export const EARN_CLASS = "font-medium text-success"
-export const PAY_CLASS = "font-medium text-orange-600 dark:text-orange-400"
+/** The summary's figures: black, and red only for a net that loses money. */
+export const EARN_CLASS = "font-medium text-foreground"
+export const PAY_CLASS = "font-medium text-foreground"
 export const netClass = (netPct: number | null) =>
-  cn("font-medium", netPct != null && netPct < 0 ? "text-rose-600 dark:text-rose-400" : "text-success")
+  netPct != null && netPct < 0 ? "text-rose-600 dark:text-rose-400" : "text-foreground"
 
 /** A signed percentage with a true minus ("+1.32%", "−0.84%"). */
 export function signedPct(value: number | null): string {

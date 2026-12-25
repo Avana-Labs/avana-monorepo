@@ -114,8 +114,10 @@ export function AboutNewsSection({
     const status = reserveStatusKeys(value)
     if (status) return status.map((key) => t(key)).join(", ")
     if (isUnlimitedCap(parameter, value)) return t("Unlimited")
+    // "Unlimited USDS", as the risk parameters record a cap at its maximum: the word translates, the token stays.
+    if (/^Unlimited \S+$/.test(value)) return value.replace("Unlimited", t("Unlimited"))
     const amount = formatPlainAmount(value, parameter && isCapParameter(parameter) ? capUnit : undefined)
-    return amount !== value ? amount : localizeFigureLabel(t(value))
+    return amount !== value ? amount : localizeFigureLabel(t(value).replace(/^Unlimited(?= )/, t("Unlimited")))
   }
   const newsItems = buildNewsItems(about, newsImageUrl, newsImageLabel)
   // An asset page (Borrow or Earn) lists the asset's own changes, never a collateral's Max LTV or liquidation terms.
@@ -123,7 +125,7 @@ export function AboutNewsSection({
   // A Borrow asset page lists the asset's own parameters (borrow cap, reserve factor), not a collateral's.
   const governanceParameters = normalizeGovernanceParameters(about, aboutTemplate?.kind === "asset" ? "asset" : "collateral")
   const changelog = useTablePagination(
-    // Only the Sandbox's captured figures are rescaled: a test network's changes are the chain's own (23 Dec).
+    // Only the Sandbox's captured figures are rescaled: a test network's changes are the chain's own.
     rescaleCollateralRiskChanges(uniqueChanges(assetPage ? ownChanges(governanceParameters?.changelog ?? []) : (governanceParameters?.changelog ?? [])), sandbox ? collateralRiskPct : null),
     5,
   )
@@ -178,7 +180,8 @@ export function AboutNewsSection({
                           </span>
                         ) : null}
                       </div>
-                      <div className="mt-2 font-data text-[22px] font-normal leading-none tracking-[-0.01em] text-foreground">
+                      {/* At the tile's foot, so a label on two lines keeps the row's values on one line. */}
+                      <div className="mt-auto pt-2 font-data text-[22px] font-normal leading-none tracking-[-0.01em] text-foreground">
                         {shownValue(parameter.value)}
                       </div>
                     </>
@@ -190,12 +193,12 @@ export function AboutNewsSection({
                       href={parameter.href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="group min-w-0 transition-colors"
+                      className="group flex min-w-0 flex-col transition-colors"
                     >
                       {parameterContent}
                     </a>
                   ) : (
-                    <article key={parameter.id} className="min-w-0">
+                    <article key={parameter.id} className="flex min-w-0 flex-col">
                       {parameterContent}
                     </article>
                   )
@@ -260,12 +263,13 @@ export function AboutNewsSection({
                     <tr key={entry.id} className="transition-colors hover:bg-hover">
                       <td className={cn(PHONE_INDEX_BODY, "py-2.5 align-top text-[13px]")}>{changelog.pageStart + index + 1}</td>
                       <th scope="row" className="px-4 py-2.5 text-left align-top max-sm:px-2">
-                        {/* Two lines at most, each cut on its own (a row stacked 3 lines at 1440 and 5 rows at 375). */}
+                        {/* Two lines at most, each cut on its own (a row stacked 3 lines at 1440 and 5 rows at 375).
+                            From `sm` the second runs on under Previous and Current, whose own second line is empty. */}
                         <span className="block truncate text-[13px] font-medium text-foreground" title={parameterLabel}>
                           {parameterLabel}
                         </span>
-                        <span className="mt-0.5 block truncate text-[12px] font-normal leading-snug text-muted-foreground">
-                          {t(entry.source)} · {shortExecutor(t(entry.executor))}
+                        <span className="mt-0.5 block truncate text-[12px] font-normal leading-snug sm:w-[200%] rtl:sm:w-full text-muted-foreground">
+                          {t(entry.source)} · {t(shortExecutor(entry.executor))}
                         </span>
                       </th>
                       <PhoneFigureColumnCell className="py-2.5 align-top">

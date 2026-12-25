@@ -14,7 +14,7 @@ export function LoopClient({ pageData }: { pageData: LoopPageData }) {
   return (
     <main className="container mx-auto px-4 pb-8 pt-6 md:pt-10">
       <div className="mx-auto max-w-[1120px]">
-        {/* The page's name: a phone shows it above the figures, as Umbrella and Rewards do (Josue, 23 Dec 2026). */}
+        {/* The page's name: a phone shows it above the figures, as Umbrella and Rewards do. */}
         <h1 className={PHONE_PAGE_TITLE_CLASS}>{t("Loop")}</h1>
         <LoopHero metrics={pageData.heroMetrics} />
         <LoopFeatured markets={pageData.featured} />

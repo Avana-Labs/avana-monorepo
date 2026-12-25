@@ -26,7 +26,7 @@ const PAIR_BUTTON_CLASS = "gap-2.5 font-normal [&_svg]:size-5"
 const ManageSheet = lazy(() => import("./manage-sheet").then((module) => ({ default: module.ManageSheet })))
 
 /**
- * A phone action bar's two buttons (C23, Josue 7 Dec 2026): the page's main action on the left in brand, and on the
+ * A phone action bar's two buttons (C23): the page's main action on the left in brand, and on the
  * right either its one other action or, when it has two or more, Manage, which opens a sheet listing them. Never three
  * or four buttons on a phone. `placeholder` draws the same boxes without links (the loading shell).
  */

@@ -11,6 +11,7 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalAction, internalMutation, internalQuery, mutation, query } from "../_generated/server";
 import { codedError } from "../codedError";
+import { shortWallet } from "../lib/format.ts";
 import { notificationInLanguage } from "../lib/notifications.ts";
 import { base64UrlDecode, isP256Point, pushRequest } from "../lib/webPush.ts";
 import { consumeWriteBudget } from "../writeRateLimit";
@@ -32,14 +33,27 @@ export const publicKey = query({
   handler: async (): Promise<string | null> => process.env.VAPID_PUBLIC_KEY?.trim() || null,
 });
 
-function checkSubscription(endpoint: string, p256dh: string, auth: string): void {
+/**
+ * The browsers' push services: Google (Chrome, Edge on Android, Opera, Brave, Samsung), Mozilla, Apple and Microsoft
+ * (Edge on Windows). A subscription is accepted, and posted to, only on one of these hosts or a name under it: any
+ * other endpoint made our server call an address of the wallet's choosing.
+ */
+const PUSH_SERVICE_HOSTS = ["fcm.googleapis.com", "jmt17.google.com", "push.services.mozilla.com", "push.apple.com", "notify.windows.com"];
+
+/** Whether the endpoint is a browser push service's, over https on its normal port. */
+export function isPushServiceEndpoint(endpoint: string): boolean {
   let url: URL;
   try {
     url = new URL(endpoint);
   } catch {
-    throw codedError("INVALID_SUBSCRIPTION: endpoint");
+    return false;
   }
-  if (url.protocol !== "https:" || endpoint.length > 1024) throw codedError("INVALID_SUBSCRIPTION: endpoint");
+  if (url.protocol !== "https:" || url.port !== "" || url.username !== "" || url.password !== "") return false;
+  return PUSH_SERVICE_HOSTS.some((host) => url.hostname === host || url.hostname.endsWith(`.${host}`));
+}
+
+function checkSubscription(endpoint: string, p256dh: string, auth: string): void {
+  if (endpoint.length > 1024 || !isPushServiceEndpoint(endpoint)) throw codedError("INVALID_SUBSCRIPTION: endpoint");
   const valid = (s: string, check: (b: Uint8Array) => boolean) => {
     if (s.length > 200 || !/^[A-Za-z0-9_-]+=*$/.test(s)) return false;
     try {
@@ -127,12 +141,14 @@ export const send = internalAction({
     const gone: Id<"pushSubscriptions">[] = [];
     await Promise.all(
       subscriptions.map(async (s) => {
+        // Stored before only push services were accepted.
+        if (!isPushServiceEndpoint(s.endpoint)) return void gone.push(s._id);
         try {
           const { url, init } = await pushRequest(s, payload, vapid);
           const res = await fetch(url, { ...init, signal: AbortSignal.timeout(10_000) });
           if (res.status === 404 || res.status === 410) gone.push(s._id);
           else if (res.ok) sent++;
-          else console.warn(`push ${res.status} for a subscription of ${n.wallet}`);
+          else console.warn(`push ${res.status} for a subscription of ${shortWallet(n.wallet)}`);
         } catch (e) {
           console.warn(`push failed: ${e instanceof Error ? e.message : String(e)}`);
         }

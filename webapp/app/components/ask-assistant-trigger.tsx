@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { Sparkles } from "@/app/components/icons"
+import { VoiceLiveDot } from "@/app/components/voice-live-dot"
 import { triggerPageLoading } from "@/app/lib/page-loading"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { askAIHref } from "@/app/lib/ask-ai/navigation"
@@ -58,7 +59,10 @@ export function AskAssistantTrigger({
       }
     >
       {iconOnly ? (
-        <Sparkles className="h-5 w-5" />
+        <span className="relative">
+          <Sparkles className="h-5 w-5" />
+          <VoiceLiveDot className="-end-1 -top-1" />
+        </span>
       ) : (
         <>
           <Sparkles className="h-4 w-4 shrink-0 text-foreground lg:h-[17px] lg:w-[17px]" />

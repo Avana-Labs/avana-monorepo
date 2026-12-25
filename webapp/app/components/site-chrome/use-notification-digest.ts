@@ -9,11 +9,12 @@ import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { getAppSettings, setAppSettings, type HealthFactorAlert } from "@/app/lib/settings/app-settings"
+import { currentHref } from "@/app/lib/stored-links"
 import { usePriceFor } from "@/app/lib/prices/token-prices-context"
 import { readStakesCopy } from "@/app/lib/umbrella/use-umbrella-stakes"
 import { chainUmbrellaDeployments, type UmbrellaStake } from "@/app/lib/umbrella/stake-read"
 import type { Digest, DigestItem } from "./notification-digest"
-import { useSandboxAlertArgs } from "./use-notification-feed"
+import { setSandboxPositionAlert, useSandboxAlertArgs } from "./use-notification-feed"
 
 export type AskAiQuota = { used: number; limit: number }
 
@@ -51,10 +52,18 @@ export function useNotificationDigest(): NotificationDigest {
     return ready.length === 0 ? digest : { ...digest, needs: [...ready, ...digest.needs] }
   }, [digest, priceFor, stakes])
 
-  const setPositionAlert = useCallback((key: string, below: HealthFactorAlert) => {
-    const current = getAppSettings().alerts.positions ?? []
-    setAppSettings({ alerts: { positions: [...current.filter((p) => p.key !== key), { key, below }] } })
-  }, [])
+  // A chain wallet's level goes in its Settings (synced to its profile); the Sandbox wallet's stays with its session.
+  const setPositionAlert = useCallback(
+    (key: string, below: HealthFactorAlert) => {
+      if (sandbox) {
+        setSandboxPositionAlert(key, below)
+        return
+      }
+      const current = getAppSettings().alerts.positions ?? []
+      setAppSettings({ alerts: { positions: [...current.filter((p) => p.key !== key), { key, below }] } })
+    },
+    [sandbox],
+  )
 
   return { wallet, sandbox, digest: merged, quota, setPositionAlert }
 }
@@ -64,7 +73,7 @@ export const DIGEST_REFRESH_MS = 5 * 60_000
 
 /*
  * The chain digest's last answer per wallet and alert levels, kept for the tab: the bell, the banner and the drawer read
- * the same answer, so the drawer opens on its numbers (Josue, 22 Dec: no "Loading…"), and callers mounting together
+ * the same answer, so the drawer opens on its numbers (no "Loading…"), and callers mounting together
  * share one request.
  */
 const digestAnswers = new Map<string, Digest | null>()
@@ -76,6 +85,16 @@ const subscribeDigest = (listener: () => void) => {
     digestListeners.delete(listener)
   }
 }
+const withCurrentHref = (item: DigestItem): DigestItem => ({ ...item, href: currentHref(item.href) })
+/** The digest with every link it shows at today's address (a notification keeps the one it was saved with). */
+export function withCurrentHrefs(digest: Digest): Digest {
+  return {
+    ...digest,
+    needs: digest.needs.map(withCurrentHref),
+    watch: digest.watch.map(withCurrentHref),
+    critical: digest.critical && withCurrentHref(digest.critical),
+  }
+}
 function askDigest(key: string): Promise<void> {
   const asking = digestAsking.get(key)
   if (asking) return asking
@@ -85,7 +104,7 @@ function askDigest(key: string): Promise<void> {
   }
   const request = sharedQueryOnce(api.wallet.notifications.digest, JSON.parse(key)).then(
     (value) => {
-      if (value !== undefined) answered(value as Digest)
+      if (value !== undefined) answered(value && withCurrentHrefs(value as Digest))
     },
     () => answered(null),
   )

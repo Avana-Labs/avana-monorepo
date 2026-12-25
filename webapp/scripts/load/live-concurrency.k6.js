@@ -56,7 +56,7 @@ const MAX_ERROR_RATE = Number(__ENV.MAX_ERROR_RATE || 0.01)
 const READ_ENDPOINTS = [
   "/", // home / market overview shell
   "/borrow", // market list read path
-  "/lend", // supply market read path
+  "/earn", // supply market read path
   "/portfolio", // portfolio/balance read path
 ]
 

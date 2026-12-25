@@ -35,7 +35,7 @@ function ConnectedWalletSlot({ size }: { size: WalletControlSize }) {
   const { cta } = walletButtonClasses(size)
   // Until the SDK's control lands in the slot (the first click of a visit downloads it), the header keeps a control in
   // its place: "Connecting…" in the Connect button's box, or the signed-in wallet's pill. It hides itself the moment the
-  // slot has content, so the header never loses the button and nothing shifts (Josue, 23 Dec 2026).
+  // slot has content, so the header never loses the button and nothing shifts.
   const fallback = token?.wallet ? (
     <AccountTrigger size={size} address={token.wallet} aria-hidden tabIndex={-1} />
   ) : (

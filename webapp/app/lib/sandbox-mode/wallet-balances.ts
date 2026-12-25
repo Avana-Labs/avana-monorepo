@@ -1,9 +1,10 @@
 "use client"
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useEffect, useMemo, useState } from "react"
+import { useMemo } from "react"
 import { makeFunctionReference } from "convex/server"
 import { useSharedQuery } from "@/app/lib/convex/shared-client-query"
+import { useHasMounted } from "@/app/lib/ui/use-has-mounted"
 import type { UserAssetBalance } from "@/app/lib/swap-system/contracts"
 
 /** The Sandbox engine's per-product balances of a wallet (answered by the Sandbox Convex client). */
@@ -12,7 +13,7 @@ const productBalancesRef = makeFunctionReference<"query">("wallet/productBalance
 /**
  * The wallet's buckets, asked of the tab's Sandbox engine itself and not of the nearest Convex provider. Ask AI's
  * page sits under its own backend connection, so `useQuery` there asked the backend, got nothing, and the panel
- * read "Wallet · 0, $0.00" with a net value $464K under the Portfolio's (QA, 22 Dec 2026).
+ * read "Wallet · 0, $0.00" with a net value $464K under the Portfolio's.
  */
 function useSandboxBuckets(walletId: string | null | undefined): Buckets | null | undefined {
   return useSharedQuery(productBalancesRef, walletId ? { wallet: walletId } : "skip") as Buckets | null | undefined
@@ -69,9 +70,8 @@ export function sandboxBalanceRows(buckets: Buckets, walletId: string): UserAsse
 /** The Sandbox wallet's balance rows; undefined while the engine answers. */
 export function useSandboxWalletBalances(walletId: string | null | undefined): UserAssetBalance[] | undefined {
   // The first render matches the server's (still loading), even when a later-loading component finds the
-  // balances already read by the tab: the rows appear after mount.
-  const [mounted, setMounted] = useState(false)
-  useEffect(() => setMounted(true), [])
+  // balances already read by the tab: there the rows appear after hydration.
+  const mounted = useHasMounted()
   const buckets = useSandboxBuckets(walletId)
   return useMemo(
     () =>
@@ -97,8 +97,7 @@ export type SandboxLoopAvailableBalance = {
 export function useSandboxLoopAvailableBalances(
   walletId: string | null | undefined,
 ): SandboxLoopAvailableBalance[] | undefined {
-  const [mounted, setMounted] = useState(false)
-  useEffect(() => setMounted(true), [])
+  const mounted = useHasMounted()
   const buckets = useSandboxBuckets(walletId)
   return useMemo(() => {
     if (!mounted || buckets === undefined) return undefined

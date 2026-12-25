@@ -15,6 +15,7 @@ describe("verifySiweSignature", () => {
           address: account.address,
           message,
           signature,
+          chainId: 1,
         },
         verifySmartAccount,
       ),
@@ -35,6 +36,7 @@ describe("verifySiweSignature", () => {
           address: smartAccount,
           message,
           signature,
+          chainId: 1,
         },
         verifySmartAccount,
       ),
@@ -43,6 +45,7 @@ describe("verifySiweSignature", () => {
       address: smartAccount,
       message,
       signature,
+      chainId: 1,
     })
   })
 
@@ -58,6 +61,7 @@ describe("verifySiweSignature", () => {
           address: claimedAddress,
           message,
           signature,
+          chainId: 1,
         },
         vi.fn().mockResolvedValue(false),
       ),

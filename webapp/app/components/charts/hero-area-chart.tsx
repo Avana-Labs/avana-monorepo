@@ -2,6 +2,7 @@
 
 import { CHART_DOT_GRID_CLASS } from "@/app/components/charts/dot-grid"
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { CHART_RANGE_LABELS, getChartTickIndexes } from "./chart-data"
 import { formatChartAxis, formatChartValue } from "./format"
 import { HERO_CHART_FILL_OPACITY, HERO_CHART_TONES } from "./hero-chart-style"
@@ -43,11 +44,6 @@ type HeroAreaChartProps = {
   showYAxisPill?: boolean
   /** Fade the series to the right of the scrub cursor. Defaults on. */
   fadeAfterScrub?: boolean
-  /**
-   * Room kept clear under the line for controls laid over the chart's foot (Portfolio's line tabs and ranges). The fill
-   * runs on under them to the chart's bottom edge and fades out there, so they sit on the chart's own colour.
-   */
-  footerInset?: number
   /**
    * The value axis on the right, the dates under the chart and the value pill on the axis. Defaults on (the detail
    * pages); off, the line runs to the chart's right and bottom edges and the hover readout stays (Portfolio 2, P24).
@@ -96,8 +92,6 @@ export function buildHeroAreaGeometry(
   domainMax?: number,
   /** With the value axis and the dates, the plot leaves them a gutter on the right and at the bottom. */
   axes = true,
-  /** Room under the line for controls over the chart's foot; the fill still runs to the bottom edge. */
-  footerInset = 0,
   /** The series' highest possible value (100 for a utilization %): the auto top of the axis stops there. */
   valueCeiling?: number,
 ) {
@@ -122,9 +116,9 @@ export function buildHeroAreaGeometry(
   // the chart, so the empty top is cropped: the line keeps only room for its end dot's pulse.
   const top = axes ? 58 : 12
   // Without the axes, the line keeps only room for its end dot at the bottom and runs to the right edge.
-  const bottom = footerInset > 0 ? footerInset : axes ? 34 : 8
+  const bottom = axes ? 34 : 8
   const left = 0
-  // C35 (Josue, 7 Dec 2026): the gutter holds the value labels ("$118.0M" is about 49px at 12px) plus the end dot's
+  // C35: the gutter holds the value labels ("$118.0M" is about 49px at 12px) plus the end dot's
   // pulse (18px radius), so the line and its live dot stop short of the numbers instead of running into them.
   const right = axes ? (width < 640 ? 68 : 78) : 0
   const values = data.map((point) => point.value)
@@ -139,7 +133,7 @@ export function buildHeroAreaGeometry(
   let min = domainMin ?? (rawMin >= 0 ? Math.max(0, auto) : auto)
   // The 28% headroom is room for that balance too; without the axes the line rises to the top, as it sits on the floor.
   let max = domainMax ?? rawMax + Math.max(4, valueSpan * (axes ? 0.28 : 0.08))
-  // A utilization axis stops at 100%: the headroom over a 95% line read "110%" (R1#18, 23 Dec 2026).
+  // A utilization axis stops at 100%: the headroom over a 95% line read "110%" (R1#18).
   const capped = domainMax === undefined && valueCeiling !== undefined && rawMax <= valueCeiling && max > valueCeiling
   if (capped) max = valueCeiling
   const maxFixed = domainMax !== undefined || capped
@@ -227,7 +221,7 @@ export function buildHeroAreaGeometry(
     labeledXAxisTicks.push(tick)
   }
   const linePath = monotoneLinePath(points)
-  const fillFoot = footerInset > 0 ? height : height - bottom
+  const fillFoot = height - bottom
   const areaPath = `${linePath} L ${points[points.length - 1].x} ${fillFoot} L ${points[0].x} ${fillFoot} Z`
   return { points, linePath, areaPath, axisTicks, xAxisTicks: labeledXAxisTicks, left, right, top, bottom, min, max }
 }
@@ -250,9 +244,9 @@ export function HeroAreaChart({
   showTooltip = false,
   showYAxisPill = true,
   fadeAfterScrub = true,
-  footerInset = 0,
   showAxes = true,
 }: HeroAreaChartProps) {
+  const { t } = useTranslation()
   const shellRef = useRef<HTMLDivElement | null>(null)
   const [dimensions, setDimensions] = useState({ width: 1_000, height })
   const [scrub, setScrub] = useState<HeroScrubSample | null>(null)
@@ -295,21 +289,16 @@ export function HeroAreaChart({
         domainMin,
         domainMax,
         showAxes,
-        footerInset,
         valueCeiling,
       ),
-    [activeRange, data, dimensions, formatYAxis, domainMin, domainMax, showAxes, footerInset, valueCeiling],
+    [activeRange, data, dimensions, formatYAxis, domainMin, domainMax, showAxes, valueCeiling],
   )
   const cursorBottom = geometry.bottom || 34
   const lastPoint = geometry.points[geometry.points.length - 1]
   const chartShellClassName =
     className ??
     [
-      // The dots fade out at the edges. Under controls on the chart's foot (Portfolio) they also fade in from nothing at
-      // the top and out again before the controls, so the chart has no hard top edge and no dots behind the controls.
-      footerInset > 0
-        ? "relative before:pointer-events-none before:absolute before:inset-0 before:bg-[radial-gradient(circle_at_1px_1px,rgba(0,0,0,0.12)_1px,transparent_0)] before:[background-size:18px_18px] before:[mask-image:linear-gradient(to_bottom,transparent,black_28%,black_58%,transparent_84%),radial-gradient(ellipse_at_center,black_58%,transparent_100%)] before:[mask-composite:intersect] before:content-[''] dark:before:bg-[radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.12)_1px,transparent_0)]"
-        : `relative ${CHART_DOT_GRID_CLASS}`,
+      `relative ${CHART_DOT_GRID_CLASS}`,
       height === 240 ? "h-[210px] sm:h-[240px]" : "",
     ]
       .filter(Boolean)
@@ -354,19 +343,17 @@ export function HeroAreaChart({
       data-testid="hero-area-chart"
     >
       <svg
-        aria-label="Market value trend"
+        aria-label={t("Market value trend")}
         role="img"
         // Left to right in an Arabic page too: an RTL "end" anchor drew the value axis past the right edge and the first
-        // date past the left one (23 Dec review). Time runs left to right on every chart.
+        // date past the left one. Time runs left to right on every chart.
         className="size-full overflow-visible [direction:ltr]"
         viewBox={`0 0 ${dimensions.width} ${dimensions.height}`}
       >
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={color.fill} stopOpacity={HERO_CHART_FILL_OPACITY.top} />
-            {/* Under controls on the chart's foot the fill fades out to nothing at the bottom edge, as the line fades in
-                at the left. */}
-            <stop offset="100%" stopColor={color.fill} stopOpacity={footerInset > 0 ? 0 : HERO_CHART_FILL_OPACITY.bottom} />
+            <stop offset="100%" stopColor={color.fill} stopOpacity={HERO_CHART_FILL_OPACITY.bottom} />
           </linearGradient>
           <linearGradient id={`${gradientId}-leftFade`} x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" stopColor="#fff" stopOpacity="0" />
@@ -421,7 +408,7 @@ export function HeroAreaChart({
                 d={geometry.linePath}
                 fill="none"
                 stroke={color.stroke}
-                strokeWidth="2.5"
+                strokeWidth="1.25"
                 vectorEffect="non-scaling-stroke"
               />
             ) : null}
@@ -455,10 +442,10 @@ export function HeroAreaChart({
               <circle
                 cx={scrub.x}
                 cy={scrub.y}
-                r="5"
+                r="4"
                 fill={color.stroke}
                 stroke="hsl(var(--background))"
-                strokeWidth="2.5"
+                strokeWidth="1.5"
               />
             </>
           ) : lastPoint ? (
@@ -472,10 +459,10 @@ export function HeroAreaChart({
               <circle
                 cx={lastPoint.x}
                 cy={lastPoint.y}
-                r="5.5"
+                r="4"
                 fill={color.stroke}
                 stroke="hsl(var(--background))"
-                strokeWidth="2.5"
+                strokeWidth="1.5"
               />
             </>
           ) : null}
@@ -496,7 +483,7 @@ export function HeroAreaChart({
                     y1={y}
                     y2={y}
                     stroke={stroke}
-                    strokeWidth="1.5"
+                    strokeWidth="1"
                     strokeDasharray="5 4"
                     vectorEffect="non-scaling-stroke"
                   />

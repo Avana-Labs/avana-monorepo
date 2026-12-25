@@ -66,13 +66,13 @@ export const searchMarketsTool: Tool = createTool({
   description:
     "Search Avana's canonical Convex market catalog and fresh cached provider data. Use for prices, pools, rates, liquidity, and supported markets. Never infer live values when this returns no fresh provider data.",
   inputSchema: z.object({ query: z.string().min(1).max(200), limit: z.number().int().min(1).max(20).optional() }),
-  execute: (ctx, input): Promise<unknown> => ctx.runQuery(api.askAITools.searchMarkets, input),
+  execute: (ctx, input): Promise<unknown> => ctx.runQuery(internal.askAITools.searchMarkets, input),
 })
 
 export const readPoolMetricsTool: Tool = createTool({
   description: "Read fresh canonical Convex metrics for a specific Avana market or pool.",
   inputSchema: z.object({ marketId: z.string().min(1).max(160) }),
-  execute: (ctx, input): Promise<unknown> => ctx.runQuery(api.askAITools.poolMetrics, input),
+  execute: (ctx, input): Promise<unknown> => ctx.runQuery(internal.askAITools.poolMetrics, input),
 })
 
 export function createAskAITurnTools(turnId: Id<"askAITurns">, prompt: string) {

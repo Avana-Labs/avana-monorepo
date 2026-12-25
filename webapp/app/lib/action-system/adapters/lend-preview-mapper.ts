@@ -3,6 +3,7 @@ import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/c
 import { frontendFeeBps, frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { earnApyFigures } from "@/app/lib/lend-system/earn-apy"
+import { maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { tokenFigure, walletFlowUi } from "@/app/lib/action-system/wallet-flow"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import {
@@ -26,10 +27,22 @@ function suppliedRow(id: string, preview: LendTransactionPreview, symbol: string
   const after = suppliedLabel(preview.after.suppliedAmount, preview.after.suppliedValueUsd, symbol)
   return {
     id,
-    label: "Deposited",
+    label: "Net balance",
     value: formatActionUsdBeforeAfter(preview.before.suppliedValueUsd, preview.after.suppliedValueUsd),
     before,
     after,
+  }
+}
+
+/** What a deposit earns in a year at its APY, rewards and the risk premium in, before → after. */
+function annualEarningsRow(before: { usd: number; apy: number }, after: { usd: number; apy: number }): ActionMetricRow {
+  const [from, to] = [before.usd * before.apy, after.usd * after.apy]
+  return {
+    id: "annual-earnings",
+    label: "Annual projected earnings",
+    value: formatActionUsdBeforeAfter(from, to),
+    before: formatActionUsd(from),
+    after: formatActionUsd(to),
   }
 }
 
@@ -90,7 +103,7 @@ function basePreviewFields(
       : overDeposit
         ? OVER_DEPOSIT
         : (preview.validationErrors[0] ?? "Action unavailable")
-  // The button's two words (R1#9, 23 Dec 2026): "Not available" and "Insufficient USDT" said neither what was wrong.
+  // The button's two words (R1#9): "Not available" and "Insufficient USDT" said neither what was wrong.
   const blockedCta = dust ? STATUS_LINES.amountBelowMinimum : overDeposit ? STATUS_LINES.exceedsDeposit : null
   const fee = {
     symbol: options.symbol,
@@ -137,23 +150,32 @@ export const DUST_AMOUNT = "Amount too small"
 
 const YEAR_MS = 365 * 24 * 3600 * 1000
 
-const OVER_BALANCE = "The amount exceeds your wallet balance."
+export const OVER_BALANCE = "The amount exceeds your wallet balance."
 
 /** A withdrawal of more than the deposit holds. */
 const OVER_DEPOSIT = "The amount exceeds your deposit."
 
 /**
  * The most a wallet can deposit, the fee pulled on top: the amount whose deposit and fee add up to the balance,
- * balance ÷ (1 + rate). Balance less the fee on the whole balance left 0.03 USDC behind on 25,000 (R1#10, 23 Dec 2026).
+ * balance ÷ (1 + rate). Balance less the fee on the whole balance left 0.03 USDC behind on 25,000 (R1#10).
  * A fee held at its dollar cap leaves balance − cap, which is then more.
  */
-export function lendDepositMax(balance: number, priceUsd: number): number {
+export function lendDepositMax(balance: number, priceUsd: number, feeAction: "supply" | "repay" = "supply"): number {
   if (!(priceUsd > 0) || !(balance > 0)) return Math.max(0, balance)
-  const feeTokens = (amount: number) => frontendFeeUsd("supply", amount * priceUsd) / priceUsd
-  const proportional = balance / (1 + frontendFeeBps("supply") / 10_000)
+  const feeTokens = (amount: number) => frontendFeeUsd(feeAction, amount * priceUsd) / priceUsd
+  const proportional = balance / (1 + frontendFeeBps(feeAction) / 10_000)
   const capped = balance - feeTokens(balance)
   const fits = capped + feeTokens(capped) <= balance * (1 + 1e-12)
   return Math.max(0, fits ? Math.max(proportional, capped) : proportional)
+}
+
+/**
+ * What a Sandbox deposit of the typed amount sends: `lendDepositMax` itself when the field holds Max, which it shows cut
+ * down to the token's decimals (that cut left 0.004981 of the token behind), else the typed amount.
+ */
+export function sandboxDepositAmount(typed: number, balance: number, priceUsd: number): number {
+  const max = lendDepositMax(balance, priceUsd)
+  return max > 0 && typed === Number(maxFillAmount(max, tokenInputDecimals(priceUsd))) ? max : typed
 }
 
 /**
@@ -184,7 +206,9 @@ export function mapLendDepositPreviewToActionUi(
   // use one price while the before/after position metrics use another.
   const beforeSupplied = preview.before.suppliedValueUsd
   const afterSupplied = preview.after.suppliedValueUsd
-  const afterApy = preview.after.currentApy
+  // The engine's rate holds the rewards, which have their own row: counted in the Deposit APY too, frxUSD read 3.52%
+  // beside the Earn list's 2.52%.
+  const afterApy = Math.max(0, preview.after.currentApy - Math.max(0, options.rewardsApy))
   const afterEarned = preview.after.totalEarnedUsd
   const beforeRewards = preview.before.rewardsEarnedUsd
   const afterRewards = preview.after.rewardsEarnedUsd
@@ -196,7 +220,9 @@ export function mapLendDepositPreviewToActionUi(
   // The fee is pulled on top of the deposit, so the wallet must hold both: the whole balance reverted on chain.
   const total = options.amount + (amountUsd > 0 ? (frontendFeeUsd("supply", amountUsd) * options.amount) / amountUsd : 0)
   const allowed = preview.allowed && total <= options.balanceAmount * (1 + 1e-9)
-  const walletLeft = tokenFigure(Math.max(0, options.balanceAmount - total), options.symbol)
+  // A Max deposit leaves a rounding crumb at most: "0.00", never "<0.000001".
+  const left = options.balanceAmount - total
+  const walletLeft = tokenFigure(left > options.balanceAmount * 1e-8 ? left : 0, options.symbol)
   // The Earn row's two figures: "Deposit APY 3.63%" and, under it, "Risk premium +0.89%" (4.52% earned).
   const { base: baseApyLabel, premiumLabel } = depositRate(afterApy, options.riskPremiumApy)
 
@@ -216,8 +242,12 @@ export function mapLendDepositPreviewToActionUi(
     // The supplied value and the wallet before → after. Rewards and earnings only once there are any: a first deposit
     // read "Rewards APY 0.00%" and "Lifetime earnings $0.00" (S7-11).
     metrics: [
+      annualEarningsRow(
+        { usd: beforeSupplied, apy: preview.before.currentApy },
+        { usd: afterSupplied, apy: preview.after.currentApy },
+      ),
       suppliedRow("supplied-value", preview, options.symbol),
-      // The wallet the deposit draws on, before → after (pro.aave.com's review, 18 Dec).
+      // The wallet the deposit draws on, before → after (pro.aave.com's review).
       ...(allowed && options.amount > 0
         ? [
             {
@@ -270,21 +300,28 @@ export function mapLendWithdrawPreviewToActionUi(
     liveAccrual?: boolean
     /** The market's Deposit APY (a fraction, rewards apart): what the interest earned grows at, as on Portfolio. */
     supplyApy?: number
+    /** The rewards inside the engine's rate (a fraction); without it, what that rate holds over `supplyApy`. */
+    rewardsApy?: number
     /** What borrowers' collateral risk premiums add on top of the APY (a fraction): the deposit page's "Risk premium" row. */
     riskPremiumApy?: number
   },
 ): ActionPreviewUi {
   const beforeSupplied = preview.before.suppliedValueUsd
   const afterSupplied = preview.after.suppliedValueUsd
-  const beforeApy = preview.before.currentApy
+  // The engine's rate holds the rewards; the Deposit APY is without them, as the Earn list and the deposit page show it.
+  const rewardsApy = Math.max(
+    0,
+    options.rewardsApy ?? (options.supplyApy != null ? preview.before.currentApy - options.supplyApy : 0),
+  )
+  const beforeApy = Math.max(0, preview.before.currentApy - rewardsApy)
   // Nothing left supplied earns nothing: the row keeps the APY the supply had.
-  const afterApy = afterSupplied > 0 ? preview.after.currentApy : beforeApy
+  const afterApy = afterSupplied > 0 ? Math.max(0, preview.after.currentApy - rewardsApy) : beforeApy
   // As the deposit page: the base Deposit APY, with the premium on its own row (it read "APY 2.84%", premium in).
   const beforeRate = depositRate(beforeApy, options.riskPremiumApy)
   const afterRate = depositRate(afterApy, options.riskPremiumApy)
   const apyChanges = beforeRate.base !== afterRate.base
   const maxWithdrawable = preview.maxWithdrawable ?? options.balanceAmount
-  // Portfolio's Earned figure (R1#8, 23 Dec 2026): the interest the deposit has earned, rewards apart, in dollars, growing
+  // Portfolio's Earned figure (R1#8): the interest the deposit has earned, rewards apart, in dollars, growing
   // at the Deposit APY. The review read "$10.8249 → $10.8249" (interest and rewards, 4 decimals) beside Portfolio's $6.42.
   const priceUsd =
     options.assetPriceUsd && options.assetPriceUsd > 0
@@ -316,7 +353,7 @@ export function mapLendWithdrawPreviewToActionUi(
       marketLabel: options.marketLabel,
       balanceLabel: "Deposited",
       balanceAmount: options.balanceAmount,
-      rateLabel: "Deposit APY",
+      rateLabel: "Position APY",
       // An unchanged APY reads once ("4.58%"), not "4.58% -> 4.58%".
       rateValue: apyChanges ? formatActionBeforeAfter(beforeRate.base, afterRate.base) : afterRate.base,
       // A blocked withdrawal (more than is deposited) leaves the position as is: the typed amount keeps its value, so
@@ -330,6 +367,10 @@ export function mapLendWithdrawPreviewToActionUi(
     // The position after, its APY, and the interest it earned when there is any to the cent (S7-45): the liquidity, the
     // withdrawable balance and "interest included" said nothing the Supplied row does not.
     metrics: [
+      annualEarningsRow(
+        { usd: beforeSupplied, apy: preview.before.currentApy },
+        { usd: afterSupplied, apy: preview.after.currentApy },
+      ),
       suppliedRow("supplied-remaining", preview, options.symbol),
       ...details([
         ...(afterRate.premiumLabel

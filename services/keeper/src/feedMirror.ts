@@ -84,7 +84,7 @@ export type HashSigner = (hash: Hex) => Promise<Hex>;
 
 /**
  * The signed `transmit` arguments of one report whose three observations are `answer`, at `timestamp`, in the epoch
- * after the aggregator's `epoch` (round 1), under config `digest`; signed by the first f + 1 of `signers`.
+ * after the aggregator's `epoch`, under config `digest`; signed by the first f + 1 of `signers`.
  */
 export async function reportArgs(digest: Hex, epoch: number, timestamp: number, answer: bigint, signers: readonly HashSigner[]): Promise<TransmitArgs> {
   if (signers.length < F + 1) throw new Error(`a report needs ${F + 1} signatures`);

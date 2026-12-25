@@ -4,7 +4,7 @@ import { fetchBorrowPage } from "@/app/lib/data/providers/borrow"
 import type { BorrowableAsset } from "@/app/lib/borrow-market-rows"
 
 /**
- * E1 (23 Dec, a repeat): search "GHO" on Sandbox listed 12 of the 17 rows Borrow → Borrowable lists. Search dropped
+ * E1 (a repeat): search "GHO" on Sandbox listed 12 of the 17 rows Borrow → Borrowable lists. Search dropped
  * every Solana Spoke (Meteora DAMM V2, Meteora DLMM, Orca Stablecoins, PumpSwap, Raydium Concentrated) and keyed rows
  * by their figures. The rows are read here as the Borrow page reads them (the Sandbox snapshot).
  */

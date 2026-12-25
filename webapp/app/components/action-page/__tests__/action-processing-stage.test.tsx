@@ -47,7 +47,7 @@ describe("ActionProcessingStage", () => {
     expect(screen.queryByText("Keep running")).toBeNull()
   })
 
-  // M19 (3 Dec 2026): a Loop's amount is in dollars, and the icon circle drew "$1," from "$1,000.00". An LP pair's
+  // M19: a Loop's amount is in dollars, and the icon circle drew "$1," from "$1,000.00". An LP pair's
   // action shows the pair's two icons, as its receipt does.
   it("shows an LP pair's two icons, not a placeholder cut from its dollar amount", () => {
     const { container } = render(
@@ -62,7 +62,7 @@ describe("ActionProcessingStage", () => {
     expect(within(container).queryByText("$1,")).toBeNull()
   })
 
-  // 17 Dec Sepolia run: after signing, the button still read "Confirm in wallet" while the block was awaited, and
+  // After signing, the button still read "Confirm in wallet" while the block was awaited, and
   // a batch's pending line had no hash.
   it("stops asking for the wallet once it has signed, and links the hash as soon as it is known", () => {
     render(<ActionProcessingStage verb="Deposit" preview={preview} closeHref="/earn" />)

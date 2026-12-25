@@ -1,7 +1,7 @@
 // @vitest-environment edge-runtime
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// A rewind takes back everything the import derived from the logs it removes (B10, 23 Dec): the wallet's notifications,
+// A rewind takes back everything the import derived from the logs it removes (B10): the wallet's notifications,
 // quest and fee points, supply volume and its quest, first sign, referral activation and the owner's "3 active" quest,
 // and the "Rewards ready" notices those points sent. What a remaining log still earns stays, moved to that log's time.
 

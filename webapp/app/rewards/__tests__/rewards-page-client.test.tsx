@@ -141,9 +141,23 @@ describe("Rewards in Sandbox", () => {
     renderPage()
     expect(screen.getAllByText("1,287 AVA").length).toBeGreaterThan(0)
     const claim = screen.getAllByText("Redeem AVA").map((node) => node.closest("a"))
-    expect(claim.some((link) => link?.getAttribute("href")?.startsWith("/actions/rewards/claim"))).toBe(true)
+    expect(claim.some((link) => link?.getAttribute("href")?.startsWith("/actions/redeem"))).toBe(true)
     // Season 1 progress: the quests the wallet's history completed read Earned.
     expect(screen.getAllByText("Earned").length).toBeGreaterThanOrEqual(3)
+  })
+
+  // The quests waited for the wallet's record, so the first picture (the page's largest paint)
+  // started seconds late and the footer moved when they came.
+  it("has the quest cards in place before the wallet's record arrives, the first picture first, no state claimed yet", () => {
+    state.reads = { ...SANDBOX_READS, "wallet/rewards:summary": undefined }
+    const { container } = renderPage()
+    expect(screen.getByText("Make your first deposit")).toBeInTheDocument()
+    const pictures = [...container.querySelectorAll<HTMLImageElement>("[data-carousel-card] img.h-24")]
+    expect(pictures).toHaveLength(12)
+    expect(pictures[0]).toHaveAttribute("fetchpriority", "high")
+    expect(pictures.filter((picture) => picture.getAttribute("fetchpriority") === "high")).toHaveLength(1)
+    for (const button of container.querySelectorAll("[data-carousel-card] button")) expect(button).toBeDisabled()
+    expect(screen.queryByRole("button", { name: "Deposit" })).toBeNull()
   })
 
   it("shows no points-by-source line under the cards (Quests · Referral · Fees paid · Membership)", () => {
@@ -161,7 +175,7 @@ describe("Rewards in Sandbox", () => {
     expect(container.textContent).not.toMatch(/Fees paid|Membership/)
   })
 
-  // Josue, 23 Dec 2026: the "100 AVA: 0.2 bps off the Avana fee for 30 days" line under Redeem AVA is gone; the
+  // The "100 AVA: 0.2 bps off the Avana fee for 30 days" line under Redeem AVA is gone; the
   // Claimable card is its label, figure and button only.
   it("has no redeem note under the Redeemable AVA card, on any tab", () => {
     for (const tab of [undefined, "referral", "leaderboard"]) {
@@ -174,7 +188,7 @@ describe("Rewards in Sandbox", () => {
     }
   })
 
-  // 23 Dec review: on a phone the card's button moves to the page's pinned bar (no buttons inside cards); from md the
+  // On a phone the card's button moves to the page's pinned bar (no buttons inside cards); from md the
   // Claimable card keeps it. One Redeem AVA shows at each width.
   it("has one Claim button per width: the Claimable card's from md, the pinned phone bar's below, both in brand style", () => {
     const { container } = renderPage()
@@ -185,7 +199,7 @@ describe("Rewards in Sandbox", () => {
     const card = cardClaim()
     expect(card?.closest(".max-md\\:hidden")).not.toBeNull()
     for (const link of [card, bar?.querySelector("a")]) {
-      expect(link?.getAttribute("href")).toMatch(/^\/actions\/rewards\/claim/)
+      expect(link?.getAttribute("href")).toMatch(/^\/actions\/redeem/)
       expect(link?.className).toMatch(/(^|\s)bg-brand(\s|$)/)
       expect(link?.className).toMatch(/(^|\s)text-brand-foreground(\s|$)/)
     }
@@ -208,7 +222,7 @@ describe("Rewards in Sandbox", () => {
     )
   })
 
-  // Two lines at most, never three (Josue, 22 Dec); the earned quest's faded hint stays as designed (23 Dec).
+  // Two lines at most, never three; the earned quest's faded hint stays as designed.
   it("keeps each quest card's description to two lines", () => {
     const { container } = renderPage()
     const descriptions = [...container.querySelectorAll("[data-carousel-card] p")]
@@ -229,7 +243,7 @@ describe("Rewards in Sandbox", () => {
     expect(rows[1]).toHaveTextContent("Active")
   })
 
-  // F32 (Josue, 23 Dec): at 393px the wallet, date and action wrapped to two lines in 15px. On a phone every cell is one
+  // F32: at 393px the wallet, date and action wrapped to two lines in 15px. On a phone every cell is one
   // line at 14px, with the short address and a short date; the Action cell gives way with an ellipsis. Desktop as before.
   it("keeps every invited friend's cell to one line on a phone: 14px, the short address and date, cut never wrapped", async () => {
     vi.useFakeTimers({ toFake: ["Date"] })
@@ -317,6 +331,19 @@ describe("Rewards leaderboard on a chain", () => {
     expect(rows[1]).toHaveTextContent("#1")
     expect(rows[1]).toHaveTextContent("325")
     expect(screen.queryByText(/No referrals yet/)).toBeNull()
+  })
+
+  // The board leaves the server with shortened addresses: the wallet still finds itself, once.
+  it("marks the connected wallet's own row on a board of shortened addresses", () => {
+    state.sandbox = false
+    const rows = [
+      { rank: 1, wallet: "0x0000…00a1", points: 325, quests: 2, invited: 1 },
+      { rank: 2, wallet: "0xabcd…00B2", points: 150, quests: 1, invited: 0 },
+    ]
+    state.reads = { ...state.reads, "wallet/rewards:leaderboard": { rows, me: { rank: 2, points: 150, quests: 1, invited: 0 } } }
+    render(<PointsLeaderboardPanel wallet="0xABCD0000000000000000000000000000000000b2" />)
+    const shown = within(screen.getByTestId("points-leaderboard")).getAllByRole("row").slice(1)
+    expect(shown.map((row) => [row.getAttribute("data-mine"), row.children[1]!.textContent])).toEqual([[null, "0x0000…00a1"], ["true", "0xabcd…00B2(You)"]])
   })
 })
 
@@ -428,7 +455,7 @@ describe("The rewards components' default look", () => {
   it("keeps the cards: earned first, 13px labels, 20px figures, a 12px Claim beside the claimable figure", () => {
     const { container } = render(
       <DisplayPreferencesProvider>
-        <PortfolioRewardsCards earnedAmount={1250} claimableAmount={300} claimHref="/actions/rewards/claim" />
+        <PortfolioRewardsCards earnedAmount={1250} claimableAmount={300} claimHref="/actions/redeem" />
       </DisplayPreferencesProvider>,
     )
     const earned = screen.getByText("Total earned")

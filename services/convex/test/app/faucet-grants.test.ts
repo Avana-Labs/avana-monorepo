@@ -169,7 +169,7 @@ describe("faucetGrants", () => {
     vi.stubEnv("CONVEX_FAUCET_SECRET", "");
     await expect(t.mutation(api.faucetGrants.claim, { ...claimArgs(WALLET, 1), secret: "" })).rejects.toThrow(/UNAUTHORIZED/);
   });
-  test("a granted row with failed lines is re-claimed, keeps its record, and refills gas once a day", async () => {
+  test("a granted row with failed lines is re-claimed, keeps its record, and never gets its ETH twice", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-08T00:00:00Z"));
     const t = convexTest(schema, modules);
@@ -201,10 +201,28 @@ describe("faucetGrants", () => {
     expect(await t.mutation(api.faucetGrants.reclaim, reclaimArgs(13, "lines"))).toMatchObject({ state: "claimed" });
     await t.mutation(api.faucetGrants.refinish, { secret, chainId: CHAIN_ID, wallet: WALLET, claimId: claimId(13), steps: STEPS, gasRefilled: false });
 
-    expect(await t.mutation(api.faucetGrants.reclaim, reclaimArgs(8, "gas"))).toMatchObject({ state: "claimed" });
-    await t.mutation(api.faucetGrants.refinish, { secret, chainId: CHAIN_ID, wallet: WALLET, claimId: claimId(8), steps: STEPS, gasRefilled: true });
-    expect(await t.mutation(api.faucetGrants.reclaim, reclaimArgs(9, "gas"))).toEqual({ state: "wait", until: Date.now() + 86_400_000 });
-    vi.setSystemTime(Date.now() + 86_400_001);
-    expect(await t.mutation(api.faucetGrants.reclaim, reclaimArgs(10, "gas"))).toMatchObject({ state: "claimed" });
+    expect(await t.mutation(api.faucetGrants.reclaim, reclaimArgs(8, "gas"))).toMatchObject({ state: "wait" });
+  });
+});
+
+// Ten new wallets a day from one network, so one person cannot empty the faucet.
+describe("wallets from one network", () => {
+  const walletOf = (n: number) => `0x${n.toString(16).padStart(40, "0")}`;
+  const HOME = "203.0.113.7";
+  async function grantNew(t: ReturnType<typeof convexTest<typeof schema.tables>>, n: number, network?: string, chainId = CHAIN_ID) {
+    const { state } = await t.mutation(api.faucetGrants.claim, { ...claimArgs(walletOf(n), n, chainId), ...(network ? { network } : {}) });
+    if (state === "claimed")
+      await t.mutation(api.faucetGrants.finish, { secret, chainId, wallet: walletOf(n), claimId: claimId(n), outcome: { status: "done", steps: STEPS } });
+    return state;
+  }
+
+  // An office of hundreds shares one address: every new wallet behind it is funded, the same day.
+  test("any number of new wallets from one network are funded, and nothing of the network is kept", async () => {
+    const t = convexTest(schema, modules);
+    for (let n = 1; n <= 40; n++) expect(await grantNew(t, n, HOME)).toBe("claimed");
+    expect(await grantNew(t, 1, HOME)).toBe("done");
+    const rows = await t.run((ctx) => ctx.db.query("faucetGrants").collect());
+    expect(rows.every((row) => row.networkHash === undefined)).toBe(true);
+    expect(JSON.stringify(rows)).not.toContain(HOME);
   });
 });

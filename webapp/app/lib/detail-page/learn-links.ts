@@ -2,7 +2,7 @@ import { dexLinksFor } from "@/app/lib/detail-page/dex-links"
 import type { BorrowMarketId } from "@/app/lib/markets/filters"
 
 /**
- * A detail page's three "learn more" links, one click each and no menu (C36, Josue 7 Dec 2026):
+ * A detail page's three "learn more" links, one click each and no menu (C36):
  * - a pool page (Borrow pool, Loop): the pool on its DEX, X's search for the pair, the DEX on DeFiLlama;
  * - a token page (Lend, Borrow asset): the token on CoinGecko, X's search for it, Google News on it.
  */
@@ -25,7 +25,7 @@ const LOGO = {
 } as const
 
 /**
- * Each DEX's DeFiLlama page. The slugs are DeFiLlama's own (api.llama.fi/protocols, 7 Dec 2026); Aerodrome's Basic
+ * Each DEX's DeFiLlama page. The slugs are DeFiLlama's own (api.llama.fi/protocols); Aerodrome's Basic
  * pools are Aerodrome V1 and Balancer's v3 pools Balancer V3, read from the venue's name.
  */
 function defiLlamaSlug(dex: BorrowMarketId, venue: string): string {
@@ -48,8 +48,7 @@ function defiLlamaSlug(dex: BorrowMarketId, venue: string): string {
 }
 
 /**
- * CoinGecko's coin ids for the tokens the app lists, checked against api.coingecko.com/api/v3/coins/list
- * (7 Dec 2026). Any other token opens CoinGecko's search for its symbol.
+ * CoinGecko's coin ids for the tokens the app lists, checked against api.coingecko.com/api/v3/coins/list. Any other token opens CoinGecko's search for its symbol.
  */
 const COINGECKO_IDS: Readonly<Record<string, string>> = {
   USDC: "usd-coin",

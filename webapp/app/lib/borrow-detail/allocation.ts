@@ -14,7 +14,7 @@ import { formatPercent, fixedDigits } from "@/app/lib/format"
  * The one risk band of a collateral risk premium (bps), on Aave's 10–50% scale (1,000–5,000 bps of the drawn rate):
  * under 20% Low, under 30% Moderate, under 40% Elevated, else High. Both networks and every page read it (the Risk
  * Module's header, gauge and premium row, the asset pages): a 25% premium read "Low 20/100" on one page and
- * "High 68/100" on another (22 Dec QA). Inclusive on the lower bound.
+ * "High 68/100" on another. Inclusive on the lower bound.
  */
 export function riskLevelFromBps(bps: number): RiskLevel {
   return riskLevelFromScore(riskScoreFromBps(bps))

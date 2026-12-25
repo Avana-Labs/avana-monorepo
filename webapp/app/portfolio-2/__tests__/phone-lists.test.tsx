@@ -106,7 +106,7 @@ function renderBorrow(accounts: ReturnType<typeof account>[], unpledged: Unpledg
   )
 }
 
-// S7-120 (Josue): the desktop panel stacked on a phone, with collateral, debt and health repeated.
+// S7-120: the desktop panel stacked on a phone, with collateral, debt and health repeated.
 describe("an open Borrow position on a phone", () => {
   it("shows its health and each figure once and one bar, with no button: the card opens its pool's page", () => {
     renderBorrow([account("a", 1_979.71, 500, 1_083.77)])
@@ -117,7 +117,7 @@ describe("an open Borrow position on a phone", () => {
     }
     expect(within(card).getByTestId("portfolio2-phone-health").textContent).toContain("3.48")
     expect(within(card).getAllByTestId("portfolio2-health-bar")).toHaveLength(1)
-    // C23 (Josue, 21 Dec): "Borrow | Manage" was repeated under every position. One named link, no button.
+    // C23: "Borrow | Manage" was repeated under every position. One named link, no button.
     expect(within(card).queryAllByRole("button")).toHaveLength(0)
     const links = within(card).getAllByRole("link")
     expect(links).toHaveLength(1)
@@ -140,7 +140,7 @@ describe("an open Borrow position on a phone", () => {
     ])
   })
 
-  // F31 (Josue, 23 Dec): two positions in one group read as one card. The Borrow and Loop tabs share this card.
+  // F31: two positions in one group read as one card. The Borrow and Loop tabs share this card.
   it("keeps 40px between two positions: 20px above and below each card, the first flush with its heading", () => {
     renderBorrow([account("a", 1_979.71, 500, 1_083.77), account("b", 5_000, 0, 4_000)])
     const cards = screen.getAllByTestId("portfolio2-phone-position")
@@ -152,7 +152,7 @@ describe("an open Borrow position on a phone", () => {
   })
 })
 
-// S7-91 (Josue): the Borrow tab never listed the LPs the wallet could pledge.
+// S7-91: the Borrow tab never listed the LPs the wallet could pledge.
 describe("Available to pledge", () => {
   const pools = [lp("p1", "WETH / USDC", 10_000, 7_272.73), lp("p2", "USDC / USDT", 5_000, 4_300)]
 
@@ -163,12 +163,12 @@ describe("Available to pledge", () => {
     expect(rows).toHaveLength(2)
     expect(rows[0]!.textContent).toContain("$7,272.73")
     expect(rows[0]!.textContent).toContain("of $10,000.00")
-    // F30 (Josue, 23 Dec): the line under the phone figure shows, one line, cut rather than wrapped.
+    // F30: the line under the phone figure shows, one line, cut rather than wrapped.
     const caption = within(rows[0]!).getByText("of $10,000.00")
     expect(caption).toHaveClass("block", "truncate")
     expect(caption.className).not.toMatch(/(^|\s)(max-(sm|md):)?hidden(\s|$)/)
     const href = within(rows[0]!).getByRole("link").getAttribute("href")!
-    expect(href).toContain("/actions/borrow/supply?market=p1")
+    expect(href).toContain("/actions/pledge?market=p1")
     expect(decodeURIComponent(href)).toContain("return=/portfolio?tab=borrow")
     expect(section.textContent).toContain("Borrow up to $11,572.73")
     // The list says what to do next: no empty note over it.
@@ -223,7 +223,7 @@ function renderLoop(rows: DashboardLoopRow[], available: { market: LoopMarket; a
   )
 }
 
-// S7-122 and S7-94 (Josue: "This is bad"): one coin, desktop columns squeezed left, negative rates in green.
+// S7-122 and S7-94: one coin, desktop columns squeezed left, negative rates in green.
 describe("Available to loop on a phone", () => {
   it("puts the pair on the left and its Net APY on the right, a loss never green, and the row opens Loop", () => {
     renderLoop([], [
@@ -235,12 +235,12 @@ describe("Available to loop on a phone", () => {
     expect(rows[0]!.textContent).toContain("USDC / WETH")
     expect(rows[0]!.textContent).not.toContain("GHO")
     expect(rows[0]!.textContent).toContain("$13,022.00 available · at 5.10×")
-    expect(within(rows[0]!).getByText("+16.20%").className).toContain("text-success")
+    expect(within(rows[0]!).getByText("+16.20%").className).toContain("text-foreground")
     const loss = within(rows[1]!).getByText("−11.38%")
     expect(loss.className).toContain("rose")
     expect(loss.className).not.toContain("success")
     const href = within(rows[0]!).getByRole("link").getAttribute("href")!
-    expect(href).toContain("/actions/loop/loop?market=m0.162")
+    expect(href).toContain("/actions/loop?market=m0.162")
     expect(decodeURIComponent(href)).toContain("return=/portfolio?tab=loop")
     expect(screen.queryAllByRole("button")).toHaveLength(0)
     expect(screen.queryByRole("table")).toBeNull()
@@ -271,7 +271,7 @@ describe("Available to loop on a phone", () => {
   })
 })
 
-// S7-89 (Josue circled three lines of $0.00 beside $19.5K of LPs and an Umbrella stake).
+// S7-89 (three lines of $0.00 beside $19.5K of LPs and an Umbrella stake).
 describe("the hero's summary rows", () => {
   const figures = (overrides: Partial<PortfolioFigures>): PortfolioFigures => ({
     netValueUsd: 1,
@@ -288,7 +288,7 @@ describe("the hero's summary rows", () => {
   })
   const labels = (overrides: Partial<PortfolioFigures>) => summaryRows(figures(overrides)).map((row) => row.label)
 
-  // Josue, 22 Dec 2026: only what the chart draws, whatever else the wallet holds.
+  // Only what the chart draws, whatever else the wallet holds.
   it("lists only the chart's lines, whatever the wallet holds", () => {
     expect(labels({ stakedUsd: 99.96, lpBorrowUsd: 15_204, pledgedUsd: 1_979 })).toEqual(["Deposited", "Borrowed", "Health"])
     expect(labels({})).toEqual(["Deposited", "Borrowed", "Health"])

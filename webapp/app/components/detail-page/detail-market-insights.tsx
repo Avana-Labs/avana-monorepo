@@ -15,7 +15,9 @@ import { chainOracleConfiguration, type ContractRow } from "@/app/lib/detail-pag
 import { mainnetFeedFor, sandboxOracleConfiguration } from "@/app/lib/sandbox-mode/oracle"
 import { sandboxTopHolders } from "@/app/lib/sandbox-mode/top-holders"
 import { OracleConfigurationSection, type OracleConfiguration } from "./oracle-configuration"
-import { TopHoldersSection, type TopHoldersVariant } from "./top-holders"
+import { useUmbrellaMarkets } from "@/app/components/hot-markets/use-umbrella-markets"
+import { TopHoldersSection, type TopHolder, type TopHoldersVariant } from "./top-holders"
+import { umbrellaHolder } from "./umbrella-hub-supply"
 
 /**
  * The Oracle Configuration and top-holders sections of a detail page, with their data: the
@@ -179,15 +181,29 @@ function TopHolders({
     slug,
     limit: CHAIN_HOLDER_LIMIT,
   })
-  const holders = useMemo(() => {
+  // A Lend page's total counts what Umbrella supplies to the Hub itself, which the Spoke's ledger does not list.
+  const split = useFastQuery(api.hubAssets.allocationBySlug, !sandbox && scope === "lend" && slug ? { slug } : "skip")
+  const { markets: umbrellaMarkets } = useUmbrellaMarkets()
+  const holders = useMemo<TopHolder[]>(() => {
     if (!sandbox) {
-      return (chain?.rows ?? []).map((row) => ({
+      const listed = (chain?.rows ?? []).map((row) => ({
         address: row.address,
         amount: Number(row.amount),
         valueUsd: row.amountUsd,
         lastActivityAt: Math.floor(row.lastActivityAt / 1000),
         ...(row.leverage != null ? { leverage: row.leverage } : {}),
       }))
+      const umbrella =
+        chain && listed.length > 0
+          ? umbrellaHolder({
+              slices: split?.slices,
+              markets: umbrellaMarkets,
+              decimals: chain.decimals,
+              // The rows' own price, so one table values one token once.
+              priceUsd: Number(chain.totalAmount) > 0 ? chain.totalUsd / Number(chain.totalAmount) : tokenPrice,
+            })
+          : null
+      return umbrella ? [...listed, umbrella] : listed
     }
     return totalUsd
       ? sandboxTopHolders({
@@ -198,7 +214,7 @@ function TopHolders({
           ...(scope === "loop" && maxLeverage ? { leverage: { max: maxLeverage } } : {}),
         })
       : []
-  }, [chain, maxLeverage, tokenPrice, sandbox, scope, slug, totalUsd])
+  }, [chain, maxLeverage, tokenPrice, sandbox, scope, slug, split, totalUsd, umbrellaMarkets])
   // Chain modes: hidden while loading and when the page has no indexed scope.
   if (!sandbox && !chain) return null
   const tokenAmounts = sandbox ? Boolean(tokenPrice) : scope === "lend" || scope === "asset"

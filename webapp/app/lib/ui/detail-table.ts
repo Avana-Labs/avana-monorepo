@@ -20,8 +20,8 @@ export const DETAIL_CELL_CLASS = "py-2.5 align-middle"
 
 /** The row's hover surface on a middle cell, on its first cell and on its last cell (rounded ends). */
 export const DETAIL_HOVER_CLASS = TABLE_ROW_HOVER_BG
-export const DETAIL_HOVER_FIRST_CLASS = `${TABLE_ROW_HOVER_LEFT} group-hover:rounded-l-radius-lg`
-export const DETAIL_HOVER_LAST_CLASS = `${TABLE_ROW_HOVER_RIGHT} group-hover:rounded-r-radius-lg`
+export const DETAIL_HOVER_FIRST_CLASS = `${TABLE_ROW_HOVER_LEFT} group-hover:rounded-s-radius-lg`
+export const DETAIL_HOVER_LAST_CLASS = `${TABLE_ROW_HOVER_RIGHT} group-hover:rounded-e-radius-lg`
 
 /**
  * The # cell: the shared index cell at the table's 13px, with the row's rounded hover start, phones included (C49:

@@ -57,16 +57,22 @@ export function readClientIp(request: Request) {
 
 /**
  * Files a new guest session under its network for Ask AI's bot guard: Convex keeps a salted hash of the IP with the
- * session (never the IP), so bot-speed use from that network's new guests can be paused. Best effort, and never a
- * reason to refuse the session: there is no per-IP limit on guest sessions (Josue, 23 Dec 2026), and BotID screens
- * bots at the route. Without the backend URL or secret (local dev) it records nothing.
+ * session (never the IP), so bot-speed use from that network's new guests can be paused. With the browser and
+ * language it also keeps a salted hash of the device, so a person who clears cookies keeps the same day's 50 messages
+ * (never a second limit). Best effort, and never a reason to refuse the session: there is no per-IP limit on guest
+ * sessions, and BotID screens bots at the route. Without the backend URL or secret (local dev) it
+ * records nothing.
  */
-export async function recordGuestOrigin(ip: string, guestSubject: string): Promise<void> {
+export async function recordGuestOrigin(
+  ip: string,
+  guestSubject: string,
+  device?: { userAgent: string; language: string },
+): Promise<void> {
   const url = process.env.NEXT_PUBLIC_CONVEX_URL
   const secret = process.env.CONVEX_RATE_LIMIT_SECRET
   if (!url || !secret) return
   try {
-    await new ConvexHttpClient(url).mutation(api.askAI.recordGuestMint, { ip, secret, guestSubject })
+    await new ConvexHttpClient(url).mutation(api.askAI.recordGuestMint, { ip, secret, guestSubject, ...device })
   } catch (error) {
     console.error("[ask-ai] could not record a guest session's network for the bot guard", error)
   }

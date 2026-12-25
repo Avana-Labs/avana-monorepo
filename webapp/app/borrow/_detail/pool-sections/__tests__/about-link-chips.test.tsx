@@ -26,7 +26,7 @@ const STAKING = "0xA01E00000000000000000000000000000000A736"
 const RISK_MANAGER = "0x739C00000000000000000000000000000000E2C5"
 const explorer = (address: string) => `https://etherscan.io/address/${address}`
 
-/** A pool's About block (3 Dec 2026): the token, its explorer, then the market's contracts. */
+/** A pool's About block: the token, its explorer, then the market's contracts. */
 const about: AboutCardData = {
   description: "crvUSD / USDC liquidity on Uniswap can be pledged as collateral on Avana.",
   history: [],
@@ -41,7 +41,7 @@ const about: AboutCardData = {
 it("M5: wraps the About link chips onto more lines, each chip whole with its full short address", () => {
   const { getByTestId } = render(<AboutCard about={about} title="About crvUSD / USDC" compact plain />)
   const row = getByTestId("about-link-chips")
-  // QA, 3 Dec 2026: at 390px the row scrolled sideways and cut the third chip ("Vault 0x0E…") at the screen's edge.
+  // At 390px the row scrolled sideways and cut the third chip ("Vault 0x0E…") at the screen's edge.
   expect(row.className.split(" ")).toEqual(expect.arrayContaining(["flex", "flex-wrap"]))
   expect(row.className).not.toMatch(/overflow-x-auto|flex-nowrap/)
 
@@ -58,7 +58,7 @@ it("M5: wraps the About link chips onto more lines, each chip whole with its ful
   for (const chip of chips) expect(chip.className.split(" ")).toEqual(expect.arrayContaining(["shrink-0", "whitespace-nowrap"]))
 })
 
-it("QA 22 Dec (F16): a Sandbox page links no explorer, its contracts being simulated", () => {
+it("a Sandbox page links no explorer, its contracts being simulated", () => {
   mode.current = "sandbox"
   const { getByTestId, queryByTestId } = render(<AboutCard about={about} title="About crvUSD / USDC" compact plain />)
   const row = getByTestId("about-link-chips")

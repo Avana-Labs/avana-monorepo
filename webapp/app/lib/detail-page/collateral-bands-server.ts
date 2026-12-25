@@ -8,7 +8,6 @@ import { isSandboxRequest } from "@/app/lib/network-mode/server"
 import { fixtureLine } from "@/app/lib/market-fixtures"
 import {
   buildCollateralBands,
-  openingBand,
   type CollateralBand,
   type CollateralBandFigures,
   type CollateralMarketDoc,
@@ -100,17 +99,19 @@ export function pairCollateralBands(
 }
 
 /**
- * "Available to borrow" as the pool page opens on it (the Collateral section's band, `openingBand`, with no wallet
- * LP): search quotes the pool with this figure, so the two never differ (22 Dec QA: search read the Spoke's borrow
- * cap or pledged less borrowed, the page a far smaller figure). Null when the bands cannot say.
+ * "Available to borrow" of the whole pair: the sum of its ranges on the pool page's Collateral section, every fee tier.
+ * Search names the pair with all its tiers, so one range's figure under them read as a fraction of what the page adds
+ * up to ("$45.91K" beside four ranges of $332.08K). Null when no range can say.
  */
 export function pairAvailableToBorrowUsd(
   slug: string,
   docs: readonly CollateralMarketDoc[],
   figures: (slug: string) => CollateralBandFigures | null,
 ): number | null {
-  const remaining = openingBand(pairCollateralBands(slug, docs, figures))?.capacityRemainingUsd
-  return remaining != null && Number.isFinite(remaining) ? remaining : null
+  const remaining = pairCollateralBands(slug, docs, figures)
+    .map((band) => band.capacityRemainingUsd)
+    .filter((value): value is number => value != null && Number.isFinite(value))
+  return remaining.length > 0 ? remaining.reduce((sum, value) => sum + value, 0) : null
 }
 
 /** The Borrow figures each band reads (`bandFiguresFromRows`): the Sandbox's Custom band reads its pool's row. */

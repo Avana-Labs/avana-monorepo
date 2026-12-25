@@ -6,37 +6,37 @@
     { "route": "/borrow/collateral/uni-v3-bluechip-weth-usdc", "heroText": "Market on", "marker": "About WETH / USDC" },
     { "route": "/borrow/assets/uni-v3-bluechip%3Ausdc", "heroText": "USDC", "marker": "About USD Coin" },
     { "route": "/earn", "heroText": "Hub deposits", "marker": "Earn | Avana" },
-    { "route": "/hub/assets/usdc", "heroText": "Supply APY", "marker": "Supply APY" },
+    { "route": "/earn/assets/usdc", "heroText": "Supply APY", "marker": "Supply APY" },
     { "route": "/loop", "heroText": "Loop TVL", "marker": "Loop | Avana" },
     { "route": "/portfolio", "heroText": "Wallet", "heroRole": "tab", "marker": "Portfolio | Avana" },
     { "route": "/rewards", "heroText": "Rewards", "heroRole": "heading", "marker": "Rewards | Avana" },
     { "route": "/support-center", "heroText": "How can we help?", "heroRole": "heading", "marker": "Support Center" }
   ],
   "actionRoutes": [
-    { "name": "borrow-select", "path": "/actions/borrow/borrow", "marker": "Borrow" },
+    { "name": "borrow-select", "path": "/actions/borrow", "marker": "Borrow" },
     {
       "name": "borrow-configure",
-      "path": "/actions/borrow/borrow?asset=uni-v3-bluechip:usdc&amount=500",
+      "path": "/actions/borrow?asset=uni-v3-bluechip:usdc&amount=500",
       "marker": "Borrow"
     },
-    { "name": "repay-select", "path": "/actions/borrow/repay", "marker": "Repay" },
-    { "name": "repay-configure", "path": "/actions/borrow/repay?amount=500", "marker": "Repay" },
+    { "name": "repay-select", "path": "/actions/repay", "marker": "Repay" },
+    { "name": "repay-configure", "path": "/actions/repay?amount=500", "marker": "Repay" },
     {
       "name": "supply-configure",
-      "path": "/actions/borrow/supply?market=uni-v3-bluechip-weth-usdc&amount=1000",
+      "path": "/actions/pledge?market=uni-v3-bluechip-weth-usdc&amount=1000",
       "marker": "Pledge"
     },
     {
       "name": "remove-configure",
-      "path": "/actions/borrow/remove?market=uni-v3-bluechip-weth-usdc",
+      "path": "/actions/remove?market=uni-v3-bluechip-weth-usdc",
       "marker": "Remove"
     },
-    { "name": "borrow-claim", "path": "/actions/borrow/claim?market=uni-v3-bluechip-weth-usdc", "marker": "Collect fees" },
-    { "name": "rewards-claim", "path": "/actions/rewards/claim", "marker": "Redeem points" },
-    { "name": "lend-deposit", "path": "/actions/lend/deposit?amount=10&market=usdc", "marker": "Deposit" },
-    { "name": "lend-withdraw-select", "path": "/actions/lend/withdraw", "marker": "Withdraw" },
-    { "name": "lend-withdraw-configure", "path": "/actions/lend/withdraw?market=gho&amount=1", "marker": "Withdraw" },
-    { "name": "loop-configure", "path": "/actions/loop/loop", "marker": "Loop" },
-    { "name": "loop-deleverage", "path": "/actions/loop/deleverage", "marker": "Deleverage" }
+    { "name": "borrow-claim", "path": "/actions/collect?market=uni-v3-bluechip-weth-usdc", "marker": "Collect fees" },
+    { "name": "rewards-claim", "path": "/actions/redeem", "marker": "Redeem points" },
+    { "name": "lend-deposit", "path": "/actions/deposit?amount=10&market=usdc", "marker": "Deposit" },
+    { "name": "lend-withdraw-select", "path": "/actions/withdraw", "marker": "Withdraw" },
+    { "name": "lend-withdraw-configure", "path": "/actions/withdraw?market=gho&amount=1", "marker": "Withdraw" },
+    { "name": "loop-configure", "path": "/actions/loop", "marker": "Loop" },
+    { "name": "loop-deleverage", "path": "/actions/deleverage", "marker": "Deleverage" }
   ]
 }

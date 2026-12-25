@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 
 /**
- * A ~900-character question with two quote-replies ended once on "The response stopped" (23 Dec). The send side meets
+ * A ~900-character question with two quote-replies ended once on "The response stopped". The send side meets
  * no length check short of the storage bound, and the server reads the quotes exactly as the composer writes them.
  */
 vi.mock("convex/react", () => ({ useMutation: () => vi.fn() }))

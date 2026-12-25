@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -470,9 +470,17 @@ export function SupportCenterClient() {
     setSendError(null)
   }, [])
 
+  // The page stays mounted while hidden: after a request is sent, the next "Request support" link found the old
+  // confirmation, and "New request" then wiped its drafted message. Leaving a sent request resets the form, so the
+  // next visit opens on its own draft.
+  useLayoutEffect(() => {
+    if (sendStatus !== "sent") return
+    return handleReset
+  }, [handleReset, sendStatus])
+
   return (
     // No min height of its own: the site's column already fills the screen, and 100vh less 56px overran the header and
-    // the Sandbox banner, so the page scrolled 89px with nothing below (23 Dec review).
+    // the Sandbox banner, so the page scrolled 89px with nothing below.
     <main className="bg-background text-foreground">
       <div className="mx-auto w-full max-w-[960px] px-4 pb-16 pt-8 sm:px-6 sm:pt-12 lg:px-8">
         <header className="border-b border-border pb-6 sm:pb-8">
@@ -609,12 +617,12 @@ export function SupportCenterClient() {
                     <h3 className="text-[15px] font-semibold text-foreground">{t("Recommended articles")}</h3>
                     <div className="mt-3 divide-y divide-border">
                       {selectedTopic?.articles.map((article) => (
-                        <button key={article.title} type="button" className="block w-full py-3 text-left">
-                          <div className="text-[15px] font-medium text-brand">{article.title}</div>
+                        <div key={article.title} className="py-3">
+                          <div className="text-[15px] font-medium text-foreground">{article.title}</div>
                           <p className="mt-1 max-w-[56ch] text-[13px] leading-5 text-muted-foreground">
                             {article.body}
                           </p>
-                        </button>
+                        </div>
                       ))}
                     </div>
                   </div>
@@ -627,7 +635,9 @@ export function SupportCenterClient() {
                     {t("Contact support")}
                   </h2>
                   <p className="mt-2 text-[15px] leading-6 text-muted-foreground">
-                    {t("Tell us more about")}{" "}
+                    {/* A question reads after a colon ("Tell us more about: What is Avana?"). */}
+                    {t("Tell us more about")}
+                    {/\?$/.test(selectedTopic?.label ?? "") ? ":" : null}{" "}
                     <span className="font-medium text-foreground">{selectedTopic?.label}</span>
                     {/* A topic asked as a question keeps its own mark: "…the health factor?." had a stray period. */}
                     {/[.?!]$/.test(selectedTopic?.label ?? "") ? null : "."}

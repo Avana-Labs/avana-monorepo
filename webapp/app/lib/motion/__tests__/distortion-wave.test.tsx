@@ -50,7 +50,7 @@ afterEach(async () => {
 })
 
 describe("surface choice", () => {
-  // Josue, 23 Dec: an action's wave takes the whole page on desktop too, as on a phone.
+  // An action's wave takes the whole page on desktop too, as on a phone.
   it("an action takes the whole page on a phone and on desktop", () => {
     const { button } = card()
     setMedia({ desktop: false })
@@ -114,7 +114,6 @@ describe("reduced motion", () => {
     expect(main.style.filter).toBe("")
     expect(document.getElementById("avana-distortion-wave-svg")).toBeNull()
     expect(overlays()[0]!.children).toHaveLength(1)
-    expect(button.hasAttribute("data-wave-lift")).toBe(false)
     // Only the pool's opacity moves; nothing animates the page itself.
     for (const call of animate.mock.calls) {
       for (const frame of call[0] as Keyframe[]) expect(Object.keys(frame).filter((key) => key !== "offset")).toEqual(["opacity"])
@@ -136,13 +135,12 @@ describe("reduced motion", () => {
 })
 
 describe("cleanup", () => {
-  it("the wave leaves nothing behind: overlay gone, filter and lift attribute restored", async () => {
+  it("the wave leaves nothing behind: overlay gone, filter restored", async () => {
     const main = document.querySelector("main")!
     main.style.filter = "saturate(1.1)"
     const button = document.createElement("button")
     main.appendChild(button)
     const done = playDistortionWave(button)
-    expect(button.hasAttribute("data-wave-lift")).toBe(true)
     expect(overlays()).toHaveLength(1)
     // A second press while it runs joins it rather than stacking another overlay.
     expect(playDistortionWave(button)).toBe(done)
@@ -151,7 +149,6 @@ describe("cleanup", () => {
     await done
     expect(overlays()).toHaveLength(0)
     expect(main.style.filter).toBe("saturate(1.1)")
-    expect(button.hasAttribute("data-wave-lift")).toBe(false)
   })
 
   it("the page leaving the screen (the wallet app opening) clears the wave at once, no frozen ring left", async () => {
@@ -163,7 +160,6 @@ describe("cleanup", () => {
     document.dispatchEvent(new Event("visibilitychange"))
     await done
     expect(overlays()).toHaveLength(0)
-    expect(button.hasAttribute("data-wave-lift")).toBe(false)
     visibility.mockRestore()
   })
 

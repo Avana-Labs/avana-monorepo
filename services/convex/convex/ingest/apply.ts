@@ -103,7 +103,7 @@ export function needsWrite(existing: { readonly updatedAt: number }, row: { read
 }
 
 /**
- * The price fields of a row whose sample may have failed to read the price (F-052, Josue's call: partial pricing). A
+ * The price fields of a row whose sample may have failed to read the price (F-052, partial pricing). A
  * good read writes the new price and drops any stale mark. A failed read keeps the row's last price, marked stale since
  * the first failure, so the pages show "Price unavailable" for that asset only; a row seen for the first time has no last
  * price and is written at 0, stale.
@@ -544,7 +544,7 @@ export const applyPoolHistory = internalMutation({
 
 /**
  * The logs of `chainId` above `throughBlock`, newest first, at most `batch`: read on the chain's own index, newest
- * first, stopping once the logs are older than the first one at or below the block (B10, 23 Dec: the newest
+ * first, stopping once the logs are older than the first one at or below the block (B10: the newest
  * `batch × 4` logs of every chain were read and then filtered, so a busy second chain could hide this one's).
  */
 export async function logsAbove(ctx: QueryCtx, chainId: number, throughBlock: string, batch: number): Promise<Doc<"ingestedLogs">[]> {

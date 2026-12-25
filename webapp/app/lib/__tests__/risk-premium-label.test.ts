@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * The green "+X%" under a rate: what the collateral risk premium adds (Josue, 22 Dec). One figure on the list row, its
+ * The green "+X%" under a rate: what the collateral risk premium adds. One figure on the list row, its
  * detail page and its action review, read from the Sandbox snapshot the pages read.
  */
 import { describe, expect, it } from "vitest"
@@ -207,7 +207,7 @@ describe("Loop: the row's borrow APY is the review's", () => {
         riskPremiumBps: market.debt.riskPremiumBps,
         t,
       })
-      // The review's Borrow APY is the base rate (as every Borrow APY reads, 22 Dec QA); with its "+X%" it is the row's.
+      // The review's Borrow APY is the base rate (as every Borrow APY reads); with its "+X%" it is the row's.
       const borrowApy = ui.metrics.find((metric) => metric.id === "borrow-apy")!
       const premiumPct = Number((loopRiskPremiumLabel(market.debt.borrowApy, market.debt.riskPremiumBps) ?? "+0").replace(/[+%]/g, ""))
       expect((parseFloat(borrowApy.value) + premiumPct).toFixed(2) + "%", market.id).toBe(row.borrowApy)

@@ -8,7 +8,8 @@ import { ActionOutcomeBanner, ActionRiskBanner } from "@/app/components/action-p
 import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
 import { SwapStyleFieldStack } from "@/app/components/action-page/swap-style-field"
 import {
-  ActionSummary,
+  ActionInfoRow,
+  PositionPreview,
   actionSummaryRows,
   claimSummaryRows,
   splitBeforeAfterRows,
@@ -83,9 +84,8 @@ export function ActionReviewStage({
   const failure = useSyncExternalStore(subscribeActionFailure, actionFailure, () => null)
   // The notice belongs to this review only: leaving it clears it.
   useEffect(() => () => reportActionFailure(null), [])
-  // The title never moves when Next opens the review (Josue, 23 Dec: "the title is cut off, it scrolls by itself"): the
-  // summary folds its longer rows under "Show more" when the stage would run past the screen (`fitScreen`), so the buttons
-  // show where they are. Only a detail page's sidebar whose buttons are still under the fixed desktop footer once folded
+  // The title never moves when Next opens the review: the
+  // preview folds a long list under "Show more", so the buttons show where they are. Only a detail page's sidebar whose buttons are still under the fixed desktop footer once folded
   // brings them into view (U5); a full action page never scrolls itself. A phone's buttons are a sticky bar, in view.
   const stageRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -109,27 +109,54 @@ export function ActionReviewStage({
   const summaryPreview = split
     ? { ...costed, metrics: split.rest, ...(rateInLead ? { rateLabel: "", rateValue: "" } : {}) }
     : costed
+  // The APY sits in the amount's own card, as on pro.aave.com; the preview below holds what the action changes.
+  const apyInCard = !buy && !rateInLead && /^(Deposit|Borrow) APY$/.test(costed.rateLabel ?? "") && Boolean(costed.rateValue)
+  const premium = costed.metrics.find((row) => row.id === "risk-premium")
+  const previewRows = apyInCard
+    ? {
+        ...summaryPreview,
+        rateLabel: "",
+        rateValue: "",
+        metrics: summaryPreview.metrics.filter((row) => row.id !== "risk-premium"),
+      }
+    : summaryPreview
   const amountDisplay = resolveActionAmountCardProps(preview)
   // A claim's total: Borrow's "Total fees" or Umbrella's "Claim total".
   const isClaimReview = preview.rateLabel === "Claim total" || preview.rateLabel === CLAIM_FEES_TOTAL_LABEL
   const riskShown = (!isClaimReview || preview.risk?.about === "cost") && Boolean(preview.risk?.title && preview.risk.message)
+  const inDollars = amountRepeatsUsd(amountDisplay, preview.amountUsdLabel)
   const sellCard = (
     <ActionAmountCard
       label={amountLabel ?? preview.amountTitle ?? "Amount"}
-      amount={amountDisplay.amount}
+      amount={inDollars ? preview.amountUsdLabel : amountDisplay.amount}
       onAmountChange={() => undefined}
       // An amount already in dollars has no second line that says it again ("9,370.97" over "$9,370.97").
-      approxUsdLabel={amountRepeatsUsd(amountDisplay, preview.amountUsdLabel) ? "" : preview.amountUsdLabel}
+      approxUsdLabel={inDollars ? "" : preview.amountUsdLabel}
       assetLabel={amountDisplay.assetLabel}
       assetSymbol={amountDisplay.assetSymbol}
       borrowSymbol={amountDisplay.borrowSymbol}
       unitLabel={preview.amountUnitLabel}
       readOnly
       variant={amountVariant}
+      footer={
+        apyInCard ? (
+          <ActionInfoRow
+            label={costed.rateLabel}
+            tooltip="rate"
+            className="px-0 py-0"
+            value={
+              <span className="inline-flex items-center gap-1.5">
+                {costed.rateValue}
+                {premium ? <span className="text-emerald-500">{premium.value}</span> : null}
+              </span>
+            }
+          />
+        ) : undefined
+      }
     />
   )
   // A fee claim's card is its collateral (`contextCard`); a claim with no such card (Umbrella's rewards) keeps the amount
-  // card its form showed, as every other review does (Josue, 23 Dec: "where is the claim card?").
+  // card its form showed, as every other review does.
   const amountCards = isClaimReview && contextCard ? null : buy ? (
     // A swap's two sides, Sell then Buy with the arrow between, as Uniswap's "You're swapping" (C14).
     <SwapStyleFieldStack>
@@ -171,9 +198,16 @@ export function ActionReviewStage({
       )}
 
       {/* One list, the changed facts first: two lists left a gap between them that read as something missing (S7-45). */}
-      <ActionSummary
-        rows={[...(leadRows ?? []), ...(isClaimReview ? claimSummaryRows(summaryPreview) : actionSummaryRows(summaryPreview))]}
-        fitScreen
+      <PositionPreview
+        rows={[
+          ...(leadRows ?? []),
+          ...(!isClaimReview
+            ? actionSummaryRows(previewRows)
+            : contextCard
+              ? claimSummaryRows({ ...summaryPreview, marketValue: "" })
+              : // The amount's card above already states the total.
+                claimSummaryRows(summaryPreview).filter((row) => row.id !== "summary-claim-total")),
+        ]}
       />
 
       {riskShown ? (

@@ -5,12 +5,14 @@
 // and the fee slot summed with them.
 import { convexTest } from "convex-test";
 import { fixtureHubAsset } from "@avana/services-common/fixtures";
+import { getAddress } from "viem";
 import { describe, expect, test } from "vitest";
 import { api } from "../../convex/_generated/api";
 import { addSupplyVolume, awardPoints, awardQuestForIntent, awardQuestForLog, QUEST_OF_INTENT_KIND, QUEST_OF_LOG, QUEST_POINTS, supplyUsdOfLog, tenurePoints } from "../../convex/lib/rewards";
 import { CLIENT_QUEST_POINTS } from "../../convex/lib/clientQuests";
 import { DEFAULT_REDEMPTION } from "../../convex/lib/redemptionRules";
 import { noteFirstSeen } from "../../convex/lib/membership";
+import { shortWallet } from "../../convex/lib/format";
 import schema from "../../convex/schema";
 
 const modules = import.meta.glob("../../convex/**/*.*s");
@@ -42,7 +44,7 @@ describe("quest points", () => {
     await t.run(async (ctx) => {
       for (const kind of ["swap", "loop", "stake", "swap"]) await awardQuestForIntent(ctx, WALLET, kind, 1_000);
     });
-    const summary = await t.query(api.wallet.rewards.summary, { wallet: WALLET });
+    const summary = await t.withIdentity({ subject: WALLET }).query(api.wallet.rewards.summary, { wallet: WALLET });
     // A loop borrows its debt: it is the wallet's first loan too.
     expect([...summary.completedQuests].sort()).toEqual(["connect-wallet", "first-borrow", "first-loop", "first-swap", "stake-umbrella"]);
     expect(summary.questPoints).toBe(25 + 125 + 300 + 50 + 200);
@@ -62,15 +64,17 @@ describe("points leaderboard", () => {
       // A row from before `points` was kept still ranks by its sum.
       await ctx.db.insert("rewardTotals", { wallet: C, questPoints: 200, feePoints: 30, questIds: ["x", "y"], updatedAt: 1 });
     });
-    const board = await t.query(api.wallet.rewards.leaderboard, { wallet: B });
+    const board = await t.withIdentity({ subject: B }).query(api.wallet.rewards.leaderboard, { wallet: B });
     expect(board.rows.map((r) => [r.rank, r.wallet, r.points, r.quests])).toEqual([
-      [1, A, 375, 3],
-      [2, C, 230, 2],
-      [3, B, 150, 2],
+      [1, shortWallet(getAddress(A)), 375, 3],
+      [2, shortWallet(getAddress(C)), 230, 2],
+      [3, shortWallet(getAddress(B)), 150, 2],
     ]);
+    // Public: no full address leaves.
+    expect(JSON.stringify(board)).not.toMatch(/0x[0-9a-f]{40}/);
     expect(board.me).toEqual({ rank: 3, points: 150, quests: 2, invited: 0 });
     // A wallet with no points yet is placed after every listed wallet: the board is never empty to it.
-    expect((await t.query(api.wallet.rewards.leaderboard, { wallet: WALLET })).me).toEqual({ rank: 4, points: 0, quests: 0, invited: 0 });
+    expect((await t.withIdentity({ subject: WALLET }).query(api.wallet.rewards.leaderboard, { wallet: WALLET })).me).toEqual({ rank: 4, points: 0, quests: 0, invited: 0 });
     expect((await t.query(api.wallet.rewards.leaderboard, {})).me).toBeNull();
   });
 
@@ -106,8 +110,22 @@ describe("points leaderboard", () => {
 describe("rewards summary", () => {
   test("is zero for a wallet with no activity, and rejects a malformed wallet", async () => {
     const t = convexTest(schema, modules);
-    expect(await t.query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ earnedPoints: 0, tenurePoints: 0, questPoints: 0, feePoints: 0, completedQuests: [], historyChecked: true });
+    expect(await t.withIdentity({ subject: WALLET }).query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ earnedPoints: 0, tenurePoints: 0, questPoints: 0, feePoints: 0, completedQuests: [], historyChecked: true });
     await expect(t.query(api.wallet.rewards.summary, { wallet: "0x12" })).rejects.toThrow(/20-byte address/);
+  });
+
+  test("is read by the wallet's own session only: anyone else sees a wallet with no activity", async () => {
+    const t = convexTest(schema, modules);
+    await t.run((ctx) => awardQuestForIntent(ctx, WALLET, "swap", 1_000));
+    const [mine, stranger, nobody] = [WALLET, "0x00000000000000000000000000000000000000d4", null].map((subject) => (subject ? t.withIdentity({ subject }) : t));
+    const page = { wallet: WALLET, paginationOpts: { numItems: 10, cursor: null } };
+    expect((await mine!.query(api.wallet.rewards.summary, { wallet: WALLET })).completedQuests).toContain("first-swap");
+    expect((await mine!.query(api.wallet.rewards.history, page)).page.length).toBeGreaterThan(0);
+    for (const other of [stranger!, nobody!]) {
+      expect(await other.query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ earnedPoints: 0, completedQuests: [], activeRedemptions: [] });
+      expect(await other.query(api.wallet.rewards.history, page)).toMatchObject({ page: [], isDone: true });
+      expect((await other.query(api.wallet.rewards.leaderboard, { wallet: WALLET })).me).toBeNull();
+    }
   });
 
   test("adds tenure, quest and fee points, with the completed quests", async () => {
@@ -117,7 +135,7 @@ describe("rewards summary", () => {
       await awardQuestForLog(ctx, WALLET, "AaveAdapter.Borrowed", 1_000);
       await awardPoints(ctx, { wallet: WALLET, kind: "fee", key: "fee:1:0xaa", points: 7, at: 2 });
     });
-    expect(await t.query(api.wallet.rewards.summary, { wallet: WALLET.toLowerCase() })).toMatchObject({
+    expect(await t.withIdentity({ subject: WALLET }).query(api.wallet.rewards.summary, { wallet: WALLET.toLowerCase() })).toMatchObject({
       earnedPoints: 200 + 75 + 7,
       tenurePoints: 200,
       questPoints: 75,
@@ -166,7 +184,7 @@ describe("intent and volume quests", () => {
       await addSupplyVolume(ctx, WALLET, 300, 1_000);
       await addSupplyVolume(ctx, WALLET, 0, 1_500);
     });
-    expect((await t.query(api.wallet.rewards.summary, { wallet: WALLET })).completedQuests).toEqual([]);
+    expect((await t.withIdentity({ subject: WALLET }).query(api.wallet.rewards.summary, { wallet: WALLET })).completedQuests).toEqual([]);
     await t.run(async (ctx) => {
       await addSupplyVolume(ctx, WALLET, 200, 2_000);
       await addSupplyVolume(ctx, WALLET, 900, 3_000);

@@ -17,7 +17,6 @@ import {
   type TableColumnLayout,
   type TableSortDirection,
 } from "@/app/lib/ui/table-row-hover"
-import { type EvenGapRole, useEvenColumnGaps } from "@/app/lib/ui/even-column-gaps"
 import { cn } from "@/lib/utils"
 
 export function DesktopTableSurface({ children, className }: { children: ReactNode; className?: string }) {
@@ -63,7 +62,7 @@ export function SortHeaderButton({
       )}
     >
       {wrap ? (
-        <span className="line-clamp-2 min-w-0 break-words leading-tight">{label}</span>
+        <span className="line-clamp-2 min-w-0 break-words text-start leading-tight">{label}</span>
       ) : truncate ? (
         <span className="min-w-0 truncate">{label}</span>
       ) : (
@@ -110,9 +109,10 @@ export function PhoneFigureHeader({ primary, secondary }: { primary: ReactNode; 
 export type PhoneFigureOption<K extends string> = { id: K; label: string }
 
 /**
- * A phone table's switchable figure (C41/C42, Josue 7 Dec 2026): on a phone each list keeps `#`, the asset and one
+ * A phone table's switchable figure (C41/C42): on a phone each list keeps `#`, the asset and one
  * figure, and the figure's header is a small menu (the app's dropdown, C47) that switches the figure for every row at once.
- * From sm the table's own header shows instead (`desktop`). Labels are passed translated.
+ * From sm the table's own header shows instead (`desktop`). Labels are passed translated: one wider than its figures
+ * ("Gebühren-APY") reads whole over the free end of the asset's header beside it, up to 11rem.
  */
 export function PhoneFigureMenu<K extends string>({
   options,
@@ -130,7 +130,8 @@ export function PhoneFigureMenu<K extends string>({
   return (
     <>
       {desktop !== undefined ? <span className="max-sm:hidden">{desktop}</span> : null}
-      <span className="inline-flex min-w-0 max-w-full justify-end sm:hidden">
+      {/* Over the asset's header, which is pinned (z-2) with its own fill. */}
+      <span className="relative z-[3] flex justify-end sm:hidden">
         <PickerMenu
           options={options}
           value={value}
@@ -138,10 +139,10 @@ export function PhoneFigureMenu<K extends string>({
           label={t("Figure shown")}
           testId="phone-figure-menu"
           // A 32px touch area like the sort headers beside it (drawn 18px tall).
-          triggerClassName="tap-area-y relative min-w-0 max-w-full gap-1 rounded-sm text-right text-inherit [--tap-min:32px]"
+          triggerClassName="tap-area-y relative max-w-44 shrink-0 gap-1 rounded-sm text-right text-inherit [--tap-min:32px]"
           trigger={
             <>
-              <span className="truncate">{options.find((option) => option.id === value)?.label}</span>
+              <span className="min-w-0 truncate">{options.find((option) => option.id === value)?.label}</span>
               <ChevronDown aria-hidden className="size-3 shrink-0" />
             </>
           }
@@ -152,7 +153,7 @@ export function PhoneFigureMenu<K extends string>({
 }
 
 /**
- * The header of a detail or Portfolio table's phone figure column (C49, Josue 7 Dec 2026): phones only, the figure
+ * The header of a detail or Portfolio table's phone figure column (C49): phones only, the figure
  * menu right-aligned at the strip's end. Put it right after the name's header; `PhoneFigureColumnCell` fills the rows.
  */
 export function PhoneFigureColumnHeader<K extends string>({
@@ -226,10 +227,6 @@ export function ScrollableTable({
 }) {
   const { t } = useTranslation()
   const scrollerRef = useRef<HTMLDivElement | null>(null)
-  const tableRef = useRef<HTMLTableElement | null>(null)
-  const kinds = layout.kinds
-  const roleOf = useCallback((index: number) => evenGapRole(kinds[index]), [kinds])
-  useEvenColumnGaps(tableRef, roleOf)
   const [scrollState, setScrollState] = useState({ canPrev: false, canNext: false })
 
   const measure = useCallback(() => {
@@ -243,9 +240,10 @@ export function ScrollableTable({
   useEffect(() => {
     const scroller = scrollerRef.current
     if (!scroller) return
-    measure()
     scroller.addEventListener("scroll", measure, { passive: true })
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure)
+    // The observer reports the first size by itself, after layout: measuring here would force one in the page's first frame.
+    if (!observer) measure()
     observer?.observe(scroller)
     // The table can change width while the scroller doesn't (fonts, columns settling): re-measure then too,
     // so stale scroll arrows never sit on a table that fits.
@@ -287,7 +285,6 @@ export function ScrollableTable({
         {/* Phones drop the desktop min width: the per-kind px columns set the scroll width there. A fitted table
             takes each breakpoint's own min width instead (none on phones). */}
         <table
-          ref={tableRef}
           className={cn(
             TABLE_FIXED,
             TABLE_BASE,
@@ -327,7 +324,7 @@ export function ScrollableTable({
             onClick={() => scrollByPage(-1)}
             className={TABLE_SCROLL_ARROW_CLASS}
           >
-            <ChevronLeft className="size-4" />
+            <ChevronLeft className="size-4 rtl:scale-x-100" />
           </button>
           <button
             type="button"
@@ -336,20 +333,12 @@ export function ScrollableTable({
             onClick={() => scrollByPage(1)}
             className={TABLE_SCROLL_ARROW_CLASS}
           >
-            <ChevronRight className="size-4" />
+            <ChevronRight className="size-4 rtl:scale-x-100" />
           </button>
         </div>
       ) : null}
     </div>
   )
-}
-
-/** A column's part in `useEvenColumnGaps`: the # and the row's buttons keep their widths, the pair column and figures share the gaps. */
-export function evenGapRole(kind: TableColumnLayout["kinds"][number] | undefined): EvenGapRole {
-  if (!kind) return "figure"
-  if (kind.startsWith("index") || kind.startsWith("action") || kind === "arrow") return "fixed"
-  if (kind.startsWith("identity")) return "identity"
-  return "figure"
 }
 
 /** Unlabelled header over a row-action column; the header strip (`TABLE_HEADER_ROW`) styles it. */
@@ -368,7 +357,7 @@ export function HoverActionGroup({
 }) {
   // Always visible on desktop, but faded at rest (both chips share the muted
   // fill) so the row stays calm; hovering (or keyboard focus) fades them to full
-  // opacity while the primary chip morphs to the brand fill. Kept as designed (Josue, 23 Dec: revert the T13 change).
+  // opacity while the primary chip morphs to the brand fill. Kept as designed (revert the T13 change).
   return (
     <div
       className={cn(

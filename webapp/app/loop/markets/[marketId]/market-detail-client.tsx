@@ -29,6 +29,8 @@ import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 import { CollateralBandsSection } from "@/app/components/detail-page/collateral-bands-section"
 import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
 import { chainName } from "@/app/lib/chains"
+import { useActiveChainExplorerBase } from "@/app/lib/activity/receipt-links"
+import { explorerAddressUrl } from "@/app/lib/detail-page/oracle-view"
 import type { AboutCard } from "@/app/lib/borrow-detail/types"
 
 const RiskSection = dynamic(
@@ -93,9 +95,11 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
         : {}),
     }
   }, [detail.debtSpoke, detail.market, detail.pool?.about, t])
-  // Key Statistics read the page's own figures: "$3.33M", never "$3.3M" (Josue, 22 Dec).
+  // Key Statistics read the page's own figures: "$3.33M", never "$3.3M".
   const exact = useExactCompact()
   const keyStatistics = React.useMemo(() => buildLoopKeyStatistics(detail, t, exact), [exact, detail, t])
+  const hookUrl = explorerAddressUrl(useActiveChainExplorerBase(), detail.market.hook)
+  const hookRows = keyStatistics.hook.map((row) => (row.id === "hook" && hookUrl ? { ...row, href: hookUrl } : row))
 
   React.useEffect(() => {
     // The detail's market lets the sidebar actions quote before the markets list arrives.
@@ -148,7 +152,8 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
           kind: "loop",
           pair: detail.hero.name,
           // A Loop market runs on a Uniswap v4 pool with its LoopHook; the pool row names the venue once read.
-          venue: [detail.hero.venue ?? "Uniswap v4", detail.hero.feeTier].filter(Boolean).join(" · "),
+          // The band ("Full range") is left out: the market takes both bands, and the text goes on to name the price range.
+          venue: [detail.hero.venue ?? "Uniswap v4", detail.hero.feeTier && detail.hero.feeTier !== "Full range" ? t(detail.hero.feeTier) : null].filter(Boolean).join(" · "),
           debt: detail.market.debt.symbol,
         }}
         // The app's price for each token and the market's own chain, as the Borrow pages pass them: one ETH price and
@@ -163,19 +168,18 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
         newsImageLabel={detail.hero.name}
         afterAbout={
           <>
-            {/* One Key Statistics, as on Lend and Borrow (L10): four top-row figures, then the fees and the collateral
-                pool in one card. The debt asset has its own section under it. */}
+            {/* One Key Statistics, as on Lend and Borrow (L10): four top-row figures, then the fees and the pool's
+                hook in one card. The debt asset has its own section under it. */}
             <KeyStatisticsPanel
               testId="loop-key-statistics"
               hero={keyStatistics.hero}
               groups={[
                 { id: "fees", label: t("Fees"), rows: keyStatistics.fees },
-                ...(detail.pool
-                  ? [{ id: "pool", label: t("Collateral pool"), rows: keyStatistics.pool, spare: keyStatistics.poolSpare }]
-                  : []),
+                // What the pool's hook is and does; on a chain its name opens the contract.
+                { id: "hook", label: t("Uniswap v4 hook"), rows: hookRows },
               ]}
             />
-            {/* The debt in its own section, like the Collateral one under it, its figures drawn big (Josue, 22 Dec 2026):
+            {/* The debt in its own section, like the Collateral one under it, its figures drawn big:
                 this market's borrowed, then its Loop Spoke's borrowed, draw cap, utilization and room, and the borrow
                 APY. Borrow APY shows only here. */}
             {keyStatistics.debt.length > 0 ? (

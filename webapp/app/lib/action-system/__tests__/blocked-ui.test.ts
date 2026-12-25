@@ -19,7 +19,7 @@ describe("blockedCtaLabel", () => {
     expect(blockedCtaLabel("You don't have enough balance to repay this amount.", { symbol: "ETH" })).toEqual({
       label: "Insufficient {symbol}",
     })
-    // A withdrawal over the deposit (Sepolia's lend preview) read "Not available" (22 Dec review).
+    // A withdrawal over the deposit (Sepolia's lend preview) read "Not available".
     expect(blockedCtaLabel("The amount exceeds your available withdrawal.", { symbol: "USDC" })).toEqual({
       label: "Insufficient {symbol}",
     })

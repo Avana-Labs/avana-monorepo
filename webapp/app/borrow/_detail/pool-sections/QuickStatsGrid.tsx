@@ -57,7 +57,7 @@ function splitQuickStats(stats: QuickStatLike[]) {
 }
 
 /**
- * The desktop column count that leaves the fewest gaps in the last row (Josue, 22 Dec: rows of 3, 3, 3 or 4, 4, 4):
+ * The desktop column count that leaves the fewest gaps in the last row (rows of 3, 3, 3 or 4, 4, 4):
  * 6 or 9 figures go in threes, 4 or 8 in fours, and a count neither divides takes whichever ends nearer full.
  */
 export function evenColumns(count: number, preferred: 3 | 4 = 3): 3 | 4 {
@@ -98,7 +98,7 @@ function StatsGrid({ stats, columns = 3 }: { stats: QuickStatLike[]; columns?: 3
               {stat.translateValue ? t(stat.value) : serverCompactUsd(stat.value, ctx)}
             </div>
             {stat.riskPremiumLabel ? (
-              <div className="mt-1 font-data text-[13px] tabular-nums text-success" data-testid="risk-premium-label">
+              <div className="mt-1 font-data text-[13px] tabular-nums text-success rtl:text-right" data-testid="risk-premium-label">
                 {stat.riskPremiumLabel}
               </div>
             ) : null}

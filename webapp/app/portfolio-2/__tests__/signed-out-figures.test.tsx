@@ -12,7 +12,7 @@ import { figuresScope } from "../use-portfolio-figures"
 import { GUEST_WALLET_ID } from "@/app/lib/data/wallet/profiles"
 import { useSteadyFigures } from "../use-steady-figures"
 
-// Prod, 18 Dec (Sepolia, no wallet): the hero's net value, Supplied, Borrowed and Available stayed gray pills and the
+// The hero's net value, Supplied, Borrowed and Available stayed gray pills and the
 // chart its loading wave. The guest's id ("guest-wallet") was waited on like a wallet's, and its skipped debt query
 // read as "loading" for ever.
 describe("the signed-out Portfolio", () => {

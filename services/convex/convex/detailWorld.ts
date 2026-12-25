@@ -4,7 +4,7 @@ import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import type { PageScope } from "./lib/uiTypes.ts";
 import { hubAssetKey } from "./lib/pages.ts";
-import { asRows, checkedRows, withVisuals, type World } from "./model.ts";
+import { EMPTY_WORLD, asRows, checkedRows, withVisuals, type World } from "./model.ts";
 
 /**
  * Detail joins stay within the selected chain and Spoke. Prices retain all Hub candidates on that chain. A slug two
@@ -30,18 +30,7 @@ export async function loadDetailWorld(
             .query("markets")
             .withIndex("by_slug", (q) => q.eq("slug", slug))
             .first();
-  const empty: World = {
-    hubs: [],
-    hubAssets: [],
-    slices: [],
-    reserves: [],
-    markets: [],
-    debts: [],
-    content: [],
-    assetsByKey: new Map(),
-    hubsByKey: new Map(),
-  };
-  if (!selected) return empty;
+  if (!selected) return EMPTY_WORLD;
   const chainId = selected.chainId;
   const spoke = "spoke" in selected ? selected.spoke : null;
   const peers =

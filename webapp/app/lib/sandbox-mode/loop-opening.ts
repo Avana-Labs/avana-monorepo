@@ -1,3 +1,4 @@
+import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
 
 /**
@@ -67,4 +68,26 @@ export function sandboxAddingPosition(position: LoopPosition, amountUsd: number)
     collateralValueUsd,
     leverage: equity > 0 ? collateralValueUsd / equity : 1,
   }
+}
+
+/**
+ * The most collateral (USD) a Sandbox loop at `leverage` can take from `budgetUsd` and still pay its Avana fee, on the
+ * debt it borrows, in the same token. `position` is the open loop the collateral is added to.
+ */
+export function sandboxLoopMaxUsd(
+  budgetUsd: number,
+  leverage: number,
+  position?: Pick<LoopPosition, "collateralValueUsd" | "debtValueUsd"> | null,
+): number {
+  if (!(budgetUsd > 0)) return 0
+  const target = Number.isFinite(leverage) ? Math.max(1, leverage) : 1
+  const collateralUsd = position?.collateralValueUsd ?? 0
+  const equityUsd = collateralUsd - (position?.debtValueUsd ?? 0)
+  // The debt before the swaps' cost, which only lowers it: the fee this leaves room for is never under the charged one.
+  const feeUsd = (amountUsd: number) =>
+    frontendFeeUsd("loop", Math.max(0, target * (equityUsd + amountUsd) - (collateralUsd + amountUsd)))
+  let amountUsd = budgetUsd
+  // Each pass is off by the fee rate times the leverage (under 0.1) of the pass before.
+  for (let pass = 0; pass < 12; pass += 1) amountUsd = Math.max(0, budgetUsd - feeUsd(amountUsd))
+  return amountUsd
 }

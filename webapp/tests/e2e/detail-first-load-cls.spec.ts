@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test"
 
-// T3 (3 Dec 2026): on a first visit the morph from a list into a detail page glitched: the sidebar and the title
+// T3: on a first visit the morph from a list into a detail page glitched: the sidebar and the title
 // dropped or bounced in, and only looked right after many repeats (worse on Anvil, whose data is slow). The first
 // paint of a detail page must hold its final layout. Each test runs in a fresh browser context (an empty cache, like a
 // new tab after clearing it), opens a detail page the way a person does (its list, then a click on a row) or directly
@@ -81,7 +81,7 @@ type DetailType = {
 }
 
 const DETAIL_TYPES: readonly DetailType[] = [
-  { name: "Lend", list: "/lend", detailPrefix: "/hub/assets/" },
+  { name: "Lend", list: "/earn", detailPrefix: "/earn/assets/" },
   { name: "Borrow pool", list: "/borrow", detailPrefix: "/borrow/collateral/" },
   { name: "Borrow asset", list: "/borrow", detailPrefix: "/borrow/assets/", reveal: /^Borrowable/ },
   { name: "Loop", list: "/loop", detailPrefix: "/loop/markets/" },

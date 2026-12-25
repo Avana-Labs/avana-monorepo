@@ -28,7 +28,7 @@ afterEach(() => cleanup())
 describe("NotificationsPanel", () => {
   it("reads the title, Summary, Needs you and Things to watch top to bottom; every item links to its page; a position sets its own alert level", () => {
     digest = {
-      name: "Josue",
+      name: "Maya",
       brief: BRIEF,
       needs: [
         { id: "liquidation-risk:market:wbtc-usdc", kind: "liquidation-risk", urgency: 100, subject: "WBTC/USDC", href: "/borrow/collateral/wbtc-usdc", at: 1, healthFactor: 1.04, alertBelow: 1.5, positionKey: "market:wbtc-usdc" },
@@ -38,7 +38,7 @@ describe("NotificationsPanel", () => {
       critical: null,
     }
     render(<NotificationsPanel onClose={() => {}} />)
-    // The title only (Josue, 22 Dec): no greeting, no gear or close icon.
+    // The title only: no greeting, no gear or close icon.
     expect(screen.getByTestId("notifications-title").textContent).toBe("Notifications")
     expect(screen.queryByRole("button", { name: "Close" })).toBeNull()
     expect(screen.queryByRole("button", { name: "Notification settings" })).toBeNull()
@@ -91,7 +91,7 @@ describe("NotificationsPanel", () => {
     expect(within(rows[3]!).getByText("You already hold the collateral for this loop.")).toBeTruthy()
     expect(within(rows[3]!).getByRole("link", { name: "View loop" }).getAttribute("href")).toBe("/loop/usdc-gho")
     fireEvent.click(within(rows[0]!).getByRole("button", { name: "Alert me below" }))
-    expect(within(rows[0]!).getAllByRole("radio")).toHaveLength(3)
+    expect(within(rows[0]!).getAllByRole("radio")).toHaveLength(4)
   })
 
   it("opens blank, never on Loading…, in the moment before the digest arrives", () => {

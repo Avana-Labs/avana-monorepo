@@ -38,7 +38,7 @@ export function LendClient({ pageData }: { pageData: LendPageData }) {
       <main className="pb-28 pt-6 md:pt-10 lg:pb-8">
         <div className="container mx-auto px-4">
           <div className="mx-auto max-w-[1120px]">
-            {/* The page's name: a phone shows it above the figures, as Umbrella and Rewards do (Josue, 23 Dec 2026). */}
+            {/* The page's name: a phone shows it above the figures, as Umbrella and Rewards do. */}
             <h1 className={PHONE_PAGE_TITLE_CLASS}>{t("Earn")}</h1>
             <LendHero markets={markets} />
 

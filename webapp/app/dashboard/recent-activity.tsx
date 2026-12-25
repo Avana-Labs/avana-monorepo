@@ -22,6 +22,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio"
 import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
+import { formatShortUnit } from "@/app/lib/currency/format"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { openExternal } from "@/app/lib/safe-links"
@@ -34,6 +35,7 @@ import { cn } from "@/lib/utils"
 import { formatDate, formatPointsValue } from "@/app/lib/format"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
+import { LIST_ROW_ICON } from "@/app/lib/ui/list-row"
 import {
   activityKindLabelKey,
   PORTFOLIO_ACTIVITY_KIND_CONFIG,
@@ -187,7 +189,7 @@ function formatUsdMagnitude(magnitude: number) {
 
 /**
  * A token amount label ("10 USDC", "1,000.5 GHO") at today's price, as the feed prints USD; null when the label has no
- * amount or its token has no price. One unit for every row (check 104, 17 Dec: new rows read "10 USDC" beside older
+ * amount or its token has no price. One unit for every row (new rows read "10 USDC" beside older
  * rows in $): a row the indexer has not valued yet is valued here.
  */
 export function usdFromTokenAmountLabel(label: string | undefined, priceFor: PriceFor | undefined): string | null {
@@ -339,7 +341,7 @@ function PendingDot() {
  * 24px icons overlapping by the same 12px; the default keeps 32px icons in 60px rows (the header's account panel).
  */
 const LIST_ROW_SIZES = {
-  default: { row: "grid-cols-[32px_minmax(0,1fr)_auto] py-3", icon: "size-8", pairIcon: "size-[22px]" },
+  default: { row: "grid-cols-[32px_minmax(0,1fr)_auto] py-3", ...LIST_ROW_ICON },
   large: { row: "grid-cols-[36px_minmax(0,1fr)_auto] py-3.5", icon: "size-9", pairIcon: "size-6" },
 } as const
 
@@ -356,12 +358,12 @@ function formatRelativeTime(iso: string, nowMs: number = Date.now()) {
   }
   const totalSeconds = Math.max(1, Math.floor(elapsedMs / 1000))
 
-  if (totalSeconds < 60) return `${totalSeconds}s`
+  if (totalSeconds < 60) return formatShortUnit(totalSeconds, "second")
   const totalMinutes = Math.floor(totalSeconds / 60)
-  if (totalMinutes < 60) return `${totalMinutes}m`
+  if (totalMinutes < 60) return formatShortUnit(totalMinutes, "minute")
   const totalHours = Math.floor(totalMinutes / 60)
-  if (totalHours < 24) return `${totalHours}h`
-  return `${Math.floor(totalHours / 24)}d`
+  if (totalHours < 24) return formatShortUnit(totalHours, "hour")
+  return formatShortUnit(Math.floor(totalHours / 24), "day")
 }
 
 /** A day's key and heading for the grouped feed: "Today", "Yesterday", else its date ("Dec 18, 2026"). */
@@ -394,6 +396,7 @@ export function RecentActivity({
   rowSize = "default",
   variant = "rail",
   pager = "numbered",
+  panelClassName,
   filter,
   groupByDate = false,
   onFeedRows,
@@ -430,6 +433,8 @@ export function RecentActivity({
    * the detail pages' transaction table pager, the current page between ‹ and ›.
    */
   pager?: "numbered" | "plain"
+  /** The rows' own surface (Portfolio's gray panel); the pager stays under it, on the page. */
+  panelClassName?: string
 }) {
   const panel = variant === "panel"
   const listClass = panel ? "flex flex-col" : "divide-y divide-border"
@@ -455,7 +460,7 @@ export function RecentActivity({
   const chainNowMs = useChainNowMs()
   const indexedIds = React.useMemo(() => new Set(activity.rows.map((row) => row.id)), [activity.rows])
 
-  // Transactions still on their way (QA F-050): a sent one shows Pending on its row, and one no row shows yet (a reload
+  // Transactions still on their way: a sent one shows Pending on its row, and one no row shows yet (a reload
   // right after the action, an approval) gets its own row until it is indexed. One transaction is one row.
   const sandbox = useIsSandbox()
   const intents = useWalletIntents(walletId, sandbox)
@@ -577,7 +582,7 @@ export function RecentActivity({
         <ul
           aria-hidden
           data-testid="activity-rail-loading"
-          className={listClass}
+          className={cn(listClass, panelClassName)}
         >
           {Array.from({ length: Math.min(6, Math.max(4, pageSize ?? maxRows ?? 6)) }, (_, index) => (
             <li key={index}>
@@ -600,6 +605,7 @@ export function RecentActivity({
         // range ("1–6 of 24"). Capped (Portfolio's rail, the account panel): the same rows, with no pager. Every row opens
         // on its token's icon (a pool or Loop row on its pair's two), as the account panel does.
         <div className="min-w-0">
+          <div className={panelClassName} data-testid="activity-panel">
           {dateGroups.map((group) => (
           <div
             key={group.key}
@@ -680,11 +686,12 @@ export function RecentActivity({
                       />
                     )}
                     <div className="min-w-0">
-                      {/* The whole title, on a second line when it must: never cut. */}
+                      {/* One line, so the row is never more than two; the full title shows on hover and in the link's name. */}
                       <div
                         data-testid="activity-row-title"
+                        title={title}
                         className={cn(
-                          "text-pretty break-words text-foreground",
+                          "truncate text-foreground",
                           panel ? "text-[13px] leading-[18px]" : "text-[14px] leading-5",
                         )}
                       >
@@ -714,6 +721,7 @@ export function RecentActivity({
           </ul>
           </div>
           ))}
+          </div>
           {paged && pager === "plain" ? (
             <TablePager
               page={pagination.page}
@@ -918,7 +926,10 @@ export function RecentActivity({
         emptyState
       ) : (
         <div
-          className="rounded-radius-md border border-border px-4 py-8 text-center text-[13px] text-muted-foreground"
+          className={cn(
+            "px-4 py-8 text-center text-[13px] text-muted-foreground",
+            panelClassName ?? "rounded-radius-md border border-border",
+          )}
         >
           {t("No recent activity.")}
         </div>

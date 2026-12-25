@@ -19,7 +19,7 @@ export function readFiguresCopy<T extends object>(scope: string): T | null {
 }
 
 /**
- * One number only (Josue, 17 Dec: the headline read $0, $698, $4,128, then $218,025 as each part arrived). The figures
+ * One number only (the headline read $0, $698, $4,128, then $218,025 as each part arrived). The figures
  * are shown once every part is in (`settled`). Until then the page keeps the last full figures: this visit's, else the
  * device's copy of them, replaced once. With neither, null: the page shows its loading frame, never a partial sum.
  * `keepCopy: false` (the Sandbox) neither reads nor writes the device's copy: only this visit's figures stand in.

@@ -88,6 +88,28 @@ function withAccruedInterest<T extends { suppliedAmount: number; principalAmount
   return { ...amounts, principalAmount: amounts.suppliedAmount - accrued, interestEarnedAmount: accrued }
 }
 
+/**
+ * The estimated interest again at the rates just loaded. The wallet can be read before the market rates are, on the
+ * catalog's: the earned figure of every untouched deposit then changed at the next action and again after a reload.
+ */
+export function reestimateLendInterest(state: LendSystemState, estimatedIds: ReadonlySet<string>): LendSystemState {
+  let changed = false
+  const positions = { ...state.positions }
+  for (const id of estimatedIds) {
+    const position = positions[id]
+    if (!position || position.status !== "active") continue
+    const next = withAccruedInterest(
+      { suppliedAmount: position.currentSuppliedAmount, principalAmount: position.currentSuppliedAmount, interestEarnedAmount: 0 },
+      state.markets[position.marketId]?.supplyApy,
+      position.openedAt,
+    )
+    if (Math.abs(next.interestEarnedAmount - position.interestEarned) <= position.interestEarned * 1e-6) continue
+    positions[id] = { ...position, principalAmount: next.principalAmount, interestEarned: next.interestEarnedAmount }
+    changed = true
+  }
+  return changed ? { ...state, positions } : state
+}
+
 function mergeHistory(nextItem: LendTransactionHistoryItem, history: LendTransactionHistoryItem[]) {
   return [nextItem, ...history.filter((item) => item.id !== nextItem.id)]
 }
@@ -325,13 +347,19 @@ export function useLendSession({
     return new SandboxLendReadAdapter({ state, transactionHistory })
   }, [injectedReadAdapter, state, transactionHistory])
 
+  // Deposits whose interest is this session's estimate (the ledger records none).
+  const estimatedInterestIds = useRef<ReadonlySet<string>>(new Set())
   const hydrateMarketData = useCallback((snapshots: readonly LendConvexSnapshot[]) => {
-    setState((prev) => mergeConvexLendSnapshots(prev, snapshots))
+    setState((prev) => {
+      const next = mergeConvexLendSnapshots(prev, snapshots)
+      return next === prev ? prev : reestimateLendInterest(next, estimatedInterestIds.current)
+    })
   }, [])
 
   const hydrateWalletData = useCallback(
     (data: ConvexLendWalletData) => {
       const positions: Record<string, LendSystemState["positions"][string]> = {}
+      const estimated = new Set<string>()
       // Deposited token counts from the server ledger. Dividing the stored USD by whichever
       // price had loaded made the same OP deposit read 25,685 OP on the dashboard and
       // 305,012 OP on Withdraw, and Withdraw let the user take the larger figure.
@@ -358,6 +386,7 @@ export function useLendSession({
           position.openedAt,
         )
         const id = String(position._id)
+        if (position.status === "open" && earnedUsd <= 0) estimated.add(id)
         positions[id] = {
           positionId: id,
           walletId,
@@ -451,7 +480,8 @@ export function useLendSession({
           walletBalances[walletId]![row.marketId] = row.amount
         }
       }
-      setState((current) => ({ ...current, positions, walletBalances }))
+      estimatedInterestIds.current = estimated
+      setState((current) => reestimateLendInterest({ ...current, positions, walletBalances }, estimated))
       setTransactionHistory(history)
       setTransactionReceipts(
         history.map((item) => ({

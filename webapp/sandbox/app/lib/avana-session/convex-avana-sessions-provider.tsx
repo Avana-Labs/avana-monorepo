@@ -201,8 +201,7 @@ export function ConvexWalletHydrators({
   }, [session, liquidRows])
   // Each hydrator applies its data one task later. On a remount (a network switch back to Sandbox) the tab's cached
   // reads answer in the first commit, and each session's own restore-from-storage effect (in the provider above, so it
-  // runs after these) then replaced the hydrated wallet with the saved, empty one: balances stayed "—" until a reload
-  // (Josue, 22 Dec). Deferred, the hydration lands after the restore.
+  // runs after these) then replaced the hydrated wallet with the saved, empty one: balances stayed "—" until a reload. Deferred, the hydration lands after the restore.
   const canApplyHydration = useCallback(() => {
     if (!session) return false
     const { borrow: borrowHistory, lend: lendHistory, multiply: multiplyHistory } = historiesRef.current

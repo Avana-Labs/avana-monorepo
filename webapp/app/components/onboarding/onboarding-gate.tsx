@@ -1,7 +1,6 @@
 "use client"
 
-import dynamic from "next/dynamic"
-import { useEffect, type ReactNode } from "react"
+import { lazy, useEffect, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
@@ -15,16 +14,20 @@ import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { useOnboardingAfterSwitch } from "@/app/lib/network-mode/onboarding-after-switch"
 import styles from "./onboarding-flow.module.css"
 
-// Signed-in-only module: Convex provider + onboarding checker. SSR-enabled dynamic
-// import keeps the Convex client runtime out of the guest layout entry while still
+// Signed-in-only module: Convex provider + onboarding checker. A lazy
+// import (React.lazy, not next/dynamic, which preloads files the page never runs) keeps the Convex client runtime out of the guest layout entry while still
 // shipping product HTML for returning wallets. Rendering this only when signed in
 // matters — a dynamic import that always mounts still lands in the initial graph.
-const SignedInOnboardingGate = dynamic(() =>
-  import("./signed-in-onboarding-gate").then((mod) => mod.SignedInOnboardingGate),
+const SignedInOnboardingGate = lazy(() =>
+  import("./signed-in-onboarding-gate").then((mod) => ({ default: mod.SignedInOnboardingGate })),
 )
 // The same for the guest's first page: only a guest on a gated route sees it, server-rendered as before.
-const GuestOnboardingFlow = dynamic(() => import("./guest-onboarding-flow").then((mod) => mod.GuestOnboardingFlow))
-const GuestOnboardingPage = dynamic(() => import("./guest-onboarding-flow").then((mod) => mod.GuestOnboardingPage))
+const GuestOnboardingFlow = lazy(() =>
+  import("./guest-onboarding-flow").then((mod) => ({ default: mod.GuestOnboardingFlow })),
+)
+const GuestOnboardingPage = lazy(() =>
+  import("./guest-onboarding-flow").then((mod) => ({ default: mod.GuestOnboardingPage })),
+)
 
 // Content-only shell for the gate's focused states (onboarding / error). The
 // persistent site header + frame are rendered above the gate, so this only

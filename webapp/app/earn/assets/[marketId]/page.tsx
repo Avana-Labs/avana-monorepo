@@ -1,7 +1,10 @@
 import { connection } from "next/server"
 import { OpenInNetwork } from "@/app/components/network-mode/open-in-network"
+import { SandboxOnlyMarket } from "@/app/components/network-mode/sandbox-only-market"
+import { networkWithoutSandboxMarket } from "@/app/lib/sandbox-mode/sandbox-only-market"
 import { networkOfMissingMarket } from "@/app/lib/network-mode/server"
 import type { Metadata } from "next"
+import { localizedTitle } from "@/app/lib/i18n/server-title"
 import { notFound, redirect } from "next/navigation"
 import { networkModeOfMarketSlug } from "@/app/lib/network-mode/modes"
 import { fetchLendMarketSnapshots } from "@/app/lib/lend-system/market-hydration-server"
@@ -50,7 +53,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const detail = await getLendMarketDetailFromConvex(marketId)
   if (!detail)
     return {
-      title: "Earn market",
+      title: await localizedTitle("Page not found"),
       description: "Explore lend market details, supply APY, and available liquidity on Avana.",
     }
   return buildSeoMetadata({
@@ -79,6 +82,8 @@ export default async function LendMarketDetailPage({ params }: PageProps) {
     // A Sandbox address on a chain ("/earn/assets/gho" on Sepolia): the same token's market on this network (R1#12).
     const equivalent = await equivalentLendMarketSlug(marketId)
     if (equivalent) redirect(`/earn/assets/${encodeURIComponent(equivalent)}`)
+    const network = await networkWithoutSandboxMarket("lend", marketId)
+    if (network) return <SandboxOnlyMarket product="earn" network={network} />
     notFound()
   }
   const detail = applyLendPreloadedOverlays(detailRaw, {
@@ -99,7 +104,7 @@ export default async function LendMarketDetailPage({ params }: PageProps) {
             }),
             buildBreadcrumbSchema([
               { name: "Home", url: SITE_URL },
-              { name: "Earn", url: `${SITE_URL}/lend` },
+              { name: "Earn", url: `${SITE_URL}/earn` },
               { name: detail.hero.name, url: canonicalUrl },
             ]),
             buildFaqSchema(detail.faqs.map((faq) => ({ question: faq.question, answer: faq.answer }))),

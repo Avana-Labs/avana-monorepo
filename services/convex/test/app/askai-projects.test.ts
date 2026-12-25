@@ -1,7 +1,7 @@
 // @vitest-environment edge-runtime
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Ask AI projects (F25, 23 Dec): named groups of chats per person and network. Create, rename, delete (only hidden; its
+// Ask AI projects (F25): named groups of chats per person and network. Create, rename, delete (only hidden; its
 // chats go back to Recents, never deleted), move a chat in and out, ownership and network checks, and a guest's projects
 // following its chats to the wallet that signs in.
 

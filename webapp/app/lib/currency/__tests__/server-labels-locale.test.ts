@@ -19,7 +19,7 @@ afterEach(() => {
 /** French and Russian group thousands with a no-break space; the assertions read it as a plain one. */
 const plain = (text: string) => text.replace(/[\u202f\u00a0]/g, " ")
 
-// Run 9, French: the Earn table's "$78.1K" and "0.49%" (built on the server, in English) beside the hero's "$435,3M".
+// In French: the Earn table's "$78.1K" and "0.49%" (built on the server, in English) beside the hero's "$435,3M".
 describe("a label the server built, in the viewer's digits", () => {
   const SERVER_LABELS = ["$78.1K", "0.49%", "29.46M USDC", "5,000 GHO", "$1,061,045.07", "<0.01%", "<$0.01", "-2.10%", "3.00x"]
 
@@ -82,7 +82,7 @@ describe("figures that were written in English whatever the language", () => {
     expect(plain(formatTokenAmount(18_464.53, "USDC", { display: true }))).toBe("18 464,53 USDC")
     expect(formatTokenAmount(0.004932, undefined, { display: true })).toBe("0,004932")
     expect(formatTokenAmount(0.0000001, "WETH", { display: true })).toBe("<0,000001 WETH")
-    // The amount card's balance line is in the viewer's digits too, and reads back as the same number (23 Dec).
+    // The amount card's balance line is in the viewer's digits too, and reads back as the same number.
     expect(plain(formatTokenAmount(5_000, "GHO"))).toBe("5 000,00 GHO")
     expect(parseBalanceNumber(formatTokenAmount(18_464.53, "USDC"))).toBe(18_464.53)
     setActiveLocale("DE")
@@ -96,10 +96,10 @@ describe("figures that were written in English whatever the language", () => {
 
   it("Earn's token quantities", () => {
     expect(formatTokenQuantity(29_460_000, "USDC")).toBe("29.46M USDC")
-    expect(formatTokenQuantity(812.5, "WETH")).toBe("812.5 WETH")
+    expect(formatTokenQuantity(812.5, "WETH")).toBe("812.50 WETH")
     setActiveLocale("FR")
     expect(formatTokenQuantity(29_460_000, "USDC")).toBe("29,46M USDC")
-    expect(formatTokenQuantity(812.5, "WETH")).toBe("812,5 WETH")
+    expect(formatTokenQuantity(812.5, "WETH")).toBe("812,50 WETH")
   })
 
   it("Borrow's LTV and rate range", () => {
@@ -129,7 +129,7 @@ describe("figures that were written in English whatever the language", () => {
   })
 })
 
-// Run 9, French: the chart's month labels stayed "Dec 2026".
+// In French: the chart's month labels stayed "Dec 2026".
 describe("dates in the viewer's language", () => {
   const dec5 = Date.UTC(2026, 11, 5)
 

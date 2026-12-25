@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
+import { namesAaveProtocol } from "./symbols"
 import { aaveChainsNamed, type AaveChain } from "./aaveMcp"
 
 export const AAVE_MODEL_TOOLS = [
@@ -20,14 +21,14 @@ export type AaveModelTool = (typeof AAVE_MODEL_TOOLS)[number]
 
 /** Select before looking at any external content. Bare names never trigger reads. */
 export function routeAaveTool(prompt: string): AaveModelTool | undefined {
-  if (!/\baave\b/i.test(prompt)) return undefined
+  if (!namesAaveProtocol(prompt)) return undefined
   if (/\b(token price|price|prices|worth)\b/i.test(prompt)) return undefined
   if (CHAIN_COVERAGE_PATTERN.test(prompt)) return "get_chains"
   const personal = /\b(my|mine|me|i|our)\b/i.test(prompt)
   if (personal && /\b(simulate|preview|what if|cross.check)\b/i.test(prompt)) return "read_aave_preview"
   if (personal && /\b(rewards?|claimable|merit)\b/i.test(prompt)) return "get_user_rewards"
   // "Compare my ETH / GHO loop to holding ETH on Aave": the user's Avana position against Aave's market for the token,
-  // never their Aave position ("holding" read as holdings, and Sandbox was told to connect a wallet, 23 Dec QA).
+  // never their Aave position ("holding" read as holdings, and Sandbox was told to connect a wallet).
   if (comparesAvanaToAave(prompt)) return "get_reserve_details"
   if (
     personal &&
@@ -82,7 +83,7 @@ export function comparesAvanaToAave(prompt: string): boolean {
 }
 
 /**
- * Aave's chain list as its `get_chains` returned it (23 Dec 2026), the seed a question's chain is read from before the
+ * Aave's chain list as its `get_chains` returned it, the seed a question's chain is read from before the
  * turn's own live `get_chains` call; each Aave read then resolves the chain again from that live list
  * (lib/askAI/aaveTools.ts), so a chain Aave adds is found without a change here. Resolved from the prompt so the server
  * picks the market rather than the model guessing: a model asked about "Ethereum" sends it as `marketName`, which matches

@@ -40,18 +40,17 @@ describe("desktop header links", () => {
     expect(isNavLinkActive("/borrow/collateral/sepolia-market-3-11", earn)).toBe(false)
   })
 
-  // Josue, 2 Dec 2026: Ask AI is a plain menu item, like Trade.
+  // Ask AI is a plain menu item, like Trade.
   it("gives Ask AI no icon and no colour of its own", () => {
     const ask = HEADER_NAV_LINKS.find((link) => link.label === "Ask AI")!
     expect(ask).toEqual({ href: "/ask", label: "Ask AI" })
   })
 
-  // Josue, 2 Dec 2026: /audits is gone; the links go to the contract addresses on the docs site instead. The More
+  // /audits is gone; the links go to the contract addresses on the docs site instead. The More
   // menu is gone too: these links are the Settings panel's Resources section, on desktop and on phones.
   it("lists the Resources links in order, every one opening outside the app", () => {
     expect(RESOURCE_LINKS.map((item) => item.label)).toEqual([
       "Explore",
-      "Read the ARFC",
       "Contract addresses",
       "Developers",
       "GitHub",

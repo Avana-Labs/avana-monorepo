@@ -62,7 +62,7 @@ afterEach(() => {
 const status = () => screen.getByTestId("footer-status")
 const dot = () => status().querySelector("span")
 
-// Empty-states spec, section 5 (Josue, 2 Dec 2026): the footer's status follows the site's health.
+// Empty-states spec, section 5: the footer's status follows the site's health.
 describe("DesktopFooter status", () => {
   it("keeps the default look until the health is known", async () => {
     render(<DesktopFooter />)
@@ -109,7 +109,7 @@ describe("DesktopFooter status", () => {
   })
 })
 
-// Josue, 2 Dec 2026: /audits is gone; "Learn more" opens the contract addresses on the docs site.
+// /audits is gone; "Learn more" opens the contract addresses on the docs site.
 describe("DesktopFooter operator line", () => {
   it("says the contracts are open source and links to their addresses in a new tab", () => {
     // No health read: this test looks at the operator line only, so nothing loads after it ends.

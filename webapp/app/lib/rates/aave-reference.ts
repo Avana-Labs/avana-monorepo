@@ -1,7 +1,7 @@
 /**
  * Aave's own interest rate curves and usage, read from Aave's API on 22 Dec 2026 (pro.aave.com's
  * `api.aave.com/internal/v4/graphql` for Aave V4, `api.v3.aave.com/graphql` for Aave V3 Ethereum). The Sandbox and the
- * test networks' made-up usage price every Hub asset on these, so their rates read like Aave's (Josue, 22 Dec).
+ * test networks' made-up usage price every Hub asset on these, so their rates read like Aave's.
  *
  * How Aave V4 prices a Hub asset (src/hub/AssetInterestRateStrategy.sol, unchanged in our contracts):
  *   borrow APR = base + slopeBelow × usage ÷ optimal                                   (usage ≤ optimal)
@@ -126,7 +126,7 @@ const BTC_SYMBOLS = /BTC/i
 const ETH_SYMBOLS = /ETH/i
 
 /**
- * No APY reads as nothing (Josue, 22 Dec 2026: "If Aave set them 0.1 ours should be like 2.4 or 1.5"). Where Aave's
+ * No APY reads as nothing. Where Aave's
  * own usage leaves a supply APY under `MIN_SUPPLY_APY_PCT` (BTCs at 0.002%, staked ETHs at 0.1%, governance tokens at
  * 0.01%...), the shown usage rises along the same curve until supply pays the token kind's figure below: the curve
  * stays Aave's, so the borrow rate, rate card and every Spoke follow from the one usage.

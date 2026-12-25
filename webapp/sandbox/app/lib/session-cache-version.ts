@@ -19,6 +19,6 @@
  *        its max. v4 sessions persisted the markets on Ethereum.
  *  - v6: the token names Chainlink and Aave. v5 sessions persisted "ChainLink Token" and "Aave Token".
  *  - v7: Aave's token names again (ChainLink Token, Aave Token, Coinbase BTC, Wrapped BTC, ...; cbETH "Coinbase ETH")
- *        and the Hub rates on Aave's curve (22 Dec 2026). v6 sessions persisted the older names and rates.
+ *        and the Hub rates on Aave's curve. v6 sessions persisted the older names and rates.
  */
 export const SESSION_CACHE_VERSION = "v7"

@@ -67,7 +67,7 @@ describe("Resources links in Settings", () => {
   })
 
   // The desktop gear panel keeps them in Settings; on a phone they sit under the ☰ menu's pages and the "⋯" sheet's
-  // slim Settings leaves them out (Josue, 23 Dec).
+  // slim Settings leaves them out.
   it("sits in the gear panel's Settings and under the phone menu's pages", () => {
     const sections = source("../site-chrome/settings-sections.tsx")
     const resources = sections.indexOf('<Section title={t("Resources")}>')

@@ -32,9 +32,9 @@ describe("the display name in Settings", () => {
     const view = render(<DisplayNameRow />)
     expect(screen.queryByText("Not set")).toBeNull()
     expect(screen.queryByRole("button")).toBeNull()
-    state.profile = { preferences: { name: "Josue" } }
+    state.profile = { preferences: { name: "Maya" } }
     view.rerender(<DisplayNameRow />)
-    expect(screen.getByRole("button").textContent).toBe("Josue")
+    expect(screen.getByRole("button").textContent).toBe("Maya")
   })
 
   it("says 'Not set' once the server answers that there is none", () => {
@@ -44,17 +44,17 @@ describe("the display name in Settings", () => {
   })
 
   it("sends nothing when the name did not change, and the new name when it did", async () => {
-    state.profile = { preferences: { name: "Josue" } }
+    state.profile = { preferences: { name: "Maya" } }
     render(<DisplayNameRow />)
     fireEvent.click(screen.getByRole("button"))
-    expect(screen.getByRole("textbox")).toHaveValue("Josue")
-    expect(screen.getByText("5/10")).toBeTruthy()
+    expect(screen.getByRole("textbox")).toHaveValue("Maya")
+    expect(screen.getByText("4/10")).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Save" }))
     expect(state.save).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole("button"))
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "JM" } })
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "MK" } })
     fireEvent.click(screen.getByRole("button", { name: "Save" }))
     await waitFor(() => expect(state.save).toHaveBeenCalledTimes(1))
-    expect(state.save.mock.calls[0]![1]).toEqual({ preferences: { name: "JM" } })
+    expect(state.save.mock.calls[0]![1]).toEqual({ preferences: { name: "MK" } })
   })
 })

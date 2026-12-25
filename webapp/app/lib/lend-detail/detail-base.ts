@@ -111,6 +111,24 @@ export function alignRiskSupplyApyMetric(risk: RiskAssessment, quickStats: Quick
 }
 
 /**
+ * The Risk Module's premium on an Earn page, in bps of APY, read from the market row the green "+X%" reads
+ * (`earnMarketApyFigures`). services/convex prices it from the chain's own supply rate, ~0 on a fixture Hub, so Sepolia's
+ * WETH read "+0.20%" beside "0 bps (0.00%)". Unchanged when the row states no premium or the card a range.
+ */
+export function alignRiskPremiumYield(risk: RiskAssessment, market: LendMarket): RiskAssessment {
+  if (market.riskPremiumApy == null || risk.premiumMaxBps != null) return risk
+  const premiumApyPct = earnApyFigures(market.supplyApy * 100, market.riskPremiumApy * 100).premiumApyPct
+  if (!Number.isFinite(premiumApyPct)) return risk
+  const bps = Math.round(premiumApyPct * 100)
+  if (bps === risk.premiumBps && !risk.breakdown.some((item) => item.id === "premiumYield" && item.bps !== bps)) return risk
+  return {
+    ...risk,
+    premiumBps: bps,
+    breakdown: risk.breakdown.map((item) => (item.id === "premiumYield" ? { ...item, bps } : item)),
+  }
+}
+
+/**
  * Key Statistics' Deposit APY kept on the market's own base rate: a quick-stat overlay (services/convex `getQuickStats`)
  * states the rate a deposit earns, premium included, which would print the total above the green "+X%" again.
  */

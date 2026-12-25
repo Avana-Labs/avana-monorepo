@@ -67,7 +67,7 @@ describe("network modes", () => {
     expect(parseNetworkMode("anvil")).toBeNull()
   })
 
-  // Josue, 2 Dec 2026: the testnet is Sandbox plus Ethereum Sepolia; the Base Sepolia mode stays defined, unlisted.
+  // The testnet is Sandbox plus Ethereum Sepolia; the Base Sepolia mode stays defined, unlisted.
   it("no longer lists Base Sepolia, so a saved Base Sepolia mode is not used", () => {
     for (const hosted of ["", "1"]) {
       vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", hosted)
@@ -76,7 +76,7 @@ describe("network modes", () => {
     }
   })
 
-  it("opens on Sandbox: new visitors land there (Josue, 2 Dec 2026)", () => {
+  it("opens on Sandbox: new visitors land there", () => {
     expect(DEFAULT_NETWORK_MODE).toBe("sandbox")
   })
 
@@ -108,7 +108,12 @@ describe("network modes", () => {
     expect(networkSwitchDestination("/borrow/collateral/raydium-sol-usdc", "ethereum-sepolia")).toBe("/borrow")
     expect(networkSwitchDestination("/borrow/assets/uni-v3-stable:dai", "ethereum-sepolia")).toBe("/borrow")
     expect(networkSwitchDestination("/earn/assets/usdc", "sandbox")).toBe("/earn")
-    expect(networkSwitchDestination("/actions/borrow/supply", "sandbox")).toBe("/borrow")
+    // An action opens the page its Close goes to.
+    expect(networkSwitchDestination("/actions/pledge", "sandbox")).toBe("/borrow")
+    expect(networkSwitchDestination("/actions/deposit", "ethereum-sepolia")).toBe("/earn")
+    expect(networkSwitchDestination("/actions/close", "sandbox")).toBe("/loop")
+    expect(networkSwitchDestination("/actions/redeem", "sandbox")).toBe("/rewards")
+    expect(networkSwitchDestination("/actions/unknown", "sandbox")).toBe("/portfolio")
     expect(networkSwitchDestination("/loop/markets/usdc-gho--gho", "sandbox")).toBe("/loop")
     expect(networkSwitchDestination("/sandbox/transactions/0xabc", "ethereum-sepolia")).toBe("/portfolio")
     // A receipt names a transaction on one network, so a switch leaves it for the Portfolio.
@@ -116,7 +121,7 @@ describe("network modes", () => {
     expect(networkSwitchDestination("/activity/sim_lend_abc123", "anvil")).toBe("/portfolio")
   })
 
-  // UX10 (Josue, 5 Dec): Sandbox picked on the testnet's onboarding stayed on it, and the page switched back to Anvil.
+  // UX10: Sandbox picked on the testnet's onboarding stayed on it, and the page switched back to Anvil.
   it("leaves the testnet's onboarding for Trade on a switch to Sandbox, and keeps it on a chain switch", () => {
     expect(networkSwitchDestination("/onboarding", "sandbox")).toBe("/")
     expect(networkSwitchDestination("/onboarding/", "sandbox")).toBe("/")

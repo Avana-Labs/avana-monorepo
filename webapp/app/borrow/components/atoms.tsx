@@ -1,12 +1,11 @@
 "use client"
 
 import { memo, useState, type ButtonHTMLAttributes } from "react"
-import Image from "next/image"
 import { EnhancedGraph } from "@/app/components/enhanced-graph"
 import type { BorrowAssetVisual } from "@/app/lib/data/borrow-domain"
 import { TOKEN_ICON_TABLE_PX } from "@/app/lib/token-icon-sizes"
 import { cn } from "@/lib/utils"
-import { iconPassThroughLoader, sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { localIconSrc } from "@/app/lib/local-asset-icons"
 
 type TokenBubbleSize = "xs" | "sm" | "md" | "table" | "lg" | "xl"
 
@@ -55,19 +54,17 @@ export function TokenBubble({
       )}
     >
       {showIcon ? (
-        <Image
-          src={sizedLocalIconSrc(visual.iconUrl as string, px)}
+        // eslint-disable-next-line @next/next/no-img-element -- a local icon already at its size: the optimizer adds a request for nothing
+        <img
+          src={localIconSrc(visual.iconUrl as string)}
           alt={visual.symbol}
           width={px}
           height={px}
           className={cn("h-full w-full object-contain", isStockIcon && "scale-[0.91]")}
-          // Lazy-load + async-decode so a long market list doesn't decode every
-          // off-screen icon up front.
-          loading={eager ? "eager" : "lazy"}
+          // In the same frame as its row, not one later: the file is small and shared by every place that draws the token.
+          decoding="sync"
           fetchPriority={eager ? "high" : undefined}
-          decoding="async"
           onError={() => setImgFailed(true)}
-          loader={iconPassThroughLoader}
         />
       ) : (
         visual.shortLabel

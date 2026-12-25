@@ -5,6 +5,7 @@
 
 import { describe, expect, test } from "vitest"
 import { base64UrlDecode, base64UrlEncode, encryptPayload, senderKeysFrom, vapidAuthorization } from "../../convex/lib/webPush"
+import { isPushServiceEndpoint } from "../../convex/wallet/push"
 import { hmacHex, parseHealthReport, verifyHealthRequest } from "../../convex/lib/keeperHealth"
 
 describe("RFC 8291 encryption", () => {
@@ -31,6 +32,33 @@ describe("RFC 8291 encryption", () => {
     const plaintext = new TextEncoder().encode("x")
     await expect(encryptPayload(plaintext, { p256dh: new Uint8Array(64), auth: new Uint8Array(16) })).rejects.toThrow(/p256dh/)
     await expect(encryptPayload(plaintext, { p256dh: new Uint8Array(65).fill(4, 0, 1), auth: new Uint8Array(15) })).rejects.toThrow(/auth/)
+  })
+})
+
+describe("push services", () => {
+  test("only a browser push service's https address is accepted", () => {
+    for (const endpoint of [
+      "https://fcm.googleapis.com/fcm/send/abc:def",
+      "https://jmt17.google.com/fcm/send/abc",
+      "https://updates.push.services.mozilla.com/wpush/v2/abc",
+      "https://web.push.apple.com/abc",
+      "https://wns2-par02p.notify.windows.com/w/?token=abc",
+    ])
+      expect(isPushServiceEndpoint(endpoint), endpoint).toBe(true)
+    for (const endpoint of [
+      "https://example.com/collect",
+      "https://fcm.googleapis.com.evil.example/x",
+      "https://evilpush.apple.com.example/x",
+      "https://notpush-apple.com/x",
+      "https://xfcm.googleapis.com/x",
+      "https://fcm.googleapis.com@evil.example/x",
+      "https://user:pw@fcm.googleapis.com/x",
+      "https://fcm.googleapis.com:8443/x",
+      "http://fcm.googleapis.com/x",
+      "https://169.254.169.254/latest",
+      "not a url",
+    ])
+      expect(isPushServiceEndpoint(endpoint), endpoint).toBe(false)
   })
 })
 

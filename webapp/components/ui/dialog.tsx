@@ -47,18 +47,18 @@ const DialogContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.C
         <DialogPrimitive.Content
           ref={composedRef}
           className={cn(
-            "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border-0 bg-card shadow-elev-2 duration-200 md:rounded-radius-lg md:data-[state=closed]:animate-out md:data-[state=closed]:fade-out-0 md:data-[state=open]:animate-in md:data-[state=open]:fade-in-0 md:data-[state=closed]:zoom-out-95 md:data-[state=open]:zoom-in-95 md:data-[state=closed]:slide-out-to-left-1/2 md:data-[state=closed]:slide-out-to-top-[48%] md:data-[state=open]:slide-in-from-left-1/2 md:data-[state=open]:slide-in-from-top-[48%]",
+            "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border-0 bg-card shadow-elev-2 outline-none duration-200 md:rounded-radius-lg md:data-[state=closed]:animate-out md:data-[state=closed]:fade-out-0 md:data-[state=open]:animate-in md:data-[state=open]:fade-in-0 md:data-[state=closed]:zoom-out-95 md:data-[state=open]:zoom-in-95 md:data-[state=closed]:slide-out-to-left-1/2 md:data-[state=closed]:slide-out-to-top-[48%] md:data-[state=open]:slide-in-from-left-1/2 md:data-[state=open]:slide-in-from-top-[48%]",
             // A dialog that sets its own p-0 lays out edge to edge on every size: md:p-5 used to survive it on desktop.
             !/(^|\s)p-0(\s|$)/.test(className ?? "") && "p-3 md:p-5",
             // Below md: the app's one bottom sheet (globals.css `.app-sheet`). It opens at 60% of the screen at most; the
-            // grabber drags it up to the full screen and back (Josue, 23 Dec, replacing S7-117's 60% cap).
+            // grabber drags it up to the full screen and back (replacing S7-117's 60% cap).
             "app-sheet",
             sheet.dragging && "app-sheet-dragging",
             className,
           )}
           style={{ ...style, ...sheet.style }}
           // On a touch screen nothing takes the caret as a pop-up opens: focusing its first field raised the keyboard
-          // and pushed the sheet up (Josue, 23 Dec). The pop-up itself takes focus; a field waits for the visitor's tap.
+          // and pushed the sheet up. The pop-up itself takes focus; a field waits for the visitor's tap.
           onOpenAutoFocus={(event) => {
             onOpenAutoFocus?.(event)
             if (event.defaultPrevented || canFocusTypingOnOpen()) return

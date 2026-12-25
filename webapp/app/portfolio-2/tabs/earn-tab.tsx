@@ -20,7 +20,6 @@ import { requestLendPositionsRefresh } from "@/app/lib/lend-system/use-chain-len
 import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { ListHeading, TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
-import { yearlyEarningsUsd } from "../for-you-model"
 import type { DepositableToken } from "../use-depositable-tokens"
 import { AccountAction, AccountFigure, AccountTable, AccountTableRow, type AccountTableColumn } from "./account-table"
 import { ListTabLoading } from "./tab-loading"
@@ -85,6 +84,11 @@ export const depositMarketId = (
   markets?: Readonly<Record<string, { asset: { symbol: string } }>>,
 ) => inv.marketId ?? (markets && resolveRequestedLendMarketId(markets, inv.symbol)) ?? inv.symbol.toLowerCase()
 
+/** Yearly earnings of `amountUsd` at `apyPct`. */
+export function yearlyEarningsUsd(amountUsd: number, apyPct: number): number {
+  return amountUsd > 0 && apyPct > 0 ? (amountUsd * apyPct) / 100 : 0
+}
+
 /** Earn: four figures, the wallet's deposits, then what it can deposit from its wallet. */
 export function EarnTab({
   lend,
@@ -117,10 +121,10 @@ export function EarnTab({
     <div className="space-y-8">
       <div className={TAB_STATS_GRID_CLASS}>
         <TabStat label={t("Total deposited")} value={m(summary(metrics.totalSuppliedUsd))} />
-        <TabStat label={t("Net APY")} value={formatApy(metrics.netApyPct)} tone="positive" />
+        <TabStat label={t("Net APY")} value={formatApy(metrics.netApyPct)} />
         <TabStat
           label={t("Interest earned")}
-          // Right after a deposit nothing has accrued yet: $0.00, never a dash (Josue, 17 Dec).
+          // Right after a deposit nothing has accrued yet: $0.00, never a dash.
           // Counts up live at the deposits' blended rate, from the recorded figure.
           value={
             showDollarAmounts ? (
@@ -132,7 +136,7 @@ export function EarnTab({
                   deposits.map((inv) => ({ asOfMs: inv.interestAsOfMs, ratePerYearUsd: inv.suppliedUsd * (inv.apyPct / 100) })),
                 )}
                 monotonic
-                // The app's $ figure: cents, never "$211.6429" (review, 22 Dec).
+                // The app's $ figure: cents, never "$211.6429".
                 fractionDigits={2}
               />
             ) : (
@@ -140,7 +144,7 @@ export function EarnTab({
             )
           }
         />
-        <TabStat label={t("Next 30 days")} value={m(`+${summary(metrics.projectedEarnings30dUsd)}`)} tone="positive" />
+        <TabStat label={t("Next 30 days")} value={m(`+${summary(metrics.projectedEarnings30dUsd)}`)} />
       </div>
 
       <section>
@@ -157,6 +161,19 @@ export function EarnTab({
               const earned = inv.interestKnown === false ? null : (inv.interestUsd ?? inv.earnedUsd)
               const href = actionPagePath("lend", "withdraw", { market: marketId, return: RETURN_HREF })
               const rate = depositApyFigures(lendSession.state.markets[marketId], inv.apyPct)
+              // What today has earned so far, counting up live, to the cent and named, as Borrow's Debt
+              // line ("+$4.11 today").
+              const today =
+                showDollarAmounts && inv.suppliedUsd * inv.apyPct > 0 ? (
+                  <>
+                    <LiveEarnedTodayUsd
+                      ratePerYearUsd={inv.suppliedUsd * (inv.apyPct / 100)}
+                      totalUsd={earned ?? 0}
+                      asOfMs={inv.interestAsOfMs}
+                    />{" "}
+                    {t("today")}
+                  </>
+                ) : undefined
               return (
                 <AccountTableRow
                   key={inv.id}
@@ -168,15 +185,20 @@ export function EarnTab({
                   title={inv.symbol}
                   subtitle={m(formatTokenQuantity(inv.balance, inv.symbol))}
                   cells={[
-                    <AccountFigure key="supplied" value={m(exact(inv.suppliedUsd))} />,
+                    // A phone has no Earned column: the green "today" line sits under Deposited there, one line
+                    // (the small green lines show on phones too). From sm it stays under Earned.
+                    <AccountFigure
+                      key="supplied"
+                      value={m(exact(inv.suppliedUsd))}
+                      caption={today ? <span className="sm:hidden" data-testid="earn-deposit-today-phone">{today}</span> : undefined}
+                    />,
                     // Earn's own APY cell: the rate, and under it the green "+X%" borrowers' risk premiums add to it.
                     <AccountFigure
                       key="apy"
                       value={formatApy(rate.baseApyPct)}
                       caption={depositPremium(rate.premiumApyPct)}
                     />,
-                    // As Value on the Wallet tab: the figure to the cent, and under it what today has earned so far,
-                    // counting up live (Josue, 22 Dec), to the cent and named, as Borrow's Debt line ("+$4.11 today").
+                    // As Value on the Wallet tab: the figure to the cent, and under it today's line.
                     <AccountFigure
                       key="earned"
                       value={
@@ -192,18 +214,7 @@ export function EarnTab({
                           MASK
                         )
                       }
-                      caption={
-                        showDollarAmounts && inv.suppliedUsd * inv.apyPct > 0 ? (
-                          <>
-                            <LiveEarnedTodayUsd
-                              ratePerYearUsd={inv.suppliedUsd * (inv.apyPct / 100)}
-                              totalUsd={earned ?? 0}
-                              asOfMs={inv.interestAsOfMs}
-                            />{" "}
-                            {t("today")}
-                          </>
-                        ) : undefined
-                      }
+                      caption={today}
                     />,
                   ]}
                   action={<AccountAction href={href} icon="withdraw" label={t("Withdraw")} />}
@@ -242,11 +253,10 @@ export function EarnTab({
                     </>
                   }
                   cells={[
-                    // As My deposits and Earn's list: the base Deposit APY, its green "+X%" on the caption line (23 Dec).
+                    // As My deposits and Earn's list: the base Deposit APY, its green "+X%" on the caption line.
                     <AccountFigure
                       key="apy"
                       value={formatApy(rate.baseApyPct)}
-                      toneClassName="text-success"
                       caption={
                         <>
                           {depositPremium(rate.premiumApyPct)}

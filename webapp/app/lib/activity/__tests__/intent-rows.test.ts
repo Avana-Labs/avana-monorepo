@@ -16,7 +16,7 @@ function intent(txHash: string, kind: string, status: string): WalletIntent {
   }
 }
 
-describe("in-flight intents in Activity (QA F-050)", () => {
+describe("in-flight intents in Activity", () => {
   it("gives a transaction no row shows yet its own row, Pending while sent and plain once mined", () => {
     const { intentRows, pendingHashes } = mergeInFlightIntents(
       [intent(H1, "supply", "pending"), intent(H2, "approve", "included")],

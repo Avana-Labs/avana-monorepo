@@ -4,7 +4,7 @@
 
 import { v } from "convex/values";
 import { query } from "../_generated/server";
-import { loadWorld } from "../model.ts";
+import { loadWorldOf } from "../model.ts";
 import { readInterestRateModel } from "../details.ts";
 
-export const getInterestRateModel = query({ args: { slug: v.string() }, handler: async (ctx, { slug }) => readInterestRateModel(await loadWorld(ctx), "lend", slug) });
+export const getInterestRateModel = query({ args: { slug: v.string() }, handler: async (ctx, { slug }) => readInterestRateModel(await loadWorldOf(ctx, { slugs: [slug] }), "lend", slug) });

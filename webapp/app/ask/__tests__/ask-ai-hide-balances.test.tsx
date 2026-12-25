@@ -106,7 +106,7 @@ describe("Ask AI with Hide balances", () => {
     expect(screen.getAllByText(ASK_AI_AMOUNT_MASK).length).toBeGreaterThanOrEqual(3)
   })
 
-  // The health card moved to Notifications (Josue, 23 Dec): it masks the same way and keeps the health factor.
+  // The health card moved to Notifications: it masks the same way and keeps the health factor.
   it("masks the health card's figures and keeps its health factor", () => {
     render(<PositionHealthCard />)
     expect(screen.getByTestId("position-health-card-hf")).toHaveTextContent("1.87")

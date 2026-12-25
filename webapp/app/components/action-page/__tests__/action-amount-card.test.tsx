@@ -25,6 +25,24 @@ describe("ActionAmountCard", () => {
     expect(input.value).toBe("")
   })
 
+  it("keeps the last amount when one more digit passes what a form can price, never a huge amount under $0.00", () => {
+    const onAmountChange = vi.fn()
+    render(<ActionAmountCard {...baseProps} amount="999999999999999" onAmountChange={onAmountChange} />)
+    fireEvent.change(screen.getByLabelText("Deposit amount"), { target: { value: "9999999999999999" } })
+    expect(onAmountChange).toHaveBeenLastCalledWith("999999999999999")
+  })
+
+  it("cuts the decimals a token has not got: 18, or the token's own", () => {
+    const onAmountChange = vi.fn()
+    const { rerender } = render(<ActionAmountCard {...baseProps} onAmountChange={onAmountChange} />)
+    const typed = `0.${"1".repeat(19)}`
+    fireEvent.change(screen.getByLabelText("Deposit amount"), { target: { value: typed } })
+    expect(onAmountChange).toHaveBeenLastCalledWith(`0.${"1".repeat(18)}`)
+    rerender(<ActionAmountCard {...baseProps} onAmountChange={onAmountChange} amountDecimals={6} />)
+    fireEvent.change(screen.getByLabelText("Deposit amount"), { target: { value: typed } })
+    expect(onAmountChange).toHaveBeenLastCalledWith("0.111111")
+  })
+
   it("renders a non-interactive pill (no dropdown) when not switchable", () => {
     const { container } = render(<ActionAmountCard {...baseProps} />)
     expect(screen.queryByRole("listbox")).toBeNull()
@@ -151,9 +169,22 @@ describe("ActionAmountCard", () => {
     expect(onAssetSelect).toHaveBeenCalledWith("other")
   })
 
-  // Owner's button design (8 Dec 2026): the card says nothing under the amount; the main button carries the reason.
+  // Owner's button design: the card says nothing under the amount; the main button carries the reason.
   it("shows no hint under the amount", () => {
     render(<ActionAmountCard {...baseProps} />)
     expect(screen.queryByRole("status")).toBeNull()
+  })
+
+  // No letters on a pool's chip, switchable or not.
+  it("shows a pool as its two icons only", () => {
+    const pool = { ...baseProps, assetLabel: "WETH / USDC", assetSymbol: "WETH", borrowSymbol: "USDC" }
+    const { container, rerender } = render(<ActionAmountCard {...pool} />)
+    expect(screen.getByText("WETH / USDC")).toHaveClass("sr-only")
+    expect(container.querySelectorAll("img")).toHaveLength(2)
+    rerender(<ActionAmountCard {...pool} borrowSymbol={undefined} assetSymbol={undefined} />)
+    expect(screen.getByText("WETH / USDC")).toHaveClass("sr-only")
+    expect(container.querySelectorAll("img")).toHaveLength(2)
+    rerender(<ActionAmountCard {...pool} selectedAssetId="a" onAssetSelect={() => {}} assetOptions={[{ id: "b", label: "WBTC / USDC", symbol: "WBTC", borrowSymbol: "USDC" }]} />)
+    expect(screen.getByRole("button", { name: /change asset, current WETH \/ USDC/i })).toHaveTextContent(/^$/)
   })
 })

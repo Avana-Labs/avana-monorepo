@@ -28,6 +28,8 @@ export type LendConvexSnapshot = {
   rewardsApyPct?: number
   assetPriceUsd?: number
   priceUpdatedAt?: number
+  /** Its USD totals are the stated figures and its token amounts are worked out from them (the Sandbox): the USD never moves with a price. */
+  usdTotals?: boolean
   suppliedUsd: number
   borrowedUsd: number
   availableUsd: number
@@ -84,6 +86,7 @@ export function lendMarketFromSnapshot(row: LendConvexSnapshot, rank: number, no
     lastAccrualTimestamp: now,
     priceUpdatedAt: finite(snap.priceUpdatedAt) ?? now,
     ...(snap.fixture ? { fixture: true } : {}),
+    ...(snap.usdTotals ? { usdTotals: true } : {}),
   }
 }
 

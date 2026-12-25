@@ -2,6 +2,7 @@
 
 import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 import * as React from "react"
+import type { CSSProperties } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
@@ -35,25 +36,22 @@ import { loopFeeModeLabel } from "@/app/lib/loop-system/detail"
 import { LOOP_CATEGORIES, type LoopCategory } from "@/app/lib/loop-system/categories"
 import type { LoopPageData } from "@/app/lib/loop-system/types"
 import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressive-reveal"
-import { useEvenColumnGaps, type EvenGapRole } from "@/app/lib/ui/even-column-gaps"
+import { useFirstPaintParts } from "@/app/lib/ui/use-first-paint-sections"
+import { shownBelow, shownFrom, useWindowTier, type WindowTier } from "@/app/lib/ui/use-window-tier"
+import { WindowFigureCell } from "@/app/lib/ui/window-figure-cell"
+import { evenGapColWidths, type EvenGapColumn } from "@/app/lib/ui/even-column-gaps"
 import { cn } from "@/lib/utils"
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
 import { chainName } from "@/app/lib/chains"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 import { formatLtvPct } from "@/app/lib/borrow-market-rows"
-import {
-  HoverActionGroup,
-  PhoneFigureCell,
-  PhoneFigureMenu,
-  SortHeaderButton,
-} from "@/app/components/market-table-primitives"
+import { HoverActionGroup, PhoneFigureMenu, SortHeaderButton } from "@/app/components/market-table-primitives"
 import {
   TABLE_ACTION_BUTTON,
   TABLE_BODY_ROW,
   TABLE_CELL_INDEX,
-  TABLE_FIGURE_COL_LG_CLASS,
-  TABLE_FIGURE_COL_NARROW_LG_CLASS,
+  MARKET_TABLE_TIER_PX,
   TABLE_HEADER_ROW,
   TABLE_ROW_HOVER_BG,
   tableAriaSort,
@@ -62,7 +60,7 @@ import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 type LoopRow = LoopPageData["rows"][number]
 type LoopSortKey = "protocol" | "asset" | "leverage" | "apy" | "swapFeeApr" | "collateralFactor" | "capacityFilled"
-/** The one figure a phone row shows, picked in the column header's menu (C42, Josue 7 Dec 2026). Loop has no size
+/** The one figure a phone row shows, picked in the column header's menu (C42). Loop has no size
  * column, so it starts on Net APY. */
 type LoopPhoneFigure = "apy" | "leverage" | "utilization"
 
@@ -111,42 +109,54 @@ export function loopRowFilterItem(row: LoopRow): FilterableItem {
 }
 
 /**
- * The Loop table's columns (C28). From lg one even column system (F17, as the market lists' `evenTableColumnLayout`):
- * the # and the Loop button keep fixed widths, every figure column (Your deposit, Borrowable, Leverage, Net APY,
- * Utilization) takes the same width, and Collateral takes the rest, its pair name on one line. A connected wallet's
- * five figures are `TABLE_FIGURE_NARROW_PX` at lg so the pair keeps about 225px at 1024. Phones (C42) keep the #,
- * Collateral and one figure their header's menu picks, as the Lend and Borrow tables do. Literal class names so
- * Tailwind can see them.
+ * The Loop table's columns (C28). From lg the same even gaps as the market lists (F17, `evenGapColWidths`): the # and
+ * the Loop button keep fixed widths, each figure column takes its widest content plus one equal share of the room, and
+ * Collateral takes the rest, its pair name on one line. The widths are known before the rows are, so nothing moves when
+ * a number arrives. Phones (C42) keep the #, Collateral and one figure their header's menu picks, as the Lend and
+ * Borrow tables do. Literal class names so Tailwind can see them.
  */
 /** The # column: 28px on a phone (C42), 48px from sm. */
 const LOOP_INDEX_COL = "w-7 sm:w-12"
 const LOOP_INDEX_PAD = "pl-1 pr-0 sm:pl-4 sm:pr-2"
+/** A figure column's even width from lg and from xl (`loopColumnVars`). */
+const LOOP_EVEN_COL = "lg:w-[var(--loop-col-lg)] xl:w-[var(--loop-col-xl)]"
 
 export const LOOP_COLUMN_CLASS = {
   // Utilization's column shows from md, with its cells: hidden until xl, its ring sat under the Loop button at 1024.
   collateral: "sm:w-[34%] md:w-[30%] lg:w-auto",
-  deposit: `hidden lg:table-column ${TABLE_FIGURE_COL_NARROW_LG_CLASS}`,
-  debt: `hidden sm:table-column sm:w-[148px] ${TABLE_FIGURE_COL_NARROW_LG_CLASS}`,
-  leverage: `hidden sm:table-column ${TABLE_FIGURE_COL_NARROW_LG_CLASS}`,
-  netApy: `w-[116px] sm:w-auto ${TABLE_FIGURE_COL_NARROW_LG_CLASS}`,
-  utilization: `hidden md:table-column ${TABLE_FIGURE_COL_NARROW_LG_CLASS}`,
+  deposit: `hidden lg:table-column ${LOOP_EVEN_COL}`,
+  debt: `hidden sm:table-column sm:w-[148px] ${LOOP_EVEN_COL}`,
+  leverage: `hidden sm:table-column ${LOOP_EVEN_COL}`,
+  netApy: `w-[116px] sm:w-auto ${LOOP_EVEN_COL}`,
+  utilization: `hidden md:table-column ${LOOP_EVEN_COL}`,
   action: "hidden lg:table-column lg:w-[150px]",
 } as const
 
-/** A guest's columns: no Your deposit, so the four figures keep the full figure width from lg. */
-export const LOOP_GUEST_COLUMN_CLASS = {
-  ...LOOP_COLUMN_CLASS,
-  debt: `hidden sm:table-column sm:w-[148px] ${TABLE_FIGURE_COL_LG_CLASS}`,
-  leverage: `hidden sm:table-column ${TABLE_FIGURE_COL_LG_CLASS}`,
-  netApy: `w-[116px] sm:w-auto ${TABLE_FIGURE_COL_LG_CLASS}`,
-  utilization: `hidden md:table-column ${TABLE_FIGURE_COL_LG_CLASS}`,
-} as const
+type LoopFigure = "deposit" | "debt" | "leverage" | "netApy" | "utilization"
 
-/** The Loop table's columns in `useEvenColumnGaps`: the # and the Loop button keep their widths, Collateral and the figures share the gaps. */
-function loopColumnRole(index: number, count: number): EvenGapRole {
-  if (index === 0 || index === count - 1) return "fixed"
-  return index === 1 ? "identity" : "figure"
+/** Each column's widest content, its padding included: "wstETH / USDC" beside its icons, "Tether USD", "Utilization". */
+const LOOP_CONTENT_PX = { index: 48, collateral: 195, deposit: 95, debt: 174, leverage: 77, netApy: 84, utilization: 96, action: 150 }
+
+/** The figure columns' even widths, at the narrowest lg row and the 1120px row; a guest's table has no Your deposit. */
+export function loopColumnVars(connected: boolean): Record<LoopFigure, CSSProperties> {
+  const figures: LoopFigure[] = ["deposit", "debt", "leverage", "netApy", "utilization"]
+  const shown = connected ? figures : figures.slice(1)
+  const columns: EvenGapColumn[] = [
+    { role: "fixed", width: LOOP_CONTENT_PX.index },
+    { role: "identity", width: LOOP_CONTENT_PX.collateral },
+    ...shown.map((id): EvenGapColumn => ({ role: "figure", width: LOOP_CONTENT_PX[id] })),
+    { role: "fixed", width: LOOP_CONTENT_PX.action },
+  ]
+  const lg = evenGapColWidths(columns, MARKET_TABLE_TIER_PX.lg)
+  const xl = evenGapColWidths(columns, MARKET_TABLE_TIER_PX.xl)
+  return Object.fromEntries(
+    figures.map((id) => {
+      const at = shown.indexOf(id) + 2
+      return [id, at < 2 ? {} : { "--loop-col-lg": lg[at], "--loop-col-xl": xl[at] }]
+    }),
+  ) as Record<LoopFigure, CSSProperties>
 }
+const LOOP_COLUMN_VARS = { connected: loopColumnVars(true), guest: loopColumnVars(false) }
 
 /** A Loop market's id from its page link ("/loop/markets/usdc-gho--gho" opens "usdc-gho--gho"). */
 export function loopMarketIdOf(href: string): string {
@@ -157,6 +167,15 @@ export function loopMarketIdOf(href: string): string {
     return slug
   }
 }
+
+/** A row's height, and where the first row starts down the page (figures, Featured cards, filters and column names above it), from md and on a phone (px). */
+const LOOP_ROW_PX = 66
+const LOOP_ROWS_START_PX = { desktop: 622, phone: 692 }
+/** How many rows reach the bottom of the window; a row short is caught before the frame is painted (`useFirstPaintParts`). */
+const loopRowsOnFirstScreen = () =>
+  Math.max(1, Math.ceil((window.innerHeight - LOOP_ROWS_START_PX[window.innerWidth < 768 ? "phone" : "desktop"]) / LOOP_ROW_PX))
+/** How many more rows each idle moment draws after the first screen's. */
+const LOOP_ROWS_STEP = 6
 
 type ExploreLoopsMarketsTableProps = {
   rows: LoopPageData["rows"]
@@ -181,8 +200,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
   const [search, setSearch] = React.useState("")
   // Your deposit shows only to a connected wallet: a guest browsing the loops sees no empty column.
   const connected = useWalletConnected()
-  const columns = connected ? LOOP_COLUMN_CLASS : LOOP_GUEST_COLUMN_CLASS
-  const tableRef = React.useRef<HTMLTableElement | null>(null)
+  const columnVars = connected ? LOOP_COLUMN_VARS.connected : LOOP_COLUMN_VARS.guest
   const [sortKey, setSortKey] = React.useState<LoopSortKey>("apy")
   const [sortDirection, setSortDirection] = React.useState<"asc" | "desc">("desc")
   const [phoneFigure, setPhoneFigure] = React.useState<LoopPhoneFigure>("apy")
@@ -234,16 +252,56 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
       }
     })
   }, [filteredRows, sortDirection, sortKey])
-  // Even gaps between the columns from lg (F17): each column at its widest content plus one equal share of the rest.
-  useEvenColumnGaps(tableRef, loopColumnRole, [connected, rows.length === 0, sortedRows.length === 0])
-
 
   const { visibleCount, hasMore, isRevealing, sentinelRef } = useProgressiveReveal({
     total: sortedRows.length,
     chunkSize: Math.max(1, pageSize || 12),
     resetKey: `${JSON.stringify(filters)}|${query}|${sortKey}|${sortDirection}`,
   })
-  const visibleRows = sortedRows.slice(0, visibleCount)
+  const visibleRows = React.useMemo(() => sortedRows.slice(0, visibleCount), [sortedRows, visibleCount])
+  // A click's first frame draws the rows its screen shows; the rest follow, in the room held for them.
+  const rowIds = React.useMemo(() => visibleRows.map((row) => row.href), [visibleRows])
+  const drawing = useFirstPaintParts(rowIds, {
+    server: rowIds.length,
+    onScreen: loopRowsOnFirstScreen,
+    step: LOOP_ROWS_STEP,
+    estimate: () => LOOP_ROW_PX,
+  })
+  // Only the cells this window shows are drawn (all of them in the server's HTML, where CSS picks).
+  const tier = useWindowTier()
+  const bodyRows: React.ReactNode[] = []
+  for (let index = 0; index < visibleRows.length; index += 1) {
+    const row = visibleRows[index]!
+    if (drawing.drawn(index)) {
+      bodyRows.push(
+        <LoopTableRow
+          key={row.href}
+          rowRef={drawing.watch(row.href)}
+          row={row}
+          index={index}
+          phoneFigure={phoneFigure}
+          connected={connected}
+          tier={tier}
+        />,
+      )
+      continue
+    }
+    // One empty row for every row up to the next one drawn, as tall as they are together.
+    let end = index + 1
+    while (end < visibleRows.length && !drawing.drawn(end)) end += 1
+    bodyRows.push(
+      <tr
+        key={`room-${row.href}`}
+        ref={drawing.watch(row.href)}
+        aria-hidden
+        data-testid="loop-rows-room"
+        style={{ height: drawing.room(index, end) }}
+      >
+        <td colSpan={8} className="p-0" />
+      </tr>,
+    )
+    index = end - 1
+  }
 
   const toggleSort = (key: LoopSortKey) => {
     if (key === sortKey) {
@@ -280,8 +338,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
         trailing={<HowItWorks topic="loop" />}
       />
 
-      {/* The same room under the filters as Borrow's first Spoke table (88px from the search), not jammed under them
-          (Josue, 23 Dec). */}
+      {/* The same room under the filters as Borrow's first Spoke table (88px from the search), not jammed under them. */}
       <div className="mt-20 min-h-[60svh] max-md:mt-5">
         {rows.length === 0 ? (
           // Nothing listed on this network (a deployment without Loop pools yet), not a filter that hid every row.
@@ -303,21 +360,21 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
             </button>
           </div>
         ) : (
-          <table ref={tableRef} className="w-full table-fixed border-separate border-spacing-0 text-[15px]">
+          <table className="w-full table-fixed border-separate border-spacing-0 text-[15px]">
             {/* Separate borders: cells of a collapsed table ignore border-radius, which squared the header strip. */}
             <colgroup>
               <col className={LOOP_INDEX_COL} />
-              {/* From lg the row ends on its Loop button (C28), every figure column is one width and Collateral
-                  takes the rest (LOOP_COLUMN_CLASS, F17). Phones drop the Debt and Leverage columns: the debt token
+              {/* From lg the row ends on its Loop button (C28), the figures have even gaps and Collateral takes
+                  the rest (LOOP_COLUMN_CLASS, F17). Phones drop the Debt and Leverage columns: the debt token
                   moves under the pair name and the leverage under the Net APY, whose column is sized to its
                   "Net APY · Leverage" header (M1). */}
-              <col className={columns.collateral} />
-              {connected ? <col className={columns.deposit} /> : null}
-              <col className={columns.debt} />
-              <col className={columns.leverage} />
-              <col className={columns.netApy} />
-              <col className={columns.utilization} />
-              <col className={columns.action} />
+              <col className={LOOP_COLUMN_CLASS.collateral} />
+              {connected ? <col className={LOOP_COLUMN_CLASS.deposit} style={columnVars.deposit} /> : null}
+              <col className={LOOP_COLUMN_CLASS.debt} style={columnVars.debt} />
+              <col className={LOOP_COLUMN_CLASS.leverage} style={columnVars.leverage} />
+              <col className={LOOP_COLUMN_CLASS.netApy} style={columnVars.netApy} />
+              <col className={LOOP_COLUMN_CLASS.utilization} style={columnVars.utilization} />
+              <col className={LOOP_COLUMN_CLASS.action} />
             </colgroup>
             <thead>
               <tr className={TABLE_HEADER_ROW}>
@@ -334,25 +391,29 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
                       direction={sortDirection}
                       onClick={() => toggleSort("protocol")}
                     />
-                    <span aria-hidden className="hidden text-muted-foreground/50 sm:inline">
-                      ·
-                    </span>
-                    <span className="hidden sm:inline-flex">
-                      <SortHeaderButton
-                        label={t("Max LTV")}
-                        active={sortKey === "collateralFactor"}
-                        direction={sortDirection}
-                        onClick={() => toggleSort("collateralFactor")}
-                      />
-                    </span>
+                    {shownFrom(tier, "sm") ? (
+                      <>
+                        <span aria-hidden className="hidden text-muted-foreground/50 sm:inline">
+                          ·
+                        </span>
+                        <span className="hidden sm:inline-flex">
+                          <SortHeaderButton
+                            label={t("Max LTV")}
+                            active={sortKey === "collateralFactor"}
+                            direction={sortDirection}
+                            onClick={() => toggleSort("collateralFactor")}
+                          />
+                        </span>
+                      </>
+                    ) : null}
                   </span>
                 </th>
-                {connected ? <th className="hidden px-3 lg:table-cell">{t("Your deposit")}</th> : null}
-                {header("asset", t("Borrowable"), "hidden sm:table-cell")}
-                {header("leverage", t("Leverage"),"hidden text-right sm:table-cell lg:text-left")}
+                {connected && shownFrom(tier, "lg") ? <th className="hidden px-3 lg:table-cell">{t("Your deposit")}</th> : null}
+                {shownFrom(tier, "sm") ? header("asset", t("Borrowable"), "hidden sm:table-cell") : null}
+                {shownFrom(tier, "sm") ? header("leverage", t("Leverage"), "hidden text-right sm:table-cell lg:text-left") : null}
                 {/* Phones: a menu picking the one figure every row shows (C42); Net APY first. */}
                 <th
-                  className="px-3 text-right lg:text-left max-md:rounded-r-lg max-sm:overflow-hidden max-sm:px-2"
+                  className="px-3 text-right lg:text-left max-md:rounded-e-lg max-sm:overflow-hidden max-sm:px-2"
                   aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}
                 >
                   <PhoneFigureMenu
@@ -370,17 +431,17 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
                     }
                   />
                 </th>
-                {header("capacityFilled", t("Utilization"), "hidden md:table-cell max-lg:rounded-r-lg")}
+                {shownFrom(tier, "md") ? header("capacityFilled", t("Utilization"), "hidden md:table-cell max-lg:rounded-e-lg") : null}
                 {/* Names the action column for screen readers (an empty <th> is not a header), as on Lend and Borrow. */}
-                <th className="hidden rounded-r-lg pl-3 pr-4 text-right lg:table-cell">
-                  <span className="sr-only">{t("Quick actions")}</span>
-                </th>
+                {shownFrom(tier, "lg") ? (
+                  <th className="hidden rounded-e-lg pl-3 pr-4 text-right lg:table-cell">
+                    <span className="sr-only">{t("Quick actions")}</span>
+                  </th>
+                ) : null}
               </tr>
             </thead>
             <tbody>
-              {visibleRows.map((row, index) => (
-                <LoopTableRow key={row.href} row={row} index={index} phoneFigure={phoneFigure} connected={connected} />
-              ))}
+              {bodyRows}
             </tbody>
           </table>
         )}
@@ -403,11 +464,17 @@ const LoopTableRow = React.memo(function LoopTableRow({
   index,
   phoneFigure,
   connected,
+  tier,
+  rowRef,
 }: {
   row: LoopRow
   index: number
   phoneFigure: LoopPhoneFigure
   connected: boolean
+  /** The window's width tier: the row draws the cells shown there, every cell while it is null. */
+  tier: WindowTier | null
+  /** The row's own element, for the table to know which rows are on screen. */
+  rowRef?: (element: Element | null) => void
 }) {
   const { t } = useTranslation()
   const router = useRouter()
@@ -444,8 +511,8 @@ const LoopTableRow = React.memo(function LoopTableRow({
   const positionItems = useLoopPositionItems(row)
   return (
     // The hover band every market table draws (Borrow's, Earn's): on the cells, inset from the row's edges; a full-row
-    // muted fill made Loop's hover taller than the rest (Josue, 23 Dec).
-    <tr className="group cursor-pointer transition-colors">
+    // muted fill made Loop's hover taller than the rest.
+    <tr ref={rowRef} className="group cursor-pointer transition-colors">
     <td className={cn("p-0", TABLE_CELL_INDEX, TABLE_ROW_HOVER_BG)}>{cell(index + 1, LOOP_INDEX_PAD)}</td>
     <td className={cn("p-0", TABLE_ROW_HOVER_BG)}>
       {cell(
@@ -476,16 +543,18 @@ const LoopTableRow = React.memo(function LoopTableRow({
             <>
               {/* The Max LTV ("73% Max LTV"), flipping to the loop type on row hover as the Debt cell's name
                   flips to its price; a touch screen keeps the Max LTV, which has no column of its own. */}
-              <span className="hidden truncate sm:block" data-collateral-subline="">
-                {collateralFactorLabel ? (
-                  <HoverFlip front={collateralFactorLabel} back={subline} touch={collateralFactorLabel} />
-                ) : (
-                  subline
-                )}
-              </span>
+              {shownFrom(tier, "sm") ? (
+                <span className="hidden truncate sm:block" data-collateral-subline="">
+                  {collateralFactorLabel ? (
+                    <HoverFlip front={collateralFactorLabel} back={subline} touch={collateralFactorLabel} />
+                  ) : (
+                    subline
+                  )}
+                </span>
+              ) : null}
               {/* Phones have no Debt or Your deposit column: the debt token takes the sub-line, and the wallet's LP in
                   this pool joins it on that one line (a third line stacked the cell: never three lines). */}
-              <LoopDepositCell poolSlug={row.poolSlug} phone debtSymbol={row.asset} />
+              {shownBelow(tier, "sm") ? <LoopDepositCell poolSlug={row.poolSlug} phone debtSymbol={row.asset} /> : null}
             </>
           }
         />,
@@ -493,11 +562,11 @@ const LoopTableRow = React.memo(function LoopTableRow({
         `${row.protocol} · ${formatTokenDisplaySymbol(row.asset)}`,
       )}
     </td>
-    {connected ? <td className={cn("hidden p-0 lg:table-cell", TABLE_ROW_HOVER_BG)}>{cell(<LoopDepositCell poolSlug={row.poolSlug} />)}</td> : null}
+    {connected && shownFrom(tier, "lg") ? <td className={cn("hidden p-0 lg:table-cell", TABLE_ROW_HOVER_BG)}>{cell(<LoopDepositCell poolSlug={row.poolSlug} />)}</td> : null}
+    {shownFrom(tier, "sm") ? (
     <td className={cn("hidden p-0 sm:table-cell", TABLE_ROW_HOVER_BG)}>
       {cell(
-        // The token's name, and under it the ticker flipping to the live price on hover, as on the Earn table (Josue:
-        // name big, ticker small). A long name is cut on its one line, inside the column: "Wrapped stETH" and its
+        // The token's name, and under it the ticker flipping to the live price on hover, as on the Earn table (name big, ticker small). A long name is cut on its one line, inside the column: "Wrapped stETH" and its
         // "wstETH" / price line ran 11-14px past it at 1024 and 768 (T15).
         <AssetCell
           className="w-full overflow-hidden"
@@ -508,12 +577,16 @@ const LoopTableRow = React.memo(function LoopTableRow({
         "min-w-0 overflow-hidden",
       )}
     </td>
+    ) : null}
+    {shownFrom(tier, "sm") ? (
     <td className={cn("hidden p-0 text-right tabular-nums sm:table-cell lg:text-left", TABLE_ROW_HOVER_BG)}>
       {cell(localizeFigureLabel(row.partnerRewards ?? "—"), "justify-end lg:justify-start")}
     </td>
+    ) : null}
     <td className={cn("p-0 text-right tabular-nums lg:text-left", TABLE_ROW_HOVER_BG)}>
       {cell(
-        <PhoneFigureCell
+        <WindowFigureCell
+          tier={tier}
           phone={
             phoneFigure === "utilization" ? (
               <CapacityFilled value={row.capacityFilledPct} metricLabel={t("Utilization")} size="sm" />
@@ -535,10 +608,13 @@ const LoopTableRow = React.memo(function LoopTableRow({
         "justify-end max-sm:px-2 lg:justify-start",
       )}
     </td>
+    {shownFrom(tier, "md") ? (
     <td className={cn("hidden p-0 md:table-cell", TABLE_ROW_HOVER_BG)}>
       {cell(<CapacityFilled value={row.capacityFilledPct} metricLabel={t("Utilization")} />)}
     </td>
+    ) : null}
     {/* The row ends on its action, as Lend's Deposit and Borrow's Pledge do: Loop opens the market's Loop. */}
+    {shownFrom(tier, "lg") ? (
     <td className={cn("hidden p-0 lg:table-cell", TABLE_ROW_HOVER_BG)} onClick={(event) => event.stopPropagation()}>
       <div className={cn("flex items-center justify-end pl-3 pr-4", TABLE_BODY_ROW)}>
         <HoverActionGroup className="gap-2">
@@ -562,6 +638,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
         </HoverActionGroup>
       </div>
     </td>
+    ) : null}
     </tr>
   )
 })
@@ -616,14 +693,8 @@ function LoopDepositCell({
       </span>
     )
   }
-  if (loading) {
-    return (
-      <div className="space-y-1.5" aria-hidden>
-        <Skeleton className="h-4 w-16" />
-        <Skeleton className="h-3 w-12" />
-      </div>
-    )
-  }
+  // One line, as the figure is, so it lands where the placeholder stood.
+  if (loading) return <Skeleton className="h-3.5 w-16" aria-hidden />
   if (usd <= 0) return <span className="text-muted-foreground">—</span>
   return (
     <div className="min-w-0">

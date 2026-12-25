@@ -3,7 +3,7 @@ import { ACTION_INSET_CLASS } from "@/app/components/action-page/action-surface-
 import { cn } from "@/lib/utils"
 
 /**
- * The one status line of an action card, right above its main button (empty-states spec, Josue 2 Dec 2026). It says,
+ * The one status line of an action card, right above its main button (empty-states spec). It says,
  * in one sentence, why the button can't do the action. Kept in its own module so loading and error panels can use it
  * without pulling in the configure stage.
  */

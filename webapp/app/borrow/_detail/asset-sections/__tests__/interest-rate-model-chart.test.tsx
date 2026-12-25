@@ -42,7 +42,7 @@ describe("InterestRateModelChart labels", () => {
   })
 })
 
-// Josue, 23 Dec 2026: the rate model's plot sits on the hero charts' dotted backdrop (CHART_DOT_GRID_CLASS), on its
+// The rate model's plot sits on the hero charts' dotted backdrop (CHART_DOT_GRID_CLASS), on its
 // own positioned box, so the dots fill the plot and never take a pointer from the crosshair.
 describe("InterestRateModelChart backdrop", () => {
   it("draws the plot on the hero charts' dotted grid, dark dots in light mode and light ones in dark", () => {

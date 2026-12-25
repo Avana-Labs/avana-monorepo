@@ -171,7 +171,12 @@ describe("Sandbox notification feed", () => {
       at: START + (index + 1) * HOUR,
       spokes: [{ spokeId: "uni-v2", healthFactorWad: wad(hf) }],
     }))
-    const items = buildFeed(starterRecords({ transactions: [], tranches: [], loops: [], riskSnapshots: snapshots }), NOW + DAY)
+    // At a 1.50 level (Settings → Alerts), set here: the default is 2.
+    const items = buildFeed(
+      starterRecords({ transactions: [], tranches: [], loops: [], riskSnapshots: snapshots }),
+      NOW + DAY,
+      { ...DEFAULT_FEED_ALERTS, healthFactorBelow: 1.5 },
+    )
     expect(items.map((item) => [item.kind, (item.createdAt - START) / HOUR, item.body])).toEqual([
       ["health", 2, "Uniswap v2 LPs · 1.42"],
       ["health", 7, "Uniswap v2 LPs · 1.30"],
@@ -179,8 +184,8 @@ describe("Sandbox notification feed", () => {
       ["health", 10, "Uniswap v2 LPs · 1.02"],
       ["liquidation-risk", 10, "Uniswap v2 LPs · 1.02"],
     ])
-    expect(stepHealthAlerts({ health: true, risk: false }, 1.58).next.health).toBe(true)
-    expect(stepHealthAlerts({ health: true, risk: false }, 1.61).next.health).toBe(false)
+    expect(stepHealthAlerts({ health: true, risk: false }, 1.58, 1.5).next.health).toBe(true)
+    expect(stepHealthAlerts({ health: true, risk: false }, 1.61, 1.5).next.health).toBe(false)
   })
 
   it("alerts per Borrow market, so a low market is not hidden by a healthy one on its Spoke", () => {
@@ -234,11 +239,11 @@ describe("Sandbox notification feed", () => {
   })
 
   it("follows Settings → Alerts: the health level and which kinds show", () => {
-    const alerts = { ...DEFAULT_FEED_ALERTS }
+    const alerts = { ...DEFAULT_FEED_ALERTS, healthFactorBelow: 1.5 }
     const kinds = (records: FeedRecords, a: typeof alerts) => buildFeed(records, NOW, a).map((item) => item.kind)
     // Transaction updates and Rewards ready off: only cooldowns and health alerts remain.
     expect(new Set(kinds(starterRecords(), { ...alerts, transactionUpdates: false, rewardsReady: false }))).toEqual(new Set(["cooldown"]))
-    // A loop at 1.8 is above the default 1.5 but below a level of 2.
+    // A loop at 1.8 is above a 1.5 level but below a level of 2 (the default).
     const loop = starterRecords({
       transactions: [],
       tranches: [],
@@ -246,6 +251,9 @@ describe("Sandbox notification feed", () => {
     })
     expect(kinds(loop, alerts)).not.toContain("health")
     expect(kinds(loop, { ...alerts, healthFactorBelow: 2 })).toContain("health")
+    expect(kinds(loop, DEFAULT_FEED_ALERTS)).toContain("health")
+    // A level set on the loop's own row fires its alert, as the digest names it (one level per position).
+    expect(kinds(loop, { ...alerts, positions: [{ key: "loop:aave-gho", below: 2 }] })).toContain("health")
     // Liquidation risk off hides that alert; the health alert still shows.
     const risky = starterRecords({
       transactions: [],
@@ -308,7 +316,8 @@ describe("Sandbox notification functions", () => {
       riskSnapshots: [{ wallet: WALLET, at: NOW - 1000, spokes: [], markets: [{ marketSlug: "wbtc-usdc", healthFactorWad: "1800000000000000000" }] }],
       markets: [{ scope: "pool", slug: "wbtc-usdc", symbol: "WBTC/USDC", name: "WBTC/USDC", chainId: 1, createdAt: 0 }],
     })
-    const digest = () => engine.runQuery("wallet/notifications:digest", { wallet: WALLET }) as Promise<{ critical: { preview?: boolean; subject: string } | null; watch: Array<{ subject: string }> }>
+    const alerts = { ...DEFAULT_FEED_ALERTS, healthFactorBelow: 1.5 }
+    const digest = () => engine.runQuery("wallet/notifications:digest", { wallet: WALLET, alerts }) as Promise<{ critical: { preview?: boolean; subject: string } | null; watch: Array<{ subject: string }> }>
     expect((await digest()).critical).toBeNull()
     expect((await digest()).watch.map((w) => w.subject)).toContain("WBTC/USDC")
     await engine.runMutation("wallet/notifications:previewCritical", { wallet: WALLET, on: true })
@@ -389,6 +398,22 @@ describe("Sandbox notification functions", () => {
     expect(await healthAlerts(200)).toEqual([])
   })
 
+  it("reads a Borrow alert's health at today's LP price and debt, as Portfolio does, not the stored figure", async () => {
+    vi.spyOn(Date, "now").mockImplementation(() => NOW)
+    const engine = engineWith({
+      pools: [{ slug: "pool-a", maxLtvPct: 70, liquidationThresholdPct: 80, lpTokenPriceUsd: 110 }],
+      riskSnapshots: [{ wallet: WALLET, at: NOW - 1000, spokes: [], markets: [{ marketSlug: "pool-a", healthFactorWad: "1200000000000000000" }] }],
+      walletBorrowBalances: [{ wallet: WALLET, marketId: "pool-a", symbol: "A", amount: 100, valueUsd: 10_000, state: "collateral", updatedAt: NOW }],
+    })
+    const positionId = engine.db.insertRaw("positions", { wallet: WALLET, product: "borrow", marketSlug: "pool-a", status: "open", openedAt: NOW, lastUpdatedAt: NOW })
+    const row = { wallet: WALLET, positionId, marketSlug: "pool-a", updatedAt: NOW }
+    engine.db.insertRaw("positionCollateral", { ...row, collateralShares: "0", principalTokenAmount: "0", collateralEnabled: true, collateralValueUsd6: "10000000000" })
+    engine.db.insertRaw("positionDebt", { ...row, assetId: "gho", debtSharesUsd6: "6600000000", debtIndexRay: `1${"0".repeat(27)}`, borrowRateWad: "0", principalBorrowedUsd6: "6600000000" })
+    const rows = await engine.runQuery("wallet/notifications:list", { wallet: WALLET })
+    // 100 LP x $110 x 80% / $6,600.
+    expect(rows.filter((item: { kind: string }) => item.kind === "health").map((item: { body: string }) => item.body)).toEqual(["pool-a · 1.33"])
+  })
+
   it("records each Borrow market's own health in the risk history", async () => {
     const engine = engineWith({
       pools: [
@@ -459,7 +484,7 @@ describe("buildDigest", () => {
     supplies: [{ subject: "USDC", slug: "usdc", valueUsd: 10_000, apyPct: 3.65 }],
     loops: [],
     positions: [
-      { key: "market:wbtc-usdc", subject: "WBTC/USDC", href: "/borrow/collateral/wbtc-usdc", healthFactor: 1.07, at: NOW },
+      { key: "market:wbtc-usdc", subject: "WBTC/USDC", href: "/actions/repay?market=wbtc-usdc", healthFactor: 1.07, at: NOW },
       { key: "loop:x", subject: "X", href: "/loop/markets/x", healthFactor: 2.4, at: NOW },
     ],
     tranches: [{ id: "t1", marketId: "umbrella:gho", amountUsd6: "500000000", startedAt: NOW - 9e8, endsAt: NOW - 1000, status: "ready", updatedAt: NOW }],
@@ -492,7 +517,7 @@ describe("buildDigest", () => {
     expect(preview.critical).toMatchObject({ subject: "WBTC/USDC", preview: true, healthFactor: 1.08 })
   })
 
-  // Review 23 Dec: "Loop USDC/GHO up to 11.05%" (the catalog's estimate) beside the Loop list's 20.81%.
+  // "Loop USDC/GHO up to 11.05%" (the catalog's estimate) beside the Loop list's 20.81%.
   it("quotes a loop suggestion at the Loop list's Net APY", () => {
     const usdcLoops = MULTIPLY_MARKET_CATALOG.filter((m) => m.collateralAsset.symbol === "USDC" && m.ui.status === "active")
     expect(usdcLoops.length).toBeGreaterThan(0)
