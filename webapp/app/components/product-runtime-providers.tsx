@@ -25,7 +25,6 @@ const PRODUCT_RUNTIME_ROUTES = [
   "/borrow",
   "/earn",
   "/loop",
-  "/swap",
   "/portfolio",
   "/dashboard",
   "/rewards",

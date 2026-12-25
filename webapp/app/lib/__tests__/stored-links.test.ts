@@ -17,13 +17,15 @@ describe("links saved with an old address", () => {
     ["/borrow/markets/uni-v3-weth-usdc", "/borrow/collateral/uni-v3-weth-usdc"],
     ["/dashboard", "/portfolio"],
     ["/dashboard?tab=loop", "/portfolio?tab=loop"],
+    ["/swap", "/actions/swap"],
+    ["/swap?from=usdc&return=%2Fearn", "/actions/swap?from=usdc&return=%2Fearn"],
   ])("opens %s at %s", (stored, today) => {
     expect(currentHref(stored)).toBe(today)
     // Reading it twice changes nothing.
     expect(currentHref(today)).toBe(today)
   })
 
-  it.each(["/earn/assets/usdc", "/borrow", "/ask?chat=t1", "/rewards", "/transactions-help", "/lending", "/dashboards", "https://etherscan.io/transactions/0x1"])(
+  it.each(["/earn/assets/usdc", "/actions/swap", "/swaps", "/borrow", "/ask?chat=t1", "/rewards", "/transactions-help", "/lending", "/dashboards", "https://etherscan.io/transactions/0x1"])(
     "leaves %s as it is",
     (href) => expect(currentHref(href)).toBe(href),
   )
@@ -58,6 +60,7 @@ describe("links saved with an old address", () => {
     }
     expect(await click({ href: "/transactions/0x1" })).toEqual(["/activity/0x1"])
     expect(await click({ href: "/earn/assets/usdc" })).toEqual(["/earn/assets/usdc"])
+    expect(await click({ href: "/swap?to=gho" })).toEqual(["/actions/swap?to=gho"])
     expect(await click(null)).toEqual(["/portfolio"])
     // Never another site.
     for (const href of ["//evil.example", "/\\evil.example", "https://evil.example"]) expect(await click({ href })).toEqual(["/portfolio"])

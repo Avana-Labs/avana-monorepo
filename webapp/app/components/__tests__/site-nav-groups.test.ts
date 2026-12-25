@@ -25,10 +25,10 @@ describe("desktop header links", () => {
     ])
   })
 
-  it("marks Trade current on the home page and on /swap only", () => {
+  it("marks Trade current on the home page and on /actions/swap only", () => {
     const trade = HEADER_NAV_LINKS[0]!
     expect(isNavLinkActive("/", trade)).toBe(true)
-    expect(isNavLinkActive("/swap", trade)).toBe(true)
+    expect(isNavLinkActive("/actions/swap", trade)).toBe(true)
     expect(isNavLinkActive("/earn", trade)).toBe(false)
     expect(isNavLinkActive("/borrow/x", HEADER_NAV_LINKS[2]!)).toBe(true)
   })

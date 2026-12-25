@@ -14,7 +14,7 @@ vi.mock("@/app/components/action-page/action-page-client", () => ({
     <div data-testid="action">{`${p.product}/${p.kind}/${p.initialAssetId ?? ""}`}</div>
   ),
 }))
-vi.mock("@/app/swap/swap-page-client", () => ({
+vi.mock("@/app/actions/swap/swap-page-client", () => ({
   SwapPageClient: (p: { initialFrom?: string; initialTo?: string }) => <div data-testid="swap">{`${p.initialFrom}>${p.initialTo}`}</div>,
 }))
 

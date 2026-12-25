@@ -4,7 +4,7 @@ import { ActionLoadingPoolContext, WaitingCollateralCard } from "@/app/component
 import { RestingCostLine } from "@/app/components/action-page/action-cost-line"
 import { knownTokenSymbol, loopTokensOfId } from "@/app/components/action-page/link-tokens"
 import { useCallback, useContext, useEffect, useLayoutEffect, useSyncExternalStore, type ReactNode } from "react"
-import { usePathname } from "next/navigation"
+import { usePathname, useSearchParams } from "next/navigation"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { preloadProductSessionRuntime } from "@/app/components/action-page/product-session-runtime-loader"
 import { cn } from "@/lib/utils"
@@ -79,8 +79,14 @@ function notifyRailTabs() {
   for (const listener of railListeners) listener()
 }
 
+/** A tab's word in the address (?tab=<word>): its action's word, so the Collect tab is ?tab=collect. */
+const TAB_WORDS: Readonly<Record<string, string>> = { claim: "collect" }
+export const detailTabWord = (tab: string) => TAB_WORDS[tab] ?? tab
+
+/** The page's tab: the address's ?tab= when it names one of the page's tabs, else the last one picked here, else the first. A pick writes ?tab= in place (no new history entry); the first tab leaves the address plain. */
 export function useDetailRailTab<T extends string>(defaultTab: T, ids: readonly T[]): [T, (tab: T) => void] {
   const key = usePathname() ?? ""
+  const word = useSearchParams()?.get("tab") ?? null
   useSyncExternalStore(subscribeRailTabs, railTabsVersion, railTabsVersion)
   useLayoutEffect(() => {
     const entry = railTabs.get(key)
@@ -94,15 +100,19 @@ export function useDetailRailTab<T extends string>(defaultTab: T, ids: readonly 
     }
   }, [key])
   const stored = railTabs.get(key)?.tab
-  const tab = ids.find((id) => id === stored) ?? defaultTab
+  const tab = (word === null ? undefined : ids.find((id) => detailTabWord(id) === word)) ?? ids.find((id) => id === stored) ?? defaultTab
   const setTab = useCallback(
     (next: T) => {
       const entry = railTabs.get(key)
       if (entry) entry.tab = next
       else railTabs.set(key, { tab: next, users: 0 })
+      const url = new URL(window.location.href)
+      if (next === defaultTab) url.searchParams.delete("tab")
+      else url.searchParams.set("tab", detailTabWord(next))
+      if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url)
       notifyRailTabs()
     },
-    [key],
+    [key, defaultTab],
   )
   return [tab, setTab]
 }

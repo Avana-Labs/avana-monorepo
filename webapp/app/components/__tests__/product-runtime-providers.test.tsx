@@ -67,7 +67,7 @@ describe("ProductRuntimeProviders for guests", () => {
     expect(screen.queryByTestId("session-providers")).toBeNull()
   })
 
-  it.each(["/actions/deposit", "/swap"])("keeps the product session on %s", async (pathname) => {
+  it.each(["/actions/deposit", "/actions/swap"])("keeps the product session on %s", async (pathname) => {
     state.pathname = pathname
     render(<ProductRuntimeProviders>page</ProductRuntimeProviders>)
     expect(await screen.findByTestId("session-providers")).toHaveTextContent("page")
@@ -89,7 +89,7 @@ describe("where the session's code starts loading with the page", () => {
     expect(mountsSessionAtOnce(pathname, true)).toBe(true)
   })
 
-  it.each(["/loop", "/swap", "/portfolio", "/actions/deposit", "/activity/abc"])(
+  it.each(["/loop", "/actions/swap", "/portfolio", "/actions/deposit", "/activity/abc"])(
     "starts in a chain mode on %s, which has no guest view",
     (pathname) => {
       expect(mountsSessionAtOnce(pathname, false)).toBe(true)

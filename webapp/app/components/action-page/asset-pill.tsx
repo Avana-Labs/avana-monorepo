@@ -1,7 +1,7 @@
 import { ChevronDown } from "@/app/components/icons"
 import { cn } from "@/lib/utils"
 
-// One token/pool pill for every Trade tab (Swap, Borrow, Repay, Loop) and /swap. Empty but locked (pick a pool first): quiet grey.
+// One token/pool pill for every Trade tab (Swap, Borrow, Repay, Loop) and /actions/swap. Empty but locked (pick a pool first): quiet grey.
 const PILL_BASE =
   "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full text-[15px] font-medium leading-5 transition-colors max-[360px]:self-end"
 

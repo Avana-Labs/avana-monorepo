@@ -143,8 +143,8 @@ describe("a detail page's Swap tab", () => {
     expect(screen.queryByTestId("swap-quote-summary")).toBeNull()
   })
 
-  it("shows the same row on the /swap page", async () => {
-    const { SwapPageClient } = await import("@/app/swap/swap-page-client")
+  it("shows the same row on the /actions/swap page", async () => {
+    const { SwapPageClient } = await import("@/app/actions/swap/swap-page-client")
     render(
       <TokenPricesContext.Provider value={PRICES}>
         <SwapSessionContext.Provider value={sandboxSwapSession({ eth: 7.526554, usdc: 2_500 })}>

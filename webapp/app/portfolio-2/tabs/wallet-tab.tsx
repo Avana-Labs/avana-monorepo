@@ -219,7 +219,7 @@ function isStakeRow(row: DashboardWalletBalanceRow) {
 function tokenRowAction(row: DashboardWalletBalanceRow, t: (key: string) => string) {
   const stake = isStakeRow(row)
   return {
-    href: stake ? umbrellaTabPath("unstake", row.symbol) : `/swap?from=${encodeURIComponent(row.assetId)}`,
+    href: stake ? umbrellaTabPath("unstake", row.symbol) : `/actions/swap?from=${encodeURIComponent(row.assetId)}`,
     label: stake ? t("Unstake") : t("Swap"),
     icon: stake ? "unstake" : "swap",
   }

@@ -13,7 +13,7 @@ export const QUICK_ACTIONS: readonly HeaderAction[] = [
   { label: "Borrow", icon: "borrow", href: actionPagePath("borrow", "borrow") },
   { label: "Repay", icon: "repay", href: actionPagePath("borrow", "repay") },
   { label: "Loop", icon: "loop", href: actionPagePath("loop", "loop") },
-  { label: "Swap", icon: "swap", href: "/swap" },
+  { label: "Swap", icon: "swap", href: "/actions/swap" },
   { label: "Pledge LP", icon: "pledge", href: actionPagePath("borrow", "supply") },
   { label: "Stake", icon: "stake", href: umbrellaTabPath("stake") },
   { label: "Rewards", icon: "claim", href: "/rewards" },

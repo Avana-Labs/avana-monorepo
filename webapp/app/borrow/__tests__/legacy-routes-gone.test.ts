@@ -11,7 +11,8 @@ import { REWARD_TASK_DEEP_LINKS } from "@sandbox/app/lib/rewards-engine/catalog"
 /**
  * The old routes are gone: /multiply (Loop lives at /loop), /borrow/asset (asset pages are /borrow/assets/<id>) and
  * /borrow/pool (market pages are /borrow/collateral/<id>). No route folder stays, and no code links to one.
- * /lend/markets, /borrow/markets and /transactions moved to /earn/assets, /borrow/collateral and /activity.
+ * /lend/markets, /borrow/markets and /transactions moved to /earn/assets, /borrow/collateral and /activity, and /swap to
+ * /actions/swap.
  * next.config.mjs keeps only the redirects a browser still needs; links saved with an old address are read at today's
  * (app/lib/stored-links.ts).
  */
@@ -19,15 +20,15 @@ import { REWARD_TASK_DEEP_LINKS } from "@sandbox/app/lib/rewards-engine/catalog"
 const THIS_FILE = fileURLToPath(import.meta.url)
 const WEBAPP = path.resolve(path.dirname(THIS_FILE), "../../..")
 
-const GONE_ROUTES = ["app/multiply", "app/borrow/asset", "app/borrow/pool", "app/lend", "app/hub", "app/transactions", "app/borrow/markets"]
+const GONE_ROUTES = ["app/multiply", "app/borrow/asset", "app/borrow/pool", "app/lend", "app/hub", "app/transactions", "app/borrow/markets", "app/swap"]
 
 /** A quoted or templated path into an old Borrow route: "/borrow/pool/…", `/borrow/asset/${id}`. */
 const OLD_BORROW_LINK = /["'`(]\/borrow\/(?:pool|asset)(?:[/?#"'`)])/
 /** A quoted or templated path to /multiply. */
 const OLD_MULTIPLY_LINK = /["'`(]\/multiply(?:[/?#"'`)])/
 
-/** A quoted or templated path to a page that moved: Earn's old names and the old receipts. */
-const OLD_MOVED_LINK = /["'`(]\/(?:lend|hub|transactions|audits|portfolio-2|trade)(?:[/?#"'`)])/
+/** A quoted or templated path to a page that moved: Earn's old names, the old receipts and the old Swap page. */
+const OLD_MOVED_LINK = /["'`(]\/(?:lend|hub|swap|transactions|audits|portfolio-2|trade)(?:[/?#"'`)])/
 
 function codeFiles(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {

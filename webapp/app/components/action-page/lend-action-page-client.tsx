@@ -662,7 +662,7 @@ export function LendActionPageClient({
                 { reason: t("Nothing to withdraw"), action: null }
               : kind === "deposit" && spendableBalanceAmount <= 0
                 ? {
-                    action: { label: t("Swap for {symbol}").replace("{symbol}", market.asset.symbol), ...step("swap", "/swap") },
+                    action: { label: t("Swap for {symbol}").replace("{symbol}", market.asset.symbol), ...step("swap", "/actions/swap") },
                   }
                 : null
           }

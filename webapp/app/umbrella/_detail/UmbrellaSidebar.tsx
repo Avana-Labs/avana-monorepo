@@ -136,7 +136,7 @@ export function umbrellaRiskRows(t: (key: string) => string, entry: UmbrellaEntr
 export function umbrellaSwapHref(symbol: string) {
   const asset = SWAP_ASSETS.find((item) => item.symbol === symbol)
   const params = new URLSearchParams(asset ? { to: asset.id, return: "/umbrella" } : { return: "/umbrella" })
-  return `/swap?${params}`
+  return `/actions/swap?${params}`
 }
 
 /** The sandbox's inline four-tab action rail using the deployed V4 contracts. */

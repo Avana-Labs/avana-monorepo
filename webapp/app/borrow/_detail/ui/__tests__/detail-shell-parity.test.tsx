@@ -23,6 +23,7 @@ vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
 
 vi.mock("next/navigation", () => ({
   usePathname: () => navigation.pathname,
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
 }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({

@@ -10,7 +10,7 @@ vi.mock("@/app/lib/avana-session/avana-sessions-context", async (original) => {
 vi.mock("@/app/components/action-page/action-page-client", () => ({
   ActionPageClient: () => <button data-testid="action-footer-primary" data-look="ready" onClick={() => submitted()}>Repay GHO</button>,
 }))
-vi.mock("@/app/swap/swap-page-client", () => ({ SwapPageClient: () => null }))
+vi.mock("@/app/actions/swap/swap-page-client", () => ({ SwapPageClient: () => null }))
 const submitted = vi.fn()
 
 import { AskAIActionProposal, AskAIProposalPanelCloseContext, AskAIProposalPanelContext } from "../components/ask-ai-action-proposal"

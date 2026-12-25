@@ -103,7 +103,7 @@ function earnBar(input: PhoneBarInput): PhoneBarModel {
 function walletBar(input: PhoneBarInput): PhoneBarModel {
   const token = only(input.depositable)
   return {
-    main: { key: "swap", label: "Swap", href: "/swap" },
+    main: { key: "swap", label: "Swap", href: "/actions/swap" },
     more:
       input.depositable.length === 0
         ? []

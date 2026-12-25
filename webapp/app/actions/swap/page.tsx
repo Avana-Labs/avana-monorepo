@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return buildSeoMetadata({
     title: await localizedTitle("Swap"),
     description: "Swap assets on Avana.",
-    path: "/swap",
+    path: "/actions/swap",
     keywords: ["swap crypto", "token swap", "exchange assets", "Avana swap"],
   })
 }

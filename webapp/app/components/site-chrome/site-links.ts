@@ -7,7 +7,7 @@ export type HeaderNavLink = {
 }
 
 export const HEADER_NAV_LINKS: readonly HeaderNavLink[] = [
-  { href: "/", label: "Trade", alsoActiveOn: ["/swap"] },
+  { href: "/", label: "Trade", alsoActiveOn: ["/actions/swap"] },
   { href: "/earn", label: "Earn" },
   { href: "/borrow", label: "Borrow" },
   { href: "/loop", label: "Loop" },

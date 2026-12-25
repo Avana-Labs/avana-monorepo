@@ -412,7 +412,7 @@ export function ConvexAvanaSessionsProvider({ walletId, children }: { walletId: 
   const remoteSwapTransactions = !scope.swapTransactions ? [] : (durableSwapTransactions ?? undefined)
   // Lend, Borrow and Loop detail pages have a Swap tab: it quotes on the server engine (the one recordSwap executes
   // with) and records the swap, so the wallet's balances move. Neither opens a subscription; only the swap history
-  // stays on /swap and the home page.
+  // stays on /actions/swap and the home page.
   const swapWriter = scope.swapTransactions || scope.walletSession
   return (
     <AvanaSessionsProvider
