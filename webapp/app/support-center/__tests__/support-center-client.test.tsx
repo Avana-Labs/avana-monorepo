@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { ConvexError } from "convex/values"
-import type { ChangeEvent, ReactNode } from "react"
+import { Suspense, type ChangeEvent, type ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { SupportUnavailableError } from "@/app/lib/support/submit-support-request"
 import { SupportCenterClient } from "../support-center-client"
@@ -47,6 +47,21 @@ vi.mock("@/components/ui/select", async () => {
 // What the Wallet tab drafts for an LP NFT on a pool Avana does not support yet (dashboard-wallet-tab.tsx).
 const DRAFT =
   "Please add support for the WETH/USDC pool on Uniswap V3 (Ethereum), pool address 0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640."
+
+const never = new Promise<never>(() => {})
+function Hide({ hidden }: { hidden: boolean }) {
+  if (hidden) throw never
+  return null
+}
+/** A page kept mounted while another shows: the boundary hides it and runs its layout cleanups, keeping its state. */
+function KeptPage({ hidden, children }: { hidden: boolean; children: ReactNode }) {
+  return (
+    <Suspense fallback={null}>
+      <Hide hidden={hidden} />
+      {children}
+    </Suspense>
+  )
+}
 
 function openAt(search = "") {
   window.history.replaceState(null, "", `/support-center${search}`)
@@ -173,5 +188,23 @@ describe("Support Center", () => {
     fireEvent.click(screen.getByRole("button", { name: "Submit another request" }))
     chooseWhatIsAvana()
     expect(screen.getByLabelText("Describe the issue")).toHaveValue("")
+  })
+
+  it("leaves the sent confirmation behind when the page is hidden, so the next visit opens a new request", async () => {
+    openAt(`?message=${encodeURIComponent(DRAFT)}`)
+    const page = (hidden: boolean) => (
+      <KeptPage hidden={hidden}>
+        <SupportCenterClient />
+      </KeptPage>
+    )
+    const view = render(page(false))
+    chooseWhatIsAvana()
+    fireEvent.click(screen.getByRole("button", { name: "Send" }))
+    await screen.findByRole("status")
+
+    view.rerender(page(true))
+    view.rerender(page(false))
+    expect(screen.queryByRole("status")).toBeNull()
+    expect(screen.getByLabelText("Category")).toHaveValue("")
   })
 })

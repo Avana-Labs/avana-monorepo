@@ -48,15 +48,16 @@ const COMPACT_FOOTER_LINK_CLASS =
 /**
  * Below lg, where the fixed footer is hidden: the same links in one compact strip at the page's end, in the flow, so
  * Status, Help, Docs, Terms and Privacy stay reachable on phones and tablets. It reads no health (the fixed footer's
- * job), so the status link says Status. Where a page pins its phone action bar (data-frame="mobile-bar"), the strip
- * keeps that bar's height below its links, so the bar never covers them.
+ * job), so the status link says Status. Where the page on screen pins its phone action bar (MobileDetailActionBar marks
+ * the body with data-mobile-bar), the strip keeps that bar's height below its links, so the bar never covers them; a
+ * hidden page's bar leaves no empty band.
  */
 export function CompactFooter() {
   const { t } = useTranslation()
   return (
     <footer
       data-testid="compact-footer"
-      className="border-t border-border px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-[12px] leading-none lg:hidden [body:has([data-frame=mobile-bar])_&]:pb-[calc(5.25rem+env(safe-area-inset-bottom))]"
+      className="border-t border-border px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-[12px] leading-none lg:hidden [body[data-mobile-bar]_&]:pb-[calc(5.25rem+env(safe-area-inset-bottom))]"
     >
       <nav aria-label={t("Footer")} className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
         <a href={SITE_LINKS.status} target="_blank" rel="noopener noreferrer" className={COMPACT_FOOTER_LINK_CLASS}>

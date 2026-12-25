@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -469,6 +469,14 @@ export function SupportCenterClient() {
     setSendStatus("idle")
     setSendError(null)
   }, [])
+
+  // The page stays mounted while hidden: after a request is sent, the next "Request support" link found the old
+  // confirmation, and "New request" then wiped its drafted message. Leaving a sent request resets the form, so the
+  // next visit opens on its own draft.
+  useLayoutEffect(() => {
+    if (sendStatus !== "sent") return
+    return handleReset
+  }, [handleReset, sendStatus])
 
   return (
     // No min height of its own: the site's column already fills the screen, and 100vh less 56px overran the header and

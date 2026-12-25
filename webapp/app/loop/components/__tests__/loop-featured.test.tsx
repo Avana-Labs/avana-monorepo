@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest"
-import { render } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { cleanup, fireEvent, render } from "@testing-library/react"
+import { Suspense, type ReactNode } from "react"
+import { stubWindowWidth, unstubWindow } from "@/app/lib/ui/__tests__/window-width-test-utils"
 import { featuredCarouselSeconds, LoopFeatured } from "../loop-featured"
 import type { LoopFeaturedMarket } from "@/app/lib/loop-system/types"
 
@@ -14,6 +16,21 @@ const card = (marketId: string, seeded: boolean, values: number[]): LoopFeatured
   netApyPct: values.at(-1)!,
   series: { values, timestamps: values.map((_, index) => 1_000 + index * 3_600), seeded },
 })
+
+const never = new Promise<never>(() => {})
+function Hide({ hidden }: { hidden: boolean }) {
+  if (hidden) throw never
+  return null
+}
+/** A page kept mounted while another shows: the boundary hides it and runs its layout cleanups, keeping its state. */
+function KeptPage({ hidden, children }: { hidden: boolean; children: ReactNode }) {
+  return (
+    <Suspense fallback={null}>
+      <Hide hidden={hidden} />
+      {children}
+    </Suspense>
+  )
+}
 
 describe("Loop Featured carousel", () => {
   it("shows each market's pair, debt, Net APY and a sparkline, linking to its page", () => {
@@ -47,6 +64,53 @@ describe("Loop Featured carousel", () => {
   it("renders nothing without featured markets", () => {
     const { container } = render(<LoopFeatured markets={[]} />)
     expect(container.innerHTML).toBe("")
+  })
+})
+
+describe("Loop Featured in a window of known width", () => {
+  beforeEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    unstubWindow()
+  })
+  const markets = ["a", "b", "c", "d"].map((id) => card(id, false, [20, 24, 31.5]))
+  const linked = (host: Element, testId: string) =>
+    [...host.querySelectorAll(`[data-testid="${testId}"] [data-featured-card]`)]
+      .filter((node) => !node.closest('[aria-hidden="true"]'))
+      .map((node) => node.getAttribute("href"))
+
+  it("draws the grid of three alone from 1024, with no arrows", () => {
+    stubWindowWidth(1024)
+    const { container, queryByRole } = render(<LoopFeatured markets={markets} />)
+    expect(linked(container, "loop-featured-grid")).toEqual(["/loop/markets/a", "/loop/markets/b", "/loop/markets/c"])
+    expect(container.querySelector('[data-testid="loop-featured-rail"]')).toBeNull()
+    expect(queryByRole("button", { name: "Next featured" })).toBeNull()
+  })
+
+  it("drops a card's chart tooltip when the page is hidden", () => {
+    stubWindowWidth(1024)
+    const page = (hidden: boolean) => (
+      <KeptPage hidden={hidden}>
+        <LoopFeatured markets={markets} />
+      </KeptPage>
+    )
+    const view = render(page(false))
+    const first = view.container.querySelector('[data-testid="loop-featured-grid"] [data-featured-card="a"]')!
+    first.getBoundingClientRect = () => ({ left: 0, width: 300 }) as DOMRect
+    const tooltip = () => first.querySelector(".z-30.w-\\[168px\\]")
+    fireEvent.mouseMove(first, { clientX: 290 })
+    expect(tooltip()).not.toBeNull()
+    view.rerender(page(true))
+    view.rerender(page(false))
+    expect(tooltip()).toBeNull()
+  })
+
+  it("draws the moving rail alone below 1024, every market on it, with its arrows", () => {
+    stubWindowWidth(375)
+    const { container, getByRole } = render(<LoopFeatured markets={markets} />)
+    expect(linked(container, "loop-featured-rail")).toEqual(markets.map((market) => market.href))
+    expect(container.querySelector('[data-testid="loop-featured-grid"]')).toBeNull()
+    expect(getByRole("button", { name: "Next featured" })).toBeTruthy()
   })
 })
 

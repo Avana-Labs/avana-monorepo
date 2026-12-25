@@ -15,6 +15,20 @@ import { AskAIConvexBoundary } from "./ask-ai-convex-boundary"
 const loadAskAIPage = () => import("./ask-ai-page-client").then((mod) => mod.AskAIPageClient)
 const AskAIPageClient = dynamic(loadAskAIPage, { ssr: false, loading: AskAILoadingBody })
 
+const OVERLAY_SELECTOR = '[role="dialog"], [role="alertdialog"], [role="menu"], [data-radix-popper-content-wrapper]'
+
+/**
+ * Whether an overlay is on screen. Visited pages stay in the document while hidden (display: none), so a dialog left
+ * open on one of them was found by Esc here and /ask never closed.
+ */
+function overlayShown(element: Element) {
+  if (typeof element.checkVisibility === "function") return element.checkVisibility()
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    if (getComputedStyle(node).display === "none") return false
+  }
+  return true
+}
+
 /** The original focused `/ask` chrome, now containing the assistant-ui runtime. */
 export function AskPageClient() {
   const router = useRouter()
@@ -81,8 +95,7 @@ export function AskPageClient() {
         !!target && (target.tagName === "TEXTAREA" || target.tagName === "INPUT" || target.isContentEditable)
       // A dialog, sheet or popover owns Esc while it is open; only an idle page closes /ask.
       const overlayOpen =
-        event.defaultPrevented ||
-        !!document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [data-radix-popper-content-wrapper]')
+        event.defaultPrevented || Array.from(document.querySelectorAll(OVERLAY_SELECTOR)).some(overlayShown)
       if (event.key === "Escape" && !typing && !overlayOpen) {
         event.preventDefault()
         handleClose()

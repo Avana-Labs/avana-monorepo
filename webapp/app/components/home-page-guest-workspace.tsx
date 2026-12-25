@@ -1,6 +1,6 @@
 "use client"
 
-import { lazy, Suspense, useState, type ComponentProps } from "react"
+import { lazy, Suspense, useLayoutEffect, useState, type ComponentProps } from "react"
 import { HomeSwapAction } from "./home/home-swap-action"
 import { HomeWorkspaceCard } from "./home/home-workspace-card"
 import { ActionSessionLoading } from "./action-page/action-session-loading"
@@ -30,6 +30,9 @@ export function HomeWorkspaceLoading({ mode, onModeChange }: { mode: HomeMode; o
 export function HomePageGuestWorkspace() {
   const [mode, setMode] = useState<HomeMode>("swap")
   const { t } = useTranslation()
+  // The page stays mounted while hidden: a guest who picked Borrow, left Home and came back found Borrow. Home opens
+  // on Swap again, as it does for a signed-in wallet (home-page-workspace-runtime.tsx).
+  useLayoutEffect(() => () => setMode("swap"), [])
 
   // Once a product tab is requested, keep the normal workspace mounted so its
   // sessions and tab switching have exactly the same lifetime as before.

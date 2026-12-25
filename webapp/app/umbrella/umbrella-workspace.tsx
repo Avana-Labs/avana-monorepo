@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useRouter } from "next/navigation"
 import {
   DeferredDetailContent,
   detailSectionStackClass,
@@ -27,15 +28,30 @@ const UMBRELLA_MORE_ACTIONS: readonly { kind: UmbrellaActionKind; label: string 
   { kind: "unstake", label: "Unstake" },
 ]
 
+type UmbrellaWorkspaceProps = { initialAction?: UmbrellaActionKind; initialAsset?: string; initialAmount?: string }
+
 /**
  * The sandbox Umbrella page layout, with live coverage and per-wallet positions. `initialAction` (the page's
  * `?tab=` link) picks the action sidebar's first tab; without it the sidebar opens on Stake.
  */
-export function UmbrellaWorkspace({
-  initialAction,
-  initialAsset,
-  initialAmount,
-}: { initialAction?: UmbrellaActionKind; initialAsset?: string; initialAmount?: string } = {}) {
+export function UmbrellaWorkspace(props: UmbrellaWorkspaceProps = {}) {
+  const { bfcacheId } = useRouter()
+  const { busy, clearTransaction } = useUmbrella()
+  // A visited page stays mounted while hidden, so a later link (Portfolio's "Unstake", an Ask AI proposal, Quick
+  // action "Stake") found the last tab, reserve and amount, and the last receipt. Each new visit, or a link to another
+  // tab, reserve or amount, starts the layout afresh; back and forward keep it as it was.
+  const visit = [bfcacheId, props.initialAction, props.initialAsset, props.initialAmount].join("|")
+  const shownVisit = useRef(visit)
+  useLayoutEffect(() => {
+    if (shownVisit.current === visit) return
+    shownVisit.current = visit
+    // A finished stake's receipt belongs to the last visit; one still in the wallet stays on screen.
+    if (!busy) clearTransaction()
+  }, [busy, clearTransaction, visit])
+  return <UmbrellaWorkspaceLayout key={visit} {...props} />
+}
+
+function UmbrellaWorkspaceLayout({ initialAction, initialAsset, initialAmount }: UmbrellaWorkspaceProps) {
   const { t } = useTranslation()
   const { entries, loaded, busy, clearTransaction } = useUmbrella()
   const [selected, setSelected] = useState("")
@@ -48,6 +64,8 @@ export function UmbrellaWorkspace({
   const guest = useTransactAccess() === "guest"
   const reading = !guest && (!loaded || entries.some((entry) => entry.market && !entry.position && !entry.walletError))
 
+  // The phone's Stake sheet closes when the page is hidden, so it is not still open over the page on the way back.
+  useLayoutEffect(() => () => setSheet(false), [])
   // On a phone the sidebar lives in a sheet: a link to a tab opens it there, as the page's own buttons do.
   useEffect(() => {
     if (initialAction && window.innerWidth < 1024) setSheet(true)

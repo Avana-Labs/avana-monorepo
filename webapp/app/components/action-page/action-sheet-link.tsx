@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type ComponentProps, type MouseEvent } from "react"
+import { useLayoutEffect, useState, type ComponentProps, type MouseEvent } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { actionOfHref, resolveActionCloseHref, type ActionRef } from "@/app/lib/action-system/contracts"
@@ -53,6 +53,9 @@ export function ActionSheetLink({
   // Kept after close so the sheet plays its slide-out before it unmounts.
   const [visible, setVisible] = useState(false)
   const [Client, setClient] = useState<ActionPageClientType | null>(() => loadedClient)
+  // The page stays mounted while hidden: a sheet left open by a link inside it ("Swap for AAVE") was still over the
+  // page on the way back. It closes when the page is hidden.
+  useLayoutEffect(() => () => setVisible(false), [])
   const warm = () => {
     if (!loadedClient && isPhone() && parseActionHref(href)) void loadActionPageClient().catch(() => undefined)
   }
@@ -79,6 +82,16 @@ export function ActionSheetLink({
     )
   }
   const get = (key: string) => open?.query.get(key) ?? undefined
+  // A link followed from inside the sheet closes it with the tap. An action link on a phone opens its own sheet, and a
+  // link to a new tab leaves this page as it is, so both keep it open.
+  const closeOnLink = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+    const link = event.target instanceof Element ? event.target.closest("a[href]") : null
+    const linkHref = link?.getAttribute("href")
+    if (!link || !linkHref || (link.getAttribute("target") ?? "_self") !== "_self") return
+    if (isPhone() && parseActionHref(linkHref)) return
+    setVisible(false)
+  }
   return (
     <>
       <Link
@@ -100,7 +113,7 @@ export function ActionSheetLink({
       />
       {open && Client ? (
         <Dialog open={visible} onOpenChange={setVisible}>
-          <SheetContent title={open.kind} data-testid="action-sheet">
+          <SheetContent title={open.kind} data-testid="action-sheet" onClick={closeOnLink}>
             <ActionInSheetContext.Provider value>
               <Client
                 product={open.product}

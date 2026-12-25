@@ -1,7 +1,7 @@
 "use client"
 
 import { fixedDigits, formatDate } from "@/app/lib/format"
-import { useMemo, useRef, useState } from "react"
+import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { TokenIcon } from "@/app/components/token-icon"
 import { CarouselArrowButtons } from "@/app/components/carousel-arrow-buttons"
@@ -14,6 +14,7 @@ import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import type { LoopFeaturedMarket } from "@/app/lib/loop-system/types"
 import { cn } from "@/lib/utils"
 import { HighlightCarousel, type HighlightCarouselHandle } from "@/app/components/highlight-carousel"
+import { shownBelow, shownFrom, useWindowTier } from "@/app/lib/ui/use-window-tier"
 
 /**
  * The Loop page's Featured carousel: the card of the former Lend Featured carousel (pair icons, label, APY and a
@@ -204,7 +205,15 @@ export const LOOP_FEATURED_GRID_CARDS = 3
 export function LoopFeatured({ markets }: { markets: readonly LoopFeaturedMarket[] }) {
   const { t } = useTranslation()
   const [hover, setHover] = useState<HoverState | null>(null)
+  // The page stays mounted while hidden, and a card left by a click gets no mouseleave: its chart tooltip was still on
+  // when the visitor came back. It clears when the page is hidden.
+  useLayoutEffect(() => () => setHover(null), [])
   const carouselRef = useRef<HighlightCarouselHandle>(null)
+  // Only the layout this window shows is drawn (both in the server's HTML, where CSS picks): the grid from 1024, the
+  // moving rail and its arrows below.
+  const tier = useWindowTier()
+  const grid = shownFrom(tier, "lg")
+  const rail = shownBelow(tier, "lg")
   if (markets.length === 0) return null
 
   return (
@@ -214,17 +223,20 @@ export function LoopFeatured({ markets }: { markets: readonly LoopFeaturedMarket
           {t("Featured")}
         </h2>
         {/* From 1024 up the cards sit in a grid, whole: no arrows and no sideways movement (Borrow's Trending rule). */}
-        <div className="flex items-center gap-2.5 lg:hidden">
-          <CarouselArrowButtons
-            canPrev
-            canNext
-            onPrev={() => carouselRef.current?.step(-1)}
-            onNext={() => carouselRef.current?.step(1)}
-            prevLabel={t("Previous featured")}
-            nextLabel={t("Next featured")}
-          />
-        </div>
+        {rail ? (
+          <div className="flex items-center gap-2.5 lg:hidden">
+            <CarouselArrowButtons
+              canPrev
+              canNext
+              onPrev={() => carouselRef.current?.step(-1)}
+              onNext={() => carouselRef.current?.step(1)}
+              prevLabel={t("Previous featured")}
+              nextLabel={t("Next featured")}
+            />
+          </div>
+        ) : null}
       </div>
+      {grid ? (
       <div
         data-testid="loop-featured-grid"
         className="hidden gap-3 lg:grid lg:grid-cols-3"
@@ -244,6 +256,8 @@ export function LoopFeatured({ markets }: { markets: readonly LoopFeaturedMarket
           />
         ))}
       </div>
+      ) : null}
+      {rail ? (
       <div
         data-testid="loop-featured-rail"
         className={cn(MOBILE_EDGE_RAIL_CLASS, "lg:hidden")}
@@ -271,6 +285,7 @@ export function LoopFeatured({ markets }: { markets: readonly LoopFeaturedMarket
           }
         />
       </div>
+      ) : null}
     </section>
   )
 }

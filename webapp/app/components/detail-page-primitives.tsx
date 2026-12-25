@@ -1,6 +1,6 @@
 "use client"
 
-import { type ReactNode } from "react"
+import { useLayoutEffect, type ReactNode } from "react"
 import Link from "next/link"
 import { cn } from "@/lib/utils"
 import { primaryCtaClass } from "@/app/components/action-page/action-cta"
@@ -76,8 +76,22 @@ export function DeferredDetailContent({
   )
 }
 
+/** How many phone action bars are on screen; the body carries `data-mobile-bar` while any is. */
+let shownMobileBars = 0
+
 export function MobileDetailActionBar({ children, className }: { children: ReactNode; className?: string }) {
   const { t } = useTranslation()
+  // The compact footer keeps room under its links for this bar (desktop-footer.tsx). It keys on the body's mark, not on
+  // the bar being in the document: a hidden page kept mounted keeps its bar, which left an empty band under the footer
+  // of a page with no bar. The mark follows the bars of the pages on screen.
+  useLayoutEffect(() => {
+    shownMobileBars += 1
+    document.body.dataset.mobileBar = ""
+    return () => {
+      shownMobileBars -= 1
+      if (shownMobileBars === 0) delete document.body.dataset.mobileBar
+    }
+  }, [])
   // A guest (or a wallet still onboarding) gets ONE CTA to the dashboard onboarding in place of
   // the product actions, matching the desktop sidebar.
   const accessCta = useTransactAccessCta()
