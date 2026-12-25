@@ -7,12 +7,20 @@ vi.mock("../server-snapshot", () => ({ fetchTokenPrices }))
 vi.mock("../canonical", () => ({ setCanonicalPrices: vi.fn() }))
 
 describe("server price seed", () => {
+  // The seed's short memory runs on the process clock (performance.now), which the test moves by hand.
+  let clock = 0
+  let clockSpy: { mockRestore: () => void }
   beforeEach(() => {
     fetchTokenPrices.mockReset()
     vi.resetModules()
     vi.useFakeTimers({ toFake: ["Date"] })
+    clock = 0
+    clockSpy = vi.spyOn(performance, "now").mockImplementation(() => clock)
   })
-  afterEach(() => vi.useRealTimers())
+  afterEach(() => {
+    clockSpy.mockRestore()
+    vi.useRealTimers()
+  })
 
   it("shares public cache reads within a render burst and refreshes after expiry", async () => {
     const { loadServerTokenPrices } = await import("../server-hydrate")
@@ -23,7 +31,7 @@ describe("server price seed", () => {
     expect(prices).toEqual(Array.from({ length: 100 }, () => ({ eth: 3000 })))
     await expect(loadServerTokenPrices()).resolves.toEqual({ eth: 3000 })
     expect(fetchTokenPrices).toHaveBeenCalledTimes(1)
-    vi.setSystemTime(Date.now() + 2_001)
+    clock += 2_001
     await expect(loadServerTokenPrices()).resolves.toEqual({ eth: 3100 })
     expect(fetchTokenPrices).toHaveBeenCalledTimes(2)
   })

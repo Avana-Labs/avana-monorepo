@@ -34,7 +34,8 @@ export async function loadServerTokenPrices(): Promise<Record<string, number>> {
   const { client, scopeKey } = await scopedPublicConvexClient()
   // Avoid reopening Next's cache for each wave of requests in the same burst.
   const recent = recentPriceSeed.get(scopeKey)
-  if (recent && recent.expiresAt > Date.now()) return recent.prices
+  // A process clock, not Date.now(): the root layout runs this, and Next refuses the wall clock while it prerenders.
+  if (recent && recent.expiresAt > performance.now()) return recent.prices
   let pending = pendingPriceSeed.get(scopeKey)
   if (!pending) {
     pending = readServerTokenPrices(scopeKey, () =>
@@ -102,7 +103,7 @@ async function readServerTokenPrices(
     const prices = await waitForServerSeed(cached(), null)
     if (prices) {
       setCanonicalPrices(prices)
-      recentPriceSeed.set(scopeKey, { prices, expiresAt: Date.now() + PRICE_SEED_MEMORY_TTL_MS })
+      recentPriceSeed.set(scopeKey, { prices, expiresAt: performance.now() + PRICE_SEED_MEMORY_TTL_MS })
       return prices
     }
   } catch (error) {
