@@ -1,7 +1,7 @@
 "use client"
 
 import { cn } from "@sandbox/lib/utils"
-import { useTranslation } from "@sandbox/app/lib/i18n/use-translation"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { CHART_RANGE_OPTIONS, type ChartRangeOption } from "./types"
 
 type ChartRangeSelectorProps = {

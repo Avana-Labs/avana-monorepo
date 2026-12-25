@@ -1,6 +1,6 @@
 import type { CurrencyCode, LanguageCode } from "@sandbox/app/components/display-preferences"
 import { currencySymbolFor, exchangeRateFor, ZERO_DECIMAL_CURRENCIES } from "@sandbox/app/lib/currency/rates"
-import { LANGUAGE_HTML_LANG } from "@sandbox/app/lib/i18n/language-html-lang"
+import { LANGUAGE_HTML_LANG } from "@/app/lib/i18n/language-html-lang"
 
 /**
  * Module-level "active currency" that the shared USD formatters read so a single
