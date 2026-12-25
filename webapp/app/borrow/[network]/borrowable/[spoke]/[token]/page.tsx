@@ -10,7 +10,7 @@ import { preloadDetailQuickStats } from "@/app/lib/detail-page/quick-stats-prelo
 import { readPreloadedQuickStats } from "@/app/lib/detail-page/apply-preloaded-overlays"
 import { AssetDetailClient } from "@/app/borrow/[network]/borrowable/[spoke]/[token]/asset-detail-client"
 import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
-import { marketOfRoute } from "@/app/lib/market-address/route"
+import { marketOfRoute } from "@/app/lib/market-address/route-segments"
 import { NotFoundContent } from "@/app/not-found-content"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"

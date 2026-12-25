@@ -7,7 +7,7 @@ import { applyLendPreloadedOverlays, getLendMarketDetailFromConvex } from "@/app
 import { loadMarketHeroHistory } from "@/app/lib/detail-page/market-hero-history"
 import { preloadDetailQuickStats } from "@/app/lib/detail-page/quick-stats-preload"
 import { readPreloadedQuickStats } from "@/app/lib/detail-page/apply-preloaded-overlays"
-import { marketOfRoute } from "@/app/lib/market-address/route"
+import { marketOfRoute } from "@/app/lib/market-address/route-segments"
 import { NotFoundContent } from "@/app/not-found-content"
 import { LendMarketDetailClientShell } from "./page-client-shell"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
