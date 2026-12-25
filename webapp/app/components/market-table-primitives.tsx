@@ -240,9 +240,10 @@ export function ScrollableTable({
   useEffect(() => {
     const scroller = scrollerRef.current
     if (!scroller) return
-    measure()
     scroller.addEventListener("scroll", measure, { passive: true })
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure)
+    // The observer reports the first size by itself, after layout: measuring here would force one in the page's first frame.
+    if (!observer) measure()
     observer?.observe(scroller)
     // The table can change width while the scroller doesn't (fonts, columns settling): re-measure then too,
     // so stale scroll arrows never sit on a table that fits.

@@ -70,3 +70,8 @@ it("loads the late parts one after another, once, and one that fails stops nothi
   await warm([part("c")])
   expect(order).toEqual(["a starts", "a ends", "b starts", "b ends"])
 })
+
+it("has the code of every page it fetches ahead to run", async () => {
+  const { PAGE_CODE } = await vi.importActual<typeof import("../warm-code")>("../warm-code")
+  for (const href of WARM_PAGES) expect(PAGE_CODE[href], href).toBeTypeOf("function")
+})

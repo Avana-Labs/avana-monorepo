@@ -215,4 +215,37 @@ describe("useHotMarkets in Sandbox", () => {
     // The Sandbox keeps exactly what it drew: no row is a test network's stand-in.
     expect(result.current.markets.some((entry) => entry.fixture)).toBe(false)
   })
+
+  it("draws its rows in the first frame of a page opened after the trends were read once", async () => {
+    state.mode = "sandbox"
+    state.sessions = sandboxSessions(true)
+    const first = renderHook(() => useHotMarkets())
+    await act(async () => {})
+    await act(async () => {})
+    expect(first.result.current.loading).toBe(false)
+    const shown = first.result.current.markets.map((entry) => `${entry.id}:${entry.series?.join(",")}`)
+    first.unmount()
+    state.readOnce = []
+    const again = renderHook(() => useHotMarkets())
+    // No frame of placeholders: the same rows and lines at once.
+    expect(again.result.current.loading).toBe(false)
+    expect(again.result.current.markets.map((entry) => `${entry.id}:${entry.series?.join(",")}`)).toEqual(shown)
+    // The trends are still read again for this page.
+    await act(async () => {})
+    expect(state.readOnce).toEqual(["markets:getLendSparklines"])
+  })
+
+  it("keeps each network's trends apart", async () => {
+    state.mode = "sandbox"
+    state.sessions = sandboxSessions(true)
+    const sandbox = renderHook(() => useHotMarkets(["lend"]))
+    await act(async () => {})
+    await act(async () => {})
+    sandbox.unmount()
+    // The same slug on a chain has not been read yet: its row waits for its own trend.
+    state.mode = "base-sepolia"
+    copies.answer = "ready"
+    const chain = renderHook(() => useHotMarkets(["lend"]))
+    expect(chain.result.current.loading).toBe(true)
+  })
 })

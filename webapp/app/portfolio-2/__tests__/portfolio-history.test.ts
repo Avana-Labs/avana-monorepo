@@ -124,6 +124,19 @@ describe("seededSandboxHistory", () => {
     expect(a.netValue.every((point) => Number.isFinite(point.value))).toBe(true)
   })
 
+  it("formats each time's label once, and every line carries it", () => {
+    const asked: number[] = []
+    const history = seededSandboxHistory({ at: NOW, figures: { ...figures, pledgedUsd: 800, stakedUsd: 5_000 } }, "0xa11:portfolio", (time) => {
+      asked.push(time)
+      return label(time)
+    })
+    expect(asked).toEqual(seededTimeline(NOW))
+    for (const points of Object.values(history)) {
+      expect(points).toHaveLength(asked.length)
+      expect(points.every((point) => point.label === label(point.time))).toBe(true)
+    }
+  })
+
   it("keeps a zero figure at zero and draws no health factor without debt", () => {
     const history = seededSandboxHistory(
       { at: NOW, figures: { netValueUsd: 5_000, suppliedUsd: 0, borrowedUsd: 0, lowestHealthFactor: null } },

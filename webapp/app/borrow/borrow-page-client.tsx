@@ -7,6 +7,7 @@ import { BorrowWorkspaceShell } from "./borrow-workspace-shell"
 import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
 import type { BorrowCatalogData, BorrowWorkspaceData } from "@/app/lib/data/providers/borrow"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { EMPTY_MARKET_FILTERS } from "@/app/lib/markets/filters"
 
 export function BorrowPageClient({
   pageData,
@@ -18,7 +19,8 @@ export function BorrowPageClient({
   const { t } = useTranslation()
   const walletId = useContext(AvanaIdentityContext)?.walletId ?? pageData.walletId
   // The markets list's chain filter, shared with the Trending carousel so one chain shows one chain's cards.
-  const [chains, setChains] = useState<readonly string[]>([])
+  // Starts as the list's own empty pick, so the list reporting it on mount draws nothing again.
+  const [chains, setChains] = useState<readonly string[]>(EMPTY_MARKET_FILTERS.chains)
 
   // Render the server-provided (live Convex) page data directly — no client-side
   // re-derivation that swaps it after mount (that was the flicker). The workspace

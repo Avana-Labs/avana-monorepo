@@ -19,7 +19,7 @@ const TABLES: Record<string, { file: string; start: string; end: string }> = {
   loan: { file: "../../../borrow/components/borrowable-assets-table.tsx", start: "const LOAN_LAYOUTS", end: "export const LOAN_TABLE_LAYOUT" },
   collateral: {
     file: "../../../borrow/components/collateral-pools-table.tsx",
-    start: "const COLLATERAL_LAYOUTS",
+    start: "const COLLATERAL_COLUMNS",
     end: "export const COLLATERAL_TABLE_LAYOUT",
   },
 }

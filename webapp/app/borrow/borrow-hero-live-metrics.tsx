@@ -6,6 +6,7 @@ import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { STAT_LABEL_CLASS, STAT_VALUE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { PhoneHeroStats } from "@/app/components/phone-hero-stats"
+import { shownBelow, shownFrom, useWindowTier } from "@/app/lib/ui/use-window-tier"
 
 type BorrowHeroMetrics = {
   totalTvlUsd: number
@@ -22,10 +23,13 @@ function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
   const pledged = fc.compact(metrics.totalTvlUsd)
   const available = fc.compact(metrics.availableCreditUsd)
   const loans = fc.compact(metrics.outstandingLoansUsd)
+  // Only the layout this window shows is drawn (both in the server's HTML, where CSS picks).
+  const tier = useWindowTier()
   return (
     <div className="pb-4">
       {/* From md: Collaterals Pledged on the left, the two other figures on the right. No network tag: the header's
           strip names the network. */}
+      {shownFrom(tier, "md") ? (
       <div className="hidden w-full items-start justify-between gap-4 md:flex">
         <div className="min-w-0 space-y-1.5">
           <p className={STAT_LABEL_CLASS}>{t("Collaterals Pledged")}</p>
@@ -56,16 +60,19 @@ function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
           </div>
         </div>
       </div>
+      ) : null}
 
       {/* Phones: the three figures on one line, each under a one-word label. */}
-      <PhoneHeroStats
-        testId="borrow-hero-phone-stats"
-        stats={[
-          { label: t("Pledged"), value: <FitFigure roll value={pledged} /> },
-          { label: t("Available"), value: <FitFigure roll value={available} /> },
-          { label: t("Borrowed"), value: <FitFigure roll value={loans} /> },
-        ]}
-      />
+      {shownBelow(tier, "md") ? (
+        <PhoneHeroStats
+          testId="borrow-hero-phone-stats"
+          stats={[
+            { label: t("Pledged"), value: <FitFigure roll value={pledged} /> },
+            { label: t("Available"), value: <FitFigure roll value={available} /> },
+            { label: t("Borrowed"), value: <FitFigure roll value={loans} /> },
+          ]}
+        />
+      ) : null}
     </div>
   )
 }

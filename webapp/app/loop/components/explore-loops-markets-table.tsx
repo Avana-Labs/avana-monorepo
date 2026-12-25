@@ -36,6 +36,9 @@ import { loopFeeModeLabel } from "@/app/lib/loop-system/detail"
 import { LOOP_CATEGORIES, type LoopCategory } from "@/app/lib/loop-system/categories"
 import type { LoopPageData } from "@/app/lib/loop-system/types"
 import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressive-reveal"
+import { useFirstPaintParts } from "@/app/lib/ui/use-first-paint-sections"
+import { shownBelow, shownFrom, useWindowTier, type WindowTier } from "@/app/lib/ui/use-window-tier"
+import { WindowFigureCell } from "@/app/lib/ui/window-figure-cell"
 import { evenGapColWidths, type EvenGapColumn } from "@/app/lib/ui/even-column-gaps"
 import { cn } from "@/lib/utils"
 import { NAV_FORWARD } from "@/app/components/page-transition"
@@ -43,12 +46,7 @@ import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
 import { chainName } from "@/app/lib/chains"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 import { formatLtvPct } from "@/app/lib/borrow-market-rows"
-import {
-  HoverActionGroup,
-  PhoneFigureCell,
-  PhoneFigureMenu,
-  SortHeaderButton,
-} from "@/app/components/market-table-primitives"
+import { HoverActionGroup, PhoneFigureMenu, SortHeaderButton } from "@/app/components/market-table-primitives"
 import {
   TABLE_ACTION_BUTTON,
   TABLE_BODY_ROW,
@@ -170,6 +168,15 @@ export function loopMarketIdOf(href: string): string {
   }
 }
 
+/** A row's height, and where the first row starts down the page (figures, Featured cards, filters and column names above it), from md and on a phone (px). */
+const LOOP_ROW_PX = 66
+const LOOP_ROWS_START_PX = { desktop: 622, phone: 692 }
+/** How many rows reach the bottom of the window; a row short is caught before the frame is painted (`useFirstPaintParts`). */
+const loopRowsOnFirstScreen = () =>
+  Math.max(1, Math.ceil((window.innerHeight - LOOP_ROWS_START_PX[window.innerWidth < 768 ? "phone" : "desktop"]) / LOOP_ROW_PX))
+/** How many more rows each idle moment draws after the first screen's. */
+const LOOP_ROWS_STEP = 6
+
 type ExploreLoopsMarketsTableProps = {
   rows: LoopPageData["rows"]
   pageSize: LoopPageData["pageSize"]
@@ -251,7 +258,50 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
     chunkSize: Math.max(1, pageSize || 12),
     resetKey: `${JSON.stringify(filters)}|${query}|${sortKey}|${sortDirection}`,
   })
-  const visibleRows = sortedRows.slice(0, visibleCount)
+  const visibleRows = React.useMemo(() => sortedRows.slice(0, visibleCount), [sortedRows, visibleCount])
+  // A click's first frame draws the rows its screen shows; the rest follow, in the room held for them.
+  const rowIds = React.useMemo(() => visibleRows.map((row) => row.href), [visibleRows])
+  const drawing = useFirstPaintParts(rowIds, {
+    server: rowIds.length,
+    onScreen: loopRowsOnFirstScreen,
+    step: LOOP_ROWS_STEP,
+    estimate: () => LOOP_ROW_PX,
+  })
+  // Only the cells this window shows are drawn (all of them in the server's HTML, where CSS picks).
+  const tier = useWindowTier()
+  const bodyRows: React.ReactNode[] = []
+  for (let index = 0; index < visibleRows.length; index += 1) {
+    const row = visibleRows[index]!
+    if (drawing.drawn(index)) {
+      bodyRows.push(
+        <LoopTableRow
+          key={row.href}
+          rowRef={drawing.watch(row.href)}
+          row={row}
+          index={index}
+          phoneFigure={phoneFigure}
+          connected={connected}
+          tier={tier}
+        />,
+      )
+      continue
+    }
+    // One empty row for every row up to the next one drawn, as tall as they are together.
+    let end = index + 1
+    while (end < visibleRows.length && !drawing.drawn(end)) end += 1
+    bodyRows.push(
+      <tr
+        key={`room-${row.href}`}
+        ref={drawing.watch(row.href)}
+        aria-hidden
+        data-testid="loop-rows-room"
+        style={{ height: drawing.room(index, end) }}
+      >
+        <td colSpan={8} className="p-0" />
+      </tr>,
+    )
+    index = end - 1
+  }
 
   const toggleSort = (key: LoopSortKey) => {
     if (key === sortKey) {
@@ -341,22 +391,26 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
                       direction={sortDirection}
                       onClick={() => toggleSort("protocol")}
                     />
-                    <span aria-hidden className="hidden text-muted-foreground/50 sm:inline">
-                      ·
-                    </span>
-                    <span className="hidden sm:inline-flex">
-                      <SortHeaderButton
-                        label={t("Max LTV")}
-                        active={sortKey === "collateralFactor"}
-                        direction={sortDirection}
-                        onClick={() => toggleSort("collateralFactor")}
-                      />
-                    </span>
+                    {shownFrom(tier, "sm") ? (
+                      <>
+                        <span aria-hidden className="hidden text-muted-foreground/50 sm:inline">
+                          ·
+                        </span>
+                        <span className="hidden sm:inline-flex">
+                          <SortHeaderButton
+                            label={t("Max LTV")}
+                            active={sortKey === "collateralFactor"}
+                            direction={sortDirection}
+                            onClick={() => toggleSort("collateralFactor")}
+                          />
+                        </span>
+                      </>
+                    ) : null}
                   </span>
                 </th>
-                {connected ? <th className="hidden px-3 lg:table-cell">{t("Your deposit")}</th> : null}
-                {header("asset", t("Borrowable"), "hidden sm:table-cell")}
-                {header("leverage", t("Leverage"),"hidden text-right sm:table-cell lg:text-left")}
+                {connected && shownFrom(tier, "lg") ? <th className="hidden px-3 lg:table-cell">{t("Your deposit")}</th> : null}
+                {shownFrom(tier, "sm") ? header("asset", t("Borrowable"), "hidden sm:table-cell") : null}
+                {shownFrom(tier, "sm") ? header("leverage", t("Leverage"), "hidden text-right sm:table-cell lg:text-left") : null}
                 {/* Phones: a menu picking the one figure every row shows (C42); Net APY first. */}
                 <th
                   className="px-3 text-right lg:text-left max-md:rounded-e-lg max-sm:overflow-hidden max-sm:px-2"
@@ -377,17 +431,17 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
                     }
                   />
                 </th>
-                {header("capacityFilled", t("Utilization"), "hidden md:table-cell max-lg:rounded-e-lg")}
+                {shownFrom(tier, "md") ? header("capacityFilled", t("Utilization"), "hidden md:table-cell max-lg:rounded-e-lg") : null}
                 {/* Names the action column for screen readers (an empty <th> is not a header), as on Lend and Borrow. */}
-                <th className="hidden rounded-e-lg pl-3 pr-4 text-right lg:table-cell">
-                  <span className="sr-only">{t("Quick actions")}</span>
-                </th>
+                {shownFrom(tier, "lg") ? (
+                  <th className="hidden rounded-e-lg pl-3 pr-4 text-right lg:table-cell">
+                    <span className="sr-only">{t("Quick actions")}</span>
+                  </th>
+                ) : null}
               </tr>
             </thead>
             <tbody>
-              {visibleRows.map((row, index) => (
-                <LoopTableRow key={row.href} row={row} index={index} phoneFigure={phoneFigure} connected={connected} />
-              ))}
+              {bodyRows}
             </tbody>
           </table>
         )}
@@ -410,11 +464,17 @@ const LoopTableRow = React.memo(function LoopTableRow({
   index,
   phoneFigure,
   connected,
+  tier,
+  rowRef,
 }: {
   row: LoopRow
   index: number
   phoneFigure: LoopPhoneFigure
   connected: boolean
+  /** The window's width tier: the row draws the cells shown there, every cell while it is null. */
+  tier: WindowTier | null
+  /** The row's own element, for the table to know which rows are on screen. */
+  rowRef?: (element: Element | null) => void
 }) {
   const { t } = useTranslation()
   const router = useRouter()
@@ -452,7 +512,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
   return (
     // The hover band every market table draws (Borrow's, Earn's): on the cells, inset from the row's edges; a full-row
     // muted fill made Loop's hover taller than the rest.
-    <tr className="group cursor-pointer transition-colors">
+    <tr ref={rowRef} className="group cursor-pointer transition-colors">
     <td className={cn("p-0", TABLE_CELL_INDEX, TABLE_ROW_HOVER_BG)}>{cell(index + 1, LOOP_INDEX_PAD)}</td>
     <td className={cn("p-0", TABLE_ROW_HOVER_BG)}>
       {cell(
@@ -483,16 +543,18 @@ const LoopTableRow = React.memo(function LoopTableRow({
             <>
               {/* The Max LTV ("73% Max LTV"), flipping to the loop type on row hover as the Debt cell's name
                   flips to its price; a touch screen keeps the Max LTV, which has no column of its own. */}
-              <span className="hidden truncate sm:block" data-collateral-subline="">
-                {collateralFactorLabel ? (
-                  <HoverFlip front={collateralFactorLabel} back={subline} touch={collateralFactorLabel} />
-                ) : (
-                  subline
-                )}
-              </span>
+              {shownFrom(tier, "sm") ? (
+                <span className="hidden truncate sm:block" data-collateral-subline="">
+                  {collateralFactorLabel ? (
+                    <HoverFlip front={collateralFactorLabel} back={subline} touch={collateralFactorLabel} />
+                  ) : (
+                    subline
+                  )}
+                </span>
+              ) : null}
               {/* Phones have no Debt or Your deposit column: the debt token takes the sub-line, and the wallet's LP in
                   this pool joins it on that one line (a third line stacked the cell: never three lines). */}
-              <LoopDepositCell poolSlug={row.poolSlug} phone debtSymbol={row.asset} />
+              {shownBelow(tier, "sm") ? <LoopDepositCell poolSlug={row.poolSlug} phone debtSymbol={row.asset} /> : null}
             </>
           }
         />,
@@ -500,7 +562,8 @@ const LoopTableRow = React.memo(function LoopTableRow({
         `${row.protocol} · ${formatTokenDisplaySymbol(row.asset)}`,
       )}
     </td>
-    {connected ? <td className={cn("hidden p-0 lg:table-cell", TABLE_ROW_HOVER_BG)}>{cell(<LoopDepositCell poolSlug={row.poolSlug} />)}</td> : null}
+    {connected && shownFrom(tier, "lg") ? <td className={cn("hidden p-0 lg:table-cell", TABLE_ROW_HOVER_BG)}>{cell(<LoopDepositCell poolSlug={row.poolSlug} />)}</td> : null}
+    {shownFrom(tier, "sm") ? (
     <td className={cn("hidden p-0 sm:table-cell", TABLE_ROW_HOVER_BG)}>
       {cell(
         // The token's name, and under it the ticker flipping to the live price on hover, as on the Earn table (name big, ticker small). A long name is cut on its one line, inside the column: "Wrapped stETH" and its
@@ -514,12 +577,16 @@ const LoopTableRow = React.memo(function LoopTableRow({
         "min-w-0 overflow-hidden",
       )}
     </td>
+    ) : null}
+    {shownFrom(tier, "sm") ? (
     <td className={cn("hidden p-0 text-right tabular-nums sm:table-cell lg:text-left", TABLE_ROW_HOVER_BG)}>
       {cell(localizeFigureLabel(row.partnerRewards ?? "—"), "justify-end lg:justify-start")}
     </td>
+    ) : null}
     <td className={cn("p-0 text-right tabular-nums lg:text-left", TABLE_ROW_HOVER_BG)}>
       {cell(
-        <PhoneFigureCell
+        <WindowFigureCell
+          tier={tier}
           phone={
             phoneFigure === "utilization" ? (
               <CapacityFilled value={row.capacityFilledPct} metricLabel={t("Utilization")} size="sm" />
@@ -541,10 +608,13 @@ const LoopTableRow = React.memo(function LoopTableRow({
         "justify-end max-sm:px-2 lg:justify-start",
       )}
     </td>
+    {shownFrom(tier, "md") ? (
     <td className={cn("hidden p-0 md:table-cell", TABLE_ROW_HOVER_BG)}>
       {cell(<CapacityFilled value={row.capacityFilledPct} metricLabel={t("Utilization")} />)}
     </td>
+    ) : null}
     {/* The row ends on its action, as Lend's Deposit and Borrow's Pledge do: Loop opens the market's Loop. */}
+    {shownFrom(tier, "lg") ? (
     <td className={cn("hidden p-0 lg:table-cell", TABLE_ROW_HOVER_BG)} onClick={(event) => event.stopPropagation()}>
       <div className={cn("flex items-center justify-end pl-3 pr-4", TABLE_BODY_ROW)}>
         <HoverActionGroup className="gap-2">
@@ -568,6 +638,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
         </HoverActionGroup>
       </div>
     </td>
+    ) : null}
     </tr>
   )
 })

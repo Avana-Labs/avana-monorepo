@@ -1,6 +1,6 @@
 "use client"
 
-import { memo } from "react"
+import { memo, useMemo } from "react"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { TokenIcon } from "@/app/components/token-icon"
 import { lpPairVisuals, supportRequestHref } from "@/app/dashboard/dashboard-wallet-tab"
@@ -10,9 +10,11 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatNumber } from "@/app/lib/currency/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { formatLpPoolDetail, lpPoolLabel } from "@/app/lib/lend-system/market-labels"
+import { useFirstScreenCount } from "@/app/lib/navigation/first-screen"
 import { readablePoolName } from "@/app/lib/pool-names"
 import { sameValue } from "@/app/lib/same-value"
 import type { DashboardWalletBalanceRow } from "@/app/lib/swap-system/wallet-balances"
+import { LIST_ROW_PX } from "../first-screen-layout"
 import { PairIcon, StackedPairIcon } from "../list-primitives"
 import { AccountAction } from "./account-table"
 import { LP_ACTION_PX, LpAssetCell, LpFigure, LpTable, LpTableRow, type LpTableColumn } from "./lp-table"
@@ -35,36 +37,55 @@ export function PoolsTable({
   entries,
   returnHref,
   showBorrow = false,
+  firstRows,
 }: {
   entries: readonly PoolEntry[]
   returnHref: string
   /** The Borrow tab: each LP's borrow room in place of its risk premium. */
   showBorrow?: boolean
+  /** The rows a click's first frame draws (those the window shows); every row at once when not given. */
+  firstRows?: number
 }) {
   const { t } = useTranslation()
   const phone = useIsPhone()
-  const rows = entries.map((entry, index) => (
+  const drawn = useFirstScreenCount(entries.length, firstRows ?? entries.length)
+  // The room of the rows that follow the first frame, so the page is its full length from the start.
+  const toComePx = (entries.length - drawn) * LIST_ROW_PX
+  const rows = entries.slice(0, drawn).map((entry, index) => (
     <PoolRow key={entry.row.id} entry={entry} index={index} returnHref={returnHref} showBorrow={showBorrow} phone={phone} />
   ))
+  // The same columns from one draw to the next: every row reads them, and new ones drew all the rows again.
+  const columns = useMemo<LpTableColumn[]>(
+    () =>
+      showBorrow
+        ? [
+            { id: "ltv", label: t("Max LTV"), px: 76 },
+            { id: "value", label: t("Value"), px: 110 },
+            { id: "borrow", label: t("Can borrow"), px: 104 },
+          ]
+        : [
+            { id: "ltv", label: t("LTV / Risk"), px: 104 },
+            { id: "value", label: t("Value"), px: 110 },
+          ],
+    [showBorrow, t],
+  )
   if (phone)
     return (
       <PhoneList assetLabel={t("Pool")} figureLabel={showBorrow ? t("Can borrow") : t("Value")}>
         {rows}
+        {toComePx > 0 ? (
+          <li aria-hidden data-testid="portfolio2-rows-to-come" style={{ height: toComePx, borderWidth: 0 }} />
+        ) : null}
       </PhoneList>
     )
-  const columns: LpTableColumn[] = showBorrow
-    ? [
-        { id: "ltv", label: t("Max LTV"), px: 76 },
-        { id: "value", label: t("Value"), px: 110 },
-        { id: "borrow", label: t("Can borrow"), px: 104 },
-      ]
-    : [
-        { id: "ltv", label: t("LTV / Risk"), px: 104 },
-        { id: "value", label: t("Value"), px: 110 },
-      ]
   return (
     <LpTable columns={columns} assetLabel={t("Pool")} actionPx={LP_ACTION_PX.chip} numbered={!showBorrow}>
       {rows}
+      {toComePx > 0 ? (
+        <tr aria-hidden data-testid="portfolio2-rows-to-come">
+          <td colSpan={columns.length + (showBorrow ? 2 : 3)} className="p-0" style={{ height: toComePx }} />
+        </tr>
+      ) : null}
     </LpTable>
   )
 }

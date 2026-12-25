@@ -204,7 +204,10 @@ export function seededSandboxHistory(
   const pledgedNow = pledgedUsd != null && Number.isFinite(pledgedUsd) ? pledgedUsd : null
   const stakedNow = stakedUsd != null && Number.isFinite(stakedUsd) ? stakedUsd : null
   const restUsd = netValueUsd - suppliedUsd + borrowedUsd - (pledgedNow ?? 0) - (stakedNow ?? 0)
-  const point = (index: number, value: number): ChartPoint => ({ time: times[index]!, value, label: label(times[index]!) })
+  // One label a time, shared by the six lines: each is a date formatted, and a year of them six times over was the
+  // slowest part of the page's first frame.
+  const labels = times.map(label)
+  const point = (index: number, value: number): ChartPoint => ({ time: times[index]!, value, label: labels[index]! })
   const healthFloor = lowestHealthFactor == null ? 0 : Math.min(SEEDED_HEALTH_FLOOR, lowestHealthFactor)
   const held = (i: number) => (pledgedNow ?? 0) * pledged[i]! + (stakedNow ?? 0) * staked[i]!
   return {

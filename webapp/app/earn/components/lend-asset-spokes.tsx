@@ -4,7 +4,7 @@ import { HowItWorks } from "@/app/components/how-it-works"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useEffect, useMemo, useState } from "react"
+import { memo, useCallback, useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { RowActionContent } from "@/app/components/row-action-content"
 import { RowMoreMenu, type RowMoreItem } from "@/app/components/row-more-menu"
@@ -66,6 +66,12 @@ import {
 const isLendCategory = (value: string) => LEND_MARKET_OPTIONS.some((option) => option.id === value)
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressive-reveal"
+import {
+  groupedRowsOnFirstScreen,
+  groupedRowsReserve,
+  useAfterFirstFrame,
+  type GroupedRowsLayout,
+} from "@/app/lib/navigation/first-screen"
 import { formatCompactCurrency, localizeFigureLabel, serverCompactUsd } from "@/app/lib/currency/format"
 import { localIconSrc } from "@/app/lib/local-asset-icons"
 import { NAV_FORWARD } from "@/app/components/page-transition"
@@ -437,23 +443,38 @@ const LEND_LAYOUTS = fittedTableLayouts(
 )
 export const LEND_TABLE_LAYOUT = LEND_LAYOUTS.full
 
-function AssetSection({
+type SectionSortKey = "asset" | "supplyApy" | "totalDeposits" | "utilization" | "availableLiquidity"
+/** How one group's table is sorted and which figure its phone rows show. Held by the list, so it outlives the group's rows. */
+type SectionView = { sortKey: SectionSortKey; sortDirection: "asc" | "desc"; phoneFigure: EarnPhoneFigure }
+const DEFAULT_SECTION_VIEW: SectionView = { sortKey: "asset", sortDirection: "asc", phoneFigure: "apy" }
+
+/**
+ * The groups as a click's first frame measures them (first-screen.tsx): the first title starts no higher than this,
+ * then each group is its title and column names, its rows, and the gap to the next.
+ */
+const EARN_GROUPS_LAYOUT: GroupedRowsLayout = { abovePx: 440, headPx: 101, rowPx: 66, gapPx: 56 }
+
+const AssetSection = memo(function AssetSection({
   title,
   subtitle,
   rows,
+  limit,
+  view,
+  onViewChange,
   onDeposit,
 }: {
   title: string
   subtitle?: string
   rows: AssetRow[]
+  /** How many of the sorted rows to draw (a click's first frame draws those on screen); all without it. */
+  limit?: number
+  view: SectionView
+  onViewChange: (title: string, view: SectionView) => void
   onDeposit?: (marketId: string) => void
 }) {
   const { t } = useTranslation()
-  const [sortKey, setSortKey] = useState<
-    "asset" | "supplyApy" | "totalDeposits" | "utilization" | "availableLiquidity"
-  >("asset")
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc")
-  const [phoneFigure, setPhoneFigure] = useState<EarnPhoneFigure>("apy")
+  const { sortKey, sortDirection, phoneFigure } = view
+  const setPhoneFigure = (next: EarnPhoneFigure) => onViewChange(title, { ...view, phoneFigure: next })
   const connected = useWalletConnected()
   const layout = connected ? LEND_LAYOUTS.full : LEND_LAYOUTS.without
   const phoneFigures = [
@@ -465,12 +486,10 @@ function AssetSection({
 
   const toggleSort = (nextKey: typeof sortKey) => {
     if (sortKey === nextKey) {
-      setSortDirection((current) => (current === "asc" ? "desc" : "asc"))
+      onViewChange(title, { ...view, sortDirection: sortDirection === "asc" ? "desc" : "asc" })
       return
     }
-
-    setSortKey(nextKey)
-    setSortDirection(nextKey === "asset" ? "asc" : "desc")
+    onViewChange(title, { ...view, sortKey: nextKey, sortDirection: nextKey === "asset" ? "asc" : "desc" })
   }
 
   const sortedRows = useMemo(() => {
@@ -601,7 +620,7 @@ function AssetSection({
           </thead>
           <tbody key={`${title}-${sortKey}-${sortDirection}`} className="divide-y divide-border dark:divide-white/6">
             {sortedRows.length > 0 ? (
-              sortedRows.map((row, index) => (
+              (limit === undefined ? sortedRows : sortedRows.slice(0, limit)).map((row, index) => (
                 <AssetRowView
                   key={row.market}
                   row={row}
@@ -626,7 +645,7 @@ function AssetSection({
       </DesktopTableSurface>
     </section>
   )
-}
+})
 
 export function LendAssetSpokes({
   groups = DEFAULT_ASSET_GROUPS,
@@ -692,6 +711,17 @@ export function LendAssetSpokes({
     () => paginateLendAssetGroups(filteredGroups, 0, visibleCount),
     [filteredGroups, visibleCount],
   )
+  // A click's first frame draws the rows on screen; the rest follow it, in the room held for them.
+  const whole = useAfterFirstFrame()
+  const firstFrame = useMemo(() => {
+    if (whole) return null
+    const sizes = revealedGroups.map((group) => group.rows.length)
+    const drawn = groupedRowsOnFirstScreen(sizes, EARN_GROUPS_LAYOUT)
+    // Less one gap: the box that holds the room is itself set one gap below the last group.
+    return { drawn, reservePx: groupedRowsReserve(sizes, drawn, EARN_GROUPS_LAYOUT) - EARN_GROUPS_LAYOUT.gapPx }
+  }, [revealedGroups, whole])
+  const [views, setViews] = useState<Record<string, SectionView>>({})
+  const setView = useCallback((title: string, view: SectionView) => setViews((current) => ({ ...current, [title]: view })), [])
 
   return (
     <section
@@ -717,12 +747,15 @@ export function LendAssetSpokes({
           force the browser to pull the scroll position back. */}
       <div className="min-h-[100svh] space-y-14">
         {revealedGroups.length > 0 ? (
-          revealedGroups.map((group) => (
+          revealedGroups.map((group, index) => firstFrame && !firstFrame.drawn[index] ? null : (
             <div key={group.title} className="space-y-8">
               <AssetSection
                 title={group.title}
                 subtitle={group.subtitle}
                 rows={group.rows}
+                limit={firstFrame?.drawn[index]}
+                view={views[group.title] ?? DEFAULT_SECTION_VIEW}
+                onViewChange={setView}
                 onDeposit={onDeposit}
               />
               {group.title === "ETH Based" ? (
@@ -746,6 +779,7 @@ export function LendAssetSpokes({
             }}
           />
         )}
+        {firstFrame && firstFrame.reservePx > 0 ? <div aria-hidden style={{ height: firstFrame.reservePx }} /> : null}
       </div>
 
       {hasMore ? <RevealSentinel sentinelRef={sentinelRef} active={isRevealing} /> : null}

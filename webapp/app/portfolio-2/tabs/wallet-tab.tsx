@@ -43,9 +43,11 @@ import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { marketTokenName } from "@/app/lib/markets/token-names"
 import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { TABLE_CELL_NUMERIC_CLASS } from "@/app/lib/ui/type-scale"
+import { useFirstScreenCount } from "@/app/lib/navigation/first-screen"
 import { umbrellaTabPath } from "@/app/lib/umbrella/tab-param"
 import { useUmbrellaStakes } from "@/app/lib/umbrella/use-umbrella-stakes"
 import { cn } from "@/lib/utils"
+import { LIST_ROW_PX, walletRowsOnFirstScreen } from "../first-screen-layout"
 import { ListHeading, TAB_STATS_GRID_CLASS, TabStat, noteFigure } from "../list-primitives"
 import { useBandMarkets } from "../use-band-markets"
 import {
@@ -108,11 +110,14 @@ export function WalletTab({
   walletId,
   balances,
   pending = false,
+  pageOpening = false,
 }: {
   walletId: string
   balances?: UserAssetBalance[]
   /** The page's figures are not all in yet (the hero's own signal): the loading frame, never "$0.00" or seed prices. */
   pending?: boolean
+  /** The page itself is in its first frame (it starts at its top); otherwise the tab is drawn where the page is scrolled to. */
+  pageOpening?: boolean
 }) {
   const { t, language } = useTranslation()
   // Signed out: no dash, the figure reads None.
@@ -165,6 +170,8 @@ export function WalletTab({
   }
 
   const m = (value: string) => (showDollarAmounts ? value : MASK)
+  // A click's first frame draws the rows the window shows; the rest follow right after it, their room held.
+  const firstScreen = walletRowsOnFirstScreen(tokens.length, pageOpening || typeof window === "undefined" ? 0 : window.scrollY)
   const figures = walletTabFigures(tokens, pools)
   const walletPnl = sumWalletPnl(rows, basisFor)
   // Its sign as shown: a figure that rounds to "$0.00" is neutral, never "-$0.00" in red (pnlDirection).
@@ -202,7 +209,7 @@ export function WalletTab({
         {tokens.length === 0 ? (
           <EmptyList text={t("No wallet balances found.")} />
         ) : (
-          <TokensTable rows={tokens} basisFor={basisFor} />
+          <TokensTable rows={tokens} basisFor={basisFor} firstRows={firstScreen.tokens} />
         )}
       </section>
 
@@ -220,6 +227,7 @@ export function WalletTab({
               facts: walletPoolFacts(row, { markets: borrowSession?.state.markets, bands }),
             }))}
             returnHref={RETURN_HREF}
+            firstRows={firstScreen.pools}
           />
         )}
       </section>
@@ -265,20 +273,30 @@ function rowName(row: DashboardWalletBalanceRow) {
 function TokensTable({
   rows,
   basisFor,
+  firstRows,
 }: {
   rows: readonly DashboardWalletBalanceRow[]
   basisFor: (assetId: string) => number | undefined
+  /** The rows a click's first frame draws: those the window shows. */
+  firstRows: number
 }) {
   const { t } = useTranslation()
+  const drawn = useFirstScreenCount(rows.length, firstRows)
   return (
     <AccountTable
       columns={tokenColumns(t)}
       assetLabel={<WalletMetricHeader label={t("Asset")} help={t("A token held directly in your connected wallet.")} />}
       actionLabel={t("Swap")}
     >
-      {rows.map((row, index) => (
+      {rows.slice(0, drawn).map((row, index) => (
         <TokenRow key={row.id} row={row} index={index} unitBasis={basisFor(row.assetId)} />
       ))}
+      {drawn < rows.length ? (
+        // The room of the rows that follow the first frame, so the page is its full length from the start.
+        <tr aria-hidden data-testid="portfolio2-rows-to-come">
+          <td colSpan={5} className="p-0" style={{ height: (rows.length - drawn) * LIST_ROW_PX }} />
+        </tr>
+      ) : null}
     </AccountTable>
   )
 }

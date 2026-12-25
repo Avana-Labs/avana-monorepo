@@ -45,9 +45,20 @@ export type HotMarketsState = { markets: HotMarket[]; loading: boolean }
 
 const NO_LOOPS: LoopMarket[] = []
 
+/** The last answer of each one-time read this tab made, so a page that draws the card again has its rows in its first frame. */
+const lastReads = new Map<string, unknown>()
+const LAST_READS_KEPT = 24
+
+function keepRead(key: string, value: unknown) {
+  lastReads.delete(key)
+  lastReads.set(key, value)
+  if (lastReads.size > LAST_READS_KEPT) lastReads.delete(lastReads.keys().next().value as string)
+}
+
 /**
  * A one-time read, again only when `key` changes; undefined until it answers, `fallback` when it fails. The stored
- * trends are read this way, so a page gains no live subscription for the card.
+ * trends are read this way, so a page gains no live subscription for the card. A read this tab already made (the card
+ * on a page opened earlier) answers at once with what it got then, and is still made again.
  */
 function useReadOnce<T>(load: (() => Promise<T>) | null, key: string, fallback: T): T | undefined {
   const [result, setResult] = useState<{ key: string; value: T } | null>(null)
@@ -58,7 +69,10 @@ function useReadOnce<T>(load: (() => Promise<T>) | null, key: string, fallback: 
     if (!enabled || !loadRef.current) return
     let current = true
     loadRef.current().then(
-      (value) => current && setResult({ key, value }),
+      (value) => {
+        keepRead(key, value)
+        if (current) setResult({ key, value })
+      },
       () => current && setResult({ key, value: fallback }),
     )
     return () => {
@@ -66,7 +80,8 @@ function useReadOnce<T>(load: (() => Promise<T>) | null, key: string, fallback: 
     }
     // Keyed by `key` alone: `load` is a new closure every render and `fallback` a constant of the caller.
   }, [enabled, key])
-  return result?.key === key ? result.value : undefined
+  if (result?.key === key) return result.value
+  return enabled ? (lastReads.get(key) as T | undefined) : undefined
 }
 
 type ChainRows = { snapshots: MarketSnapshotRowLike[] | undefined; loops: LoopMarket[]; loading: boolean }
@@ -201,17 +216,30 @@ const NO_RATES: LoopRateHistory[] = []
 
 type ReferenceSeries = (index: number, endValue: number) => number[]
 
+/** The Sandbox's reference lines once their module has loaded. */
+let loadedReference: ReferenceSeries | null = null
+
 /**
  * Sandbox: the Featured cards' reference lines (`sandbox-mode/featured-reference-paths`), loaded only in the Sandbox,
  * for the markets whose rate history the Sandbox does not store (its Loops and Umbrella).
  */
 function useSandboxReferenceSeries(sandbox: boolean): { reference: ReferenceSeries | null; loading: boolean } {
-  const [read, setRead] = useState<{ reference: ReferenceSeries | null } | null>(null)
+  // Already loaded by an earlier card: its lines are there in the first frame.
+  const [read, setRead] = useState<{ reference: ReferenceSeries | null } | null>(() =>
+    loadedReference ? { reference: loadedReference } : null,
+  )
   useEffect(() => {
     if (!sandbox) return
+    if (loadedReference) {
+      // Loaded by another card since this one was first drawn.
+      const reference = loadedReference
+      setRead((known) => known ?? { reference })
+      return
+    }
     let current = true
     void import("@/app/lib/sandbox-mode/featured-reference-paths")
       .then((module) => {
+        loadedReference = module.sandboxFeaturedReferenceSeries
         if (current) setRead({ reference: module.sandboxFeaturedReferenceSeries })
       })
       // A failed load draws level lines rather than holding the rows forever.
@@ -284,14 +312,16 @@ function useStoredSeriesWithConvex(
         return band ? [{ market, slug: band.slug }] : []
       })
   const loopKeys = loopMarkets.map(({ market, slug }) => ({ slug, reserveId: market.debt.reserveId }))
+  // Each read is kept under its network's name: two networks can list the same slugs.
+  const mode = useNetworkMode()
   const lendRows = useReadOnce(
     lendSlugs.length ? () => convex.query(api.markets.getLendSparklines, { slugs: lendSlugs }) as Promise<SparklineRow[]> : null,
-    lendSlugs.join(","),
+    `${mode}:lend:${lendSlugs.join(",")}`,
     NO_SPARKLINES,
   )
   const loopRows = useReadOnce(
     loopKeys.length ? () => convex.query(api.loop.rateHistory, { markets: loopKeys }) as Promise<LoopRateHistory[]> : null,
-    loopKeys.map((entry) => `${entry.slug}|${entry.reserveId}`).join(","),
+    `${mode}:loop:${loopKeys.map((entry) => `${entry.slug}|${entry.reserveId}`).join(",")}`,
     NO_RATES,
   )
   const marketsKey = loopMarkets.map(({ market }) => market.id).join(",")
