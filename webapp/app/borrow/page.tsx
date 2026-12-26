@@ -52,6 +52,8 @@ export default async function BorrowPage() {
   const initialIsDesktop = !/Android|iPhone|iPad|iPod|Mobile/i.test(userAgent)
   const { walletId, borrowableAssets, pendingRows } = pageData
   const heroMetrics = borrowOnlyTotals(pageData.heroMetrics, poolCatalog, borrowableAssets)
+  // Loop's pools are listed on Loop: Borrow's rows add up to its header, which leaves Loop out.
+  const borrowPools = poolCatalog.filter((pool) => !pool.loopPool)
 
   return (
     <PageTransition>
@@ -67,7 +69,7 @@ export default async function BorrowPage() {
           <main className="container mx-auto px-4 pb-8 pt-6 md:pt-10">
             <div className="mx-auto max-w-[1120px]">
               <BorrowPageClient
-                pageData={{ walletId, poolCatalog, borrowableAssets, pendingRows, heroMetrics }}
+                pageData={{ walletId, poolCatalog: borrowPools, borrowableAssets, pendingRows, heroMetrics }}
                 initialIsDesktop={initialIsDesktop}
               />
             </div>
