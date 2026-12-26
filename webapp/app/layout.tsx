@@ -109,7 +109,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     loadChainMarketAddresses(),
   ])
   const nonce = requestHeaders.get("x-nonce") ?? undefined
-  // A wallet the browser disconnected keeps its sign-in for a quick reconnect (#40), but is not painted meanwhile.
+  // A wallet the browser disconnected keeps its sign-in for a quick reconnect, but is not painted meanwhile.
   const serverSession = unparkedSession(verified ? { wallet: verified.wallet } : null, jar.get(SIWE_PARKED_COOKIE)?.value)
   // The onboarding gate's "done" hint for this browser, trusted only when it names the verified session wallet, so the product is server-rendered for returning users while a different/new wallet still waits for Convex behind the skeleton.
   const onboardedCookie = jar.get(ONBOARDED_COOKIE)?.value?.toLowerCase()
@@ -185,7 +185,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                     <OnboardingGate onboardedWallet={onboardedWallet}>
                       <ProductRuntimeProviders initialTokenPrices={initialTokenPrices}>
                         <CurrencyDisplayBoundary>
-                          {/* The header's account panel reads the page's providers through it (H15). */}
+                          {/* The header's account panel reads the page's providers through it. */}
                           <AccountPanelDataHost />
                           {children}
                         </CurrencyDisplayBoundary>

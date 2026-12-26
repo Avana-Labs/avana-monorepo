@@ -28,7 +28,7 @@ function fitWords(text: string): string {
   return title;
 }
 
-/** The first letter in capitals, unless the first word keeps its own casing: a token symbol such as "cbBTC", "wstETH" or "crvUSD" is never written "CbBTC" (T15). */
+/** The first letter in capitals, unless the first word keeps its own casing: a token symbol such as "cbBTC", "wstETH" or "crvUSD" is never written "CbBTC". */
 const capitalised = (text: string) => {
   const first = text.split(" ")[0] ?? "";
   if (/^\p{Ll}+\p{Lu}/u.test(first)) return text;

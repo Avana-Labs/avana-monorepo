@@ -65,7 +65,7 @@ afterEach(() => {
 })
 
 describe("Portfolio 2 hero", () => {
-  // P18: the detail pages' hero chart (hover readout, axis labels, range pills), fed with the portfolio's lines.
+  // The detail pages' hero chart (hover readout, axis labels, range pills), fed with the portfolio's lines.
   // No Net APY tag beside the change.
   it("feeds the detail pages' chart the net value, ending on today's figure, with no Net APY beside its change", () => {
     const now = Date.now()

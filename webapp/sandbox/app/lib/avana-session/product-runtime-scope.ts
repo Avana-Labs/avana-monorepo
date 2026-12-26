@@ -149,7 +149,7 @@ export function mergeProductRuntimeScopes(a: ProductRuntimeScope, b: ProductRunt
 }
 
 /**
- * The route's scope, widened to Portfolio's while the header's account panel is open (AN-11): the panel's total and
+ * The route's scope, widened to Portfolio's while the header's account panel is open: the panel's total and
  * Activity rows read the same sessions on every page, so they match Portfolio's whatever page it opens on.
  */
 export function withAccountPanelScope(scope: ProductRuntimeScope, accountPanelOpen: boolean): ProductRuntimeScope {

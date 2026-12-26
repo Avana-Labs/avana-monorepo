@@ -305,7 +305,7 @@ function sandboxBase(snapshot: SandboxSnapshot) {
 
 const loopsBesideBorrow = (snapshot: SandboxSnapshot) => (snapshot.source === "wallet" ? [] : snapshot.loops)
 
-/** Capacity and risk figures as the Portfolio panel shows them (S6): every loan, the Borrow accounts' and the loops' outside them, so "What is my health factor?" answers the panel's Health and Borrowed, never "no borrow positions". */
+/** Capacity and risk figures as the Portfolio panel shows them: every loan, the Borrow accounts' and the loops' outside them, so "What is my health factor?" answers the panel's Health and Borrowed, never "no borrow positions". */
 function borrowFigures(snapshot: SandboxSnapshot) {
   const loops = loopsBesideBorrow(snapshot)
   const collateralValueUsd = cents(

@@ -70,7 +70,7 @@ export function recentThreads<T extends { projectId?: string }>(threads: readonl
   return threads.filter((thread) => !thread.projectId || !live.has(thread.projectId))
 }
 
-// S42: sidebar rows: 18px icons, 36px rows, a 14px label, a rounded hover.
+// Sidebar rows: 18px icons, 36px rows, a 14px label, a rounded hover.
 const NAV_ROW =
   "group/nav flex h-11 lg:h-9 min-w-0 items-center gap-3 rounded-lg px-2.5 text-left text-[14px] font-normal leading-5 text-foreground transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
 const NAV_ICON = "size-[18px] shrink-0 text-foreground/70 transition-colors group-hover/nav:text-foreground"
@@ -445,7 +445,7 @@ export function AskAIThreadList({
         <div className="flex shrink-0 items-start gap-2">
           <nav className="flex min-w-0 flex-1 flex-col gap-0.5" aria-label={t("Ask AI")}>
             <button type="button" onClick={() => void onNewThread()} className={NAV_ROW}>
-              {/* S41: a plain "+ New" row, no filled badge. */}
+              {/* A plain "+ New" row, no filled badge. */}
               <Plus className={NAV_ICON} aria-hidden />
               <span className="truncate">{t("New chat")}</span>
             </button>
@@ -476,7 +476,7 @@ export function AskAIThreadList({
               <div className="flex flex-col gap-px">{pinnedThreads.map((thread) => renderThread(thread, "pinned"))}</div>
             </div>
           ) : null}
-          {/* Projects (F25): a person's named groups of chats, above Recents. */}
+          {/* Projects: a person's named groups of chats, above Recents. */}
           {projectsOn && projects ? (
             <div role="group" className="mb-4" aria-label={t("Projects")} data-testid="ask-ai-projects">
               <p className="flex h-8 items-center px-2.5 text-[12px] font-medium leading-4 text-muted-foreground">{t("Projects")}</p>

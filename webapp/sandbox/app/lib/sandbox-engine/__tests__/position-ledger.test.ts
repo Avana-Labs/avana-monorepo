@@ -26,7 +26,7 @@ type Balances = {
   multiply: Array<{ marketId?: string; state: string; valueUsd: number }>
 }
 
-describe("Sandbox ledger: partial pledge and remove keep the unpledged LP (SQ1, SQ2)", () => {
+describe("Sandbox ledger: partial pledge and remove keep the unpledged LP", () => {
   afterEach(() => vi.restoreAllMocks())
 
   // A $32,330 WBTC/WETH LP held unpledged (LP at $1,000) beside a $50,000 pledge in another pool.
@@ -111,7 +111,7 @@ describe("Sandbox ledger: partial pledge and remove keep the unpledged LP (SQ1, 
   })
 })
 
-describe("Sandbox ledger: a Loop's equity returns to the wallet (SQ3)", () => {
+describe("Sandbox ledger: a Loop's equity returns to the wallet", () => {
   afterEach(() => vi.restoreAllMocks())
 
   const ETH = 1_545.6
@@ -193,7 +193,7 @@ describe("Sandbox ledger: a Loop's equity returns to the wallet (SQ3)", () => {
     expect(after.parked).toBe(0)
   })
 
-  it("raising an open loop's leverage credits nothing back; a deleverage still returns what it releases (SQ4)", async () => {
+  it("raising an open loop's leverage credits nothing back; a deleverage still returns what it releases", async () => {
     vi.spyOn(Date, "now").mockReturnValue(NOW)
     const engine = ethWallet()
     const opened = await engine.runMutation("sandbox/transactions:recordTransaction", loopArgs("open-3", "multiply", 10_000, 2))

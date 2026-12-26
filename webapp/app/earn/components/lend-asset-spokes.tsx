@@ -329,7 +329,7 @@ function AssetRowView({
       </td>
     ) : null}
 
-    {/* The APY; a phone shows the one figure its header's menu picks instead (C42). */}
+    {/* The APY; a phone shows the one figure its header's menu picks instead. */}
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
       <PhoneFigureCell
         phone={

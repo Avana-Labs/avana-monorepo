@@ -44,7 +44,7 @@ describe("Featured GHO card", () => {
     expect(links[1]!.closest("[data-frame='mobile-bar']")).not.toBeNull()
   })
 
-  it("shows the market's live numbers on every network, the rate the Deposit page shows (B3)", () => {
+  it("shows the market's live numbers on every network, the rate the Deposit page shows", () => {
     const live = { marketId: "gho-b", supplyApyPct: 0, suppliedUsd: 20_280_000 }
     expect(ghoSavingsShown(live, "ethereum-sepolia")).toEqual(live)
     expect(ghoSavingsShown(live, "sandbox")).toEqual(live)

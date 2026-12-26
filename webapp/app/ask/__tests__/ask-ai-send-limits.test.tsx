@@ -20,7 +20,7 @@ function Harness({ initial, onSend }: { initial: string; onSend: (prompt: string
   return <Composer running={false} value={value} onChange={setValue} onSend={onSend} onCancel={() => {}} />
 }
 
-describe("a message past the storage bound (G1); no 2,000 cap", () => {
+describe("a message past the storage bound; no 2,000 cap", () => {
   const bound = ASK_AI_CONFIG.maxInputCharacters
   const shown = bound.toLocaleString("en-US")
 
@@ -48,7 +48,7 @@ describe("a message past the storage bound (G1); no 2,000 cap", () => {
   })
 })
 
-describe("which refused sends are asked again with an older shape (G1)", () => {
+describe("which refused sends are asked again with an older shape", () => {
   // What the Convex client throws for the backend's own ConvexError: its message always carries "Server Error".
   const convexError = (data: unknown) =>
     Object.assign(new Error("[CONVEX M(askAI:enqueueTurn)] [Request ID: abc] Server Error\nUncaught ConvexError"), { data })

@@ -337,7 +337,7 @@ export function useBorrowSession({
       }
       const borrowPositions = [...latestBorrowPositionByMarket.values()]
       const nextHistory: TransactionHistoryItem[] = data.transactions
-        // The credit ledger's kinds only: Get LP's "addLiquidity" (C44) is a wallet move, which the Portfolio's
+        // The credit ledger's kinds only: Get LP's "addLiquidity" is a wallet move, which the Portfolio's
         // activity shows, not a credit action this history or its tables know.
         .filter((transaction) => transaction.product === "borrow" && BORROW_HISTORY_KINDS.has(transaction.kind))
         .map((transaction) => ({

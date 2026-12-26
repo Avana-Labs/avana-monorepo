@@ -346,10 +346,10 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
             {/* Separate borders: cells of a collapsed table ignore border-radius, which squared the header strip. */}
             <colgroup>
               <col className={LOOP_INDEX_COL} />
-              {/* From lg the row ends on its Loop button (C28), the figures have even gaps and Collateral takes
+              {/* From lg the row ends on its Loop button, the figures have even gaps and Collateral takes
                   the rest (LOOP_COLUMN_CLASS, F17). Phones drop the Debt and Leverage columns: the debt token
                   moves under the pair name and the leverage under the Net APY, whose column is sized to its
-                  "Net APY · Leverage" header (M1). */}
+                  "Net APY · Leverage" header. */}
               <col className={LOOP_COLUMN_CLASS.collateral} />
               {connected ? <col className={LOOP_COLUMN_CLASS.deposit} style={columnVars.deposit} /> : null}
               <col className={LOOP_COLUMN_CLASS.debt} style={columnVars.debt} />
@@ -393,7 +393,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
                 {connected && shownFrom(tier, "lg") ? <th className="hidden px-3 lg:table-cell">{t("Your deposit")}</th> : null}
                 {shownFrom(tier, "sm") ? header("asset", t("Borrowable"), "hidden sm:table-cell") : null}
                 {shownFrom(tier, "sm") ? header("leverage", t("Leverage"), "hidden text-right sm:table-cell lg:text-left") : null}
-                {/* Phones: a menu picking the one figure every row shows (C42); Net APY first. */}
+                {/* Phones: a menu picking the one figure every row shows; Net APY first. */}
                 <th
                   className="px-3 text-right lg:text-left max-md:rounded-e-lg max-sm:overflow-hidden max-sm:px-2"
                   aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}

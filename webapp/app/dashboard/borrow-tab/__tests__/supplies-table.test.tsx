@@ -55,7 +55,7 @@ describe("SuppliesPanel column scope", () => {
   })
 })
 
-describe("SuppliesPanel: an account whose price feed fails (F-052)", () => {
+describe("SuppliesPanel: an account whose price feed fails", () => {
   it("says Price unavailable and shows no $0 figures for it", () => {
     const { getByTestId, container } = render(
       <SuppliesPanel

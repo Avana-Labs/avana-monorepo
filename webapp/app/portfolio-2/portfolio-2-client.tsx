@@ -46,7 +46,7 @@ export function Portfolio2Client() {
   const searchTab = searchParams.get("tab")
   const [tab, setTab] = useState<TabId>(() => resolveTab(searchTab))
   useEffect(() => setTab(resolveTab(searchTab)), [searchTab])
-  // P8: the tab lives in the address only, so it changes with `history.replaceState`, which Next folds into `useSearchParams` with no server round trip (`router.replace` re-rendered the page on the server, ~700 ms a click).
+  // The tab lives in the address only, so it changes with `history.replaceState`, which Next folds into `useSearchParams` with no server round trip (`router.replace` re-rendered the page on the server, ~700 ms a click).
   const handleTab = useCallback((next: TabId) => {
     setTab(next)
     const params = new URLSearchParams(window.location.search)
@@ -96,7 +96,7 @@ export function Portfolio2Client() {
       <DashboardAccessNotice />
       {/*
         v4's layout inside /dashboard's 1120px container: the main column, a 48px gap and the 340px rail. Below lg the
-        page is one column that reads the hero, the tabs, then the rail, then Learn (M4); from lg Learn
+        page is one column that reads the hero, the tabs, then the rail, then Learn; from lg Learn
         stays under the tabs and the rail spans both rows on the right, from the top, beside the chart, as a detail
         page's sidebar sits beside its hero chart. As there (`lg:grid-rows-[auto_1fr]`), a rail taller than the main
         column leaves its extra height under Learn, never between the tabs and Learn.

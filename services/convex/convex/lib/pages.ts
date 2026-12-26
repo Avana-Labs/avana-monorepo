@@ -197,7 +197,7 @@ export function interestRateModel(slug: string, asset: HubAssetRow): InterestRat
   };
 }
 
-/** "Assets you can borrow" on a pool page: each debt reserve of the market's Spoke at this market's rate, with what the market can borrow of it now under the speed limits and when more frees up (BOR-024). */
+/** "Assets you can borrow" on a pool page: each debt reserve of the market's Spoke at this market's rate, with what the market can borrow of it now under the speed limits and when more frees up. */
 export function poolBorrowables(
   market: MarketRow,
   reserves: readonly WithSlug<SpokeReserveRow>[],

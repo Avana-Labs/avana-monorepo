@@ -137,7 +137,7 @@ function SectionTabs({
           className={[
             cn("tap-area-y relative border-b-2 pb-2 text-center transition-colors md:text-left", TAB_CLASS),
             activeTab === tab.id
-              ? // The active underline in Avana cyan, as the shared underline tabs' (P34b).
+              ? // The active underline in Avana cyan, as the shared underline tabs'.
                 "border-brand text-foreground"
               : "border-transparent text-muted-foreground hover:text-foreground",
           ].join(" ")}
@@ -275,7 +275,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
         <TableWalletBalanceCell wallet={wallet} lpMarketIds={bandIds} />
       </td>
     ) : null}
-    {/* The fee APR; a phone shows the one figure its header's menu picks instead (C41). */}
+    {/* The fee APR; a phone shows the one figure its header's menu picks instead. */}
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
       <WindowFigureCell
         tier={tier}
@@ -472,7 +472,7 @@ function CollateralDesktopTable({
             className={cn(TABLE_HEADER_CELL, "ps-4", TABLE_PHONE_FIGURE_CELL, COLLATERAL_TABLE_LAYOUT.header.apr)}
             aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}
           >
-            {/* Phones: a menu picking the one figure every row shows (C41); Total Pledged first. */}
+            {/* Phones: a menu picking the one figure every row shows; Total Pledged first. */}
             <PhoneFigureMenu
               options={phoneFigures}
               value={phoneFigure}
@@ -722,7 +722,7 @@ const SpokeDesktopSection = memo(function SpokeDesktopSection({
           <div className="max-md:hidden">
             <SectionTabs activeTab={ownTab ?? activeTab} onTabChange={setOwnTab} />
           </div>
-          {/* C38: the DEX's logo before the Spoke's full name, as Portfolio's groups draw it.
+          {/* The DEX's logo before the Spoke's full name, as Portfolio's groups draw it.
               Desktop: tabs left, name right; phones: the page's one switch above every Spoke. */}
           <h3
             className={cn("flex min-w-0 items-center gap-2 max-md:order-first", SECTION_TITLE_CLASS)}

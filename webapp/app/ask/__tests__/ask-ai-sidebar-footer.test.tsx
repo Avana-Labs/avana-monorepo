@@ -7,7 +7,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }))
 
 afterEach(cleanup)
 
-// SQ24: the Ask AI sidebar's footer card (messages left, reset time, Need Help?) was cut off at the sidebar's edge.
+// The Ask AI sidebar's footer card (messages left, reset time, Need Help?) was cut off at the sidebar's edge.
 describe("Ask AI sidebar footer card", () => {
 
   it("reads a count from before the last reset as a full day, reset next ahead ('1 left · 7:00 PM' at 8:33 PM)", () => {

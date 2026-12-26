@@ -1149,7 +1149,7 @@ export function AskAIThread({
         >
           <AskAISidebarGlyph />
         </button>
-        {/* S41: one thin row: the title, its "…" menu beside it; no New or filter on the right. */}
+        {/* One thin row: the title, its "…" menu beside it; no New or filter on the right. */}
         <div className="flex min-w-0 flex-1 items-center gap-1">
           {title && threadId && renaming ? (
             <form

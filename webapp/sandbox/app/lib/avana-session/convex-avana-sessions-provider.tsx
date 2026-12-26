@@ -291,7 +291,7 @@ export function ConvexWalletHydrators({
 
 export function ConvexAvanaSessionsProvider({ walletId, children }: { walletId: string; children: ReactNode }) {
   const pathname = usePathname()
-  // While the account panel is open it reads Portfolio's sessions on any page (AN-11).
+  // While the account panel is open it reads Portfolio's sessions on any page.
   const scope = withAccountPanelScope(resolveProductRuntimeScope(pathname), useAccountPanelOpen())
   const recordTransaction = useMutation(api.sandbox.transactions.recordTransaction)
   const recordSwap = useMutation(api.sandbox.transactions.recordSwap)

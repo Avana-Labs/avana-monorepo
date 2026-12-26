@@ -103,7 +103,7 @@ describe("credit metrics", () => {
   })
 })
 
-describe("net APY clamp (C5)", () => {
+describe("net APY clamp", () => {
   it("bounds an exploding near-zero-equity ratio to ±1000%", async () => {
     const { clampNetApyWad, MAX_NET_APY_MAGNITUDE_WAD } = await import("@sandbox/app/lib/credit-engine/metrics")
     // $1000 collateral @5%, $999 debt @8%, ~$1 equity would raw out to ≈ -2990%.

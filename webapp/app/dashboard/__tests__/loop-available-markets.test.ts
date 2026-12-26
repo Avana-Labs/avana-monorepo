@@ -58,7 +58,7 @@ describe("Loop dashboard available markets", () => {
     expect(rows).toEqual([{ market: chainMarkets[1], amount: null, valueUsd: 2_500, positionId: "free" }])
   })
 
-  it("leaves out a bucket for a pool the wallet already loops (SQ22)", () => {
+  it("leaves out a bucket for a pool the wallet already loops", () => {
     const market = markets.find((candidate) => candidate.token0.symbol === "USDC")!
     const looped = {
       id: "loop-1",

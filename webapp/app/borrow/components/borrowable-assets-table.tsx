@@ -190,7 +190,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
         <TableWalletBalanceCell wallet={wallet} symbol={asset.symbol} />
       </td>
     ) : null}
-    {/* The borrow APY; a phone shows the one figure its header's menu picks instead (C41). */}
+    {/* The borrow APY; a phone shows the one figure its header's menu picks instead. */}
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
       <PhoneFigureCell
         phone={
@@ -360,7 +360,7 @@ function LoanAssetsSection({
             className={cn(TABLE_HEADER_CELL, "px-4", TABLE_PHONE_FIGURE_CELL, LOAN_TABLE_LAYOUT.header.apr)}
             aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}
           >
-            {/* Phones: a menu picking the one figure every row shows (C41); Total Borrows first. */}
+            {/* Phones: a menu picking the one figure every row shows; Total Borrows first. */}
             <PhoneFigureMenu
               options={phoneFigures}
               value={phoneFigure}
