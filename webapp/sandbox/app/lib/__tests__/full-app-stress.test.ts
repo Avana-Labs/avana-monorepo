@@ -32,6 +32,7 @@ import {
   type BorrowSystemState,
 } from "@sandbox/app/lib/credit-engine"
 import { buildMockBorrowSystemState } from "@sandbox/app/lib/borrow-system/mock"
+import { BORROW_POOL_CATALOG } from "@sandbox/app/lib/borrow-sim"
 import { deserializeBorrowSystemState, serializeBorrowSystemState } from "@sandbox/app/lib/borrow-system/codec"
 import { liquidationThresholdPctFromMaxLtvPct } from "@sandbox/app/lib/borrow-system/liquidation-threshold"
 import { targetHealthFactorFromMaxLtvPct } from "@sandbox/app/lib/borrow-detail/risk-parameters"
@@ -287,6 +288,11 @@ type SeededBorrow = {
 }
 type SeededLoop = { kind: "loop"; positionId: string; marketId: string; priceUsd: number; lt: number; healthBefore: number; engineHealth: number }
 
+/** The pool's own collateral factor (%), as the ledger's markets row lists it: the engine's borrowing power is its Max LTV, below it. */
+function poolFactorPct(marketId: string, engineFactorWad: bigint): number {
+  return BORROW_POOL_CATALOG.find((pool) => pool.id === marketId)?.ltv ?? wadToNumber(engineFactorWad) * 100
+}
+
 function seedPassDatabase(
   wallet: string,
   borrow: BorrowSystemState,
@@ -315,7 +321,7 @@ function seedPassDatabase(
     const debtUsd6 = debts.reduce((sum, debt) => sum + sharesToAssets(debt.debtSharesUsd6, debt.debtIndexRay), 0n)
     if (tokens <= 0n || debtUsd6 <= 0n) continue
     const priceUsd = usd6ToNumber(market.snapshot.lpTokenPriceUsd6)
-    const maxLtvPct = wadToNumber(market.riskConfig.collateralFactorWad) * 100
+    const maxLtvPct = poolFactorPct(market.id, market.riskConfig.collateralFactorWad)
     const lt = liquidationThresholdPctFromMaxLtvPct(maxLtvPct) / 100
     const collateralUsd = (Number(tokens) / 1e18) * priceUsd
     const collateralUsd6 = currentCollateralValueUsd6(collateral, market)
@@ -881,7 +887,7 @@ describe("full-app engine stress", () => {
               fail("engine liquidation does not converge", "liquidation", step, `health ${wadToNumber(current.healthFactorWad)} after ${rounds} rounds: ${trail.join("; ")}`)
               break
             }
-            const maxLtvPct = wadToNumber(market.riskConfig.collateralFactorWad) * 100
+            const maxLtvPct = poolFactorPct(market.id, market.riskConfig.collateralFactorWad)
             const plan = planLiquidation({
               collateralUsd: usd6ToNumber(current.poolCollateralValueUsd6),
               debtUsd: usd6ToNumber(current.totalBorrowedUsd6),

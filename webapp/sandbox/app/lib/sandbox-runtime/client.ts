@@ -23,7 +23,7 @@ import {
   resolveSnapshotQuery,
   setSnapshotLedgerDeltas,
 } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
-import { canonicalPriceMap } from "@/app/lib/prices/canonical"
+import { canonicalPriceMap, subscribeCanonicalPrices } from "@/app/lib/prices/canonical"
 import { purgeLegacyLocalSessionCaches } from "@sandbox/app/lib/safe-local-storage"
 import { registryStockPriceIds } from "@sandbox/app/lib/tokens/registry"
 import { createIdleSaver, whenIdle } from "./idle"
@@ -103,12 +103,24 @@ async function pagePriceRows(page: Record<string, number>, now: number) {
   })
 }
 
-/** Refresh crypto + stock quotes, then reprice every LP pool from its constituents. */
-async function refreshLivePrices(engine: SandboxEngine) {
-  await repriceFrom(engine, engine.runAction("prices:refreshPrices"), stockPriceRows(Date.now()))
+/**
+ * Refresh crypto + stock quotes, then reprice every LP pool from its constituents. The tokens take the app's own live
+ * prices, the ones every screen shows, so the engine's figures never drift a few dollars from them; the upstream fetch
+ * only fills tokens the app has no price for.
+ */
+async function refreshLivePrices(engine: SandboxEngine, stocks: Promise<PriceRows> = stockPriceRows(Date.now())) {
+  await repriceFrom(engine, appTokenPrices(engine), stocks)
+}
+
+async function appTokenPrices(engine: SandboxEngine) {
+  const { TOKEN_LLAMA_IDS } = await import("@sandbox/app/lib/sandbox-engine/prices")
+  const rows = await pagePriceRows(canonicalPriceMap(), Date.now())
+  if (rows.length < Object.keys(TOKEN_LLAMA_IDS).length) await engine.runAction("prices:refreshPrices").catch(() => undefined)
+  if (rows.length > 0) await engine.runMutation("prices:upsertPrices", { rows })
 }
 
 type PriceRows = Awaited<ReturnType<typeof stockPriceRows>>
+const NO_STOCK_ROWS: Promise<PriceRows> = Promise.resolve([])
 
 /** The engine's liquidation pass (sandbox-engine/sandbox/liquidations.ts): every position below a health factor of 1.00. */
 const LIQUIDATION_PASS = "sandbox/liquidations:liquidateUnhealthy"
@@ -209,6 +221,10 @@ export function getSandboxEngine(): Promise<SandboxEngine> {
     if (persisted) void whenIdle(FIRST_REFRESH_IDLE_TIMEOUT_MS).then(refreshPrices)
     else window.setTimeout(refreshVisible, NEW_SESSION_REFRESH_MS)
     window.setInterval(refreshVisible, PRICE_REFRESH_MS)
+    // A new app price reprices the engine at once, the stock quotes staying as stored.
+    subscribeCanonicalPrices(() => {
+      if (document.visibilityState !== "hidden") void refreshLivePrices(engine, NO_STOCK_ROWS).catch(() => undefined)
+    })
     if (process.env.NODE_ENV !== "production") (window as any).__avanaSandbox = engine
     // The market figures follow the visitor's own actions: what a restored session already moved, then every
     // change. Set before the change's readers reload (they are subscribed after the engine resolves).

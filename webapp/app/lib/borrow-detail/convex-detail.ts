@@ -17,7 +17,7 @@ import { canonicalPriceMap } from "@/app/lib/prices/canonical"
 import { priceKey } from "@/app/lib/prices/format"
 import { formatOraclePrice, humanPairRate } from "@/app/lib/borrow-detail/formatters"
 import { allocationVenueLabel } from "@/app/lib/borrow-detail/allocation"
-import { formatBorrowPairLabel, formatRiskPremium } from "@/app/lib/borrow-market-rows"
+import { formatBorrowPairLabel, formatPoolMaxLtvPct, formatRiskPremium, type BorrowPoolRow } from "@/app/lib/borrow-market-rows"
 import { selectBorrowMarketSummaries } from "@/app/lib/borrow-system/selectors"
 import { buildAssetDetail, buildPoolDetail, spokeBorrowableFromRecord } from "@/app/lib/borrow-detail/detail-base"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
@@ -335,6 +335,26 @@ function applyRiskParametersToAbout<T extends { about: AssetDetail["about"] | Po
   }
 }
 
+/** Protocol Parameters' Max LTV is the Borrow list's own figure for the pool (its row's collateral factor and threshold), never one derived again from a separately stored factor. */
+export function withRowMaxLtv<T extends { about: PoolDetail["about"] }>(
+  detail: T,
+  row: Pick<BorrowPoolRow, "ltv" | "liquidationThresholdPct">,
+): T {
+  const governance = detail.about.governanceParameters
+  if (!governance?.parameters.length || !(row.ltv > 0)) return detail
+  const maxLtv = { id: "maxLtv", label: "Max LTV", value: formatPoolMaxLtvPct(row) }
+  return {
+    ...detail,
+    about: {
+      ...detail.about,
+      governanceParameters: {
+        ...governance,
+        parameters: [...governance.parameters.filter((parameter) => parameter.id !== "maxLtv"), maxLtv],
+      },
+    },
+  }
+}
+
 async function getPoolDetailFromConvexUncached(id: string): Promise<PoolDetail | null> {
   const routeId = normalizeBorrowMarketRouteId(id)
   const hydration = await fetchBorrowPoolDetailHydration(routeId, marketHref("pool", id))
@@ -402,8 +422,8 @@ async function getPoolDetailFromConvexUncached(id: string): Promise<PoolDetail |
     contractAddresses,
   )
 
-  if (!riskParameters?.parameters.length) return withIdentity
-  return applyRiskParametersToAbout(withIdentity, riskParameters)
+  if (!riskParameters?.parameters.length) return withRowMaxLtv(withIdentity, row)
+  return withRowMaxLtv(applyRiskParametersToAbout(withIdentity, riskParameters), row)
 }
 
 async function getAssetDetailFromConvexUncached(id: string): Promise<AssetDetail | null> {

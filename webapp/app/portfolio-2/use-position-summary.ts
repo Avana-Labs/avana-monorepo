@@ -20,7 +20,7 @@ export const DUST_USD = 0.005
 
 export function usePositionSummary() {
   const { walletId } = useAvanaIdentity()
-  const { heroFigures: figures, figuresPending, lend, borrow, loops, wallet, unpledged, umbrella } = usePortfolioFigures(walletId)
+  const { heroFigures: figures, figuresPending, figuresSettled, lend, borrow, loops, wallet, unpledged, umbrella } = usePortfolioFigures(walletId)
   const sandbox = useIsSandbox()
   const debts: PositionRow[] = borrow.groups.flatMap((group) =>
     group.accounts.flatMap((block) =>
@@ -82,6 +82,7 @@ export function usePositionSummary() {
     },
     { key: "umbrella", label: "Umbrella", count: umbrella.rows.length, usd: umbrella.totalUsd },
   ]
-  return { walletId, figures, pending: figuresPending, positions, debts, supplies, groups }
+  // The groups are read live (the figures can be a stored copy): until the reads settle they are not yet the wallet's.
+  return { walletId, figures, pending: figuresPending, groupsPending: !figuresSettled, positions, debts, supplies, groups }
 }
 

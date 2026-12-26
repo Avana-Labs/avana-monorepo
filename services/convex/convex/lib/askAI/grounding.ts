@@ -182,6 +182,33 @@ export function exampleAmounts(answer: string): Set<string> {
   return found
 }
 
+const sameToken = (symbol: string) => symbol.toUpperCase().replace(/^W(ETH|BTC)$/, "$1")
+
+/** Each token's dollar price the turn read (a row with a symbol and a priceUsd), by symbol; WETH stands for ETH. */
+function pricesOf(source: unknown, into = new Map<string, number[]>(), depth = 0): Map<string, number[]> {
+  if (!source || typeof source !== "object" || depth >= 12) return into
+  if (!Array.isArray(source)) {
+    const record = source as Record<string, unknown>
+    const price = record.priceUsd
+    if (typeof record.symbol === "string" && typeof price === "number" && Number.isFinite(price) && price > 0) {
+      const key = sameToken(record.symbol)
+      into.set(key, [...(into.get(key) ?? []), price])
+    }
+  }
+  for (const value of Array.isArray(source) ? source : Object.values(source)) pricesOf(value, into, depth + 1)
+  return into
+}
+
+/** A token amount the answer writes ("about 5.39 ETH") that is a dollar figure it read at that token's price it read. */
+function tokenAmountOfRead(figure: AnswerNumber, answer: string, facts: readonly number[], prices: ReadonlyMap<string, number[]>): boolean {
+  if (figure.kind !== "plain" || prices.size === 0) return false
+  const escaped = figure.text.replace(/[.*+?^${}()|[\]\\]/g, (match) => `\\${match}`)
+  for (const match of answer.matchAll(new RegExp(`(?<![\\w.,])${escaped}\\s+([A-Za-z][A-Za-z0-9.]{1,11})\\b`, "g"))) {
+    for (const price of prices.get(sameToken(match[1]!)) ?? []) if (facts.some((fact) => near(figure, fact / price))) return true
+  }
+  return false
+}
+
 /** `read` is everything the model was given (tool results, the prefetched data, the docs passages); the question's own numbers count as read, and so does arithmetic on figures already grounded (`computed`). */
 export function ungroundedNumbers(answer: string, read: unknown, prompt = ""): string[] {
   const written = numbersIn(answer)
@@ -190,6 +217,9 @@ export function ungroundedNumbers(answer: string, read: unknown, prompt = ""): s
   if (figures.length === 0) return []
   const facts = [...new Set(factsOf([read, prompt]))]
   let open = figures.filter((figure) => !isHealthLimit(figure) && !grounded(figure, facts))
+  if (open.length === 0) return []
+  const prices = pricesOf([read, prompt])
+  open = open.filter((figure) => !tokenAmountOfRead(figure, answer, facts, prices))
   if (open.length === 0) return []
   // Grounded figures join the operands one round at a time, so a sum of a sum still counts (4.06 + 0.99 → 5.05 → 105.05).
   const operands = new Set([...written.filter((figure) => !open.includes(figure)), ...numbersIn(prompt)].map((figure) => figure.value))

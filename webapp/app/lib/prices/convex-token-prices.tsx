@@ -8,7 +8,8 @@ import type { LivePrices } from "./token-prices-context"
 import { applyLiveRates } from "@/app/lib/currency/rates"
 import { FX_RATES_UPDATED_EVENT } from "@/app/lib/currency/rates"
 import type { CurrencyCode } from "@/app/components/display-preferences"
-import { validatedConvexPriceMap } from "./validated-convex-price"
+import { liveConvexPriceMap } from "./validated-convex-price"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
 import { PRICES_STALE_AFTER_MS } from "@/app/lib/convex/public-reads"
 import { useFastQuery } from "@/app/lib/convex/use-fast-query"
@@ -38,6 +39,7 @@ function ConvexTokenPricesQuery({
   seed?: Record<string, number>
   onChange: (live: LivePrices) => void
 }) {
+  const sandbox = useIsSandbox()
   const snapshot = useFastQuery(api.prices.getPriceSnapshot, {})
   const providerStatus = useFastQuery(api.prices.getPriceStatus, {})
   const rows = snapshot?.prices
@@ -76,20 +78,20 @@ function ConvexTokenPricesQuery({
   const previousMap = React.useRef<Record<string, number> | null>(null)
   const map = React.useMemo(() => {
     const next: Record<string, number> = { ...seed }
-    const validated = validatedConvexPriceMap(rows ?? [], validationNow, status?.invalidAfterMs)
+    const validated = liveConvexPriceMap(rows ?? [], validationNow, status?.invalidAfterMs, sandbox)
     for (const row of rows ?? []) {
       if (!(row.symbol.trim().toLowerCase() in validated)) delete next[priceKey(row.symbol)]
     }
     for (const [symbol, priceUsd] of Object.entries(validated)) next[priceKey(symbol)] = priceUsd
     return previousMap.current && samePriceMap(previousMap.current, next) ? previousMap.current : next
-  }, [rows, seed, status?.invalidAfterMs, validationNow])
+  }, [rows, sandbox, seed, status?.invalidAfterMs, validationNow])
   React.useEffect(() => {
     previousMap.current = map
   }, [map])
   const lastCanonical = React.useRef<Record<string, number> | null>(null)
   React.useEffect(() => {
     const merged: Record<string, number> = { ...seed }
-    const validated = validatedConvexPriceMap(rows ?? [], validationNow, status?.invalidAfterMs)
+    const validated = liveConvexPriceMap(rows ?? [], validationNow, status?.invalidAfterMs, sandbox)
     for (const row of rows ?? []) {
       if (!(row.symbol.trim().toLowerCase() in validated)) {
         delete merged[priceKey(row.symbol)]
@@ -101,7 +103,7 @@ function ConvexTokenPricesQuery({
     if (lastCanonical.current && samePriceMap(lastCanonical.current, merged)) return
     lastCanonical.current = merged
     setCanonicalPrices(merged)
-  }, [rows, seed, status?.invalidAfterMs, validationNow])
+  }, [rows, sandbox, seed, status?.invalidAfterMs, validationNow])
 
   const fx = useFastQuery(api.fx.getFxRates, {})
   const fxRows = fx?.rates

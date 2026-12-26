@@ -2,7 +2,7 @@
 import { PRICE_FIXTURE } from "@sandbox/app/lib/prices/price-fixture"
 import { categorizeMarket } from "@/app/lib/markets/category"
 import type { CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
-import { liquidationThresholdPctFromMaxLtvPct } from "@sandbox/app/lib/borrow-system/liquidation-threshold"
+import { liquidationThresholdPctFromMaxLtvPct, sandboxBorrowLimitPct } from "@sandbox/app/lib/borrow-system/liquidation-threshold"
 import { poolAboutKind } from "@/app/lib/detail-page/about-description"
 
 /** Sandbox: the band markets (`collateralMarkets:list`) of every Sandbox Borrow pool, as a chain lists them: a Full range market and a Custom range market around the pair's price, each with its share of the pool's TVL, its LTV, collateral factor and max liquidation bonus. */
@@ -96,9 +96,10 @@ export function sandboxPoolBandDocs(row: any, index: number): CollateralMarketDo
   const tvl = num(row.tvlUsd ?? row.suppliedUsd)
   const fullRangeOnly = poolAboutKind(String(row.venueLabel ?? row.venue ?? "")) === "poolFullRange"
   const fullShare = fullRangeOnly ? 1 : 0.32 + unit(slug, "full-share") * 0.14
-  // Both bands carry the pool's own Max LTV and the engine's liquidation threshold (liquidation-threshold.ts), the figures the Borrow action's health factor, Protocol Parameters and the list read: a band at Max LTV + 5 and a Custom range 3 points lower read 83% / 80% beside an action at 88%.
-  const ltvBps = Math.round(num(row.maxLtvPct) * 100)
-  const ltBps = Math.round(liquidationThresholdPctFromMaxLtvPct(ltvBps / 100) * 100)
+  // Both bands carry the pool's Max LTV (the Borrow list's figure and the engine's borrowing power) and the engine's liquidation threshold from its collateral factor.
+  const factorPct = num(row.maxLtvPct)
+  const ltvBps = Math.round(sandboxBorrowLimitPct(factorPct) * 100)
+  const ltBps = Math.round(liquidationThresholdPctFromMaxLtvPct(factorPct) * 100)
   const bonusBps =
     kind === "stable" && FIVE_PCT_BONUS.has(token0.toUpperCase()) && FIVE_PCT_BONUS.has(token1.toUpperCase()) ? 500 : 700
   const base = {

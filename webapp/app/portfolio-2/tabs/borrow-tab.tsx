@@ -153,10 +153,15 @@ export function BorrowTab({
   groups,
   loaded,
   unpledged = NO_POOLS,
+  loopDebtUsd = 0,
+  onOpenLoops,
 }: {
   groups: BorrowSpokeGroup[]
   loaded: boolean
   unpledged?: readonly UnpledgedPool[]
+  /** The debt the Portfolio's Borrowed counts in loops, outside these accounts. */
+  loopDebtUsd?: number
+  onOpenLoops?: () => void
 }) {
   const { t } = useTranslation()
   const undeployed = useNetworkModeUndeployed()
@@ -167,8 +172,24 @@ export function BorrowTab({
   const accountCount = groups.reduce((sum, group) => sum + group.accounts.length, 0)
   return (
     <div className="space-y-8">
-      {/* A phone shows the totals only over two accounts or more: with one they repeat its card. */}
-      <BorrowTabStats groups={groups} className={accountCount < 2 ? "max-md:hidden" : undefined} />
+      <div className="space-y-3">
+        {/* A phone shows the totals only over two accounts or more: with one they repeat its card. */}
+        <BorrowTabStats groups={groups} className={accountCount < 2 ? "max-md:hidden" : undefined} />
+        {/* The header's Borrowed counts loop debt too: say where it is, so "No debt" here never reads as none. */}
+        {loopDebtUsd >= 0.005 ? (
+          <p className="text-[13px] leading-5 text-muted-foreground" data-testid="portfolio2-borrow-loop-debt">
+            {t("Debt inside a loop is repaid from Loop.")}
+            {onOpenLoops ? (
+              <>
+                {" "}
+                <button type="button" onClick={onOpenLoops} className="text-foreground underline-offset-2 hover:underline">
+                  {t("Go to Loop")}
+                </button>
+              </>
+            ) : null}
+          </p>
+        ) : null}
+      </div>
       {/* 32px between groups: a one-row group left ~50px of dead space under it at 64px. */}
       <div className="space-y-8">
         {groups.length === 0 && unpledged.length === 0 ? (

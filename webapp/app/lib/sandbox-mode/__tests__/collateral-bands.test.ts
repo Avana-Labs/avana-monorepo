@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, expect, it } from "vitest"
-import { liquidationThresholdPctFromMaxLtvPct } from "@sandbox/app/lib/borrow-system/liquidation-threshold"
+import { liquidationThresholdPctFromMaxLtvPct, sandboxBorrowLimitPct } from "@sandbox/app/lib/borrow-system/liquidation-threshold"
+import { formatMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { isSnapshotPath, resolveSnapshotQuery } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
 import { buildCollateralBands, type CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
 import { canonicalBandSlug, poolBandSlugs } from "@/app/lib/borrow-system/pool-groups"
@@ -51,9 +52,10 @@ describe("Sandbox collateralMarkets:list", () => {
     expect(custom.priceLower!).toBeLessThan(1934)
     expect(custom.priceUpper!).toBeGreaterThan(1934)
     expect(custom.priceInside).toBe(true)
-    // Both bands carry the pool's one Max LTV and the engine's liquidation threshold (Max LTV + 10, at
+    // Both bands carry the Borrow list's Max LTV and the engine's liquidation threshold (the collateral factor + 10, at
     // most 95%), the threshold the action's health factor uses, so the page and the action never disagree.
-    expect(fullBand.ltv).toBeCloseTo(row.maxLtvPct / 100, 6)
+    expect(fullBand.ltv).toBeCloseTo(sandboxBorrowLimitPct(row.maxLtvPct) / 100, 6)
+    expect(formatMaxLtvPct(fullBand.ltv * 100, fullBand.liquidationThreshold * 100)).toBe(formatMaxLtvPct(row.maxLtvPct))
     expect(custom.ltv).toBeCloseTo(fullBand.ltv, 6)
     expect(fullBand.liquidationThreshold).toBeCloseTo(liquidationThresholdPctFromMaxLtvPct(row.maxLtvPct) / 100, 4)
     expect(custom.liquidationThreshold).toBeCloseTo(fullBand.liquidationThreshold, 6)

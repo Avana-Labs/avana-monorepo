@@ -36,7 +36,9 @@ import { feeTokenInOrder, LP_VALUE_FEE_ASSETS, lpValueFeeToken } from "@/app/lib
 import { accruedLpFeesUsd } from "@sandbox/app/lib/borrow-system/accrued-lp-fees"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import { sandboxSwapFeeBps } from "./swapFee"
-import { catalogMultiplyNetApyPct } from "@sandbox/app/lib/multiply-system/catalog"
+import { catalogMultiplyNetApyPct, getMultiplyMarketById } from "@sandbox/app/lib/multiply-system/catalog"
+import { sandboxBorrowLimitPct } from "@sandbox/app/lib/borrow-system/liquidation-threshold"
+import { loopMaxLeverage } from "@/app/lib/loop-system/leverage-limits"
 import { requireSandboxWalletForWrite } from "../writeRateLimit"
 import {
   assertClose,
@@ -632,16 +634,43 @@ async function assertBorrowSolvent(
   }
 
   let liquidationValueUsd = 0
+  let borrowLimitUsd = 0
   for (const row of collateralRows) {
     const { valueUsd, limits } = await serverCollateralValueUsd(ctx, row)
     // Must match the client engine's HF basis: explicit LT, else maxLtv + 10pp (capped 95%).
     // The raw maxLtv is the borrow-capacity collateral factor and understates liquidation value.
     const thresholdPct = limits.liquidationThresholdPct ?? BORROW_FALLBACK_LIQUIDATION_PCT
     liquidationValueUsd += valueUsd * (thresholdPct / 100)
+    // The client engine's borrowing power: collateral × Max LTV.
+    borrowLimitUsd += valueUsd * (sandboxBorrowLimitPct(limits.maxLtvPct ?? 75) / 100)
   }
 
   if (debtUsd > liquidationValueUsd + 0.01) {
     throw codedError("INVALID_TRANSITION: borrow position would be undercollateralized (health factor < 1).")
+  }
+  // A borrow stops at Max LTV, as the client engine refuses it; a withdraw only at a health factor of 1, as there.
+  if (args.kind === "borrow" && debtUsd > borrowLimitUsd + Math.max(0.01, borrowLimitUsd * 1e-6)) {
+    throw codedError("INVALID_TRANSITION: wallet does not have enough available credit for this borrow (Max LTV).")
+  }
+}
+
+/** A loop opens or grows up to the leverage of its market's Max LTV, the cap the client's Loop quote refuses above. */
+async function assertLoopWithinMaxLtv(
+  ctx: MutationCtx,
+  args: { product: "borrow" | "lend" | "multiply"; kind: string; position?: Infer<typeof positionPayload> },
+  marketSlug: string,
+) {
+  if (args.product !== "multiply" || args.kind !== "multiply" || args.position?.status !== "open") return
+  const record = getMultiplyMarketById(marketSlug)
+  if (!record) return
+  const market = await ctx.db
+    .query("markets")
+    .withIndex("by_scope_slug", (q) => q.eq("scope", "multiply").eq("slug", marketSlug))
+    .unique()
+  const collateralFactor = market?.maxLtvPct != null ? market.maxLtvPct / 100 : record.risk.maxLtv
+  const cap = Math.min(record.risk.publicMaxMultiplier, loopMaxLeverage(collateralFactor, record.risk.liquidationThreshold))
+  if ((args.position.multiplier ?? 1) > cap + 0.01) {
+    throw codedError("INVALID_TRANSITION: leverage cannot exceed the market's maximum (Max LTV).")
   }
 }
 
@@ -1734,6 +1763,7 @@ export const recordTransaction = mutation({
         if (marketSlug) await healBorrowLpValue(ctx, wallet, marketSlug, now)
         await assertBorrowCollateralConserved(ctx, wallet, args)
         await assertBorrowSolvent(ctx, args)
+        await assertLoopWithinMaxLtv(ctx, args, marketSlug)
         if (args.product === "multiply") {
           await sweepMultiplyAvailableToLiquid(
             ctx,

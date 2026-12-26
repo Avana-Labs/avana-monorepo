@@ -670,8 +670,57 @@ export function portfolioForQuestion<T extends Record<string, unknown>>(payload:
   } as unknown as T
 }
 
-export function sandboxBorrowCapacity(snapshot: SandboxSnapshot) {
-  return { ...sandboxBase(snapshot), capacity: borrowFigures(snapshot), ...positionsOf(snapshot), ...pledgeableOf(snapshot) }
+/** The Borrow account a question names by its pair ("my weETH/WETH"), when exactly one does. */
+export function namedBorrowAccount(snapshot: SandboxSnapshot, prompt: string): BorrowAccount | null {
+  const text = prompt.toLowerCase()
+  const named = snapshot.borrow.filter((row) => (row.collateralUsd > 0 || row.debtUsd > 0) && writesPair(text, row.pair))
+  return named.length === 1 ? named[0]! : null
+}
+
+/** The token a named account's next borrow is in: the one it owes most of, else the one the question names that it lends, else the only one it lends. */
+function nextBorrowToken(row: BorrowAccount, prompt: string): string | undefined {
+  const owed = borrowAccountToken(row)
+  if (owed) return owed
+  const lends = row.lends ?? []
+  const words = new Set(prompt.toLowerCase().split(/[^\p{L}\p{N}.]+/u).filter(Boolean).map(plainSymbol))
+  return lends.find((symbol) => words.has(plainSymbol(symbol))) ?? (lends.length === 1 ? lends[0] : undefined)
+}
+
+/** One Borrow account's own figures, in the shape of the whole account's: the account a question names. */
+function accountFigures(snapshot: SandboxSnapshot, row: BorrowAccount, prompt: string) {
+  const collateralValueUsd = cents(row.collateralUsd)
+  const totalBorrowedUsd = cents(row.debtUsd)
+  const availableBorrowCapacityUsd = cents(row.availableUsd)
+  const token = nextBorrowToken(row, prompt)
+  const available = token ? owedInToken(snapshot, token.toUpperCase(), availableBorrowCapacityUsd).owed : undefined
+  const market = snapshot.markets?.find((entry) => entry.collateral && entry.maxLtvPct !== undefined && samePair(entry.collateral, row.pair))
+  return {
+    pair: row.pair,
+    availableBorrowCapacityUsd,
+    ...(available ? { availableBorrowCapacity: available } : {}),
+    healthFactor: row.healthFactor ?? null,
+    totalBorrowedUsd,
+    borrowCapacityUsd: cents(totalBorrowedUsd + availableBorrowCapacityUsd),
+    collateralValueUsd,
+    currentLtv: collateralValueUsd > 0 ? totalBorrowedUsd / collateralValueUsd : 0,
+    ...(market ? { maxLtvPct: withShownMaxLtv(market).maxLtvPct } : {}),
+  }
+}
+
+export function sandboxBorrowCapacity(snapshot: SandboxSnapshot, prompt = "") {
+  const named = namedBorrowAccount(snapshot, prompt)
+  return {
+    ...sandboxBase(snapshot),
+    ...(named
+      ? {
+          capacity: accountFigures(snapshot, named, prompt),
+          accountCapacity: borrowFigures(snapshot),
+          capacityNote: `capacity is the ${named.pair} Borrow account's own, as asked; accountCapacity is the whole account's, its loops included.`,
+        }
+      : { capacity: borrowFigures(snapshot) }),
+    ...positionsOf(snapshot),
+    ...pledgeableOf(snapshot),
+  }
 }
 
 /** The position nearest liquidation across Borrow accounts and Loops alike, as the Portfolio's lowest health factor counts them. */
@@ -822,6 +871,11 @@ function samePair(loop: string, collateral: string): boolean {
 
 function namesPairAsMarket(text: string, pair: string): boolean {
   if (/\b(?:lps?|pools?|pair|against|collateral|pledged?)\b/.test(text)) return true
+  return writesPair(text, pair)
+}
+
+/** The text writes the pair itself ("weeth/weth", "WETH - weETH"), either way round; WETH and ETH count as one. */
+function writesPair(text: string, pair: string): boolean {
   const [a, b] = pairTokens(pair).map((token) => plainSymbol(token).replace(/[.*+?^${}()|[\]\\]/g, (match) => `\\${match}`))
   if (!a || !b) return false
   const plain = text.replace(/\bw(eth|btc)\b/g, "$1")
