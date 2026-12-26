@@ -11,6 +11,7 @@ import type { CallMode } from "@/app/lib/routers/atomic-batch"
 import { TRANSACTION_STEP, walletWindows, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import { ROUTERS_UNAVAILABLE, routerAddresses, type RouterAddresses } from "@/app/lib/routers/router-addresses"
 import { RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
+import { executedTokenAmount } from "@/app/lib/routers/token-transfers"
 import type { LendHubAssetRef } from "@/app/lib/lend-system/chain-lend-refs"
 import type { LendActionResult, LendTransactionIntent, LendTransactionPreview } from "@/app/lib/lend-system/contracts"
 import type { LendSystemState } from "@/app/lib/lend-system/model"
@@ -252,6 +253,7 @@ function result(
   hash: string,
   error?: string,
   feeIncluded?: boolean,
+  executedAmount?: number,
 ): LendActionResult {
   const timestamp = deps.now?.() ?? Date.now()
   const actionType = intent.actionType
@@ -264,11 +266,22 @@ function result(
     after: NO_METRICS,
   }
   const payload = intent.payload
-  const amount = payload?.type === "deposit" ? payload.depositAmount : payload?.type === "withdraw" ? payload.withdrawAmount : 0
+  const reviewed = payload?.type === "deposit" ? payload.depositAmount : payload?.type === "withdraw" ? payload.withdrawAmount : 0
+  const amount = executedAmount ?? reviewed
   const state = deps.state()
   return {
     preview,
-    receipt: { id: intent.id, hash, status, actionType, simulated: false, timestamp, feeIncluded, ...(error ? { error } : {}) },
+    receipt: {
+      id: intent.id,
+      hash,
+      status,
+      actionType,
+      simulated: false,
+      timestamp,
+      feeIncluded,
+      ...(executedAmount !== undefined ? { executedAmount } : {}),
+      ...(error ? { error } : {}),
+    },
     historyItem: {
       id: intent.id,
       intentId: intent.id,
@@ -343,7 +356,15 @@ export async function executeLendOnChain(deps: LendExecutionDeps, intent: LendTr
     const sent = await sendRouterCall({ chain, wallet, call: { to: routers.actionRouter, data }, onSubmitted: record(plan.feeAction) })
     if (sent.status !== "success") return result(deps, intent, "failed", sent.hash, "The transaction reverted.")
     deps.onConfirmed?.()
-    return result(deps, intent, "success", sent.hash, undefined, true)
+    // What the chain moved: the supply's pull less its fee, or what the withdrawal paid out plus the fee kept from it.
+    const executed = executedTokenAmount({
+      logs: sent.logs,
+      wallet: wallet.account,
+      token: underlying,
+      direction: plan.feeAction === "supply" ? "out" : "in",
+      fee,
+    })
+    return result(deps, intent, "success", sent.hash, undefined, true, executed === null ? undefined : Number(formatUnits(executed, asset.decimals)))
   } catch (error) {
     if (isUserRejection(error)) return result(deps, intent, "failed", "", "You rejected the transaction.")
     const message = error instanceof ActionError || error instanceof RouterCallRejectedError ? error.message : "The transaction failed."

@@ -10,10 +10,11 @@ import type { CallMode } from "./atomic-batch"
  *   only (an exact router approval, an LP NFT for the LPVault, the Spoke's position manager with `purpose`);
  * - `permit`: a token's EIP-2612 permit for the router (a signature, no gas);
  * - `signature`: the Permit2 batch signature of the pull, or what `purpose` names (no gas);
- * - `transaction`: the router call itself, always last and always one.
+ * - `transaction`: the router call itself, always last; a transaction before it names its `purpose` (a pledge sent
+ *   first, ETH wrapped first).
  *
  * A wallet that sends atomic batches (atomic-batch.ts) asks once for all of it: `walletWindows` folds the list into
- * one `transaction` step, marked `batched`.
+ * one `transaction` step, marked `batched`, that keeps the folded steps in `setup` for the gas estimate.
  */
 export type WalletStepKind = "reset" | "approve" | "permit" | "signature" | "transaction"
 
@@ -23,30 +24,31 @@ export type WalletStep = {
   symbol?: string
   /** Token setup the wallet gives once (Permit2 approvals): later actions skip it. */
   oneTime?: boolean
-  /** What a signature or approval grants when it is not the token transfer. */
-  purpose?: "manager" | "nft"
+  /** What a signature or approval grants when it is not the token transfer; what a transaction before the last does. */
+  purpose?: "manager" | "nft" | "pledge" | "wrap"
   /** The one window of an atomic batch: the setup and the router call together. */
   batched?: boolean
+  /** The steps a batched window holds, in order, the router call last. */
+  setup?: readonly WalletStep[]
 }
 
 export type WalletStepPhase = "waiting" | "done"
-export type WalletStepEvent = { kind: WalletStepKind; token?: Address; phase: WalletStepPhase }
+export type WalletStepEvent = { kind: WalletStepKind; token?: Address; purpose?: WalletStep["purpose"]; phase: WalletStepPhase }
 export type WalletStepStatus = "pending" | WalletStepPhase
 
 export const TRANSACTION_STEP: WalletStep = { kind: "transaction" }
 
 export const BATCHED_STEP: WalletStep = { kind: "transaction", batched: true }
 
-/** Whether a plan asks for anything besides the router transaction. */
+/** Whether a plan asks for anything besides the router transaction: setup, or a transaction before it. */
 export function hasExtraWalletSteps(steps: readonly WalletStep[] | null | undefined): boolean {
-  return Boolean(steps && steps.some((step) => step.kind !== "transaction"))
+  return Boolean(steps && (steps.some((step) => step.kind !== "transaction") || steps.length > 1))
 }
 
 /** The windows of a plan: one batched step for an atomic wallet with any setup, else the plan as it is. */
 export function walletWindows(steps: readonly WalletStep[], mode: CallMode | null | undefined): WalletStep[] {
-  return mode === "atomic" && hasExtraWalletSteps(steps) ? [BATCHED_STEP] : [...steps]
+  return mode === "atomic" && hasExtraWalletSteps(steps) ? [{ ...BATCHED_STEP, setup: [...steps] }] : [...steps]
 }
-
 
 let events: readonly WalletStepEvent[] = []
 const listeners = new Set<() => void>()
@@ -151,14 +153,16 @@ export function subscribeWalletStepProgress(listener: () => void): () => void {
 
 const sameToken = (a?: Address, b?: Address) => !a || !b || a.toLowerCase() === b.toLowerCase()
 
+/** Whether a reported prompt is this planned step: the same kind and token, and the same purpose when it names one. */
+export function eventMatchesStep(step: WalletStep, event: WalletStepEvent): boolean {
+  return step.kind === event.kind && sameToken(step.token, event.token) && (!event.purpose || step.purpose === event.purpose)
+}
+
 export function walletStepStatuses(steps: readonly WalletStep[], log: readonly WalletStepEvent[]): WalletStepStatus[] {
   const statuses: WalletStepStatus[] = steps.map(() => "pending")
   for (const event of log) {
     const index = steps.findIndex(
-      (step, i) =>
-        step.kind === event.kind &&
-        sameToken(step.token, event.token) &&
-        (event.phase === "waiting" ? statuses[i] === "pending" : statuses[i] !== "done"),
+      (step, i) => eventMatchesStep(step, event) && (event.phase === "waiting" ? statuses[i] === "pending" : statuses[i] !== "done"),
     )
     if (index >= 0) statuses[index] = event.phase
   }

@@ -123,6 +123,9 @@ export function selectBorrowMarketSummaries(state: BorrowSystemState, walletId: 
       dexLabel,
       chain: market.display.chain,
       ltv: Math.round(fixedToNumber(market.riskConfig.collateralFactorWad, 18) * 1000) / 10,
+      ...(market.riskConfig.liquidationThresholdWad > 0n
+        ? { liquidationThresholdPct: fixedToNumber(market.riskConfig.liquidationThresholdWad, 18) * 100 }
+        : {}),
       dexes: [{ id: slugify(dexLabel) || "dex", label: dexLabel }],
       borrowableTokens: market.relations.supportedBorrowAssetIds
         .map((assetId) => state.assets[assetId])

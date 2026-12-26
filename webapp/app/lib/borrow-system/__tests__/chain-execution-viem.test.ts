@@ -19,7 +19,7 @@ vi.mock("wagmi/actions", () => ({
 }))
 vi.mock("@/app/lib/web3/web3-provider", () => ({ wagmiConfig: {} }))
 
-import { connectedBorrowWallet, pendingHashOf, viemRouterChain } from "../chain-execution-viem"
+import { connectedBorrowWallet, pendingHashOf, viemRouterChain, viemRouterWallet } from "../chain-execution-viem"
 
 const address = "0x0000000000000000000000000000000000000001"
 
@@ -95,5 +95,27 @@ describe("viemRouterChain settlePending", () => {
   it("does not block a send on a node that cannot count pending transactions", async () => {
     const getTransactionCount = vi.fn(async () => Promise.reject(new Error("unsupported")))
     await expect(viemRouterChain({ getTransactionCount } as never).settlePending!(account)).resolves.toBeUndefined()
+  })
+})
+
+describe("a sent batch", () => {
+  it("keeps watching a batch still pending after a long wait instead of calling it failed", async () => {
+    const timeout = Object.assign(new Error("Timed out while waiting for call bundle with id \"b\" to be confirmed."), {
+      name: "WaitForCallsStatusTimeoutError",
+    })
+    const waitForCallsStatus = vi
+      .fn()
+      .mockRejectedValueOnce(timeout)
+      .mockResolvedValueOnce({ status: "success", receipts: [{ transactionHash: `0x${"ab".repeat(32)}`, blockNumber: 9n }] })
+    const client = { account: { address }, chain: { id: 11155111 }, waitForCallsStatus } as never
+    const landed = await viemRouterWallet(client, 11155111, "atomic").batch!.waitForCalls!("b")
+    expect(landed).toEqual({ status: "success", hashes: [`0x${"ab".repeat(32)}`] })
+    expect(waitForCallsStatus).toHaveBeenCalledTimes(2)
+  })
+
+  it("still fails on any other error", async () => {
+    const waitForCallsStatus = vi.fn().mockRejectedValueOnce(new Error("Unknown bundle id"))
+    const client = { account: { address }, chain: { id: 11155111 }, waitForCallsStatus } as never
+    await expect(viemRouterWallet(client, 11155111, "atomic").batch!.waitForCalls!("b")).rejects.toThrow("Unknown bundle id")
   })
 })

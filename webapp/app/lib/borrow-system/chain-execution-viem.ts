@@ -33,6 +33,7 @@ export function viemRouterChain(client: PublicClient): RouterChain {
           ok: true,
           data: results.at(-1)?.data ?? "0x",
           gasUsed: results.reduce((sum, r) => sum + (r.gasUsed ?? 0n), 0n),
+          gasUsedByCall: results.map((r) => r.gasUsed ?? 0n),
         }
       } catch {
         // No `eth_simulateV1` on this node.
@@ -108,7 +109,7 @@ function showPendingHash(chainId: number, account: string) {
     }, after)
 }
 
-/** How long a sent batch is followed before giving up (Sepolia blocks are 12 s). */
+/** How long one look at a sent batch's status lasts before the next (Sepolia blocks are 12 s). */
 const BATCH_TIMEOUT_MS = 300_000
 
 /** A call queue over a viem wallet client: `wallet_sendCalls` with `forceAtomic`, followed with `wallet_getCallsStatus`. */
@@ -132,10 +133,17 @@ function viemCallQueue(client: WalletClient<Transport, Chain, Account>, mode: Ca
       return id
     },
     async waitForCalls(id) {
-      const { status, receipts } = await client.waitForCallsStatus({ id, timeout: BATCH_TIMEOUT_MS })
-      const last = receipts?.at(-1)
-      if (last) reportChainProgress({ hash: last.transactionHash, block: last.blockNumber, chainId: client.chain.id })
-      return { status: status === "success" ? "success" : "reverted", hashes: (receipts ?? []).map((r) => r.transactionHash) }
+      for (;;) {
+        try {
+          const { status, receipts } = await client.waitForCallsStatus({ id, timeout: BATCH_TIMEOUT_MS })
+          const last = receipts?.at(-1)
+          if (last) reportChainProgress({ hash: last.transactionHash, block: last.blockNumber, chainId: client.chain.id })
+          return { status: status === "success" ? "success" : "reverted", hashes: (receipts ?? []).map((r) => r.transactionHash) }
+        } catch (error) {
+          // Still pending after a long wait (a crowded network): it can still land, so the watch goes on.
+          if (!(error instanceof Error && error.name === "WaitForCallsStatusTimeoutError")) throw error
+        }
+      }
     },
   }
 }
@@ -164,8 +172,9 @@ export function viemRouterWallet(client: WalletClient<Transport, Chain, Account>
 }
 
 /**
- * The connected wallet on `chainId`, or null when none is connected there. With `calls`, the action's setup goes out
- * as calls with the router call (`walletCallMode` of that kind of batch); without it, as signatures.
+ * The connected wallet on `chainId`, or null when none is connected there. With `calls`, a wallet that batches (or
+ * Uniswap Extension, one call at a time) sends the action's setup as calls with the router call (`walletCallMode` of
+ * that kind of batch); any other wallet, and any wallet without `calls`, signs it.
  */
 export async function connectedBorrowWallet(chainId: number, options: { calls?: BatchKind } = {}): Promise<RouterWallet | null> {
   try {
@@ -192,7 +201,7 @@ export async function connectedBorrowWallet(chainId: number, options: { calls?: 
     }
     const client = (await getWalletClient(wagmiConfig, { chainId: chainId as never })) as WalletClient<Transport, Chain, Account>
     // A fresh wallet per action, so its call queue starts empty.
-    const mode = options.calls ? ((await walletCallMode(chainId, options.calls)) ?? "sequential") : null
+    const mode = options.calls ? await walletCallMode(chainId, options.calls) : null
     return viemRouterWallet(client, chainId, mode)
   } catch {
     // No wallet connected, or not on this chain.

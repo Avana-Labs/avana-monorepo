@@ -57,18 +57,36 @@ export function approvalGasUnits(action: NetworkCostAction): number {
   return action.startsWith("umbrella-") ? 130_000 : 60_000
 }
 
-/** The wallet prompts that send a transaction of their own before the action: approvals and allowance resets. */
-export function approvalCount(steps: readonly { kind: string }[] | undefined): number {
-  return steps?.filter((step) => step.kind === "approve" || step.kind === "reset").length ?? 0
+/** What the cost reads of a planned wallet step (`WalletStep`). */
+export type CostedWalletStep = { kind: string; purpose?: string; batched?: boolean; setup?: readonly CostedWalletStep[] }
+
+/**
+ * The calls an action sends before its own, each about an approval's gas: approvals, allowance resets and ETH wrapped
+ * first, inside a batched window too, where the position manager's revocation after the call adds one more.
+ */
+export function approvalCount(steps: readonly CostedWalletStep[] | undefined): number {
+  let count = 0
+  for (const step of steps ?? []) {
+    if (step.kind === "approve" || step.kind === "reset" || (step.kind === "transaction" && step.purpose === "wrap")) count++
+    if (step.setup) count += approvalCount(step.setup) + step.setup.filter((one) => one.kind === "approve" && one.purpose === "manager").length
+  }
+  return count
 }
 
-/** The gas an action spends: the simulated or usual units for its call, plus each approval it sends first. */
+/**
+ * Gas a batched window adds over its calls: an EIP-7702 account's authorization on its first batch (EIP-7702's
+ * PER_EMPTY_ACCOUNT_COST) and its dispatch of each call after.
+ */
+export const BATCH_OVERHEAD_GAS_UNITS = 25_000
+
+/** The gas an action spends: the simulated or usual units for its call, plus each call it sends first. */
 export function actionGasUnits(
   action: NetworkCostAction,
-  { gasUnits, walletSteps }: { gasUnits?: number; walletSteps?: readonly { kind: string }[] } = {},
+  { gasUnits, walletSteps }: { gasUnits?: number; walletSteps?: readonly CostedWalletStep[] } = {},
 ): number {
   const call = gasUnits && gasUnits > 0 ? gasUnits : ACTION_GAS_UNITS[action]
-  return call + approvalCount(walletSteps) * approvalGasUnits(action)
+  const batched = walletSteps?.some((step) => step.batched) ? BATCH_OVERHEAD_GAS_UNITS : 0
+  return call + approvalCount(walletSteps) * approvalGasUnits(action) + batched
 }
 
 /** Shown when the cost cannot be read (no RPC, no gas price or no ETH price). */
@@ -250,7 +268,7 @@ function useGasPrice(chainId: number, enabled: boolean): bigint | null {
   return gasPrice
 }
 
-type NetworkCostOptions = { chainId?: number; gasUnits?: number; walletSteps?: readonly { kind: string }[] }
+type NetworkCostOptions = { chainId?: number; gasUnits?: number; walletSteps?: readonly CostedWalletStep[] }
 
 /** The Network cost row's value for `action` ("~ $0.42"), "—" when it cannot be read, or undefined without an action. `gasUnits` is the gas the preview's simulation used, in place of the action's usual figure; `walletSteps` adds the approvals sent before it. */
 export function useNetworkCostLabel(action: NetworkCostAction | undefined, options: NetworkCostOptions = {}): string | undefined {

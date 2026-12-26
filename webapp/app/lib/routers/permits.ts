@@ -8,6 +8,7 @@ import {
   type RouterWallet,
 } from "./pull"
 import type { CallMode } from "./atomic-batch"
+import { APPROVAL_REVERTED } from "./send-messages"
 import { reportWalletStep, type WalletStep } from "./wallet-steps"
 
 /**
@@ -100,30 +101,34 @@ export async function lpVaultNftPermit(args: {
   const route = await nftPermitRoute({ ...args, owner: wallet.account, chainId: wallet.chainId })
   if (route.kind === "none") return NO_NFT_PERMIT
   if (wallet.batch) {
-    wallet.batch.queued.push({ to: npm, data: encodeFunctionData({ abi: NFT_ABI, functionName: "approve", args: [lpVault, tokenId] }) })
+    wallet.batch.queued.push({
+      to: npm,
+      data: encodeFunctionData({ abi: NFT_ABI, functionName: "approve", args: [lpVault, tokenId] }),
+      step: { kind: "approve", token: npm, purpose: "nft" },
+    })
     return NO_NFT_PERMIT
   }
   if (route.kind === "approve") {
-    reportWalletStep({ kind: "approve", token: npm, phase: "waiting" })
+    reportWalletStep({ kind: "approve", token: npm, purpose: "nft", phase: "waiting" })
     const hash = await wallet.sendTransaction({
       to: npm,
       data: encodeFunctionData({ abi: NFT_ABI, functionName: "approve", args: [lpVault, tokenId] }),
     })
     args.onApproval?.(hash)
-    if ((await chain.waitForReceipt(hash)).status !== "success") throw new Error("The approval reverted.")
-    reportWalletStep({ kind: "approve", token: npm, phase: "done" })
+    if ((await chain.waitForReceipt(hash)).status !== "success") throw new Error(APPROVAL_REVERTED)
+    reportWalletStep({ kind: "approve", token: npm, purpose: "nft", phase: "done" })
     return NO_NFT_PERMIT
   }
   const v4 = route.managerKind === POSITION_MANAGER_V4
   const nonce = v4 ? randomPermit2Nonce() : BigInt((await route.read("positions", [tokenId])) as bigint)
-  reportWalletStep({ kind: "signature", phase: "waiting" })
+  reportWalletStep({ kind: "signature", purpose: "nft", phase: "waiting" })
   const signature = await wallet.signTypedData({
     domain: route.domain,
     types: NFT_PERMIT_TYPES,
     primaryType: "Permit",
     message: { spender: lpVault, tokenId, nonce, deadline },
   })
-  reportWalletStep({ kind: "signature", phase: "done" })
+  reportWalletStep({ kind: "signature", purpose: "nft", phase: "done" })
   return { manager: npm, deadline, nonce: v4 ? nonce : 0n, signature }
 }
 
@@ -178,6 +183,7 @@ export async function spokeManagerApproval(args: {
     const manager = (approve: boolean) => ({
       to: spoke,
       data: encodeFunctionData({ abi: SPOKE_MANAGER_ABI, functionName: "setUserPositionManager", args: [router, approve] }),
+      step: { kind: "approve" as const, purpose: "manager" as const },
     })
     wallet.batch.queued.push(manager(true))
     if (wallet.batch.mode === "atomic") wallet.batch.after.push(manager(false))
@@ -187,7 +193,7 @@ export async function spokeManagerApproval(args: {
     chain.readContract({ address: spoke, abi: SPOKE_MANAGER_ABI, functionName: "nonces", args: [wallet.account, 0n] }) as Promise<bigint>,
     eip712DomainOf(chain, spoke, wallet.chainId),
   ])
-  reportWalletStep({ kind: "signature", phase: "waiting" })
+  reportWalletStep({ kind: "signature", purpose: "manager", phase: "waiting" })
   const signature = await wallet.signTypedData({
     domain: domain ?? { name: "Spoke", version: "1", chainId: wallet.chainId, verifyingContract: spoke },
     types: {
@@ -205,7 +211,7 @@ export async function spokeManagerApproval(args: {
     primaryType: "SetUserPositionManagers",
     message: { onBehalfOf: wallet.account, updates: [{ positionManager: router, approve: true }], nonce, deadline },
   })
-  reportWalletStep({ kind: "signature", phase: "done" })
+  reportWalletStep({ kind: "signature", purpose: "manager", phase: "done" })
   return { nonce, deadline, signature }
 }
 

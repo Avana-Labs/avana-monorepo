@@ -12,11 +12,12 @@ import { connectedBorrowWallet, viemRouterChain } from "@/app/lib/borrow-system/
 import { lpValueFee } from "@/app/lib/borrow-system/current-actions"
 import { frontendFeeRules } from "@/app/lib/fees/front-end-fee"
 import { formatTokenAmount } from "@/app/lib/format"
-import { buildPull } from "@/app/lib/routers/pull"
+import { walletCallMode } from "@/app/lib/routers/atomic-batch"
+import { buildPull, planRouterPull } from "@/app/lib/routers/pull"
 import { ROUTERS_UNAVAILABLE, routerAddresses } from "@/app/lib/routers/router-addresses"
 import { sendRouterCall } from "@/app/lib/routers/send"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
-import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wallet-steps"
+import { reportActionFailure, reportWalletCancelled, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import type { UserCollateralPosition } from "@/app/lib/borrow-system/model"
 import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
@@ -67,6 +68,8 @@ type Quote = {
   expected: readonly [string, string]
   min: readonly [string, string]
   addedUsd: number
+  /** The wallet's prompts for this increase: one window for a wallet that batches. */
+  walletSteps?: WalletStep[]
 }
 
 /**
@@ -314,7 +317,27 @@ export function PledgedLiquidityIncrease({
       const reserves = refs.debtReserves.filter((r) => r.chainId === market.chainId && r.spoke.toLowerCase() === market.spoke.toLowerCase())
       const { fee, feeReserveId, feeToken } = lpValueFee(frontendFeeRules(), "pledge", addedUsd6, reserves)
       const feeReserve = reserves.find((r) => BigInt(r.reserveId) === feeReserveId)
+      const routers = routerAddresses(market.chainId)
+      const symbolOf = (token: Address) =>
+        token.toLowerCase() === token0.toLowerCase() ? symbols[0] : token.toLowerCase() === token1.toLowerCase() ? symbols[1] : (feeReserve?.assetSlug ?? "").toUpperCase() || undefined
+      const walletSteps = routers
+        ? await planRouterPull({
+            chain: viemRouterChain(client),
+            owner: wallet as Address,
+            chainId: market.chainId,
+            spender: routers.borrowRouter,
+            permit2: routers.permit2,
+            legs: [
+              { token: token0, amount: amount0Desired },
+              { token: token1, amount: amount1Desired },
+              { token: feeToken, amount: fee },
+            ],
+            symbolOf,
+            calls: await walletCallMode(market.chainId),
+          }).catch(() => undefined)
+        : undefined
       setQuote({
+        ...(walletSteps ? { walletSteps } : {}),
         chainId: market.chainId,
         expiresAt: Date.now() + 60_000,
         adapter: adapter.aaveAdapter as Address,
@@ -352,7 +375,8 @@ export function PledgedLiquidityIncrease({
       const routers = routerAddresses(quote.chainId)
       const client = chainPublicClient(quote.chainId)
       if (!routers || !client) throw new Error(t(ROUTERS_UNAVAILABLE))
-      const signer = await connectedBorrowWallet(quote.chainId)
+      // Setup as calls with the router call, as every action sends it: one window for a wallet that batches.
+      const signer = await connectedBorrowWallet(quote.chainId, { calls: "action" })
       if (signer?.account.toLowerCase() !== wallet.toLowerCase()) throw new Error(t("Connect this wallet on the position's network."))
       const chain = viemRouterChain(client)
       const deadline = (await chain.latestBlockTimestamp()) + actionDeadlineSeconds()
@@ -426,6 +450,7 @@ export function PledgedLiquidityIncrease({
           blockedReason: null,
           validationErrors: [],
           warnings: [],
+          ...(quote.walletSteps ? { walletSteps: quote.walletSteps } : {}),
         }
       : null
   const processingPreview: ActionPreviewUi | null = quotedPreview && symbols ? { ...quotedPreview, assetSymbol: symbols[0], borrowSymbol: symbols[1] } : null

@@ -12,6 +12,7 @@ import {
 } from "viem"
 import type { CallMode } from "./atomic-batch"
 import { invalidateRouterApprovals } from "./router-approvals-cache"
+import { APPROVAL_REVERTED } from "./send-messages"
 import { reportWalletStep, TRANSACTION_STEP, walletWindows, type WalletStep } from "./wallet-steps"
 
 /**
@@ -31,8 +32,8 @@ import { reportWalletStep, TRANSACTION_STEP, walletWindows, type WalletStep } fr
  * call's total: one transaction, no signature. Only Permit2 is ever approved for the maximum, never the router.
  *
  * A wallet with a call queue (`RouterWallet.batch`, atomic-batch.ts) signs nothing: each short token's
- * `approve(router, …)` for exactly its total (a reset first for a non-zero allowance) is queued and goes out with the
- * router call, in one `wallet_sendCalls` batch or one after another.
+ * `approve(router, …)` for exactly its total (a reset first when the token refuses to change a non-zero allowance) is
+ * queued and goes out with the router call, in one `wallet_sendCalls` batch or one after another.
  */
 
 export type PullLeg = { token: Address; amount: bigint }
@@ -78,7 +79,10 @@ export type RouterChain = RouterReads & {
    * `eth_simulateV1` of `calls` in order from `account`: the last call's return data and the gas of them all, or the first revert. Null when the
    * node cannot simulate a batch.
    */
-  simulateCalls?(args: { account: Address; calls: readonly RouterCall[] }): Promise<{ ok: true; data: Hex; gasUsed?: bigint } | { ok: false; error: unknown } | null>
+  simulateCalls?(args: {
+    account: Address
+    calls: readonly RouterCall[]
+  }): Promise<{ ok: true; data: Hex; gasUsed?: bigint; gasUsedByCall?: bigint[] } | { ok: false; error: unknown } | null>
   /**
    * Waits, for a bounded time, until `account` has no transaction of its own left to be mined. A call simulated while
    * one is pending is simulated on the state before it, and can revert on the state after it (check 112).
@@ -89,12 +93,19 @@ export type RouterChain = RouterReads & {
   waitForReceipt(hash: Hex): Promise<{ status: "success" | "reverted"; logs: readonly Log[]; blockNumber?: bigint }>
 }
 
+/** A setup call and the wallet step it is, so a call sent on its own reports the row the review planned for it. */
+export type QueuedCall = RouterCall & {
+  step?: { kind: "reset" | "approve" | "transaction"; token?: Address; purpose?: WalletStep["purpose"] }
+  /** Never sent on its own (a transfer to the swap router): a batch the wallet turns down is not split into calls. */
+  atomicOnly?: boolean
+}
+
 /** An action's setup calls, sent with its router call (atomic-batch.ts). */
 export type CallQueue = {
   /** "atomic": one `wallet_sendCalls`; "sequential": each call its own transaction. */
   mode: CallMode
   /** Setup calls, in order, sent before the router call. */
-  queued: RouterCall[]
+  queued: QueuedCall[]
   /** Calls sent right after the router call (the position manager's revocation). */
   after: RouterCall[]
   /** Sends `calls` as one atomic batch, one wallet window; resolves with the batch id. */
@@ -116,6 +127,11 @@ export type RouterWallet = {
 /** `token.approve(spender, amount)` as a call. */
 export function approveCall(token: Address, spender: Address, amount: bigint): RouterCall {
   return { to: token, data: encodeFunctionData({ abi: ERC20_PERMIT_ABI, functionName: "approve", args: [spender, amount] }) }
+}
+
+/** `approveCall` queued with its wallet step: a reset when `amount` is zero. */
+export function queuedApprove(token: Address, spender: Address, amount: bigint): QueuedCall {
+  return { ...approveCall(token, spender, amount), step: { kind: amount === 0n ? "reset" : "approve", token } }
 }
 
 export const ERC20_PERMIT_ABI = parseAbi([
@@ -164,6 +180,28 @@ export function randomPermit2Nonce(): bigint {
 export function splitSignature(signature: Hex): { v: number; r: Hex; s: Hex } {
   const { r, s, v, yParity } = parseSignature(signature)
   return { v: v !== undefined ? Number(v) : yParity + 27, r, s }
+}
+
+/** A call that ran but returned no data (USDT's `approve` returns nothing): not a revert. */
+function returnedNothing(error: unknown): boolean {
+  for (let e = error as { name?: unknown; cause?: unknown } | undefined, depth = 0; e && depth < 8; e = e.cause as typeof e, depth++) {
+    if (e.name === "ContractFunctionZeroDataError" || e.name === "AbiDecodingZeroDataError") return true
+  }
+  return false
+}
+
+/**
+ * Whether `owner`'s non-zero allowance of `spender` must be zeroed before it changes to `amount`: tokens such as USDT
+ * revert on that change, others take it. Asked of the chain (`approve` as an `eth_call` from the owner); a token that
+ * cannot be asked is zeroed first, as before.
+ */
+async function refusesAllowanceChange(chain: RouterReads, owner: Address, token: Address, spender: Address, amount: bigint): Promise<boolean> {
+  try {
+    await chain.readContract({ address: token, abi: ERC20_PERMIT_ABI, functionName: "approve", args: [spender, amount], account: owner })
+    return false
+  } catch (error) {
+    return !returnedNothing(error)
+  }
 }
 
 async function tryRead<T>(promise: Promise<unknown>): Promise<T | undefined> {
@@ -255,7 +293,7 @@ async function approve(
   reportWalletStep({ kind: step, token, phase: "waiting" })
   const hash = await wallet.sendTransaction(approveCall(token, spender, amount))
   onApproval?.(hash)
-  if ((await chain.waitForReceipt(hash)).status !== "success") throw new Error("The approval reverted.")
+  if ((await chain.waitForReceipt(hash)).status !== "success") throw new Error(APPROVAL_REVERTED)
   reportWalletStep({ kind: step, token, phase: "done" })
 }
 
@@ -308,14 +346,15 @@ async function decidePull(args: {
   // means "approve the router exactly" (no Permit2 signature), never an unlimited amount.
   const oneApproval = args.calls || (args.oneApprovalPerToken ?? getAppSettings().oneApprovalPerToken)
   if (oneApproval) {
-    // Tokens such as USDT refuse to change a non-zero allowance.
     return {
       kind: "router-approvals",
-      approvals: short.map((t) => ({
-        token: t.token,
-        reset: routerAllowances[totals.indexOf(t)]! > 0n,
-        amount: t.total,
-      })),
+      approvals: await Promise.all(
+        short.map(async (t) => ({
+          token: t.token,
+          reset: routerAllowances[totals.indexOf(t)]! > 0n && (await refusesAllowanceChange(chain, owner, t.token, spender, t.total)),
+          amount: t.total,
+        })),
+      ),
     }
   }
 
@@ -329,9 +368,9 @@ async function decidePull(args: {
     for (const [i, t] of totals.entries()) {
       const current = permit2Allowances[i]!
       if (current >= t.total) continue
-      // Tokens such as USDT refuse to change a non-zero allowance.
       // Once and for good, as Uniswap does: Permit2 itself moves nothing without the wallet's signature per action.
-      approvals.push({ token: t.token, reset: current > 0n, amount: maxUint256 })
+      const reset = current > 0n && (await refusesAllowanceChange(chain, owner, t.token, permit2, maxUint256))
+      approvals.push({ token: t.token, reset, amount: maxUint256 })
     }
   }
   return { kind: "permit2", legs, approvals }
@@ -367,8 +406,8 @@ export async function buildPull(args: {
     invalidateRouterApprovals(wallet.account, wallet.chainId)
     if (wallet.batch) {
       for (const { token, reset, amount } of decision.approvals) {
-        if (reset) wallet.batch.queued.push(approveCall(token, spender, 0n))
-        wallet.batch.queued.push(approveCall(token, spender, amount))
+        if (reset) wallet.batch.queued.push(queuedApprove(token, spender, 0n))
+        wallet.batch.queued.push(queuedApprove(token, spender, amount))
       }
       return NO_PULL
     }

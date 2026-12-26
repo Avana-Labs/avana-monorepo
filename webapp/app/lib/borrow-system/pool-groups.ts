@@ -4,7 +4,7 @@
  * can also list a pool of the same pair per fee tier (0.01%, 0.05%). The pair reads as its canonical band (Full range
  * when listed, the lowest market first), and an action runs in the band of the NFT it acts on, in that NFT's pool.
  */
-import type { BorrowPoolRow } from "@/app/lib/borrow-market-rows"
+import { maxLtvPctFromCollateralFactor, type BorrowPoolRow } from "@/app/lib/borrow-market-rows"
 import { feeTierLabel } from "@/app/lib/borrow-system/fee-tier"
 import type { CollateralBandFigures, CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
 import { currentCollateralValueUsd6 } from "@/app/lib/borrow-system/model/valuation"
@@ -76,13 +76,18 @@ export function groupBorrowPoolRows(rows: readonly BorrowPoolRow[], docs: readon
     const capacityFilledPct = weighted((row) => row.capacityFilledPct)
     const change24hPct = weighted((row) => row.change24hPct)
     const events = bandRows.flatMap((row) => row.events ?? [])
+    // The band with the highest Max LTV states the pool's, with its own threshold.
+    const top = bandRows.reduce((best, row) =>
+      maxLtvPctFromCollateralFactor(row.ltv, row.liquidationThresholdPct) > maxLtvPctFromCollateralFactor(best.ltv, best.liquidationThresholdPct) ? row : best,
+    )
     return {
       ...canonical,
       id: canonical.id,
       ...bandIds,
       feeTier: feeTiers.join(" · "),
       tvlUsd,
-      ltv: Math.max(...bandRows.map((row) => row.ltv)),
+      ltv: top.ltv,
+      liquidationThresholdPct: top.liquidationThresholdPct,
       availableUsd: Math.max(...bandRows.map((row) => row.availableUsd)),
       collateralExampleUsd: bandRows.reduce((sum, row) => sum + row.collateralExampleUsd, 0),
       ...(capacityFilledPct != null ? { capacityFilledPct } : {}),

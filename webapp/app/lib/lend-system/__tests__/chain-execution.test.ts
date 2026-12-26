@@ -1,5 +1,5 @@
 import { avanaActionRouterAbi } from "@avana/protocol/abis"
-import { decodeFunctionData, formatUnits, getAddress, maxUint256, type Address, type Hex } from "viem"
+import { decodeFunctionData, encodeAbiParameters, encodeEventTopics, formatUnits, getAddress, maxUint256, parseAbi, type Address, type Hex, type Log } from "viem"
 import { describe, expect, it, vi } from "vitest"
 import type { BorrowChain, BorrowWallet } from "@/app/lib/borrow-system/chain-execution"
 import { executeLendOnChain, previewLendOnChain, WITHDRAW_ONE_SPOKE } from "@/app/lib/lend-system/chain-execution"
@@ -186,6 +186,34 @@ describe("executeLendOnChain through the action router", () => {
     )
     expect(shown).toMatchObject({ allowed: false, validationErrors: ["Connect a wallet to continue."] })
     expect([shown.before.currentApy, shown.after.currentApy]).toEqual([0.0242, 0.0242])
+  })
+})
+
+const TRANSFER = parseAbi(["event Transfer(address indexed from, address indexed to, uint256 value)"])
+const transfer = (token: Address, from: Address, to: Address, value: bigint) =>
+  ({ address: token, topics: encodeEventTopics({ abi: TRANSFER, eventName: "Transfer", args: { from, to } }), data: encodeAbiParameters([{ type: "uint256" }], [value]) }) as unknown as Log
+
+describe("a lend receipt's amount", () => {
+  it("reads what the chain moved: the deposit's pull less its fee, the withdrawal's payout plus its fee", async () => {
+    const deposit = harness()
+    deposit.deps.hubAssets = () => [{ ...asset, lendReserves: [asset.lendReserves[0]!] }]
+    const chain = deposit.deps.chain()
+    // The wallet paid 998.5 USDC and the 1 USDC fee: a balance that fell short of the reviewed 1,000.
+    chain.waitForReceipt = async () => ({ status: "success", logs: [transfer(USDC, WALLET, ACTION_ROUTER, 999_500_000n)] })
+    const supplied = await executeLendOnChain(deposit.deps, intent({ payload: { type: "deposit", walletId: WALLET, marketId: "ethereum-usdc", depositAmount: 1_000 } }))
+    expect(supplied.receipt.executedAmount).toBe(998.5)
+    expect(supplied.historyItem.amount).toBe(998.5)
+
+    const withdrawal = harness({ [SPOKE_A]: 300_000_000n, [SPOKE_B]: 500_000_000n })
+    withdrawal.deps.chain().waitForReceipt = async () => ({ status: "success", logs: [transfer(USDC, ACTION_ROUTER, WALLET, 399_600_000n)] })
+    expect((await executeLendOnChain(withdrawal.deps, withdrawIntent(400))).receipt.executedAmount).toBe(400)
+  })
+
+  it("keeps the reviewed amount when the logs show no transfer of the asset", async () => {
+    const { deps } = harness({ [SPOKE_A]: 300_000_000n, [SPOKE_B]: 500_000_000n })
+    const r = await executeLendOnChain(deps, withdrawIntent(400))
+    expect(r.receipt.executedAmount).toBeUndefined()
+    expect(r.historyItem.amount).toBe(400)
   })
 })
 

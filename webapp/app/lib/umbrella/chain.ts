@@ -16,9 +16,10 @@ import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { frontendFeeAmount, frontendFeeRules } from "@/app/lib/fees/front-end-fee"
 import { walletCallMode, type CallMode } from "@/app/lib/routers/atomic-batch"
 import { umbrellaClaimPermit } from "@/app/lib/routers/permits"
-import { approveCall, buildPull, hasTokenPermit, planPullSteps, signTokenPermit, type TokenPermit } from "@/app/lib/routers/pull"
+import { buildPull, hasTokenPermit, planPullSteps, queuedApprove, signTokenPermit, type TokenPermit } from "@/app/lib/routers/pull"
 import { ROUTERS_UNAVAILABLE, routerAddresses } from "@/app/lib/routers/router-addresses"
 import { sendRouterCall } from "@/app/lib/routers/send"
+import { executedTokenAmount } from "@/app/lib/routers/token-transfers"
 import { reportWalletStep, TRANSACTION_STEP, walletWindows, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import type { UmbrellaDeployment } from "./deployment"
 import type { UmbrellaAction } from "./fees"
@@ -373,32 +374,35 @@ export async function sendUmbrellaAction(
   amount: bigint,
   onHash: (hash: Hex, step: string) => void,
   priceUsd8 = 0n,
-) {
+): Promise<{ hash: Hex; executedAmount?: bigint }> {
   const client = readClient(config.chainId)
   const { connectedBorrowWallet, viemRouterChain } = await import("@/app/lib/borrow-system/chain-execution-viem")
   const wallet = await connectedBorrowWallet(config.chainId, { calls: "action" })
   if (!wallet || !isAddressEqual(wallet.account, account)) throw new UmbrellaWalletUnavailable()
   const chain = viemRouterChain(client as unknown as PublicClient)
 
-  /** One direct transaction (the cooldown, a leftover supply redemption). */
-  const send = async (to: Address, data: Hex, step: string) => {
+  /** One direct transaction (the cooldown, a leftover supply redemption); `action` reports it as the action's own step. */
+  const send = async (to: Address, data: Hex, step: string, action = false) => {
+    if (action) reportWalletStep({ kind: "transaction", phase: "waiting" })
     const hash = await wallet.sendTransaction({ to, data })
+    if (action) reportWalletStep({ kind: "transaction", phase: "done" })
     onHash(hash, step)
     const receipt = await chain.waitForReceipt(hash)
     if (receipt.status !== "success") throw new Error("The transaction reverted.")
-    return hash
+    return { hash }
   }
   const shareBalance = () =>
     client.readContract({ address: config.tokenizationSpoke, abi: sharesAbi, functionName: "balanceOf", args: [account] })
 
   if (action === "cooldown") {
-    return send(config.stakeToken, encodeFunctionData({ abi: stakeAbi, functionName: "cooldown" }), "Cooldown")
+    return send(config.stakeToken, encodeFunctionData({ abi: stakeAbi, functionName: "cooldown" }), "Cooldown", true)
   }
   if (action === "withdrawSupply") {
     return send(
       config.tokenizationSpoke,
       encodeFunctionData({ abi: sharesAbi, functionName: "redeem", args: [await shareBalance(), account, account] }),
       "Withdraw supply",
+      true,
     )
   }
 
@@ -445,7 +449,7 @@ export async function sendUmbrellaAction(
       })
       let permit: TokenPermit = NO_TOKEN_PERMIT
       // A wallet with a call queue approves the router for exactly these shares, with the call: no permit signature.
-      if (allowance < plan.stakeShares && wallet.batch) wallet.batch.queued.push(approveCall(config.stakeToken, router, plan.stakeShares))
+      if (allowance < plan.stakeShares && wallet.batch) wallet.batch.queued.push(queuedApprove(config.stakeToken, router, plan.stakeShares))
       else if (allowance < plan.stakeShares) {
         reportWalletStep({ kind: "permit", token: config.stakeToken, phase: "waiting" })
         const signed = await signTokenPermit(chain, wallet, config.stakeToken, router, plan.stakeShares, deadline)
@@ -493,7 +497,18 @@ export async function sendUmbrellaAction(
   }
   const sent = await sendRouterCall({ chain, wallet, call: { to: router, data }, onSubmitted: (hash) => onHash(hash, plan.step) })
   if (sent.status !== "success") throw new Error("The transaction reverted.")
-  return sent.hash
+  // What the chain moved in the hub asset: a stake's pull less its fee, an unstake's payout plus the fee kept from it.
+  // A stake from supply shares moves shares, not the asset, and keeps the reviewed amount.
+  const moved =
+    plan.kind === "unstake"
+      ? { direction: "in" as const, fee: feeOn("unstake", plan.feeBasis) }
+      : plan.kind === "stake" && !plan.fromShares
+        ? { direction: "out" as const, fee: feeOn("stake", plan.feeBasis) }
+        : null
+  const executedAmount = moved
+    ? executedTokenAmount({ logs: sent.logs, wallet: wallet.account, token: config.asset, ...moved })
+    : null
+  return { hash: sent.hash, ...(executedAmount !== null ? { executedAmount } : {}) }
 }
 
 /**

@@ -93,4 +93,40 @@ describe("processingSteps", () => {
       ["wallet", true],
     ])
   })
+
+  it("matches one-by-one calls to their planned rows: the manager, a reset and an approval, never a row more", () => {
+    const planned: WalletStep[] = [
+      { kind: "approve", purpose: "manager" },
+      { kind: "reset", token: USDC, symbol: "USDC" },
+      { kind: "approve", token: USDC, symbol: "USDC" },
+      { kind: "transaction" },
+    ]
+    const log: WalletStepEvent[] = [
+      { kind: "approve", purpose: "manager", phase: "waiting" },
+      { kind: "approve", purpose: "manager", phase: "done" },
+      { kind: "reset", token: USDC, phase: "waiting" },
+      { kind: "reset", token: USDC, phase: "done" },
+      { kind: "approve", token: USDC, phase: "waiting" },
+    ]
+    const steps = processingSteps({ planned, log, hashes: [] })
+    expect(steps).toHaveLength(4)
+    expect(steps.map((step) => [step.kind, step.purpose ?? step.symbol, step.state])).toEqual([
+      ["approve", "manager", "done"],
+      ["reset", "USDC", "done"],
+      ["approve", "USDC", "wallet"],
+      ["transaction", undefined, "waiting"],
+    ])
+  })
+
+  it("keeps a batch the wallet split into calls on its one row, confirming until the last call's block", () => {
+    const planned: WalletStep[] = [{ kind: "transaction", batched: true }]
+    const log: WalletStepEvent[] = [{ kind: "transaction", phase: "waiting" }]
+    const setup = processingSteps({ planned, log, hashes: [APPROVE_HASH] })
+    expect(setup).toHaveLength(1)
+    expect(setup[0]).toMatchObject({ state: "confirming", hash: APPROVE_HASH })
+    log.push({ kind: "transaction", phase: "done" })
+    const sent = processingSteps({ planned, log, hashes: [APPROVE_HASH, TX_HASH] })
+    expect(sent).toEqual([{ kind: "transaction", state: "confirming", hash: TX_HASH }])
+    expect(processingSteps({ planned, log, hashes: [APPROVE_HASH, TX_HASH], mined: TX_HASH })[0]!.state).toBe("done")
+  })
 })

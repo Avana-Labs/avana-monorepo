@@ -24,6 +24,7 @@ import { frontendFeeAmount, frontendFeeRules, type FeeRules } from "@/app/lib/fe
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
 import { buildPull, NO_PULL, planPullSteps, planRouterPull, type RouterChain, type RouterPull, type RouterWallet } from "@/app/lib/routers/pull"
 import { TRANSACTION_STEP, walletWindows, type WalletStep } from "@/app/lib/routers/wallet-steps"
+import { tokensReceived } from "@/app/lib/routers/token-transfers"
 import type { TokenFigure } from "@/app/lib/action-system/wallet-flow"
 import { ROUTERS_UNAVAILABLE, routerAddresses, type RouterAddresses } from "@/app/lib/routers/router-addresses"
 import { feeNeededMessage, walletBalance } from "@/app/lib/routers/fee-balance"
@@ -1108,7 +1109,11 @@ async function simulateLoopCall(
   // The NFT is pledged by its own transaction first: the review simulates that pledge (its NFT approval and fee
   // allowance first) and the loop in order on the node, which the wallet then sends one transaction at a time.
   const simulated = await ctx.chain.simulateCalls?.({ account: ctx.account, calls: [...pledgeCalls(ctx.router, ctx.pledge), loop] })
-  return simulated ?? { ok: false, error: new LoopQuoteError(LOOP_PLEDGE_FIRST) }
+  if (!simulated) return { ok: false, error: new LoopQuoteError(LOOP_PLEDGE_FIRST) }
+  // The gas of the pledge and the loop: the approvals ahead of them are counted from the review's wallet steps.
+  if (!simulated.ok) return simulated
+  const byCall = simulated.gasUsedByCall
+  return byCall && byCall.length >= 2 ? { ...simulated, gasUsed: byCall.at(-2)! + byCall.at(-1)! } : simulated
 }
 
 /** The calls that pledge `pledge` from the wallet without a signature: the NFT's approval, the fee's, then the pledge. */
@@ -1356,20 +1361,7 @@ export function parseLoopReceiptTotals(logs: readonly Log[], executor?: Address 
   return null
 }
 
-const ERC20_TRANSFER = parseAbi(["event Transfer(address indexed from, address indexed to, uint256 value)"])
-
-/** What the transaction's ERC-20 transfers sent to `wallet`, summed by token (NFT transfers left out). */
-export function tokensReceived(logs: readonly Log[], wallet: Address): { token: string; amount: bigint }[] {
-  const sums = new Map<string, bigint>()
-  // An ERC-721 Transfer indexes its token id as a fourth topic: only three-topic transfers are ERC-20.
-  const erc20 = logs.filter((log) => log.topics.length === 3)
-  for (const event of parseEventLogs({ abi: ERC20_TRANSFER, logs: erc20 as Log[], strict: false })) {
-    if (event.eventName !== "Transfer" || !event.args.to || lower(event.args.to) !== lower(wallet)) continue
-    const token = lower(event.address)
-    sums.set(token, (sums.get(token) ?? 0n) + (event.args.value ?? 0n))
-  }
-  return [...sums].filter(([, amount]) => amount > 0n).map(([token, amount]) => ({ token, amount }))
-}
+export { tokensReceived }
 
 function result(
   deps: LoopExecutionDeps,
@@ -1383,9 +1375,10 @@ function result(
 
 /**
  * The wallet prompts `executeLoopReviewed` asks for with `reviewed`, in order, from the same reads and without sending
- * anything: the fee's pull (`planRouterPull`), then the router transaction. A Loop open from a wallet with a call mode
- * lists the NFT's approval, one exact approval per fee token, the pledge and the loop (one window when atomic). Null
- * when they cannot be read.
+ * anything: the fee's pull (`planRouterPull`), then the router transaction. A Loop open lists its pledge first: from a
+ * wallet with a call mode the NFT's approval, one exact approval per fee token, the pledge and the loop (one window
+ * when atomic); from one that signs, the pledge's NFT permit and pull, the pledge, then the loop fee's pull and the
+ * loop. Null when they cannot be read.
  */
 export async function planLoopWalletSteps(
   deps: Pick<LoopExecutionDeps, "chain" | "routers" | "callMode">,
@@ -1397,20 +1390,21 @@ export async function planLoopWalletSteps(
   const routers = (deps.routers ?? routerAddresses)(reviewed.chainId)
   if (!chain || !routers || !isAddress(owner)) return null
   try {
-    const calls = reviewed.pledge ? ((await deps.callMode?.(reviewed.chainId)) ?? null) : null
-    if (reviewed.pledge && calls) {
+    const feeLegs = reviewed.fee ? [{ token: reviewed.fee.token, amount: reviewed.fee.amount }] : []
+    const symbolOf = feeSymbol ? { symbolOf: (token: Address) => (reviewed.fee && lower(token) === lower(reviewed.fee.token) ? feeSymbol : undefined) } : {}
+    if (reviewed.pledge) {
+      const calls = (await deps.callMode?.(reviewed.chainId)) ?? null
       const { call } = reviewed.pledge
+      const pullOf = (legs: { token: Address; amount: bigint }[]) =>
+        planPullSteps({ chain, owner, chainId: reviewed.chainId, spender: reviewed.router, permit2: routers.permit2, legs, ...symbolOf, calls })
       const nft = await planLpVaultNftPermit({ chain, owner, chainId: reviewed.chainId, router: reviewed.router, npm: call.npm, tokenId: call.tokenId, lpVault: call.lpVault, calls })
-      const pull = await planPullSteps({
-        chain,
-        owner,
-        chainId: reviewed.chainId,
-        spender: reviewed.router,
-        permit2: routers.permit2,
-        legs: [...borrowRouterLegs(call), ...(reviewed.fee ? [{ token: reviewed.fee.token, amount: reviewed.fee.amount }] : [])],
-        calls,
-      })
-      return walletWindows([...nft, ...pull, TRANSACTION_STEP, TRANSACTION_STEP], calls)
+      // With a call queue the pledge's approval covers the loop's fee too; signing, each pulls its own.
+      const pledgePull = await pullOf([...borrowRouterLegs(call), ...(calls ? feeLegs : [])])
+      // Permit2's one-time approval for a token the pledge already approves is not asked again.
+      const approvedFirst = (step: WalletStep) =>
+        step.oneTime && pledgePull.some((first) => first.oneTime && first.kind === step.kind && first.token && step.token && lower(first.token) === lower(step.token))
+      const loopPull = calls ? [] : (await pullOf(feeLegs)).filter((step) => !approvedFirst(step))
+      return walletWindows([...nft, ...pledgePull, { kind: "transaction", purpose: "pledge" }, ...loopPull, TRANSACTION_STEP], calls)
     }
     return await planRouterPull({
       chain,
@@ -1418,7 +1412,7 @@ export async function planLoopWalletSteps(
       chainId: reviewed.chainId,
       spender: reviewed.router,
       permit2: routers.permit2,
-      legs: reviewed.fee ? [{ token: reviewed.fee.token, amount: reviewed.fee.amount }] : [],
+      legs: feeLegs,
       ...(feeSymbol ? { symbolOf: () => feeSymbol } : {}),
     })
   } catch {
@@ -1490,7 +1484,7 @@ export async function executeLoopReviewed(
         onApproval: record("approve"),
       })
       const pledgeTx = { to: reviewed.router, data: encodeBorrowRouterCall(adapter, pledgeCall, pledgePull, nft) }
-      if (wallet.batch?.mode === "atomic") wallet.batch.queued.push(pledgeTx)
+      if (wallet.batch?.mode === "atomic") wallet.batch.queued.push({ ...pledgeTx, step: { kind: "transaction", purpose: "pledge" } })
       else {
         const pledged = await sendRouterCall({ chain, wallet, call: pledgeTx, onSubmitted: record("pledge") })
         if (pledged.status !== "success") {

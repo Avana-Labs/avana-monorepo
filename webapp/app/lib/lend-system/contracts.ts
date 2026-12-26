@@ -46,6 +46,8 @@ export type LendTransactionResult = {
   simulated: boolean
   timestamp: number
   feeIncluded?: boolean
+  /** The amount the transaction moved, in tokens, read from its transfers; absent when its logs did not show it. */
+  executedAmount?: number
   error?: string
 }
 

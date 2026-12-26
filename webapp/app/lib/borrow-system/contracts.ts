@@ -60,6 +60,8 @@ export type TransactionResult = {
   feeIncluded?: boolean
   blockNumber?: number
   chainId?: number
+  /** A borrow's or a repay's amount in the debt token as the transaction moved it, read from its transfers. */
+  executedAmount?: number
   error?: string
 }
 

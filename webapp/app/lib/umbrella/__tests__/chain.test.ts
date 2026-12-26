@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { avanaActionRouterAbi } from "@avana/protocol/abis"
-import { decodeFunctionData, getAddress, parseAbi, type Address, type Hex } from "viem"
+import { decodeFunctionData, encodeAbiParameters, encodeEventTopics, getAddress, parseAbi, type Address, type Hex } from "viem"
 import type { UmbrellaDeployment } from "../deployment"
 import { setRouterAddresses } from "@/app/lib/routers/router-addresses"
 const mock = vi.hoisted(() => ({
@@ -10,6 +10,7 @@ const mock = vi.hoisted(() => ({
   simulate: vi.fn(),
   atomic: false,
   batches: [] as { to: string; data: string }[][],
+  logs: [] as unknown[],
 }))
 vi.mock("@/app/lib/chain/public-client", () => ({
   chainPublicClient: () => ({ readContract: mock.read }),
@@ -36,7 +37,7 @@ vi.mock("@/app/lib/borrow-system/chain-execution-viem", () => ({
     readContract: mock.read,
     latestBlockTimestamp: async () => 1_000n,
     call: mock.simulate,
-    waitForReceipt: async () => ({ status: "success", logs: [] }),
+    waitForReceipt: async () => ({ status: "success", logs: mock.logs }),
   }),
 }))
 import { readUmbrellaMarketGroup, sendUmbrellaAction } from "../chain"
@@ -210,7 +211,8 @@ describe("Umbrella actions through the action router", () => {
   afterEach(() => setRouterAddresses([]))
 
   it("stakes in one transaction: the amount and 10 bps of it in the hub asset, one Permit2 signature", async () => {
-    const hash = await sendUmbrellaAction(first, account, "stake", 1_000_000_000n, () => {}, 100_000_000n)
+    const { hash, executedAmount } = await sendUmbrellaAction(first, account, "stake", 1_000_000_000n, () => {}, 100_000_000n)
+    expect(executedAmount).toBeUndefined()
     expect(hash).toBe(`0x${"1".padStart(64, "0")}`)
     expect(sent).toHaveLength(1)
     expect(signed.map((s) => s.primaryType)).toEqual(["PermitBatchTransferFrom"])
@@ -244,6 +246,24 @@ describe("Umbrella actions through the action router", () => {
     // maxWithdraw caps the request at 750 supply shares: 375 stake shares, which redeem for 1,500 of the hub asset.
     expect([stakeToken, stakeShares, toShares, fee]).toEqual([first.stakeToken, 375_000_000n, false, 1_500_000n])
     expect(permit).toMatchObject({ token: first.stakeToken, value: 375_000_000n })
+  })
+
+  it("reads the amount the chain moved for the receipt: a stake's pull less its fee, an unstake's payout plus its fee", async () => {
+    const TRANSFER = parseAbi(["event Transfer(address indexed from, address indexed to, uint256 value)"])
+    const transfer = (from: Address, to: Address, value: bigint) => ({
+      address: first.asset,
+      topics: encodeEventTopics({ abi: TRANSFER, eventName: "Transfer", args: { from, to } }),
+      data: encodeAbiParameters([{ type: "uint256" }], [value]),
+    })
+    try {
+      mock.logs = [transfer(account, ROUTER, 1_001_000_000n)]
+      expect((await sendUmbrellaAction(first, account, "stake", 1_000_000_000n, () => {}, 100_000_000n)).executedAmount).toBe(1_000_000_000n)
+      // The request asked for 2,000; the Spoke paid out 1,500 less the 1.5 fee.
+      mock.logs = [transfer(ROUTER, account, 1_498_500_000n)]
+      expect((await sendUmbrellaAction(first, account, "unstake", 2_000_000_000n, () => {})).executedAmount).toBe(1_500_000_000n)
+    } finally {
+      mock.logs = []
+    }
   })
 
   it("claims every reward with the claim permit, the fee from each reward in its own token", async () => {
@@ -292,5 +312,18 @@ describe("Umbrella actions through the action router", () => {
     })
     expect([functionName, args[0]]).toEqual(["redeem", 40n])
     expect(signed).toEqual([])
+  })
+
+  it("reports the cooldown's wallet step, so the card moves on from Confirm in wallet once the wallet sends it", async () => {
+    const { resetWalletStepProgress, walletStepProgress } = await import("@/app/lib/routers/wallet-steps")
+    resetWalletStepProgress()
+    await sendUmbrellaAction(first, account, "cooldown", 0n, () => {})
+    expect(walletStepProgress()).toEqual([
+      { kind: "transaction", phase: "waiting" },
+      { kind: "transaction", phase: "done" },
+    ])
+    resetWalletStepProgress()
+    await sendUmbrellaAction(first, account, "withdrawSupply", 0n, () => {})
+    expect(walletStepProgress().map((event) => event.phase)).toEqual(["waiting", "done"])
   })
 })

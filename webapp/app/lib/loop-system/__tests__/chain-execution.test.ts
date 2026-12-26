@@ -395,13 +395,27 @@ describe("a Loop open from a wallet with a call queue", () => {
 
   it("plans a Loop open as one window for an atomic wallet, and its calls one by one for another", async () => {
     const s = setup("atomic")
-    const plan = (mode: "atomic" | "sequential") => planLoopWalletSteps({ ...s.d, callMode: async () => mode }, WALLET, opened)
-    expect(await plan("atomic")).toEqual([BATCHED_STEP])
-    expect(await plan("sequential")).toEqual([
+    const plan = (mode: "atomic" | "sequential" | null) => planLoopWalletSteps({ ...s.d, callMode: async () => mode }, WALLET, opened, "USDC")
+    const sequential = [
       { kind: "approve", token: NPM, purpose: "nft" },
-      { kind: "approve", token: USDC },
+      { kind: "approve", token: USDC, symbol: "USDC" },
+      { kind: "transaction", purpose: "pledge" },
       { kind: "transaction" },
-      { kind: "transaction" },
+    ]
+    expect(await plan("atomic")).toEqual([{ ...BATCHED_STEP, setup: sequential }])
+    expect(await plan("sequential")).toEqual(sequential)
+  })
+
+  it("plans a Loop open from a wallet that signs with its pledge first: NFT approval, Permit2, signatures, both transactions", async () => {
+    const s = setup("atomic")
+    const steps = await planLoopWalletSteps({ ...s.d, callMode: async () => null }, WALLET, opened, "USDC")
+    expect(steps?.map((step) => [step.kind, step.purpose ?? null])).toEqual([
+      ["approve", "nft"],
+      ["approve", null],
+      ["signature", null],
+      ["transaction", "pledge"],
+      ["signature", null],
+      ["transaction", null],
     ])
   })
 

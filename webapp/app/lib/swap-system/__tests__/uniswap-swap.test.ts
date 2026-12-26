@@ -19,7 +19,7 @@ import {
   type UniswapToken,
 } from "@/app/lib/swap-system/providers/uniswap"
 import { UNIVERSAL_ROUTER_ABI } from "@/app/lib/swap-system/providers/universal-router"
-import { sendUniswapSwap, type UniswapExecutionDeps } from "@/app/lib/swap-system/uniswap-execution"
+import { planUniswapSwapSteps, sendUniswapSwap, type UniswapExecutionDeps } from "@/app/lib/swap-system/uniswap-execution"
 import { uniswapSwapConfig } from "@/app/lib/swap-system/use-swap-session"
 import { SWAP_ASSETS } from "@/app/lib/swap-system/catalog"
 import { V4_QUOTER_ABI } from "@/app/lib/loop-system/v4-quoter"
@@ -385,3 +385,75 @@ describe("a Uniswap swap from a wallet that sends atomic batches", () => {
     expect(args[0]).toBe("0x10")
   })
 })
+
+describe("a batch the wallet turns down", () => {
+  it("never sends the transfer to the router on its own: the swap goes the Permit2 way instead", async () => {
+    const provider = createUniswapSwapProvider(config(), quoters({ v4: 99_900_000_000_000_000_000n, v3: null }))
+    const quote = await provider.quote(request)
+    const { chain, wallet, sent } = sending(99_800_000_000_000_000_000n)
+    const refusing = {
+      ...wallet,
+      batch: {
+        mode: "atomic" as const,
+        queued: [],
+        after: [],
+        sendCalls: vi.fn(async () => {
+          throw Object.assign(new Error("Atomic batch unsupported"), { code: 5760 })
+        }),
+        waitForCalls: vi.fn(),
+      },
+    }
+    const record = await sendUniswapSwap(
+      {
+        chainId: SEPOLIA,
+        chain: { ...chain, simulateCalls: vi.fn(async () => ({ ok: true as const, data: "0x" as Hex })) },
+        wallet: async () => refusing,
+        provider,
+        config: { universalRouter: UR, permit2: PERMIT2 },
+        deadlineSeconds: 900,
+        recordIntent: vi.fn(async () => undefined),
+      },
+      { ...quote, expiresAt: Number.MAX_SAFE_INTEGER },
+      WALLET,
+    )
+    expect(record.status).toBe("confirmed")
+    expect(refusing.batch.sendCalls).toHaveBeenCalledTimes(1)
+    // Permit2's approval, then the swap with its PERMIT2_PERMIT: no transfer to the router ever.
+    expect(sent.map((call) => call.to)).toEqual([USDC, UR])
+    expect(decodeFunctionData({ abi: ERC20_APPROVE, data: sent[0]!.data }).functionName).toBe("approve")
+    expect(decodeFunctionData({ abi: UNIVERSAL_ROUTER_ABI, data: sent[1]!.data }).args[0]).toBe("0x0a10")
+    expect(wallet.signTypedData).toHaveBeenCalledTimes(1)
+    expect(refusing.batch.queued).toEqual([])
+  })
+})
+
+describe("the swap's planned wallet prompts", () => {
+  const order = { sell: TOKENS.usdc!, amountIn: 100_000_000n }
+  const reads = (toPermit2: bigint, permit2Allowance: bigint) => ({
+    readContract: vi.fn(async ({ address }: { address: Address }) => (address === PERMIT2 ? [permit2Allowance, 2_000, 0] : toPermit2)) as never,
+    call: vi.fn(async () => ({ ok: true as const, data: "0x" as Hex })),
+    latestBlockTimestamp: vi.fn(async () => 1_000n),
+  })
+  const plan = (chain: ReturnType<typeof reads>, mode: "atomic" | "sequential" | null, extra: Partial<typeof order> & { wrap?: boolean } = {}) =>
+    planUniswapSwapSteps({ chain, account: WALLET, order: { ...order, ...extra }, permit2: PERMIT2, router: UR, symbol: "USDC", mode })
+
+  it("is one window for a batching wallet, the wrap folded in", async () => {
+    expect(await plan(reads(0n, 0n), "atomic")).toEqual([{ kind: "transaction" }])
+    const wrapped = await plan(reads(0n, 0n), "atomic", { wrap: true })
+    expect(wrapped).toHaveLength(1)
+    expect(wrapped[0]).toMatchObject({ kind: "transaction", batched: true })
+  })
+
+  it("lists the wrap, Permit2's approval, the signature and the swap for a wallet that signs", async () => {
+    expect(await plan(reads(0n, 0n), null, { wrap: true })).toEqual([
+      { kind: "transaction", purpose: "wrap" },
+      { kind: "approve", token: USDC, symbol: "USDC", oneTime: true },
+      { kind: "signature" },
+      { kind: "transaction" },
+    ])
+    // Permit2 approved and its allowance still covering the amount: the swap alone.
+    expect(await plan(reads(2n ** 160n, 100_000_000n), null)).toEqual([{ kind: "transaction" }])
+  })
+})
+
+const ERC20_APPROVE = parseAbi(["function approve(address spender, uint256 amount) returns (bool)"])

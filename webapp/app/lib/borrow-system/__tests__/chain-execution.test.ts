@@ -1,5 +1,5 @@
 import { avanaBorrowRouterAbi } from "@avana/protocol/abis"
-import { decodeFunctionData, getAddress, type Address, type Hex } from "viem"
+import { decodeFunctionData, encodeAbiParameters, encodeEventTopics, getAddress, parseAbi, type Address, type Hex, type Log } from "viem"
 import { describe, expect, it, vi } from "vitest"
 import {
   executeBorrowOnChain,
@@ -253,6 +253,17 @@ describe("executeBorrowOnChain through the borrow router", () => {
     expect(calls).toEqual(["pledge", "borrow"])
   })
 
+  it("plans every prompt of a borrow that pledges first, the pledge's own included, one row per prompt", async () => {
+    const { previewBorrowOnChain } = await import("@/app/lib/borrow-system/chain-preview")
+    const borrowWithPledge = intent({ marketId: "weth-usdc-30", assetId: "usdc", amountUsd6: 1_200_000_000n, pledgePositionKey: KEY_B })
+    const { deps, sent, signed } = harness({ permit2Allowance: 2n ** 255n, lps: [lp(12n, 60_000_000_000n, KEY_B)] })
+    const preview = await previewBorrowOnChain({ ...deps, callMode: async () => null }, borrowWithPledge)
+    const steps = preview.walletSteps!
+    expect(steps.filter((step) => step.kind === "transaction").map((step) => step.purpose ?? null)).toEqual(["pledge", null])
+    await executeBorrowOnChain(deps, borrowWithPledge)
+    expect(steps).toHaveLength(signed.length + sent.length)
+  })
+
   it("pays a pledge's fee in GHO when the wallet has no USDC, and names the fee when it has neither", async () => {
     const GHO = getAddress("0x00000000000000000000000000000000000000e9")
     const both = {
@@ -320,6 +331,34 @@ describe("executeBorrowOnChain through the borrow router", () => {
     const r = await executeBorrowOnChain(deps, intent({ marketId: "weth-usdc-30", assetId: "usdc", amountUsd6: 1_000_000n }))
     expect(r.result).toMatchObject({ status: "failed", error: "The transaction reverted.", hash: HASH })
     expect(onConfirmed).not.toHaveBeenCalled()
+  })
+})
+
+const TRANSFER = parseAbi(["event Transfer(address indexed from, address indexed to, uint256 value)"])
+const transfer = (token: Address, from: Address, to: Address, value: bigint) =>
+  ({ address: token, topics: encodeEventTopics({ abi: TRANSFER, eventName: "Transfer", args: { from, to } }), data: encodeAbiParameters([{ type: "uint256" }], [value]) }) as unknown as Log
+
+describe("a borrow receipt's amount", () => {
+  it("reads the debt token the transaction moved: a borrow's payout plus its fee, a repay's pull less its fee", async () => {
+    const borrowed = harness()
+    borrowed.deps.chain().waitForReceipt = async () => ({ status: "success", logs: [transfer(USDC, BORROW_ROUTER, WALLET, 1_198_800_000n)] })
+    const b = await executeBorrowOnChain(borrowed.deps, intent({ marketId: "weth-usdc-30", assetId: "usdc", amountUsd6: 1_200_000_000n }))
+    expect(b.receipt.executedAmount).toBe(1_200)
+    expect(b.historyItem.executedAmountUsd6).toBe(1_200_000_000n)
+
+    const repaid = harness({ routerAllowance: 2n ** 255n })
+    // A repay that took less than reviewed: 1,500 USDC and its 2 USDC fee.
+    repaid.deps.chain().waitForReceipt = async () => ({ status: "success", logs: [transfer(USDC, WALLET, BORROW_ROUTER, 1_502_000_000n)] })
+    const r = await executeBorrowOnChain(repaid.deps, intent({ actionType: "repay", debtPositionId: "debt:31337:7:1", amountUsd6: 2_000_000_000n }))
+    expect(r.receipt.executedAmount).toBe(1_500)
+    expect(r.historyItem.executedAmountUsd6).toBe(1_500_000_000n)
+  })
+
+  it("keeps the reviewed amount when the logs show no transfer", async () => {
+    const { deps } = harness()
+    const b = await executeBorrowOnChain(deps, intent({ marketId: "weth-usdc-30", assetId: "usdc", amountUsd6: 1_200_000_000n }))
+    expect(b.receipt.executedAmount).toBeUndefined()
+    expect(b.historyItem.executedAmountUsd6).toBe(1_200_000_000n)
   })
 })
 

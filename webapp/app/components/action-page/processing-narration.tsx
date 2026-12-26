@@ -55,12 +55,14 @@ function stepLabel(step: ProcessingStep, actionLabel: string, t: (key: string) =
     case "reset":
       return named("Reset {symbol}", "Reset approval")
     case "approve":
-      return step.purpose === "nft" ? t("Approve LP") : named("Approve {symbol}", "Approve token")
+      return step.purpose === "nft" ? t("Approve LP") : step.purpose === "manager" ? t("Allow Avana") : named("Approve {symbol}", "Approve token")
     case "permit":
       return named("Approve {symbol}", "Approve token")
     case "signature":
       return step.purpose === "manager" ? t("Allow Avana") : step.purpose === "nft" ? t("Approve LP") : t("Sign transfer")
     case "transaction":
+      if (step.purpose === "pledge") return t("Pledge")
+      if (step.purpose === "wrap") return t("Wrap ETH")
       return step.extra ? t("Next transaction") : actionLabel
   }
 }

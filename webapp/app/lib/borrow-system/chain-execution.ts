@@ -1,5 +1,5 @@
 import { actionDeadlineSeconds } from "@/app/lib/settings/app-settings"
-import type { Address, Hex } from "viem"
+import type { Address, Hex, Log } from "viem"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
 import type { FeeRules } from "@/app/lib/fees/front-end-fee"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
@@ -9,6 +9,7 @@ import type { CallMode } from "@/app/lib/routers/atomic-batch"
 import { TRANSACTION_STEP, walletWindows, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import { ROUTERS_UNAVAILABLE, routerAddresses, type RouterAddresses } from "@/app/lib/routers/router-addresses"
 import { RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
+import { executedTokenAmount } from "@/app/lib/routers/token-transfers"
 import type { ChainBorrowRefs, ChainMarketRef, PledgeableLp } from "@/app/lib/borrow-system/chain-refs"
 import type { ActionResult, TransactionActionType, TransactionIntent, TransactionPreview } from "@/app/lib/borrow-system/contracts"
 import type { BorrowSystemState } from "@/app/lib/borrow-system/model"
@@ -109,7 +110,7 @@ function result(
   intent: TransactionIntent,
   status: "success" | "failed",
   hash: string,
-  extra: { chainId?: number; error?: string; executedUsd6?: bigint; feeIncluded?: boolean } = {},
+  extra: { chainId?: number; error?: string; executedUsd6?: bigint; executedAmount?: number; feeIncluded?: boolean } = {},
 ): ActionResult {
   const timestamp = deps.now?.() ?? Date.now()
   const actionType: TransactionActionType = intent.actionType
@@ -147,15 +148,51 @@ function result(
 }
 
 /**
+ * A borrow's or a repay's amount as its transaction moved it: what reached the wallet plus the fee kept from it, or
+ * what left it less the fee, in the debt token, with its dollars at the reserve's price. Nothing when the logs do not
+ * show it, so the receipt keeps the reviewed amount.
+ */
+function executedDebt(
+  refs: ChainBorrowRefs,
+  chainId: number,
+  spoke: string,
+  call: BorrowRouterCall,
+  logs: readonly Log[],
+  wallet: Address,
+): { executedAmount?: number; executedUsd6?: bigint } {
+  if (call.kind !== "borrow" && call.kind !== "repay") return {}
+  const reserve = refs.debtReserves.find(
+    (r) => r.chainId === chainId && r.spoke.toLowerCase() === spoke.toLowerCase() && BigInt(r.reserveId) === call.reserveId,
+  )
+  if (!reserve) return {}
+  const units = executedTokenAmount({
+    logs,
+    wallet,
+    token: reserve.asset as Address,
+    direction: call.kind === "borrow" ? "in" : "out",
+    fee: call.fee,
+  })
+  if (units === null) return {}
+  const scale = 10n ** BigInt(reserve.decimals)
+  return {
+    executedAmount: Number(units) / Number(scale),
+    ...(reserve.priceUsd8 ? { executedUsd6: (units * BigInt(reserve.priceUsd8)) / (100n * scale) } : {}),
+  }
+}
+
+/**
  * The wallet prompts `executeBorrowOnChain` asks for with `call`, in order, from the same reads and without sending
- * anything: a pledge's NFT permit or approval, the pull's (`planPullSteps`), then the router transaction. Null when the
- * chain's routers are unknown. `symbolOf` names the pulled tokens.
+ * anything: a pledge's NFT permit or approval, the pull's (`planPullSteps`), then the router transaction; a borrow that
+ * pledges first lists the pledge's own prompts and its transaction ahead of them. Null when the chain's routers are
+ * unknown. `symbolOf` names the pulled tokens.
  */
 export async function planBorrowWalletSteps(args: {
   chain: RouterReads
   owner: Address
   chainId: number
   call: BorrowRouterCall
+  /** The pledge sent ahead of a borrow (Home Borrow with a wallet LP). */
+  pledge?: Extract<BorrowRouterCall, { kind: "pledge" }> | null
   routers?: (chainId: number) => RouterAddresses | null
   symbolOf?: (token: Address) => string | undefined
   /** The wallet's call mode (atomic-batch.ts): setup as calls, never a signature. */
@@ -164,21 +201,23 @@ export async function planBorrowWalletSteps(args: {
   const { chain, owner, chainId, call, calls } = args
   const routers = (args.routers ?? routerAddresses)(chainId)
   if (!routers) return null
-  const nft =
-    call.kind === "pledge"
-      ? await planLpVaultNftPermit({ chain, owner, chainId, router: routers.borrowRouter, npm: call.npm, tokenId: call.tokenId, lpVault: call.lpVault, calls })
-      : []
-  const pull = await planPullSteps({
-    chain,
-    owner,
-    chainId,
-    spender: routers.borrowRouter,
-    permit2: routers.permit2,
-    legs: borrowRouterLegs(call),
-    ...(args.symbolOf ? { symbolOf: args.symbolOf } : {}),
-    calls,
-  })
-  return walletWindows([...nft, ...pull, TRANSACTION_STEP], calls)
+  const prompts = async (one: BorrowRouterCall): Promise<WalletStep[]> => [
+    ...(one.kind === "pledge"
+      ? await planLpVaultNftPermit({ chain, owner, chainId, router: routers.borrowRouter, npm: one.npm, tokenId: one.tokenId, lpVault: one.lpVault, calls })
+      : []),
+    ...(await planPullSteps({
+      chain,
+      owner,
+      chainId,
+      spender: routers.borrowRouter,
+      permit2: routers.permit2,
+      legs: borrowRouterLegs(one),
+      ...(args.symbolOf ? { symbolOf: args.symbolOf } : {}),
+      calls,
+    })),
+  ]
+  const pledge: WalletStep[] = args.pledge ? [...(await prompts(args.pledge)), { kind: "transaction", purpose: "pledge" }] : []
+  return walletWindows([...pledge, ...(await prompts(call)), TRANSACTION_STEP], calls)
 }
 
 /**
@@ -235,7 +274,7 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
         onApproval: record("approve"),
       })
       const pledgeTx = { to: routers.borrowRouter, data: encodeBorrowRouterCall(plan.adapter as Address, pledgeCall, pledgePull, pledgeNft) }
-      if (wallet.batch?.mode === "atomic") wallet.batch.queued.push(pledgeTx)
+      if (wallet.batch?.mode === "atomic") wallet.batch.queued.push({ ...pledgeTx, step: { kind: "transaction", purpose: "pledge" } })
       else {
         const pledged = await sendRouterCall({ chain, wallet, call: pledgeTx, onSubmitted: record("pledge") })
         if (pledged.status !== "success") return result(deps, intent, "failed", pledged.hash, { chainId, error: "The pledge reverted." })
@@ -279,6 +318,7 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
       chainId,
       feeIncluded: true,
       ...(lpAction ? { executedUsd6: collateralChange < 0n ? -collateralChange : collateralChange } : {}),
+      ...executedDebt(refs, plan.chainId, plan.spoke, call, sent.logs, wallet.account),
     })
   } catch (error) {
     if (isUserRejection(error))

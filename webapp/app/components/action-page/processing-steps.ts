@@ -1,5 +1,5 @@
 import type { Address } from "viem"
-import type { WalletStep, WalletStepEvent, WalletStepKind } from "@/app/lib/routers/wallet-steps"
+import { eventMatchesStep, type WalletStep, type WalletStepEvent, type WalletStepKind } from "@/app/lib/routers/wallet-steps"
 
 /** Where one step of an action stands: not reached yet, open in the wallet, sent and waiting for its block, or done. */
 export type ProcessingStepState = "waiting" | "wallet" | "confirming" | "done"
@@ -46,14 +46,16 @@ export function processingSteps({
   let order = 0
   for (const event of log) {
     const open = (row: Row) => (event.phase === "waiting" ? row.status === "pending" : row.status !== "done")
-    let index = rows.findIndex((row) => row.step.kind === event.kind && sameToken(row.step.token, event.token) && open(row))
+    const reported: WalletStep = { kind: event.kind, ...(event.token ? { token: event.token } : {}), ...(event.purpose ? { purpose: event.purpose } : {}) }
+    let index = rows.findIndex((row) => eventMatchesStep(row.step, event) && open(row))
+    if (index < 0) index = rows.findIndex((row) => row.step.kind === event.kind && sameToken(row.step.token, event.token) && open(row))
     if (index < 0 && event.kind !== "transaction") {
       // The same prompt for another token than planned: it takes the planned row, without the planned name.
       index = rows.findIndex((row) => row.step.kind === event.kind && open(row))
-      if (index >= 0) rows[index]!.step = { kind: event.kind, ...(event.token ? { token: event.token } : {}) }
+      if (index >= 0) rows[index]!.step = reported
     }
     if (index < 0) {
-      const row: Row = { step: { kind: event.kind, ...(event.token ? { token: event.token } : {}) }, extra: true, status: "pending", started: -1 }
+      const row: Row = { step: reported, extra: true, status: "pending", started: -1 }
       const nextTransaction = rows.findIndex((r) => r.step.kind === "transaction" && r.status === "pending")
       if (event.kind !== "transaction" && nextTransaction >= 0) {
         rows.splice(nextTransaction, 0, row)
@@ -68,12 +70,13 @@ export function processingSteps({
     row.status = event.phase
   }
 
-  // Each transaction the wallet sent belongs to the step that sent it, in the order the steps started.
+  // Each transaction the wallet sent belongs to the step that sent it, in the order the steps started; a batched step
+  // owns every hash from its own on (a batch the wallet split into calls), and shows the last.
   rows
     .filter((row) => SENDS_TRANSACTION.has(row.step.kind) && row.started >= 0)
     .sort((a, b) => a.started - b.started)
-    .forEach((row, k) => {
-      const hash = hashes[k]
+    .forEach((row, k, started) => {
+      const hash = row.step.batched && k === started.length - 1 ? hashes.at(-1) : hashes[k]
       if (hash) row.hash = hash
     })
 

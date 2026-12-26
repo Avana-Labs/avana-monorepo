@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { decodeFunctionData, getAddress, maxUint256, parseAbi, type Address, type Hex } from "viem"
-import { callModeOf, isBatchUnsupported, supportsAtomicBatch, warnsOnMultiCallBatch, type CallMode } from "@/app/lib/routers/atomic-batch"
+import {
+  cachedCapabilities,
+  callModeOf,
+  isBatchUnsupported,
+  markBatchRefused,
+  setCallModeProbe,
+  supportsAtomicBatch,
+  warnsOnMultiCallBatch,
+  type CallMode,
+} from "@/app/lib/routers/atomic-batch"
 import {
   lpVaultNftPermit,
   NO_MANAGER_APPROVAL,
@@ -10,7 +19,7 @@ import {
   spokeManagerApproval,
 } from "@/app/lib/routers/permits"
 import { buildPull, ERC20_PERMIT_ABI, NO_PULL, planPullSteps, planRouterPull, type RouterCall, type RouterChain, type RouterWallet } from "@/app/lib/routers/pull"
-import { RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
+import { AtomicBatchRefusedError, RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
 import {
   BATCHED_STEP,
   resetWalletStepProgress,
@@ -34,7 +43,11 @@ const SPOKE_ABI = parseAbi(["function setUserPositionManager(address positionMan
 const NFT_ABI = parseAbi(["function approve(address to, uint256 tokenId)"])
 
 /** A wallet with a call queue over a chain where each token has `router` and `permit2` allowances. */
-function setup(mode: CallMode, allowances: Record<Address, { router: bigint; permit2?: bigint }> = {}, opts: { manager?: boolean } = {}) {
+function setup(
+  mode: CallMode,
+  allowances: Record<Address, { router: bigint; permit2?: bigint }> = {},
+  opts: { manager?: boolean; changesAllowance?: boolean } = {},
+) {
   const sentCalls: (readonly RouterCall[])[] = []
   const transactions: RouterCall[] = []
   const readContract = vi.fn(async ({ address, functionName, args }: { address: Address; functionName: string; args?: readonly unknown[] }) => {
@@ -49,6 +62,10 @@ function setup(mode: CallMode, allowances: Record<Address, { router: bigint; per
         return false
       case "targetKind":
         return 3
+      case "approve":
+        // `approve` asked as an eth_call: a token such as USDT reverts on changing a non-zero allowance.
+        if (opts.changesAllowance) return true
+        throw new Error("execution reverted")
       default:
         throw new Error(`${functionName} is not read when setup goes out as calls`)
     }
@@ -91,7 +108,10 @@ function setup(mode: CallMode, allowances: Record<Address, { router: bigint; per
 const decodedApprove = (call: RouterCall) => decodeFunctionData({ abi: ERC20_PERMIT_ABI, data: call.data }).args
 const manager = (call: RouterCall) => decodeFunctionData({ abi: SPOKE_ABI, data: call.data }).args
 
-afterEach(() => resetWalletStepProgress())
+afterEach(() => {
+  resetWalletStepProgress()
+  setCallModeProbe(undefined)
+})
 
 describe("setup as calls, never a signature", () => {
   it("queues an exact router approval of each short token's total and pulls nothing", async () => {
@@ -293,14 +313,14 @@ describe("planned wallet windows", () => {
   })
 
   it("folds a plan with setup into one window for an atomic wallet, and keeps it for one without", async () => {
-    expect(await planRouterPull(pullArgs("atomic"))).toEqual([BATCHED_STEP])
+    expect(await planRouterPull(pullArgs("atomic"))).toEqual([{ ...BATCHED_STEP, setup: [{ kind: "approve", token: GHO }, { kind: "transaction" }] }])
     expect(await planRouterPull(pullArgs("sequential"))).toEqual([{ kind: "approve", token: GHO }, { kind: "transaction" }])
     const firstDeposit: WalletStep[] = [
       { kind: "approve", purpose: "manager" },
       { kind: "approve", token: GHO },
       { kind: "transaction" },
     ]
-    expect(walletWindows(firstDeposit, "atomic")).toEqual([BATCHED_STEP])
+    expect(walletWindows(firstDeposit, "atomic")).toEqual([{ ...BATCHED_STEP, setup: firstDeposit }])
     expect(walletWindows([{ kind: "transaction" }], "atomic")).toEqual([{ kind: "transaction" }])
     expect(walletWindows(firstDeposit, null)).toEqual(firstDeposit)
   })
@@ -331,6 +351,103 @@ describe("which wallets batch", () => {
     expect(callModeOf({ capabilities: atomic, connector: uniswap, kind: "action" })).toBe("sequential")
     expect(callModeOf({ capabilities: atomic, connector: uniswap, kind: "swap" })).toBe("atomic")
     expect(callModeOf({ capabilities: atomic, connector: metamask, kind: "action" })).toBe("atomic")
-    expect(callModeOf({ capabilities: { atomic: { status: "unsupported" } }, connector: metamask, kind: "action" })).toBe("sequential")
+    // A wallet that cannot batch signs its setup, as before; Uniswap Extension sends it as calls, one at a time.
+    expect(callModeOf({ capabilities: { atomic: { status: "unsupported" } }, connector: metamask, kind: "action" })).toBeNull()
+    expect(callModeOf({ capabilities: null, connector: { id: "io.rabby", name: "Rabby Wallet" }, kind: "action" })).toBeNull()
+    expect(callModeOf({ capabilities: null, connector: uniswap, kind: "action" })).toBe("sequential")
+    expect(callModeOf({ capabilities: null, connector: uniswap, kind: "swap" })).toBe("sequential")
+  })
+})
+
+describe("a batch the wallet turns down, and one-by-one sends", () => {
+  it("leaves the manager's revocation out and keeps the calls under the one planned window", async () => {
+    const s = setup("atomic", { [GHO]: { router: 0n } })
+    await spokeManagerApproval({ chain: s.chain, wallet: s.wallet, spoke: SPOKE, router: ROUTER, deadline: 1n })
+    await buildPull({ chain: s.chain, wallet: s.wallet, spender: ROUTER, permit2: PERMIT2, legs: [{ token: GHO, amount: 100n }], deadline: 1n })
+    expect(s.batch.after).toHaveLength(1)
+    vi.mocked(s.batch.sendCalls!).mockRejectedValueOnce(Object.assign(new Error("unsupported"), { code: 5700 }))
+    const sent = await sendRouterCall({ chain: s.chain, wallet: s.wallet, call: ROUTER_CALL })
+    expect(sent.status).toBe("success")
+    // No window the review did not list: the approval stays, as a signed one does.
+    expect(s.transactions.map((c) => c.to)).toEqual([SPOKE, GHO, ROUTER])
+    expect(manager(s.transactions[0]!)).toEqual([ROUTER, true])
+    expect(walletStepProgress().map((event) => `${event.kind}:${event.phase}`)).toEqual(["transaction:waiting", "transaction:done"])
+    expect(walletStepStatuses([BATCHED_STEP], walletStepProgress())).toEqual(["done"])
+  })
+
+  it("plans and sends without a batch once a wallet turned one down", async () => {
+    const ask = vi.fn(async () => ({ atomic: { status: "supported" } }))
+    const key = { connectorId: "io.example", account: OWNER, chainId: 11155111 }
+    expect(supportsAtomicBatch(await cachedCapabilities(key, ask))).toBe(true)
+    markBatchRefused(OWNER, 11155111)
+    expect(supportsAtomicBatch(await cachedCapabilities(key, ask))).toBe(false)
+    expect(ask).toHaveBeenCalledTimes(1)
+  })
+
+  it("asks a wallet without EIP-5792 for its capabilities once per session", async () => {
+    const ask = vi.fn(async () => {
+      throw new Error("wallet_getCapabilities is not supported")
+    })
+    const key = { connectorId: "io.example", account: OWNER, chainId: 1 }
+    expect(await cachedCapabilities(key, ask)).toBeNull()
+    expect(await cachedCapabilities(key, ask)).toBeNull()
+    expect(ask).toHaveBeenCalledTimes(1)
+  })
+
+  it("reports each call one by one as the step the review planned: reset, approval and the position manager", async () => {
+    const s = setup("sequential", { [USDT]: { router: 5n } })
+    await spokeManagerApproval({ chain: s.chain, wallet: s.wallet, spoke: SPOKE, router: ROUTER, deadline: 1n })
+    await buildPull({ chain: s.chain, wallet: s.wallet, spender: ROUTER, permit2: PERMIT2, legs: [{ token: USDT, amount: 10n }], deadline: 1n })
+    await sendRouterCall({ chain: s.chain, wallet: s.wallet, call: ROUTER_CALL })
+    const plan: WalletStep[] = [
+      { kind: "approve", purpose: "manager" },
+      { kind: "reset", token: USDT },
+      { kind: "approve", token: USDT },
+      { kind: "transaction" },
+    ]
+    expect(walletStepProgress().filter((event) => event.phase === "waiting")).toEqual([
+      { kind: "approve", purpose: "manager", phase: "waiting" },
+      { kind: "reset", token: USDT, phase: "waiting" },
+      { kind: "approve", token: USDT, phase: "waiting" },
+      { kind: "transaction", phase: "waiting" },
+    ])
+    expect(walletStepStatuses(plan, walletStepProgress())).toEqual(["done", "done", "done", "done"])
+  })
+
+  it("never sends a call that must land with the router call on its own", async () => {
+    for (const mode of ["atomic", "sequential"] as const) {
+      const s = setup(mode)
+      s.batch.queued.push({ to: GHO, data: "0x01", atomicOnly: true })
+      if (s.batch.sendCalls) vi.mocked(s.batch.sendCalls).mockRejectedValueOnce(Object.assign(new Error("unsupported"), { code: 5760 }))
+      await expect(sendRouterCall({ chain: s.chain, wallet: s.wallet, call: ROUTER_CALL })).rejects.toBeInstanceOf(AtomicBatchRefusedError)
+      expect(s.transactions).toEqual([])
+      expect(s.batch.queued).toEqual([])
+    }
+  })
+})
+
+describe("allowance resets", () => {
+  it("zeroes a non-zero allowance first only for a token that refuses to change it", async () => {
+    const takes = setup("atomic", { [GHO]: { router: 5n } }, { changesAllowance: true })
+    await buildPull({ chain: takes.chain, wallet: takes.wallet, spender: ROUTER, permit2: PERMIT2, legs: [{ token: GHO, amount: 10n }], deadline: 1n })
+    expect(takes.batch.queued.map(decodedApprove)).toEqual([[ROUTER, 10n]])
+
+    const plan = await planPullSteps({
+      chain: takes.chain,
+      owner: OWNER,
+      chainId: 11155111,
+      spender: ROUTER,
+      permit2: PERMIT2,
+      legs: [{ token: GHO, amount: 10n }],
+      calls: "sequential",
+    })
+    expect(plan).toEqual([{ kind: "approve", token: GHO }])
+
+    const refuses = setup("atomic", { [USDT]: { router: 5n } })
+    await buildPull({ chain: refuses.chain, wallet: refuses.wallet, spender: ROUTER, permit2: PERMIT2, legs: [{ token: USDT, amount: 10n }], deadline: 1n })
+    expect(refuses.batch.queued.map(decodedApprove)).toEqual([
+      [ROUTER, 0n],
+      [ROUTER, 10n],
+    ])
   })
 })

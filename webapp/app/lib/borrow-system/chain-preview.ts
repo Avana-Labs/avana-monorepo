@@ -130,6 +130,7 @@ async function previewWalletSteps(
       owner,
       chainId: plan.chainId,
       call: plan.call,
+      pledge: plan.pledge,
       ...(deps.routers ? { routers: deps.routers } : {}),
       symbolOf,
       calls: (await deps.callMode?.(plan.chainId)) ?? null,

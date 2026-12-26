@@ -69,6 +69,8 @@ function useUmbrellaSession(deployments: UmbrellaDeployment[]) {
     groups.map((group) => ({ ...group, wallet: null, marketError: false, walletError: false })),
   )
   const [loaded, setLoaded] = useState(false)
+  /** The wallet (or guest) the chain was last read for: until it is the current one the page shows a kept copy. */
+  const [readFor, setReadFor] = useState<string | null>(null)
   const [transaction, setTransaction] = useState<UmbrellaTransaction>()
   const generation = useRef(0)
   const sending = useRef(false)
@@ -104,6 +106,7 @@ function useUmbrellaSession(deployments: UmbrellaDeployment[]) {
       })),
     )
     setLoaded(true)
+    setReadFor(account ?? GUEST_COPY)
     if (next.every((entry) => entry.market && !entry.marketError && !entry.walletError)) {
       saveDeviceCopy(UMBRELLA_COPY, account ?? GUEST_COPY, next.map(({ id, market, position }) => ({ id, market, position })))
     }
@@ -152,7 +155,7 @@ function useUmbrellaSession(deployments: UmbrellaDeployment[]) {
       setTransaction(status)
       try {
         const chain = await import("./chain")
-        const hash = await chain.sendUmbrellaAction(
+        const { hash, executedAmount } = await chain.sendUmbrellaAction(
           entry.deployments[0],
           account,
           action,
@@ -169,7 +172,8 @@ function useUmbrellaSession(deployments: UmbrellaDeployment[]) {
           },
           BigInt(entry.market?.priceUsd8 ?? 0),
         )
-        setTransaction({ ...status, hash, phase: "confirmed" })
+        // The receipt reads the amount the chain moved, when the logs show it.
+        setTransaction({ ...status, hash, ...(executedAmount ? { amount: executedAmount } : {}), phase: "confirmed" })
         return true
       } catch (error) {
         if (error instanceof Error && error.name === "UmbrellaWalletUnavailable") walletGate.connect()
@@ -192,6 +196,8 @@ function useUmbrellaSession(deployments: UmbrellaDeployment[]) {
   return {
     account,
     loaded,
+    /** False while the page shows the copy this device kept: actions wait for the chain read. */
+    live: readFor === (account ?? GUEST_COPY),
     act,
     refresh,
     connect: walletGate.connect,

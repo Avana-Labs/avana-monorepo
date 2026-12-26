@@ -46,6 +46,8 @@ describe("Umbrella page after a refresh", () => {
     expect(result.current.loaded).toBe(true)
     expect(result.current.entries[0]?.market).toMatchObject({ symbol: "USDC", priceUsd8: 100000000n })
     expect(result.current.entries[0]?.position).toMatchObject({ staked: 5n })
+    // Shown, not acted on: the actions wait for the chain read.
+    expect(result.current.live).toBe(false)
   })
 
   it("waits for the chain on a first visit", () => {
