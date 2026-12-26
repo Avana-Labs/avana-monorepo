@@ -1,7 +1,7 @@
 "use client"
 
 import { fixedDigits } from "@/app/lib/format"
-import { formatLtvPct } from "@/app/lib/borrow-market-rows"
+import { formatMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { poolSymbolsFromId, readablePoolName } from "@/app/lib/pool-names"
 import { feeTierLabel } from "@/app/lib/borrow-system/fee-tier"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
@@ -300,7 +300,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                         ) : (
                           <span className={DETAIL_FIGURE_CLASS}>
                             {shownPhoneFigure === "cf"
-                              ? formatLtvPct(row.collateralFactorPct)
+                              ? formatMaxLtvPct(row.collateralFactorPct)
                               : `${fixedDigits(row.sharePct, 2)}%`}
                           </span>
                         )}
@@ -313,7 +313,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                           "px-2 text-right max-sm:hidden",
                         )}
                       >
-                        {formatLtvPct(row.collateralFactorPct)}
+                        {formatMaxLtvPct(row.collateralFactorPct)}
                       </td>
                       <td
                         className={cn(

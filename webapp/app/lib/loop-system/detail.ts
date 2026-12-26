@@ -10,7 +10,7 @@ import { loopMarketsFromRows, type LoopBorrowData, type ServerLoopMarketDetail }
 import { resolveLoopTokenLogo } from "./token-logo"
 import { formatTokenAmount, fixedDigits, formatMultiple } from "@/app/lib/format"
 import { formatNumber } from "@/app/lib/currency/format"
-import { formatLtvPct, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
+import { formatMaxLtvPct, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { formatWalletLabel } from "@/app/lib/detail-page/transaction-history"
 import { loopMarketToRow } from "./read-model"
 import { loopQuotedLeverage } from "./leverage-limits"
@@ -308,7 +308,7 @@ export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): Qu
   const { market } = detail
   return [
     // The Loop list's precision ("73.5%", "74%"), so the two never read 74.00% and 74%.
-    { id: "maxLtv", label: t("Max LTV"), value: formatLtvPct(market.collateralFactor * 100) },
+    { id: "maxLtv", label: t("Max LTV"), value: formatMaxLtvPct(market.collateralFactor * 100, market.liquidationThreshold != null ? market.liquidationThreshold * 100 : undefined) },
     // The leverage Net APY is quoted at, as the Loop list's column, so the two figures describe one loop (a max leverage beside an APY at the target read as that APY at max).
     {
       id: "leverage",

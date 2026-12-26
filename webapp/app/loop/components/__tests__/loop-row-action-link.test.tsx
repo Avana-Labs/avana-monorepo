@@ -36,13 +36,14 @@ import type { LoopMarketRow } from "@/app/lib/loop-system/types"
 import { installMarketAddresses, knownMarketHref, marketHref } from "@/app/lib/market-address/book"
 import { chainMarketAddresses } from "@/app/lib/market-address/chain-addresses"
 import { ExploreLoopsMarketsTable, loopMarketIdOf, loopRowMarketId } from "../explore-loops-markets-table"
+import { actionOfHref } from "@/app/lib/action-system/contracts"
+import { actionLinkState } from "@/app/lib/action-system/action-links"
 
 afterEach(() => cleanup())
 
 const marketOf = (url: string, action: string) => {
-  const parsed = new URL(url, "https://app.test")
-  expect(parsed.pathname).toBe(`/actions/${action}`)
-  return parsed.searchParams.get("market") ?? ""
+  expect(actionOfHref(url)?.kind).toBe(action)
+  return actionLinkState(url)?.market ?? ""
 }
 
 /** The markets each row's Loop button, and its Deleverage and Close menu items, open, in row order. */

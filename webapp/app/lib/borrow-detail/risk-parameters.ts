@@ -1,5 +1,7 @@
 import type { AboutCard, QuickStat } from "@/app/lib/borrow-detail"
 import type { ProtocolParameterRow } from "@/app/lib/borrow-detail/protocol-parameters"
+import { formatMaxLtvPct } from "@/app/lib/borrow-market-rows"
+import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 type ParameterInput = Pick<ProtocolParameterRow, "id" | "label" | "value"> | Pick<QuickStat, "id" | "label" | "value">
 type GovernanceParameters = NonNullable<AboutCard["governanceParameters"]>
@@ -10,7 +12,21 @@ export const LIQUIDATION_BONUS_LABEL = "Liquidation bonus"
 const LIQUIDATION_BONUS_ALIASES = new Set(["liquidation penalty", "liquidation bonus", "max liquidation bonus"])
 
 export const MAX_LTV_LABEL = "Max LTV"
+/** The collateral factor's name in a changelog: its value is where liquidation starts, not the Max LTV the tables show. */
+export const LIQUIDATION_AT_LABEL = "Liquidation at"
 const MAX_LTV_ALIASES = new Set(["collateral factor", "max ltv", "ltv", "cf"])
+
+const percentOf = (value: string | undefined): number | null => {
+  if (!value || !/%/.test(value)) return null
+  const numeric = Number.parseFloat(plainFigure(value).replace(/[^0-9.-]/g, ""))
+  return Number.isFinite(numeric) && numeric > 0 ? numeric : null
+}
+
+/** The Max LTV a parameter list shows from its collateral factor and liquidation threshold ("75.00%" → "68%"). */
+export function maxLtvParameterValue(collateralFactor: string | undefined, liquidationThreshold?: string): string | undefined {
+  const cf = percentOf(collateralFactor)
+  return cf == null ? collateralFactor : formatMaxLtvPct(cf, percentOf(liquidationThreshold) ?? cf)
+}
 
 /** A parameter name as the page shows it: the liquidation bonus and the Max LTV under their one names, any other name as reported. */
 function pledgeName(name: string, set: GovernanceParameterSet): string {
@@ -21,6 +37,12 @@ export function canonicalParameterName(name: string): string {
   const key = name.trim().toLowerCase()
   if (LIQUIDATION_BONUS_ALIASES.has(key)) return LIQUIDATION_BONUS_LABEL
   return MAX_LTV_ALIASES.has(key) ? MAX_LTV_LABEL : name
+}
+
+/** A changelog row's name: a collateral factor change states the liquidation line, so it reads "Liquidation at", never the Max LTV the tables derive from it. */
+function changelogParameterName(name: string): string {
+  const canonical = canonicalParameterName(name)
+  return canonical === MAX_LTV_LABEL || /^liquidation threshold$/i.test(name.trim()) ? LIQUIDATION_AT_LABEL : canonical
 }
 
 /** The collateral risk premium (Risk Module), the oracle (Oracle Configuration) and the liquidation threshold (equal to the collateral factor in Aave V4) show elsewhere, so they are not repeated here. */
@@ -148,19 +170,27 @@ export function normalizeGovernanceParameters(
   const specs: readonly ParameterSpec[] = set === "asset" ? ASSET_RISK_PARAMETERS : LEND_RISK_PARAMETERS
   // A pool page's cap is what can be pledged: "Pledge capacity", never "Deposit capacity" (repeat).
   const pledge = set === "collateral"
+  // Max LTV from the collateral factor, once: a list normalized before carries it under "maxLtv".
+  const derivedMaxLtv = byId.get("maxLtv")
+  const threshold = byId.get("liquidationThreshold") ?? byLabel.get("liquidation threshold") ?? byLabel.get("liquidation at")
   const parameters = specs
     .map((spec) => pickParameter(spec, byId, byLabel))
+    .map((parameter) =>
+      parameter.id !== "collateralFactor"
+        ? parameter
+        : { ...parameter, id: "maxLtv", value: derivedMaxLtv?.value ?? maxLtvParameterValue(parameter.value, threshold?.value) ?? parameter.value },
+    )
     .map((parameter) => (pledge && parameter.label === "Deposit capacity" ? { ...parameter, label: "Pledge capacity", description: "Maximum total pledged collateral allowed before the cap is reached" } : parameter))
 
   // The rich governance changelog (services/convex `parameterChanges`): real previous → current transitions with source/executor/category. This is the authoritative changelog and drives the paginated detail table.
   const fromGovernance =
     about.governanceParameters?.changelog
       .filter((entry) => !isIrmLabel(entry.parameter))
-      .map((entry) => ({ ...entry, parameter: pledgeName(canonicalParameterName(entry.parameter), set) })) ?? []
+      .map((entry) => ({ ...entry, parameter: pledgeName(changelogParameterName(entry.parameter), set) })) ?? []
 
   const fromHistory = about.history.map((entry, index) => ({
     id: `${entry.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${index}`,
-    parameter: canonicalParameterName(entry.title),
+    parameter: changelogParameterName(entry.title),
     previous: "—",
     current: entry.description ?? "Updated",
     date: entry.date,

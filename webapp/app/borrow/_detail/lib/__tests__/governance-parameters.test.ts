@@ -23,7 +23,8 @@ describe("risk parameter normalization", () => {
     )
 
     expect(about.governanceParameters?.parameters.map((parameter) => parameter.label)).toEqual(RISK_PARAMETER_LABELS)
-    expect(about.governanceParameters?.parameters.map((parameter) => parameter.value)).toEqual(["63.5%", "—", "—", "—"])
+    // Max LTV is the safe borrow limit: the collateral factor over a health factor of 1.10 (63.5% → 58%).
+    expect(about.governanceParameters?.parameters.map((parameter) => parameter.value)).toEqual(["58%", "—", "—", "—"])
   })
 
   it("keeps the four parameters of a full set and drops the ones shown elsewhere", () => {
@@ -47,7 +48,20 @@ describe("risk parameter normalization", () => {
     })
 
     expect(about.parameters.map((parameter) => parameter.label)).toEqual(RISK_PARAMETER_LABELS)
-    expect(about.parameters.map((parameter) => parameter.value)).toEqual(["78.00%", "5.00% - 5.55%", "$120.0M", "$40.0M"])
+    // The lesser of the collateral factor and the liquidation threshold at a health factor of 1.10 (83% / 1.10 = 75%).
+    expect(about.parameters.map((parameter) => parameter.value)).toEqual(["75%", "5.00% - 5.55%", "$120.0M", "$40.0M"])
+  })
+
+  it("derives the Max LTV once, however many times the page normalizes the list", () => {
+    const about = withGovernanceParameterView(
+      { description: "x", stats: [], history: [] },
+      [
+        { id: "collateralFactor", label: "Collateral factor", value: "75.00%" },
+        { id: "liquidationThreshold", label: "Liquidation threshold", value: "75.00%" },
+      ],
+    )
+    expect(about.governanceParameters?.parameters[0]).toMatchObject({ label: "Max LTV", value: "68%" })
+    expect(normalizeGovernanceParameters(about).parameters[0]).toMatchObject({ label: "Max LTV", value: "68%" })
   })
 
   // The Sandbox USDC borrow page listed Max LTV, Deposit capacity and Liquidation bonus, a collateral's.
@@ -98,7 +112,8 @@ describe("risk parameter normalization", () => {
     expect(about.changelog.map((change) => change.parameter)).toEqual([
       "Liquidation bonus",
       "Liquidation bonus",
-      "Max LTV",
+      // A collateral factor change states where liquidation starts, not the Max LTV the tables derive from it.
+      "Liquidation at",
     ])
   })
 })

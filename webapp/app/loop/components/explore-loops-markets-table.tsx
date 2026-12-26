@@ -46,7 +46,7 @@ import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
 import { chainName } from "@/app/lib/chains"
 import { CapacityFilled } from "@/app/components/capacity-filled"
-import { formatLtvPct } from "@/app/lib/borrow-market-rows"
+import { formatMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { HoverActionGroup, PhoneFigureMenu, SortHeaderButton } from "@/app/components/market-table-primitives"
 import {
   TABLE_ACTION_BUTTON,
@@ -459,7 +459,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
   const router = useRouter()
   const subline = row.category ? loopCategoryLabel(t, row.category) : loopFeeModeLabel(row.fee, t)
   const collateralFactorLabel =
-    row.collateralFactor != null ? `${formatLtvPct(row.collateralFactor * 100)} ${t("Max LTV")}` : null
+    row.collateralFactor != null ? `${formatMaxLtvPct(row.collateralFactor * 100, row.liquidationThreshold != null ? row.liquidationThreshold * 100 : undefined)} ${t("Max LTV")}` : null
   const morph = useMorphSource({
     href: row.href,
     title: translateLoopMarketTitle(t, row.protocol, row.asset),

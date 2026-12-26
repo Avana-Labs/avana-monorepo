@@ -8,7 +8,6 @@ import { AssetPairIcons } from "@/app/components/asset-cell"
 import { buildLoopAvailableMarketRows } from "@/app/dashboard/_rewards-components/account-sections-shared"
 import { buildDashboardLoopRows } from "@/app/dashboard/dashboard-loop-tab"
 import {
-  loopPairLabel,
   loopPositionActionHref,
   type DashboardLoopRow,
 } from "@/app/dashboard/loop-collateral-table"
@@ -106,10 +105,11 @@ function loopColumns(t: (key: string) => string): LpTableColumn[] {
   ]
 }
 
+/** From 1024 to 1279 the 595px row keeps the pair's two lines whole: Max leverage, which the Net APY's "at 3.42×" already sums up, shows from 1280. */
 function availableColumns(t: (key: string) => string): LpTableColumn[] {
   return [
     { id: "available", label: t("Available"), px: 130 },
-    { id: "leverage", label: t("Max leverage"), px: 108 },
+    { id: "leverage", label: t("Max leverage"), px: 108, wideOnly: true },
     { id: "apr", label: t("Net APY"), px: 104 },
   ]
 }
@@ -304,10 +304,13 @@ function LoopPairIcon({ market }: { market: DashboardLoopRow["market"] }) {
   )
 }
 
-function loopDetail(market: DashboardLoopRow["market"], t: (key: string) => string): string {
-  const kind = t(loopKindKey(market))
-  if (loopPairLabel(market) === market.pairLabel) return kind
-  return `${kind} · ${t("borrows {symbol}").replace("{symbol}", formatTokenDisplaySymbol(market.debt.symbol))}`
+const LOOP_KIND_SHORT: Readonly<Record<string, string>> = { stable: "Stable", "blue-chip": "Blue-chip", smart: "Smart" }
+
+/** The pair's second line, short enough for the narrowest row: the loop's kind and what it borrows ("Blue-chip · GHO debt"). */
+export function loopDetail(market: Pick<DashboardLoopRow["market"], "category" | "debt">, t: (key: string) => string): string {
+  const short = LOOP_KIND_SHORT[String(market.category)]
+  const kind = short ? t(short) : t(loopKindKey(market))
+  return `${kind} · ${t("{symbol} debt").replace("{symbol}", formatTokenDisplaySymbol(market.debt.symbol))}`
 }
 
 /** One loop (lp-row-final): its pair over its kind, its collateral over its debt, its net APY over its leverage, then one Loop button and the chevron that opens its card: health, leverage, how much of its limit the debt uses, its fee and borrow APRs, the bar, a sentence on its year of fees and interest over the deposit, then Deleverage and Close. */

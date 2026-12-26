@@ -20,7 +20,7 @@ import {
   type PendingMarketRow,
 } from "@/app/lib/data/borrow-domain"
 import { borrowMarketDetailPath } from "@/app/lib/borrow-routes"
-import { formatBorrowPairLabel, formatLtvPct } from "@/app/lib/borrow-market-rows"
+import { formatBorrowPairLabel, formatLtvPct, formatMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { liquidationThresholdPctFromMaxLtvPct } from "@/app/lib/borrow-system/liquidation-threshold"
 import { BorrowableAssetsPanel } from "./borrowable-assets-table"
 import { TokenBubble } from "./atoms"
@@ -65,6 +65,9 @@ import { sectionsForRows, useFirstPaintParts } from "@/app/lib/ui/use-first-pain
 import { groupedRowsOnFirstScreen } from "@/app/lib/navigation/first-screen"
 import { shownFrom, useWindowTier, type WindowTier } from "@/app/lib/ui/use-window-tier"
 import { WindowFigureCell } from "@/app/lib/ui/window-figure-cell"
+import { useSteadyOrder } from "@/app/lib/ui/use-steady-order"
+
+const poolRowId = (pool: BorrowPoolRow) => pool.id
 
 type CollateralPoolsTableProps = {
   groups: ReadonlyArray<DexGroup>
@@ -282,7 +285,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
           ) : phoneFigure === "apr" ? (
             formatApy((pool.aprMin + pool.aprMax) / 2)
           ) : phoneFigure === "ltv" ? (
-            formatLtvPct(pool.ltv)
+            formatMaxLtvPct(pool.ltv)
           ) : (
             compact(pool.tvlUsd)
           )
@@ -299,7 +302,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
     ) : null}
     {drawsColumn(tier, "ltv") ? (
     <td className={cn(TABLE_CELL_PADDING, COLLATERAL_TABLE_LAYOUT.cell.ltv, TABLE_ROW_HOVER_BG)}>
-      <div className={cn(TABLE_CELL_NUMERIC, "font-data")}>{formatLtvPct(pool.ltv)}</div>
+      <div className={cn(TABLE_CELL_NUMERIC, "font-data")}>{formatMaxLtvPct(pool.ltv)}</div>
       {liquidationThresholdCaption(pool) ? (
         <div className={cn(TABLE_CELL_CAPTION, "font-data tabular-nums")}>
           {t("LT")}: {liquidationThresholdCaption(pool)}
@@ -413,29 +416,27 @@ function CollateralDesktopTable({
     onViewChange({ ...view, sortKey: nextKey, sortDirection: nextKey === "asset" ? "asc" : "desc" })
   }
 
-  const sortedRows = useMemo(() => {
-    const direction = sortDirection === "asc" ? 1 : -1
-
-    return [...rows].sort((a, b) => {
-      switch (sortKey) {
-        case "apy":
-          return ((a.aprMin + a.aprMax) / 2 - (b.aprMin + b.aprMax) / 2) * direction
-        case "cf":
-          return (a.ltv - b.ltv) * direction
-        case "deposits":
-          return (a.tvlUsd - b.tvlUsd) * direction
-        case "capacityFilled":
-          return ((a.capacityFilledPct ?? -1) - (b.capacityFilledPct ?? -1)) * direction
-        case "asset":
-        default:
-          return (
-            `${a.visuals[0].symbol}/${a.visuals[1].symbol}`.localeCompare(
-              `${b.visuals[0].symbol}/${b.visuals[1].symbol}`,
-            ) * direction
-          )
-      }
-    })
-  }, [rows, sortDirection, sortKey])
+  const direction = sortDirection === "asc" ? 1 : -1
+  // Sorted once per sort the user picks: figures that load later never move a row under the pointer.
+  const sortedRows = useSteadyOrder(rows, poolRowId, `${sortKey}:${sortDirection}`, (a, b) => {
+    switch (sortKey) {
+      case "apy":
+        return ((a.aprMin + a.aprMax) / 2 - (b.aprMin + b.aprMax) / 2) * direction
+      case "cf":
+        return (a.ltv - b.ltv) * direction
+      case "deposits":
+        return (a.tvlUsd - b.tvlUsd) * direction
+      case "capacityFilled":
+        return ((a.capacityFilledPct ?? -1) - (b.capacityFilledPct ?? -1)) * direction
+      case "asset":
+      default:
+        return (
+          `${a.visuals[0].symbol}/${a.visuals[1].symbol}`.localeCompare(
+            `${b.visuals[0].symbol}/${b.visuals[1].symbol}`,
+          ) * direction
+        )
+    }
+  })
 
   const sortHeader = (key: typeof sortKey, label: string, hint?: string, wrap?: boolean) => (
     <SortHeaderButton
@@ -522,7 +523,7 @@ function CollateralDesktopTable({
           ) : null}
         </tr>
       </thead>
-      <tbody key={`collateral-${sortKey}-${sortDirection}-${sortedRows.length}`}>
+      <tbody key={`collateral-${sortKey}-${sortDirection}`}>
         {sortedRows.map((pool, index) => (
           <CollateralPoolRow
             key={pool.id}

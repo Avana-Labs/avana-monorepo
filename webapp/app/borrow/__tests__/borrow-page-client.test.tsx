@@ -95,7 +95,7 @@ describe("BorrowPageHero", () => {
     // "Fee"; it is a liquidity pool), the fee APY's full name being the APY's tooltip.
     const pair = screen.getByText("WETH / USDC")
     const secondLine = pair.nextElementSibling as HTMLElement
-    expect(Array.from(secondLine.children).map((part) => part.textContent)).toEqual(["78% LTV", "·", "5.30% APY"])
+    expect(Array.from(secondLine.children).map((part) => part.textContent)).toEqual(["71% LTV", "·", "5.30% APY"])
     expect(within(secondLine).getByText("5.30% APY")).toHaveAttribute("title", "Fee APY")
     expect(screen.queryByText(/Fee APY|Max LTV/)).not.toBeInTheDocument()
   })

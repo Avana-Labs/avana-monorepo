@@ -8,7 +8,7 @@ import { boundedFeeUsd } from "@sandbox/app/lib/sandbox-engine/sandbox/transacti
 import { avanaPlatformFeeUsd } from "@sandbox/app/lib/action-system/formatters"
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 import { formatActionFeeSummary } from "@/app/lib/action-system/formatters"
-import { formatLtvPct } from "@/app/lib/borrow-market-rows"
+import { formatLtvPct, formatMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { formatMultiple } from "@/app/lib/format"
 import { buildLoopDebtStats, buildLoopMarketRates, type LoopMarketDetail } from "@/app/lib/loop-system/detail"
 import { loopMarketToRow } from "@/app/lib/loop-system/read-model"
@@ -261,8 +261,10 @@ describe("Loop", () => {
       expect(netApy.value, market.id).toBe(row.apy)
       // The leverage it is quoted at stays on the row's data (no "at X×" is shown beside Net APY).
       if (market.targetLeverage != null) expect(row.apyLeverage, market.id).toBe(formatMultiple(market.targetLeverage))
-      // Max LTV at the list's precision.
-      expect(rates.find((stat) => stat.id === "maxLtv")?.value, market.id).toBe(formatLtvPct(market.collateralFactor * 100))
+      // Max LTV as the list shows it: the borrow limit at a safe health factor.
+      expect(rates.find((stat) => stat.id === "maxLtv")?.value, market.id).toBe(formatMaxLtvPct(row.collateralFactor * 100, row.liquidationThreshold != null ? row.liquidationThreshold * 100 : undefined))
+      // A 50% collateral factor under a 65% liquidation threshold stays 50%: the safe limit (65 / 1.10) is above it.
+      if (market.id === "aave-gho--gho") expect(rates.find((stat) => stat.id === "maxLtv")?.value).toBe("50%")
     }
   })
 })

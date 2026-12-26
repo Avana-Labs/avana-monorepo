@@ -9,6 +9,7 @@ import { lpTokenPriceUsd, type WeightedConstituent } from "@/app/lib/prices/lp-t
 import { canonicalPriceUsd } from "@/app/lib/prices/canonical"
 import { compareBorrowSections } from "@/app/lib/borrow-system/section-order"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
+import { SAFE_BORROW_HEALTH_FACTOR } from "@/app/lib/borrow-system/borrow-limits"
 
 export type BorrowDexId = string
 
@@ -105,6 +106,18 @@ export function poolLpTokenPriceUsd(pool: Pick<BorrowPoolRow, "constituents">): 
 export function formatLtvPct(ltv: number): string {
   const rounded = Math.round(ltv * 10) / 10
   return `${Number.isInteger(rounded) ? rounded : fixedDigits(rounded, 1)}%`
+}
+
+/** Max LTV (%) as every table and chip shows it: the most a borrow takes before the safe health factor of 1.10 (the Max and "Borrowing power" of every form). The collateral factor itself is where liquidation starts ("Liquidation at"). */
+export function maxLtvPctFromCollateralFactor(collateralFactorPct: number, liquidationThresholdPct = collateralFactorPct): number {
+  if (!(Number.isFinite(collateralFactorPct) && collateralFactorPct > 0)) return 0
+  const threshold = Number.isFinite(liquidationThresholdPct) && liquidationThresholdPct > 0 ? liquidationThresholdPct : collateralFactorPct
+  return Math.min(collateralFactorPct, threshold / SAFE_BORROW_HEALTH_FACTOR)
+}
+
+/** "68%" for a 75% collateral factor. */
+export function formatMaxLtvPct(collateralFactorPct: number, liquidationThresholdPct?: number): string {
+  return `${Math.round(maxLtvPctFromCollateralFactor(collateralFactorPct, liquidationThresholdPct))}%`
 }
 
 /** Markets can mix native "ETH" and wrapped "WETH" labels for the same underlying collateral asset; collapse the bare native symbol to WETH so an identical asset never reads as two different tokens. */

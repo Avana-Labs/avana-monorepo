@@ -4,7 +4,7 @@ import { useMemo } from "react"
 import { CarouselArrowButtons, useOverflowCarousel } from "@/app/components/carousel-arrow-buttons"
 import type { BorrowCatalogData } from "@/app/lib/data/providers/borrow"
 import { borrowMarketDetailPath } from "@/app/lib/borrow-routes"
-import { formatBorrowPairLabel, formatLtvPct } from "@/app/lib/borrow-market-rows"
+import { formatBorrowPairLabel, formatMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { formatApy } from "@/app/lib/format"
 import { borrowPoolFilterItem } from "@/app/lib/markets/filters"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -61,7 +61,7 @@ function buildHeroCards(
       href: borrowMarketDetailPath(pool.id),
       pool,
       title: formatBorrowPairLabel(pool),
-      value: `${formatLtvPct(pool.ltv)} ${labels.maxLtv}`,
+      value: `${formatMaxLtvPct(pool.ltv)} ${labels.maxLtv}`,
       delta: `${formatApy(averageApr(pool))} ${labels.feeApr}`,
       deltaTitle: labels.feeAprTitle,
       deltaClassName: "text-foreground",

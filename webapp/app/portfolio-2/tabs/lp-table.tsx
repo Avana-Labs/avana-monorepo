@@ -160,7 +160,11 @@ export function LpAssetCell({
         <span className={cn("block truncate", TABLE_CELL_CLASS)}>{pair}</span>
         <span className={cn("flex min-w-0 items-center gap-1.5 whitespace-nowrap", TABLE_CAPTION_CLASS)}>
           <VenueIcon venue={venue} size="sm" />
-          {detail ? <span className="min-w-0 truncate">{detail}</span> : null}
+          {detail ? (
+            <span className="min-w-0 truncate" title={typeof detail === "string" ? detail : undefined}>
+              {detail}
+            </span>
+          ) : null}
         </span>
       </span>
     </span>
