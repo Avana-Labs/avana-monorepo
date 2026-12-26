@@ -21,6 +21,7 @@ import { askAIBackendClient } from "../ask-ai-convex-boundary"
 import {
   ASK_AI_PENDING_PROPOSAL,
   ASK_AI_PROPOSAL_PENDING_EVENT,
+  ASK_AI_RUN_WHEN_SHOWN_EVENT,
   ASK_AI_VOICE_CANCEL_EVENT,
   ASK_AI_VOICE_CONFIRM_EVENT,
   takeQueuedAnswer,
@@ -409,8 +410,14 @@ export function AskAIActionProposal({
       closePanel?.()
       void saveProposalOutcome(proposal.saved, "cancelled")
     }
+    // Confirmed on the server after this card showed: it runs now, whichever of the two came first.
+    const onConfirmedThere = (event: Event) => {
+      if ((event as CustomEvent<unknown>).detail !== cardKey || !isNewest()) return
+      if (takeQueuedAnswer(cardKey) === "confirm") onConfirm()
+    }
     window.addEventListener(ASK_AI_VOICE_CONFIRM_EVENT, onConfirm)
     window.addEventListener(ASK_AI_VOICE_CANCEL_EVENT, onCancel)
+    window.addEventListener(ASK_AI_RUN_WHEN_SHOWN_EVENT, onConfirmedThere)
     if (isNewest()) {
       // The card's action: a yes that names another action is no yes for it.
       w[ASK_AI_PENDING_PROPOSAL] = cardActionOf(proposal) ?? true
@@ -423,6 +430,7 @@ export function AskAIActionProposal({
     return () => {
       window.removeEventListener(ASK_AI_VOICE_CONFIRM_EVENT, onConfirm)
       window.removeEventListener(ASK_AI_VOICE_CANCEL_EVENT, onCancel)
+      window.removeEventListener(ASK_AI_RUN_WHEN_SHOWN_EVENT, onConfirmedThere)
       if (isNewest() || !document.contains(anchorRef.current)) delete w[ASK_AI_PENDING_PROPOSAL]
     }
   }, [answered, proposal, inline, active, pendingKey, cardKey, done, dropped, replaced])

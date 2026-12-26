@@ -730,6 +730,7 @@ export function Composer({
       return
     }
     sentByVoiceRef.current = spoken
+    voice.sent()
     let images: AskAISentImage[] = []
     flushSync(() => {
       onChange("")

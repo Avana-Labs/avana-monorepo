@@ -91,10 +91,14 @@ function dropQueuedAnswer() {
   queued?.taken(false)
 }
 
+/** Fired with a card's key when the server confirmed it: a card already on screen runs then, one that shows later as it shows. */
+export const ASK_AI_RUN_WHEN_SHOWN_EVENT = "avana:ask-ai-run-when-shown"
+
 /** Cards a yes sent from this page confirmed on the server: each runs once, whenever it shows (after its reply's reveal). */
 const confirmedHere = new Set<string>()
 export function runWhenShown(key: string) {
   confirmedHere.add(key)
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(ASK_AI_RUN_WHEN_SHOWN_EVENT, { detail: key }))
 }
 
 /** A yes or no that waits for the card it answers; the card takes it as it shows. */
@@ -311,6 +315,8 @@ export type VoiceInput = {
   stop: (options?: { now?: boolean }) => Promise<string>
   /** Stops listening and leaves the input alone. */
   takeOver: () => void
+  /** The box's words were sent: words the server returns late for the last dictation are dropped, not put in the next message. */
+  sent: () => void
 }
 
 /**
@@ -345,6 +351,8 @@ export function useVoiceInput({
   inputRefRef.current = inputRef
   const caretAfterWrite = useRef<number | null>(null)
   const session = useRef<{ stop: (now?: boolean) => Promise<string>; takeOver: () => void } | null>(null)
+  /** The last dictation: once its words were sent, nothing it hears later goes in the box. */
+  const lastDictation = useRef<{ sent: boolean } | null>(null)
   // The browser is asking for the mic: a second tap must not open another one.
   const opening = useRef(false)
   const mounted = useRef(true)
@@ -406,6 +414,8 @@ export function useVoiceInput({
       mic.getTracks().forEach((track) => track.stop())
       return
     }
+    const draft = { sent: false }
+    lastDictation.current = draft
     /** Words written while the page was away: the next page picks them up (live.end). */
     let away = ""
     /** At the caret: in the middle when the person put the caret there, at the end otherwise. */
@@ -587,8 +597,9 @@ export function useVoiceInput({
             inFlight.delete(part)
             cutAt.delete(part)
             if (over === "dropped") return
-            // Written after the stop gave up waiting, with no browser words standing in: they still go in the box.
-            if (settled) return void (!Speech && text && insert(text))
+            // Written after the stop gave up waiting, with no browser words standing in: they still go in the box,
+            // unless the box was sent meanwhile.
+            if (settled) return void (!Speech && text && !draft.sent && insert(text))
             // The server's words alone are a yes or no to the card (the browser may have none): it answers the card.
             if (text && !wroteAny && inFlight.size === 0 && (over || lastHeard <= ended) && answersCard(text) && answerCard(text)) return
             // The server could not write it, or heard nothing where the browser heard words: the browser's words go in.
@@ -700,7 +711,10 @@ export function useVoiceInput({
     [],
   )
   const takeOver = useCallback(() => session.current?.takeOver(), [])
-  return { supported, recording, finishing, error, wave, preview, start, stop, takeOver }
+  const sent = useCallback(() => {
+    if (lastDictation.current) lastDictation.current.sent = true
+  }, [])
+  return { supported, recording, finishing, error, wave, preview, start, stop, takeOver, sent }
 }
 
 /**

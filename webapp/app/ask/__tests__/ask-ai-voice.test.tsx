@@ -33,6 +33,24 @@ function Harness({ initial = "", onSend = vi.fn() }: { initial?: string; onSend?
   )
 }
 
+/** A composer that clears the box when it sends, as Ask AI's does. */
+function SendingHarness({ onSend }: { onSend: (t: string) => void }) {
+  const [value, setValue] = useState("")
+  const voice = useVoiceInput({ value, onChange: setValue })
+  const send = async () => {
+    const text = await voice.stop({ now: true })
+    voice.sent()
+    setValue("")
+    onSend(text)
+  }
+  return (
+    <div>
+      <textarea data-testid="input" value={value} onChange={(event) => setValue(event.currentTarget.value)} />
+      {voice.recording ? <button data-testid="send" onClick={() => void send()} /> : <AskAIVoiceButton voice={voice} />}
+    </div>
+  )
+}
+
 class FakeRecognition {
   static last: FakeRecognition
   lang = ""
@@ -246,6 +264,33 @@ describe("Ask AI voice", () => {
       await flush()
       expect(onSend).toHaveBeenCalledWith("repay my GHO")
     } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("without the browser's speech service, words the server writes after a Send gave up waiting stay out of the box", async () => {
+    vi.useFakeTimers()
+    const w = window as unknown as Record<string, unknown>
+    delete w.webkitSpeechRecognition
+    Object.assign(window, { MediaRecorder: FakeMediaRecorder })
+    let write: (value: { text: string }) => void = () => {}
+    try {
+      backend.on = true
+      backend.action.mockReturnValue(new Promise((resolve) => (write = resolve)))
+      const onSend = vi.fn()
+      render(<SendingHarness onSend={onSend} />)
+      await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+      await act(async () => void vi.advanceTimersByTime(1200))
+      await act(async () => fireEvent.click(screen.getByTestId("send")))
+      await act(async () => void vi.advanceTimersByTime(7000))
+      await flush()
+      expect(onSend).toHaveBeenCalledTimes(1)
+      expect(backend.action).toHaveBeenCalled()
+      await act(async () => write({ text: "repay my GHO" }))
+      await flush()
+      expect(input().value).toBe("")
+    } finally {
+      w.webkitSpeechRecognition = FakeRecognition
       vi.useRealTimers()
     }
   })

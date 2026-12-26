@@ -102,6 +102,17 @@ async function pauseSender(ctx: MutationCtx, subject: string, reason: Trip, now:
 
 /** One dictation's id, sent with each of its phrases: they count as one recording. */
 export const VOICE_SESSION = /^[A-Za-z0-9_-]{8,64}$/
+/** How long after its first phrase one dictation id still covers phrases: an id kept longer starts another recording. */
+const DICTATION_MS = 10 * 60 * 1_000
+
+/** The recording a phrase of dictation `session` belongs to: the one its id opened in the last 10 minutes, else a new one. */
+function dictationOf(kept: Doc<"askAIBotGuard">["recent"], session: string, now: number): string {
+  const prefix = `${session}@`
+  const open = kept.find(
+    (event) => event.seconds === undefined && event.text?.startsWith(prefix) && now - Number(event.text.slice(prefix.length)) < DICTATION_MS,
+  )
+  return open?.text ?? `${prefix}${now}`
+}
 
 /**
  * Voice has no cap; a sender whose recordings arrive faster than a person speaks gets the same pause as bot-speed
@@ -112,7 +123,7 @@ export async function recordAskAIVoice(ctx: MutationCtx, subject: string, second
   const key = `v:${subject}`
   const row = await guardRow(ctx, key)
   const kept = (row?.recent ?? []).filter((event) => event.at > now - GUARD.voiceWindowMs)
-  const dictation = session && VOICE_SESSION.test(session) ? session : undefined
+  const dictation = session && VOICE_SESSION.test(session) ? dictationOf(kept, session, now) : undefined
   const recent = [...kept, seconds === undefined ? { at: now, ...(dictation ? { text: dictation } : {}) } : { at: now, seconds }].slice(-MAX_VOICE_RECENT)
   const sent = new Set(
     recent.flatMap((event, index) => (event.seconds === undefined && event.at > now - GUARD.burstWindowMs ? [event.text ?? `#${index}`] : [])),

@@ -179,6 +179,21 @@ describe("one yes runs the card", () => {
     expect(taken).toBe(true)
   })
 
+  it("a card the server confirmed runs once also when it showed before the confirmation was read", async () => {
+    setKnownPendingCard("m2:0", "borrow:borrow")
+    render(<AskAIActionProposal proposal={{ ...borrow("m2"), confirmed: true }} />)
+    await flush()
+    expect(walletPrompt).not.toHaveBeenCalled()
+    act(() => runWhenShown("m2:0"))
+    await flush()
+    for (let i = 0; i < 4; i++) await act(async () => void vi.advanceTimersByTime(250))
+    expect(walletPrompt).toHaveBeenCalledTimes(1)
+    act(() => runWhenShown("m2:0"))
+    await flush()
+    for (let i = 0; i < 4; i++) await act(async () => void vi.advanceTimersByTime(250))
+    expect(walletPrompt).toHaveBeenCalledTimes(1)
+  })
+
   it("a card the server confirmed waits for its reveal past the yes's own wait", async () => {
     setKnownPendingCard("m2:0", "borrow:borrow")
     runWhenShown("m2:0")
