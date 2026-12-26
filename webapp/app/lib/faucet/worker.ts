@@ -36,8 +36,10 @@ const LINE_GAS = { token: 25_000n, lp: 160_000n, stake: 400_000n, base: 100_000n
  */
 export const FLOAT_ETH = parseEther("0.03")
 const floatFor = (batch: bigint) => (batch * 2n > FLOAT_ETH ? batch * 2n : FLOAT_ETH)
-/** Wallets one setup transaction prepares (about 0.9M gas each). */
-const SETUP_AT_ONCE = 14
+/** Wallets one setup transaction prepares (about 1.9M gas each on a live chain). */
+const SETUP_AT_ONCE = 6
+/** Rough gas of one setup call, used only before the faucet wallet is delegated. */
+const SETUP_CALL_GAS = 120_000n
 /** A transaction not mined in this long is sent again at a higher fee, this often. */
 const RESEND_AFTER_MS = 45_000
 const RESENDS = 3
@@ -222,8 +224,10 @@ export class Worker {
         if (eth < batch) calls.push({ to: who, value: floatFor(batch) - eth })
       }
       if (calls.length === 0 && delegate.length === 0) break
-      // Not estimated: before its own delegation is mined, a node would run these calls against a wallet with no code.
-      const gas = 80_000n + BigInt(calls.length) * 62_000n + BigInt(delegate.length) * 40_000n
+      // Estimated once the faucet wallet is delegated; before that a node would run these calls against a wallet with no code.
+      const gas = delegate.length === 0
+        ? ((await wallets.estimate(0, calls)) * 23n) / 20n
+        : 80_000n + BigInt(calls.length) * SETUP_CALL_GAS + BigInt(delegate.length) * 40_000n
       const nonce = await this.nonceOf(0)
       const { hash, raw } = await wallets.sign(0, { calls, nonce, gas: gas < TX_GAS_CAP ? gas : TX_GAS_CAP, delegate })
       await wallets.broadcast(raw).catch((error: unknown) => {
