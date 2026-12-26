@@ -32,6 +32,8 @@ describe("Featured GHO card", () => {
       <FeaturedGhoCard gho={{ marketId: "sepolia-ethereum-gho", supplyApyPct: 4, suppliedUsd: 2_500_000, riskPremiumApyPct: 0.55 }} />,
     )
     expect(getByLabelText("GHO Savings")).toBeTruthy()
+    // The figures name their asset.
+    expect(getByText("GHO")).toBeTruthy()
     expect(getByText("4.00%")).toBeTruthy()
     // The APY alone: the green premium stays on the table's rows and the detail page.
     expect(queryByTestId("risk-premium-label")).toBeNull()

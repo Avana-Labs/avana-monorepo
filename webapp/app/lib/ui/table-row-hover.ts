@@ -51,11 +51,11 @@ export const TABLE_CELL_PRIMARY =
 export const TABLE_CELL_SECONDARY_UNCOLORED = "mt-0.5 text-[13px] font-normal tracking-normal md:text-[13px]"
 export const TABLE_CELL_CAPTION_UNCOLORED = "mt-0.5 text-[13px] tracking-normal"
 
-/** Secondary line under a primary value (symbol, venue, USD sub-line). */
-export const TABLE_CELL_SECONDARY = `${TABLE_CELL_SECONDARY_UNCOLORED} text-muted-foreground dark:text-white/38`
+/** Secondary line under a primary value (symbol, venue, USD sub-line). Dark: white 50% keeps 4.5:1 on the page and on cards. */
+export const TABLE_CELL_SECONDARY = `${TABLE_CELL_SECONDARY_UNCOLORED} text-muted-foreground dark:text-white/50`
 
 /** Caption under a stacked metric (per day, liquidation value). */
-export const TABLE_CELL_CAPTION = `${TABLE_CELL_CAPTION_UNCOLORED} text-muted-foreground dark:text-white/40`
+export const TABLE_CELL_CAPTION = `${TABLE_CELL_CAPTION_UNCOLORED} text-muted-foreground dark:text-white/50`
 
 /** Inline numeric metric with tabular alignment. Keep amount + symbol on one line. */
 export const TABLE_CELL_NUMERIC = `${TABLE_CELL_PRIMARY} tabular-nums whitespace-nowrap`

@@ -3204,7 +3204,7 @@ const dict: TranslationDictionary = {
   "Not listed on Borrow": "Nicht unter Leihen gelistet",
   "{fee} fee": "{fee} Gebühr",
   "Redeemable": "Einlösbar",
-  "Collaterals Pledged": "Verpfändete Sicherheiten",
+  "Collateral pledged": "Verpfändete Sicherheiten",
   "Beta": "Beta",
   "Ask AI can make mistakes, so check important figures.": "„KI fragen“ kann Fehler machen, prüfe daher wichtige Zahlen.",
   "Share feedback on X": "Feedback auf X teilen",
@@ -3549,6 +3549,8 @@ const dict: TranslationDictionary = {
   "Wrap ETH": "ETH wrappen",
   "Now": "Jetzt",
   "After": "Danach",
+  "{side} asset:": "{side}, Token:",
+  "Onboarding": "Einstieg",
 }
 
 export default dict

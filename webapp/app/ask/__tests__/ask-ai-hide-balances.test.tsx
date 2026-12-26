@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 // Settings → Hide balances: Ask AI's cards and position panel show the wallet's amounts as dots, as Portfolio does.
 // Health factors and rates stay readable; public market figures (TVL, prices) are not the wallet's and stay too.
-const prefs = vi.hoisted(() => ({ showDollarAmounts: false, pending: false }))
+const prefs = vi.hoisted(() => ({ showDollarAmounts: false, pending: false, reading: false }))
 vi.mock("@/app/components/display-preferences", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/components/display-preferences")>()),
   useOptionalDisplayPreferences: () => ({ showDollarAmounts: prefs.showDollarAmounts }),
@@ -13,6 +13,7 @@ vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({ useAvanaIden
 vi.mock("@/app/portfolio-2/use-portfolio-figures", () => ({
   usePortfolioFigures: () => ({
     figuresPending: prefs.pending,
+    figuresSettled: !prefs.pending && !prefs.reading,
     lend: { loaded: true, data: { investments: [{ id: "gho", symbol: "GHO", suppliedUsd: 648_065.94 }] } },
     borrow: {
       loaded: true,
@@ -36,6 +37,7 @@ afterEach(() => {
   cleanup()
   prefs.showDollarAmounts = false
   prefs.pending = false
+  prefs.reading = false
 })
 
 const valueOf = (card: ReturnType<typeof buildFinancialCard>, label: string) =>
@@ -89,5 +91,29 @@ describe("Ask AI with Hide balances", () => {
     render(<PositionHealthCard />)
     expect(screen.queryByText(/646,875|648,065/)).toBeNull()
     expect(screen.queryByTestId("position-health-card-hf")).toBeNull()
+  })
+
+  // The panel read "Wallet · 0 $0.00 … Umbrella · 0 $0.00" while the wallet's positions were still being read.
+  it("shows the position rows loading, never a false zero, until they are read", () => {
+    prefs.showDollarAmounts = true
+    prefs.reading = true
+    render(
+      <AvanaIdentityContext.Provider value={{} as never}>
+        <AskAIPositionContent />
+      </AvanaIdentityContext.Provider>,
+    )
+    const rows = screen.getAllByTestId("ask-ai-position-row")
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows) {
+      expect(row.textContent).not.toMatch(/\$|·/)
+    }
+    cleanup()
+    prefs.reading = false
+    render(
+      <AvanaIdentityContext.Provider value={{} as never}>
+        <AskAIPositionContent />
+      </AvanaIdentityContext.Provider>,
+    )
+    expect(screen.getAllByTestId("ask-ai-position-row")[0]!.textContent).toMatch(/· 1/)
   })
 })

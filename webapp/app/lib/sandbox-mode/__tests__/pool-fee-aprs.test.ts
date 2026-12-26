@@ -5,6 +5,7 @@ import { poolFeeAprShare, sandboxPoolFeeApr } from "@sandbox/app/lib/sandbox-dat
 import { MULTIPLY_MARKET_CATALOG } from "@sandbox/app/lib/multiply-system/catalog"
 import { loopHeadline, loopMarketToRow, loopNetApy } from "@/app/lib/loop-system/read-model"
 import { formatMultiple } from "@/app/lib/format"
+import { loopOpeningLeverage } from "@/app/lib/loop-system/leverage-limits"
 import { sandboxLoopMarkets } from "../loop-markets"
 
 /** Sandbox pool fee APRs: one 30-day figure per pair, read by the Loop markets and the Borrow pools alike. */
@@ -17,7 +18,9 @@ describe("Sandbox pool fee APRs", () => {
     expect(markets.length).toBe(MULTIPLY_MARKET_CATALOG.length)
     for (const market of markets) {
       const quote = loopHeadline(market.swapFeeApr, market.debt.borrowApy, market.collateralFactor, market.category, market.maxLeverage)
-      expect(market.targetLeverage, market.id).toBeCloseTo(quote.targetLeverage, 9)
+      // Quoted where a new loop opens: the form's first leverage, never past the category's target.
+      expect(market.targetLeverage, market.id).toBe(loopOpeningLeverage(market))
+      expect(market.targetLeverage!, market.id).toBeLessThanOrEqual(quote.targetLeverage + 1e-9)
       expect(market.netApyAtMax, market.id).toBeCloseTo(loopNetApy(market.swapFeeApr, market.debt.borrowApy, market.targetLeverage!), 9)
       expect(market.targetLeverage, market.id).toBeGreaterThanOrEqual(1)
       expect(market.targetLeverage, market.id).toBeLessThanOrEqual(market.maxLeverage + 1e-9)
@@ -28,6 +31,8 @@ describe("Sandbox pool fee APRs", () => {
     expect(loop("eth-gho").targetLeverage).toBeGreaterThan(1)
     expect(loop("eth-gho").netApyAtMax).toBeGreaterThan(loop("eth-gho").swapFeeApr)
     expect(loopMarketToRow(loop("eth-usdt")).swapFeeApr).toBe("41.62%")
+    // Named as Borrow names the pool.
+    expect(loop("eth-usdt").pairLabel).toBe("WETH / USDT")
     expect(loopMarketToRow(loop("usdc-usdt")).swapFeeApr).toBe("8.76%")
   })
 

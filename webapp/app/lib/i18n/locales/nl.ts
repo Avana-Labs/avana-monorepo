@@ -3183,7 +3183,7 @@ const dict: TranslationDictionary = {
   "Not listed on Borrow": "Niet vermeld bij Lenen",
   "{fee} fee": "{fee} kosten",
   "Redeemable": "Inwisselbaar",
-  "Collaterals Pledged": "Verpande onderpanden",
+  "Collateral pledged": "Verpand onderpand",
   "Beta": "Bèta",
   "Ask AI can make mistakes, so check important figures.": "Ask AI kan fouten maken, controleer dus belangrijke cijfers.",
   "Share feedback on X": "Deel feedback op X",
@@ -3523,6 +3523,8 @@ const dict: TranslationDictionary = {
   "Wrap ETH": "ETH wrappen",
   "Now": "Nu",
   "After": "Na",
+  "{side} asset:": "{side}, asset:",
+  "Onboarding": "Aan de slag",
 }
 
 export default dict

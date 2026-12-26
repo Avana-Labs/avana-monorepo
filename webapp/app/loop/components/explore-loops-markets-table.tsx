@@ -408,7 +408,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
                         active={sortKey === "apy"}
                         direction={sortDirection}
                         onClick={() => toggleSort("apy")}
-                        truncate
+                        wrap
                       />
                     }
                   />

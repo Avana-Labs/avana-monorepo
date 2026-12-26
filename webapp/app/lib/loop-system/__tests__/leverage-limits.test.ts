@@ -94,3 +94,25 @@ describe("the Loop maximum stops at Max LTV", () => {
     expect(loopRulerMax({ maxLeverage: 10, collateralFactor: 0.88, liquidationThreshold: 0.92, minHealthFactor: 1.12 })).toBe(5.59)
   })
 })
+
+// The Loop table quoted Net APY at 2.55x while the form opened the same market at 2.03x.
+describe("a Loop market's quoted leverage", () => {
+  it("is the leverage a new loop opens at, just under the Risky line", async () => {
+    const { loopQuotedAtOpening, loopNetApy, loopMarketToRow } = await import("../read-model")
+    const { loopOpeningLeverage } = await import("../leverage-limits")
+    const { sandboxLoopMarkets } = await import("@/app/lib/sandbox-mode/loop-markets")
+    for (const market of sandboxLoopMarkets()) {
+      const opening = loopOpeningLeverage(market)
+      expect(market.targetLeverage, market.id).toBe(opening)
+      expect(market.netApyAtMax, market.id).toBeCloseTo(loopNetApy(market.swapFeeApr, market.debt.borrowApy, opening), 9)
+      expect(loopMarketToRow(market).leverage, market.id).toBe(opening)
+      // Quoting it again changes nothing.
+      expect(loopQuotedAtOpening(market).targetLeverage, market.id).toBe(opening)
+    }
+  })
+
+  it("opens an 85% market at 2.17x", async () => {
+    const { loopSafeOpeningLeverage } = await import("../leverage-limits")
+    expect(loopSafeOpeningLeverage({ collateralFactor: 0.85, minHealthFactor: 1.05 })).toBe(2.17)
+  })
+})

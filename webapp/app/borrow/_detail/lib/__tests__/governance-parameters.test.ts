@@ -116,4 +116,48 @@ describe("risk parameter normalization", () => {
       "Liquidation at",
     ])
   })
+
+  it("names each change by what it changed and keeps its recorded values", () => {
+    const entry = { source: "Governance", executor: "Governance executor" }
+    const about = (collateralFactorApart: boolean) =>
+      normalizeGovernanceParameters(
+        {
+          description: "x",
+          stats: [],
+          history: [],
+          governanceParameters: {
+            parameters: [
+              { id: "collateralFactor", label: "Collateral factor", value: "90.00%" },
+              { id: "liquidationThreshold", label: "Liquidation threshold", value: "95.00%" },
+            ],
+            changelog: [
+              { id: "a", parameter: "Collateral factor", previous: "88.81%", current: "90.00%", date: "2026-05-01", ...entry },
+              { id: "b", parameter: "Max LTV", previous: "—", current: "81%", date: "2026-04-01", ...entry },
+              { id: "c", parameter: "Liquidation threshold", previous: "93.00%", current: "95.00%", date: "2026-03-01", ...entry },
+              { id: "d", parameter: "Reserve frozen", previous: "Frozen", current: "Active", date: "2025-11-19", ...entry },
+            ],
+          },
+        },
+        "collateral",
+        [],
+        { collateralFactorApart },
+      )
+
+    // The Sandbox sets its own liquidation threshold: its collateral factor history reads under its own name.
+    const sandbox = about(true)
+    expect(sandbox.changelog).toMatchObject([
+      { parameter: "Collateral factor", previous: "88.81%", current: "90.00%" },
+      { parameter: "Max LTV", previous: "—", current: "81%" },
+      { parameter: "Liquidation at", previous: "93.00%", current: "95.00%" },
+      { parameter: "Reserve status", previous: "Frozen", current: "Active" },
+    ])
+    // A second pass over the shown list names it the same way.
+    expect(
+      normalizeGovernanceParameters({ description: "x", stats: [], history: [], governanceParameters: sandbox }, "collateral", [], {
+        collateralFactorApart: true,
+      }).changelog,
+    ).toEqual(sandbox.changelog)
+    // On Aave V4 the collateral factor is where liquidation starts.
+    expect(about(false).changelog.map((change) => change.parameter)).toEqual(["Liquidation at", "Max LTV", "Liquidation at", "Reserve status"])
+  })
 })

@@ -114,7 +114,8 @@ export function buildHeroFeedFromConvexSeries(
   const last = sorted[sorted.length - 1]?.v ?? 0
   const first = sorted[0]?.v ?? last
   const rangeData: ChartRangeData = {
-    "1D": toChartPoints(intradayPoints ?? lastN(2), "1D"),
+    // A day of hourly points, or none: two daily points drawn as "1D" were a straight line from yesterday to today.
+    "1D": toChartPoints(intradayPoints ?? [], "1D"),
     "1W": toChartPoints(lastN(7), "1W"),
     "1M": toChartPoints(lastN(30), "1M"),
     "3M": toChartPoints(lastN(90), "3M"),

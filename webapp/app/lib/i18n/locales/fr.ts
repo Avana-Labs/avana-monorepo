@@ -107,8 +107,8 @@ const dict: TranslationDictionary = {
   "Staking reward": "Récompense de staking",
   "Loop more": "Augmenter le Loop",
   "Ask AI is not set up on this server yet. Contact Avana Support.": "Ask AI n'est pas encore configuré sur ce serveur. Contactez le support Avana.",
-  "Close umbrella actions": "Fermer les actions de protection",
-  "Learn Umbrella": "En savoir plus sur la protection",
+  "Close umbrella actions": "Fermer les actions Umbrella",
+  "Learn Umbrella": "En savoir plus sur Umbrella",
   "Covering bad debt": "Couvrir les créances irrécouvrables",
   "Your stake backs one Aave Hub asset against bad debt from Avana's borrowing Spokes. When a liquidation leaves a deficit, the Avana Deficits Offset pays first, then what the borrower has left. Stake covers the eligible rest in that same liquidation.": "Votre stake protège un actif du Hub d'Aave contre les créances irrécouvrables des Spokes d'emprunt d'Avana. Quand une liquidation laisse un déficit, l'Offset de déficit Avana paie d'abord, puis ce qu'il reste à l'emprunteur. Le stake couvre le reste éligible dans cette même liquidation.",
   "Cooldown and unstake": "Cooldown et retrait",
@@ -125,7 +125,7 @@ const dict: TranslationDictionary = {
   "Umbrella positions": "Positions Umbrella",
   "Umbrella surface details": "Détails de la surface Umbrella",
   "Unstake from umbrella": "Unstaker d'Umbrella",
-  "You have no Umbrella positions yet.": "Vous n'avez encore aucune position de protection.",
+  "You have no Umbrella positions yet.": "Vous n'avez encore aucune position Umbrella.",
   "Your Umbrella": "Votre Umbrella",
   "Amount exceeds the available balance.": "Le montant dépasse le solde disponible.",
   "Claimable rewards": "Récompenses réclamables",
@@ -3201,7 +3201,7 @@ const dict: TranslationDictionary = {
   "Not listed on Borrow": "Non listé dans Emprunter",
   "{fee} fee": "Frais {fee}",
   "Redeemable": "Échangeable",
-  "Collaterals Pledged": "Collatéraux nantis",
+  "Collateral pledged": "Collatéral nanti",
   "Beta": "Bêta",
   "Ask AI can make mistakes, so check important figures.": "Ask AI peut se tromper, vérifiez donc les chiffres importants.",
   "Share feedback on X": "Donnez votre avis sur X",
@@ -3544,6 +3544,8 @@ const dict: TranslationDictionary = {
   "Wrap ETH": "Wrapper l'ETH",
   "Now": "Maintenant",
   "After": "Après",
+  "{side} asset:": "{side}, actif :",
+  "Onboarding": "Prise en main",
 }
 
 export default dict

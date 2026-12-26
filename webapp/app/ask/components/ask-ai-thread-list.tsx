@@ -17,6 +17,7 @@ import {
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import {
   DropdownMenu,
@@ -114,6 +115,7 @@ export function AskAIThreadList({
   onNewThreadInProject,
   chatActions,
   pinnedThreads = NO_THREADS,
+  loadingThreads = false,
 }: {
   open: boolean
   activeThreadId: string | null
@@ -131,6 +133,8 @@ export function AskAIThreadList({
   canLoadMoreArchived: boolean
   onLoadMoreArchived: () => void
   quota?: { used: number; limit: number; resetsAt: number }
+  /** The first page of chats is still on its way: grey rows, never "No threads yet". */
+  loadingThreads?: boolean
 } & AskAIProjectListProps &
   AskAIChatListProps) {
   const { t } = useTranslation()
@@ -593,7 +597,13 @@ export function AskAIThreadList({
           <div className={`rounded-lg ${dropClass(RECENTS_DROP)}`} data-testid="ask-ai-recents" {...dropZone(RECENTS_DROP)}>
             <p className="flex h-8 items-center px-2.5 text-[12px] font-medium leading-4 text-muted-foreground">{t("Recents")}</p>
             {shownThreads.length === 0 ? (
-              canLoadMore || pinnedThreads.length > 0 ? null : (
+              loadingThreads ? (
+                <div aria-hidden data-testid="ask-ai-recents-loading" className="space-y-3 px-2.5 py-2">
+                  <Skeleton className="h-4 w-40" />
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-4 w-36" />
+                </div>
+              ) : canLoadMore || pinnedThreads.length > 0 ? null : (
                 <p className="px-2.5 py-2 text-[14px] leading-5 text-muted-foreground">{t("No threads yet")}</p>
               )
             ) : (

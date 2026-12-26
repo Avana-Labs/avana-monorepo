@@ -125,7 +125,7 @@ const dict: TranslationDictionary = {
   "Umbrella positions": "مراكز Umbrella",
   "Umbrella surface details": "تفاصيل سطح Umbrella",
   "Unstake from umbrella": "فك التخزين من Umbrella",
-  "You have no Umbrella positions yet.": "ليست لديك مراكز حماية بعد.",
+  "You have no Umbrella positions yet.": "ليست لديك مراكز Umbrella بعد.",
   "Your Umbrella": "Umbrella الخاص بك",
   "Amount exceeds the available balance.": "المبلغ يتجاوز الرصيد المتاح.",
   "Claimable rewards": "مكافآت قابلة للمطالبة",
@@ -3144,7 +3144,7 @@ const dict: TranslationDictionary = {
   "Not listed on Borrow": "غير مدرج في الاقتراض",
   "{fee} fee": "رسوم {fee}",
   "Redeemable": "قابل للاسترداد",
-  "Collaterals Pledged": "الضمانات المرهونة",
+  "Collateral pledged": "الضمان المرهون",
   "Beta": "تجريبي",
   "Ask AI can make mistakes, so check important figures.": "قد يخطئ Ask AI، لذا تحقق من الأرقام المهمة.",
   "Share feedback on X": "شاركنا رأيك على X",
@@ -3486,6 +3486,8 @@ const dict: TranslationDictionary = {
   "Wrap ETH": "تغليف ETH",
   "Now": "الآن",
   "After": "بعد",
+  "{side} asset:": "{side}، الأصل:",
+  "Onboarding": "البدء",
 }
 
 export default dict

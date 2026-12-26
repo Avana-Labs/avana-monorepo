@@ -73,8 +73,12 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
         data-testid="lend-featured-gho-art-narrow"
       />
 
-      <div className="relative flex items-start justify-between gap-3">
+      <div className="relative flex items-center gap-3">
         <TokenIcon symbol="GHO" pixelSize={56} eager />
+        {/* The asset the figures below are for. */}
+        <p className="text-[17px] font-normal leading-6 text-foreground" data-testid="lend-featured-gho-asset">
+          GHO
+        </p>
       </div>
 
       <div className="relative mt-4 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">

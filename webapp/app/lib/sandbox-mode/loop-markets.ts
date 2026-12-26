@@ -3,9 +3,10 @@ import { MULTIPLY_MARKET_CATALOG } from "@sandbox/app/lib/multiply-system/catalo
 import { sandboxPoolFeeApr } from "@sandbox/app/lib/sandbox-data/pool-fee-aprs"
 import type { MultiplyMarketRecord } from "@sandbox/app/lib/multiply-engine/types"
 import { categorizeMarket } from "@/app/lib/markets/category"
+import { normalizeBorrowTokenSymbol } from "@/app/lib/borrow-market-rows"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import { loopMarketSlug } from "@/app/lib/loop-system/data"
-import { LOOP_BAND_FEE_MULTIPLIER, loopHeadline } from "@/app/lib/loop-system/read-model"
+import { LOOP_BAND_FEE_MULTIPLIER, loopHeadline, loopQuotedAtOpening } from "@/app/lib/loop-system/read-model"
 import { loopMaxLeverage } from "@/app/lib/loop-system/leverage-limits"
 import type { LoopCategory } from "@/app/lib/loop-system/categories"
 import type { LoopMarket, LoopToken } from "@/app/lib/loop-system/types"
@@ -84,10 +85,10 @@ export function sandboxLoopMarket(record: MultiplyMarketRecord, row?: SandboxMul
   const tvlUsd = finite(row?.tvlUsd ?? row?.suppliedUsd, record.economics.availableLiquidityUsd)
   const available = finite(row?.availableUsd, record.economics.availableLiquidityUsd)
   const category = sandboxLoopCategory(collateral, debtSymbol)
-  // The headline is the chain markets' own (`loopHeadline`): the Net APY at the leverage of the category's target health factor, and every surface states that leverage beside it.
+  // The headline is the chain markets' own: quoted where a new loop opens (`loopQuotedAtOpening`), and every surface states that leverage beside it.
   const supplyApy = sandboxLoopBandFeeApr(record, row)
   const quote = loopHeadline(supplyApy, borrowApy, collateralFactor, category, maxLeverage)
-  return {
+  return loopQuotedAtOpening({
     id: loopMarketSlug(record.id, debtSymbol),
     chainId: 1,
     marketId: String(record.rank),
@@ -95,7 +96,8 @@ export function sandboxLoopMarket(record: MultiplyMarketRecord, row?: SandboxMul
     poolSlug: record.id,
     poolId: NO_POOL,
     hook: NO_ADDRESS,
-    pairLabel: `${collateral} / ${debtSymbol}`,
+    // Named as Borrow and Portfolio name the same pool ("WETH / USDT", never "ETH / USDT").
+    pairLabel: `${normalizeBorrowTokenSymbol(collateral)} / ${normalizeBorrowTokenSymbol(debtSymbol)}`,
     token0: token(collateral, record.collateralAsset.priceUsd),
     token1: token(debtSymbol, record.borrowAsset.priceUsd),
     debt: {
@@ -138,7 +140,7 @@ export function sandboxLoopMarket(record: MultiplyMarketRecord, row?: SandboxMul
       ? { utilizationPct: row?.spokeUtilizationPct ?? row?.utilizationPct }
       : {}),
     status: record.ui.status === "active" ? "active" : "paused",
-  }
+  })
 }
 
 export function sandboxLoopMarkets(rows: readonly SandboxMultiplySnapshotRow[] = []): LoopMarket[] {

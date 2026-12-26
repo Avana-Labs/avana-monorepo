@@ -87,7 +87,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs, pageSlug }: Pr
   const [increaseOpen, setIncreaseOpen] = React.useState(false)
   const canIncrease = Boolean(!sandbox && authedWallet && (pledgedPositions.length || increaseOpen))
   const session = useBorrowSessionContextOptional()
-  const about = withGovernanceParameterView(detail.about, detail.protocolParameters)
+  const about = withGovernanceParameterView(detail.about, detail.protocolParameters, "collateral", [], { collateralFactorApart: sandbox })
   const keyStatistics = React.useMemo(() => poolKeyStatistics(detail, about), [about, detail])
   const keyStats = React.useMemo(
     () => splitKeyStats(keyStatistics, ["totalPledged", "totalBorrowed", "borrowCapacity", "feeApr24h"]),

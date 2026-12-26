@@ -3168,7 +3168,7 @@ const dict: TranslationDictionary = {
   "Not listed on Borrow": "उधार में सूचीबद्ध नहीं",
   "{fee} fee": "{fee} शुल्क",
   "Redeemable": "रिडीम योग्य",
-  "Collaterals Pledged": "गिरवी रखा कोलैटरल",
+  "Collateral pledged": "गिरवी रखा कोलैटरल",
   "Beta": "बीटा",
   "Ask AI can make mistakes, so check important figures.": "Ask AI गलती कर सकता है, इसलिए ज़रूरी आंकड़े जांच लें।",
   "Share feedback on X": "X पर फ़ीडबैक दें",
@@ -3510,6 +3510,8 @@ const dict: TranslationDictionary = {
   "Wrap ETH": "ETH रैप करें",
   "Now": "अभी",
   "After": "बाद में",
+  "{side} asset:": "{side}, एसेट:",
+  "Onboarding": "शुरुआत",
 }
 
 export default dict

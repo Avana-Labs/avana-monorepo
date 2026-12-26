@@ -267,3 +267,15 @@ describe("loopHeadline", () => {
     expect(thin.netApy).toBeLessThan(0)
   })
 })
+
+describe("a chain Loop market's headline", () => {
+  it("is quoted at the leverage a new loop opens at", async () => {
+    const { loopOpeningLeverage } = await import("../leverage-limits")
+    const market = loopMarketsFromRows([row]).find((entry) => entry.debt.symbol === "USDC")!
+    expect(market.targetLeverage).toBe(loopOpeningLeverage(market))
+    // Under the Smart Loop's 3.66x target: the form opens below the Risky line.
+    expect(market.targetLeverage!).toBeLessThan(3.66)
+    const band = loopMarketForBand(market, row.marketId)!
+    expect(band.targetLeverage).toBe(loopOpeningLeverage(band))
+  })
+})

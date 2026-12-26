@@ -226,13 +226,15 @@ export function TableWalletBalanceCell({
     )
   }
   const held = symbol ? wallet.token(symbol) : { amount: 0, usd: undefined }
-  if (!symbol || held.amount <= 0) return <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>—</div>
+  if (!symbol) return <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>—</div>
   if (!showDollarAmounts) return <div className={TABLE_CELL_NUMERIC}>{HIDDEN_BALANCE}</div>
+  // None held reads "0.00 DAI $0.00", as the market pages' wallet column does.
+  const none = held.amount <= 0
   return (
     <>
-      <div className={TABLE_CELL_NUMERIC}>{formatTokenQuantityShort(held.amount, symbol)}</div>
-      {held.usd !== undefined ? (
-        <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{compact(held.usd)}</div>
+      <div className={TABLE_CELL_NUMERIC}>{formatTokenQuantityShort(Math.max(0, held.amount), symbol)}</div>
+      {held.usd !== undefined || none ? (
+        <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{compact(none ? 0 : held.usd!)}</div>
       ) : null}
     </>
   )

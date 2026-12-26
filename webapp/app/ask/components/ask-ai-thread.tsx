@@ -999,6 +999,7 @@ export function AskAIThread({
   loading = false,
   displayName = null,
   guest = false,
+  returning = false,
   title = null,
   model = null,
 }: {
@@ -1034,6 +1035,8 @@ export function AskAIThread({
   /** Onboarding `preferences.name` when signed in; guests pass null. */
   displayName?: string | null
   guest?: boolean
+  /** Has past chats: only then may the greeting welcome the person back. */
+  returning?: boolean
   title?: string | null
 }) {
   const { t } = useTranslation()
@@ -1069,8 +1072,8 @@ export function AskAIThread({
   }
   useEffect(() => () => forgetAskAIGreetingPick(), [])
   const greeting = useMemo(
-    () => formatAskAIGreeting(displayName, greetingAt.now, { guest, t, pick: greetingAt.pick }),
-    [displayName, greetingAt, guest, t],
+    () => formatAskAIGreeting(displayName, greetingAt.now, { guest, t, pick: greetingAt.pick, returning }),
+    [displayName, greetingAt, guest, returning, t],
   )
   const scrollSignature = (() => {
     const last = messages.at(-1)

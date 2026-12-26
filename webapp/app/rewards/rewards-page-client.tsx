@@ -273,7 +273,7 @@ export function PointsLeaderboardPanel({ wallet }: { wallet: string | null }) {
                   <td className={cn(CELL_CLASS, "tabular-nums")}>#{row.rank}</td>
                   <td className={cn(CELL_CLASS, "whitespace-nowrap font-data")}>
                     {boardAddress(row.wallet)}
-                    {mine ? <span className="ms-2 text-[12px]">({t("You")})</span> : null}
+                    {mine ? <span className="ms-2 text-[12px]"><span className="sr-only"> </span>({t("You")})</span> : null}
                   </td>
                   <td className={cn(CELL_CLASS, "text-end tabular-nums")}>{formatPointsValue(row.points)}</td>
                   <td className={cn(CELL_CLASS, "hidden text-end tabular-nums sm:table-cell")}>{row.quests}</td>
@@ -338,7 +338,7 @@ function LeaderboardPanel({ wallet }: { wallet: string | null }) {
                   <td className={cn(CELL_CLASS, "tabular-nums")}>#{row.rank}</td>
                   <td className={cn(CELL_CLASS, "font-data")}>
                     {boardAddress(row.owner)}
-                    {mine ? <span className="ms-2 text-[12px]">({t("You")})</span> : null}
+                    {mine ? <span className="ms-2 text-[12px]"><span className="sr-only"> </span>({t("You")})</span> : null}
                   </td>
                   <td className={cn(CELL_CLASS, "text-end tabular-nums")}>{row.active}</td>
                   <td className={cn(CELL_CLASS, "text-end tabular-nums")}>{row.invited}</td>

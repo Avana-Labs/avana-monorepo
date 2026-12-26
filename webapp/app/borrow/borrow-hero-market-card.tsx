@@ -16,6 +16,8 @@ type HeroMarketCardProps = {
     href: string
     pool: BorrowPoolRow
     title: string
+    /** The venue, for a pair listed at more than one. */
+    venue?: string
     value: string
     delta: string
     deltaTitle?: string
@@ -81,6 +83,7 @@ function HeroMarketRowLink({ row, eager }: { row: HeroMarketRow; eager: boolean 
         {/* dir=auto: a Latin pair in an Arabic page cuts at its end ("WETH / US…"), not its start; rtl:text-right keeps the card's alignment. */}
         <div dir="auto" className="truncate text-[15px] font-normal leading-tight tracking-normal text-foreground rtl:text-right dark:text-white">
           {row.title}
+          {row.venue ? <span className="text-muted-foreground"> · {row.venue}</span> : null}
         </div>
         {/* rtl:11px: at 1024 (three cards) "79.5% أقصى LTV · 28.53% عائد الرسوم" ran ~10px past the card at 12px. */}
         <div className="mt-1 flex min-w-0 items-center gap-1 font-data text-[12px] leading-tight text-muted-foreground rtl:text-[11px]">

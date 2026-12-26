@@ -3178,7 +3178,7 @@ const dict: TranslationDictionary = {
   "Not listed on Borrow": "Tidak terdaftar di Pinjam",
   "{fee} fee": "Biaya {fee}",
   "Redeemable": "Dapat ditukar",
-  "Collaterals Pledged": "Jaminan yang dijaminkan",
+  "Collateral pledged": "Jaminan yang dijaminkan",
   "Beta": "Beta",
   "Ask AI can make mistakes, so check important figures.": "Ask AI bisa keliru, jadi periksa angka-angka penting.",
   "Share feedback on X": "Beri masukan di X",
@@ -3518,6 +3518,8 @@ const dict: TranslationDictionary = {
   "Wrap ETH": "Bungkus ETH",
   "Now": "Sekarang",
   "After": "Sesudah",
+  "{side} asset:": "{side}, aset:",
+  "Onboarding": "Memulai",
 }
 
 export default dict

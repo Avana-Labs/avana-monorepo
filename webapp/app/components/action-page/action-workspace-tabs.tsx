@@ -37,6 +37,8 @@ export function ActionWorkspaceTabs({
         return {
           ...item,
           ...(withIcons ? { ariaLabel: label } : {}),
+          // A tab drawn as its icon alone names itself on hover.
+          ...(revealLabels && item.id !== value ? { title: label } : {}),
           label: withIcons ? (
             <span className={revealLabels ? "inline-flex items-center gap-2 sm:gap-2.5" : "inline-flex items-center gap-2.5"}>
               <ActionIcon label={action} className="size-5" />

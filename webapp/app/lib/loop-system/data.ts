@@ -9,7 +9,7 @@ import type { LoopPositionRef, LoopPositionView } from "@/convex/loop"
 import { fixtureFeeAprPct } from "@/app/lib/market-fixtures"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import { LOOP_ACTION_MAX_LEVERAGE, loopMaxLeverage } from "./leverage-limits"
-import { loopHeadline } from "./read-model"
+import { loopHeadline, loopQuotedAtOpening } from "./read-model"
 import type { LoopFeeMode, LoopMarket, LoopPositionCashflow, LoopRange } from "./types"
 
 /**
@@ -231,7 +231,7 @@ export function loopMarketsFromRows(
     const replacedIds = new Set(ordered.filter(replaced).map((row) => row.marketId))
     const perBand = ordered.map((row) => loopMarketsFromRow(row, borrowFor(row.slug)))
     const debts = [...new Set(perBand.flat().map((entry) => entry.debt.symbol))]
-    return debts.map((symbol): LoopMarket => {
+    const poolMarket = (symbol: string): LoopMarket => {
       const sameDebt = perBand.flatMap((markets) => markets.filter((entry) => entry.debt.symbol === symbol))
       const base = sameDebt[0]!
       const bands = sameDebt.flatMap((entry) => entry.bands)
@@ -254,14 +254,15 @@ export function loopMarketsFromRows(
           sameDebt.find((entry) => entry.availableLiquidityUsd != null)?.availableLiquidityUsd ?? null,
         status: sameDebt.some((entry) => entry.status === "active") ? "active" : "paused",
       }
-    })
+    }
+    return debts.map((symbol): LoopMarket => loopQuotedAtOpening(poolMarket(symbol)))
   })
 }
 
 export function loopMarketForBand(market: LoopMarket, marketId: string): LoopMarket | null {
   const band = market.bands.find((entry) => entry.marketId === marketId)
   if (!band) return null
-  return {
+  return loopQuotedAtOpening({
     ...market,
     marketId: band.marketId,
     integrationId: band.integrationId,
@@ -272,7 +273,7 @@ export function loopMarketForBand(market: LoopMarket, marketId: string): LoopMar
     maxLeverage: band.maxLeverage,
     swapFeeApr: band.swapFeeApr,
     ...headlineOf(band.swapFeeApr, market.debt.borrowApy, band.collateralFactor, market.category, band.maxLeverage),
-  }
+  })
 }
 
 type Prices = { token0: number | null; token1: number | null; eth: number | null }

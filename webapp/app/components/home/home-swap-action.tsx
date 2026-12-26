@@ -814,7 +814,7 @@ function HomeSwapAssetField({
           className={assetPillClass({ empty: !asset })}
         >
           {/* Accessible name = "Sell asset: <visible text>" so it contains what is on screen. */}
-          <span className="sr-only">{`${label} asset: `}</span>
+          <span className="sr-only">{`${t("{side} asset:").replace("{side}", label)} `}</span>
           {/* Fixed-geometry pill: a size-7 token icon fits inside the stable box so
               it never resizes between "Select asset" and a picked asset. Mirrors the
               shared ActionAmountCard pill (ASSET_PILL_CLASS) so the box is identical
