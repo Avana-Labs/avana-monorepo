@@ -1,6 +1,7 @@
 import type { OracleConfiguration, OracleFeed } from "@/app/components/detail-page/oracle-configuration"
 import type { OracleConfig, OracleSourceView } from "@/app/lib/detail-page/use-oracle-config"
 import { feedFor } from "@/app/lib/sandbox-mode/oracle"
+import { lpUnitValueUsd } from "./lp-unit-value"
 
 /**
  * A chain mode's Oracle Configuration from what its deployment indexes (`oracle.config`): the contract the protocol
@@ -50,6 +51,7 @@ export function chainOracleConfiguration({
   pairSymbol,
   price,
   lpPrice,
+  tokenPrice,
   rows,
   explorerBase,
 }: {
@@ -60,6 +62,8 @@ export function chainOracleConfiguration({
   pairSymbol?: string
   price: number | null
   lpPrice: number | null
+  /** A token's market price by symbol: values one vault token from what it holds when the index gives its unit. */
+  tokenPrice?: (symbol: string) => number | null | undefined
   /** The page's contract rows (the About card's); its oracle row names the contract until the index answers. */
   rows: readonly ContractRow[] | undefined
   explorerBase: string | null
@@ -78,10 +82,16 @@ export function chainOracleConfiguration({
         ? [chainFeed(config, symbol, explorerBase)]
         : []
   const lpOraclePrice = config?.kind === "lp" ? config.priceUsd : null
+  const unit = config?.kind === "lp" ? config.unit : undefined
+  const unitPrice = (token: string | undefined) => {
+    const tokenSymbol = config?.kind === "lp" ? config.tokens.find((leg) => sameAddress(leg.token, token))?.symbol : null
+    return tokenSymbol && tokenPrice ? tokenPrice(tokenSymbol) : null
+  }
+  const unitValue = unit ? lpUnitValueUsd(unit, unitPrice(unit.tokens[0]) ?? 0, unitPrice(unit.tokens[1]) ?? 0) : null
   // The market price beside it is the live token price the page shows (for an LP, the fair value of one vault token from the two token prices), in the same unit as the oracle price.
   const marketPriceUsd = lp
     ? lpOraclePrice != null
-      ? lpPrice
+      ? (unitValue ?? lpPrice)
       : null
     : config?.kind === "asset" && config.priceUsd != null
       ? price

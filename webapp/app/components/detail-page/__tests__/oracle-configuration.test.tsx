@@ -133,6 +133,11 @@ describe("OracleConfigurationSection", () => {
     expect(screen.getByText("Stale price · last updated 35m ago")).toBeInTheDocument()
     expect(screen.queryByTestId("oracle-live-dot")).toBeNull()
   })
+
+  it("does not call a price stale minutes past its heartbeat, while the next round lands", () => {
+    render(<OracleConfigurationSection oracle={{ ...asset, heartbeatSeconds: 30 * 60 }} nowMs={NOW_MS} />)
+    expect(screen.getByText("Last price 35m ago")).toBeInTheDocument()
+  })
 })
 
 describe("an LP's oracle price", () => {

@@ -52,6 +52,9 @@ export type OracleConfiguration = {
 /** The heartbeat assumed when the feed's own is unknown: a day, the longest Chainlink heartbeat on the listed feeds, so a price is only called stale once every such feed would have updated. */
 export const DEFAULT_FEED_HEARTBEAT_SECONDS = 24 * 60 * 60
 
+/** A feed lands a little after its heartbeat and the index reads it every 5 minutes: only a price later than both is stale. */
+export const STALE_GRACE_SECONDS = 10 * 60
+
 export function isOraclePriceStale(
   updatedAt: number | null,
   nowMs: number,
@@ -59,7 +62,7 @@ export function isOraclePriceStale(
 ): boolean {
   if (updatedAt == null || !Number.isFinite(nowMs)) return false
   const heartbeat = heartbeatSeconds != null && heartbeatSeconds > 0 ? heartbeatSeconds : DEFAULT_FEED_HEARTBEAT_SECONDS
-  return nowMs / 1000 - updatedAt > heartbeat
+  return nowMs / 1000 - updatedAt > heartbeat + STALE_GRACE_SECONDS
 }
 
 export type OracleContract = { address: string; href?: string | null }
