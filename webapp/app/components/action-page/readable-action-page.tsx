@@ -1,13 +1,25 @@
 "use client"
 
-import { useEffect, useRef, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react"
 import { useRouter } from "next/navigation"
 import { ActionPageClient } from "@/app/components/action-page/action-page-client"
 import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contracts"
 import { resolveActionCloseHref } from "@/app/lib/action-system/contracts"
-import { actionLinkState, keepActionLinkState, readableOldActionHref, type ActionLinkState } from "@/app/lib/action-system/action-links"
+import {
+  actionLinkScope,
+  actionLinkState,
+  keepActionLinkState,
+  readableOldActionHref,
+  type ActionLinkState,
+} from "@/app/lib/action-system/action-links"
+import { readActionAddress } from "@/app/lib/action-system/action-words"
 
 const noSubscribe = () => () => {}
+
+/** The words that act on one of the wallet's positions: their address may name a position the pool's default is not. */
+const POSITION_WORDS: ReadonlySet<string> = new Set(["repay", "remove", "collect", "increase", "deleverage", "close"])
+/** A form's pool choice is kept with its link only where the link names no position or debt. */
+const POOL_CHOICE_KINDS: ReadonlySet<ActionKind> = new Set(["supply", "borrow"])
 
 /**
  * An action page at its readable address. The server opens it on the address's pool; the link it was opened by (or,
@@ -33,26 +45,44 @@ export function ReadableActionPage({
   initialAmount?: string
   initialLeverage?: string
 }) {
-  // Read once per visit: links on the page itself may write this address again.
-  const read = useRef<{ href: string; state: ActionLinkState | null } | null>(null)
-  const state = useSyncExternalStore(
+  // Read once per visit and wallet: links on the page itself may write this address again. Undefined: not read yet
+  // (the server's frame and hydration).
+  const read = useRef<{ key: string; state: ActionLinkState | null } | null>(null)
+  const state = useSyncExternalStore<ActionLinkState | null | undefined>(
     noSubscribe,
     () => {
-      if (read.current?.href !== href) read.current = { href, state: actionLinkState(href) }
+      const key = `${actionLinkScope() ?? ""}|${href}`
+      if (read.current?.key !== key) read.current = { key, state: actionLinkState(href) }
       return read.current.state
     },
-    () => null,
+    () => undefined,
   )
   useEffect(() => {
     if (state) keepActionLinkState(href, state)
   }, [href, state])
+  // Another pool picked in a form its link opened on one is the pool a reload opens.
+  const choosePool = useCallback(
+    (marketId: string) => {
+      const opened = state?.market ?? initialMarketId
+      if (opened && marketId !== opened) keepActionLinkState(href, { ...state, market: marketId })
+    },
+    [href, initialMarketId, state],
+  )
   // A page drawn by the server opens once more on its link's ids; after that a new address only changes the ids, as before.
   const linked = useRef(false)
   if (state) linked.current = true
-  const market = state?.market ? (moves[state.market] ?? state.market) : initialMarketId
+  const address = readActionAddress(href)
+  // An address that may name one position waits for its link to be read, never drawing the pool's default first.
+  if (state === undefined && (address?.ordinal || POSITION_WORDS.has(address?.word ?? ""))) {
+    return <div aria-busy="true" data-testid="action-link-reading" className="min-h-[calc(100dvh-12rem)]" />
+  }
+  // An ordinal names a position this tab linked to: opened without that link (a new tab), the page asks which one
+  // rather than opening the first under another's address.
+  const unnamed = !state && Boolean(address?.ordinal)
+  const market = state?.market ? (moves[state.market] ?? state.market) : unnamed ? undefined : initialMarketId
   const props = {
     initialMarketId: market,
-    initialAssetId: state ? (state.asset ?? (state.market ? undefined : initialAssetId)) : initialAssetId,
+    initialAssetId: state ? (state.asset ?? (state.market ? undefined : initialAssetId)) : unnamed ? undefined : initialAssetId,
     initialPositionId: state?.position,
     initialDebtId: state?.debt,
   }
@@ -64,6 +94,7 @@ export function ReadableActionPage({
       closeHref={resolveActionCloseHref(product, state?.return)}
       initialAmount={initialAmount}
       initialLeverage={initialLeverage}
+      {...(product === "borrow" && POOL_CHOICE_KINDS.has(kind) && !state?.position && !state?.debt ? { onMarketChange: choosePool } : {})}
       {...props}
     />
   )

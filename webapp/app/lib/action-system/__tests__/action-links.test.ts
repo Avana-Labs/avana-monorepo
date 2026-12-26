@@ -14,6 +14,7 @@ import {
   readableOldActionHref,
   resetActionLinksForTests,
   resolveActionLink,
+  setActionLinkScope,
 } from "@/app/lib/action-system/action-links"
 import { currentHref } from "@/app/lib/stored-links"
 
@@ -50,18 +51,18 @@ describe("pool names in action addresses", () => {
     }
   })
 
-  it("is the pair or token alone, with the Spoke's version only where two Spokes list it", () => {
+  it("is the pair or token alone, the newest Uniswap version keeping it where two Spokes list it", () => {
     const cases: Array<[MarketAddressKind, string, string]> = [
       ["earn", "sepolia-ethereum-usdc", "usdc"],
       ["earn", "gho", "gho"],
       ["loop", "sepolia-market-3-39--gho", "usdc-weth"],
       ["loop", "eth-usdt--usdt", "eth-usdt"],
       ["pool", "sepolia-market-4-15", "gho-usdc-v2"],
-      ["pool", "sepolia-market-3-37", "gho-usdc-v4"],
-      ["pool", "sepolia-market-3-129", "gho-usdc-v4"],
-      ["pool", "sepolia-market-3-118", "gho-usdc-0.01-v4"],
+      ["pool", "sepolia-market-3-37", "gho-usdc"],
+      ["pool", "sepolia-market-3-129", "gho-usdc"],
+      ["pool", "sepolia-market-3-118", "gho-usdc-0.01"],
       ["pool", "sepolia-market-1-104", "gho-usdc-0.01-v3"],
-      ["pool", "uni-v3-stable-usdc-usdt", "usdc-usdt-v3"],
+      ["pool", "uni-v3-stable-usdc-usdt", "usdc-usdt"],
       ["pool", "curve-stable-usdc-usdt", "usdc-usdt-curve"],
       ["pool", "orca-stable-usdc-usdt", "usdc-usdt-orca"],
       ["pool", "meteora-dlmm-jitosol-sol", "jitosol-sol-meteora-dlmm"],
@@ -75,12 +76,12 @@ describe("pool names in action addresses", () => {
 
 describe("action addresses", () => {
   it.each([
-    ["borrow", "supply", { market: "sepolia-market-3-37" }, "/borrow/gho-usdc-v4/pledge"],
-    ["borrow", "pledge", { market: "sepolia-market-3-37" }, "/borrow/gho-usdc-v4/pledge"],
-    ["borrow", "borrow", { market: "sepolia-market-3-37" }, "/borrow/gho-usdc-v4/borrow"],
-    ["borrow", "repay", { market: "sepolia-market-3-118", debt: "debt:11155111:3:118:0" }, "/borrow/gho-usdc-0.01-v4/repay"],
-    ["borrow", "remove", { market: "sepolia-market-3-37" }, "/borrow/gho-usdc-v4/remove"],
-    ["borrow", "claim", { market: "sepolia-market-3-37" }, "/borrow/gho-usdc-v4/collect"],
+    ["borrow", "supply", { market: "sepolia-market-3-37" }, "/borrow/gho-usdc/pledge"],
+    ["borrow", "pledge", { market: "sepolia-market-3-37" }, "/borrow/gho-usdc/pledge"],
+    ["borrow", "borrow", { market: "sepolia-market-3-37" }, "/borrow/gho-usdc/borrow"],
+    ["borrow", "repay", { market: "sepolia-market-3-118", debt: "debt:11155111:3:118:0" }, "/borrow/gho-usdc-0.01/repay"],
+    ["borrow", "remove", { market: "sepolia-market-3-37" }, "/borrow/gho-usdc/remove"],
+    ["borrow", "claim", { market: "sepolia-market-3-37" }, "/borrow/gho-usdc/collect"],
     ["borrow", "borrow", { asset: "sepolia-uniswap-v4-stable-ethereum-gho" }, "/borrow/gho-v4-stable/borrow"],
     ["lend", "deposit", { market: "sepolia-ethereum-usdc" }, "/earn/usdc/deposit"],
     ["lend", "withdraw", { market: "sepolia-ethereum-usdc", amount: "5" }, "/earn/usdc/withdraw?amount=5"],
@@ -126,9 +127,9 @@ describe("action addresses", () => {
   })
 
   it("opens again after a reload on the ids the tab kept", () => {
-    keepActionLinkState("/borrow/gho-usdc-0.01-v4/repay", { market: "sepolia-market-3-118", debt: "d1" })
+    keepActionLinkState("/borrow/gho-usdc-0.01/repay", { market: "sepolia-market-3-118", debt: "d1" })
     resetActionLinksForTests()
-    expect(actionLinkState("/borrow/gho-usdc-0.01-v4/repay")).toEqual({ market: "sepolia-market-3-118", debt: "d1" })
+    expect(actionLinkState("/borrow/gho-usdc-0.01/repay")).toEqual({ market: "sepolia-market-3-118", debt: "d1" })
   })
 
   it("reads no action from a market page or any other address", () => {
@@ -149,6 +150,55 @@ describe("action addresses", () => {
   })
 })
 
+describe("links to one pool's bands, nameless markets, and other wallets", () => {
+  // sepolia-market-3-15, 3-16 and 3-118 are three bands of the v4 GHO / USDC 0.01 pool.
+  it("gives each band of a pool its own address, each opening its own band", () => {
+    const first = actionPagePath("borrow", "supply", { market: "sepolia-market-3-15" })
+    const second = actionPagePath("borrow", "supply", { market: "sepolia-market-3-118" })
+    expect(first).toBe("/borrow/gho-usdc-0.01/pledge")
+    expect(second).toBe("/borrow/gho-usdc-0.01/pledge/2")
+    expect(actionLinkState(first)?.market).toBe("sepolia-market-3-15")
+    expect(actionLinkState(second)?.market).toBe("sepolia-market-3-118")
+    // Written again in the same order, each keeps its address.
+    expect(actionPagePath("borrow", "supply", { market: "sepolia-market-3-15" })).toBe(first)
+  })
+
+  it("keeps a market the book cannot name in the query, never as an ordinal no route serves", () => {
+    const one = actionPagePath("borrow", "supply", { market: "sepolia-market-9-1" })
+    const two = actionPagePath("borrow", "supply", { market: "sepolia-market-9-2" })
+    expect(one).toBe("/borrow/pledge?market=sepolia-market-9-1")
+    expect(two).toBe("/borrow/pledge?market=sepolia-market-9-2")
+    expect(readActionAddress(two)).toMatchObject({ product: "borrow", kind: "supply", slug: null, ordinal: null })
+    resetActionLinksForTests()
+    // Opened in a new tab, the query still names it.
+    expect(resolveActionLink(two, "sepolia")!.query.get("market")).toBe("sepolia-market-9-2")
+  })
+
+  it("never opens a position under an ordinal this tab did not link", () => {
+    expect(Object.fromEntries(resolveActionLink("/loop/usdc-weth/close/2", "sepolia")!.query)).toEqual({})
+  })
+
+  it("opens a pool by the name with its own version too", () => {
+    expect(actionSlugTarget("borrow", "sepolia", "gho-usdc-v4")?.path).toBe(actionSlugTarget("borrow", "sepolia", "gho-usdc")?.path)
+    expect(actionSlugTarget("borrow", "sepolia", "gho-usdc-v2")?.path).toBe("/borrow/sepolia/collateral/uniswap-v2-stable/gho-usdc")
+  })
+
+  it("reads a link kept for another wallet or network as no link, and forgets the ordinals on a wallet switch", () => {
+    setActionLinkScope("ethereum-sepolia:0xaa")
+    expect(actionPagePath("loop", "close", { market: "sepolia-market-3-39--gho", position: "p-a" })).toBe("/loop/usdc-weth/close")
+    expect(actionPagePath("loop", "close", { market: "sepolia-market-3-39--gho", position: "p-b" })).toBe("/loop/usdc-weth/close/2")
+    keepActionLinkState("/loop/usdc-weth/close/2", { market: "sepolia-market-3-39--gho", position: "p-b" })
+    setActionLinkScope("ethereum-sepolia:0xbb")
+    expect(actionLinkState("/loop/usdc-weth/close/2")).toBeNull()
+    // The new wallet's first position is its first.
+    expect(actionPagePath("loop", "close", { market: "sepolia-market-3-39--gho", position: "p-c" })).toBe("/loop/usdc-weth/close")
+    setActionLinkScope("sandbox:0xaa")
+    expect(actionLinkState("/loop/usdc-weth/close/2")).toBeNull()
+    setActionLinkScope("ethereum-sepolia:0xaa")
+    expect(actionLinkState("/loop/usdc-weth/close/2")?.position).toBe("p-b")
+  })
+})
+
 describe("old action links", () => {
   it.each([
     [
@@ -160,7 +210,7 @@ describe("old action links", () => {
     [
       "repay",
       "?market=sepolia-market-3-118&debt=debt%3A11155111%3A3%3A118%3A0&return=%2Fportfolio",
-      "/borrow/gho-usdc-0.01-v4/repay",
+      "/borrow/gho-usdc-0.01/repay",
       { market: "sepolia-market-3-118", debt: "debt:11155111:3:118:0", return: "/portfolio" },
     ],
     ["deposit", "?market=sepolia-ethereum-usdc&amount=100", "/earn/usdc/deposit?amount=100", { market: "sepolia-ethereum-usdc" }],

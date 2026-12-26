@@ -11,10 +11,12 @@ import { ACTION_PAGE, ACTION_WORDS, readActionAddress, type ActionAddress } from
 /**
  * Pool names in action addresses. A pool is named by its market page's last part: the token on Earn
  * (`usdc`), the pair on Borrow and Loop (`gho-usdc`, `usdc-usdt-0.01`), a borrowable token (`gho`) when the link names
- * a token and no pool. Where two pools on one network share that name (one pair on two Spokes) each adds its Spoke:
- * the Uniswap version alone when that tells them apart (`gho-usdc-v2`, `gho-usdc-v4`), else the Spoke's short name
- * (`gho-v4-stable`, `gho-v4-dynamic-stable`); two loops of one pool add the token they borrow. Every band of one pool
- * shares its page, so it shares its name too.
+ * a token and no pool. Where two pools on one network share that name (one pair on two Spokes), the one on the newest
+ * Uniswap version keeps it (`gho-usdc`) and each other adds its Spoke: the Uniswap version alone when that tells them
+ * apart (`gho-usdc-v2`), else the Spoke's short name (`gho-v2-volatile`); two loops of one pool add the token they
+ * borrow. The name with its own version (`gho-usdc-v4`) still opens the pool that keeps the plain one. Every band of
+ * one pool shares its page, so it shares its name too; a link to a band other than the one its page opens on gets an
+ * ordinal, as a second position does.
  */
 
 type Named = { kind: MarketAddressKind; network: AddressNetwork; base: string; spoke: string | null; debt: string | null; path: string }
@@ -48,11 +50,23 @@ function distinguishers(group: readonly Named[]): string[] {
   })
 }
 
+const uniswapVersion = (entry: Named) => Number(/^v(\d+)-/.exec(spokeName(entry.spoke))?.[1] ?? 0)
+
+/** The member of a name's group that keeps the plain name: the only one on the newest Uniswap version, or none. */
+function plainOwner(group: readonly Named[]): number {
+  if (group.length < 2 || group.some((entry) => entry.debt)) return -1
+  const versions = group.map(uniswapVersion)
+  const newest = Math.max(...versions)
+  return newest > 0 && versions.filter((version) => version === newest).length === 1 ? versions.indexOf(newest) : -1
+}
+
 type SlugBook = {
   /** `<kind>:<id>` → its name. */
   slugOf: Map<string, string>
   /** `<product>:<network>:<name>` → the address it names. */
   atSlug: Map<string, { kind: MarketAddressKind; path: string; ids: string[] }>
+  /** `<kind>:<id>` → how many bands its pool has. */
+  bandsOf: Map<string, number>
 }
 
 let built: { version: number; book: SlugBook } | null = null
@@ -74,19 +88,27 @@ function slugBook(): SlugBook {
     const key = `${PRODUCT_OF_KIND[held.entry.kind]}:${held.entry.network}:${held.entry.base}`
     groups.set(key, [...(groups.get(key) ?? []), held])
   }
-  const book: SlugBook = { slugOf: new Map(), atSlug: new Map() }
+  const book: SlugBook = { slugOf: new Map(), atSlug: new Map(), bandsOf: new Map() }
+  for (const { entry, ids } of idsAt.values()) for (const id of ids) book.bandsOf.set(`${entry.kind}:${id}`, ids.length)
+  const aliases: [string, { kind: MarketAddressKind; path: string; ids: string[] }][] = []
   for (const [key, members] of groups) {
     members.sort((a, b) => (a.entry.path < b.entry.path ? -1 : a.entry.path > b.entry.path ? 1 : 0))
-    const parts = distinguishers(members.map((member) => member.entry))
+    const entries = members.map((member) => member.entry)
+    const parts = distinguishers(entries)
+    const plain = plainOwner(entries)
     const scope = key.slice(0, key.lastIndexOf(":") + 1)
     members.forEach((member, index) => {
-      const base = [member.entry.base, parts[index]].filter(Boolean).join("-")
+      const target = { kind: member.entry.kind, path: member.entry.path, ids: member.ids }
+      const base = [member.entry.base, index === plain ? "" : parts[index]].filter(Boolean).join("-")
       let slug = base
       for (let n = 2; book.atSlug.has(`${scope}${slug}`); n += 1) slug = `${base}-${n}`
-      book.atSlug.set(`${scope}${slug}`, { kind: member.entry.kind, path: member.entry.path, ids: member.ids })
+      book.atSlug.set(`${scope}${slug}`, target)
       for (const id of member.ids) book.slugOf.set(`${member.entry.kind}:${id}`, slug)
+      if (index === plain) aliases.push([`${scope}${member.entry.base}-${parts[index]}`, target])
     })
   }
+  // After every name: an alias never takes a name a pool has.
+  for (const [key, target] of aliases) if (!book.atSlug.has(key)) book.atSlug.set(key, target)
   built = { version, book }
   return book
 }
@@ -130,11 +152,31 @@ const HIDDEN = ["market", "asset", "position", "debt", "return"] as const
 const SHOWN = ["amount", "leverage"] as const
 
 const held = new Map<string, ActionLinkState>()
-/** `<address without ordinal>` → the positions (or debts) holding it and its ordinals, in the order they were met. */
+/** `<address without ordinal>` → the positions, debts or bands holding it and its ordinals, in the order they were met. */
 const holders = new Map<string, string[]>()
 
 const STORE_KEY = "avana.action-links"
 const STORE_SIZE = 30
+
+/** The network and wallet the links are written for: another wallet's or network's link never opens here. */
+let scope: string | null = null
+
+/** The network and wallet links are written for now (`<network mode>:<wallet>`). A change forgets the links written before it. */
+export function setActionLinkScope(next: string | null) {
+  if (typeof window === "undefined" || next === scope) return
+  if (scope !== null) {
+    held.clear()
+    holders.clear()
+  }
+  scope = next
+}
+
+/** The network and wallet links are written for now. */
+export function actionLinkScope(): string | null {
+  return scope
+}
+
+type Kept = { scope: string | null; state: ActionLinkState }
 
 /** The key a link is held under: its path and its query, query keys in order. */
 export function actionLinkKey(href: string): string {
@@ -144,36 +186,37 @@ export function actionLinkKey(href: string): string {
   return `${url.pathname.replace(/\/$/, "").toLowerCase()}${search ? `?${search}` : ""}`
 }
 
-function stored(): Record<string, ActionLinkState> {
+function stored(): Record<string, Kept> {
   try {
     const value: unknown = JSON.parse(window.sessionStorage.getItem(STORE_KEY) ?? "{}")
-    return value && typeof value === "object" ? (value as Record<string, ActionLinkState>) : {}
+    return value && typeof value === "object" ? (value as Record<string, Kept>) : {}
   } catch {
     return {}
   }
 }
 
-/** Keeps an opened action's link in this tab, so a reload opens the same position. */
+/** Keeps an opened action's link in this tab, with the network and wallet it was opened for, so a reload opens the same position. */
 export function keepActionLinkState(href: string, state: ActionLinkState) {
   if (typeof window === "undefined") return
   try {
     const key = actionLinkKey(href)
-    const next = Object.entries({ ...stored(), [key]: state }).filter(([entry]) => entry !== key)
-    next.push([key, state])
+    const next = Object.entries(stored()).filter(([entry]) => entry !== key)
+    next.push([key, { scope, state }])
     window.sessionStorage.setItem(STORE_KEY, JSON.stringify(Object.fromEntries(next.slice(-STORE_SIZE))))
   } catch {
     // Storage blocked: a reload opens the pool's own position instead.
   }
 }
 
-/** What the link at `href` carries: from the link written in this tab, else from the action opened at it before a reload. */
+/** What the link at `href` carries: from the link written in this tab, else from the action opened at it before a reload on this network and wallet. */
 export function actionLinkState(href: string): ActionLinkState | null {
   const key = actionLinkKey(href)
   const inMemory = held.get(key)
   if (inMemory) return inMemory
   if (typeof window === "undefined") return null
   const kept = stored()[key]
-  return kept && typeof kept === "object" ? kept : null
+  if (!kept || typeof kept !== "object" || kept.scope !== scope || !kept.state || typeof kept.state !== "object") return null
+  return kept.state
 }
 
 function hold(key: string, state: ActionLinkState) {
@@ -196,6 +239,14 @@ function wordOf(product: ActionProduct, kind: ActionKind, state: ActionLinkState
   return word
 }
 
+/** The band a link names on a pool with more than one: two links to two bands of one pool are two addresses. */
+function bandOf(product: ActionProduct, market: string | undefined): string | undefined {
+  const kind: MarketAddressKind | null = product === "borrow" ? "pool" : product === "loop" ? "loop" : null
+  if (!kind || !market) return undefined
+  const id = market.toLowerCase()
+  return (slugBook().bandsOf.get(`${kind}:${id}`) ?? 1) > 1 ? `band:${id}` : undefined
+}
+
 function slugOfLink(product: ActionProduct, state: ActionLinkState): string | null {
   if (product === "lend") return (state.market && actionSlugOf("earn", state.market)) || (state.asset && actionSlugOf("earn", state.asset)) || null
   if (product === "loop") return state.market ? actionSlugOf("loop", state.market) : null
@@ -216,12 +267,14 @@ export function readableActionPath(product: ActionProduct, kind: ActionKind, par
     else shown.set(key, value)
   }
   const slug = slugOfLink(product, state)
-  // An id the book does not know stays as it was asked for (an answer's `asset=usdc`): the page reads it as before.
+  // An id the book does not know stays as it was asked for (an answer's `asset=usdc`, a market listed since the page
+  // loaded): the page reads it as before, and the address needs no ordinal, which only a named pool's routes serve.
   if (state.asset && !slug && !state.market && product !== "rewards") shown.set("asset", state.asset)
+  if (state.market && !slug && product !== "rewards") shown.set("market", state.market)
   const base = [`/${ACTION_PAGE[product]}`, slug, wordOf(product, kind, state)].filter(Boolean).join("/")
   const search = shown.size ? `?${shown.toString()}` : ""
   if (typeof window === "undefined" || Object.keys(state).length === 0) return `${base}${search}`
-  const identity = state.position ?? state.debt ?? (slug ? undefined : state.market)
+  const identity = slug ? (state.position ?? state.debt ?? bandOf(product, state.market)) : undefined
   let path = base
   if (identity) {
     const claimed = holders.get(base) ?? []
@@ -262,6 +315,10 @@ export function resolveActionLink(href: string, network: AddressNetwork | null):
   }
   const asked = url.searchParams.get("asset")
   if (asked) query.set("asset", asked)
+  const market = url.searchParams.get("market")
+  if (market && !address.slug) query.set("market", market)
+  // An ordinal names one of the wallet's positions this tab linked to: without that link, the page asks which.
+  if (address.ordinal) return { ...address, query }
   const target = address.slug && network ? actionSlugTarget(address.product, network, address.slug) : null
   if (target?.kind === "asset") query.set("asset", target.id)
   else if (target) query.set("market", target.id)
@@ -274,4 +331,5 @@ export function resetActionLinksForTests() {
   held.clear()
   holders.clear()
   built = null
+  scope = null
 }

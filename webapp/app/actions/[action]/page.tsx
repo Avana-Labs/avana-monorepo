@@ -135,7 +135,8 @@ export default async function ActionPage({ params, searchParams }: PageProps) {
     }
   }
   const asked = readParam(query.asset)
-  const marketId = target && target.kind !== "asset" ? (moves[target.id] ?? target.id) : undefined
+  // A market the book could not name rides in the query (`/borrow/pledge?market=…`).
+  const marketId = target && target.kind !== "asset" ? (moves[target.id] ?? target.id) : slug ? undefined : readParam(query.market)
   const assetId =
     target?.kind === "asset" ? target.id : asked && target?.kind === "pool" ? (assetInPoolSpoke(target.path, asked) ?? asked) : asked
 

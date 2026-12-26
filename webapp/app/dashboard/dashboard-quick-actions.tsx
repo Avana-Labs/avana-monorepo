@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 
 const RETURN_HREF = "/portfolio"
 
+/** Swap's own page reads its way back from its query; an action's link keeps it out of the address. */
 function withReturn(href: string) {
   return `${href}${href.includes("?") ? "&" : "?"}return=${encodeURIComponent(RETURN_HREF)}`
 }
@@ -22,13 +23,13 @@ export function DashboardQuickActions(_: { activeTab?: DashboardQuickActionsTab 
       id: "deposit",
       label: t("Deposit"),
       icon: EnteringGeoFence,
-      href: withReturn(actionPagePath("lend", "deposit")),
+      href: actionPagePath("lend", "deposit", { return: RETURN_HREF }),
     },
     {
       id: "borrow",
       label: t("Borrow"),
       icon: CircleArrowOutDownRight,
-      href: withReturn(actionPagePath("borrow", "borrow")),
+      href: actionPagePath("borrow", "borrow", { return: RETURN_HREF }),
     },
     {
       id: "swap",
