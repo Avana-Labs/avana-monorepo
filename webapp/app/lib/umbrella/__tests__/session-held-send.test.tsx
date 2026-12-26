@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { describe, expect, it, vi } from "vitest"
-import { holdSend } from "@/app/lib/routers/held-send"
+import { beginSend, endSend, holdSend, type SendTicket } from "@/app/lib/routers/held-send"
 import type { UmbrellaDeployment } from "../deployment"
 
 const WALLET = "0x00000000000000000000000000000000000000aa"
@@ -51,8 +51,10 @@ describe("an Umbrella send still pending after the long wait", () => {
       first = result.current.act(result.current.entries[0]!, "stake", 1n)
       await vi.waitFor(() => expect(send.calls).toBe(1))
     })
+    let ticket: SendTicket | undefined
     act(() => {
-      expect(holdSend({ hash: HASH, chainId: 11155111 })).toBe(true)
+      ticket = beginSend({ hash: HASH, chainId: 11155111, account: WALLET })
+      expect(holdSend(ticket)).toBe(true)
     })
     expect(result.current.transaction).toMatchObject({ phase: "pending", hash: HASH, pending: true })
     expect(result.current.busy).toBe(true)
@@ -60,6 +62,7 @@ describe("an Umbrella send still pending after the long wait", () => {
     expect(send.calls).toBe(1)
 
     await act(async () => {
+      endSend(ticket!)
       send.land()
       expect(await first).toBe(true)
     })

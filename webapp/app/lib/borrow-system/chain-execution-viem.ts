@@ -1,9 +1,9 @@
-import type { Account, Chain, PublicClient, Transport, WalletClient } from "viem"
+import { TransactionNotFoundError, type Account, type Address, type Chain, type Hex, type PublicClient, type Transport, type WalletClient } from "viem"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { sendCallMode, type BatchKind, type CallMode } from "@/app/lib/routers/atomic-batch"
 import type { CallQueue, RouterChain, RouterWallet } from "@/app/lib/routers/pull"
-import { holdSend, releaseSend } from "@/app/lib/routers/held-send"
-import { StillPendingError } from "@/app/lib/routers/send-messages"
+import { beginSend, endSend, holdSend, updateSend } from "@/app/lib/routers/held-send"
+import { SendCancelledError, SendNotFoundError, StillPendingError } from "@/app/lib/routers/send-messages"
 import { chainProgress, reportChainProgress, trackWalletRequest } from "@/app/lib/routers/wallet-steps"
 
 /** How long a send waits for the wallet's own pending transactions, and how often it looks (Sepolia blocks are 12 s). */
@@ -16,7 +16,82 @@ const LOOK_MS = 300_000
 /** How long the card follows a send before it says still pending, never failed: a transaction or a batch. */
 export const SEND_WAIT_MS = 900_000
 
+/** After a read that failed (a rate limit, a dropped connection, a sleeping laptop): the first pause, and the longest. */
+const READ_RETRY_MS = 3_000
+const READ_RETRY_MAX_MS = 30_000
+
+/** How often a waiting send is checked against its account's nonce, and how long it may be unknown with its nonce free. */
+const FATE_LOOK_MS = 30_000
+const DROP_GRACE_MS = 120_000
+
 const isTimeout = (error: unknown, name: string) => error instanceof Error && error.name === name
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+const sameHash = (a: string | undefined, b: string | undefined) => Boolean(a && b && a.toLowerCase() === b.toLowerCase())
+
+/** The account each hash this tab sent came from, so its wait can check the account's nonce. */
+const senders = new Map<string, Address>()
+
+/** An EIP-5792 wallet that no longer knows the batch: asking again will not help. */
+function isUnknownBundle(error: unknown): boolean {
+  for (let e: unknown = error; e instanceof Error; e = (e as { cause?: unknown }).cause)
+    if ((e as { code?: number }).code === 5730 || e.name === "UnknownBundleIdError") return true
+  return false
+}
+
+type FateReads = Pick<PublicClient, "getTransaction" | "getTransactionCount" | "getTransactionReceipt">
+
+/**
+ * What became of a sent transaction that has no receipt yet: "replaced" once its account's nonce passed it (another
+ * transaction took its place), "missing" once the node no longer knows it and its nonce stayed free a while.
+ */
+export function sendFate(client: Partial<FateReads>, hash: Hex, account?: Address) {
+  let sent: { from: Address; nonce: number; to: Address | null; input: Hex; value: bigint } | undefined
+  let missingSince: number | undefined
+  let lookedAt = -Infinity
+  const find = async () => {
+    try {
+      return await client.getTransaction!({ hash })
+    } catch (error) {
+      if (error instanceof TransactionNotFoundError) return null
+      throw error
+    }
+  }
+  const landed = () => client.getTransactionReceipt!({ hash }).then(() => true, () => false)
+  return {
+    /** The sender and nonce, once the node listed it: a replacement is matched by them after the node drops it. */
+    sent: () => sent,
+    async check(): Promise<"replaced" | "missing" | null> {
+      if (!client.getTransaction || !client.getTransactionCount || !client.getTransactionReceipt) return null
+      if (Date.now() - lookedAt < FATE_LOOK_MS) return null
+      lookedAt = Date.now()
+      try {
+        const tx = await find()
+        if (tx?.blockNumber) return null
+        if (tx) sent = { from: tx.from, nonce: tx.nonce, to: tx.to, input: tx.input, value: tx.value }
+        const address = sent?.from ?? account
+        if (!address) return null
+        const [latest, pending] = await Promise.all([
+          client.getTransactionCount({ address, blockTag: "latest" }),
+          client.getTransactionCount({ address, blockTag: "pending" }),
+        ])
+        if (sent && latest > sent.nonce) return (await landed()) ? null : "replaced"
+        const free = sent ? pending <= sent.nonce : pending <= latest
+        if (tx || !free) {
+          missingSince = undefined
+          return null
+        }
+        if (await landed()) return null
+        missingSince ??= Date.now()
+        return Date.now() - missingSince >= DROP_GRACE_MS ? "missing" : null
+      } catch {
+        // A read that failed: the next look asks again.
+        return null
+      }
+    },
+  }
+}
 
 /** A router call's chain over a viem public client: reads, `eth_call` simulation and receipts. */
 export function viemRouterChain(client: PublicClient): RouterChain {
@@ -75,26 +150,53 @@ export function viemRouterChain(client: PublicClient): RouterChain {
     async waitForReceipt(hash) {
       const chainId = client.chain?.id
       const until = Date.now() + SEND_WAIT_MS
+      const account = senders.get(hash.toLowerCase())
+      const ticket = beginSend({ hash, ...(chainId ? { chainId } : {}), ...(account ? { account } : {}) })
+      const fate = sendFate(client, hash, account)
       let holding = false
+      let pause = READ_RETRY_MS
+      let from = account
       try {
         for (;;) {
           const left = until - Date.now()
           if (left <= 0 && !holding) {
             // Past the long wait it can still land: a page that follows it holds it, anything else says still pending.
-            if (!holdSend({ hash, ...(chainId ? { chainId } : {}) })) throw new StillPendingError(hash)
+            if (!holdSend(ticket)) throw new StillPendingError(hash)
             holding = true
           }
+          const replacedBy: { reason?: string } = {}
           try {
-            const receipt = await client.waitForTransactionReceipt({ hash, timeout: holding ? LOOK_MS : Math.min(LOOK_MS, left) })
+            const sent = fate.sent()
+            const receipt = await client.waitForTransactionReceipt({
+              hash,
+              timeout: holding ? LOOK_MS : Math.min(LOOK_MS, left),
+              onReplaced: (replacement) => (replacedBy.reason = replacement.reason),
+              ...(sent ? { replacement: sent } : {}),
+            })
+            const landed = receipt.transactionHash ?? hash
+            // A cancel or another transaction in its place lands on its nonce: never this send's success.
+            if (replacedBy.reason ? replacedBy.reason !== "repriced" : !sameHash(landed, hash)) throw new SendCancelledError()
             // The processing stage narrates the block it landed in.
-            if (chainProgress().hash?.toLowerCase() === hash.toLowerCase()) reportChainProgress({ block: receipt.blockNumber })
-            return { status: receipt.status, logs: receipt.logs, blockNumber: receipt.blockNumber }
+            if (sameHash(chainProgress().hash, hash)) reportChainProgress({ hash: landed, block: receipt.blockNumber })
+            return { status: receipt.status, logs: receipt.logs, blockNumber: receipt.blockNumber, ...(sameHash(landed, hash) ? {} : { hash: landed }) }
           } catch (error) {
-            if (!isTimeout(error, "WaitForTransactionReceiptTimeoutError")) throw error
+            if (error instanceof SendCancelledError) throw error
+            if (!isTimeout(error, "WaitForTransactionReceiptTimeoutError")) {
+              // A read that failed is no answer: it is asked again, the send still waiting.
+              await sleep(pause)
+              pause = Math.min(pause * 2, READ_RETRY_MAX_MS)
+            } else pause = READ_RETRY_MS
           }
+          const ended = await fate.check()
+          if (!from && fate.sent()) {
+            from = fate.sent()!.from
+            updateSend(ticket, { account: from })
+          }
+          if (ended === "replaced") throw new SendCancelledError()
+          if (ended === "missing") throw new SendNotFoundError()
         }
       } finally {
-        if (holding) releaseSend()
+        endSend(ticket)
       }
     },
   }
@@ -164,13 +266,17 @@ function viemCallQueue(client: WalletClient<Transport, Chain, Account>, mode: Ca
     },
     async waitForCalls(id, onPending) {
       const chainId = client.chain.id
+      const account = client.account.address
       const until = Date.now() + SEND_WAIT_MS
+      const ticket = beginSend({ chainId, batchId: id, account })
       let holding = false
       let known: `0x${string}` | undefined
+      let fate: ReturnType<typeof sendFate> | undefined
+      let pause = READ_RETRY_MS
       // The hash the pending view found, or the chain's pending block's: Activity follows it from there.
       const sentHash = async () => {
         const shown = chainProgress().hash as `0x${string}` | undefined
-        return (shown && shown !== shownBefore ? shown : await pendingHashOf(chainPublicClient(chainId), client.account.address)) ?? undefined
+        return (shown && shown !== shownBefore ? shown : await pendingHashOf(chainPublicClient(chainId), account)) ?? undefined
       }
       try {
         for (;;) {
@@ -179,26 +285,59 @@ function viemCallQueue(client: WalletClient<Transport, Chain, Account>, mode: Ca
             const hash = known ?? (await sentHash())
             if (!holding) {
               // A page that follows it holds it and keeps asking the wallet; anything else says still pending.
-              if (!holdSend({ chainId, batchId: id, ...(hash ? { hash } : {}) })) throw new StillPendingError(hash)
+              if (!holdSend(ticket, hash ? { hash } : {})) throw new StillPendingError(hash)
               holding = true
-            } else if (hash && !known) holdSend({ hash })
-            if (hash && !known) onPending?.(hash)
+            } else if (hash && !known) updateSend(ticket, { hash })
+            if (hash && !known) {
+              onPending?.(hash)
+              const reads = chainPublicClient(chainId)
+              if (reads) fate = sendFate(reads, hash, account)
+            }
             known = hash
           }
           try {
             const { status, receipts } = await client.waitForCallsStatus({ id, timeout: holding ? LOOK_MS : Math.min(LOOK_MS, left) })
             const last = receipts?.at(-1)
+            const hashes = (receipts ?? []).map((r) => r.transactionHash)
+            if ((status !== "success" || (known && !hashes.some((one) => sameHash(one, known)))) && (await batchCancelled(chainId, known, last?.transactionHash)))
+              throw new SendCancelledError()
             if (last) reportChainProgress({ hash: last.transactionHash, block: last.blockNumber, chainId })
-            return { status: status === "success" ? "success" : "reverted", hashes: (receipts ?? []).map((r) => r.transactionHash) }
+            return { status: status === "success" ? "success" : "reverted", hashes }
           } catch (error) {
-            // Still pending after a long wait (a crowded network): it can still land, so the watch goes on.
-            if (!isTimeout(error, "WaitForCallsStatusTimeoutError")) throw error
+            if (error instanceof SendCancelledError || isUnknownBundle(error)) throw error
+            // Still pending after a long wait (a crowded network): it can still land, so the watch goes on. A read
+            // that failed (a locked wallet, a dropped connection) is asked again.
+            if (!isTimeout(error, "WaitForCallsStatusTimeoutError")) {
+              await sleep(pause)
+              pause = Math.min(pause * 2, READ_RETRY_MAX_MS)
+            } else pause = READ_RETRY_MS
           }
+          const ended = await fate?.check()
+          if (ended === "replaced") throw new SendCancelledError()
+          if (ended === "missing") throw new SendNotFoundError()
         }
       } finally {
-        if (holding) releaseSend()
+        endSend(ticket)
       }
     },
+  }
+}
+
+/**
+ * Whether a batch the wallet reports landed as a cancel, or as another transaction in place of the one the chain
+ * listed for it (a speed-up keeps its calls and is no cancel).
+ */
+async function batchCancelled(chainId: number, listed: Hex | undefined, landed: Hex | undefined): Promise<boolean> {
+  const reads = chainPublicClient(chainId)
+  if (!reads || !landed) return false
+  try {
+    const tx = await reads.getTransaction({ hash: landed })
+    if (sameHash(tx.to ?? undefined, tx.from) && tx.value === 0n && tx.input === "0x") return true
+    if (!listed || sameHash(listed, landed)) return false
+    const before = await reads.getTransaction({ hash: listed }).catch(() => null)
+    return Boolean(before && before.nonce === tx.nonce && (!sameHash(before.to ?? undefined, tx.to ?? undefined) || before.input !== tx.input))
+  } catch {
+    return false
   }
 }
 
@@ -216,6 +355,7 @@ export function viemRouterWallet(client: WalletClient<Transport, Chain, Account>
       const hash = await trackWalletRequest(
         client.sendTransaction({ account: client.account, chain: client.chain, to, data, ...(value ? { value } : {}), ...(gas ? { gas } : {}) }),
       )
+      senders.set(hash.toLowerCase(), client.account.address)
       // The processing stage shows the hash and counts the seconds to its block.
       reportChainProgress({ hash, chainId })
       return hash

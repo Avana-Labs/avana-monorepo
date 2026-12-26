@@ -50,6 +50,16 @@ describe("sendRouterCall", () => {
     expect(sendTransaction).not.toHaveBeenCalled()
   })
 
+  it("records the sped-up hash for Activity and returns it as the send's", async () => {
+    const { chain, wallet } = fixtures(null)
+    const faster = `0x${"fa".repeat(32)}` as const
+    vi.mocked(chain.waitForReceipt).mockResolvedValue({ status: "success", logs: [], hash: faster })
+    const onSubmitted = vi.fn()
+    const sent = await sendRouterCall({ chain, wallet, call: { to: TO, data: "0x1234" }, onSubmitted })
+    expect(onSubmitted.mock.calls).toEqual([["0xabc"], [faster]])
+    expect(sent.hash).toBe(faster)
+  })
+
   it("leaves the gas to the wallet when the node cannot estimate", async () => {
     const { chain, wallet, sendTransaction } = fixtures(null)
     await sendRouterCall({ chain, wallet, call: { to: TO, data: "0x1234" } })

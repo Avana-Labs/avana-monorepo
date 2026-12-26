@@ -8,7 +8,7 @@ import { DisplayPreferencesProvider } from "@/app/components/display-preferences
 import { Hourglass } from "@/app/components/icons"
 import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { loadLocale } from "@/app/lib/i18n/locale-loader"
-import { followSend, holdSend, releaseSend } from "@/app/lib/routers/held-send"
+import { beginSend, endSend, followSend, holdSend, resetHeldSends, type SendTicket } from "@/app/lib/routers/held-send"
 import { STILL_PENDING, STILL_PENDING_UNTRACKED, StillPendingError } from "@/app/lib/routers/send-messages"
 import { reportActionFailure } from "@/app/lib/routers/wallet-steps"
 
@@ -50,7 +50,7 @@ describe("a send still in flight", () => {
   })
   afterEach(() => {
     cleanup()
-    releaseSend()
+    resetHeldSends()
     reportActionFailure(null)
   })
 
@@ -83,16 +83,21 @@ describe("a send still in flight", () => {
     let land: () => void = () => {}
     const following = followSend(() => new Promise<void>((resolve) => (land = resolve)))
     renderIn(onPrimary)
+    let ticket: SendTicket | undefined
     act(() => {
-      holdSend({ hash: HASH, chainId: 11155111 })
+      ticket = beginSend({ hash: HASH, chainId: 11155111 })
+      holdSend(ticket)
     })
     const notice = screen.getByTestId("action-pending-notice")
     expect(notice.textContent).toContain("Das Ergebnis siehst du unter Aktivität.")
+    // The title says it is pending; the message does not say it again.
+    expect(notice.textContent?.match(/Noch ausstehend/g)).toHaveLength(1)
     expect(notice.querySelector("a")?.getAttribute("href")).toBe("/activity")
     fireEvent.click(screen.getByRole("button", { name: CONFIRM }))
     expect(onPrimary).not.toHaveBeenCalled()
 
     await act(async () => {
+      endSend(ticket!)
       land()
       await following
     })
@@ -106,7 +111,7 @@ describe("a send still in flight", () => {
     const following = followSend(() => new Promise<void>((resolve) => (land = resolve)))
     renderIn()
     act(() => {
-      holdSend({ batchId: "batch-1", chainId: 11155111 })
+      holdSend(beginSend({ batchId: "batch-1", chainId: 11155111 }))
     })
     const notice = screen.getByTestId("action-pending-notice")
     expect(notice.textContent).toContain("Deine Wallet zeigt das Ergebnis")
@@ -116,6 +121,46 @@ describe("a send still in flight", () => {
       land()
       await following
     })
+  })
+
+  it("locks Confirm at once when the page opens again with its send still in flight, before any long wait", async () => {
+    const onPrimary = vi.fn()
+    let land: () => void = () => {}
+    const following = followSend(() => new Promise<void>((resolve) => (land = resolve)))
+    const ticket = beginSend({ hash: HASH, chainId: 11155111 })
+    renderIn(onPrimary)
+    expect(screen.getByTestId("action-pending-notice")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: CONFIRM }))
+    expect(onPrimary).not.toHaveBeenCalled()
+    await act(async () => {
+      endSend(ticket)
+      land()
+      await following
+    })
+    expect(screen.queryByTestId("action-pending-notice")).not.toBeInTheDocument()
+  })
+
+  it("keeps the notice while the page's own submit waits on a held send after its market changed", async () => {
+    let land: () => void = () => {}
+    const following = followSend(() => new Promise<void>((resolve) => (land = resolve)))
+    const ticket = beginSend({ hash: HASH, chainId: 11155111 })
+    window.history.pushState({}, "", "/borrow/other-market")
+    render(
+      <DisplayPreferencesProvider initialLanguage="DE">
+        <ActionReviewStage title="Review" preview={PREVIEW} primaryPending />
+      </DisplayPreferencesProvider>,
+    )
+    expect(screen.queryByTestId("action-pending-notice")).not.toBeInTheDocument()
+    act(() => {
+      holdSend(ticket)
+    })
+    expect(screen.getByTestId("action-pending-notice")).toBeInTheDocument()
+    await act(async () => {
+      endSend(ticket)
+      land()
+      await following
+    })
+    window.history.pushState({}, "", "/")
   })
 
   it("shows a quiet hourglass, never the warning triangle", () => {

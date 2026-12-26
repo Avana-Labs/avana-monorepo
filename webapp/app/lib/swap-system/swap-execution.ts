@@ -3,6 +3,7 @@ import type { OrderToSubmit, QuoteResults } from "@cowprotocol/cow-sdk"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
 import { ERC20_PERMIT_ABI, signTokenPermit, type RouterChain, type RouterWallet, type TypedDataRequest } from "@/app/lib/routers/pull"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
+import { SendCancelledError, SendNotFoundError } from "@/app/lib/routers/send-messages"
 import { loadCowSdk, type CowHook, type CowOrderQuote, type CowSwapProvider } from "./providers/cow-swap"
 import { isQuoteUsable, type SwapQuote, type SwapTransactionRecord, type SwapTransactionStatus } from "./quote-types"
 
@@ -285,7 +286,13 @@ export async function sendSwap(deps: SwapExecutionDeps, quote: SwapQuote, wallet
       const hash = await wallet.sendTransaction(call)
       hashes.orderTransactionHash = hash
       recordSent("swap")(hash)
-      if ((await deps.chain.waitForReceipt(hash)).status !== "success") throw new TransactionRevertedError()
+      const receipt = await deps.chain.waitForReceipt(hash)
+      // Sped up in the wallet: the new hash is the order's.
+      if (receipt.hash) {
+        hashes.orderTransactionHash = receipt.hash
+        recordSent("swap")(receipt.hash)
+      }
+      if (receipt.status !== "success") throw new TransactionRevertedError()
     }
     if (native) {
       await cow.uploadAppData(deps.chainId, results)
@@ -319,6 +326,7 @@ export async function sendSwap(deps: SwapExecutionDeps, quote: SwapQuote, wallet
     if (error instanceof QuoteChangedError)
       return record("failed", { ...hashes, failureReason: "The quote changed. Review the updated amount before continuing." })
     if (error instanceof TransactionRevertedError) return record("failed", { ...hashes, failureReason: "Swap transaction reverted." })
+    if (error instanceof SendCancelledError || error instanceof SendNotFoundError) return record("failed", { ...hashes, failureReason: error.message })
     return record("failed", { ...hashes, failureReason: "Swap failed." })
   }
 }

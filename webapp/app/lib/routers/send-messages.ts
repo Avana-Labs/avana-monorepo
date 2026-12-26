@@ -10,6 +10,10 @@ export const PLEDGE_REVERTED = "The pledge reverted."
 export const STILL_PENDING = "Still pending. Check Activity for the result."
 /** The same, when no hash is known yet: Activity cannot list it, the wallet can. */
 export const STILL_PENDING_UNTRACKED = "Still pending. Your wallet shows the result when it lands."
+/** The wallet cancelled the send, or sent another transaction in its place. */
+export const SEND_CANCELLED = "Cancelled in your wallet."
+/** The chain no longer knows the send and nothing holds its place: it will not land. */
+export const SEND_NOT_FOUND = "Not found. Check your wallet."
 
 const SEND_MESSAGES: ReadonlySet<string> = new Set([
   APPROVAL_REVERTED,
@@ -18,6 +22,8 @@ const SEND_MESSAGES: ReadonlySet<string> = new Set([
   PLEDGE_REVERTED,
   STILL_PENDING,
   STILL_PENDING_UNTRACKED,
+  SEND_CANCELLED,
+  SEND_NOT_FOUND,
 ])
 
 const PENDING_MESSAGES: ReadonlySet<string> = new Set([STILL_PENDING, STILL_PENDING_UNTRACKED])
@@ -28,6 +34,32 @@ export class StillPendingError extends Error {
     super(hash ? STILL_PENDING : STILL_PENDING_UNTRACKED)
     this.name = "StillPendingError"
   }
+}
+
+/** The send was cancelled or replaced in the wallet: the transaction that landed is not this one. */
+export class SendCancelledError extends Error {
+  constructor() {
+    super(SEND_CANCELLED)
+    this.name = "SendCancelledError"
+  }
+}
+
+/** The send is gone: the chain dropped it and its nonce is free. */
+export class SendNotFoundError extends Error {
+  constructor() {
+    super(SEND_NOT_FOUND)
+    this.name = "SendNotFoundError"
+  }
+}
+
+/** Under a "Still pending" title, the pending message without its first words. */
+const PENDING_BODY: Readonly<Record<string, string>> = {
+  [STILL_PENDING]: "Check Activity for the result.",
+  [STILL_PENDING_UNTRACKED]: "Your wallet shows the result when it lands.",
+}
+
+export function pendingBody(message: string): string {
+  return PENDING_BODY[message] ?? message
 }
 
 /** A send's own failure reason, already the user's words. */

@@ -141,7 +141,9 @@ describe("Umbrella action card states", () => {
     const transaction = { wallet: WALLET, marketId: "umbrella-gho", action: "stake", amount: units(1), phase: "pending", hash: `0x${"ab".repeat(32)}`, pending: true }
     renderSidebar(session([entry()], { transaction, busy: true } as unknown as Partial<UmbrellaSession>))
     const notice = screen.getByTestId("action-pending-notice")
-    expect(notice).toHaveTextContent(STILL_PENDING)
+    // Under its "Still pending" title the message does not say it twice.
+    expect(notice).toHaveTextContent("Check Activity for the result.")
+    expect(notice).not.toHaveTextContent(STILL_PENDING)
     expect(notice.querySelector("a")).toHaveAttribute("href", "/activity")
     expect(screen.queryByRole("button", { name: /^Stake$/ })).not.toBeInTheDocument()
   })

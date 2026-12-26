@@ -163,7 +163,7 @@ describe("rebalancePools", () => {
 
   it("holds the faucet wallet's lane while it sends, and lets it go", async () => {
     const { options, wallets } = chain()
-    const lane = { hold: vi.fn(async () => undefined), release: vi.fn(async () => undefined) }
+    const lane = { hold: vi.fn(async () => undefined), sent: vi.fn(async (_tx: { hash: string; nonce: number }) => undefined), release: vi.fn(async () => undefined) }
     const report = await rebalancePools(options, settings({ dryRun: false, lane }))
     expect(report.pools.map((pool) => pool.status)).toEqual(["swapped", "swapped"])
     // Once for the run and again before each send, as the lease runs out on its own.
@@ -175,15 +175,26 @@ describe("rebalancePools", () => {
   it("keeps the lane while its swap is not in a block yet, so no grant takes the nonce", async () => {
     const { options, wallets } = chain()
     wallets.receipt.mockResolvedValue(null as never)
-    const lane = { hold: vi.fn(async () => undefined), release: vi.fn(async () => undefined) }
+    const lane = { hold: vi.fn(async () => undefined), sent: vi.fn(async (_tx: { hash: string; nonce: number }) => undefined), release: vi.fn(async () => undefined) }
     const report = await rebalancePools(options, settings({ dryRun: false, lane }))
     expect(report.pools.map((pool) => pool.status)).toEqual(["failed", "not-reached"])
     expect(lane.release).not.toHaveBeenCalled()
+    // Recorded on the lane before it went out, so the next grant worker follows it, and ends it if it is never mined.
+    expect(lane.sent).toHaveBeenCalledWith({ hash: "0x01", nonce: 1 })
+    expect(lane.sent.mock.invocationCallOrder[0]!).toBeLessThan(wallets.broadcast.mock.invocationCallOrder[0]!)
+  })
+
+  it("sends no swap the lane did not record", async () => {
+    const { options, wallets } = chain()
+    const lane = { hold: vi.fn(async () => undefined), sent: vi.fn(async () => Promise.reject(new Error("the lane was taken"))), release: vi.fn(async () => undefined) }
+    const report = await rebalancePools(options, settings({ dryRun: false, lane }))
+    expect(report.pools.map((pool) => pool.status)).toEqual(["failed", "not-reached"])
+    expect(wallets.broadcast).not.toHaveBeenCalled()
   })
 
   it("sends nothing while a grant holds the lane", async () => {
     const { options, wallets } = chain()
-    const lane = { hold: vi.fn(async () => Promise.reject(new Error("a grant is being sent"))), release: vi.fn(async () => undefined) }
+    const lane = { hold: vi.fn(async () => Promise.reject(new Error("a grant is being sent"))), sent: vi.fn(async (_tx: { hash: string; nonce: number }) => undefined), release: vi.fn(async () => undefined) }
     const report = await rebalancePools(options, settings({ dryRun: false, lane }))
     expect(report.pools.map((pool) => pool.status)).toEqual(["not-reached", "not-reached"])
     expect(wallets.broadcast).not.toHaveBeenCalled()

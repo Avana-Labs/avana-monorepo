@@ -68,7 +68,7 @@ describe("swap wallet balance classification", () => {
     expect(rows[0]?.amount).toBeCloseTo(6.4, 6)
   })
 
-  // anvil-qa F-052: with the WETH/USD feed at 0, "Ether 6.4335 ETH $0.00" and the WETH/USDC LP at "$0.00".
+  // With the WETH/USD feed at 0 the list showed "Ether 6.4335 ETH $0.00" and the WETH/USDC LP at "$0.00".
   it("marks a held token or LP nothing prices as price-unavailable instead of valuing it at $0", () => {
     const rows = buildDashboardWalletBalanceRows({
       walletId: "w1",

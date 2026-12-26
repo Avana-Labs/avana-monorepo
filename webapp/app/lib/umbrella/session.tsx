@@ -8,7 +8,7 @@ import type { UmbrellaDeployment } from "./deployment"
 import type { readUmbrellaMarket, readUmbrellaPosition, UmbrellaAction } from "./chain"
 import { subscribeChainProgress } from "@/app/lib/routers/wallet-steps"
 import { followSendShowing, heldSendOn } from "@/app/lib/routers/held-send"
-import { isStillPending } from "@/app/lib/routers/send-messages"
+import { isStillPending, SendCancelledError, SendNotFoundError } from "@/app/lib/routers/send-messages"
 import { readDeviceCopy, saveDeviceCopy } from "@/app/lib/chain/device-copy"
 
 const UMBRELLA_COPY = "umbrella-page"
@@ -148,7 +148,7 @@ function useUmbrellaSession(deployments: UmbrellaDeployment[]) {
   const act = useCallback(
     async (entry: UmbrellaEntry, action: UmbrellaAction, amount = 0n) => {
       // A send of this page still pending after the long wait (the page opened again): nothing goes out twice.
-      if (!account || sending.current || heldSendOn(window.location.pathname)) return false
+      if (!account || sending.current || heldSendOn(window.location.pathname, { account, chainId: entry.deployments[0].chainId })) return false
       sending.current = true
       let status: UmbrellaTransaction = {
         wallet: account,
@@ -193,7 +193,7 @@ function useUmbrellaSession(deployments: UmbrellaDeployment[]) {
         if (error instanceof Error && error.name === "UmbrellaWalletUnavailable") walletGate.connect()
         const pending = isStillPending(error)
         const message =
-          pending && error instanceof Error
+          (pending && error instanceof Error) || error instanceof SendCancelledError || error instanceof SendNotFoundError
             ? error.message
             : error instanceof Error && error.name === "WaitForTransactionReceiptTimeoutError"
               ? "Receipt unavailable. Check the transaction hash before retrying."

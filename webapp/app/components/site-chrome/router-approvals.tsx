@@ -8,6 +8,7 @@ import { useActiveChainKey } from "@/app/lib/web3/active-chain"
 import { revokeRouterAllowance, type RouterAllowance } from "@/app/lib/routers/router-allowances"
 import { cachedRouterApprovals, loadRouterApprovals, setCachedRouterApprovals } from "@/app/lib/routers/router-approvals-cache"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
+import { sendMessageOf } from "@/app/lib/routers/send-messages"
 
 const ROUTER_LABELS = { borrow: "Borrow router", action: "Action router" } as const
 
@@ -60,7 +61,10 @@ export function RouterApprovals({ wallet }: { wallet: Address }) {
       setRead({ key: `${wallet.toLowerCase()}:${row.chainId}`, rows: remaining })
       setStatus(t("Approval revoked."))
     } catch (error) {
-      setStatus(isUserRejection(error) ? t("You rejected the transaction.") : error instanceof Error ? error.message : String(error))
+      const reason = sendMessageOf(error)
+      setStatus(
+        isUserRejection(error) ? t("You rejected the transaction.") : reason ? t(reason) : error instanceof Error ? error.message : String(error),
+      )
     } finally {
       setBusy(null)
     }

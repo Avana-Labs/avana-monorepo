@@ -52,9 +52,14 @@ export interface RebalanceSettings {
   readonly lane?: RebalanceLane
 }
 
-/** The faucet queue's lane 0 (the faucet wallet's own), held for a run: `hold` refuses while a grant is being sent. */
+/**
+ * The faucet queue's lane 0 (the faucet wallet's own), held for a run: `hold` refuses while a grant is being sent.
+ * `sent` records a swap before it is broadcast: one still unmined when the hold lapses is followed by the next grant
+ * worker, and ended at a higher fee if no block takes it.
+ */
 export interface RebalanceLane {
   hold(): Promise<void>
+  sent(tx: { hash: string; nonce: number }): Promise<void>
   release(): Promise<void>
 }
 
@@ -327,6 +332,7 @@ async function send(rpc: Rpc, wallets: FaucetWallets, calls: readonly Call[], se
   const estimate = await wallets.estimate(0, calls)
   const gas = (estimate * 12n) / 10n > TX_GAS_CAP ? TX_GAS_CAP : (estimate * 12n) / 10n
   const { hash, raw } = await wallets.sign(0, { calls, nonce: latest, gas })
+  if (settings.lane) await settings.lane.sent({ hash, nonce: latest }).catch((error: unknown) => Promise.reject(new LaneBusy(messageOf(error))))
   await wallets.broadcast(raw)
   const now = settings.now ?? Date.now
   const sleep = settings.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
@@ -396,7 +402,7 @@ export async function rebalancePools(options: ChainGrantOptions, settings: Rebal
   const planned = new Map<string, bigint>()
   const lane = !settings.dryRun && pending.length > 0 ? settings.lane : undefined
   let held = false
-  // A swap sent and not yet in a block keeps the lane: its lease runs out on its own, so no grant takes the nonce.
+  // A swap sent and not yet in a block keeps the lane: once its lease runs out, a grant worker follows that swap first.
   let inFlight = false
   if (lane) {
     try {

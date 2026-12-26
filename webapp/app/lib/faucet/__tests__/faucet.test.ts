@@ -27,6 +27,45 @@ const failed = (result: GrantResult) => stepsOf(result).filter((s) => s.failed)
 const positionsOf = (chain: ReturnType<typeof world>, wallet: Address) =>
   chain.state.made.filter((made) => made.to === wallet || made.call.data!.toLowerCase().includes(wallet.slice(2).toLowerCase())).length
 
+/** A node that counts the faucet wallet's broadcast, unmined transactions in its pending nonce. `drop`: never mined. */
+function pendingNode(chain: ReturnType<typeof world>, drop: (raw: string) => boolean = () => false) {
+  const nonceOf = new Map<string, number>()
+  const pending = new Set<number>()
+  const signed: number[] = []
+  const wallets: FaucetWallets = {
+    ...chain.wallets,
+    pendingNonce: async (lane) => {
+      const mined = await chain.wallets.nonce(lane)
+      return lane === 0 ? Math.max(mined, ...[...pending].filter((n) => n >= mined).map((n) => n + 1)) : mined
+    },
+    sign: async (lane, tx) => {
+      const out = await chain.wallets.sign(lane, tx)
+      if (lane === 0) {
+        signed.push(tx.nonce)
+        nonceOf.set(out.raw, tx.nonce)
+      }
+      return out
+    },
+    broadcast: async (raw) => {
+      const nonce = nonceOf.get(raw)
+      if (nonce !== undefined) pending.add(nonce)
+      if (!drop(raw)) await chain.wallets.broadcast(raw)
+    },
+  }
+  return { wallets, signed }
+}
+
+/** Fast polls on a clock each wait moves on. */
+const slowClock = (now: () => number, pass: (ms: number) => void): FaucetOptions => ({
+  now,
+  sleep: async (ms) => void pass(Math.max(ms, 500)),
+  runMs: 270_000,
+  workMs: 200_000,
+  pollMs: 1,
+  receiptMs: 1,
+  log: vi.fn(),
+})
+
 afterEach(() => {
   vi.unstubAllEnvs()
 })
@@ -77,6 +116,48 @@ describe("Faucet", () => {
     expect(signed.every((nonce) => nonce > 0)).toBe(true)
     expect(chain.ethOf(WALLET)).toBe(EACH)
   })
+
+  it("ends a rebalance swap no block takes once its hold lapses, then sends the grants after it", async () => {
+    let clock = Date.now()
+    const spy = vi.spyOn(Date, "now").mockImplementation(() => clock)
+    const chain = world()
+    let swap: string | null = null
+    const node = pendingNode(chain, (raw) => raw === swap)
+    const faucet = new Faucet({ ethereum: grantOptions({ rpc: chain.rpc, wallets: node.wallets }) }, testQueue().queue, slowClock(() => clock, (ms) => (clock += ms)))
+    await faucet.grant("ethereum", OTHER)
+    await faucet.idle()
+    // A run sends a swap no block takes, and stops with the lane still held.
+    const nonce = await chain.wallets.nonce(0)
+    const lane = faucet.rebalanceLane("ethereum")!
+    await lane.hold()
+    const signed = await node.wallets.sign(0, { calls: [{ to: OTHER, value: 1n }], nonce, gas: 100_000n })
+    swap = signed.raw
+    await lane.sent({ hash: signed.hash, nonce })
+    await node.wallets.broadcast(signed.raw)
+    clock += 100_000
+    expect(await faucet.grant("ethereum", WALLET)).toMatchObject({ ok: true })
+    await faucet.idle()
+    expect(chain.ethOf(WALLET)).toBe(EACH)
+    // An empty transaction at a higher fee took the swap's nonce; the grant went out after it.
+    const ended = chain.sent.find((tx) => tx.lane === 0 && tx.nonce === nonce)!
+    expect([ended.hash !== signed.hash, ended.calls]).toEqual([true, []])
+    spy.mockRestore()
+  }, 60_000)
+
+  it("ends a setup transaction no block takes on its own nonce, and tops each lane up once", async () => {
+    let clock = Date.now()
+    const spy = vi.spyOn(Date, "now").mockImplementation(() => clock)
+    const chain = world({ stuck: (n) => n === 0 })
+    const node = pendingNode(chain)
+    const faucet = new Faucet({ ethereum: grantOptions({ rpc: chain.rpc, wallets: node.wallets }) }, testQueue().queue, slowClock(() => clock, (ms) => (clock += ms)))
+    expect(await faucet.grant("ethereum", WALLET)).toMatchObject({ ok: true })
+    await faucet.idle()
+    // The stuck setup, the empty transaction that ended it, then the setup again on the next nonce: never one stacked behind it.
+    expect(node.signed.slice(0, 3)).toEqual([0, 0, 1])
+    for (const lane of [1, 2, 3, 4]) expect(chain.ethOf(chain.wallets.address(lane))).toBe(parseEther("0.03"))
+    expect(chain.ethOf(WALLET)).toBe(EACH)
+    spy.mockRestore()
+  }, 60_000)
 
   it("sends the grants a rebalance held back only until its request has to end", async () => {
     const { faucet, queue, chain } = setup()

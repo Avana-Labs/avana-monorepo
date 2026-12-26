@@ -90,7 +90,8 @@ export type RouterChain = RouterReads & {
   settlePending?(account: Address): Promise<void>
   /** `eth_estimateGas` from `account`; null when the node cannot estimate. */
   estimateGas?(args: { account: Address } & RouterCall): Promise<bigint | null>
-  waitForReceipt(hash: Hex): Promise<{ status: "success" | "reverted"; logs: readonly Log[]; blockNumber?: bigint }>
+  /** Follows a sent transaction to its receipt; `hash` is the one that landed when the wallet sped it up. */
+  waitForReceipt(hash: Hex): Promise<{ status: "success" | "reverted"; logs: readonly Log[]; blockNumber?: bigint; hash?: Hex }>
 }
 
 /** A setup call and the wallet step it is, so a call sent on its own reports the row the review planned for it. */

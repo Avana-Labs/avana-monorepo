@@ -6,8 +6,8 @@ import { api } from "@/convex/_generated/api"
 import { Button } from "@/components/ui/button"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { connectedBorrowWallet, viemRouterChain } from "@/app/lib/borrow-system/chain-execution-viem"
-import { followSendShowing, heldSend } from "@/app/lib/routers/held-send"
-import { isStillPending, STILL_PENDING, STILL_PENDING_UNTRACKED } from "@/app/lib/routers/send-messages"
+import { followSendShowing } from "@/app/lib/routers/held-send"
+import { sendMessageOf, STILL_PENDING, STILL_PENDING_UNTRACKED } from "@/app/lib/routers/send-messages"
 import { requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
 import { refreshWalletBalances, useWalletLpPositions } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import { useOptionalWalletGate } from "@/app/lib/web3/wallet-gate"
@@ -68,7 +68,7 @@ export function UniswapV2PositionActions({ marketId, wallet }: { marketId: strin
             const hash = await signer.sendTransaction({ to, data })
             if ((await viemRouterChain(client).waitForReceipt(hash)).status !== "success") throw new Error(t("The transaction reverted."))
           },
-          (isHeld) => setStatus(isHeld ? t(heldSend()?.hash ? STILL_PENDING : STILL_PENDING_UNTRACKED) : ""),
+          (isHeld, held) => setStatus(isHeld ? t(held?.hash ? STILL_PENDING : STILL_PENDING_UNTRACKED) : ""),
         )
       if (action === "wrap") {
         if (!/^\d+(\.\d{1,18})?$/.test(amount.trim())) throw new Error(t("Enter an LP token amount with up to 18 decimal places."))
@@ -95,8 +95,8 @@ export function UniswapV2PositionActions({ marketId, wallet }: { marketId: strin
       refreshWalletBalances()
     } catch (error) {
       setStatus(
-        isStillPending(error) && error instanceof Error
-          ? t(error.message)
+        sendMessageOf(error)
+          ? t(sendMessageOf(error)!)
           : error instanceof Error && !("shortMessage" in error)
             ? error.message
             : t("The action could not be completed. Check your wallet and try again."),

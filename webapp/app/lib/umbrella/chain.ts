@@ -388,8 +388,10 @@ export async function sendUmbrellaAction(
     if (action) reportWalletStep({ kind: "transaction", phase: "done" })
     onHash(hash, step)
     const receipt = await chain.waitForReceipt(hash)
+    // Sped up in the wallet: the new hash is the one Activity follows.
+    if (receipt.hash) onHash(receipt.hash, step)
     if (receipt.status !== "success") throw new Error("The transaction reverted.")
-    return { hash }
+    return { hash: receipt.hash ?? hash }
   }
   const shareBalance = () =>
     client.readContract({ address: config.tokenizationSpoke, abi: sharesAbi, functionName: "balanceOf", args: [account] })

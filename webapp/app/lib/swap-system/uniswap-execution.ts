@@ -5,7 +5,7 @@ import { approveCall, ERC20_PERMIT_ABI, type CallQueue, type RouterReads } from 
 import { AtomicBatchRefusedError, RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
 import { reportWalletReplan, reportWalletStep, TRANSACTION_STEP, walletWindows, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
-import { isStillPending } from "@/app/lib/routers/send-messages"
+import { isStillPending, SendCancelledError, SendNotFoundError } from "@/app/lib/routers/send-messages"
 import { deadlineSeconds } from "@/app/lib/settings/app-settings"
 import type { UniswapOrderQuote, UniswapSwapConfig, UniswapSwapProvider, UniswapToken } from "./providers/uniswap"
 import {
@@ -366,6 +366,7 @@ export async function sendUniswapSwap(
     if (error instanceof RouterCallRejectedError) return record("failed", { ...hashes, failureReason: error.message })
     // Sent and not settled yet: the swap stays pending, never failed.
     if (isStillPending(error) && error instanceof Error) return record("swap_pending", { ...hashes, failureReason: error.message })
+    if (error instanceof SendCancelledError || error instanceof SendNotFoundError) return record("failed", { ...hashes, failureReason: error.message })
     return record("failed", { ...hashes, failureReason: "Swap failed." })
   }
 }

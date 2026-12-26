@@ -21,9 +21,10 @@ vi.mock("@/app/lib/web3/web3-provider", () => ({ wagmiConfig: {} }))
 const publicClient = vi.hoisted(() => ({ current: null as unknown }))
 vi.mock("@/app/lib/chain/public-client", () => ({ chainPublicClient: () => publicClient.current }))
 
-import { SEND_WAIT_MS, connectedBorrowWallet, pendingHashOf, viemRouterChain, viemRouterWallet } from "../chain-execution-viem"
+import { TransactionNotFoundError } from "viem"
+import { SEND_WAIT_MS, connectedBorrowWallet, pendingHashOf, sendFate, viemRouterChain, viemRouterWallet } from "../chain-execution-viem"
 import { followSend, heldSend } from "@/app/lib/routers/held-send"
-import { STILL_PENDING, STILL_PENDING_UNTRACKED, StillPendingError } from "@/app/lib/routers/send-messages"
+import { SEND_CANCELLED, SEND_NOT_FOUND, STILL_PENDING, STILL_PENDING_UNTRACKED, StillPendingError } from "@/app/lib/routers/send-messages"
 import { reportChainProgress, resetChainProgress } from "@/app/lib/routers/wallet-steps"
 
 const address = "0x0000000000000000000000000000000000000001"
@@ -138,10 +139,41 @@ describe("a sent batch", () => {
     }
   })
 
-  it("still fails on any other error", async () => {
-    const waitForCallsStatus = vi.fn().mockRejectedValueOnce(new Error("Unknown bundle id"))
+  it("still fails when the wallet no longer knows the batch", async () => {
+    const waitForCallsStatus = vi.fn().mockRejectedValueOnce(Object.assign(new Error("Unknown bundle id"), { code: 5730 }))
     const client = { account: { address }, chain: { id: 11155111 }, waitForCallsStatus } as never
     await expect(viemRouterWallet(client, 11155111, "atomic").batch!.waitForCalls!("b")).rejects.toThrow("Unknown bundle id")
+  })
+
+  it("asks again after a read that failed (a locked wallet, a dropped connection), never calling it failed", async () => {
+    vi.useFakeTimers()
+    try {
+      const waitForCallsStatus = vi
+        .fn()
+        .mockRejectedValueOnce(Object.assign(new Error("The requested method and/or account has not been authorized"), { code: 4100 }))
+        .mockResolvedValueOnce({ status: "success", receipts: [{ transactionHash: `0x${"ab".repeat(32)}`, blockNumber: 9n }] })
+      const client = { account: { address }, chain: { id: 11155111 }, waitForCallsStatus } as never
+      const landed = viemRouterWallet(client, 11155111, "atomic").batch!.waitForCalls!("b")
+      await vi.advanceTimersByTimeAsync(5_000)
+      await expect(landed).resolves.toEqual({ status: "success", hashes: [`0x${"ab".repeat(32)}`] })
+    } finally {
+      resetChainProgress()
+      vi.useRealTimers()
+    }
+  })
+
+  it("says cancelled when the wallet reports a cancel in place of the batch", async () => {
+    const cancel = `0x${"cc".repeat(32)}` as const
+    publicClient.current = {
+      getTransaction: vi.fn(async () => ({ hash: cancel, from: address, to: address, value: 0n, input: "0x", nonce: 3 })),
+    }
+    try {
+      const waitForCallsStatus = vi.fn().mockResolvedValueOnce({ status: "failure", receipts: [{ transactionHash: cancel, blockNumber: 9n }] })
+      const client = { account: { address }, chain: { id: 11155111 }, waitForCallsStatus } as never
+      await expect(viemRouterWallet(client, 11155111, "atomic").batch!.waitForCalls!("b")).rejects.toThrow(SEND_CANCELLED)
+    } finally {
+      publicClient.current = null
+    }
   })
 })
 
@@ -240,6 +272,112 @@ describe("a sent batch a page follows", () => {
       const error = await viemRouterWallet(client, 11155111, "atomic").batch!.waitForCalls!("b").catch((e: unknown) => e)
       expect(error).toBeInstanceOf(StillPendingError)
       expect(error).toMatchObject({ message: STILL_PENDING_UNTRACKED, hash: undefined })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe("a sent transaction the wallet changed", () => {
+  const hash = `0x${"ef".repeat(32)}` as const
+  const faster = `0x${"fa".repeat(32)}` as const
+  const landedAs = (reason: string | null, transactionHash: string) =>
+    vi.fn(async ({ onReplaced }: { onReplaced?: (r: { reason: string }) => void }) => {
+      if (reason) onReplaced?.({ reason })
+      return { status: "success", logs: [], blockNumber: 7n, transactionHash }
+    })
+
+  it("says cancelled when the wallet cancelled it, never successful", async () => {
+    const chain = viemRouterChain({ chain: { id: 11155111 }, waitForTransactionReceipt: landedAs("cancelled", faster) } as never)
+    await expect(chain.waitForReceipt(hash)).rejects.toThrow(SEND_CANCELLED)
+  })
+
+  it("says cancelled when another transaction took its place", async () => {
+    const chain = viemRouterChain({ chain: { id: 11155111 }, waitForTransactionReceipt: landedAs("replaced", faster) } as never)
+    await expect(chain.waitForReceipt(hash)).rejects.toThrow(SEND_CANCELLED)
+    // A receipt of another hash with no word of a replacement is not this send's either.
+    const silent = viemRouterChain({ chain: { id: 11155111 }, waitForTransactionReceipt: landedAs(null, faster) } as never)
+    await expect(silent.waitForReceipt(hash)).rejects.toThrow(SEND_CANCELLED)
+  })
+
+  it("lands as the sped-up transaction, with its new hash", async () => {
+    const chain = viemRouterChain({ chain: { id: 11155111 }, waitForTransactionReceipt: landedAs("repriced", faster) } as never)
+    await expect(chain.waitForReceipt(hash)).resolves.toMatchObject({ status: "success", hash: faster })
+  })
+})
+
+describe("a sent transaction whose reads fail or which is dropped", () => {
+  const hash = `0x${"ef".repeat(32)}` as const
+
+  it("keeps waiting after a rate limit or a dropped connection, and lands as its receipt", async () => {
+    vi.useFakeTimers()
+    try {
+      const waitForTransactionReceipt = vi
+        .fn()
+        .mockRejectedValueOnce(Object.assign(new Error("HTTP request failed. Status: 429"), { name: "HttpRequestError" }))
+        .mockResolvedValueOnce({ status: "success", logs: [], blockNumber: 7n })
+      const receipt = viemRouterChain({ chain: { id: 11155111 }, waitForTransactionReceipt } as never).waitForReceipt(hash)
+      await vi.advanceTimersByTimeAsync(5_000)
+      await expect(receipt).resolves.toMatchObject({ status: "success", blockNumber: 7n })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("says cancelled once its account's nonce passed it with no receipt of its own", async () => {
+    vi.useFakeTimers()
+    try {
+      const reads = {
+        chain: { id: 11155111 },
+        waitForTransactionReceipt: vi.fn(async ({ timeout }: { timeout: number }) => {
+          vi.advanceTimersByTime(timeout)
+          throw timedOut("WaitForTransactionReceiptTimeoutError")
+        }),
+        getTransaction: vi.fn(async () => ({ hash, from: address, nonce: 5, blockNumber: null })),
+        getTransactionCount: vi.fn(async () => 6),
+        getTransactionReceipt: vi.fn(async () => Promise.reject(new Error("not found"))),
+      }
+      const error = await followSend(() => viemRouterChain(reads as never).waitForReceipt(hash)).catch((e: unknown) => e)
+      expect(error).toMatchObject({ message: SEND_CANCELLED })
+      expect(heldSend()).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("is found gone once the node forgets it and its nonce stays free, never on the first look", async () => {
+    vi.useFakeTimers()
+    try {
+      const reads = {
+        getTransaction: vi.fn(async () => Promise.reject(new TransactionNotFoundError({ hash }))),
+        getTransactionCount: vi.fn(async () => 4),
+        getTransactionReceipt: vi.fn(async () => Promise.reject(new Error("not found"))),
+      }
+      const fate = sendFate(reads as never, hash, address)
+      expect(await fate.check()).toBeNull()
+      vi.advanceTimersByTime(60_000)
+      expect(await fate.check()).toBeNull()
+      vi.advanceTimersByTime(60_000)
+      expect(await fate.check()).toBe("missing")
+      expect(SEND_NOT_FOUND).toBe("Not found. Check your wallet.")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("is never gone while its account still has a transaction pending", async () => {
+    vi.useFakeTimers()
+    try {
+      const reads = {
+        getTransaction: vi.fn(async () => Promise.reject(new TransactionNotFoundError({ hash }))),
+        getTransactionCount: vi.fn(async ({ blockTag }: { blockTag: string }) => (blockTag === "pending" ? 5 : 4)),
+        getTransactionReceipt: vi.fn(async () => Promise.reject(new Error("not found"))),
+      }
+      const fate = sendFate(reads as never, hash, address)
+      for (let look = 0; look < 6; look += 1) {
+        expect(await fate.check()).toBeNull()
+        vi.advanceTimersByTime(60_000)
+      }
     } finally {
       vi.useRealTimers()
     }

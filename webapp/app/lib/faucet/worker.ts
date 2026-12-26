@@ -162,7 +162,7 @@ export class Worker {
           await this.takeOver(lane, leaseId, lease.txs, until)
           continue
         }
-        if (lane === 0) await this.prepare(until)
+        if (lane === 0) await this.prepare(leaseId, until)
         // Its setup is still on its way, or its ETH ran low while the faucet wallet was busy.
         else if (!(await this.laneReady(lane))) return void (await letGo())
         if (options.now() >= until) return void (await letGo())
@@ -200,9 +200,13 @@ export class Worker {
     return eth >= batch
   }
 
-  /** The faucet wallet's part of the setup: the lanes' delegations, allowances and fee ETH, in as few batches as it takes. */
-  private async prepare(until: number): Promise<void> {
-    const { chain, options } = this
+  /**
+   * The faucet wallet's part of the setup: the lanes' delegations, allowances and fee ETH, in as few batches as it takes.
+   * Each is recorded on the lane before it is sent: one not mined in time is followed, or ended, by the next worker,
+   * never sent again beside it.
+   */
+  private async prepare(leaseId: string, until: number): Promise<void> {
+    const { chain, options, queue } = this
     const { wallets } = chain
     const lanes = Array.from({ length: wallets.lanes }, (_, i) => i + 1)
     const isReady = await mapLimit(lanes, READS_AT_ONCE, (lane) => this.laneReady(lane))
@@ -230,6 +234,7 @@ export class Worker {
         : 80_000n + BigInt(calls.length) * SETUP_CALL_GAS + BigInt(delegate.length) * 40_000n
       const nonce = await this.nonceOf(0)
       const { hash, raw } = await wallets.sign(0, { calls, nonce, gas: gas < TX_GAS_CAP ? gas : TX_GAS_CAP, delegate })
+      await this.mustHold(queue.sent(chain.chainId, 0, leaseId, { hash, nonce, jobs: [] }))
       await wallets.broadcast(raw).catch((error: unknown) => {
         if (isRefused(error)) throw error
         options.log(`faucet: sending the setup on ${chain.chainId} answered: ${messageOf(error)}`)
@@ -240,7 +245,9 @@ export class Worker {
         await options.sleep(options.receiptMs ?? 1_500)
         ended = await wallets.receipt(hash)
       }
-      if (ended !== "success") throw new Error(`the faucet's setup transaction ${hash} ${ended === null ? "was not mined in time" : "reverted"}`)
+      if (ended === null) throw new InFlight()
+      if (ended !== "success") throw new Error(`the faucet's setup transaction ${hash} reverted`)
+      await this.mustHold(queue.settle(chain.chainId, 0, leaseId, hash))
       this.nonces.set(0, nonce + 1)
       self = true
     }
@@ -264,8 +271,9 @@ export class Worker {
 
   /**
    * The nonce of a wallet's next transaction: a node a block behind never takes it back. The faucet wallet also sends
-   * the pool rebalance's swaps, so its next nonce skips one still in flight: a grant never replaces it. Every other
-   * lane sends only this worker's transactions, each followed to its block first.
+   * the pool rebalance's swaps, so its next nonce skips one still in flight: a grant never replaces it. A swap recorded
+   * on the lane is followed first, and ended if no block takes it (takeOver). Every other lane sends only this worker's
+   * transactions, each followed to its block first.
    */
   private async nonceOf(lane: number): Promise<number> {
     const { wallets } = this.chain

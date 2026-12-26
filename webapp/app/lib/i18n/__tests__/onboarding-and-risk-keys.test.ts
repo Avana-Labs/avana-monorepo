@@ -11,6 +11,10 @@ const KEYS = [
   "The pledge reverted.",
   "Still pending",
   "Still pending. Check Activity for the result.",
+  "Check Activity for the result.",
+  "Your wallet shows the result when it lands.",
+  "Cancelled in your wallet.",
+  "Not found. Check your wallet.",
 ]
 
 describe("onboarding welcome and risk texts", () => {

@@ -2,7 +2,7 @@
 
 import { type ReactNode, useEffect, useRef, useSyncExternalStore } from "react"
 import { actionFailure, actionFailurePending, reportActionFailure, subscribeActionFailure } from "@/app/lib/routers/wallet-steps"
-import { heldSend, heldSendOn, subscribeHeldSend } from "@/app/lib/routers/held-send"
+import { useHeldSendHere } from "@/app/lib/routers/use-held-send"
 import { STILL_PENDING, STILL_PENDING_UNTRACKED } from "@/app/lib/routers/send-messages"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { resolveActionAmountCardProps } from "@/app/lib/action-system/action-amount-display"
@@ -82,9 +82,9 @@ export function ActionReviewStage({
   const failure = useSyncExternalStore(subscribeActionFailure, actionFailure, () => null)
   const failurePending = useSyncExternalStore(subscribeActionFailure, actionFailurePending, () => false)
   useEffect(() => () => reportActionFailure(null), [])
-  // A send of this page still in flight: Confirm stays locked until it lands, so it is never sent twice.
-  const anyHeld = useSyncExternalStore(subscribeHeldSend, heldSend, () => null)
-  const held = anyHeld ? heldSendOn(window.location.pathname) : null
+  // A send of this page still in flight (this tab's, or one a reload or another tab left): Confirm stays locked until
+  // it lands, so it is never sent twice. The page's own held send shows while its submit runs, wherever the path went.
+  const held = useHeldSendHere(primaryPending)
   // The title never moves when Next opens the review: the preview folds a long list under "Show more", so the buttons show where they are.
   const stageRef = useRef<HTMLDivElement>(null)
   useEffect(() => {

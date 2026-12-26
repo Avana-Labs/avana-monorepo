@@ -80,7 +80,9 @@ async function sendSingle(args: SendArgs, reportWaiting = true): Promise<SentRou
   reportWalletStep({ kind: "transaction", phase: "done" })
   args.onSubmitted?.(hash)
   const receipt = await chain.waitForReceipt(hash)
-  return { hash, status: receipt.status, logs: receipt.logs, result: simulated.data }
+  // Sped up in the wallet: the new hash is the one Activity follows.
+  if (receipt.hash) args.onSubmitted?.(receipt.hash)
+  return { hash: receipt.hash ?? hash, status: receipt.status, logs: receipt.logs, result: simulated.data }
 }
 
 async function sendBatch(args: SendArgs, batch: CallQueue, queued: QueuedCall[], after: RouterCall[]): Promise<SentRouterCall> {
@@ -120,8 +122,9 @@ async function sendBatch(args: SendArgs, batch: CallQueue, queued: QueuedCall[],
   if (!hash) throw new Error(NO_TRANSACTION_RETURNED)
   submitted(hash)
   const receipt = await chain.waitForReceipt(hash)
+  if (receipt.hash) submitted(receipt.hash)
   const status = landed.status === "success" && receipt.status === "success" ? "success" : "reverted"
-  return { hash, status, logs: receipt.logs, result: simulated?.ok ? simulated.data : "0x" }
+  return { hash: receipt.hash ?? hash, status, logs: receipt.logs, result: simulated?.ok ? simulated.data : "0x" }
 }
 
 /**

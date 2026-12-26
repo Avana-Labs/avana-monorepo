@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { AlertTriangle, Hourglass } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { pendingBody } from "@/app/lib/routers/send-messages"
 import { cn } from "@/lib/utils"
 import type { ActionRiskLevel } from "@/app/lib/action-system/contracts"
 
@@ -76,7 +77,8 @@ export function ActionOutcomeBanner({
       <div>
         <div className="text-[15px] font-semibold">{t(title)}</div>
         <div className="mt-1 text-[13px] text-muted-foreground">
-          {t(message)}
+          {/* Under its "Still pending" title the message does not say it again. */}
+          {t(tone === "pending" ? pendingBody(message) : message)}
           {href ? (
             <>
               {" "}
