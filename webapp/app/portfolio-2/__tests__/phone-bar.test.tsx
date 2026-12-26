@@ -44,7 +44,8 @@ describe("the Portfolio's phone bar, by tab", () => {
     }
     const owing = bar("borrow", { accounts: [{ marketId: ACCOUNT_A, debt: { marketId: ACCOUNT_A, debtId: "a:debt" } }] })
     expect(labels(owing)).toEqual(["Borrow", "Repay", "Pledge", "Remove", "Collect"])
-    expect(owing.more[0]!.href).toBe("/borrow/gho-usdc-0.01/repay")
+    // 3-118 is the third band of its pool.
+    expect(owing.more[0]!.href).toBe("/borrow/gho-usdc-0.01/repay/3")
     expect(query(owing.more[0]!.href).get("debt")).toBe("a:debt")
   })
 

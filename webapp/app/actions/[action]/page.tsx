@@ -6,7 +6,7 @@ import { FreshOnEachVisit } from "@/app/components/action-page/fresh-on-each-vis
 import type { ActionKind, ActionProduct, ActionRef } from "@/app/lib/action-system/contracts"
 import { actionOfWord, actionPagePath } from "@/app/lib/action-system/contracts"
 import { actionOfPageWord } from "@/app/lib/action-system/action-words"
-import { actionSlugTarget, assetInPoolSpoke } from "@/app/lib/action-system/action-links"
+import { actionBandAt, actionSlugTarget, assetInPoolSpoke } from "@/app/lib/action-system/action-links"
 import { openedFromApp } from "@/app/lib/action-system/opened-from-app"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { localizedTitle } from "@/app/lib/i18n/server-title"
@@ -135,8 +135,11 @@ export default async function ActionPage({ params, searchParams }: PageProps) {
     }
   }
   const asked = readParam(query.asset)
+  // An ordinal on a pool of several bands names one of them (`/borrow/gho-usdc-0.01/pledge/2`).
+  const band = target ? actionBandAt(target, Number(readParam(query.__n) ?? 0)) : null
+  const opens = band ?? target?.id
   // A market the book could not name rides in the query (`/borrow/pledge?market=…`).
-  const marketId = target && target.kind !== "asset" ? (moves[target.id] ?? target.id) : slug ? undefined : readParam(query.market)
+  const marketId = target && target.kind !== "asset" && opens ? (moves[opens] ?? opens) : slug ? undefined : readParam(query.market)
   const assetId =
     target?.kind === "asset" ? target.id : asked && target?.kind === "pool" ? (assetInPoolSpoke(target.path, asked) ?? asked) : asked
 
@@ -151,6 +154,7 @@ export default async function ActionPage({ params, searchParams }: PageProps) {
             kind={kind}
             href={readableHref(word, query)}
             moves={moves}
+            bandNamed={Boolean(band)}
             initialMarketId={marketId}
             initialAssetId={assetId}
             initialAmount={readAmount(query.amount)}

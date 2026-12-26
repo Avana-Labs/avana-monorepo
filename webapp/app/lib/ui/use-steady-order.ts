@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 type Order = { key: string; members: string; ids: readonly string[] }
 
@@ -36,9 +36,49 @@ export function useSteadyOrder<T>(
   }, [rows, sortKey, held])
 }
 
-/** True while the pointer is over the element given `hold`: the rows `useSteadyOrder` keeps still. */
+/** How long rows stay still after a finger lifts and the page stops scrolling. */
+export const TOUCH_HOLD_MS = 1_500
+
+/**
+ * True while the pointer is over the element given `hold`: the rows `useSteadyOrder` keeps still. A finger leaves
+ * the rows as it lifts (and as the page starts scrolling under it): they stay still until the page has stopped
+ * scrolling for a moment after the last touch.
+ */
 export function usePointerHold() {
   const [held, setHeld] = useState(false)
-  const hold = useMemo(() => ({ onPointerEnter: () => setHeld(true), onPointerLeave: () => setHeld(false) }), [])
+  const afterTouch = useRef<() => void>(() => {})
+  useEffect(() => () => afterTouch.current(), [])
+  const hold = useMemo(() => {
+    const stopWaiting = () => afterTouch.current()
+    const waitForStill = () => {
+      stopWaiting()
+      let timer = setTimeout(done, TOUCH_HOLD_MS)
+      const scrolled = () => {
+        clearTimeout(timer)
+        timer = setTimeout(done, TOUCH_HOLD_MS)
+      }
+      function done() {
+        stopWaiting()
+        setHeld(false)
+      }
+      window.addEventListener("scroll", scrolled, { passive: true, capture: true })
+      afterTouch.current = () => {
+        clearTimeout(timer)
+        window.removeEventListener("scroll", scrolled, { capture: true })
+        afterTouch.current = () => {}
+      }
+    }
+    return {
+      onPointerEnter: () => {
+        stopWaiting()
+        setHeld(true)
+      },
+      onPointerLeave: (event: { pointerType?: string }) => {
+        if (event.pointerType === "touch") return waitForStill()
+        stopWaiting()
+        setHeld(false)
+      },
+    }
+  }, [])
   return { held, hold }
 }

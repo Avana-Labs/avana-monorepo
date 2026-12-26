@@ -1,6 +1,6 @@
-import { act, fireEvent, render, renderHook, screen } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
-import { usePointerHold, useSteadyOrder } from "../use-steady-order"
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
+import { TOUCH_HOLD_MS, usePointerHold, useSteadyOrder } from "../use-steady-order"
 
 type Row = { id: string; apy: number }
 const byApy = (a: Row, b: Row) => b.apy - a.apy
@@ -82,6 +82,38 @@ describe("useSteadyOrder", () => {
       fireEvent.pointerLeave(screen.getByTestId("rows"))
     })
     expect(order()).toEqual(["c", "b", "a"])
+  })
+
+  it("on a touch screen keeps the order after the finger lifts, until the page has stopped scrolling a moment", () => {
+    cleanup()
+    vi.useFakeTimers()
+    try {
+      const loaded = [
+        { id: "a", apy: 1 },
+        { id: "b", apy: 2 },
+        { id: "c", apy: 9 },
+      ]
+      function Rows({ rows }: { rows: Row[] }) {
+        const { held, hold } = usePointerHold()
+        const sorted = useSteadyOrder(rows, idOf, "apy:desc", byApy, held)
+        return <ul data-testid="rows" {...hold}>{sorted.map((row) => <li key={row.id}>{row.id}</li>)}</ul>
+      }
+      const order = () => [...screen.getByTestId("rows").children].map((li) => li.textContent)
+      const { rerender } = render(<Rows rows={loaded.map((row) => ({ ...row, apy: 0 }))} />)
+      act(() => void fireEvent.pointerEnter(screen.getByTestId("rows"), { pointerType: "touch" }))
+      act(() => void fireEvent.pointerLeave(screen.getByTestId("rows"), { pointerType: "touch" }))
+      rerender(<Rows rows={loaded} />)
+      expect(order()).toEqual(["a", "b", "c"])
+      // The page still scrolls under the lifted finger: the rows stay put.
+      act(() => void vi.advanceTimersByTime(TOUCH_HOLD_MS - 100))
+      act(() => void fireEvent.scroll(window))
+      act(() => void vi.advanceTimersByTime(TOUCH_HOLD_MS - 100))
+      expect(order()).toEqual(["a", "b", "c"])
+      act(() => void vi.advanceTimersByTime(200))
+      expect(order()).toEqual(["c", "b", "a"])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("sorts new figures at once when nothing holds the rows", () => {

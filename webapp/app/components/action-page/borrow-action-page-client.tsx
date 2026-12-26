@@ -1,6 +1,6 @@
 "use client"
 
-import { replaceAddress } from "@/app/lib/navigation/replace-address"
+import { replaceActionAddress } from "@/app/lib/action-system/action-links"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useKeptDraft } from "@/app/lib/action-system/use-kept-draft"
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
@@ -145,6 +145,7 @@ function supplyPreviewUi(
     collateralSymbol: market?.display.visuals[0]?.symbol ?? "LP",
     borrowSymbol: market?.display.visuals[1]?.symbol ?? "",
     collateralFactorPct: market ? wadToPercent(market.riskConfig.collateralFactorWad) : 0,
+    ...(market ? { liquidationThresholdPct: wadToPercent(market.riskConfig.liquidationThresholdWad) } : {}),
     riskPremiumPct: market?.listPremiumBps != null ? market.listPremiumBps / 100 : null,
     // What the Borrow form offers next, before and after: the borrowing power itself is more than its Max lends.
     availableUsd: [
@@ -540,7 +541,7 @@ export function BorrowActionPageClient({
     (market: string, asset: string) => {
       if (embedded || typeof window === "undefined") return
       const url = actionPagePath("borrow", "borrow", { market, ...(asset ? { asset } : {}), ...actionReturnParams() })
-      replaceAddress(url)
+      replaceActionAddress(url)
     },
     [embedded],
   )
@@ -580,7 +581,7 @@ export function BorrowActionPageClient({
       }
       if ((kind === "supply" || kind === "remove" || kind === "claim") && !embedded && typeof window !== "undefined") {
         const url = actionPagePath("borrow", kind, { market: poolId, ...actionReturnParams() })
-        replaceAddress(url)
+        replaceActionAddress(url)
       }
     },
     [
@@ -1493,6 +1494,8 @@ export function BorrowActionPageClient({
       if (!preview.allowed) throw new Error(humanizeBlockedReason(preview.validationErrors[0]) ?? "Action unavailable")
 
       let executionPreviewUi = submittedPreviewUi
+      // The token a borrow or a repay receipt counts in, as the review named it.
+      let receiptSymbol: string | undefined
       if (kind === "borrow") {
         const token = session
           .getBorrowableAssetsForMarket(activeMarketId)
@@ -1500,6 +1503,7 @@ export function BorrowActionPageClient({
         const borrowMarket = session.state.markets[activeMarketId]
         const maxBorrowUsd = maxBorrowAfterPledge(preview, Boolean(pledgeFor(activeMarketId).pledgeLpUsd6))
         const priceUsd = usd6ToNumber(session.state.assets[resolvedBorrowAssetId ?? ""]?.snapshot.priceUsd6 ?? 0n)
+        receiptSymbol = token?.symbol
         executionPreviewUi = mapBorrowTransactionPreviewToActionUi(preview, {
           position: positionYield(session.state, walletId, activeMarketId, resolvedBorrowAssetId),
           symbol: token?.symbol ?? "Asset",
@@ -1538,6 +1542,7 @@ export function BorrowActionPageClient({
         if (!repay) throw new Error("Missing repay-asset price")
         const { priceUsd: repayPriceUsd, amountUsd: repayAmountUsd } = repay
         const repayModel = buildRepayPreviewModel(session.state, walletId, debtPosition.id, repayAmountUsd)
+        receiptSymbol = session.state.assets[debtPosition.assetId]?.symbol
         executionPreviewUi = mapBorrowRepayPreviewToActionUi(preview, {
           position: debtPosition.marketId
             ? positionYield(session.state, walletId, debtPosition.marketId, debtPosition.assetId)
@@ -1619,14 +1624,8 @@ export function BorrowActionPageClient({
         // A Remove receipt reads the dollars removed, not the percentage; its "You received" row says in what.
         ...(kind === "remove" ? { amountLabel: formatActionUsd(executedAmountUsd, { exact: true }) } : {}),
         // A borrow or a repay reads the tokens the transaction moved, in the reviewed token.
-        ...((kind === "borrow" || kind === "repay") && result.receipt.executedAmount
-          ? {
-              amountLabel: formatActionAmount(
-                result.receipt.executedAmount,
-                executionPreviewUi.amountLabel.slice(executionPreviewUi.amountLabel.lastIndexOf(" ") + 1),
-                kind === "repay" ? 4 : undefined,
-              ),
-            }
+        ...((kind === "borrow" || kind === "repay") && result.receipt.executedAmount && receiptSymbol
+          ? { amountLabel: formatActionAmount(result.receipt.executedAmount, receiptSymbol, kind === "repay" ? 4 : undefined) }
           : {}),
       }
 

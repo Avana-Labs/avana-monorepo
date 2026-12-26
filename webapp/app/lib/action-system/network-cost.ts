@@ -61,13 +61,15 @@ export function approvalGasUnits(action: NetworkCostAction): number {
 export type CostedWalletStep = { kind: string; purpose?: string; batched?: boolean; setup?: readonly CostedWalletStep[] }
 
 /**
- * The calls an action sends before its own, each about an approval's gas: approvals, allowance resets and ETH wrapped
- * first, inside a batched window too, where the position manager's revocation after the call adds one more.
+ * The calls an action sends before its own, each about an approval's gas: approvals, allowance resets, ETH wrapped
+ * first and a swap's input sent to the router, inside a batched window too, where the position manager's revocation
+ * after the call adds one more.
  */
 export function approvalCount(steps: readonly CostedWalletStep[] | undefined): number {
   let count = 0
   for (const step of steps ?? []) {
-    if (step.kind === "approve" || step.kind === "reset" || (step.kind === "transaction" && step.purpose === "wrap")) count++
+    const setupCall = step.kind === "transaction" && (step.purpose === "wrap" || step.purpose === "transfer")
+    if (step.kind === "approve" || step.kind === "reset" || setupCall) count++
     if (step.setup) count += approvalCount(step.setup) + step.setup.filter((one) => one.kind === "approve" && one.purpose === "manager").length
   }
   return count
