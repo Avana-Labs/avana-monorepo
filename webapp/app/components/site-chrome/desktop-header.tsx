@@ -55,9 +55,11 @@ export function ThemeToggleButton() {
 
 type Bar = { left: number; width: number; jump: boolean }
 
-function useSlidingUnderline(pathname: string) {
+/** `labels` is the translator: the bar is measured again once the language's labels land, since they move every link. */
+function useSlidingUnderline(pathname: string, labels: unknown) {
   const navRef = useRef<HTMLElement>(null)
   const [bar, setBar] = useState<Bar | null>(null)
+  const lastPathname = useRef(pathname)
   const measure = useCallback((link: Element | null | undefined, jump: boolean) => {
     const nav = navRef.current
     if (!nav || !link) {
@@ -74,7 +76,9 @@ function useSlidingUnderline(pathname: string) {
     [measure],
   )
   useLayoutEffect(() => {
-    toCurrent(false)
+    // Slides only to a new page; new labels on the same page put it in place at once.
+    toCurrent(lastPathname.current === pathname)
+    lastPathname.current = pathname
     const onResize = () => toCurrent(true)
     window.addEventListener("resize", onResize)
     const nav = navRef.current
@@ -87,11 +91,13 @@ function useSlidingUnderline(pathname: string) {
           })
         : null
     if (nav) observer?.observe(nav)
+    const current = nav?.querySelector('[aria-current="page"]')
+    if (current) observer?.observe(current)
     return () => {
       window.removeEventListener("resize", onResize)
       observer?.disconnect()
     }
-  }, [pathname, toCurrent])
+  }, [pathname, labels, toCurrent])
   return { navRef, bar }
 }
 
@@ -100,7 +106,7 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
   const { t } = useTranslation()
   const prefetchNavigation = useNavigationPrefetch(isSignedIn)
   const intentPrefetch = useIntentPrefetch()
-  const underline = useSlidingUnderline(pathname)
+  const underline = useSlidingUnderline(pathname, t)
 
   return (
     <div className="hidden h-full min-w-0 flex-1 items-stretch gap-0 ps-3 pe-2 lg:flex xl:ps-5 xl:pe-3">
