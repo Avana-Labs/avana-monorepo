@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { ArrowRight, X } from "@/app/components/icons"
@@ -308,6 +308,10 @@ export function NetworkNoticeSlot({
   useConnectAfterSwitch(connectAfterSwitch)
   const shown = pending?.target ?? mode
   const closed = useNetworkNoticeClosed(shown)
+  // Closing keeps the strip's room until the next page, so nothing under it moves.
+  const stripRef = useRef<HTMLDivElement>(null)
+  const [heldBand, setHeldBand] = useState<{ path: string; height: number } | null>(null)
+  const heldHeight = closed && heldBand?.path === pathname ? heldBand.height : 0
   // Only a switch fades the text in. The page-load notice paints with the page: fading it in from opacity 0 kept it
   // out of the Largest Contentful Paint until after hydration, and it is the largest text on a phone (mobile LCP 4.2–7.4 s).
   const [pageLoadMode] = useState(shown)
@@ -364,12 +368,17 @@ export function NetworkNoticeSlot({
     >
       {urgent}
       {walletNotice}
-      {closed ? null : (
+      {closed ? (
+        heldHeight > 0 && !stepsAside ? <div aria-hidden style={{ height: heldHeight }} /> : null
+      ) : (
         // data-network-notice-mode: globals.css hides a strip this browser closed before hydration reads the choice.
-        <div data-network-notice-mode={shown} className={cn(stepsAside && "hidden")}>
+        <div ref={stripRef} data-network-notice-mode={shown} className={cn(stepsAside && "hidden")}>
           <NetworkNotice
             mode={shown}
-            onDismiss={() => dismissNetworkNotice(shown)}
+            onDismiss={() => {
+              setHeldBand({ path: pathname, height: stripRef.current?.offsetHeight ?? 0 })
+              dismissNetworkNotice(shown)
+            }}
             onTryTestnet={pending ? null : tryRealTestnet}
           />
         </div>

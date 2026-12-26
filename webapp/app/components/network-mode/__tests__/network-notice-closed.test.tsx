@@ -56,6 +56,19 @@ describe("the network notice, once closed", () => {
     expect(screen.getAllByTestId("network-notice")).toHaveLength(1)
   })
 
+  it("keeps its room on the page it was closed on, and takes none after a reload", () => {
+    const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(41)
+    const first = slot("sandbox")
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }))
+    const band = screen.getByTestId("network-notice-slot").querySelector<HTMLElement>("[aria-hidden]")
+    expect(band?.style.height).toBe("41px")
+    first.unmount()
+
+    slot("sandbox")
+    expect(screen.getByTestId("network-notice-slot").querySelector("[aria-hidden]")).toBeNull()
+    height.mockRestore()
+  })
+
   it("is marked on the page before it paints", () => {
     localStorage.setItem(NETWORK_NOTICE_CLOSED_STORAGE_KEY, JSON.stringify(["sandbox", "ethereum-sepolia"]))
     new Function(networkNoticeClosedBootstrapScript())()
