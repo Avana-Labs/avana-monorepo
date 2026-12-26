@@ -88,6 +88,11 @@ export class Faucet {
     return CHAIN_KEYS.filter((c) => this.options[c] !== undefined)
   }
 
+  /** The chain's reads and wallets, for the pool rebalance (rebalance.ts). */
+  chainOptions(chain: ChainKey): ChainGrantOptions | null {
+    return this.options[chain] ?? null
+  }
+
   async stock(chain: ChainKey): Promise<FaucetStock | null> {
     const options = this.options[chain]
     return options ? readStock(options) : null

@@ -1,6 +1,6 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { LiquiditySourceStep, PersonalizeStep } from "../onboarding-questions"
+import { LiquiditySourceStep, PersonalizeStep, STEP_SAVE_WAIT_MS } from "../onboarding-questions"
 
 const savePreferences = vi.fn(async (_args: { preferences: Record<string, unknown> }) => ({ status: "updated" }))
 const setTheme = vi.fn()
@@ -62,5 +62,23 @@ describe("onboarding: which DEXs", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }))
     await waitFor(() => expect(onContinue).toHaveBeenCalledWith({ dexSources: ["uniswap", "sushiswap"] }))
     expect(savePreferences).toHaveBeenCalledWith({ preferences: { dexSources: ["uniswap", "sushiswap"] } })
+  })
+})
+
+describe("onboarding: a slow save never holds a step", () => {
+  it("moves on after the save's wait even when the save has not answered", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      savePreferences.mockImplementationOnce(() => new Promise(() => undefined))
+      const onContinue = vi.fn()
+      render(<LiquiditySourceStep existing={null} onBack={vi.fn()} onContinue={onContinue} />)
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }))
+      await act(async () => vi.advanceTimersByTimeAsync(STEP_SAVE_WAIT_MS - 100))
+      expect(onContinue).not.toHaveBeenCalled()
+      await act(async () => vi.advanceTimersByTimeAsync(200))
+      expect(onContinue).toHaveBeenCalledWith({ dexSources: [] })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

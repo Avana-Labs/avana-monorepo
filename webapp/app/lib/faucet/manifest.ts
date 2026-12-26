@@ -57,3 +57,13 @@ export async function resolveLine(rpc: Rpc, chainId: number, external: readonly 
   const tokens8 = (BigInt(Math.round(line.usd * 100)) * 10n ** BigInt(decimals) * 10n ** 8n) / (answer * 100n)
   return { symbol: line.symbol, address, amount: formatUnits(tokens8, 8) }
 }
+
+/** The primary USD feed of a token named in the manifest: its latest answer and decimals. */
+export async function primaryFeed(rpc: Rpc, external: readonly ExternalEntry[], symbol: string): Promise<{ answer: bigint; decimals: number }> {
+  const feedName = `${symbol} / USD (primary)`
+  const feed = external.find((e) => e.group === "feed" && e.name.toUpperCase() === feedName.toUpperCase())
+  if (!feed) throw new LineFailed(`no "${feedName}" feed in the manifest`)
+  const [decimals, answer] = await Promise.all([feedDecimals(rpc, getAddress(feed.address)), feedAnswer(rpc, getAddress(feed.address))])
+  if (answer <= 0n) throw new LineFailed(`"${feedName}" has no price`)
+  return { answer, decimals }
+}

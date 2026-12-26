@@ -1,7 +1,6 @@
 "use client"
 
 /* eslint-disable @next/next/no-img-element -- small local logos at fixed boxes, as the onboarding card's token icons */
-import { playDistortionWave } from "@/app/lib/motion/distortion-wave"
 import { useState } from "react"
 import { useMutation } from "convex/react"
 import { api } from "@/convex/_generated/api"
@@ -20,13 +19,19 @@ import { DEX_SOURCES, MAX_NAME_LENGTH } from "@/app/lib/onboarding/dex-sources"
 import type { LpGreeting } from "@/app/lib/onboarding/last-lp-line"
 import { cn } from "@/lib/utils"
 import { ONBOARDING_CARD_BOX_CLASS, ONBOARDING_PRIMARY_CLASS, ONBOARDING_SECONDARY_CLASS } from "./testnet-welcome"
-import styles from "./onboarding-flow.module.css"
 import { localIconSrc } from "@/app/lib/local-asset-icons"
 
 export const PERSONALIZE_TITLE = "Let's make Avana yours"
 export const DEX_SOURCES_TITLE = "Which DEXs do you use the most?"
 
-const QUESTION_CARD_CLASS = cn(ONBOARDING_CARD_BOX_CLASS, "px-4 py-4", styles.reveal)
+const QUESTION_CARD_CLASS = cn(ONBOARDING_CARD_BOX_CLASS, "px-4 py-4")
+
+/** The longest Continue waits for an answer to save: past it the next step shows and the save finishes behind it. */
+export const STEP_SAVE_WAIT_MS = 6_000
+
+function atMost(task: Promise<unknown>, ms: number): Promise<unknown> {
+  return Promise.race([task.catch(() => undefined), new Promise((resolve) => setTimeout(resolve, ms))])
+}
 const FIELD_LABEL = "block text-[13px] font-medium text-muted-foreground"
 const FIELD_CONTROL =
   "mt-2 h-12 w-full rounded-2xl border border-border bg-background px-4 text-[15px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-brand"
@@ -100,10 +105,7 @@ function StepActions({
   const { t } = useTranslation()
   return (
     <div className="mt-5 flex flex-wrap items-center gap-3">
-      <button className={cn(ONBOARDING_PRIMARY_CLASS, "mt-0")} disabled={saving || disabled} onClick={(event) => {
-          void playDistortionWave(event.currentTarget)
-          onContinue()
-        }} type="button">
+      <button className={cn(ONBOARDING_PRIMARY_CLASS, "mt-0")} disabled={saving || disabled} onClick={onContinue} type="button">
         {saving ? <LoaderCircle className="me-2 size-4 animate-spin" /> : null}
         {t("Continue")}
       </button>
@@ -144,9 +146,10 @@ export function PersonalizeStep({
     if (!canContinue) return
     setSaving(true)
     try {
-      await savePreferences({
-        preferences: { name: trimmedName, language, currency, theme: isDark ? "dark" : "light" },
-      })
+      await atMost(
+        savePreferences({ preferences: { name: trimmedName, language, currency, theme: isDark ? "dark" : "light" } }),
+        STEP_SAVE_WAIT_MS,
+      )
     } catch {
       // Best-effort: a save that fails must never trap the user on this screen.
     } finally {
@@ -261,7 +264,7 @@ export function LiquiditySourceStep({
     const dexSources = DEX_SOURCES.filter((dex) => selected.has(dex.id)).map((dex) => dex.id)
     setSaving(true)
     try {
-      await savePreferences({ preferences: { dexSources } })
+      await atMost(savePreferences({ preferences: { dexSources } }), STEP_SAVE_WAIT_MS)
     } catch {
       // Best-effort: never trap the user on this screen.
     } finally {
