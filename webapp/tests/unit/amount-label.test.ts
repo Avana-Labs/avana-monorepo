@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
-import { typedAmount } from "@/app/lib/action-system/amount-input"
+import { cutDecimals, sanitizeDecimalInput } from "@/app/lib/action-system/amount-input"
+
+const typedAmount = (value: string, maxDecimals: number) => cutDecimals(sanitizeDecimalInput(value), maxDecimals)
 import { formatActionAmount } from "@/app/lib/action-system/formatters"
 
 describe("typed amounts and amount labels", () => {

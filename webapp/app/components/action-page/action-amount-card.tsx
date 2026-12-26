@@ -15,7 +15,8 @@ import { ActionMainButton } from "@/app/components/action-page/action-main-butto
 import type { MainButtonState } from "@/app/lib/action-system/main-button"
 import { AnimatedTextValue } from "@/app/components/action-page/action-live-value"
 import dynamic from "next/dynamic"
-import { boundedAmount, groupDecimalInput, isAmountGroupChar, readGroupedDecimalInput } from "@/app/lib/action-system/amount-input"
+import { boundedAmount, groupDecimalInput } from "@/app/lib/action-system/amount-input"
+import { useAmountInput } from "@/app/components/action-page/use-amount-input"
 import {
   closePendingAmountSource,
   freshPendingSelection,
@@ -180,32 +181,7 @@ export function ActionAmountCard({
   const symbol = assetSymbol ?? pairOfLabel?.[1] ?? assetLabel.split(" ").slice(-1)[0] ?? "Asset"
   const displayAmount = groupDecimalInput(amount)
   const inputRef = useRef<HTMLInputElement>(null)
-  const caretDigits = useRef<number | null>(null)
-  useLayoutEffect(() => {
-    const input = inputRef.current
-    const digits = caretDigits.current
-    if (!input || digits == null || document.activeElement !== input) return
-    caretDigits.current = null
-    let position = 0
-    for (let seen = 0; position < displayAmount.length && seen < digits; position += 1) {
-      if (!isAmountGroupChar(displayAmount[position])) seen += 1
-    }
-    input.setSelectionRange(position, position)
-  }, [displayAmount])
-  const editSelection = useRef<{ start: number; end: number; text: string } | null>(null)
-  useEffect(() => {
-    const input = inputRef.current
-    if (!input) return
-    const remember = () => {
-      editSelection.current = {
-        start: input.selectionStart ?? input.value.length,
-        end: input.selectionEnd ?? input.value.length,
-        text: input.value,
-      }
-    }
-    input.addEventListener("beforeinput", remember)
-    return () => input.removeEventListener("beforeinput", remember)
-  })
+  const onAmountInput = useAmountInput(inputRef, displayAmount, (typed) => onAmountChange(boundedAmount(typed, amount, amountDecimals)))
   usePendingAmountHandover({ label, amount, onAmountChange, inputRef, source: pendingSource, editable: !readOnly && !loading })
   const fit = useFitAmountFontSize(displayAmount || "0")
   const isAssetPlaceholder = /^asset$/i.test(assetLabel.trim())
@@ -406,15 +382,7 @@ export function ActionAmountCard({
               spellCheck={false}
               ref={inputRef}
               value={displayAmount}
-              onChange={(event) => {
-                const { value, selectionStart } = event.target
-                const beforeCaret = value.slice(0, selectionStart ?? value.length)
-                caretDigits.current = [...beforeCaret].filter((char) => !isAmountGroupChar(char)).length
-                const edit = editSelection.current
-                editSelection.current = null
-                const typed = readGroupedDecimalInput(value, displayAmount, undefined, edit && edit.text === displayAmount ? edit : null)
-                onAmountChange(boundedAmount(typed, amount, amountDecimals))
-              }}
+              onChange={onAmountInput}
               style={{ fontSize: `${fit.fontPx}px` }}
               className={cn(
                 "w-full border-0 bg-transparent p-0 font-normal leading-none tracking-[-0.04em] outline-none placeholder:text-muted-foreground/60",

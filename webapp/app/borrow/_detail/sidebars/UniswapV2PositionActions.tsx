@@ -17,6 +17,8 @@ import { useOptionalWalletGate } from "@/app/lib/web3/wallet-gate"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { useFastQuery } from "@/app/lib/convex/use-fast-query"
+import { cutDecimals, localizeDecimalInput } from "@/app/lib/action-system/amount-input"
+import { useAmountInput } from "@/app/components/action-page/use-amount-input"
 
 const wrapperAbi = parseAbi([
   "function POSITIONS() view returns (address)",
@@ -35,6 +37,9 @@ export function UniswapV2PositionActions({ marketId, wallet }: { marketId: strin
   const market = markets?.find((row) => row.slug === marketId && row.active)
   const nfts = useWalletLpPositions(wallet)?.filter((row) => row.venue === "uniswap-v2" && row.market?.poolSlug === marketId) ?? []
   const [amount, setAmount] = useState("")
+  const amountRef = useRef<HTMLInputElement>(null)
+  const amountDisplay = localizeDecimalInput(amount)
+  const onAmountInput = useAmountInput(amountRef, amountDisplay, (typed) => setAmount(cutDecimals(typed, 18)))
   const [tokenId, selectTokenId] = useState("")
   const [status, setStatus] = useState("")
   const [busy, setBusy] = useState(false)
@@ -122,7 +127,7 @@ export function UniswapV2PositionActions({ marketId, wallet }: { marketId: strin
       <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => void submit(event, "wrap")}>
         <label className="space-y-1 text-sm">
           <span className="block">{t("LP token amount")}</span>
-          <input className="rounded-lg border border-border bg-background p-2" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} disabled={locked} />
+          <input className="rounded-lg border border-border bg-background p-2" inputMode="decimal" ref={amountRef} value={amountDisplay} onChange={onAmountInput} disabled={locked} />
         </label>
         <Button type="submit" disabled={locked || (walletGate && !walletGate.active) || !amount}>{t("Wrap LP tokens")}</Button>
       </form>

@@ -26,7 +26,8 @@ import {
   type HealthFactorAlert,
 } from "@/app/lib/settings/app-settings"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
-import { fixedDigits } from "@/app/lib/format"
+import { fixedDigits, formatPercent } from "@/app/lib/format"
+import { decimalDraft, localizeDecimalInput, readDecimalDraft } from "@/app/lib/action-system/amount-input"
 import { cn } from "@/lib/utils"
 import type { Address } from "viem"
 import { ResourceLinkRows } from "./resource-links"
@@ -74,7 +75,19 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** A label and at most one short hint line, each cut to one line: a row never stacks 3 lines . */
-function Row({ label, hint, htmlFor, children }: { label: string; hint?: string; htmlFor?: string; children: ReactNode }) {
+function Row({
+  label,
+  hint,
+  hintDanger = false,
+  htmlFor,
+  children,
+}: {
+  label: string
+  hint?: string
+  hintDanger?: boolean
+  htmlFor?: string
+  children: ReactNode
+}) {
   return (
     <div className="flex min-h-9 items-center justify-between gap-3 px-3 py-1">
       <div className="min-w-0">
@@ -82,7 +95,11 @@ function Row({ label, hint, htmlFor, children }: { label: string; hint?: string;
           {label}
         </label>
         {hint ? (
-          <p title={hint} className="mb-0 mt-0.5 truncate text-[11px] leading-snug text-muted-foreground/80">
+          <p
+            title={hint}
+            role={hintDanger ? "alert" : undefined}
+            className={cn("mb-0 mt-0.5 truncate text-[11px] leading-snug", hintDanger ? "text-danger" : "text-muted-foreground/80")}
+          >
             {hint}
           </p>
         ) : null}
@@ -232,21 +249,26 @@ export function DisplayNameRow() {
   )
 }
 
-function SlippageRow() {
+export function SlippageRow() {
   const { t } = useTranslation()
   const settings = useAppSettings()
-  const [draft, setDraft] = useState(settings.slippageBps != null ? String(settings.slippageBps / 100) : "")
-  useEffect(() => {
-    setDraft(settings.slippageBps != null ? String(settings.slippageBps / 100) : "")
-  }, [settings.slippageBps])
-  const parsed = Number.parseFloat(draft)
+  // In the viewer's decimal mark ("0,5" in Portuguese); "0.5" and "0,5" both read as one half.
+  const saved = settings.slippageBps != null ? localizeDecimalInput(String(settings.slippageBps / 100)) : ""
+  const [draft, setDraft] = useState(saved)
+  useEffect(() => setDraft(saved), [saved])
+  const parsed = readDecimalDraft(draft)
   const bps = Number.isFinite(parsed) ? Math.round(parsed * 100) : NaN
   const invalid = draft.trim() !== "" && !(bps >= 1 && bps <= MAX_SLIPPAGE_BPS)
+  const message = !invalid
+    ? undefined
+    : bps > MAX_SLIPPAGE_BPS
+      ? t("Maximum {amount}").replace("{amount}", formatPercent(MAX_SLIPPAGE_BPS / 100, { dp: 0 }))
+      : t("Minimum {amount}").replace("{amount}", formatPercent(0.01))
   const id = useId()
   const auto = settings.slippageBps == null
 
   return (
-    <Row label={t("Max slippage")} htmlFor={id}>
+    <Row label={t("Max slippage")} hint={message} hintDanger={invalid} htmlFor={id}>
       <div className="flex items-center gap-1.5">
         <button
           type="button"
@@ -263,13 +285,16 @@ function SlippageRow() {
           <input
             id={id}
             inputMode="decimal"
-            placeholder={String(AUTO_SLIPPAGE_BPS / 100)}
+            placeholder={localizeDecimalInput(String(AUTO_SLIPPAGE_BPS / 100))}
             aria-invalid={invalid}
             value={draft}
-            onChange={(event) => setDraft(event.target.value.replace(/[^0-9.]/g, ""))}
+            onChange={(event) => setDraft(decimalDraft(event.target.value, draft))}
             onBlur={() => {
               if (draft.trim() === "") setAppSettings({ slippageBps: null })
-              else if (!invalid) setAppSettings({ slippageBps: bps })
+              else if (!invalid) {
+                setAppSettings({ slippageBps: bps })
+                setDraft(localizeDecimalInput(String(bps / 100)))
+              } else setDraft(saved)
             }}
             className={cn(NUMBER_INPUT_CLASS, "pe-5")}
           />
@@ -280,26 +305,35 @@ function SlippageRow() {
   )
 }
 
-function DeadlineRow() {
+export function DeadlineRow() {
   const { t } = useTranslation()
   const settings = useAppSettings()
   const [draft, setDraft] = useState(String(settings.deadlineMinutes))
   useEffect(() => setDraft(String(settings.deadlineMinutes)), [settings.deadlineMinutes])
-  const value = Number.parseInt(draft, 10)
+  // Whole minutes: "2,5" and "2.5" round to 3, never read as 25.
+  const value = Math.round(readDecimalDraft(draft))
   const invalid = !(value >= MIN_DEADLINE_MINUTES && value <= MAX_DEADLINE_MINUTES)
+  const message = !invalid
+    ? undefined
+    : value > MAX_DEADLINE_MINUTES
+      ? t("Maximum {amount}").replace("{amount}", `${MAX_DEADLINE_MINUTES} ${t("minutes")}`)
+      : t("Minimum {amount}").replace("{amount}", `${MIN_DEADLINE_MINUTES} ${t("minutes")}`)
   const id = useId()
   return (
-    <Row label={t("Transaction deadline")} htmlFor={id}>
+    <Row label={t("Transaction deadline")} hint={message} hintDanger={invalid} htmlFor={id}>
       <div className="flex items-center gap-1.5">
         <input
           id={id}
-          inputMode="numeric"
+          inputMode="decimal"
           aria-invalid={invalid}
           value={draft}
-          onChange={(event) => setDraft(event.target.value.replace(/[^0-9]/g, ""))}
+          onChange={(event) => setDraft(decimalDraft(event.target.value, draft))}
           onBlur={() => {
             if (invalid) setDraft(String(settings.deadlineMinutes))
-            else setAppSettings({ deadlineMinutes: value })
+            else {
+              setAppSettings({ deadlineMinutes: value })
+              setDraft(String(value))
+            }
           }}
           className={NUMBER_INPUT_CLASS}
         />

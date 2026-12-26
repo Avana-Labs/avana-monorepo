@@ -9,6 +9,16 @@ const MAX_ACTION_AMOUNT = 1e15
 const SPACE_CHAR = /[\s\u00a0\u202f]/
 const isDigit = (char: string | undefined) => char !== undefined && char >= "0" && char <= "9"
 const isSeparator = (char: string | undefined) => char === "." || char === ","
+const ARABIC_GROUP = "\u066c"
+
+/** Arabic-Indic and Persian digits as 0-9, the Arabic decimal mark as ".", one character for one so caret positions hold. */
+export function normalizeTypedDigits(value: string): string {
+  return value.replace(/[\u0660-\u0669\u06f0-\u06f9\u066b]/g, (char) => {
+    const code = char.charCodeAt(0)
+    if (code === 0x066b) return "."
+    return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660)
+  })
+}
 
 function plainDecimal(value: string): string {
   let result = ""
@@ -35,7 +45,7 @@ function leadingNumberText(value: string): string {
     const char = text[index]!
     if (isDigit(char) || isSeparator(char)) {
       result += char
-    } else if ((SPACE_CHAR.test(char) || char === "'" || char === "\u2019") && isDigit(result.at(-1)) && isDigit(text[index + 1])) {
+    } else if ((SPACE_CHAR.test(char) || char === "'" || char === "\u2019" || char === ARABIC_GROUP) && isDigit(result.at(-1)) && isDigit(text[index + 1])) {
       continue
     } else {
       break
@@ -53,9 +63,14 @@ function areThousandsGroups(groups: string[]): boolean {
   )
 }
 
-/** An amount as a person wrote it, whole (typed into a plain field, or pasted), as a plain decimal ("1234.5"). */
+const EXPONENT_PATTERN = /^(\d+(?:[.,]\d*)?|[.,]\d+)e([+-]?\d{1,3})$/i
+
+/** An amount as a person wrote it, whole (typed into a plain field, or pasted), as a plain decimal ("1234.5"). Written with an exponent, it is that amount ("1e18", "2e3" is 2000), never the digits around the "e". */
 export function sanitizeDecimalInput(value: string, locale: string = getActiveLocale()): string {
-  const text = leadingNumberText(value)
+  const normalized = normalizeTypedDigits(value)
+  const exponent = EXPONENT_PATTERN.exec(normalized.trim())
+  if (exponent) return maxFillAmount(`${exponent[1]!.replace(",", ".")}e${exponent[2]}`, 18)
+  const text = leadingNumberText(normalized)
   const dots = text.split(".").length - 1
   const commas = text.split(",").length - 1
   if (dots === 0 && commas === 0) return text
@@ -90,17 +105,15 @@ export function sanitizeDecimalInput(value: string, locale: string = getActiveLo
   return `${whole}.${fraction}`
 }
 
-/** A typed amount, sanitized and cut to `maxDecimals` places: a token can't hold more ("0.1234…" past 18 on ETH). */
-export function typedAmount(value: string, maxDecimals = 18, locale: string = getActiveLocale()): string {
-  const clean = sanitizeDecimalInput(value, locale)
-  const dot = clean.indexOf(".")
-  return dot < 0 ? clean : clean.slice(0, dot + 1 + Math.max(0, maxDecimals))
+/** A plain decimal cut to at most `maxDecimals` places: a token can't hold more ("0.1234…" past 18 on ETH). */
+export function cutDecimals(value: string, maxDecimals = 18): string {
+  const dot = value.indexOf(".")
+  return dot < 0 ? value : value.slice(0, dot + 1 + Math.max(0, maxDecimals))
 }
 
 /** What the amount field keeps of an edit: at most `maxDecimals` places (a token can't hold more), and `previous` when the edit goes past the largest amount a form reads. */
 export function boundedAmount(next: string, previous: string, maxDecimals = 18): string {
-  const dot = next.indexOf(".")
-  const cut = dot < 0 ? next : next.slice(0, dot + 1 + Math.max(0, maxDecimals))
+  const cut = cutDecimals(next, maxDecimals)
   return Number(cut) > MAX_ACTION_AMOUNT ? previous : cut
 }
 
@@ -114,7 +127,7 @@ export function groupDecimalInput(value: string, locale: string = getActiveLocal
   return rest.length > 0 ? `${grouped}${decimal}${rest.join("")}` : grouped
 }
 
-/** A plain field's text (Swap's Sell and Buy) for a sanitized amount: the digits as typed, ungrouped, with the viewer's decimal separator ("0,00001" in German beside the "0,02" it buys; it showed "0.00001"). typedAmount reads it back: with no thousands marks in the field, its one separator is always the decimal. */
+/** A plain field's text (Swap's Sell and Buy) for a sanitized amount: the digits as typed, ungrouped, with the viewer's decimal separator ("0,00001" in German beside the "0,02" it buys; it showed "0.00001"). readGroupedDecimalInput reads it back: with no thousands marks in the field, its one separator is always the decimal. */
 export function localizeDecimalInput(value: string, locale: string = getActiveLocale()): string {
   if (!value || !/^\d*\.?\d*$/.test(value)) return value
   const { decimal } = localeSeparators(locale)
@@ -136,6 +149,7 @@ export function readGroupedDecimalInput(
   locale: string = getActiveLocale(),
   selection?: AmountFieldSelection | null,
 ): string {
+  next = normalizeTypedDigits(next)
   const { decimal } = localeSeparators(locale)
   const DECIMAL = "\u0000"
   let prefixLength = -1
@@ -170,10 +184,13 @@ export function readGroupedDecimalInput(
   const keptBefore = own(previous.slice(0, prefixLength))
   const keptAfter = own(previous.slice(previous.length - suffixLength))
   const separators = [...inserted].filter(isSeparator).length
+  const keptDecimal = (keptBefore + keptAfter).includes(DECIMAL)
   let middle: string
   if (separators === 0) {
-    middle = inserted
-  } else if ((keptBefore + keptAfter).includes(DECIMAL)) {
+    // A letter or a sign typed into the amount changes nothing; a pasted "1e3" is its amount.
+    const read = inserted.length === 1 ? inserted : sanitizeDecimalInput(inserted, locale)
+    middle = keptDecimal ? [...read].filter(isDigit).join("") : [...read].filter((char) => isDigit(char) || char === ".").join("").replace(".", DECIMAL)
+  } else if (keptDecimal) {
     if (inserted.length === 1 && suffixLength === 0) {
       const [whole = "", fraction = ""] = keptBefore.split(DECIMAL)
       if (/^[1-9]\d*$/.test(whole) && /^\d{3}$/.test(fraction)) return `${whole}${fraction}.`
@@ -185,6 +202,36 @@ export function readGroupedDecimalInput(
     middle = sanitizeDecimalInput(inserted, locale).replace(".", DECIMAL)
   }
   return plainDecimal(`${keptBefore}${middle}${keptAfter}`.replace(DECIMAL, "."))
+}
+
+/** Where the caret sits in the field's text, by what it follows: how many digits, and whether the decimal mark is right before it. */
+export type AmountCaret = { digits: number; afterDecimal: boolean }
+
+export function amountCaretOf(value: string, caret: number): AmountCaret {
+  const before = normalizeTypedDigits(value.slice(0, Math.max(0, caret)))
+  return { digits: [...before].filter(isDigit).length, afterDecimal: isSeparator(before.at(-1)) }
+}
+
+/** The caret's place in the field's new text: after the same digits, and past the decimal mark when one was just typed ("0," then 5 is "0,5", never "05,"). */
+export function amountCaretPosition(display: string, caret: AmountCaret, locale: string = getActiveLocale()): number {
+  let position = 0
+  for (let seen = 0; position < display.length && seen < caret.digits; position += 1) {
+    if (isDigit(display[position])) seen += 1
+  }
+  if (caret.afterDecimal && display[position] === localeSeparators(locale).decimal) position += 1
+  return position
+}
+
+/** A settings field's draft (Max slippage, the deadline): digits and at most one decimal mark, "." or "," in any language; an edit that adds a second mark is refused. */
+export function decimalDraft(next: string, previous: string): string {
+  const text = [...normalizeTypedDigits(next)].filter((char) => isDigit(char) || isSeparator(char)).join("")
+  return [...text].filter(isSeparator).length > 1 ? previous : text
+}
+
+/** The number a settings draft writes: "0,5" and "0.5" are both one half. */
+export function readDecimalDraft(draft: string): number {
+  const text = draft.trim().replace(",", ".")
+  return text === "" || text === "." ? Number.NaN : Number(text)
 }
 
 // A non-negative decimal as String(number) or formatUnits writes it: "570.67", ".5", "5e-7", "1e+21".
