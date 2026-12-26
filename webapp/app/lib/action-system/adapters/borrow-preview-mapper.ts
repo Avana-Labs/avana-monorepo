@@ -4,7 +4,7 @@ import { formatFixed } from "@/app/lib/borrow-system/model"
 import type { TransactionPreview } from "@/app/lib/borrow-system/contracts"
 import type { ActionMetricRow, ActionPreviewUi, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { humanizeBlockedReason } from "@/app/lib/action-system/blocked-reason"
-import { marketBorrowApyFigures, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
+import { formatMaxLtvPct, marketBorrowApyFigures, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import {
   BORROW_RISK_ACKNOWLEDGEMENT,
@@ -92,7 +92,10 @@ function positionRows(preview: TransactionPreview, position: PositionYield | und
       moved("collateralValueUsd6") * position.collateralApy -
       (position.costsUsd + moved("totalBorrowedUsd6") * position.debtRate),
   }
-  const apy = (side: "before" | "after") => (equity[side] > 0.005 ? (earns[side] / equity[side]) * 100 : 0)
+  // The capital the APY is on: borrowed or repaid tokens stay the wallet's, so only collateral moved in or out changes
+  // it. A borrow then costs its interest on the same capital and the APY falls, never rises because the equity shrank.
+  const capital = { before: equity.before, after: equity.before + moved("collateralValueUsd6") }
+  const apy = (side: "before" | "after") => (capital[side] > 0.005 ? (earns[side] / capital[side]) * 100 : 0)
   return [
     {
       id: "position-apy",
@@ -100,13 +103,6 @@ function positionRows(preview: TransactionPreview, position: PositionYield | und
       value: formatActionPercentBeforeAfter(apy("before"), apy("after")),
       before: formatActionPercent(apy("before")),
       after: formatActionPercent(apy("after")),
-    },
-    {
-      id: "annual-earnings",
-      label: "Annual projected earnings",
-      value: formatActionUsdBeforeAfter(earns.before, earns.after),
-      before: formatActionUsd(earns.before),
-      after: formatActionUsd(earns.after),
     },
     balance,
   ]
@@ -302,7 +298,7 @@ export function mapBorrowTransactionPreviewToActionUi(
         rawAfter: healthAfter,
         tone: hfTone(healthAfter),
       },
-      ...positionRows(preview, options.position).filter((row) => row.id !== "annual-earnings"),
+      ...positionRows(preview, options.position),
       liquidationPriceRow(preview, healthBefore, healthAfter),
       // On the basis of "Available to borrow" and Max: the safe maximum (a health factor of 1.10), not the collateral factor's full capacity, so the form and its summary name one figure ($3,984 read as $4,175).
       ...details([
@@ -327,7 +323,7 @@ export function mapBorrowTransactionPreviewToActionUi(
           ? [
               {
                 id: "liquidation-threshold",
-                label: "Liquidation threshold",
+                label: "Liquidation at",
                 value: formatActionPercent(options.liquidationThresholdPct),
               },
             ]
@@ -424,7 +420,7 @@ export function mapBorrowRepayPreviewToActionUi(
         before: formatActionUsd(beforeDebt),
         after: formatActionUsd(afterDebt),
       },
-      ...positionRows(preview, options.position).filter((row) => row.id !== "annual-earnings"),
+      ...positionRows(preview, options.position),
       borrowingPowerRow(preview),
       {
         id: "health-factor",
@@ -519,9 +515,9 @@ export function mapBorrowSupplyPreviewToActionUi(
     borrowSymbol: options.borrowSymbol,
     amountUsd: pledgeUsd,
     amountUsdLabel: formatActionUsd(pledgeUsd, { exact: true }),
-    // "Max LTV", the collateral factor's one name on every page.
+    // "Max LTV" as the tables show it: the safe borrow limit; the collateral factor is "Liquidation at".
     rateLabel: "Max LTV",
-    rateValue: formatActionPercent(options.collateralFactorPct),
+    rateValue: formatMaxLtvPct(options.collateralFactorPct),
     marketLabel: "Market",
     marketValue: options.marketLabel,
     balanceLabel: maxPledgeUsd > 0 ? "Wallet balance" : "Borrow power",
@@ -556,6 +552,11 @@ export function mapBorrowSupplyPreviewToActionUi(
         },
       ]),
       ...creditScopeMetric(options.creditScopeLabel),
+      ...details(
+        options.collateralFactorPct > 0
+          ? [{ id: "liquidation-threshold", label: "Liquidation at", value: formatActionPercent(options.collateralFactorPct) }]
+          : [],
+      ),
       // The premium the market page shows; "Collateral risk 4.50%" was the liquidation gap under another name.
       ...details(
         !(options.riskPremiumPct != null && options.riskPremiumPct > 0)

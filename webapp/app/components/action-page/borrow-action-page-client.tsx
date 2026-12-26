@@ -58,6 +58,7 @@ import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runti
 import { isSandboxPage, useNetworkMode } from "@/app/lib/network-mode/client"
 import { isTestNetwork, usePoolVenueHref, venuePoolsPageHref } from "@/app/lib/borrow-system/lp-source"
 import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
+import { walletHoldingOf } from "./repay-wallet-balance"
 import { dexLinksFor } from "@/app/lib/detail-page/dex-links"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { humanizeBlockedReason } from "@/app/lib/action-system/blocked-reason"
@@ -752,10 +753,7 @@ export function BorrowActionPageClient({
   const repaySymbol = debtPosition ? session.state.assets[debtPosition.assetId]?.symbol.toLowerCase() : undefined
   const repayWalletBalance = useMemo(() => {
     if (kind !== "repay" || !repayAssetId || !repayHoldings || !isAddress(walletId)) return null
-    const held = repayHoldings.filter((row) => row.sourceType === "wallet")
-    const byId = held.filter((row) => [repayAssetId, repayAssetId.split(":").pop()].includes(row.assetId.toLowerCase()))
-    const rows = byId.length > 0 ? byId : held.filter((row) => repaySymbol !== undefined && row.symbol?.toLowerCase() === repaySymbol)
-    return rows.reduce((sum, row) => sum + row.amount, 0)
+    return walletHoldingOf(repayHoldings, repayAssetId, repaySymbol)
   }, [kind, repayAssetId, repayHoldings, repaySymbol, walletId])
   const lpStepReading = lpSource === "faucet" && lpMissing && walletTokens === undefined
   const walletFunded = Boolean(walletTokens?.some((balance) => balance.sourceType === "wallet" && balance.amount > 0))
@@ -808,10 +806,12 @@ export function BorrowActionPageClient({
     [supplyItems],
   )
 
+  // Only while the pledge is being set up: a pledge that used up this pool's LP keeps its receipt, never jumps to another pool.
+  const settingUp = stage === "configure" || stage === "select"
   const samePairItemId = useMemo(() => {
-    if (!lpMissing) return null
+    if (!lpMissing || !settingUp) return null
     return samePairSupplyItem(marketId, supplyItems, session.state.markets)
-  }, [lpMissing, marketId, session.state.markets, supplyItems])
+  }, [lpMissing, marketId, session.state.markets, settingUp, supplyItems])
   useEffect(() => {
     if (samePairItemId) selectSupplyMarket(samePairItemId)
   }, [samePairItemId, selectSupplyMarket])
@@ -1664,8 +1664,9 @@ export function BorrowActionPageClient({
   const showActionMax = kind === "borrow" || kind === "repay" || (kind === "supply" && pledgeAvailableUsd6 > 0n)
   const wholePositionPledge = kind === "supply" && networkMode !== "sandbox"
   const pledgeFill = wholePositionPledge && pledgeAvailableUsd6 > 0n ? pledgeFillAmount(pledgeAvailableUsd6) : null
+  // The whole position is the only amount: the field shows its value from the start, never a "0" that looks typeable.
   useEffect(() => {
-    if (pledgeFill) setAmount((current) => (current ? pledgeFill : current))
+    if (pledgeFill) setAmount(pledgeFill)
   }, [pledgeFill])
   const handleActionMax = useCallback(() => {
     // Repay fills the selected debt from its raw USD6 value and price, with or without a preview: the exact amount owed, floored to 6 dp so it leaves no visible dust and never rounds above the debt.

@@ -10,6 +10,7 @@ import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { syntheticBlockFromTime } from "@/app/lib/action-system/synthetic-receipt"
 import { NETWORK_COST_UNAVAILABLE, useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { networkCostText } from "@/app/lib/action-system/network-cost-text"
+import { actionPaidEth } from "@/app/lib/action-system/action-transactions"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { chainExplorerBase, explorerButtonLabel, explorerTxUrl, REAL_TX_HASH } from "@/app/lib/activity/receipt-links"
 import { rememberIntentToken } from "@/app/lib/activity/intent-token-hints"
@@ -17,6 +18,7 @@ import { rememberReceipt } from "@/app/lib/activity/receipt-snapshots"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { successGlowRef } from "@/app/lib/motion/distortion-wave"
+import { formatDate } from "@/app/lib/format"
 
 /** Sandbox receipts carry `sim-…` hashes: simulated in this tab, never sent to a chain. */
 export function isSimulatedHash(hash: string | null | undefined): hash is string {
@@ -56,14 +58,14 @@ export function ActionSuccessStage({
     if (!client) return
     let cancelled = false
     void client.getTransactionReceipt({ hash: hash as Hex }).then(async (receipt) => {
-      const block = await client.getBlock({ blockNumber: receipt.blockNumber })
+      const [block, paidEth] = await Promise.all([client.getBlock({ blockNumber: receipt.blockNumber }), actionPaidEth(client, chainId, hash)])
       if (cancelled) return
       setConfirmed({
         hash,
         chainId,
         block: Number(receipt.blockNumber),
         dateMs: Number(block.timestamp) * 1000,
-        paidEth: Number(receipt.gasUsed * receipt.effectiveGasPrice) / 1e18,
+        paidEth,
       })
     }).catch(() => {})
     return () => { cancelled = true }
@@ -78,6 +80,13 @@ export function ActionSuccessStage({
   const ethUsd = useCanonicalPriceFor()("ETH")
   const costLabel = !simulated && mined && mined.paidEth > 0 && ethUsd ? networkCostText(mined.paidEth, ethUsd) : networkCostLabel
   const metadata = simulated ?? mined
+  // The block's time once it is read; the moment it confirmed until then.
+  const dateMs = metadata?.dateMs ?? (hash ? simulatedAt : null)
+  const compact = success.compactReceipt ?? true
+  const receiptRows =
+    compact && dateMs != null && !(success.receiptRows ?? []).some((row) => row.id === "date")
+      ? [...(success.receiptRows ?? []), { id: "date", label: "Transaction date", value: formatDate(dateMs, { dateStyle: "medium", timeStyle: "short" }) }]
+      : success.receiptRows
 
   // A pledge's amount is in dollars: its pool ("WETH / USDC") is the market, so the receipt and the Activity row name the pair instead of a grey icon and the hash (B1w).
   const PAIR = /([A-Za-z][A-Za-z0-9.-]*)\s\/\s([A-Za-z][A-Za-z0-9.-]*)$/
@@ -124,17 +133,16 @@ export function ActionSuccessStage({
     walletReceives: receipt?.walletReceives ?? null,
     networkCostLabel: hash && costLabel !== NETWORK_COST_UNAVAILABLE ? (costLabel ?? null) : null,
     block: metadata?.block ?? null,
-    dateMs: metadata?.dateMs ?? null,
+    dateMs,
     hash,
     hashHref,
     hashExternal: false,
     explorerHref,
     explorerLabel,
     // Configure and Review already showed the before -> after comparison; the receipt keeps only plain result rows. Every action ends on Swap's one small receipt (amount, rate, hash): no barcode or rows card.
-    compact: success.compactReceipt ?? true,
-    receiptRows: success.receiptRows,
-    metrics:
-      (success.compactReceipt ?? true) ? [] : success.metrics.filter((row) => row.before === undefined && row.after === undefined),
+    compact,
+    receiptRows,
+    metrics: compact ? [] : success.metrics.filter((row) => row.before === undefined && row.after === undefined),
     quoteId: success.quoteId,
   }
 

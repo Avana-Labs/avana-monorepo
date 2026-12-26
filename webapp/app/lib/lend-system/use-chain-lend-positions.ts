@@ -42,7 +42,7 @@ export function useChainLendPositions(walletId: string) {
   const session = useLendSessionContext()
   const { hydratePositions, state } = session
   const wallet = isAddress(walletId) ? walletId : undefined
-  const hubAssets = useFastQuery(api.hubAssets.list, wallet ? {} : "skip") as readonly LendHubAsset[] | undefined
+  const hubAssets = useFastQuery(api.hubAssets.list, wallet ? {} : "skip", { persist: true }) as readonly LendHubAsset[] | undefined
   const older = useAction(api.wallet.history.older) as unknown as (args: {
     chainId: number
     wallet: string

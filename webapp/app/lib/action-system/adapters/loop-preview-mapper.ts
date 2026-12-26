@@ -263,15 +263,6 @@ function powerUsd(preview: LoopTransactionPreview, at: "before" | "after"): numb
   }).safeUsd
 }
 
-function annualEarningsRow(preview: LoopTransactionPreview, t: Translate): ActionMetricRow {
-  return metricBeforeAfter(
-    "annual-earnings",
-    t("Annual projected earnings"),
-    formatActionUsd(equityUsd(preview.before) * preview.before.netApy),
-    formatActionUsd(equityUsd(preview.after) * preview.after.netApy),
-  )
-}
-
 export function mapLoopPreviewToActionUi(
   preview: LoopTransactionPreview,
   options: {
@@ -344,7 +335,6 @@ export function mapLoopPreviewToActionUi(
         formatActionUsd(powerUsd(preview, "after")),
         borrowCapacityTone,
       ),
-      annualEarningsRow(preview, t),
       metricValue("swap-fee-apr", t("Swap fee APY"), formatActionRatioPercent(preview.rates.swapFeeApr)),
       metricValue(
         "borrow-apy",
@@ -450,6 +440,11 @@ export function mapLoopDeleveragePreviewToActionUi(
     preview.amounts.repaidUsd > 0 &&
     preview.amounts.repaidUsd < A_CENT
   const allowed = preview.allowed && !dust
+  // The leverage the simulated unwind ends at, which the chain then matches; the typed target only until it is read. No pair name: the card above names it.
+  const resultLeverage =
+    preview.allowed && Number.isFinite(preview.after.leverage) && preview.after.leverage >= 1
+      ? preview.after.leverage
+      : options.targetLeverage
 
   return {
     quoteId: preview.intent.id,
@@ -459,7 +454,7 @@ export function mapLoopDeleveragePreviewToActionUi(
       { id: "repay", label: t("Repay debt") },
     ],
     allowed,
-    amountLabel: `${formatMultiple(options.targetLeverage)} ${options.collateralSymbol}`,
+    amountLabel: formatMultiple(resultLeverage),
     amountValue: exactUsd(preview.after.collateralValueUsd),
     assetLabel: options.collateralSymbol,
     assetSymbol: options.collateralSymbol,
@@ -470,7 +465,7 @@ export function mapLoopDeleveragePreviewToActionUi(
     marketLabel: t("Market"),
     marketValue: "",
     balanceLabel: t("Target leverage"),
-    balanceValue: formatMultiple(options.targetLeverage),
+    balanceValue: formatMultiple(resultLeverage),
     maxAmount: preview.before.leverage,
     metrics: [
       metricBeforeAfter(
@@ -503,7 +498,6 @@ export function mapLoopDeleveragePreviewToActionUi(
           leverageLabel(preview.before.leverage),
           leverageLabel(preview.after.leverage),
         ),
-        annualEarningsRow(preview, t),
         metricBeforeAfter(
           "borrowing-power",
           t("Borrowing power"),
@@ -559,7 +553,13 @@ export function mapLoopClosePreviewToActionUi(
   },
 ): ActionPreviewUi {
   const { t } = options
-  const minimumReceivedUsd = Math.max(0, preview.amounts.returnedUsd)
+  // What comes back after the fee: the same figure as the "You receive" row, the LP and the debt token left over.
+  const back = preview.receives ?? []
+  const backUsd = back.reduce((sum, figure) => sum + figure.usd, 0)
+  const feeFromBackUsd = (preview.fees ?? [])
+    .filter((fee) => back.some((figure) => figure.symbol === fee.symbol))
+    .reduce((sum, fee) => sum + fee.usd, 0)
+  const receivedUsd = Math.max(0, preview.amounts.returnedUsd - Math.min(backUsd, feeFromBackUsd))
   const base = mapLoopDeleveragePreviewToActionUi(preview, {
     marketLabel: options.marketLabel,
     targetLeverage: 1,
@@ -576,9 +576,9 @@ export function mapLoopClosePreviewToActionUi(
     ],
     amountLabel: options.collateralSymbol,
     amountValue: t("Full close"),
-    amountUsd: minimumReceivedUsd,
-    amountUsdLabel: formatActionUsd(minimumReceivedUsd, { exact: true }),
-    // "You receive" says what comes back and "Minimum received" its floor: no third figure for the same LP.
+    amountUsd: receivedUsd,
+    amountUsdLabel: formatActionUsd(receivedUsd, { exact: true }),
+    // "You receive" says what comes back; no second figure for it, and the swap's cost by its usual name.
     rateLabel: "",
     rateValue: "",
     balanceLabel: t("Remaining dust"),
@@ -586,17 +586,7 @@ export function mapLoopClosePreviewToActionUi(
     // The remaining dust is always zero and the balance row already states it: no metric row for it.
     metrics: [
       metricValue("debt-repaid", t("Debt repaid"), exactUsd(preview.amounts.repaidUsd)),
-      ...(preview.tokenCollateral
-        ? []
-        : [metricValue("minimum-received", t("Minimum received"), exactUsd(minimumReceivedUsd), "positive")]),
-      ...loopSwapCostRows(preview, t, t("Estimated swap loss")),
-      detail(
-        metricValue(
-          "collateral-sold",
-          t("Collateral unwound"),
-          exactUsd(Math.abs(preview.amounts.liquidityValueChangeUsd)),
-        ),
-      ),
+      ...loopSwapCostRows(preview, t),
       ...loopCashflowMetrics(options.cashflow, t),
     ],
     ...loopFlow(preview, options.collateralSymbol),

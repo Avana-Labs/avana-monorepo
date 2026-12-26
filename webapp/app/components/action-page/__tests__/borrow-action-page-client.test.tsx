@@ -171,9 +171,9 @@ describe("Borrow pool card with no LP in the wallet", () => {
 
 // SQ19: the Pledge card had a "USD" pill instead of the pool, and no balance or Max.
 describe("Pledge with LP in the wallet", () => {
-  // An LP position is pledged whole on a live chain: the amount is filled with the wallet's LP and read-only.
-  // It opens at 0 like Trade; one tap on the balance fills the whole position.
-  it("names the pool, opens at 0, and one tap fills the wallet's whole LP position", async () => {
+  // An LP position is pledged whole on a live chain: the amount is the wallet's LP, read-only, shown from the start
+  // (a "0" there looked typeable but was not).
+  it("names the pool and shows the wallet's whole LP position at once", async () => {
     const session = sessionWith({ pledged: false })
     session.state.accounts[state.wallet]!.walletLpBalancesUsd6 = { [SLUG]: 32_330_000_000n }
     state.session = session
@@ -181,9 +181,7 @@ describe("Pledge with LP in the wallet", () => {
     await act(async () => undefined)
 
     const card = screen.getAllByTestId("action-amount-card")[0]!
-    expect(session.previewTransaction).not.toHaveBeenCalled()
-    expect(screen.getByTestId("action-footer-primary")).toBeDisabled()
-    fireEvent.click(within(card).getByRole("button", { name: /32,330|Max/ }))
+    expect(within(card).queryByRole("textbox")).toBeNull()
     // The pool's LP pill (both tokens' icons), as every LP field shows it, not a "USD" pill.
     expect(within(card).queryByText("USD")).toBeNull()
     expect(within(card).queryByText(/\bLP\b/)).toBeNull()

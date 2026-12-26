@@ -2,7 +2,7 @@
 
 import { compactBeforeAfter } from "@/app/lib/action-system/compact-before-after"
 import { useId, useState, type ComponentPropsWithoutRef, type ReactNode } from "react"
-import { ChevronDown, Eye, Heart } from "@/app/components/icons"
+import { ChevronDown, Heart } from "@/app/components/icons"
 import { ActionCostLine } from "@/app/components/action-page/action-cost-line"
 import { cn } from "@/lib/utils"
 import {
@@ -264,15 +264,12 @@ function SummaryRow({ label, value, before, after, rawAfter, tone = "default", t
   )
 }
 
-function PreviewDivider() {
+function PreviewDivider({ title }: { title: string }) {
   const { t } = useTranslation()
   return (
     <div className="mb-3 flex items-center gap-3" data-testid="position-preview-title">
       <span aria-hidden className="h-px flex-1 bg-border" />
-      <h3 className="mb-0 flex items-center gap-1.5 text-[12px] font-normal leading-4 text-muted-foreground">
-        <Eye aria-hidden className="eye-blink size-4 text-brand" strokeWidth={1.5} />
-        {t("Position preview")}
-      </h3>
+      <h3 className="mb-0 text-[12px] font-normal leading-4 text-muted-foreground">{t(title)}</h3>
       <span aria-hidden className="h-px flex-1 bg-border" />
     </div>
   )
@@ -281,12 +278,12 @@ function PreviewDivider() {
 /** A review's rows that stay longest, the first named last to go: the health factor and what the action costs. */
 const KEPT_ROW_IDS: readonly string[] = ["hf", "health-factor", "summary-claim-total", "summary-fee", "summary-network-cost"]
 
-/** A review's facts as pro.aave.com shows them: a "Position preview" line, then one bordered card of before → after rows in its names and order (`orderPreviewRows`), the health factor a row among them and the fees last. */
-export function PositionPreview({ rows }: { rows: ActionMetricRow[] }) {
+/** A review's facts as pro.aave.com shows them: a "Position preview" line ("Summary" for an action with no position), then one bordered card of before → after rows in its names and order (`orderPreviewRows`), the health factor a row among them and the fees last. */
+export function PositionPreview({ rows, title = "Position preview" }: { rows: ActionMetricRow[]; title?: string }) {
   if (rows.length === 0) return null
   return (
     <section data-testid="action-summary">
-      <PreviewDivider />
+      <PreviewDivider title={title} />
       <div className={cn(ACTION_FIELD_RADIUS_CLASS, "border border-border")} data-testid="action-summary-rows">
         <LongRows keep={KEPT_ROW_IDS}>
           {orderPreviewRows(rows).map((row) => (

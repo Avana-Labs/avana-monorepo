@@ -23,6 +23,7 @@ import {
   sandboxDepositAmount,
   mapLendDepositPreviewToActionUi,
   mapLendWithdrawPreviewToActionUi,
+  lendWithdrawCloses,
 } from "@/app/lib/action-system/adapters/lend-preview-mapper"
 import { mapBorrowSuccessToActionUi } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
@@ -65,13 +66,20 @@ export function withdrawEarnedRows(metrics: ActionPreviewUi["metrics"], now = Da
 }
 
 /** A before → after row reads where it ended, as a receipt names the health factor after a borrow; the interest earned is the review's live figure, frozen at `now`. */
-export function lendReceiptRows(preview: Pick<ActionPreviewUi, "metrics" | "marketValue">, now = Date.now()) {
+export function lendReceiptRows(
+  preview: Pick<ActionPreviewUi, "metrics" | "marketValue">,
+  now = Date.now(),
+  { closed = false }: { closed?: boolean } = {},
+) {
   const row = (metric: ActionPreviewUi["metrics"][number]) => {
     if (metric.id === "earnings") return withdrawEarnedRows([metric], now)
     const value = (metric.after ?? metric.value)?.trim().replace(/\s*\([^)]*\)$/, "")
     return value ? [{ id: metric.id, label: metric.label, value }] : []
   }
-  const shown = preview.metrics.filter((metric) => metric.id !== "risk-premium")
+  // A closed position has no balance left to state.
+  const shown = preview.metrics.filter(
+    (metric) => metric.id !== "risk-premium" && !(closed && metric.id === "supplied-remaining"),
+  )
   const market = preview.marketValue?.trim()
   return [
     ...shown.filter((metric) => metric.priority !== "detail").flatMap(row),
@@ -482,18 +490,20 @@ export function LendActionPageClient({
       })
 
       if (result.receipt.status !== "success") throw new Error(result.receipt.error ?? t("Transaction failed"))
+      // Withdrawing it all closes the position: the receipt says so, with what came back and the interest, never an APY or a zero balance.
+      const closed = kind === "withdraw" && lendWithdrawCloses(preview)
       setSuccessUi({
         // The Swap's one small receipt: the amount, its rate and the hash; no barcode or rows card.
         compactReceipt: true,
-        receiptRows: lendReceiptRows(executionPreviewUi),
+        receiptRows: lendReceiptRows(executionPreviewUi, Date.now(), { closed }),
         ...mapBorrowSuccessToActionUi({
-          title: `${descriptor.primaryVerb} successful`,
+          title: closed ? "Position closed" : `${descriptor.primaryVerb} successful`,
           receiptHash: result.receipt.hash ?? null,
           receiptChainId: market.chainId,
           metrics: executionPreviewUi.metrics,
           href: dashboardHrefForProduct("lend"),
           primaryCtaLabel: successDashboardCtaLabel("lend"),
-          preview: executionPreviewUi,
+          preview: closed ? { ...executionPreviewUi, rateLabel: "", rateValue: "" } : executionPreviewUi,
           verb: descriptor.primaryVerb,
           feeAction: feeActionForKind(kind),
           feeIncluded: result.receipt.feeIncluded,

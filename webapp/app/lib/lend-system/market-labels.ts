@@ -4,48 +4,6 @@ import { localizeFigureLabel } from "@/app/lib/currency/format"
 
 type LendMarketMeta = {
   category: string
-  marketTier: string
-  issuerHub: string
-}
-
-export const LEND_MARKET_TIERS: Readonly<Record<string, string>> = {
-  USDC: "Core",
-  USDT: "Core",
-  EURC: "Core",
-  FRXUSD: "Stable",
-  GHO: "Prime",
-  USDG: "Stable",
-  RLUSD: "Stable",
-  DAI: "Core",
-  CRVUSD: "Core",
-  ETH: "Native",
-  STETH: "Liquid Staking",
-  WSTETH: "Liquid Staking",
-  CBETH: "Liquid Staking",
-  RETH: "Liquid Staking",
-  WEETH: "Liquid Restaking",
-  BTC: "Native",
-  WBTC: "Wrapped",
-  CBBTC: "Wrapped",
-  AAVE: "Governance",
-  UNI: "Governance",
-  CRV: "Governance",
-  LDO: "Governance",
-  BAL: "Governance",
-  GNO: "Governance",
-  AERO: "Governance",
-  ARB: "Governance",
-  OP: "Governance",
-  NVDA: "Stocks",
-  SPCX: "Stocks",
-  AAPL: "Stocks",
-  META: "Stocks",
-  GOOGL: "Stocks",
-  TSLA: "Stocks",
-}
-
-function marketTierOf(symbol: string): string {
-  return LEND_MARKET_TIERS[symbol.toUpperCase()] ?? "Core"
 }
 
 function lendCategoryLabel(symbol: string): string {
@@ -54,12 +12,12 @@ function lendCategoryLabel(symbol: string): string {
 }
 
 export function getLendMarketMeta(symbol: string): LendMarketMeta {
-  return { category: lendCategoryLabel(symbol), marketTier: marketTierOf(symbol), issuerHub: "Core" }
+  return { category: lendCategoryLabel(symbol) }
 }
 
+/** The market's category, as the Earn page's filters name it; no made-up tier beside it. */
 export function formatLendMarketDropdownSublabel(symbol: string, t: Translate = asWritten) {
-  const meta = getLendMarketMeta(symbol)
-  return `${t(meta.category)} · ${t(meta.marketTier)}`
+  return t(getLendMarketMeta(symbol).category)
 }
 
 type Translate = (key: string) => string

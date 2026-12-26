@@ -1,9 +1,10 @@
 "use client"
 
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react"
+import { useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { ExternalLink, LoaderCircle } from "@/app/components/icons"
-import { shortReceiptHash } from "@/app/components/action-page/transaction-receipt"
 import { chainExplorerBase, explorerTxUrl } from "@/app/lib/activity/explorer"
+import { actionTransactionHashes, subscribeActionTransactions } from "@/app/lib/action-system/action-transactions"
+import { actionVerbLabel } from "@/app/lib/action-system/main-button"
 import {
   type ChainProgress,
   chainProgress,
@@ -11,246 +12,123 @@ import {
   subscribeChainProgress,
   subscribeWalletStepProgress,
   walletStepProgress,
+  type WalletStep,
 } from "@/app/lib/routers/wallet-steps"
+import { processingSteps, type ProcessingStep } from "@/app/components/action-page/processing-steps"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { DrawnCheck } from "@/app/components/motion/drawn-check"
-
-/** The processing stage narrates its (synthetic) work like a reasoning stream — one readable line at a time — instead of a bare spinner. */
-const LINE_MS = 360
-const WALLET_LINE = "Confirm in your wallet"
-const CHAIN_LINE = "Confirming on-chain"
-
-const SCRIPTS: Record<string, string[]> = {
-  // SW: no venue in the first line; a pool may be Aerodrome, Balancer or Uniswap v2, never always "Uniswap v3".
-  borrow: [
-    "Preparing your transaction",
-    "Verifying your collateral position",
-    "Locking collateral on Aave v4",
-    "Opening your credit line",
-    "Releasing funds to your wallet",
-  ],
-  deposit: [
-    "Connecting to Aave v4",
-    "Routing your deposit to the market",
-    "Confirming the deposit APY",
-    "Minting your yield position",
-    "Starting to accrue interest",
-  ],
-  withdraw: [
-    "Connecting to Aave v4",
-    "Checking available liquidity",
-    "Withdrawing your deposit",
-    "Releasing funds to your wallet",
-    "Updating your balances",
-  ],
-  repay: [
-    "Connecting to Aave v4",
-    "Reading your outstanding debt",
-    "Preparing your repayment",
-    "Settling your balance",
-    "Freeing up your borrowing power",
-  ],
-  remove: [
-    "Checking your health factor headroom",
-    "Unlocking your collateral",
-    "Withdrawing from Aave v4",
-    "Returning funds to your wallet",
-    "Updating your borrowing power",
-  ],
-  claim: [
-    "Tallying your rewards",
-    "Verifying eligibility",
-    "Signing your claim",
-    "Sending rewards to your wallet",
-    "Updating your balances",
-  ],
-  swap: [
-    "Connecting to the swap router",
-    "Refreshing your quote",
-    "Submitting your swap",
-    "Confirming the transaction",
-    "Updating your wallet balances",
-  ],
-  pledge: [
-    "Preparing your transaction",
-    "Verifying your LP position",
-    "Pledging collateral on Aave v4",
-    "Boosting your borrowing power",
-    "Finalizing your position",
-  ],
-  redeem: [
-    "Tallying your rewards",
-    "Verifying eligibility",
-    "Preparing your transaction",
-    "Confirming on-chain",
-    "Updating your balances",
-  ],
-  generic: [
-    "Connecting to Aave v4",
-    "Preparing your transaction",
-    "Confirming on-chain",
-    "Finalizing your position",
-    "Updating your balances",
-  ],
-}
-
-/** Pick the narration script for an action from its verb. Order matters: "supply" (pledge collateral) must not fall into the lend-deposit branch. */
-export function processingNarrationScript(verb: string): string[] {
-  const v = (verb || "").trim().toLowerCase()
-  if (v.includes("borrow")) return SCRIPTS.borrow
-  if (v.includes("repay")) return SCRIPTS.repay
-  if (v.includes("withdraw")) return SCRIPTS.withdraw
-  if (v.includes("remove")) return SCRIPTS.remove
-  if (v.includes("supply") || v.includes("pledge") || v.includes("collateral")) return SCRIPTS.pledge
-  if (v.includes("deposit") || v.includes("lend")) return SCRIPTS.deposit
-  if (v.includes("claim")) return SCRIPTS.claim
-  if (v.includes("redeem")) return SCRIPTS.redeem
-  if (v.includes("swap")) return SCRIPTS.swap
-  return SCRIPTS.generic
-}
-
-function usePrefersReducedMotion() {
-  const [reduce, setReduce] = useState(false)
-  useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)")
-    setReduce(query.matches)
-    const onChange = () => setReduce(query.matches)
-    query.addEventListener?.("change", onChange)
-    return () => query.removeEventListener?.("change", onChange)
-  }, [])
-  return reduce
-}
-
-/**
- * `waiting`: an on-chain action whose wallet and chain steps are real. The lines follow them as they happen (B1m,
- * Timed lines said "Connecting to Aave v4" after the wallet had signed, and the card looked
- * frozen): Confirm in your wallet → Sent, with the hash and a live seconds count → Confirmed in block N → Updating
- * your balances. Without `waiting` (the Sandbox, no wallet) the action's own lines play on a timer.
- */
-export function ProcessingNarration({ verb, waiting = false }: { verb: string; waiting?: boolean }) {
-  return waiting ? <LiveChainNarration /> : <TimedNarration verb={verb} />
-}
 
 function useChainProgress(): ChainProgress {
   return useSyncExternalStore(subscribeChainProgress, chainProgress, chainProgress)
 }
 
-function useWalletSigned(): boolean {
-  const log = useSyncExternalStore(subscribeWalletStepProgress, walletStepProgress, walletStepProgress)
-  return log.some((event) => event.kind === "transaction" && event.phase === "done")
-}
-
-export function useActionSigned(): boolean {
-  const signed = useWalletSigned()
-  return Boolean(useChainProgress().sentAt) || signed
-}
-
-function useSecondsSince(since: number | undefined, running: boolean): number {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (!since || !running) return
-    const id = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(id)
-  }, [since, running])
-  return since ? Math.max(0, Math.floor((now - since) / 1000)) : 0
-}
-
-function NarrationLine({ done, children }: { done: boolean; children: ReactNode }) {
-  return (
-    <li
-      className={cn(
-        "flex items-center gap-2.5 text-[14px] animate-in fade-in slide-in-from-bottom-1 duration-300 motion-reduce:animate-none",
-        done ? "text-muted-foreground" : "font-medium text-foreground",
-      )}
-    >
-      {done ? (
-        <span className="check-pop inline-flex" data-checked="true">
-          <DrawnCheck drawn drawIn className="size-4 shrink-0 text-brand" />
-        </span>
-      ) : (
-        <LoaderCircle className="size-4 shrink-0 animate-spin text-brand motion-reduce:animate-none" aria-hidden />
-      )}
-      {children}
-    </li>
+/** The action's steps and where each stands, from the review's plan, the wallet's reports and the chain. */
+export function useProcessingSteps(planned: readonly WalletStep[] | undefined, simulated: boolean): ProcessingStep[] {
+  // The plan the card opened with stays: a preview read again mid-action never drops or adds a row.
+  const [kept, setKept] = useState(planned)
+  if (!kept?.length && planned?.length) setKept(planned)
+  const steps = kept?.length ? kept : planned
+  const all = useSyncExternalStore(subscribeWalletStepProgress, walletStepProgress, walletStepProgress)
+  // Reports left from an earlier action that nothing cleared are not this action's.
+  const [earlier] = useState(() => walletStepProgress())
+  const log = earlier.length > 0 && all[0] === earlier[0] ? all.slice(earlier.length) : all
+  const hashes = useSyncExternalStore(subscribeActionTransactions, actionTransactionHashes, actionTransactionHashes)
+  const progress = useChainProgress()
+  const mined = progress.block != null ? (progress.hash ?? null) : null
+  return useMemo(
+    () => processingSteps({ planned: steps, log: simulated ? [] : log, hashes: simulated ? [] : hashes, mined, simulated }),
+    [steps, log, hashes, mined, simulated],
   )
 }
 
-function LiveChainNarration() {
+const STATE_LABEL: Record<ProcessingStep["state"], string> = {
+  waiting: "Waiting",
+  wallet: "Confirm in wallet",
+  confirming: "Confirming",
+  done: "Done",
+}
+
+function stepLabel(step: ProcessingStep, actionLabel: string, t: (key: string) => string): string {
+  const named = (key: string, fallback: string) => (step.symbol ? t(key).replace("{symbol}", step.symbol) : t(fallback))
+  switch (step.kind) {
+    case "reset":
+      return named("Reset {symbol}", "Reset approval")
+    case "approve":
+      return step.purpose === "nft" ? t("Approve LP") : named("Approve {symbol}", "Approve token")
+    case "permit":
+      return named("Approve {symbol}", "Approve token")
+    case "signature":
+      return step.purpose === "manager" ? t("Allow Avana") : step.purpose === "nft" ? t("Approve LP") : t("Sign transfer")
+    case "transaction":
+      return step.extra ? t("Next transaction") : actionLabel
+  }
+}
+
+function StepIcon({ state }: { state: ProcessingStep["state"] }) {
+  if (state === "done") {
+    return (
+      <span className="check-pop inline-flex" data-checked="true">
+        <DrawnCheck drawn drawIn className="size-4 shrink-0 text-brand" />
+      </span>
+    )
+  }
+  if (state === "waiting") return <span aria-hidden className="mx-[3px] size-2.5 shrink-0 rounded-full border border-border" />
+  return <LoaderCircle className="size-4 shrink-0 animate-spin text-brand motion-reduce:animate-none" aria-hidden />
+}
+
+/**
+ * The processing card's step list: every step of the action from the start (Approve USDC, Pledge…), one line each,
+ * so the card keeps its height while each step moves from Waiting to Confirm in wallet, Confirming and Done.
+ */
+export function ProcessingNarration({
+  verb,
+  amountLabel,
+  steps,
+}: {
+  verb: string
+  amountLabel?: string | null
+  steps: readonly ProcessingStep[]
+}) {
   const { t } = useTranslation()
   useLayoutEffect(() => resetChainProgress(), [])
   const progress = useChainProgress()
-  const signed = useWalletSigned() || Boolean(progress.sentAt)
-  const mined = progress.block != null
-  const seconds = useSecondsSince(progress.sentAt, signed && !mined)
-  const explorerBase = progress.hash && progress.chainId ? chainExplorerBase(progress.chainId, undefined) : null
-  const href = explorerBase && progress.hash ? explorerTxUrl(explorerBase, progress.hash) : null
+  const explorerBase = progress.chainId ? chainExplorerBase(progress.chainId, undefined) : null
+  const actionLabel = actionVerbLabel(t(verb), amountLabel)
 
   return (
     <ol data-testid="processing-narration" aria-live="polite" className="space-y-3 border-t border-border pt-4">
-      <NarrationLine done={signed}>
-        <span>{t(signed ? "Signed in your wallet" : WALLET_LINE)}</span>
-      </NarrationLine>
-      {signed ? (
-        <NarrationLine done={mined}>
-          <span>{t(mined ? "Sent to the network" : "Waiting for a block")}</span>
-          {!mined ? <span className="font-data text-[12px] text-muted-foreground">{seconds}s</span> : null}
-          {href ? (
-            <a
-              href={href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="ml-auto inline-flex items-center gap-1 text-[12px] font-normal text-muted-foreground hover:text-foreground"
-            >
-              {shortReceiptHash(progress.hash!)}
-              <ExternalLink className="size-3" />
-            </a>
-          ) : null}
-        </NarrationLine>
-      ) : null}
-      {mined ? (
-        <>
-          <NarrationLine done>
-            <span>{t("Confirmed in block {block}").replace("{block}", String(progress.block))}</span>
-          </NarrationLine>
-          <NarrationLine done={false}>
-            <span>{t("Updating your balances")}</span>
-          </NarrationLine>
-        </>
-      ) : null}
-    </ol>
-  )
-}
-
-function TimedNarration({ verb }: { verb: string }) {
-  const { t } = useTranslation()
-  const lines = useMemo(() => [...processingNarrationScript(verb).slice(0, -1).filter((line) => line !== CHAIN_LINE), CHAIN_LINE], [verb])
-  const reduceMotion = usePrefersReducedMotion()
-  const [shown, setShown] = useState(1)
-
-  useEffect(() => {
-    if (reduceMotion) {
-      setShown(lines.length)
-      return
-    }
-    setShown(1)
-    let revealed = 1
-    const id = window.setInterval(() => {
-      revealed += 1
-      setShown((prev) => Math.min(lines.length, prev + 1))
-      if (revealed >= lines.length) window.clearInterval(id)
-    }, LINE_MS)
-    return () => window.clearInterval(id)
-  }, [lines, reduceMotion])
-
-  return (
-    <ol data-testid="processing-narration" aria-live="polite" className="space-y-3 border-t border-border pt-4">
-      {lines.slice(0, shown).map((line, index) => (
-        <NarrationLine key={line} done={index < shown - 1}>
-          <span>{t(line)}</span>
-        </NarrationLine>
-      ))}
+      {steps.map((step, index) => {
+        const href = explorerBase && step.hash ? explorerTxUrl(explorerBase, step.hash) : null
+        const active = step.state === "wallet" || step.state === "confirming"
+        return (
+          <li
+            key={index}
+            data-testid="processing-step"
+            data-state={step.state}
+            className={cn(
+              "flex h-5 min-w-0 items-center gap-2.5 text-[14px]",
+              active ? "font-medium text-foreground" : "text-muted-foreground",
+            )}
+          >
+            <StepIcon state={step.state} />
+            <span className="min-w-0 flex-1 truncate">{stepLabel(step, actionLabel, t)}</span>
+            {href ? (
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex shrink-0 items-center gap-1 text-[12px] font-normal text-muted-foreground hover:text-foreground"
+              >
+                {t(STATE_LABEL[step.state])}
+                <ExternalLink className="size-3" />
+              </a>
+            ) : (
+              <span className="shrink-0 text-[12px] font-normal text-muted-foreground">{t(STATE_LABEL[step.state])}</span>
+            )}
+          </li>
+        )
+      })}
     </ol>
   )
 }

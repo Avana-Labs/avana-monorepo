@@ -31,17 +31,6 @@ function suppliedRow(id: string, preview: LendTransactionPreview, symbol: string
   }
 }
 
-function annualEarningsRow(before: { usd: number; apy: number }, after: { usd: number; apy: number }): ActionMetricRow {
-  const [from, to] = [before.usd * before.apy, after.usd * after.apy]
-  return {
-    id: "annual-earnings",
-    label: "Annual projected earnings",
-    value: formatActionUsdBeforeAfter(from, to),
-    before: formatActionUsd(from),
-    after: formatActionUsd(to),
-  }
-}
-
 function details(rows: ActionMetricRow[]): ActionMetricRow[] {
   return rows.map((row) => ({ ...row, priority: "detail" as const }))
 }
@@ -159,10 +148,19 @@ export function sandboxDepositAmount(typed: number, balance: number, priceUsd: n
   return max > 0 && typed === Number(maxFillAmount(max, tokenInputDecimals(priceUsd))) ? max : typed
 }
 
-/** A deposit's rate as the Earn row prints it (`earnApyFigures`): the base Deposit APY, and the green "+X%" borrowers' risk premiums add on top. `totalApy` is what the deposit earns, premium included (a fraction). */
+/** A deposit's rate as the Earn row prints it (`earnApyFigures`): the base Deposit APY, and the green "+X%" borrowers' risk premiums add on top. `totalApy` is what the deposit earns, premium included (a fraction); `total` is Portfolio's Net APY. */
 function depositRate(totalApy: number, riskPremiumApy: number | undefined) {
   const rate = earnApyFigures(totalApy * 100, riskPremiumApy != null ? riskPremiumApy * 100 : null)
-  return { base: formatActionRatioPercent(rate.baseApyPct / 100), premiumLabel: riskPremiumLabel(rate.premiumApyPct) }
+  return {
+    base: formatActionRatioPercent(rate.baseApyPct / 100),
+    total: formatActionRatioPercent(rate.totalApyPct / 100),
+    premiumLabel: riskPremiumLabel(rate.premiumApyPct),
+  }
+}
+
+/** A withdraw that leaves less than a cent deposited closes the position. */
+export function lendWithdrawCloses(preview: Pick<LendTransactionPreview, "allowed" | "before" | "after">): boolean {
+  return preview.allowed && preview.before.suppliedValueUsd >= A_CENT && preview.after.suppliedValueUsd < A_CENT
 }
 
 export function mapLendDepositPreviewToActionUi(
@@ -212,10 +210,6 @@ export function mapLendDepositPreviewToActionUi(
       maxAmount: lendDepositMax(options.balanceAmount, options.assetPriceUsd ?? 0),
     }),
     metrics: [
-      annualEarningsRow(
-        { usd: beforeSupplied, apy: preview.before.currentApy },
-        { usd: afterSupplied, apy: preview.after.currentApy },
-      ),
       suppliedRow("supplied-value", preview, options.symbol),
       ...(allowed && options.amount > 0
         ? [
@@ -283,7 +277,9 @@ export function mapLendWithdrawPreviewToActionUi(
   const afterApy = afterSupplied > 0 ? Math.max(0, preview.after.currentApy - rewardsApy) : beforeApy
   const beforeRate = depositRate(beforeApy, options.riskPremiumApy)
   const afterRate = depositRate(afterApy, options.riskPremiumApy)
-  const apyChanges = beforeRate.base !== afterRate.base
+  // The position's APY, premium included, as Portfolio's Net APY.
+  const apyChanges = beforeRate.total !== afterRate.total
+  const closes = lendWithdrawCloses(preview)
   const maxWithdrawable = preview.maxWithdrawable ?? options.balanceAmount
   // Portfolio's Earned figure: the interest the deposit has earned, rewards apart, in dollars, growing at the Deposit APY. The review read "$10.8249 → $10.8249" (interest and rewards, 4 decimals) beside Portfolio's $6.42.
   const priceUsd =
@@ -315,28 +311,27 @@ export function mapLendWithdrawPreviewToActionUi(
       balanceLabel: "Deposited",
       balanceAmount: options.balanceAmount,
       rateLabel: "Position APY",
-      rateValue: apyChanges ? formatActionBeforeAfter(beforeRate.base, afterRate.base) : afterRate.base,
+      rateValue: apyChanges && !closes ? formatActionBeforeAfter(beforeRate.total, afterRate.total) : beforeRate.total,
       amountUsd:
         preview.allowed || !(options.assetPriceUsd && options.assetPriceUsd > 0)
           ? Math.max(0, beforeSupplied - afterSupplied)
           : options.amount * options.assetPriceUsd,
       maxAmount: maxWithdrawable,
     }),
-    // The position after, its APY, and the interest it earned when there is any to the cent: the liquidity, the withdrawable balance and "interest included" said nothing the Supplied row does not.
+    // The position after and the interest it earned when there is any to the cent. Its APY already holds the premium, so no "+X%" row.
     metrics: [
-      annualEarningsRow(
-        { usd: beforeSupplied, apy: preview.before.currentApy },
-        { usd: afterSupplied, apy: preview.after.currentApy },
-      ),
       suppliedRow("supplied-remaining", preview, options.symbol),
-      ...details([
-        ...(afterRate.premiumLabel
-          ? [{ id: "risk-premium", label: "Risk premium", value: afterRate.premiumLabel, tone: "positive" as const }]
-          : []),
-        ...(accruedUsd >= A_CENT
-          ? [{ id: "earnings", label: "Interest earned", value: formatActionUsd(accruedUsd), liveUsd }]
-          : []),
-      ]),
+      ...(accruedUsd >= A_CENT
+        ? [
+            {
+              id: "earnings",
+              label: "Interest earned",
+              value: formatActionUsd(accruedUsd),
+              liveUsd,
+              ...(closes ? {} : { priority: "detail" as const }),
+            },
+          ]
+        : []),
     ],
     risk: null,
   }

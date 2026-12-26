@@ -27,6 +27,7 @@ import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { formatDisplayDate, formatTokenAmount } from "@/app/lib/format"
 import { amountBeforeFee, frontendFeeBps } from "@/app/lib/fees/front-end-fee"
+import { useFrontendFeeRules } from "@/app/lib/fees/use-frontend-fee-rules"
 import { UMBRELLA_FEE_ACTIONS, type UmbrellaAction } from "@/app/lib/umbrella/fees"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { isSandboxPage } from "@/app/lib/network-mode/client"
@@ -152,6 +153,8 @@ export function UmbrellaSidebar({
   initialAmount?: string
 }) {
   const { t } = useTranslation()
+  // The fee rows follow the wallet's fee discount once it loads.
+  useFrontendFeeRules()
   const session = useUmbrella()
   // A guest or a wallet still onboarding gets the access button on the card (ActionConfigureStage) and never submits.
   const access = useTransactAccess()

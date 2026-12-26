@@ -31,7 +31,7 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
 vi.mock("@/app/components/action-page/action-flow-header", () => ({ ActionFlowHeader: () => null, ActionFlowSteps: () => null }))
 vi.mock("@/app/components/action-page/processing-narration", () => ({
   ProcessingNarration: () => null,
-  useActionSigned: () => false,
+  useProcessingSteps: () => [],
 }))
 
 import { RewardsActionPageClient } from "@/app/components/action-page/rewards-action-page-client"

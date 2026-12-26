@@ -416,3 +416,28 @@ describe("Loop slippage comes from the header Settings only", () => {
     )
   })
 })
+
+// The contract repays what the unwind swap yields, so the form states the quote's figures, not the typed ones.
+describe("Reduce leverage states what the chain will repay", () => {
+  it("greys the repay line while quoting, then shows the quoted repay and the leverage it ends at", async () => {
+    const quotes = controlledQuotes()
+    state.session = sessionWith([position])
+    render(
+      <LoopActionPageClient kind="deleverage" embedded sidebar initialMarketId={market.id} onRequestClose={() => undefined} />,
+    )
+    fireEvent.change(screen.getByRole("textbox", { name: "Debt to repay amount" }), { target: { value: "300" } })
+    const card = screen.getByTestId("loop-debt-card")
+    const first = await quotes.next()
+    expect(within(card).getByTestId("action-usd-skeleton")).toBeInTheDocument()
+    expect(within(card).queryByText("$300.00")).toBeNull()
+    expect(screen.getByTestId("action-footer-primary")).not.toHaveTextContent("×")
+
+    const quoted = quoteFor(first.intent, position)
+    // The typed 300 aims at 1.03×; the quote ends at 1.02×.
+    const after = { ...quoted.after, debtValueUsd: 150, leverage: 10_000 / (10_000 - 150) }
+    await act(async () => first.resolve({ ...quoted, after, amounts: { ...quoted.amounts, repaidUsd: 296.5 } }))
+    await waitFor(() => expect(card).toHaveTextContent("Repays 296.50 GHO"))
+    expect(within(card).queryByTestId("action-usd-skeleton")).toBeNull()
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("1.02×")
+  })
+})

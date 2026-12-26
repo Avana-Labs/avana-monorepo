@@ -1,12 +1,16 @@
 "use client"
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { formatUnits, isAddress, isAddressEqual, type Hex } from "viem"
 import { useSiweToken } from "@/app/lib/siwe/use-siwe-auth"
 import { useWalletGate, useWarmActionWallet } from "@/app/lib/web3/wallet-gate"
 import type { UmbrellaDeployment } from "./deployment"
 import type { readUmbrellaMarket, readUmbrellaPosition, UmbrellaAction } from "./chain"
 import { subscribeChainProgress } from "@/app/lib/routers/wallet-steps"
+import { readDeviceCopy, saveDeviceCopy } from "@/app/lib/chain/device-copy"
+
+const UMBRELLA_COPY = "umbrella-page"
+const GUEST_COPY = "guest"
 
 type Market = Awaited<ReturnType<typeof readUmbrellaMarket>>
 type Position = Awaited<ReturnType<typeof readUmbrellaPosition>>
@@ -98,6 +102,24 @@ function useUmbrellaSession(deployments: UmbrellaDeployment[]) {
         ...entry,
         market: entry.market ?? previous.find((old) => old.id === entry.id)?.market,
       })),
+    )
+    setLoaded(true)
+    if (next.every((entry) => entry.market && !entry.marketError && !entry.walletError)) {
+      saveDeviceCopy(UMBRELLA_COPY, account ?? GUEST_COPY, next.map(({ id, market, position }) => ({ id, market, position })))
+    }
+  }, [account, groups])
+
+  // The page this device last read paints at once (before the first paint after hydration), then the chain read replaces it.
+  useLayoutEffect(() => {
+    const copy = readDeviceCopy<{ id: string; market?: Market; position?: Position }[]>(UMBRELLA_COPY, account ?? GUEST_COPY)
+    if (!copy || !groups.every((group) => copy.some((kept) => kept.id === group.id && kept.market))) return
+    setEntries((current) =>
+      current.some((entry) => entry.market)
+        ? current
+        : groups.map((group) => {
+            const kept = copy.find((entry) => entry.id === group.id)
+            return { ...group, wallet: account, market: kept?.market, position: kept?.position, marketError: false, walletError: false }
+          }),
     )
     setLoaded(true)
   }, [account, groups])

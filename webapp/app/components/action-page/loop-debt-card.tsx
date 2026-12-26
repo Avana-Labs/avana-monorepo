@@ -22,6 +22,10 @@ export type LoopDebtRepayInput = {
   onAmountChange: (value: string) => void
   onMax: () => void
   readOnly?: boolean
+  /** The line under the field: what the chain's quote repays, in place of the typed amount's value. */
+  usdLabel?: string
+  /** That quote is still being read. */
+  usdPending?: boolean
 }
 
 /** Deleverage makes the card its input (`repay`): the debt to repay, with the current debt as the Max shortcut. */
@@ -60,7 +64,8 @@ export function LoopDebtCard({
           inputLabel={t("Debt to repay")}
           amount={repay.amount}
           onAmountChange={repay.onAmountChange}
-          amountUsdLabel={formatActionUsd(repay.amountUsd, { exact: true })}
+          amountUsdLabel={repay.usdLabel ?? formatActionUsd(repay.amountUsd, { exact: true })}
+          amountUsdLoading={repay.usdPending}
           preview={null}
           assetSymbol={debtSymbol}
           assetLabel={debtSymbol}

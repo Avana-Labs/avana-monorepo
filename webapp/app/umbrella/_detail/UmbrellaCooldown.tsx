@@ -67,12 +67,12 @@ export function UmbrellaCooldown({ onAction }: { onAction: (id: string, action: 
                 </div>
                 {/* Below lg the page's one pinned bar holds the actions (Manage: Cooldown, Unstake): no button in the
                     card. The time left is the row's own figure, so the button is two words at most. */}
+                {/* Every row button's look: while the cooldown runs its label is muted, as a disabled Claim's is. */}
                 <Button
-                  size="sm"
-                  variant="brand"
+                  size="table"
+                  variant="table-secondary"
                   className={cn(ROW_BUTTON_CLASS, "max-lg:hidden")}
-                  disabled={view.status === "cooling"}
-                  onClick={() => onAction(entry.id, view.action)}
+                  disabled={view.status === "cooling"}                  onClick={() => onAction(entry.id, view.action)}
                 >
                   {/* B2: secondary row buttons carry no leading icon. */}
                   {view.actionLabel}
