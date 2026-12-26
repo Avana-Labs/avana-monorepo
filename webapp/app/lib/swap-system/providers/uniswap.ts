@@ -349,8 +349,9 @@ export function createUniswapSwapProvider(
         estimatedOutputAmount: out,
         minimumOutputAmount: Number(formatUnits(order.minReceived, buy.decimals)),
         exchangeRate: request.inputAmount > 0 ? out / request.inputAmount : 0,
-        // The app reads the fee in the input token, as for CoW: the same share of the amount sold.
-        feeAmount: (request.inputAmount * feeBps) / 10_000,
+        // The router takes its portion from the tokens bought: the fee is that share of the output.
+        feeAmount: Number(formatUnits(best.amountOut - lessBps(best.amountOut, feeBps), buy.decimals)),
+        feeInOutput: true,
         feeBps,
         // Quotes carry no market price; the Swap page measures the impact against USD prices.
         priceImpactPct: 0,

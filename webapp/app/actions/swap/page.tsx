@@ -5,7 +5,7 @@ import { openedFromApp } from "@/app/lib/action-system/opened-from-app"
 import type { Metadata } from "next"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { opensAction, safeInternalHref } from "@/app/lib/safe-links"
-import { SwapPageClient } from "./swap-page-client"
+import { SwapTradeCard } from "./swap-trade-card"
 import { PageTransition } from "@/app/components/page-transition"
 import { FreshOnEachVisit } from "@/app/components/action-page/fresh-on-each-visit"
 import { localizedTitle } from "@/app/lib/i18n/server-title"
@@ -43,7 +43,7 @@ export default async function SwapPage({ searchParams }: SwapPageProps) {
       <main className="min-h-[calc(100dvh-4rem)] lg:min-h-[calc(100dvh-104px)]">
         <RememberActionLink />
         <FreshOnEachVisit query={`${readParam(query.from) ?? ""}:${readParam(query.to) ?? ""}:${readParam(query.return) ?? ""}`}>
-          <SwapPageClient
+          <SwapTradeCard
             initialFrom={readParam(query.from)}
             initialTo={readParam(query.to)}
             returnHref={safeReturnHref(readParam(query.return), fromApp)}

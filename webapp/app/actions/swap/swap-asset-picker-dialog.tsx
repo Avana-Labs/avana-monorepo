@@ -16,6 +16,7 @@ import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
 import { swapPickerAssets } from "@/app/lib/swap-system/catalog"
 import { useSwapContracts } from "@/app/lib/swap-system/swap-contracts-sync"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
+import { cn } from "@/lib/utils"
 
 export function SwapAssetPickerDialog({
   open,
@@ -26,6 +27,7 @@ export function SwapAssetPickerDialog({
   selectedAssetId,
   excludedAssetId,
   onSelect,
+  gasOnlyAssetIds = [],
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -35,6 +37,8 @@ export function SwapAssetPickerDialog({
   selectedAssetId: string
   excludedAssetId: string
   onSelect: (assetId: string) => void
+  /** Tokens this network keeps for gas (ETH on Sepolia): listed under "Your tokens" while held, never picked. */
+  gasOnlyAssetIds?: readonly string[]
 }) {
   const { t } = useTranslation()
   const { exact } = useCurrency()
@@ -42,7 +46,8 @@ export function SwapAssetPickerDialog({
   const hidden = (text: string) => (showDollarAmounts ? text : "••••")
   const canonicalPriceFor = useCanonicalPriceFor()
   const valueOf = (asset: SwapAsset) => {
-    const amount = balances.find((item) => item.assetId === asset.id && item.sourceType === "wallet")?.amount ?? 0
+    const id = asset.id.toLowerCase()
+    const amount = balances.find((item) => item.sourceType === "wallet" && item.assetId.toLowerCase() === id)?.amount ?? 0
     const usd = amount * (canonicalPriceFor(asset.symbol) ?? Number.NaN)
     return { amount, usd: Number.isFinite(usd) ? usd : 0 }
   }
@@ -58,14 +63,13 @@ export function SwapAssetPickerDialog({
   // A chain lists the tokens its swap contracts can route; the Sandbox swaps every one.
   const contracts = useSwapContracts()
   const routable = swapPickerAssets(assets, useIsSandbox() ? null : contracts?.tokens)
-  const listed = routable.filter(
-    (asset) =>
-      asset.id !== excludedAssetId &&
-      (!needle || asset.symbol.toLowerCase().includes(needle) || asset.name.toLowerCase().includes(needle)),
-  )
+  const gasOnly = (asset: SwapAsset) => gasOnlyAssetIds.includes(asset.id)
+  const matches = (asset: SwapAsset) =>
+    !needle || asset.symbol.toLowerCase().includes(needle) || asset.name.toLowerCase().includes(needle)
+  const listed = routable.filter((asset) => asset.id !== excludedAssetId && matches(asset))
   const owned = listed.filter((asset) => valueOf(asset).amount > 0).sort((a, b) => valueOf(b).usd - valueOf(a).usd)
-  const others = listed.filter((asset) => valueOf(asset).amount <= 0)
-  const quickPicks = quickPickAssets(routable, excludedAssetId, 5)
+  const others = listed.filter((asset) => valueOf(asset).amount <= 0 && !gasOnly(asset))
+  const quickPicks = quickPickAssets(routable.filter((asset) => !gasOnly(asset)), excludedAssetId, 5)
 
   const choose = (assetId: string) => {
     setQuery("")
@@ -73,25 +77,33 @@ export function SwapAssetPickerDialog({
     onOpenChange(false)
   }
 
-  const pickerPrice = usePickerPrices(open, listed.map((asset) => asset.symbol))
+  // The price column is as wide for every search, so rows never shift while typing.
+  const pickerPrice = usePickerPrices(open, routable.map((asset) => asset.symbol))
 
   const row = (asset: SwapAsset) => {
     const { amount } = valueOf(asset)
-    const showsHolding = title === "Sell" && amount > 0
+    const locked = gasOnly(asset)
+    const showsHolding = (title === "Sell" || locked) && amount > 0
     return (
       <button
         key={asset.id}
         type="button"
         role="option"
         aria-selected={asset.id === selectedAssetId}
+        aria-disabled={locked || undefined}
         aria-label={`${asset.name} (${asset.symbol})`}
-        onClick={() => choose(asset.id)}
-        className="group flex w-full items-center gap-3 rounded-radius-lg px-3 py-2.5 text-left transition-colors hover:bg-hover aria-selected:bg-field-bottom"
+        onClick={locked ? undefined : () => choose(asset.id)}
+        className={cn(
+          "group flex w-full items-center gap-3 rounded-radius-lg px-3 py-2.5 text-left transition-colors aria-selected:bg-field-bottom",
+          locked ? "cursor-default" : "hover:bg-hover",
+        )}
       >
-        <SwapAssetIcon asset={asset} className="size-10" />
+        <SwapAssetIcon asset={asset} className={cn("size-10", locked && "opacity-60")} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] font-normal leading-6 text-foreground">{asset.name}</span>
-          <span className="block whitespace-nowrap text-[13px] leading-5 text-muted-foreground">{asset.symbol}</span>
+          <span className="block whitespace-nowrap text-[13px] leading-5 text-muted-foreground">
+            {locked ? `${asset.symbol} · ${t("Gas only")}` : asset.symbol}
+          </span>
         </span>
         {showsHolding ? (
           <span className="shrink-0 whitespace-nowrap text-right">
@@ -110,7 +122,7 @@ export function SwapAssetPickerDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      {/* 420 px: name, graph and price in one row, as Aave's token list; the list fits its rows up to the cap. */}
+      {/* 420 px: name, graph and price in one row, as Aave's token list. One height, so a search never resizes or moves it. */}
       <DialogContent
         onOpenAutoFocus={(event) => {
           event.preventDefault()
@@ -122,7 +134,7 @@ export function SwapAssetPickerDialog({
           event.preventDefault()
           opener.current?.focus()
         }}
-        className="flex max-h-[min(700px,calc(100dvh-64px))] w-[calc(100vw-24px)] max-w-[420px] flex-col gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:rounded-radius-xl">
+        className="flex h-[min(700px,calc(100dvh-64px))] w-[calc(100vw-24px)] max-w-[420px] flex-col gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:rounded-radius-xl">
         <div className="flex items-center justify-between px-4 pb-3 pt-4">
           <DialogTitle className="text-[17px] font-medium leading-6 text-foreground">{t("Select a token")}</DialogTitle>
           <button
@@ -147,8 +159,8 @@ export function SwapAssetPickerDialog({
           />
         </div>
 
-        <div role="listbox" aria-label={t("Tokens")} className="min-h-0 overflow-y-auto px-2 pb-2 pt-1">
-          {quickPicks.length > 0 && !needle ? (
+        <div role="listbox" aria-label={t("Tokens")} className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 pt-1">
+          {quickPicks.length > 0 ? (
             <div className="flex justify-evenly px-1 pb-3">
               {quickPicks.map((asset) => (
                 <button

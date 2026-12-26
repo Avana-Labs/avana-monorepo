@@ -230,3 +230,53 @@ it("past the balance the line reads the resting $0.00 fee, after the quote lands
   expect(line()).toHaveTextContent(/^1 ETH = [\d.,]+ USDC/)
   expect(line()).toHaveTextContent("Avana fee $0.00")
 })
+
+// A wallet row's Swap opens /actions/swap, which draws this same card on the token the row names.
+it("a linked swap opens the same card on the token the link names", () => {
+  const session = {
+    walletId: "w",
+    isHydrated: true,
+    swapsAvailable: true,
+    walletBalances: [{ id: "w:usdc", walletId: "w", assetId: "usdc", amount: 25, sourceType: "wallet" }],
+    transactionHistory: [],
+    requiresApproval: () => false,
+    approve: vi.fn(),
+    hydrateBalances: vi.fn(),
+    ...sandboxSwapCalls({ getQuote: vi.fn(), getIndicativeQuote: vi.fn(), executeSwap: vi.fn() }),
+  } as never
+  render(
+    <TokenPricesContext.Provider value={{ eth: 3000, usdc: 1 }}>
+      <SwapSessionContext.Provider value={session}>
+        <HomeSwapAction initialFrom="usdc" returnHref="/portfolio" />
+      </SwapSessionContext.Provider>
+    </TokenPricesContext.Provider>,
+  )
+  expect(screen.getByRole("button", { name: /^Sell asset/ })).toHaveAccessibleName(/^Sell asset:\s*USDC$/)
+  expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveAccessibleName(/^Buy asset:\s*ETH$/)
+  expect(screen.getByRole("button", { name: /^Balance:/ })).toHaveTextContent("25")
+  expect(screen.queryByText(/Wallet balance/)).toBeNull()
+  expect(screen.queryByTestId("swap-flip")).toBeNull()
+})
+
+it("a link that names only the Buy token sells a token the wallet holds", () => {
+  const session = {
+    walletId: "w",
+    isHydrated: true,
+    swapsAvailable: true,
+    walletBalances: [{ id: "w:usdc", walletId: "w", assetId: "usdc", amount: 25, sourceType: "wallet" }],
+    transactionHistory: [],
+    requiresApproval: () => false,
+    approve: vi.fn(),
+    hydrateBalances: vi.fn(),
+    ...sandboxSwapCalls({ getQuote: vi.fn(), getIndicativeQuote: vi.fn(), executeSwap: vi.fn() }),
+  } as never
+  render(
+    <TokenPricesContext.Provider value={{ eth: 3000, usdc: 1 }}>
+      <SwapSessionContext.Provider value={session}>
+        <HomeSwapAction initialTo="eth" />
+      </SwapSessionContext.Provider>
+    </TokenPricesContext.Provider>,
+  )
+  expect(screen.getByRole("button", { name: /^Sell asset/ })).toHaveAccessibleName(/^Sell asset:\s*USDC$/)
+  expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveAccessibleName(/^Buy asset:\s*ETH$/)
+})

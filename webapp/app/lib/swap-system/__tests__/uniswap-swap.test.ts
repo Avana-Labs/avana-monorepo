@@ -124,7 +124,9 @@ describe("Uniswap quotes", () => {
     // 99.9 GHO out, 0.1 % of it to the fee recipient; the minimum is 0.5 % under the output, less the fee.
     expect(quote.estimatedOutputAmount).toBeCloseTo(99.9 * 0.999, 9)
     expect(quote.minimumOutputAmount).toBeCloseTo(99.9 * 0.995 * 0.999, 9)
-    expect(quote.feeAmount).toBeCloseTo(0.1, 9)
+    // The router takes 0.1 % of the GHO bought, so the fee is stated in GHO, not in the USDC sold.
+    expect(quote.feeAmount).toBeCloseTo(0.0999, 9)
+    expect(quote.feeInOutput).toBe(true)
     expect(quote.expiresAt).toBe(1_000 + 60_000)
     const order = provider.orderQuote(quote.id)!
     expect(order.route.venue).toBe("uniswap-v4")
@@ -338,5 +340,48 @@ describe("sending a Uniswap swap", () => {
     expect(record.status).toBe("failed")
     expect(sent).toEqual([])
     expect(wallet.sendTransaction).not.toHaveBeenCalled()
+  })
+})
+
+describe("a Uniswap swap from a wallet that sends atomic batches", () => {
+  it("is one batch: the exact input transferred to the router, then the swap paid from it, with no approval or signature", async () => {
+    const provider = createUniswapSwapProvider(config(), quoters({ v4: 99_900_000_000_000_000_000n, v3: null }))
+    const quote = await provider.quote(request)
+    const { chain, wallet, sent } = sending(99_800_000_000_000_000_000n)
+    const batches: { to: Address; data: Hex; value?: bigint }[][] = []
+    const batching = {
+      ...wallet,
+      batch: {
+        mode: "atomic" as const,
+        queued: [],
+        after: [],
+        sendCalls: vi.fn(async (calls: readonly { to: Address; data: Hex; value?: bigint }[]) => (batches.push([...calls]), "batch-1")),
+        waitForCalls: vi.fn(async () => ({ status: "success" as const, hashes: [`0x${"cd".repeat(32)}` as Hex] })),
+      },
+    }
+    const simulateCalls = vi.fn(async () => ({ ok: true as const, data: "0x" as Hex }))
+    const record = await sendUniswapSwap(
+      {
+        chainId: SEPOLIA,
+        chain: { ...chain, simulateCalls },
+        wallet: async () => batching,
+        provider,
+        config: { universalRouter: UR, permit2: PERMIT2 },
+        deadlineSeconds: 900,
+        recordIntent: vi.fn(async () => undefined),
+      },
+      { ...quote, expiresAt: Number.MAX_SAFE_INTEGER },
+      WALLET,
+    )
+    expect(record.status).toBe("confirmed")
+    expect(sent).toEqual([])
+    expect(wallet.signTypedData).not.toHaveBeenCalled()
+    expect(batches).toHaveLength(1)
+    expect(batches[0]!.map((c) => c.to)).toEqual([USDC, UR])
+    const transfer = decodeFunctionData({ abi: parseAbi(["function transfer(address to, uint256 amount)"]), data: batches[0]![0]!.data })
+    expect(transfer.args).toEqual([UR, 100_000_000n])
+    // One V4_SWAP command, no PERMIT2_PERMIT: the router settles from its own balance.
+    const { args } = decodeFunctionData({ abi: UNIVERSAL_ROUTER_ABI, data: batches[0]![1]!.data })
+    expect(args[0]).toBe("0x10")
   })
 })
