@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test"
 import { deployedMarkets, marketPath } from "./helpers/market-routes"
 
+// An action page's link, at its readable address (/earn/usdc/deposit) or an old one (/actions/deposit).
+const ACTION_LINKS = 'a[href*="/pledge"], a[href*="/borrow/"][href$="/borrow"], a[href$="/repay"], a[href$="/remove"], a[href$="/collect"], a[href$="/deposit"], a[href$="/withdraw"], a[href^="/actions/"]'
+
 test("desktop guests configure market actions inside the sidebar", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   const markets = await deployedMarkets()
@@ -15,7 +18,7 @@ test("desktop guests configure market actions inside the sidebar", async ({ page
     const amount = card.getByRole("textbox").first()
     await amount.fill("1")
     await expect(amount).toHaveValue("1")
-    await expect(card.locator('a[href^="/actions/"]')).toHaveCount(0)
+    await expect(card.locator(ACTION_LINKS)).toHaveCount(0)
     for (const name of market.scope === "pool"
       ? ["Remove", "Claim", "Pledge"]
       : market.scope === "asset"
@@ -23,7 +26,7 @@ test("desktop guests configure market actions inside the sidebar", async ({ page
         : ["Withdraw", "Deposit"]) {
       await sidebar.getByRole("tab", { name, exact: true }).click()
       await expect(card.getByRole("link", { name: "Get Started", exact: true })).toBeVisible()
-      await expect(card.locator('a[href^="/actions/"]')).toHaveCount(0)
+      await expect(card.locator(ACTION_LINKS)).toHaveCount(0)
     }
     expect(new URL(page.url()).pathname).toBe(marketPath(market))
   }
@@ -60,6 +63,6 @@ for (const width of [390, 1280]) {
     const card = page.getByTestId("lend-featured-gho")
     await expect(card.getByRole("link", { name: "Deposit" })).toBeVisible()
     const deposit = card.getByRole("link", { name: "Deposit", exact: true })
-    expect(await deposit.getAttribute("href")).toContain("/actions/deposit")
+    expect(await deposit.getAttribute("href")).toMatch(/^\/earn\/(?:[^/]+\/)?deposit$/)
   })
 }

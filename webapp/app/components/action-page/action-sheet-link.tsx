@@ -4,6 +4,9 @@ import { useLayoutEffect, useState, type ComponentProps, type MouseEvent } from 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { actionOfHref, resolveActionCloseHref, type ActionRef } from "@/app/lib/action-system/contracts"
+import { resolveActionLink } from "@/app/lib/action-system/action-links"
+import { addressNetworkOfMode } from "@/app/lib/market-address/book"
+import { currentNetworkMode } from "@/app/lib/network-mode/client"
 import { ActionInSheetContext } from "@/app/components/action-page/action-page-shell"
 import { Dialog } from "@/components/ui/dialog"
 import { SheetContent } from "@/components/ui/sheet"
@@ -25,7 +28,10 @@ function loadActionPageClient(): Promise<ActionPageClientType> {
 
 type ParsedAction = ActionRef & { query: URLSearchParams }
 
+/** The action a link opens and the params it opens with: a readable address's pool and what its link carries, or an old link's query. */
 export function parseActionHref(href: string): ParsedAction | null {
+  const readable = resolveActionLink(href, addressNetworkOfMode(currentNetworkMode()) ?? "sepolia")
+  if (readable) return { product: readable.product, kind: readable.kind, query: readable.query }
   const action = actionOfHref(href)
   return action && { ...action, query: new URL(href, "https://avana.local").searchParams }
 }

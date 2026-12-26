@@ -1,4 +1,6 @@
 import { safeInternalHref } from "@/app/lib/safe-links"
+import { readableActionPath } from "./action-links"
+import { readActionAddress } from "./action-words"
 import type { WalletStep } from "@/app/lib/routers/wallet-steps"
 
 export type ActionProduct = "borrow" | "lend" | "loop" | "rewards"
@@ -241,7 +243,7 @@ export function isValidAction(product: string, kind: string): product is ActionP
 
 export type ActionRef = { product: ActionProduct; kind: ActionKind }
 
-/** Every action's one address: the word after /actions/ and the action it opens. Links, the route and everything that reads an address back use this table, so an action never has a second address. */
+/** The word after /actions/ in an action's old address, and the action it opens; such a link opens today's address (action-links.ts). */
 export const ACTION_ADDRESSES: Readonly<Record<string, ActionRef>> = {
   borrow: { product: "borrow", kind: "borrow" },
   repay: { product: "borrow", kind: "repay" },
@@ -260,20 +262,17 @@ export function actionOfWord(word: string): ActionRef | null {
   return Object.hasOwn(ACTION_ADDRESSES, word) ? (ACTION_ADDRESSES[word] ?? null) : null
 }
 
+/** The action at an address: today's readable one (/borrow/gho-usdc/repay) or an old one (/actions/repay). */
 export function actionOfHref(href: string | null | undefined): ActionRef | null {
+  const address = readActionAddress(href)
+  if (address) return { product: address.product, kind: address.kind }
   const word = /^\/actions\/([^/?#]+)\/?(?:[?#]|$)/.exec(href ?? "")?.[1]
   return word ? actionOfWord(word) : null
 }
 
+/** An action's address: page, pool, action (/borrow/gho-usdc/repay, /earn/usdc/deposit); the ids a link names stay out of it. */
 export function actionPagePath(product: ActionProduct, kind: ActionKind, params?: Record<string, string>) {
-  const wanted = normalizeActionKind(product, kind)
-  const word = Object.keys(ACTION_ADDRESSES).find((key) => {
-    const action = ACTION_ADDRESSES[key]!
-    return action.product === product && action.kind === wanted
-  })
-  if (!word) throw new Error(`Unknown action ${product}/${kind}`)
-  const search = params ? `?${new URLSearchParams(params).toString()}` : ""
-  return `/actions/${word}${search}`
+  return readableActionPath(product, kind, params)
 }
 
 const ACTION_CLOSE_HREF: Record<ActionProduct, string> = {

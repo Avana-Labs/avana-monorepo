@@ -11,6 +11,7 @@ import { TokenPricesProvider } from "@/app/lib/prices/token-prices-context"
 import { setCanonicalPrices } from "@/app/lib/prices/canonical"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { shouldUseOpenGateSession } from "@/app/lib/test-mode"
+import { readActionAddress } from "@/app/lib/action-system/action-words"
 
 // React.lazy, not next/dynamic: a server-rendered dynamic() writes a `<link rel="preload">` for every file its manifest lists for the import, and the list held files the page never ran.
 const ProductSessionRuntime = lazy(() =>
@@ -54,7 +55,8 @@ const GUEST_VIEW_ROUTES = ["/borrow", "/earn", "/ask"]
 
 /** Whether the page this tab opened on mounts the session whoever the visitor is: every Sandbox page (its visitor is always signed in), and in a chain mode the product routes with no guest view. */
 export function mountsSessionAtOnce(pathname: string, sandbox: boolean) {
-  return sandbox || (needsProductRuntime(pathname) && !isUnder(pathname, GUEST_VIEW_ROUTES))
+  // An action at its readable address (/earn/usdc/deposit) is no guest view, as /actions/deposit was not.
+  return sandbox || (needsProductRuntime(pathname) && (!isUnder(pathname, GUEST_VIEW_ROUTES) || readActionAddress(pathname) !== null))
 }
 
 // The session's code starts loading as this module runs, ahead of hydration reaching the session: the preloads next/dynamic wrote did this from the HTML.
@@ -73,7 +75,7 @@ export function ProductRuntimeProviders({
   seedCanonicalPrices(initialTokenPrices)
   const pathname = usePathname()
   const { isSignedIn } = useSiweAuth()
-  const isMarketRoute = isUnder(pathname, ["/borrow", "/earn"])
+  const isMarketRoute = isUnder(pathname, ["/borrow", "/earn"]) && !readActionAddress(pathname)
   if (!isSignedIn && !shouldUseOpenGateSession() && isMarketRoute) {
     return (
       <PublicMarketPrices

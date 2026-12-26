@@ -1,4 +1,6 @@
 import { readableMarketHref } from "@/app/lib/market-address/book"
+import { actionOfWord } from "@/app/lib/action-system/contracts"
+import { readableOldActionHref } from "@/app/lib/action-system/action-links"
 
 /** Links already saved in the database keep the address their page had when they were written: a notification's receipt at /transactions/<hash>, a rate alert's market at /lend/markets/<id>. */
 const MOVED: ReadonlyArray<readonly [RegExp, string]> = [
@@ -10,8 +12,11 @@ const MOVED: ReadonlyArray<readonly [RegExp, string]> = [
   [/^\/swap(?=[/?#]|$)/, "/actions/swap"],
 ]
 
-/** Today's address of a stored link, its id, query and hash kept (a market's at its readable address); any other link as it is. */
+/** Today's address of a stored link, its id, query and hash kept (a market's and an action's at their readable addresses); any other link as it is. */
 export function currentHref(href: string): string {
   for (const [old, today] of MOVED) if (old.test(href)) return readableMarketHref(href.replace(old, today))
+  const action = /^\/actions\/([^/?#]+)\/?(\?[^#]*)?$/.exec(href)
+  const ref = action ? actionOfWord(action[1]!) : null
+  if (ref) return readableOldActionHref(ref.product, ref.kind, new URLSearchParams(action![2] ?? ""))
   return readableMarketHref(href)
 }

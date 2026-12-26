@@ -74,10 +74,10 @@ describe("openExternal", () => {
 })
 
 describe("opensAction", () => {
-  it.each(["/actions/borrow?market=x", "/actions/swap?from=ETH", "/umbrella?amount=5", "/umbrella/?amount=5"])("%s opens from inside the app only", (path) => {
+  it.each(["/actions/borrow?market=x", "/actions/swap?from=ETH", "/borrow/gho-usdc/repay", "/loop/usdc-weth/close/2", "/earn/usdc/deposit?amount=5", "/earn/deposit", "/rewards/redeem", "/umbrella?amount=5", "/umbrella/?amount=5"])("%s opens from inside the app only", (path) => {
     expect(opensAction(path)).toBe(true)
   })
-  it.each(["/umbrella", "/actions/swap", "/borrow", "/umbrella?tab=history"])("%s is a page like any other", (path) => {
+  it.each(["/umbrella", "/actions/swap", "/borrow", "/earn/sepolia/usdc", "/rewards", "/umbrella?tab=history"])("%s is a page like any other", (path) => {
     expect(opensAction(path)).toBe(false)
   })
 })

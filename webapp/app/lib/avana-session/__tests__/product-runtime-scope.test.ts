@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 describe("Loop runtime scope", () => {
   it("opens the wallet session and the Loop markets on Loop pages, actions and the Portfolio only", async () => {
     const { resolveProductRuntimeScope } = await import("../product-runtime-scope")
-    for (const path of ["/loop", "/loop/markets/usdc-usdt", "/actions/loop", "/actions/close", "/portfolio"]) {
+    for (const path of ["/loop", "/loop/markets/usdc-usdt", "/actions/loop", "/actions/close", "/loop/usdc-weth/close", "/loop/open", "/portfolio"]) {
       expect(resolveProductRuntimeScope(path)).toMatchObject({
         walletSession: true,
         loopMarkets: true,
@@ -27,6 +27,8 @@ describe("action page scope", () => {
     for (const [word, { product }] of Object.entries(ACTION_ADDRESSES)) {
       expect(scopes.resolveProductRuntimeScope(`/actions/${word}`), word).toEqual(scopes.resolveProductRuntimeScope(PRODUCT_PAGES[product]))
     }
+    for (const [path, product] of [["/borrow/gho-usdc/repay", "borrow"], ["/earn/usdc/deposit", "lend"], ["/loop/usdc-weth/close/2", "loop"], ["/rewards/redeem", "rewards"]] as const)
+      expect(scopes.resolveProductRuntimeScope(path), path).toEqual(scopes.resolveProductRuntimeScope(PRODUCT_PAGES[product]))
     expect((scopes.resolveProductRuntimeScope("/actions/unknown") as Record<string, boolean>).walletSession).toBe(false)
   })
 })
@@ -50,7 +52,7 @@ describe("Portfolio lend market scope", () => {
       kind === "chain"
         ? await import("../product-runtime-scope")
         : await import("../../../../sandbox/app/lib/avana-session/product-runtime-scope")
-    for (const path of ["/portfolio", "/dashboard", "/earn", "/earn/assets/usdc", "/actions/deposit"]) {
+    for (const path of ["/portfolio", "/dashboard", "/earn", "/earn/assets/usdc", "/actions/deposit", "/earn/usdc/deposit"]) {
       expect((scopes.resolveProductRuntimeScope(path) as Record<string, boolean>).hydrateLendMarkets, path).toBe(true)
     }
   })

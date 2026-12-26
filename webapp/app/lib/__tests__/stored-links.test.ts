@@ -22,13 +22,15 @@ describe("links saved with an old address", () => {
     ["/dashboard?tab=loop", "/portfolio?tab=loop"],
     ["/swap", "/actions/swap"],
     ["/swap?from=usdc&return=%2Fearn", "/actions/swap?from=usdc&return=%2Fearn"],
+    ["/actions/repay?market=uni-v2-wbtc-usdc", "/borrow/wbtc-usdc-v2/repay"],
+    ["/actions/deposit?market=usdc&amount=10", "/earn/usdc/deposit?amount=10"],
   ])("opens %s at %s", (stored, today) => {
     expect(currentHref(stored)).toBe(today)
     // Reading it twice changes nothing.
     expect(currentHref(today)).toBe(today)
   })
 
-  it.each(["/earn/sandbox/usdc", "/actions/swap", "/swaps", "/borrow", "/ask?chat=t1", "/rewards", "/transactions-help", "/lending", "/dashboards", "https://etherscan.io/transactions/0x1"])(
+  it.each(["/earn/sandbox/usdc", "/actions/swap", "/actions/swap?to=gho", "/borrow/gho-usdc-v4/repay", "/swaps", "/borrow", "/ask?chat=t1", "/rewards", "/transactions-help", "/lending", "/dashboards", "https://etherscan.io/transactions/0x1"])(
     "leaves %s as it is",
     (href) => expect(currentHref(href)).toBe(href),
   )
