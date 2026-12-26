@@ -129,20 +129,45 @@ describe("withIntentTokens", () => {
     at: at(minutes),
   })
 
-  it("names a row's token from its receipt and an approval's from the action it was sent for", () => {
+  it("names a row's token from its receipt and folds the approval sent for it into its row", () => {
     const rows = withIntentTokens(
       [intentRow(H1, "approve", 0), intentRow(H2.toUpperCase().replace("0X", "0x"), "supply", 1)],
       { [H2]: { symbol: "GHO", amountLabel: "100 GHO" } },
       [],
     )
-    expect(rows[1]!.token).toEqual({ symbol: "GHO", amountLabel: "100 GHO" })
-    expect(rows[0]!.token).toEqual({ symbol: "GHO" })
+    expect(rows.map((row) => row.kind)).toEqual(["supply"])
+    expect(rows[0]!.token).toEqual({ symbol: "GHO", amountLabel: "100 GHO" })
   })
 
-  it("takes an approval's token from an Activity row sent after it, never from one long after", () => {
-    const [near] = withIntentTokens([intentRow(H1, "approve", 0)], {}, [{ at: at(2), token: { symbol: "USDC" } }])
-    expect(near!.token).toEqual({ symbol: "USDC" })
+  it("folds an approval into an Activity row sent after it, never into one long after", () => {
+    expect(withIntentTokens([intentRow(H1, "approve", 0)], {}, [{ at: at(2), token: { symbol: "USDC" } }])).toEqual([])
     const [far] = withIntentTokens([intentRow(H1, "approve", 0)], {}, [{ at: at(30), token: { symbol: "USDC" } }])
+    expect(far!.kind).toBe("approve")
+    // An approval on its own never takes another row's token: a pledge's USDC fee approval read "Approve GHO".
     expect(far!.token).toBeUndefined()
+  })
+
+  it("folds a Loop's pledge and its fee approvals into the loop's row", () => {
+    const rows = withIntentTokens(
+      [intentRow(H1, "approve", 0), { ...intentRow(H2, "pledge", 1), product: "borrow" }, { ...intentRow(H3, "loop", 2), product: "pool" }],
+      { [H3]: { symbol: "USDC", pairSymbol: "WETH", amountLabel: "752.59 GHO" } },
+      [],
+    )
+    expect(rows.map((row) => row.kind)).toEqual(["loop"])
+    expect(intentAsActivityRow(rows[0]!).primaryLabel).toBe("USDC / WETH")
+  })
+
+  it("keeps a Pledge of its own: one with its receipt, or one no loop follows", () => {
+    const pledge = { ...intentRow(H2, "pledge", 1), product: "borrow" as const }
+    const named = withIntentTokens([pledge, { ...intentRow(H3, "loop", 2), product: "pool" }], { [H2]: { symbol: "GHO", pairSymbol: "USDC" } }, [])
+    expect(named.map((row) => row.kind)).toEqual(["pledge", "loop"])
+    expect(withIntentTokens([pledge], {}, [{ at: at(2), token: { symbol: "GHO" }, product: "lend" }]).map((row) => row.kind)).toEqual(["pledge"])
+  })
+})
+
+describe("one row per batch", () => {
+  it("names a batch's hash by its action, never by the approval inside it", () => {
+    const { intentRows } = mergeInFlightIntents([intent(H1, "approve", "pending"), intent(H1, "supply", "pending")], [])
+    expect(intentRows.map(({ txHash, kind, label }) => ({ txHash, kind, label }))).toEqual([{ txHash: H1, kind: "supply", label: "Deposit" }])
   })
 })

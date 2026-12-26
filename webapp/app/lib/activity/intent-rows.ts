@@ -8,9 +8,9 @@ import { withoutIndexedSessionRows, type ActionRef } from "./indexed-session-row
  * as a Failed row with its hash, whatever page sent it. The other final statuses (indexed, confirmed, dropped) add
  * nothing here: the indexed row already says it.
  *
- * One transaction is one row. An in-flight transaction that a session or indexed row already shows marks that row
- * Pending while it is not mined; one no row shows yet (the page was reloaded right after the action, or an approval)
- * gets its own row until it is indexed.
+ * One action is one row. An in-flight transaction that a session or indexed row already shows marks that row Pending
+ * while it is not mined; one no row shows yet (the page was reloaded right after the action) gets its own row until it
+ * is indexed. A step of an action (its approval, the pledge a Loop sends before its loop) folds into the action's row.
  */
 
 export type WalletIntent = {
@@ -135,7 +135,8 @@ export function mergeInFlightIntents(
   intents: readonly WalletIntent[] | null | undefined,
   rows: readonly ActionRef[],
 ): { pendingHashes: ReadonlySet<string>; intentRows: IntentActivityRow[] } {
-  const live = (intents ?? []).filter(inFlight)
+  // A batch's calls share one hash: the action names the row, never its approval.
+  const live = (intents ?? []).filter(inFlight).sort((a, b) => Number(a.kind === "approve") - Number(b.kind === "approve"))
   const pendingHashes = new Set(
     live.filter((intent) => intent.status === "pending").map((intent) => lower(intent.txHash)),
   )
@@ -164,12 +165,26 @@ export function mergeInFlightIntents(
   return { pendingHashes, intentRows }
 }
 
-/** How long after an approval the action it approved is sent (the next wallet prompt of the same flow). */
-const APPROVAL_FOLLOW_MS = 10 * 60_000
+/** How long after a step (an approval, a Loop's pledge) the action it was sent for follows (the next wallet prompt of the same flow). */
+const STEP_FOLLOW_MS = 10 * 60_000
 /** Indexed rows carry block times: allow the chain's clock to run a little behind the wall clock. */
 const CLOCK_SKEW_MS = 60_000
 
-/** The in-flight rows with their tokens: a row's own, from the receipt this browser showed for its hash; an approval (which has no receipt of its own) takes the token of the action it was sent for, the first row with a token sent after it within ten minutes, with that action's product. */
+type Follower = { id?: string; at: number; product?: PortfolioActivityRow["product"] }
+
+/** A step folds into the first action sent after it: an approval into any action, a pledge without a receipt of its own into the loop it was sent for. */
+function foldsInto(step: IntentActivityRow, next: Follower | undefined): boolean {
+  if (!next) return false
+  if (step.kind === "approve") return true
+  return step.kind === "pledge" && !step.token && next.product === "pool"
+}
+
+/**
+ * The in-flight rows with their tokens, from the receipt this browser showed for each hash, and without the steps of
+ * an action: an approval, or a Loop's pledge, followed within ten minutes by an action row is that action's, so it
+ * has no row of its own. An approval with no action after it keeps its own row, and never borrows another row's token
+ * (a pledge's USDC fee approval read "Approve GHO").
+ */
 export function withIntentTokens(
   rows: readonly IntentActivityRow[],
   hints: Readonly<Record<string, IntentToken>>,
@@ -179,17 +194,18 @@ export function withIntentTokens(
     const hint = hints[lower(row.txHash)]
     return hint?.symbol ? { ...row, token: hint } : row
   })
-  const candidates = [
-    ...own.flatMap((row) => (row.token && row.kind !== "approve" ? [{ at: Date.parse(row.at), token: row.token, product: row.product }] : [])),
-    ...others.flatMap((other) => (other.token?.symbol ? [{ at: Date.parse(other.at), token: other.token, product: other.product }] : [])),
+  const followers: Follower[] = [
+    ...own.flatMap((row) => (row.kind !== "approve" ? [{ id: row.id, at: Date.parse(row.at), product: row.product }] : [])),
+    ...others.map((other) => ({ at: Date.parse(other.at), product: other.product })),
   ]
-    .filter((candidate) => Number.isFinite(candidate.at))
+    .filter((follower) => Number.isFinite(follower.at))
     .sort((a, b) => a.at - b.at)
-  return own.map((row) => {
-    if (row.token || row.kind !== "approve") return row
+  return own.filter((row) => {
+    if (row.kind !== "approve" && row.kind !== "pledge") return true
     const at = Date.parse(row.at)
-    const next = candidates.find((candidate) => candidate.at >= at - CLOCK_SKEW_MS && candidate.at - at <= APPROVAL_FOLLOW_MS)
-    if (!next) return row
-    return { ...row, token: { symbol: next.token.symbol }, ...(next.product ? { product: next.product } : {}) }
+    const near = followers.filter((follower) => follower.id !== row.id && follower.at - at <= STEP_FOLLOW_MS)
+    // The first action sent after it; one a minute before only stands in for an indexed row's chain time.
+    const next = near.find((follower) => follower.at >= at) ?? near.findLast((follower) => follower.at >= at - CLOCK_SKEW_MS)
+    return !foldsInto(row, next)
   })
 }
