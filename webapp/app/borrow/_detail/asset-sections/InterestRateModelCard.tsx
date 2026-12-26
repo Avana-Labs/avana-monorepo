@@ -222,7 +222,7 @@ function InterestRateModelCardBody({
           <div>
             <div className="flex items-center gap-1">
               <span className="text-[13px] font-normal leading-snug text-muted-foreground">
-                {t("Utilization rate")}
+                {t("Hub utilization")}
               </span>
               {utilizationHelp ? <ActionMetricHelp text={utilizationHelp} topic="Utilization rate" /> : null}
             </div>
