@@ -250,11 +250,14 @@ export const report = mutation({
     const row = await laneOf(ctx, chainId, 0);
     if (!row) return { told: false };
     const told = row.told ?? {};
-    const now = { eth: levelLeft(ethLeft), token: levelLeft(tokenLeft), funded: levelFunded(row.funded ?? 0) };
+    // Every lane funds wallets and keeps its own count: the total is their sum.
+    const lanes = await ctx.db.query("faucetLanes").withIndex("by_lane", (q) => q.eq("chainId", chainId)).collect();
+    const funded = lanes.reduce((sum, lane) => sum + (lane.funded ?? 0), 0);
+    const now = { eth: levelLeft(ethLeft), token: levelLeft(tokenLeft), funded: levelFunded(funded) };
     const lower = (next?: number, before?: number) => next !== undefined && (before === undefined || next < before);
     const news = lower(now.eth, told.eth) || lower(now.token, told.token) || (now.funded ?? 0) > (told.funded ?? 0);
     if (now.eth !== told.eth || now.token !== told.token || now.funded !== told.funded) await ctx.db.patch(row._id, { told: now });
-    if (news) await ctx.scheduler.runAfter(0, internal.faucetQueue.emailStock, { chainId, funded: row.funded ?? 0, ethLeft, tokenLeft, token, wallet });
+    if (news) await ctx.scheduler.runAfter(0, internal.faucetQueue.emailStock, { chainId, funded, ethLeft, tokenLeft, token, wallet });
     return { told: news };
   },
 });

@@ -210,6 +210,17 @@ describe("faucetQueue", () => {
     expect(await report(990, 5_000)).toEqual({ told: false });
   });
 
+  test("people funded counts every lane, not only the first", async () => {
+    const q = setup();
+    const report = () => q.t.mutation(api.faucetQueue.report, { secret, chainId, ethLeft: 5_000, tokenLeft: 5_000, token: "WETH", wallet: WALLET });
+    await q.lease(0, 1);
+    expect(await report()).toEqual({ told: false });
+    await q.t.run(async (ctx) => {
+      for (const [lane, funded] of [[1, 60], [2, 50]] as const) await ctx.db.insert("faucetLanes", { chainId, lane, funded, txs: [], leasedUntil: 0 });
+    });
+    expect(await report()).toEqual({ told: true });
+  });
+
   test("every function refuses a caller without the server's secret", async () => {
     const q = setup();
     const right = secret;
