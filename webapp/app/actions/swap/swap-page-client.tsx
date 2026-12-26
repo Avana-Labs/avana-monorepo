@@ -23,6 +23,7 @@ import { PercentChips, QuickPickIcons, fractionAmount } from "@/app/components/a
 import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
 import { useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
+import { useSwapWalletSteps } from "@/app/lib/swap-system/use-swap-wallet-steps"
 import { feeUsdLabel } from "@/app/lib/action-system/wallet-flow"
 import {
   NATIVE_GAS_RESERVE_ETH,
@@ -53,6 +54,7 @@ import {
   quoteStateOf,
   slippageValueLabel,
   swapButtonState,
+  swapFeeUsd,
   swapNetworkCostLabel,
   swapRestrictionLabel,
   type SwapQuoteState,
@@ -65,6 +67,7 @@ import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { ArrowDownLong } from "@/app/components/icons"
 import { flippedSwapAmount } from "@/app/lib/swap-system/flip"
 import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wallet-steps"
+import { isSendCancelled, isStillPending } from "@/app/lib/routers/send-messages"
 
 
 
@@ -99,6 +102,8 @@ function initialAssets(initialFrom?: string, initialTo?: string): { from: string
 }
 
 const formatAmount = (value: number) => formatTokenAmount(value)
+// Sepolia keeps ETH for gas: it shows under "Your tokens" while held, never as a token to swap.
+const NATIVE_ASSET_IDS = SWAP_ASSETS.filter((asset) => asset.isNative).map((asset) => asset.id)
 
 /** The status line for an amount the swap rules reject (`SWAP_RESTRICTION_STATUS`), with its limit filled in. */
 export function SwapPageClient({
@@ -171,7 +176,6 @@ export function SwapPageClient({
     : 0
   // "Balance" is what the wallet holds (the figure Home shows); only Max keeps the ETH gas reserve back.
   const walletBalanceAmount = inputBalance?.amount ?? 0
-  const gasCostLabel = useNetworkCostLabel("swap")
   const soldText =
     networkMode === "sandbox" && inputBalance
       ? sandboxSoldText(
@@ -206,6 +210,8 @@ export function SwapPageClient({
         })
       : null
   const quote = quoted && quoted.key === requestKey ? quoted.quote : null
+  const walletSteps = useSwapWalletSteps(swap, quote)
+  const gasCostLabel = useNetworkCostLabel("swap", { walletSteps })
   const priceImpactPct = quote ? shownPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
   const approvalRequired =
     validation.valid && inputAsset ? swap.requiresApproval(inputAsset.id, validation.amount) : false
@@ -296,9 +302,9 @@ export function SwapPageClient({
           priority: "detail",
         },
       ],
-      platformFeeLabel: feeUsdLabel(quote.feeAmount * inputPriceUsd),
+      platformFeeLabel: feeUsdLabel(swapFeeUsd(quote, inputPriceUsd, outputPriceUsd)),
       networkCostLabel: (() => {
-        // A quote that states no cost (Uniswap on Sepolia) shows the chain's gas for a swap, as every action does (B1e).
+        // A quote that states no cost (Uniswap on Sepolia) shows the chain's gas for a swap, as every action does.
         const stated = swapNetworkCostLabel(quote, inputPriceUsd, exact)
         return stated === "—" && gasCostLabel ? gasCostLabel : stated
       })(),
@@ -306,6 +312,7 @@ export function SwapPageClient({
       blockedReason: networkGuard.blockedReason,
       validationErrors: [],
       warnings: [],
+      ...(walletSteps ? { walletSteps } : {}),
       // Keep the surfaced steps terse and standard — the same short vocabulary the other actions use — and drop the internal "refresh balances" step, which no other action exposes.
       executionSteps: [
         ...(approvalRequired ? [{ id: "approve", label: `Approve ${inputAsset.symbol}` }] : []),
@@ -329,6 +336,7 @@ export function SwapPageClient({
     t,
     validation,
     walletBalanceAmount,
+    walletSteps,
   ])
 
   const reviewBuy =
@@ -378,14 +386,14 @@ export function SwapPageClient({
         // A CoW order is followed until it is filled, which can take longer than the default ceiling.
         timeoutMs: 0,
         onStage: setStage,
-        execute: async () => {
+        execute: async (follow) => {
           if (approvalRequired) {
             const approval = await swap.approve(inputAsset.id, validation.amount)
             if (approval.status !== "approval_confirmed") {
               throw new Error(approval.failureReason ?? t("Approval failed."))
             }
           }
-          const transaction = await swap.executeSwap(executionQuote)
+          const transaction = await swap.executeSwap(executionQuote, follow)
           return {
             transaction,
             receipt: {
@@ -418,14 +426,14 @@ export function SwapPageClient({
           rateValue: `${formatQuoteAmount(received)} ${outputAsset.symbol}`,
           marketValue: executionQuote.provider,
           // Carry the real quote fee so the inline receipt matches the estimate and the permalink receipt instead of a hash-derived amount.
-          platformFeeUsd: executionQuote.feeAmount * inputPriceUsd,
+          platformFeeUsd: swapFeeUsd(executionQuote, inputPriceUsd, outputPriceUsd),
         },
       })
       setStage("success")
     } catch (error) {
       const message = error instanceof Error ? error.message : ""
-      if (/user rejected|user denied|rejected the request|cancelled in wallet/i.test(message)) reportWalletCancelled(true)
-      else reportActionFailure(error instanceof Error ? error.message : t("Swap failed."))
+      if (/user rejected|user denied|rejected the request|cancelled in wallet/i.test(message) || isSendCancelled(error)) reportWalletCancelled(true)
+      else reportActionFailure(error instanceof Error ? error.message : t("Swap failed."), { pending: isStillPending(error) })
       setStage("review")
     } finally {
       setIsPending(false)
@@ -442,6 +450,7 @@ export function SwapPageClient({
     isPending,
     outputAsset,
     outputAssetId,
+    outputPriceUsd,
     previewUi,
     priceImpactPct,
     quote,
@@ -694,7 +703,7 @@ export function SwapPageClient({
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
               <ActionCostLine
                 conversion={fallbackConversion}
-                fee={quote ? feeUsdLabel(quote.feeAmount * inputPriceUsd) : null}
+                fee={quote ? feeUsdLabel(swapFeeUsd(quote, inputPriceUsd, outputPriceUsd)) : null}
                 cost={gasCostLabel}
               />
             </div>
@@ -717,7 +726,8 @@ export function SwapPageClient({
             }
           }}
           title={shownSide === "input" ? "Sell" : "Buy"}
-          assets={sellableAssets}
+          assets={swappableAssets}
+          gasOnlyAssetIds={noEthSells ? NATIVE_ASSET_IDS : undefined}
           balances={swap.walletBalances}
           selectedAssetId={shownSide === "input" ? inputAssetId : outputAssetId}
           excludedAssetId={shownSide === "input" ? outputAssetId : inputAssetId}

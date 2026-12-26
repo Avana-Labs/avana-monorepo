@@ -1,8 +1,11 @@
 import { decodeEventLog, encodeFunctionData, formatUnits, maxUint256, parseAbi, type Address, type Hex, type Log } from "viem"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
-import { ERC20_PERMIT_ABI } from "@/app/lib/routers/pull"
-import { RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
+import type { CallMode } from "@/app/lib/routers/atomic-batch"
+import { approveCall, ERC20_PERMIT_ABI, type CallQueue, type RouterReads } from "@/app/lib/routers/pull"
+import { AtomicBatchRefusedError, RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
+import { reportWalletReplan, reportWalletStep, TRANSACTION_STEP, walletWindows, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
+import { isStillPending, SendCancelledError, SendNotFoundError } from "@/app/lib/routers/send-messages"
 import { deadlineSeconds } from "@/app/lib/settings/app-settings"
 import type { UniswapOrderQuote, UniswapSwapConfig, UniswapSwapProvider, UniswapToken } from "./providers/uniswap"
 import {
@@ -22,7 +25,6 @@ import {
 import { isQuoteUsable, type SwapQuote, type SwapTransactionRecord, type SwapTransactionStatus } from "./quote-types"
 import {
   TransactionRevertedError,
-  approveExact,
   defaultId,
   swapRecord,
   type SwapChain,
@@ -36,8 +38,10 @@ import {
  *    transaction, never again for that token on that chain), and the router's Permit2 allowance is signed for this
  *    swap's amount (a `PermitSingle`, sent as the call's first command) unless what is left of it covers the amount.
  *    Native ETH is the call's value.
- *    A wallet that sends atomic batches instead gets the Permit2 approval and the router's Permit2 allowance
- *    (`Permit2.approve`, no signature) in the same batch as the call: one wallet prompt.
+ *    A wallet that sends atomic batches instead transfers exactly the input to the router in the same batch as the
+ *    call (ETH sold as WETH is wrapped there first), and the router pays from its own balance: no approval, no
+ *    signature, one wallet window. The batch holds one Universal Router swap, which wallets show as a swap. The
+ *    transfer never goes out on its own: a batch the wallet turns down is sent again the Permit2 way.
  * 2. The call swaps along the quoted route (V4_SWAP, or V3_SWAP_EXACT_IN), takes Avana's front-end fee as a portion of
  *    the output, and gives the wallet the rest, at least the minimum the review showed; less than that reverts.
  */
@@ -48,6 +52,7 @@ export const PERMIT2_ALLOWANCE_ABI = parseAbi([
 ])
 
 const TRANSFER_EVENT_ABI = parseAbi(["event Transfer(address indexed from, address indexed to, uint256 value)"])
+const ERC20_TRANSFER_ABI = parseAbi(["function transfer(address to, uint256 amount) returns (bool)"])
 
 export type UniswapExecutionDeps = {
   chainId: number
@@ -151,7 +156,19 @@ export async function permitForSwap(args: {
   })) as bigint
   // Permit2 is approved once, for good, as Uniswap's own app does: each swap after it is one Permit2 signature for
   // exactly its amount plus one router transaction, never a wallet batch.
-  if (toPermit2 < amount) await approveExact(chain, wallet, token, permit2, maxUint256, toPermit2, args.onApproval)
+  if (toPermit2 < amount) {
+    const approve = async (value: bigint) => {
+      const kind = value === 0n ? "reset" : "approve"
+      reportWalletStep({ kind, token, phase: "waiting" })
+      const hash = await wallet.sendTransaction(approveCall(token, permit2, value))
+      args.onApproval(hash)
+      if ((await chain.waitForReceipt(hash)).status !== "success") throw new TransactionRevertedError()
+      reportWalletStep({ kind, token, phase: "done" })
+    }
+    // Tokens such as USDT refuse to change a non-zero allowance: zeroed first only then.
+    if (toPermit2 > 0n && !(await chain.call({ account: wallet.account, ...approveCall(token, permit2, maxUint256) })).ok) await approve(0n)
+    await approve(maxUint256)
+  }
 
   const [allowed, expiration, nonce] = (await chain.readContract({
     address: permit2,
@@ -168,13 +185,52 @@ export async function permitForSwap(args: {
     spender: router,
     sigDeadline: deadline,
   }
+  reportWalletStep({ kind: "signature", phase: "waiting" })
   const signature = await wallet.signTypedData({
     domain: { name: "Permit2", chainId: wallet.chainId, verifyingContract: permit2 },
     types: PERMIT_SINGLE_TYPES,
     primaryType: "PermitSingle",
     message: permit,
   })
+  reportWalletStep({ kind: "signature", phase: "done" })
   return { permit, signature }
+}
+
+/**
+ * The wallet prompts `sendUniswapSwap` asks for, from the same reads, sending nothing: one window for a wallet that
+ * batches; otherwise the wrap of ETH sold as WETH, Permit2's one-time approval (a reset first for a token that needs
+ * it), the `PermitSingle` signature when the router's Permit2 allowance falls short, then the swap.
+ */
+export async function planUniswapSwapSteps(args: {
+  chain: RouterReads & Pick<SwapChain, "call" | "latestBlockTimestamp">
+  account: Address
+  order: Pick<UniswapOrderQuote, "sell" | "amountIn" | "wrap">
+  permit2: Address
+  router: Address
+  symbol?: string
+  mode: CallMode | null
+}): Promise<WalletStep[]> {
+  const { chain, account, order, permit2, router, mode } = args
+  const wrap: WalletStep[] = order.wrap ? [{ kind: "transaction", purpose: "wrap" }] : []
+  if (order.sell.isNative) return walletWindows([...wrap, TRANSACTION_STEP], mode)
+  // A batching wallet transfers the input to the router with the swap, in one window: no approval, no signature.
+  if (mode === "atomic") return walletWindows([...wrap, { kind: "transaction", purpose: "transfer" }, TRANSACTION_STEP], mode)
+  const token = order.sell.address
+  const named = { token, ...(args.symbol ? { symbol: args.symbol } : {}) }
+  const steps: WalletStep[] = [...wrap]
+  const toPermit2 = (await chain.readContract({ address: token, abi: ERC20_PERMIT_ABI, functionName: "allowance", args: [account, permit2] })) as bigint
+  if (toPermit2 < order.amountIn) {
+    if (toPermit2 > 0n && !(await chain.call({ account, ...approveCall(token, permit2, maxUint256) })).ok) steps.push({ kind: "reset", ...named, oneTime: true })
+    steps.push({ kind: "approve", ...named, oneTime: true })
+  }
+  const [allowed, expiration] = (await chain.readContract({
+    address: permit2,
+    abi: PERMIT2_ALLOWANCE_ABI,
+    functionName: "allowance",
+    args: [account, token, router],
+  })) as readonly [bigint, number, number]
+  if (allowed < order.amountIn || BigInt(expiration) <= (await chain.latestBlockTimestamp())) steps.push({ kind: "signature" })
+  return [...steps, TRANSACTION_STEP]
 }
 
 /** What the wallet received of `buy`, from the swap's Transfer logs; null for native ETH, which logs no Transfer. */
@@ -228,39 +284,74 @@ export async function sendUniswapSwap(
   try {
     const router = deps.config.universalRouter
     const deadline = (await deps.chain.latestBlockTimestamp()) + BigInt(deps.deadlineSeconds ?? deadlineSeconds())
-    // ETH sold as WETH: wrap the amount first, as its own transaction.
-    if (order.wrap) {
-      const hash = await wallet.sendTransaction({ to: order.sell.address, data: WETH_DEPOSIT_DATA, value: order.amountIn })
-      if ((await deps.chain.waitForReceipt(hash)).status !== "success") throw new TransactionRevertedError()
-    }
-    const permit = order.sell.isNative
-      ? null
-      : await permitForSwap({
-          chain: deps.chain,
-          wallet,
-          permit2: deps.config.permit2,
-          router,
-          token: order.sell.address,
-          amount: order.amountIn,
-          deadline,
-          onApproval: (hash) => {
-            hashes.approvalTransactionHash = hash
-            recordSent("approve")(hash)
-          },
-        })
-    const call = {
-      to: router,
-      data: encodeUniversalRouterExecute(uniswapSwapCommands(order, permit), deadline),
-      ...(order.sell.isNative ? { value: order.amountIn } : {}),
-    }
     const onSent = (hash: Hex) => {
       hashes.swapTransactionHash = hash
       recordSent("swap")(hash)
     }
-    // A batching wallet: the approvals queued above and the swap as one atomic batch, one prompt. Any other wallet: the
-    // swap alone. Either way the send waits for the wallet's pending transactions and simulates the swap right before
-    // the wallet is asked, so one that would revert on the new state is never sent (check 112).
-    const receipt = await sendRouterCall({ chain: deps.chain, wallet, call, onSubmitted: onSent })
+    /** Builds the swap, through one atomic `batch` or without one, and sends it. */
+    const send = async (batch: CallQueue | null) => {
+      const prepaid = batch !== null && !order.sell.isNative
+      const wrapCall = { to: order.sell.address, data: WETH_DEPOSIT_DATA, value: order.amountIn }
+      if (order.wrap && batch) batch.queued.push({ ...wrapCall, step: { kind: "transaction", purpose: "wrap" } })
+      else if (order.wrap) {
+        // ETH sold as WETH: wrap the amount first, as its own transaction.
+        reportWalletStep({ kind: "transaction", purpose: "wrap", phase: "waiting" })
+        const hash = await wallet.sendTransaction(wrapCall)
+        if ((await deps.chain.waitForReceipt(hash)).status !== "success") throw new TransactionRevertedError()
+        reportWalletStep({ kind: "transaction", purpose: "wrap", phase: "done" })
+      }
+      if (prepaid && batch) {
+        // Only inside one atomic batch: the transfer and the swap land together or not at all.
+        batch.queued.push({
+          to: order.sell.address,
+          data: encodeFunctionData({ abi: ERC20_TRANSFER_ABI, functionName: "transfer", args: [router, order.amountIn] }),
+          atomicOnly: true,
+        })
+      }
+      const permit = order.sell.isNative || prepaid
+        ? null
+        : await permitForSwap({
+            chain: deps.chain,
+            wallet,
+            permit2: deps.config.permit2,
+            router,
+            token: order.sell.address,
+            amount: order.amountIn,
+            deadline,
+            onApproval: (hash) => {
+              hashes.approvalTransactionHash = hash
+              recordSent("approve")(hash)
+            },
+          })
+      const call = {
+        to: router,
+        data: encodeUniversalRouterExecute(uniswapSwapCommands(order, permit, prepaid), deadline),
+        ...(order.sell.isNative ? { value: order.amountIn } : {}),
+      }
+      // The send waits for the wallet's pending transactions and simulates the swap right before the wallet is asked,
+      // so one that would revert on the new state is never sent.
+      return sendRouterCall({ chain: deps.chain, wallet, call, onSubmitted: onSent })
+    }
+    let receipt: Awaited<ReturnType<typeof sendRouterCall>>
+    try {
+      // A batching wallet: the wrap, the transfer and the swap as one atomic batch, one prompt. Any other: the swap alone.
+      receipt = await send(wallet.batch?.mode === "atomic" ? wallet.batch : null)
+    } catch (error) {
+      // Turned down before anything was sent: the Permit2 way instead, the input never left in the router.
+      if (!(error instanceof AtomicBatchRefusedError)) throw error
+      // The card lists the prompts of the Permit2 way in place of the one window it planned.
+      const fallback = await planUniswapSwapSteps({
+        chain: deps.chain,
+        account: wallet.account,
+        order,
+        permit2: deps.config.permit2,
+        router,
+        symbol: order.sell.symbol,
+        mode: null,
+      }).catch(() => null)
+      if (fallback) reportWalletReplan(fallback)
+      receipt = await send(null)
+    }
     if (receipt.status !== "success") throw new TransactionRevertedError()
     const received = receivedAmount(receipt.logs, order.buy, wallet.account)
     return record("confirmed", {
@@ -273,6 +364,9 @@ export async function sendUniswapSwap(
     if (error instanceof TransactionRevertedError) return record("failed", { ...hashes, failureReason: "Swap transaction reverted." })
     // The chain's own reason, in the user's words ("The price moved too far for this size…"): nothing was sent.
     if (error instanceof RouterCallRejectedError) return record("failed", { ...hashes, failureReason: error.message })
+    // Sent and not settled yet: the swap stays pending, never failed.
+    if (isStillPending(error) && error instanceof Error) return record("swap_pending", { ...hashes, failureReason: error.message })
+    if (error instanceof SendCancelledError || error instanceof SendNotFoundError) return record("failed", { ...hashes, failureReason: error.message })
     return record("failed", { ...hashes, failureReason: "Swap failed." })
   }
 }

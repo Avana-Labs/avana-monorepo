@@ -15,7 +15,7 @@ import { resetSandboxPositionAlertsForTests, setSandboxPositionAlert, useSandbox
 
 vi.mock("@/app/lib/network-mode/client", () => ({ useIsSandbox: () => true }))
 
-// XM6: the Summary read "under your 2.00 alert" while Settings said 1.50. The sentence, the row's health bar ("Your
+// The Summary read "under your 2.00 alert" while Settings said 1.50. The sentence, the row's health bar ("Your
 // alert") and its alert chips all name `alertLevelOf` the same item, and an item with no level takes the wallet's
 // Settings level, never a fixed 2.
 
@@ -45,7 +45,7 @@ const inputs = (positions: Array<{ key: string; below: number }> | undefined) =>
 const rowLevel = (item: DigestItem) => hf(alertLevelOf(item, f.alertBelow))
 const positionItems = (d: Digest) => [...d.needs, ...d.watch].filter((item) => item.positionKey)
 
-describe("one alert level per position: Summary, rows and Settings (XM6)", () => {
+describe("one alert level per position: Summary, rows and Settings", () => {
   it("with no level set from a row, every sentence and row names the Settings level", () => {
     const d = buildDigest(inputs(undefined))
     const under = d.needs.find((item) => item.positionKey === "market:wbtc-usdc")!

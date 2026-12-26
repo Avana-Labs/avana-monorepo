@@ -7,7 +7,7 @@ import type { ReactNode } from "react"
 
 import { localizeDecimalInput, maxFillAmount, tokenInputDecimals, typedAmount } from "@/app/lib/action-system/amount-input"
 import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-settings"
-import { DEFAULT_SELL_ASSET_ID } from "@/app/lib/swap-system/default-sell-asset"
+import { DEFAULT_SELL_ASSET_ID, defaultSellAssetId } from "@/app/lib/swap-system/default-sell-asset"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 import { useCallback, useContext, useEffect, useMemo, useState, useRef } from "react"
 import { preloadedComponent } from "@/app/components/preloaded-component"
@@ -33,22 +33,27 @@ import { ACTION_INSET_CLASS } from "@/app/components/action-page/action-surface-
 import { shownPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
 import { useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
+import { useSwapWalletSteps } from "@/app/lib/swap-system/use-swap-wallet-steps"
 import { feeUsdLabel } from "@/app/lib/action-system/wallet-flow"
+import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import {
+  estimatedSwapFeeUsd,
   HIGH_PRICE_IMPACT_PCT,
   impactPctLabel,
   quoteStateOf,
   slippageValueLabel,
   swapButtonState,
+  swapFeeUsd,
   swapNetworkCostLabel,
   swapRestrictionLabel,
   type SwapQuoteState,
 } from "@/app/lib/swap-system/swap-labels"
-import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
+import { actionOfHref, type ActionPreviewUi, type ActionStage, type ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { formatQuoteAmount, formatTokenAmount, fixedDigits } from "@/app/lib/format"
 import { usePreloadActionStages } from "@/app/lib/action-system/preload-action-stages"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wallet-steps"
+import { isSendCancelled, isStillPending } from "@/app/lib/routers/send-messages"
 
 
 
@@ -83,22 +88,65 @@ const ActionCostLine = preloadedComponent(
 )
 
 const formatAmount = (value: number) => formatTokenAmount(value)
+// Sepolia keeps ETH for gas: it shows under "Your tokens" while held, never as a token to swap.
+const NATIVE_ASSET_IDS = SWAP_ASSETS.filter((asset) => asset.isNative).map((asset) => asset.id)
 
 export { DEFAULT_SELL_ASSET_ID } from "@/app/lib/swap-system/default-sell-asset"
 
-export function HomeSwapAction() {
+/** The tokens a link names: a Buy alone takes its Sell from the wallet; a Sell alone buys USDC (ETH for USDC). */
+function prefilledAssets(initialFrom?: string, initialTo?: string): { from: string | null; to: string } {
+  if (initialTo) return { from: initialFrom && initialFrom !== initialTo ? initialFrom : null, to: initialTo }
+  if (initialFrom) return { from: initialFrom, to: initialFrom === "usdc" ? "eth" : "usdc" }
+  return { from: DEFAULT_SELL_ASSET_ID, to: "" }
+}
+
+const isSwappableAsset = (assetId: string) =>
+  SWAP_ASSETS.some((asset) => asset.id === assetId && asset.isSwapEnabled && !asset.isLpToken)
+
+/** The Trade card's Swap. /actions/swap draws the same card, with the tokens its link names and the page it came from. */
+export function HomeSwapAction({
+  initialFrom,
+  initialTo,
+  returnHref,
+}: { initialFrom?: string; initialTo?: string; returnHref?: string } = {}) {
   usePreloadActionStages()
   const { t } = useTranslation()
   const { exact } = useCurrency()
   const swap = useContext(SwapSessionContext)
   const swappableAssets = SWAP_ASSETS.filter((asset) => asset.isSwapEnabled && !asset.isLpToken)
-  const [outputAssetId, setOutputAssetId] = useKeptDraft("home-swap:buy", "")
-  const [pickedInputAssetId, setInputAssetId] = useKeptDraft("home-swap:sell", DEFAULT_SELL_ASSET_ID)
+  const prefilled = Boolean(initialFrom || initialTo)
+  const draftKey = prefilled ? `home-swap:${initialFrom ?? ""}:${initialTo ?? ""}` : "home-swap"
+  const [initial] = useState(() => prefilledAssets(initialFrom, initialTo))
+  const [outputAssetId, setOutputAssetId] = useKeptDraft(`${draftKey}:buy`, initial.to)
+  // Null until picked when the link names only a Buy token: Sell then follows the wallet's tokens.
+  const [pickedSellAssetId, setInputAssetId] = useKeptDraft<string | null>(`${draftKey}:sell`, initial.from)
+  const priceFor = useCanonicalPriceFor()
+  const walletBalances = swap?.walletBalances
+  const defaultInputAssetId = useMemo(
+    () =>
+      outputAssetId
+        ? defaultSellAssetId(outputAssetId, walletBalances ?? [], {
+            swappable: isSwappableAsset,
+            valueUsd: (assetId, held) => {
+              const asset = SWAP_ASSETS.find((item) => item.id === assetId)
+              const price = asset ? priceFor(asset.symbol) : null
+              return price == null ? Number.NaN : held * price
+            },
+          })
+        : DEFAULT_SELL_ASSET_ID,
+    [outputAssetId, priceFor, walletBalances],
+  )
+  const pickedInputAssetId = pickedSellAssetId ?? defaultInputAssetId
   const networkMode = useNetworkMode()
   const noEthSells = networkMode === "ethereum-sepolia"
   const sellableAssets = !noEthSells ? swappableAssets : swappableAssets.filter((asset) => !asset.isNative)
   const inputAssetId = noEthSells && SWAP_ASSETS.find((a) => a.id === pickedInputAssetId)?.isNative ? (outputAssetId === "usdc" ? "usdt" : "usdc") : pickedInputAssetId
-  const [amount, setAmount] = useKeptDraft("home-swap:amount", "")
+  const [amount, setTypedAmount] = useKeptDraft(`${draftKey}:amount`, "")
+  // Once the user acts on the form, Sell stays the token on screen even if the wallet's balances move.
+  const setAmount = (value: string) => {
+    if (pickedSellAssetId === null) setInputAssetId(inputAssetId)
+    setTypedAmount(value)
+  }
   // Max slippage comes from Settings in the header: the value set there, or Auto.
   const appSettings = useAppSettings()
   const slippageBps = effectiveSlippageBps(appSettings)
@@ -123,16 +171,12 @@ export function HomeSwapAction() {
   const inputAsset = SWAP_ASSETS.find((asset) => asset.id === inputAssetId) ?? null
   const outputAsset = SWAP_ASSETS.find((asset) => asset.id === outputAssetId) ?? null
   // Live prices; no price is unpriced (NaN, which the currency formatters show as "—"), never the catalog's 0.
-  const priceFor = useCanonicalPriceFor()
   const inputPriceUsd = inputAsset ? (priceFor(inputAsset.symbol) ?? Number.NaN) : Number.NaN
   const outputPriceUsd = outputAsset ? (priceFor(outputAsset.symbol) ?? Number.NaN) : Number.NaN
   const inputBalance = swap?.walletBalances.find(
     (balance) => balance.assetId === inputAsset?.id && balance.sourceType === "wallet",
   )
   const inputBalanceLabel = inputAsset && inputBalance ? formatAmount(inputBalance.amount) : null
-  // The gas comes in en-US digits ("~ $0.24"); it takes the viewer's, as the fee beside it does ("$0,00 · ~ $0,24").
-  const gasCostLabelEn = useNetworkCostLabel("swap")
-  const gasCostLabel = gasCostLabelEn ? localizeFigureLabel(gasCostLabelEn) : gasCostLabelEn
   const soldText =
     networkMode === "sandbox" && inputBalance
       ? sandboxSoldText(
@@ -168,6 +212,10 @@ export function HomeSwapAction() {
       : null
   const current = quoted && quoted.key === requestKey ? quoted : null
   const quote = current?.quote ?? null
+  const walletSteps = useSwapWalletSteps(swap ?? {}, quote)
+  // The gas comes in en-US digits ("~ $0.24"); it takes the viewer's, as the fee beside it does ("$0,00 · ~ $0,24").
+  const gasCostLabelEn = useNetworkCostLabel("swap", { walletSteps })
+  const gasCostLabel = gasCostLabelEn ? localizeFigureLabel(gasCostLabelEn) : gasCostLabelEn
   const quoteReviewable = Boolean(current && !current.indicative)
   const priceImpactPct = quote ? shownPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
   const getQuote = swap?.getQuote
@@ -289,9 +337,9 @@ export function HomeSwapAction() {
           priority: "detail",
         },
       ],
-      platformFeeLabel: feeUsdLabel(quote.feeAmount * inputPriceUsd),
+      platformFeeLabel: feeUsdLabel(swapFeeUsd(quote, inputPriceUsd, outputPriceUsd)),
       networkCostLabel: (() => {
-        // A quote that states no cost (Uniswap on Sepolia) shows the chain's gas for a swap, as every action does (B1e).
+        // A quote that states no cost (Uniswap on Sepolia) shows the chain's gas for a swap, as every action does.
         const stated = swapNetworkCostLabel(quote, inputPriceUsd, exact)
         return stated === "—" && gasCostLabel ? gasCostLabel : stated
       })(),
@@ -299,6 +347,7 @@ export function HomeSwapAction() {
       blockedReason: networkGuard.blockedReason,
       validationErrors: [],
       warnings: [],
+      ...(walletSteps ? { walletSteps } : {}),
       executionSteps: [
         ...(approvalRequired ? [{ id: "approve", label: `Approve ${inputAsset.symbol}` }] : []),
         { id: "sign", label: t("Confirm in wallet") },
@@ -313,11 +362,13 @@ export function HomeSwapAction() {
     inputPriceUsd,
     networkGuard.blockedReason,
     outputAsset,
+    outputPriceUsd,
     priceImpactPct,
     quote,
     swap,
     t,
     validation,
+    walletSteps,
   ])
 
   const submitSwap = useCallback(async () => {
@@ -354,14 +405,14 @@ export function HomeSwapAction() {
         // A CoW order is followed until it is filled, which can take longer than the default ceiling.
         timeoutMs: 0,
         onStage: setStage,
-        execute: async () => {
+        execute: async (follow) => {
           if (approvalRequired) {
             const approval = await swap.approve(inputAsset.id, validation.amount)
             if (approval.status !== "approval_confirmed") {
               throw new Error(approval.failureReason ?? t("Approval failed."))
             }
           }
-          const transaction = await swap.executeSwap(quote)
+          const transaction = await swap.executeSwap(quote, follow)
           return {
             transaction,
             receipt: {
@@ -384,8 +435,9 @@ export function HomeSwapAction() {
         metrics: swapSuccessMetrics(previewUi.metrics, transaction, t),
         // One small swap receipt: Sold, Received and the hash; no second rows card or barcode.
         compactReceipt: true,
-        primaryCtaLabel: t("View wallet"),
-        primaryCtaHref: "/portfolio?tab=wallet",
+        ...(returnHref && actionOfHref(returnHref)?.product === "loop"
+          ? { primaryCtaLabel: t("Back to loop"), primaryCtaHref: returnHref }
+          : { primaryCtaLabel: t("View wallet"), primaryCtaHref: "/portfolio?tab=wallet" }),
         secondaryCtaLabel: t("Swap again"),
         receiptContext: {
           verb: t("Sold"),
@@ -395,14 +447,14 @@ export function HomeSwapAction() {
           rateValue: `${formatQuoteAmount(received)} ${outputAsset.symbol}`,
           marketValue: quote.provider,
           // Carry the real quote fee so the inline receipt matches the estimate and the permalink receipt instead of a hash-derived amount.
-          platformFeeUsd: quote.feeAmount * inputPriceUsd,
+          platformFeeUsd: swapFeeUsd(quote, inputPriceUsd, outputPriceUsd),
         },
       })
       setStage("success")
     } catch (error) {
       const message = error instanceof Error ? error.message : ""
-      if (/user rejected|user denied|rejected the request|cancelled in wallet/i.test(message)) reportWalletCancelled(true)
-      else reportActionFailure(actionErrorMessage(error, t("Swap failed.")))
+      if (/user rejected|user denied|rejected the request|cancelled in wallet/i.test(message) || isSendCancelled(error)) reportWalletCancelled(true)
+      else reportActionFailure(actionErrorMessage(error, t("Swap failed.")), { pending: isStillPending(error) })
       setStage("review")
     } finally {
       setIsPending(false)
@@ -415,10 +467,12 @@ export function HomeSwapAction() {
     isPending,
     networkGuard.isWrongNetwork,
     outputAsset,
+    outputPriceUsd,
     previewUi,
     priceImpactPct,
     quote,
     quoteReviewable,
+    returnHref,
     reviewPreviewUi,
     swap,
     t,
@@ -426,17 +480,19 @@ export function HomeSwapAction() {
   ])
 
   const resetSwap = useCallback(() => {
-    // Back to a fresh Home: Sell on the default token (ETH), never empty.
-    setInputAssetId(DEFAULT_SELL_ASSET_ID)
-    setOutputAssetId("")
-    setAmount("")
+    // Back to a fresh Home: Sell on the default token (ETH), never empty. A linked swap keeps the tokens it named.
+    if (!prefilled) {
+      setInputAssetId(DEFAULT_SELL_ASSET_ID)
+      setOutputAssetId("")
+    }
+    setTypedAmount("")
     setQuoted(null)
     setReviewPreviewUi(null)
     setSuccessUi(null)
     setOutcome(null)
     setAcceptedPriceImpact(false)
     setStage("configure")
-  }, [])
+  }, [prefilled])
 
   const accessCta = useTransactAccessCta()
   // A guest has no wallet: no balance line at all, never "Balance: 0" (empty-states spec, section 5).
@@ -469,6 +525,11 @@ export function HomeSwapAction() {
       ? `1 ${inputAsset.symbol} = ${formatQuoteAmount(steadyOutput / quoteAmount)} ${outputAsset.symbol}`
       : null
   const outputAmount = steady.outputAmount ?? oracleEstimate
+  // With no quote yet (a guest), the fee is the front-end rate on the tokens bought, as a quote takes it.
+  const estimatedFeeUsd = quote
+    ? swapFeeUsd(quote, inputPriceUsd, outputPriceUsd)
+    : estimatedSwapFeeUsd(outputAmount ?? 0, outputPriceUsd, frontendFeeBps("swap"))
+  const fallbackFeeLabel = Number.isFinite(estimatedFeeUsd) ? feeUsdLabel(estimatedFeeUsd) : null
 
   const restriction =
     !guest &&
@@ -615,7 +676,7 @@ export function HomeSwapAction() {
                 aside={
                   outputAssetId ? null : (
                     <QuickPickIcons
-                      items={quickPickAssets(swappableAssets, inputAssetId)}
+                      items={quickPickAssets(sellableAssets, inputAssetId)}
                       onPick={(assetId) => setOutputAssetId(assetId)}
                     />
                   )
@@ -654,7 +715,7 @@ export function HomeSwapAction() {
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
               <ActionCostLine
                 conversion={fallbackConversion}
-                fee={quote ? feeUsdLabel(quote.feeAmount * inputPriceUsd) : null}
+                fee={fallbackFeeLabel}
                 cost={gasCostLabel}
               />
             </div>
@@ -677,7 +738,8 @@ export function HomeSwapAction() {
             }
           }}
           title={shownSide === "input" ? "Sell" : "Buy"}
-          assets={sellableAssets}
+          assets={swappableAssets}
+          gasOnlyAssetIds={noEthSells ? NATIVE_ASSET_IDS : undefined}
           balances={swap?.walletBalances ?? []}
           selectedAssetId={shownSide === "input" ? inputAssetId : outputAssetId}
           excludedAssetId={shownSide === "input" ? outputAssetId : inputAssetId}
@@ -730,7 +792,7 @@ function HomeSwapAssetField({
     <SwapStyleField label={label} tone={tone} aside={aside} className="py-3">
       {/* Row sizing mirrors the shared ActionAmountCard (borrow/repay/claim/remove) exactly —
           no min-heights — so the Swap Sell/Buy cards are the SAME height as the other tabs'
-          cards and there's no card-size shift when switching tabs. (#9) */}
+          cards and there's no card-size shift when switching tabs. */}
       <div className="mt-1.5 flex items-center justify-between gap-3 max-[360px]:flex-col max-[360px]:items-start">
         <div className="min-w-0 flex-1">
           <input

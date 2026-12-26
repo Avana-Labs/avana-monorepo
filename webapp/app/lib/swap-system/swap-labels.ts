@@ -97,6 +97,20 @@ export function slippageValueLabel(bps: number, auto: boolean, t: (key: string) 
   return auto ? `${t(AUTO_LABEL)} · ${pct}` : pct
 }
 
+/** Avana's fee in dollars, valued in the token it is taken in: the output for a router that takes a portion of the tokens bought. */
+export function swapFeeUsd(
+  quote: { feeAmount: number; feeInOutput?: boolean },
+  inputPriceUsd: number,
+  outputPriceUsd: number,
+): number {
+  return quote.feeAmount * (quote.feeInOutput ? outputPriceUsd : inputPriceUsd)
+}
+
+/** A fee estimated before any quote: the front-end rate on the tokens bought, at their price, as a live quote takes it. */
+export function estimatedSwapFeeUsd(outputAmount: number, outputPriceUsd: number, feeBps: number): number {
+  return outputAmount > 0 && outputPriceUsd > 0 ? (outputAmount * outputPriceUsd * feeBps) / 10_000 : 0
+}
+
 /** The review's Network cost: CoW's network costs, which the order pays from its input (in input-token units), or the Sandbox engine's estimate in USD. */
 export function swapNetworkCostLabel(
   quote: { networkFeeAmount?: number; networkFeeUsd: number },

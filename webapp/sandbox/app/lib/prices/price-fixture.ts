@@ -48,7 +48,7 @@ export const PRICE_FIXTURE: Record<string, number> = {
   ARB: 0.6,
   OP: 1.46,
   LINK: 18,
-  // Solana DEX Spoke tokens (DefiLlama quotes of 2026-12-01; the oracle overlays them live).
+  // Solana DEX Spoke tokens (DefiLlama quotes; the oracle overlays them live).
   // MU (the Meteora MU/USDC xStock pool) reuses the MU stock price from the token registry.
   SOL: 73.23,
   RAY: 1.361,

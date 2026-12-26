@@ -43,7 +43,9 @@ export type SwapQuote = {
   estimatedOutputAmount: number
   minimumOutputAmount: number
   exchangeRate: number
+  /** Avana's fee, in the input token or, with `feeInOutput`, in the output token the router takes it from. */
   feeAmount: number
+  feeInOutput?: boolean
   feeBps: number
   priceImpactPct: number
   slippageBps: number

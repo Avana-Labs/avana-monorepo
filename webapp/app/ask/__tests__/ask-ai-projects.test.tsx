@@ -13,7 +13,7 @@ import { recentThreads } from "../components/ask-ai-thread-list"
 
 afterEach(cleanup)
 
-// F25: "group all their Uniswap in one place and all their balancer in another".
+// "group all their Uniswap in one place and all their balancer in another".
 const UNISWAP = { projectId: "p-uni", name: "Uniswap" }
 const THREADS = [
   { threadId: "t-uni", title: "Uniswap LP fees", updatedAt: 3, projectId: "p-uni" },

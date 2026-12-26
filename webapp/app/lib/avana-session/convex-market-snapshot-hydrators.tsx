@@ -17,7 +17,7 @@ export function ConvexMarketSnapshotHydrators({ scope }: { scope: ProductRuntime
   const lend = useLendSessionContext()
   const priceFor = usePriceFor()
   const priceStatus = useContext(PriceStatusContext)
-  const rawSnapshots = useFastQuery(api.markets.listMarketSnapshots, scope.marketSnapshots ? {} : "skip")
+  const rawSnapshots = useFastQuery(api.markets.listMarketSnapshots, scope.marketSnapshots ? {} : "skip", { persist: true })
   const visuals = useMarketVisuals(scope.marketSnapshots)
   const snapshots = useMemo(() => (rawSnapshots ? withMarketVisuals(rawSnapshots, visuals) : undefined), [rawSnapshots, visuals])
 

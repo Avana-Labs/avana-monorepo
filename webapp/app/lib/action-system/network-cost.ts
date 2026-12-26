@@ -8,6 +8,7 @@ import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { formatActionNetworkFee } from "./formatters"
 import { networkCostText } from "./network-cost-text"
 import { everyWhileVisible } from "@/app/lib/chain/visible-interval"
+import { safeReadParsed, safeSetItem } from "@/app/lib/safe-local-storage"
 
 /** On a chain it is the action's gas times the chain's live gas price, valued at the ETH price. */
 
@@ -30,25 +31,64 @@ export type NetworkCostAction =
   | "umbrella-claim"
   | "swap"
 
-/** Gas each action used on Sepolia, from the receipts of the 20 and 21 December runs. */
+/** Gas each action used on Sepolia, from the receipts of real runs; an approval the action needs is added on top (`approvalGasUnits`). */
 export const ACTION_GAS_UNITS: Readonly<Record<NetworkCostAction, number>> = {
-  "lend-deposit": 360_000,
+  "lend-deposit": 550_000,
   "lend-withdraw": 235_000,
-  borrow: 565_000,
-  "borrow-with-pledge": 1_400_000,
+  borrow: 790_000,
+  "borrow-with-pledge": 2_700_000,
   "borrow-repay": 336_000,
-  "borrow-pledge": 850_000,
+  "borrow-pledge": 1_950_000,
   "borrow-remove": 475_000,
   "borrow-claim": 260_000,
   "borrow-increase": 380_000,
-  "loop-open": 3_500_000,
+  "loop-open": 3_000_000,
   "loop-deleverage": 1_620_000,
   "loop-close": 1_530_000,
-  "umbrella-stake": 600_000,
+  "umbrella-stake": 575_000,
   "umbrella-cooldown": 90_000,
   "umbrella-unstake": 200_000,
   "umbrella-claim": 180_000,
   swap: 210_000,
+}
+
+/** Gas of one token approval sent before the action (the Umbrella stake token's approve used 128,249). */
+export function approvalGasUnits(action: NetworkCostAction): number {
+  return action.startsWith("umbrella-") ? 130_000 : 60_000
+}
+
+/** What the cost reads of a planned wallet step (`WalletStep`). */
+export type CostedWalletStep = { kind: string; purpose?: string; batched?: boolean; setup?: readonly CostedWalletStep[] }
+
+/**
+ * The calls an action sends before its own, each about an approval's gas: approvals, allowance resets, ETH wrapped
+ * first and a swap's input sent to the router, inside a batched window too, where the position manager's revocation
+ * after the call adds one more.
+ */
+export function approvalCount(steps: readonly CostedWalletStep[] | undefined): number {
+  let count = 0
+  for (const step of steps ?? []) {
+    const setupCall = step.kind === "transaction" && (step.purpose === "wrap" || step.purpose === "transfer")
+    if (step.kind === "approve" || step.kind === "reset" || setupCall) count++
+    if (step.setup) count += approvalCount(step.setup) + step.setup.filter((one) => one.kind === "approve" && one.purpose === "manager").length
+  }
+  return count
+}
+
+/**
+ * Gas a batched window adds over its calls: an EIP-7702 account's authorization on its first batch (EIP-7702's
+ * PER_EMPTY_ACCOUNT_COST) and its dispatch of each call after.
+ */
+export const BATCH_OVERHEAD_GAS_UNITS = 25_000
+
+/** The gas an action spends: the simulated or usual units for its call, plus each call it sends first. */
+export function actionGasUnits(
+  action: NetworkCostAction,
+  { gasUnits, walletSteps }: { gasUnits?: number; walletSteps?: readonly CostedWalletStep[] } = {},
+): number {
+  const call = gasUnits && gasUnits > 0 ? gasUnits : ACTION_GAS_UNITS[action]
+  const batched = walletSteps?.some((step) => step.batched) ? BATCH_OVERHEAD_GAS_UNITS : 0
+  return call + approvalCount(walletSteps) * approvalGasUnits(action) + batched
 }
 
 /** Shown when the cost cannot be read (no RPC, no gas price or no ETH price). */
@@ -57,12 +97,109 @@ export const NETWORK_COST_UNAVAILABLE = "—"
 /** How often the gas price is read again while a card is open. */
 const GAS_PRICE_REFRESH_MS = 60_000
 
-/** What a transaction pays per gas: the block's base fee plus the tip the node suggests. */
+/** What a transaction pays per gas from a node's own suggestion: the block's base fee plus its tip. */
 export function gasPriceNow(fees: { maxFeePerGas?: bigint; maxPriorityFeePerGas?: bigint; gasPrice?: bigint }): bigint | null {
   if (fees.maxFeePerGas === undefined) return fees.gasPrice ?? null
   const tip = fees.maxPriorityFeePerGas ?? 0n
   return ((fees.maxFeePerGas - tip) * 10n) / 12n + tip
 }
+
+/** The tip percentile read from recent blocks, where wallets' own suggestions sit. */
+export const TIP_PERCENTILE = 75
+
+/**
+ * What a wallet pays per gas now: the next block's base fee plus the tip wallets paid in recent blocks (the median of
+ * each block's 75th percentile), or the tip this wallet itself paid last when that is known.
+ */
+export function paidGasPrice(
+  history: { baseFeePerGas: readonly bigint[]; reward?: readonly (readonly bigint[])[] },
+  ownTip: bigint | null = null,
+): bigint | null {
+  const base = history.baseFeePerGas.at(-1)
+  if (base === undefined) return null
+  const tips = (history.reward ?? [])
+    .map((row) => row[0])
+    .filter((tip): tip is bigint => tip !== undefined)
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+  const recent = tips.length > 0 ? tips[Math.floor(tips.length / 2)]! : 0n
+  return base + (ownTip ?? recent)
+}
+
+const TIP_KEY = "avana:gas-tip:"
+
+/** Records the tip a mined transaction of this wallet paid, so the next estimate uses the wallet's own pricing. */
+export function rememberPaidTip(chainId: number, effectiveGasPrice: bigint, baseFeePerGas: bigint | null | undefined) {
+  if (baseFeePerGas == null || effectiveGasPrice < baseFeePerGas) return
+  const tip = effectiveGasPrice - baseFeePerGas
+  try {
+    window.localStorage.setItem(`${TIP_KEY}${chainId}`, tip.toString())
+  } catch {
+    // Storage off: the estimate keeps the recent blocks' tip.
+  }
+  const kept = gasPrices.get(chainId)
+  if (kept && !kept.read) gasPrices.set(chainId, { price: kept.price, at: 0 })
+}
+
+function rememberedTip(chainId: number): bigint | null {
+  try {
+    const kept = typeof window === "undefined" ? null : window.localStorage.getItem(`${TIP_KEY}${chainId}`)
+    return kept && /^\d+$/.test(kept) ? BigInt(kept) : null
+  } catch {
+    return null
+  }
+}
+
+/** One gas price read per chain per minute, shared by every cost line on the page. */
+const gasPrices = new Map<number, { price: bigint | null; at: number; read?: Promise<bigint | null> }>()
+
+export function cachedGasPrice(chainId: number): bigint | null {
+  return gasPrices.get(chainId)?.price ?? null
+}
+
+async function readGasPrice(chainId: number): Promise<bigint | null> {
+  const kept = gasPrices.get(chainId)
+  if (kept?.read) return kept.read
+  if (kept && kept.price !== null && Date.now() - kept.at < GAS_PRICE_REFRESH_MS) return kept.price
+  const read = import("@/app/lib/chain/public-client")
+    .then(async ({ chainPublicClient }) => {
+      const client = chainPublicClient(chainId)
+      if (!client) return null
+      try {
+        const history = await client.getFeeHistory({ blockCount: 10, rewardPercentiles: [TIP_PERCENTILE], blockTag: "latest" })
+        const price = paidGasPrice(history, rememberedTip(chainId))
+        if (price !== null) return price
+      } catch {
+        // A node without eth_feeHistory: its own fee suggestion.
+      }
+      return gasPriceNow(await client.estimateFeesPerGas())
+    })
+    .catch(() => null)
+  gasPrices.set(chainId, { price: kept?.price ?? null, at: kept?.at ?? 0, read })
+  const price = await read
+  gasPrices.set(chainId, { price: price ?? kept?.price ?? null, at: Date.now() })
+  if (price !== null) safeSetItem(`${GAS_PRICE_KEY}${chainId}`, JSON.stringify({ price: price.toString(), at: Date.now() }))
+  return price ?? kept?.price ?? null
+}
+
+const GAS_PRICE_KEY = "avana:gas-price:v1:"
+/** A kept gas price older than this is not shown while the page reads the chain's. */
+const KEPT_GAS_PRICE_MAX_AGE_MS = 60 * 60_000
+
+/** The gas price this device last read, so a refreshed page's cost line shows at once (the read replaces it). */
+export function keptGasPrice(chainId: number, now = Date.now()): bigint | null {
+  return safeReadParsed<bigint | null>(
+    `${GAS_PRICE_KEY}${chainId}`,
+    (raw) => {
+      const { price, at } = JSON.parse(raw) as { price?: string; at?: number }
+      return typeof price === "string" && /^\d+$/.test(price) && typeof at === "number" && now - at < KEPT_GAS_PRICE_MAX_AGE_MS
+        ? BigInt(price)
+        : null
+    },
+    () => null,
+  )
+}
+
+const SANDBOX_FEE_KEY = "avana:sandbox-swap-fee:v1"
 
 /** Sandbox's network cost of an action: the swap engine's quoted cost (`swapFeeUsd`), scaled by the action's gas. */
 export function sandboxNetworkCostUsd(action: NetworkCostAction, swapFeeUsd: number): number {
@@ -76,6 +213,7 @@ let sandboxSwapFeeLoad: Promise<number> | null = null
 export function loadSandboxSwapFeeUsd(): Promise<number> {
   sandboxSwapFeeLoad ??= import("@sandbox/app/lib/sandbox-engine/sandbox/swapQuoteEngine").then((engine) => {
     sandboxSwapFeeUsd = engine.SWAP_NETWORK_FEE_USD
+    safeSetItem(SANDBOX_FEE_KEY, String(sandboxSwapFeeUsd))
     return sandboxSwapFeeUsd
   })
   return sandboxSwapFeeLoad
@@ -85,6 +223,9 @@ function useSandboxSwapFeeUsd(enabled: boolean): number | null {
   const [fee, setFee] = useState<number | null>(sandboxSwapFeeUsd)
   useEffect(() => {
     if (!enabled || fee !== null) return undefined
+    // The fee this device last loaded shows at once; the engine's own figure replaces it.
+    const kept = safeReadParsed<number | null>(SANDBOX_FEE_KEY, (raw) => (Number.isFinite(Number(raw)) && Number(raw) > 0 ? Number(raw) : null), () => null)
+    if (kept !== null) setFee(kept)
     let cancelled = false
     loadSandboxSwapFeeUsd().then(
       (loaded) => {
@@ -99,9 +240,9 @@ function useSandboxSwapFeeUsd(enabled: boolean): number | null {
   return fee
 }
 
-/** The chain's gas price, read when the card opens and every minute; null when it cannot be read. */
+/** The chain's gas price, read when the card opens and every minute; the last read shows at once; null when it cannot be read. */
 function useGasPrice(chainId: number, enabled: boolean): bigint | null {
-  const [gasPrice, setGasPrice] = useState<bigint | null>(null)
+  const [gasPrice, setGasPrice] = useState<bigint | null>(() => cachedGasPrice(chainId))
   useEffect(() => {
     if (!enabled) return undefined
     const key = chainKey(chainId)
@@ -109,19 +250,15 @@ function useGasPrice(chainId: number, enabled: boolean): bigint | null {
       setGasPrice(null)
       return undefined
     }
+    if (cachedGasPrice(chainId) === null) {
+      const kept = keptGasPrice(chainId)
+      if (kept !== null) setGasPrice((current) => current ?? kept)
+    }
     let cancelled = false
     const read = () =>
-      import("@/app/lib/chain/public-client")
-        .then(({ chainPublicClient }) => chainPublicClient(chainId)?.estimateFeesPerGas() ?? null)
-        .then(
-          (fees) => {
-            const price = fees ? gasPriceNow(fees) : null
-            if (!cancelled) setGasPrice(price)
-          },
-          () => {
-            if (!cancelled) setGasPrice(null)
-          },
-        )
+      readGasPrice(chainId).then((price) => {
+        if (!cancelled) setGasPrice(price)
+      })
     void read()
     // A hidden tab reads no gas price; it reads again the moment it shows.
     const stop = everyWhileVisible(() => void read(), GAS_PRICE_REFRESH_MS)
@@ -133,11 +270,10 @@ function useGasPrice(chainId: number, enabled: boolean): bigint | null {
   return gasPrice
 }
 
-/** The Network cost row's value for `action` ("~ $0.42"), "—" when it cannot be read, or undefined without an action. `gasUnits` is the gas the preview's simulation used, in place of the action's usual figure. */
-export function useNetworkCostLabel(
-  action: NetworkCostAction | undefined,
-  options: { chainId?: number; gasUnits?: number } = {},
-): string | undefined {
+type NetworkCostOptions = { chainId?: number; gasUnits?: number; walletSteps?: readonly CostedWalletStep[] }
+
+/** The Network cost row's value for `action` ("~ $0.42"), "—" when it cannot be read, or undefined without an action. `gasUnits` is the gas the preview's simulation used, in place of the action's usual figure; `walletSteps` adds the approvals sent before it. */
+export function useNetworkCostLabel(action: NetworkCostAction | undefined, options: NetworkCostOptions = {}): string | undefined {
   const cost = useNetworkCost(action, options)
   if (!action) return undefined
   if (!cost) return NETWORK_COST_UNAVAILABLE
@@ -147,7 +283,7 @@ export function useNetworkCostLabel(
 /** The same estimate as figures: in dollars, and in ETH on a chain (the Sandbox has none); null until it is known. */
 export function useNetworkCost(
   action: NetworkCostAction | undefined,
-  { chainId, gasUnits }: { chainId?: number; gasUnits?: number } = {},
+  { chainId, gasUnits, walletSteps }: NetworkCostOptions = {},
 ): { usd: number; eth: number | null } | null {
   const sandbox = useIsSandbox()
   const priceFor = useCanonicalPriceFor()
@@ -156,8 +292,8 @@ export function useNetworkCost(
   if (!action) return null
   if (sandbox) return sandboxSwapFee === null ? null : { usd: sandboxNetworkCostUsd(action, sandboxSwapFee), eth: null }
   const ethUsd = priceFor("ETH")
-  // A quote that could not size the call (a guest's Loop preview reads 0 gas units) falls back to the action's usual gas, so the line still shows a cost instead of dropping it (Sepolia Loop showed no gas).
-  const units = gasUnits && gasUnits > 0 ? gasUnits : ACTION_GAS_UNITS[action]
+  // A quote that could not size the call (a guest's Loop preview reads 0 gas units) falls back to the action's usual gas.
+  const units = actionGasUnits(action, { gasUnits, walletSteps })
   const eth = gasPrice === null ? 0 : (units * Number(gasPrice)) / 1e18
   return ethUsd && Number.isFinite(ethUsd) && eth > 0 ? { usd: eth * ethUsd, eth } : null
 }

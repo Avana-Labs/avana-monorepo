@@ -277,6 +277,10 @@ for (const [base, { not, act, drop, whole = [] }] of Object.entries(REFUSALS)) {
   phrases.neither = [...(phrases.neither ?? []), ...each(drop)]
 }
 PHRASES.zh!.no.push("算了吧")
+// "Yes, you can borrow", "go ahead and borrow": a yes that names the card's own action.
+PHRASES.en!.yes.push(
+  ...EN_ACTIONS.flatMap((action) => [`yes ${action}`, `yes you can ${action}`, `you can ${action}`, `you may ${action}`, `go ahead and ${action}`, `ok ${action}`, `okay ${action}`, `sure ${action}`]),
+)
 // "I won't cancel", where the refusal comes last.
 PHRASES.ja!.neither!.push("キャンセルしない", "キャンセルしません", "やめない", "やめません", "止めない", "中止しない", "中止しません")
 PHRASES.ko!.neither!.push("취소 안 할래", "취소 안 할래요", "취소 안 할게", "취소 안 할게요", "취소하지 않을래", "취소하지 않을래요", "취소하지 않을게요", "취소하지 않겠습니다")
@@ -365,18 +369,56 @@ function readingOf(text: string, base: string, withEnglish: boolean): Reading {
 
 const answerOf = (reading: Reading) => (reading === "confirm" || reading === "cancel" ? reading : null)
 
-export function yesNoAnswer(text: string, htmlLang?: string | null): "confirm" | "cancel" | null {
-  return answerOf(readingOf(text, (htmlLang ?? "en").toLowerCase().split("-")[0]!, true))
+/** The card a yes answers: its product and kind ("borrow:repay", "lend:deposit"), or "swap". */
+export type CardAction = string
+
+export function cardActionOf(payload: unknown): CardAction | null {
+  const card = (payload && typeof payload === "object" ? payload : {}) as { type?: unknown; product?: unknown; kind?: unknown }
+  if (card.type === "swap") return "swap"
+  return typeof card.product === "string" && typeof card.kind === "string" ? `${card.product}:${card.kind}` : null
+}
+
+/** The cards each action word names: "go ahead and repay" answers a Repay card, never a Borrow one. */
+const WORD_CARDS: Record<string, (card: CardAction) => boolean> = {
+  deposit: (card) => card === "lend:deposit" || card === "borrow:supply",
+  supply: (card) => card === "lend:deposit" || card === "borrow:supply",
+  lend: (card) => card === "lend:deposit",
+  pledge: (card) => card === "borrow:supply",
+  borrow: (card) => card === "borrow:borrow",
+  repay: (card) => card === "borrow:repay",
+  swap: (card) => card === "swap",
+  loop: (card) => card.startsWith("loop:"),
+  stake: (card) => card === "umbrella:stake",
+  unstake: (card) => card === "umbrella:unstake" || card === "umbrella:cooldown",
+  withdraw: (card) => card === "lend:withdraw" || card === "borrow:remove" || card === "umbrella:unstake",
+  close: (card) => card === "loop:close",
+  collect: (card) => card.endsWith(":claim"),
+  claim: (card) => card.endsWith(":claim"),
+}
+
+/** A yes that names an action counts only for a card of that action; any other card leaves it a new message. */
+function namesOtherAction(text: string, card: CardAction | null | undefined): boolean {
+  if (card === undefined) return false
+  const named = clean(text).split(" ").filter((word) => Object.hasOwn(WORD_CARDS, word))
+  return named.length > 0 && (!card || !named.every((word) => WORD_CARDS[word]!(card)))
+}
+
+const forCard = (answer: "confirm" | "cancel" | null, text: string, card: CardAction | null | undefined) =>
+  answer === "confirm" && namesOtherAction(text, card) ? null : answer
+
+/** `card`: the waiting card's action (cardActionOf); a yes naming another action is then no yes. */
+export function yesNoAnswer(text: string, htmlLang?: string | null, card?: CardAction | null): "confirm" | "cancel" | null {
+  return forCard(answerOf(readingOf(text, (htmlLang ?? "en").toLowerCase().split("-")[0]!, true)), text, card)
 }
 
 /** Words the app's language or English knows are read there alone, and languages that disagree give no answer: "ok so" confirmed because "so" is a small word in German, and the Spanish "ya" because it is the Indonesian yes. */
-export function yesNoAnyLanguage(text: string, htmlLang?: string | null): "confirm" | "cancel" | null {
+export function yesNoAnyLanguage(text: string, htmlLang?: string | null, card?: CardAction | null): "confirm" | "cancel" | null {
   const own = (htmlLang ?? "en").toLowerCase().split("-")[0]!
   for (const base of new Set([own, "en"])) {
     const reading = readingOf(text, base, true)
-    if (reading) return answerOf(reading)
+    if (reading) return forCard(answerOf(reading), text, card)
   }
   const rest = text.replace(/^\s*(?:ok|okay)\b[\s,.!]*/i, "") || text
   const readings = Object.keys(PHRASES).filter((base) => base !== own && base !== "en").map((base) => readingOf(rest, base, false)).filter((reading) => reading !== null)
-  return readings.length > 0 && readings.every((reading) => reading === readings[0]) ? answerOf(readings[0]!) : null
+  return readings.length > 0 && readings.every((reading) => reading === readings[0]) ? forCard(answerOf(readings[0]!), text, card) : null
 }

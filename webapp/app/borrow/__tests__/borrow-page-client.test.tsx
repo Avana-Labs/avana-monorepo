@@ -92,10 +92,11 @@ describe("BorrowPageHero", () => {
     // No network tag and no "pledged through Loop" line: the header's strip names the network.
     expect(screen.queryByText(/pledged through Loop/)).not.toBeInTheDocument()
     // Each Trending pool reads on two lines: the pair, then "<LTV> LTV · <APY> APY" (no "Max", no
-    // "Fee"; it is a liquidity pool), the fee APY's full name being the APY's tooltip.
+    // "Fee"; it is a liquidity pool), the fee APY's full name being the APY's tooltip. Max LTV is 78% / 1.10
+    // rounded down (70.9% → 70%).
     const pair = screen.getByText("WETH / USDC")
     const secondLine = pair.nextElementSibling as HTMLElement
-    expect(Array.from(secondLine.children).map((part) => part.textContent)).toEqual(["78% LTV", "·", "5.30% APY"])
+    expect(Array.from(secondLine.children).map((part) => part.textContent)).toEqual(["70% LTV", "·", "5.30% APY"])
     expect(within(secondLine).getByText("5.30% APY")).toHaveAttribute("title", "Fee APY")
     expect(screen.queryByText(/Fee APY|Max LTV/)).not.toBeInTheDocument()
   })

@@ -139,9 +139,11 @@ export function networkSwitchDestination(pathname: string, target: NetworkModeId
   if (pathname.startsWith("/sandbox/")) return target === "sandbox" ? pathname : "/portfolio"
   if (target === "sandbox" && (pathname === "/onboarding" || pathname.startsWith("/onboarding/"))) return "/"
   // Swap is one form on every network, so it stays open like any list page.
-  if (pathname === "/actions/swap" || !MODE_SCOPED_ROUTES.some((route) => pathname.startsWith(route))) return pathname
+  if (pathname === "/actions/swap") return pathname
+  // An action names a pool of the network it was opened on: the other network opens the product's list.
   const action = actionOfHref(pathname)
   if (action) return resolveActionCloseHref(action.product)
+  if (!MODE_SCOPED_ROUTES.some((route) => pathname.startsWith(route))) return pathname
   const product = pathname.match(/^\/(earn|borrow|loop)\//)?.[1]
   return product ? `/${product}` : "/portfolio"
 }

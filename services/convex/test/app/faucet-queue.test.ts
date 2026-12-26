@@ -145,6 +145,26 @@ describe("faucetQueue", () => {
     expect(await leased(q, 1, 2)).toEqual([]);
   });
 
+  test("a hold takes the lane without a job and never a stopped worker's transactions", async () => {
+    const q = setup();
+    await q.join();
+    const hold = (worker: number) => {
+      vi.setSystemTime(Date.now() + 1);
+      return q.t.mutation(api.faucetQueue.lease, { secret, chainId, lane: 0, leaseId: id(worker), take: 1, hold: true });
+    };
+    expect(await hold(9)).toEqual({ state: "leased", jobs: [] });
+    expect(await q.lease(0, 1)).toEqual({ state: "busy" });
+    await q.release(0, 9);
+    // The gas job was never taken: the next worker gets it.
+    const [gas] = await leased(q, 0, 1);
+    expect(gas).toMatchObject({ wallet: WALLET, stage: 0 });
+    await q.sent(0, 1, { hash: hash(1), nonce: 0, jobs: [{ id: gas!.id, steps: [{ step: "gas", detail: "sent" }] }] });
+    vi.setSystemTime(Date.now() + LEASE_MS + 1);
+    // The stopped worker's transaction waits for a worker, not for the hold.
+    expect(await hold(9)).toEqual({ state: "busy" });
+    expect(await q.lease(0, 2)).toMatchObject({ state: "resume", txs: [{ hash: hash(1) }] });
+  });
+
   test("first shares go before anyone's rest", async () => {
     const q = setup();
     await grant(q, ["Loop LP"]);
@@ -208,6 +228,20 @@ describe("faucetQueue", () => {
     });
     expect(await report(990, 5_000)).toEqual({ told: true });
     expect(await report(990, 5_000)).toEqual({ told: false });
+  });
+
+  test("people funded counts every lane, not only the first", async () => {
+    const q = setup();
+    const report = () => q.t.mutation(api.faucetQueue.report, { secret, chainId, ethLeft: 5_000, tokenLeft: 5_000, token: "WETH", wallet: WALLET });
+    await q.lease(0, 1);
+    expect(await report()).toEqual({ told: false });
+    await q.t.run(async (ctx) => {
+      for (const [lane, funded] of [[1, 60], [2, 50]] as const) await ctx.db.insert("faucetLanes", { chainId, lane, funded, txs: [], leasedUntil: 0 });
+    });
+    expect(await report()).toEqual({ told: true });
+    // The email states the sum too, not only the level it passed.
+    const emails = await q.t.run(async (ctx) => (await ctx.db.system.query("_scheduled_functions").collect()).filter((job) => job.name.includes("emailStock")));
+    expect(emails.map((job) => (job.args[0] as { funded: number }).funded)).toEqual([110]);
   });
 
   test("every function refuses a caller without the server's secret", async () => {

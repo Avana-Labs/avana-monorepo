@@ -14,11 +14,14 @@ import {
 } from "viem"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { frontendFeeAmount, frontendFeeRules } from "@/app/lib/fees/front-end-fee"
+import { walletCallMode, type CallMode } from "@/app/lib/routers/atomic-batch"
+import type { SendFollow } from "@/app/lib/routers/held-send"
 import { umbrellaClaimPermit } from "@/app/lib/routers/permits"
-import { buildPull, hasTokenPermit, planPullSteps, signTokenPermit, type TokenPermit } from "@/app/lib/routers/pull"
+import { buildPull, hasTokenPermit, planPullSteps, queuedApprove, signTokenPermit, type TokenPermit } from "@/app/lib/routers/pull"
 import { ROUTERS_UNAVAILABLE, routerAddresses } from "@/app/lib/routers/router-addresses"
 import { sendRouterCall } from "@/app/lib/routers/send"
-import { reportWalletStep, TRANSACTION_STEP, type WalletStep } from "@/app/lib/routers/wallet-steps"
+import { executedTokenAmount } from "@/app/lib/routers/token-transfers"
+import { reportWalletStep, TRANSACTION_STEP, walletWindows, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import type { UmbrellaDeployment } from "./deployment"
 import type { UmbrellaAction } from "./fees"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
@@ -354,7 +357,7 @@ class UmbrellaWalletUnavailable extends Error {
  * (contracts/design/routers.md), in the hub asset unless a reward pays in another token:
  *
  * - stake: the hub asset supplied to the TokenizationSpoke and staked, the amount and the fee pulled with one signature
- *   (Permit2 or EIP-2612; none with an allowance);
+ *   (Permit2 or EIP-2612; none with an allowance), or for a wallet with a call queue an exact approval sent with the call;
  * - stakeSupply: every TokenizationSpoke share in the wallet staked (`fromShares`), the fee in the hub asset;
  * - unstake: the stake token redeemed into the hub asset, with the stake token's EIP-2612 permit for the router, the fee
  *   from the proceeds;
@@ -372,32 +375,39 @@ export async function sendUmbrellaAction(
   amount: bigint,
   onHash: (hash: Hex, step: string) => void,
   priceUsd8 = 0n,
-) {
+  follow: SendFollow = {},
+): Promise<{ hash: Hex; executedAmount?: bigint }> {
   const client = readClient(config.chainId)
   const { connectedBorrowWallet, viemRouterChain } = await import("@/app/lib/borrow-system/chain-execution-viem")
-  const wallet = await connectedBorrowWallet(config.chainId)
+  // Its sends are tied to the page that follows them.
+  const wallet = await connectedBorrowWallet(config.chainId, { calls: "action", follower: follow.follower })
   if (!wallet || !isAddressEqual(wallet.account, account)) throw new UmbrellaWalletUnavailable()
   const chain = viemRouterChain(client as unknown as PublicClient)
 
-  /** One direct transaction (the cooldown, a leftover supply redemption). */
-  const send = async (to: Address, data: Hex, step: string) => {
+  /** One direct transaction (the cooldown, a leftover supply redemption); `action` reports it as the action's own step. */
+  const send = async (to: Address, data: Hex, step: string, action = false) => {
+    if (action) reportWalletStep({ kind: "transaction", phase: "waiting" })
     const hash = await wallet.sendTransaction({ to, data })
+    if (action) reportWalletStep({ kind: "transaction", phase: "done" })
     onHash(hash, step)
     const receipt = await chain.waitForReceipt(hash)
+    // Sped up in the wallet: the new hash is the one Activity follows.
+    if (receipt.hash) onHash(receipt.hash, step)
     if (receipt.status !== "success") throw new Error("The transaction reverted.")
-    return hash
+    return { hash: receipt.hash ?? hash }
   }
   const shareBalance = () =>
     client.readContract({ address: config.tokenizationSpoke, abi: sharesAbi, functionName: "balanceOf", args: [account] })
 
   if (action === "cooldown") {
-    return send(config.stakeToken, encodeFunctionData({ abi: stakeAbi, functionName: "cooldown" }), "Cooldown")
+    return send(config.stakeToken, encodeFunctionData({ abi: stakeAbi, functionName: "cooldown" }), "Cooldown", true)
   }
   if (action === "withdrawSupply") {
     return send(
       config.tokenizationSpoke,
       encodeFunctionData({ abi: sharesAbi, functionName: "redeem", args: [await shareBalance(), account, account] }),
       "Withdraw supply",
+      true,
     )
   }
 
@@ -443,7 +453,9 @@ export async function sendUmbrellaAction(
         args: [account, router],
       })
       let permit: TokenPermit = NO_TOKEN_PERMIT
-      if (allowance < plan.stakeShares) {
+      // A wallet with a call queue approves the router for exactly these shares, with the call: no permit signature.
+      if (allowance < plan.stakeShares && wallet.batch) wallet.batch.queued.push(queuedApprove(config.stakeToken, router, plan.stakeShares))
+      else if (allowance < plan.stakeShares) {
         reportWalletStep({ kind: "permit", token: config.stakeToken, phase: "waiting" })
         const signed = await signTokenPermit(chain, wallet, config.stakeToken, router, plan.stakeShares, deadline)
         if (signed) {
@@ -490,7 +502,18 @@ export async function sendUmbrellaAction(
   }
   const sent = await sendRouterCall({ chain, wallet, call: { to: router, data }, onSubmitted: (hash) => onHash(hash, plan.step) })
   if (sent.status !== "success") throw new Error("The transaction reverted.")
-  return sent.hash
+  // What the chain moved in the hub asset: a stake's pull less its fee, an unstake's payout plus the fee kept from it.
+  // A stake from supply shares moves shares, not the asset, and keeps the reviewed amount.
+  const moved =
+    plan.kind === "unstake"
+      ? { direction: "in" as const, fee: feeOn("unstake", plan.feeBasis) }
+      : plan.kind === "stake" && !plan.fromShares
+        ? { direction: "out" as const, fee: feeOn("stake", plan.feeBasis) }
+        : null
+  const executedAmount = moved
+    ? executedTokenAmount({ logs: sent.logs, wallet: wallet.account, token: config.asset, ...moved })
+    : null
+  return { hash: sent.hash, ...(executedAmount !== null ? { executedAmount } : {}) }
 }
 
 /**
@@ -505,9 +528,12 @@ export async function planUmbrellaWalletSteps(
   amount: bigint,
   symbol: string,
   priceUsd8 = 0n,
+  /** The wallet's call mode; the connected wallet's when not given. */
+  mode?: CallMode | null,
 ): Promise<WalletStep[] | null> {
   if (action !== "stake" && action !== "stakeSupply" && action !== "unstake") return null
   try {
+    const calls = mode !== undefined ? mode : await walletCallMode(config.chainId)
     const client = readClient(config.chainId)
     const routers = routerAddresses(config.chainId)
     if (!routers) return null
@@ -529,14 +555,15 @@ export async function planUmbrellaWalletSteps(
           { token: config.asset, amount: fee },
         ],
         symbolOf: (token) => (isAddressEqual(token, config.asset) ? symbol : undefined),
+        calls,
       })
-      return [...pull, TRANSACTION_STEP]
+      return walletWindows([...pull, TRANSACTION_STEP], calls)
     }
     if (plan.kind !== "unstake") return null
     const allowance = await client.readContract({ address: config.stakeToken, abi: erc20Abi, functionName: "allowance", args: [account, router] })
     if (allowance >= plan.stakeShares) return [TRANSACTION_STEP]
-    const permit = await hasTokenPermit(chain, config.stakeToken, account, config.chainId)
-    return [{ kind: permit ? "permit" : "approve", token: config.stakeToken }, TRANSACTION_STEP]
+    const permit = !calls && (await hasTokenPermit(chain, config.stakeToken, account, config.chainId))
+    return walletWindows([{ kind: permit ? "permit" : "approve", token: config.stakeToken }, TRANSACTION_STEP], calls)
   } catch {
     return null
   }

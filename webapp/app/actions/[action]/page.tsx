@@ -1,29 +1,36 @@
 import { connection } from "next/server"
 import { headers } from "next/headers"
 import { ActionLinkGate, RememberActionLink } from "@/app/components/action-page/action-link-gate"
-import { ActionPageClient } from "@/app/components/action-page/action-page-client"
+import { OldActionLinkRedirect, ReadableActionPage } from "@/app/components/action-page/readable-action-page"
 import { FreshOnEachVisit } from "@/app/components/action-page/fresh-on-each-visit"
-import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contracts"
-import { actionOfWord, actionPagePath, resolveActionCloseHref } from "@/app/lib/action-system/contracts"
+import type { ActionKind, ActionProduct, ActionRef } from "@/app/lib/action-system/contracts"
+import { actionOfWord, actionPagePath } from "@/app/lib/action-system/contracts"
+import { actionOfPageWord } from "@/app/lib/action-system/action-words"
+import { actionBandAt, actionSlugTarget, assetInPoolSpoke } from "@/app/lib/action-system/action-links"
 import { openedFromApp } from "@/app/lib/action-system/opened-from-app"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { localizedTitle } from "@/app/lib/i18n/server-title"
 import type { Metadata } from "next"
-import { notFound, redirect } from "next/navigation"
+import { notFound } from "next/navigation"
 import { fetchCollateralMarketDocs } from "@/app/lib/detail-page/collateral-bands-server"
 import { frozenMarketRedirect, frozenRefuses } from "@/app/lib/borrow-system/frozen-bands"
+import { addressNetworkOfMode } from "@/app/lib/market-address/book"
+import { readChainAddressesNow } from "@/app/lib/market-address/server"
+import { readNetworkMode } from "@/app/lib/network-mode/server"
 import { PageTransition } from "@/app/components/page-transition"
+
+type Query = Record<string, string | string[] | undefined>
 
 type PageProps = {
   params: Promise<{ action: string }>
-  searchParams: Promise<Record<string, string | string[] | undefined>>
+  searchParams: Promise<Query>
 }
 
 function readParam(value: string | string[] | undefined) {
   return typeof value === "string" ? value : undefined
 }
 
-function queryKey(query: Record<string, string | string[] | undefined>): string {
+function queryKey(query: Query): string {
   return new URLSearchParams(
     Object.entries(query).flatMap(([key, value]) => (Array.isArray(value) ? value.map((v) => [key, v]) : value === undefined ? [] : [[key, value]])),
   ).toString()
@@ -59,10 +66,26 @@ const ACTION_TITLES: Record<ActionProduct, Partial<Record<ActionKind, string>>> 
   },
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+/** The action a request names: a readable address as next.config.mjs serves it (`__page`), else an old /actions/<word> one. */
+function actionOf(word: string, query: Query): (ActionRef & { readable: boolean }) | null {
+  const page = readParam(query.__page)
+  const action = page ? actionOfPageWord(page, word.toLowerCase()) : actionOfWord(word)
+  return action && { ...action, readable: Boolean(page) }
+}
+
+/** The address the visitor sees, as the page's links write it: page, pool, word, ordinal, then the query it shows. */
+function readableHref(word: string, query: Query): string {
+  const shown = new URLSearchParams(
+    Object.entries(query).flatMap(([key, value]) => (typeof value === "string" && !key.startsWith("__") ? [[key, value]] : [])),
+  )
+  const path = [readParam(query.__page), readParam(query.__slug)?.toLowerCase(), word.toLowerCase(), readParam(query.__n)].filter(Boolean).join("/")
+  return `/${path}${shown.size ? `?${shown.toString()}` : ""}`
+}
+
+export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   await connection()
   const { action: word } = await params
-  const action = actionOfWord(word)
+  const action = actionOf(word, await searchParams)
   if (!action) {
     return buildSeoMetadata({
       title: "Action unavailable",
@@ -81,21 +104,44 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function ActionPage({ params, searchParams }: PageProps) {
   await connection()
-  const action = actionOfWord((await params).action)
+  const { action: word } = await params
+  const query = await searchParams
+  const action = actionOf(word, query)
   if (!action) notFound()
   if (!openedFromApp(await headers())) return <ActionLinkGate />
   const { product, kind } = action
-  const query = await searchParams
-  // A link to a new pledge or loop on a frozen old band opens on its pool's active band, as the band's detail page moves to the active one. Read only for the actions a frozen market refuses.
-  const market = readParam(query.market)
-  if (market && frozenRefuses(product, kind)) {
-    const moved = frozenMarketRedirect(product, kind, market, await fetchCollateralMarketDocs())
-    if (moved) {
-      const next: Record<string, string> = {}
-      for (const [key, value] of Object.entries(query)) if (typeof value === "string") next[key] = key === "market" ? moved : value
-      redirect(actionPagePath(product, kind, next))
+  const shown: Record<string, string> = {}
+  for (const [key, value] of Object.entries(query)) if (typeof value === "string" && !key.startsWith("__")) shown[key] = value
+  // An old link opens today's address, the ids it names kept in this tab for the page.
+  if (!action.readable) return <OldActionLinkRedirect product={product} kind={kind} query={shown} />
+
+  const slug = readParam(query.__slug)?.toLowerCase()
+  const network = addressNetworkOfMode(await readNetworkMode()) ?? "sepolia"
+  let target = slug ? actionSlugTarget(product, network, slug) : null
+  if (slug && !target && network === "sepolia") {
+    await readChainAddressesNow()
+    target = actionSlugTarget(product, network, slug)
+  }
+  // A pool the network does not list is not found, as its market page is.
+  if (slug && !target) notFound()
+
+  // A new pledge or loop on a frozen old band opens on its pool's active band, as the band's page moves to the active one.
+  const moves: Record<string, string> = {}
+  if (target && target.kind !== "asset" && frozenRefuses(product, kind)) {
+    const docs = await fetchCollateralMarketDocs()
+    for (const id of target.ids) {
+      const moved = frozenMarketRedirect(product, kind, id, docs)
+      if (moved) moves[id] = moved
     }
   }
+  const asked = readParam(query.asset)
+  // An ordinal on a pool of several bands names one of them (`/borrow/gho-usdc-0.01/pledge/2`).
+  const band = target ? actionBandAt(target, Number(readParam(query.__n) ?? 0)) : null
+  const opens = band ?? target?.id
+  // A market the book could not name rides in the query (`/borrow/pledge?market=…`).
+  const marketId = target && target.kind !== "asset" && opens ? (moves[opens] ?? opens) : slug ? undefined : readParam(query.market)
+  const assetId =
+    target?.kind === "asset" ? target.id : asked && target?.kind === "pool" ? (assetInPoolSpoke(target.path, asked) ?? asked) : asked
 
   return (
     <PageTransition>
@@ -103,15 +149,15 @@ export default async function ActionPage({ params, searchParams }: PageProps) {
       <main>
         <RememberActionLink />
         <FreshOnEachVisit query={queryKey(query)}>
-          <ActionPageClient
+          <ReadableActionPage
             product={product}
             kind={kind}
-            closeHref={resolveActionCloseHref(product, readParam(query.return))}
-            initialAssetId={readParam(query.asset)}
-            initialMarketId={readParam(query.market)}
+            href={readableHref(word, query)}
+            moves={moves}
+            bandNamed={Boolean(band)}
+            initialMarketId={marketId}
+            initialAssetId={assetId}
             initialAmount={readAmount(query.amount)}
-            initialPositionId={readParam(query.position)}
-            initialDebtId={readParam(query.debt)}
             initialLeverage={readParam(query.leverage)}
           />
         </FreshOnEachVisit>

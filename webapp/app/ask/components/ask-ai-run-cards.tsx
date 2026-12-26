@@ -1,20 +1,17 @@
 "use client"
 
-import { cn } from "@/lib/utils"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { fixedDigits, formatDate, formatPercent } from "@/app/lib/format"
 import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
-import { RiskLevelPill, SectionCard } from "@/app/borrow/_detail/ui"
-import { ActionCard, ActionMetricsBlock } from "@/app/components/action-page/action-metrics"
 import { TokenIcon } from "@/app/components/token-icon"
-import type { RiskLevel as DetailRiskLevel } from "@/app/lib/borrow-detail"
-import type { ActionMetricRow, ActionMetricTone } from "@/app/lib/action-system/contracts"
+import type { ActionMetricTone } from "@/app/lib/action-system/contracts"
+import { RISKY_HEALTH_FACTOR } from "@/app/lib/health/health-factor-bands"
 import type { AskAiRun } from "@/convex/lib/askAI/modeRun"
 import type { AskAiAction, AskAiWidget } from "@/convex/lib/askAI/widgets"
 import type { RiskLevel } from "@/convex/lib/askAI/positionContext"
 import { isPriceChartWidget, LazyAskAIPriceChart } from "./ask-ai-price-chart-lazy"
-import { AskAIFitTable } from "./ask-ai-fit-table"
+import { AskAIFigureTable, AskAIFitTable } from "./ask-ai-fit-table"
 
 const COPY = {
   positionRisk: "Position risk",
@@ -58,11 +55,11 @@ const COPY = {
   source: "Source",
   feeWindow: "fee window",
   asOf: "as of",
+  status: "Status",
 } as const
 
-function toDetailRiskLevel(level: RiskLevel): DetailRiskLevel {
-  return level === "critical" ? "high" : level === "elevated" ? "elevated" : "low"
-}
+/** The cards' labels, each translated in every locale. */
+export const RUN_CARD_LABELS: readonly string[] = Object.values(COPY)
 
 function toneFromRisk(level: RiskLevel): ActionMetricTone {
   return level === "critical" ? "danger" : level === "elevated" ? "warning" : "default"
@@ -80,7 +77,7 @@ export function AskAiRunCards({ run }: { run: AskAiRun }) {
   const hf = (value: number | null) => (value === null ? "∞" : formatHealthFactor(value))
 
   return (
-    <div className="flex w-full flex-col gap-4" data-testid="ask-ai-run-cards" data-mode={run.mode}>
+    <div className="flex w-full min-w-0 flex-col gap-5" data-testid="ask-ai-run-cards" data-mode={run.mode}>
       {run.narrative ? <p className="text-sm text-foreground">{run.narrative}</p> : null}
       {run.widgets.map((widget, index) => (
         <Widget
@@ -110,184 +107,160 @@ function Widget({ widget, ...fmt }: { widget: AskAiWidget } & Fmt) {
   const { t, money, pct, ratioPct, hf } = fmt
   if (isPriceChartWidget(widget)) return <LazyAskAIPriceChart widget={widget} />
   switch (widget.type) {
-    case "risk_summary": {
-      const rows: ActionMetricRow[] = [
-        { id: "health-factor", label: COPY.healthFactor, value: hf(widget.healthFactor) },
-        {
-          id: "liquidation-buffer",
-          label: COPY.liquidationBuffer,
-          value: pct(widget.bufferPct),
-          tone: toneFromRisk(widget.riskLevel),
-        },
-        { id: "current-ltv", label: COPY.currentLtv, value: ratioPct(widget.currentLtv) },
-      ]
+    case "risk_summary":
       return (
-        <SectionCard
+        <AskAIFigureTable
           title={t(COPY.positionRisk)}
-          chrome="plain"
-          bodyClassName="p-0"
-          rightSlot={<RiskLevelPill level={toDetailRiskLevel(widget.riskLevel)} size="md" />}
-        >
-          <ActionMetricsBlock rows={rows} />
-        </SectionCard>
+          contentKey={JSON.stringify(["risk", widget.healthFactor, widget.bufferPct, widget.currentLtv, widget.riskLevel])}
+          rows={[
+            { id: "health-factor", label: t(COPY.healthFactor), values: [hf(widget.healthFactor)] },
+            {
+              id: "liquidation-buffer",
+              label: t(COPY.liquidationBuffer),
+              values: [<span className={TONE_TEXT[toneFromRisk(widget.riskLevel)]}>{pct(widget.bufferPct)}</span>],
+            },
+            { id: "current-ltv", label: t(COPY.currentLtv), values: [ratioPct(widget.currentLtv)] },
+          ]}
+        />
       )
-    }
     case "borrow_capacity": {
       const c = widget.capacity
-      const rows: ActionMetricRow[] = [
-        { id: "available-now", label: COPY.availableNow, value: money(c.availableUsd) },
-        { id: "max-borrow", label: COPY.maxBorrow, value: money(c.maxDebtUsd) },
-        ...c.atHfTargets.map((target) => ({
-          id: `hf-target-${target.healthFactor}`,
-          label: `${t(COPY.borrowableAtHf)} ${fixedDigits(target.healthFactor, 2)}`,
-          value: money(target.borrowableUsd),
-        })),
-      ]
       return (
-        <SectionCard title={t(COPY.borrowCapacity)} chrome="plain" bodyClassName="p-0">
-          <ActionMetricsBlock rows={rows} />
-        </SectionCard>
+        <AskAIFigureTable
+          title={t(COPY.borrowCapacity)}
+          contentKey={JSON.stringify(["capacity", c])}
+          rows={[
+            { id: "available-now", label: t(COPY.availableNow), values: [money(c.availableUsd)] },
+            { id: "max-borrow", label: t(COPY.maxBorrow), values: [money(c.maxDebtUsd)] },
+            ...c.atHfTargets.map((target) => ({
+              id: `hf-target-${target.healthFactor}`,
+              label: `${t(COPY.borrowableAtHf)} ${fixedDigits(target.healthFactor, 2)}`,
+              values: [money(target.borrowableUsd)],
+            })),
+          ]}
+        />
       )
     }
     case "collateral_breakdown":
       if (widget.legs.length === 0) return null
       return (
-        <SectionCard title={t(COPY.collateralBreakdown)}>
-          <AskAIFitTable
-            columns={[t(COPY.asset), t(COPY.weight), t(COPY.value), t(COPY.feeApr), t(COPY.range)]}
-            contentKey={JSON.stringify(
-              widget.legs.map((leg) => [leg.symbol, ratioPct(leg.weight), money(leg.valueUsd), pct(leg.feeApr7dPct), leg.inRange]),
-            )}
-            defaultFigure={1}
-            rows={widget.legs.map((leg) => ({
-              id: leg.symbol,
-              name: (
-                <span className="flex min-w-0 items-center gap-2">
-                  <TokenIcon symbol={leg.symbol} size="sm" />
-                  <span className="min-w-0 truncate font-medium" title={leg.symbol}>
-                    {leg.symbol}
-                  </span>
+        <AskAIFitTable
+          variant="prose"
+          rightFigures={[0, 1, 2]}
+          columns={[t(COPY.collateralBreakdown), t(COPY.weight), t(COPY.value), t(COPY.feeApr), t(COPY.range)]}
+          contentKey={JSON.stringify(
+            widget.legs.map((leg) => [leg.symbol, ratioPct(leg.weight), money(leg.valueUsd), pct(leg.feeApr7dPct), leg.inRange]),
+          )}
+          defaultFigure={1}
+          rows={widget.legs.map((leg) => ({
+            id: leg.symbol,
+            name: (
+              <span className="flex min-w-0 items-center gap-2">
+                <TokenIcon symbol={leg.symbol} size="sm" />
+                <span className="min-w-0 truncate" title={leg.symbol}>
+                  {leg.symbol}
                 </span>
+              </span>
+            ),
+            figures: [
+              ratioPct(leg.weight),
+              money(leg.valueUsd),
+              pct(leg.feeApr7dPct),
+              leg.inRange == null ? "—" : (
+                <span className={leg.inRange ? "text-success" : "text-danger"}>{leg.inRange ? t(COPY.inRange) : t(COPY.outOfRange)}</span>
               ),
-              figures: [
-                ratioPct(leg.weight),
-                money(leg.valueUsd),
-                pct(leg.feeApr7dPct),
-                leg.inRange == null ? (
-                  "—"
-                ) : (
-                  <span className={cn("inline-flex items-center gap-1.5", leg.inRange ? "text-success" : "text-danger")}>
-                    <span className={cn("size-1.5 rounded-full", leg.inRange ? "bg-success" : "bg-danger")} />
-                    {leg.inRange ? t(COPY.inRange) : t(COPY.outOfRange)}
-                  </span>
-                ),
-              ],
-            }))}
-          />
-        </SectionCard>
+            ],
+          }))}
+        />
       )
     case "liquidation_boundary": {
       const liq = widget.boundary.liquidationPriceShockPct
       return (
-        <SectionCard
-          title={t(COPY.liquidationBoundary)}
-          rightSlot={
-            <span className="text-xs text-muted-foreground tabular-nums">
+        <section aria-label={t(COPY.liquidationBoundary)} className="flex min-w-0 flex-col gap-2 text-sm">
+          <div className="flex items-baseline justify-between gap-3 border-b border-border pb-2">
+            <span className="min-w-0 truncate font-medium text-foreground">{t(COPY.liquidationBoundary)}</span>
+            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
               {liq == null ? t(COPY.noLiquidationRisk) : `${t(COPY.liquidatesAt)} ${formatPercent(liq)}`}
             </span>
-          }
-        >
+          </div>
           <BoundaryChart points={widget.boundary.points} liquidationShockPct={liq} />
-        </SectionCard>
+        </section>
       )
     }
     case "carry_summary": {
       const c = widget.carry
       if (c.netCarryPerDayUsd == null && c.projected7dUsd == null && c.projected30dUsd == null) return null
-      const rows: ActionMetricRow[] = [
-        {
-          id: "net-per-day",
-          label: COPY.perDay,
-          value: money(c.netCarryPerDayUsd),
-          tone: c.netCarryPerDayUsd == null ? "default" : c.netCarryPerDayUsd >= 0 ? "positive" : "danger",
-        },
-        { id: "net-7-day", label: COPY.sevenDay, value: money(c.projected7dUsd) },
-        { id: "net-30-day", label: COPY.thirtyDay, value: money(c.projected30dUsd) },
-      ]
+      const tone = c.netCarryPerDayUsd == null ? "default" : c.netCarryPerDayUsd >= 0 ? "default" : "danger"
       return (
-        <SectionCard title={t(COPY.netCarry)} chrome="plain" bodyClassName="p-0">
-          <ActionMetricsBlock rows={rows} />
-        </SectionCard>
+        <AskAIFigureTable
+          title={t(COPY.netCarry)}
+          contentKey={JSON.stringify(["carry", c])}
+          rows={[
+            { id: "net-per-day", label: t(COPY.perDay), values: [<span className={TONE_TEXT[tone]}>{money(c.netCarryPerDayUsd)}</span>] },
+            { id: "net-7-day", label: t(COPY.sevenDay), values: [money(c.projected7dUsd)] },
+            { id: "net-30-day", label: t(COPY.thirtyDay), values: [money(c.projected30dUsd)] },
+          ]}
+        />
       )
     }
     case "fee_vs_interest":
       if (widget.feePerDayUsd == null && widget.interestPerDayUsd == null) return null
       return (
-        <SectionCard title={t(COPY.feesVsInterest)}>
-          <FeeVsInterestBars
-            feePerDayUsd={widget.feePerDayUsd}
-            interestPerDayUsd={widget.interestPerDayUsd}
-            money={money}
-            feeLabel={t(COPY.lpFees)}
-            interestLabel={t(COPY.interest)}
-          />
-        </SectionCard>
+        <AskAIFigureTable
+          title={t(COPY.feesVsInterest)}
+          contentKey={JSON.stringify(["fees", widget.feePerDayUsd, widget.interestPerDayUsd])}
+          rows={[
+            { id: "lp-fees", label: t(COPY.lpFees), values: [money(widget.feePerDayUsd)] },
+            { id: "interest", label: t(COPY.interest), values: [money(widget.interestPerDayUsd)] },
+          ]}
+        />
       )
     case "stress_tiles":
       return (
-        <SectionCard title={t(COPY.priceShockScenarios)}>
-          <div className="grid grid-cols-3 gap-2">
-            {widget.presets.map((preset) => {
-              const state = preset.liquidated
-                ? "bad"
-                : preset.healthFactor != null && preset.healthFactor < 1.5
-                  ? "warn"
-                  : "ok"
-              return (
-                <div key={preset.priceShockPct} className="rounded-radius-md border border-border p-3 text-center">
-                  <div className="text-[11px] font-semibold text-muted-foreground tabular-nums">
-                    {formatPercent(preset.priceShockPct)}
-                  </div>
-                  <div className="my-1 text-lg font-bold tabular-nums">{hf(preset.healthFactor)}</div>
-                  <StressPill state={state} t={t} />
-                </div>
-              )
-            })}
-          </div>
-        </SectionCard>
+        <AskAIFigureTable
+          title={t(COPY.priceShockScenarios)}
+          columns={[t(COPY.healthFactor), t(COPY.status)]}
+          contentKey={JSON.stringify(["stress", widget.presets])}
+          rows={widget.presets.map((preset) => {
+            const state = preset.liquidated ? "bad" : preset.healthFactor != null && preset.healthFactor < RISKY_HEALTH_FACTOR ? "warn" : "ok"
+            return {
+              id: String(preset.priceShockPct),
+              testId: "ask-ai-stress-row",
+              label: <span className="tabular-nums">{formatPercent(preset.priceShockPct)}</span>,
+              values: [hf(preset.healthFactor), <StressState state={state} t={t} />],
+            }
+          })}
+        />
       )
     case "comparable_lp":
       return (
-        <SectionCard
-          title={t(COPY.comparableLps)}
-          rightSlot={<span className="text-xs text-muted-foreground">{t(COPY.rankedByNetApy)}</span>}
-        >
-          <AskAIFitTable
-            numbered
-            columns={[t(COPY.pool), t(COPY.feeApr), t(COPY.borrow), t(COPY.netApy)]}
-            contentKey={JSON.stringify(
-              widget.rows.map((row) => [row.id, row.label, pct(row.feeApr7dPct), pct(row.borrowApyPct ?? 0), pct(row.netApyPct)]),
-            )}
-            defaultFigure={2}
-            rows={widget.rows.map((row) => ({
-              id: row.id,
-              name: (
-                <span className="block truncate font-medium" title={row.label}>
-                  {row.label}
-                </span>
-              ),
-              figures: [pct(row.feeApr7dPct), pct(row.borrowApyPct ?? 0), <span className="font-medium">{pct(row.netApyPct)}</span>],
-            }))}
-          />
-        </SectionCard>
+        <AskAIFitTable
+          variant="prose"
+          numbered
+          rightFigures={[0, 1, 2]}
+          columns={[t(COPY.comparableLps), t(COPY.feeApr), t(COPY.borrow), t(COPY.netApy)]}
+          contentKey={JSON.stringify(
+            widget.rows.map((row) => [row.id, row.label, pct(row.feeApr7dPct), pct(row.borrowApyPct ?? 0), pct(row.netApyPct)]),
+          )}
+          defaultFigure={2}
+          rows={widget.rows.map((row) => ({
+            id: row.id,
+            name: (
+              <span className="block truncate" title={row.label}>
+                {row.label}
+              </span>
+            ),
+            figures: [pct(row.feeApr7dPct), pct(row.borrowApyPct ?? 0), pct(row.netApyPct)],
+          }))}
+        />
       )
     case "assumptions":
       return (
         <p className="text-xs text-muted-foreground tabular-nums">
-          <span className="font-medium text-foreground">{t(COPY.assumptions)}</span> · {widget.snapshotId} ·{" "}
-          {t(COPY.asOf)} {formatDate(new Date(widget.asOf), { dateStyle: "short", timeStyle: "medium" })} · {t(COPY.liqThreshold)}{" "}
-          {formatPercent(widget.liquidationThresholdPct)} · {t(COPY.feeWindow)} {widget.feeWindowDays}d ·{" "}
-          {t(COPY.source)}: {widget.provenance}
+          {t(COPY.assumptions)} · {widget.snapshotId} · {t(COPY.asOf)}{" "}
+          {formatDate(new Date(widget.asOf), { dateStyle: "short", timeStyle: "medium" })} · {t(COPY.liqThreshold)}{" "}
+          {formatPercent(widget.liquidationThresholdPct)} · {t(COPY.feeWindow)} {widget.feeWindowDays}d · {t(COPY.source)}:{" "}
+          {widget.provenance}
         </p>
       )
     default:
@@ -295,65 +268,16 @@ function Widget({ widget, ...fmt }: { widget: AskAiWidget } & Fmt) {
   }
 }
 
-function StressPill({ state, t }: { state: "ok" | "warn" | "bad"; t: (k: string) => string }) {
-  const cls =
-    state === "bad"
-      ? "bg-danger/10 text-danger"
-      : state === "warn"
-        ? "bg-warning/10 text-warning"
-        : "bg-success/10 text-success"
+const TONE_TEXT: Record<ActionMetricTone, string> = {
+  default: "",
+  positive: "text-success",
+  warning: "text-warning",
+  danger: "text-danger",
+}
+
+function StressState({ state, t }: { state: "ok" | "warn" | "bad"; t: (k: string) => string }) {
   const label = state === "bad" ? COPY.liquidated : state === "warn" ? COPY.nearLiquidation : COPY.safe
-  return <span className={cn("inline-flex rounded-xs px-1.5 py-0.5 text-[10px] font-medium", cls)}>{t(label)}</span>
-}
-
-function FeeVsInterestBars({
-  feePerDayUsd,
-  interestPerDayUsd,
-  money,
-  feeLabel,
-  interestLabel,
-}: {
-  feePerDayUsd: number | null
-  interestPerDayUsd: number | null
-  money: (v: number | null | undefined) => string
-  feeLabel: string
-  interestLabel: string
-}) {
-  const max = Math.max(feePerDayUsd ?? 0, interestPerDayUsd ?? 0, 1e-9)
-  const width = (v: number | null) => (v == null ? 0 : Math.max(0, (v / max) * 100))
-  return (
-    <div className="flex flex-col gap-2.5 text-sm">
-      <Bar label={feeLabel} value={money(feePerDayUsd)} widthPct={width(feePerDayUsd)} fillClass="bg-success" />
-      <Bar
-        label={interestLabel}
-        value={money(interestPerDayUsd)}
-        widthPct={width(interestPerDayUsd)}
-        fillClass="bg-danger"
-      />
-    </div>
-  )
-}
-
-function Bar({
-  label,
-  value,
-  widthPct,
-  fillClass,
-}: {
-  label: string
-  value: string
-  widthPct: number
-  fillClass: string
-}) {
-  return (
-    <div className="flex items-center gap-3">
-      <span className="w-20 shrink-0 text-muted-foreground">{label}</span>
-      <span className="h-4 flex-1 overflow-hidden rounded-xs bg-muted">
-        <span className={cn("block h-full rounded-xs", fillClass)} style={{ width: `${widthPct}%` }} />
-      </span>
-      <span className="w-16 shrink-0 text-right font-medium tabular-nums">{value}</span>
-    </div>
-  )
+  return <span className={state === "bad" ? "text-danger" : state === "warn" ? "text-warning" : "text-muted-foreground"}>{t(label)}</span>
 }
 
 function BoundaryChart({
@@ -403,22 +327,27 @@ function ActionsCard({
   hf: (v: number | null) => string
 }) {
   return (
-    <SectionCard title={t(COPY.suggestedActions)}>
-      <ActionCard className="divide-y divide-border/80 overflow-hidden">
-        {actions.map((action) => (
-          <div key={action.id} className="flex items-start justify-between gap-3 px-4 py-3">
-            <div>
-              <div className="text-sm font-medium">{action.label}</div>
-              <div className="text-xs text-muted-foreground">{action.rationale}</div>
-            </div>
-            {action.resultingHealthFactor != null ? (
-              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                → {hf(action.resultingHealthFactor)}
+    <AskAIFitTable
+      variant="prose"
+      rightFigures={[0]}
+      columns={[t(COPY.suggestedActions), t(COPY.healthFactor)]}
+      contentKey={JSON.stringify(actions.map((action) => [action.id, action.label, action.resultingHealthFactor]))}
+      rows={actions.map((action) => ({
+        id: action.id,
+        name: (
+          <span className="flex min-w-0 flex-col">
+            <span className="min-w-0 truncate" title={action.label}>
+              {action.label}
+            </span>
+            {action.rationale ? (
+              <span className="min-w-0 truncate text-xs text-muted-foreground" title={action.rationale}>
+                {action.rationale}
               </span>
             ) : null}
-          </div>
-        ))}
-      </ActionCard>
-    </SectionCard>
+          </span>
+        ),
+        figures: [action.resultingHealthFactor != null ? hf(action.resultingHealthFactor) : "—"],
+      }))}
+    />
   )
 }

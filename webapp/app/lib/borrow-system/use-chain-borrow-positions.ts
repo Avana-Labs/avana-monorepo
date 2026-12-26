@@ -208,7 +208,7 @@ export function useChainBorrowPositions(walletId: string): { refresh: () => void
   const discovery = useMemo(() => wallet && createBorrowAccountDiscovery(wallet), [wallet])
   const { isAuthenticated } = useConvexAuth()
   const principal = useQuery(api.wallet.positions.borrowPrincipal, wallet && isAuthenticated ? { wallet } : "skip")
-  // The catalog paints from the edge copy, the wallet's pointers from this device's last answer (Sepolia #1).
+  // The catalog paints from the edge copy, the wallet's pointers from this device's last answer.
   const catalog = useFastQuery(api.wallet.positions.borrowCatalog, wallet ? {} : "skip", { persist: true })
   const pointers = useFastQuery(api.wallet.positions.borrowAccountPointers, wallet ? { wallet } : "skip", { persist: true })
   const refs = useMemo<BorrowAccountsResult | undefined>(() => {

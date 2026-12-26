@@ -64,7 +64,7 @@ export function LiquidationRiskSection({ stats, className }: Props) {
               <span className={cn("leading-snug", STAT_LABEL_CLASS)}>{t(stat.label)}</span>
             </div>
             <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              {/* D7: the shared stat figure (20px), on one line. */}
+              {/* The shared stat figure (20px), on one line. */}
               <span className={cn("whitespace-nowrap text-foreground", STAT_VALUE_CLASS, statValueSizeClass(money(stat, stat.value)))}>
                 {money(stat, stat.value)}
               </span>

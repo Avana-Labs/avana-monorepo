@@ -161,7 +161,7 @@ describe("borrowResultToRecordArgs — collateral persistence", () => {
     expect(args.position?.collateral?.[0]?.collateralValueUsd6).toBe("750000000")
   })
 
-  it("stores this market's collateral on the position, not the whole wallet's (SQ1)", () => {
+  it("stores this market's collateral on the position, not the whole wallet's", () => {
     const result = {
       historyItem: {
         intentId: "intent-pledge-1",
@@ -210,7 +210,7 @@ describe("borrowResultToRecordArgs — collateral persistence", () => {
     expect(args.position?.collateralValueUsd6).toBe("10000000000")
   })
 
-  // SQ6 / SQ7: the server sums debtValueUsd6 per position, so each position carries only its own market's debt; a
+  // The server sums debtValueUsd6 per position, so each position carries only its own market's debt; a
   // wider total (the preview's) counted one debt once per pool and inflated total debt and health.
   it("stores this market's debt on the position, not another scope's", () => {
     const debt = (id: string, marketId: string, usd: bigint) => ({
@@ -328,7 +328,7 @@ describe("multiplyResultToRecordArgs — close persistence (regression: C-1)", (
     expect(args.position).toBeDefined()
     expect(args.position?.status).toBe("open")
     expect(args.position?.multiplier).toBe(1)
-    // Per-transaction leverage is carried through so hydrated history shows 2.2x → 1x (M-7).
+    // Per-transaction leverage is carried through so hydrated history shows 2.2x → 1x.
     expect(args.multiplierBefore).toBe(2.2)
     expect(args.multiplierAfter).toBe(1)
   })

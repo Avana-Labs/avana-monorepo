@@ -210,6 +210,15 @@ describe("ActionSuccessStage explorer link", () => {
     expect(stored[MINED]).toMatchObject({ symbol: "USDC", pairSymbol: "GHO" })
   })
 
+  it("dates the receipt right after the action, before the block is read", async () => {
+    render(
+      <DisplayPreferencesProvider>
+        <ActionSuccessStage success={success(MINED, 11155111)} />
+      </DisplayPreferencesProvider>,
+    )
+    expect(await screen.findByText("Transaction date")).toBeInTheDocument()
+  })
+
   it("gives a simulated Sandbox hash no explorer link", async () => {
     render(
       <DisplayPreferencesProvider>

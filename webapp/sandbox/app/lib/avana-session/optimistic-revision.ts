@@ -71,7 +71,7 @@ export function advanceRevisionOnSuccess(map: Map<string, number>, key: string |
  * `revision`. Preferred over advanceRevisionOnSuccess because it works for BOTH fresh writes
  * and idempotent replays: an idempotent CREATE replay (original response lost) leaves the map
  * empty, and the client-side +1 inference skips idempotent results — so the next write sent no
- * expectedRevision and the server rejected it with REVISION_REQUIRED (M-12). Seeding from the
+ * expectedRevision and the server rejected it with REVISION_REQUIRED. Seeding from the
  * server value keeps the map correct in every case.
  */
 export function seedRevisionFromReceipt(

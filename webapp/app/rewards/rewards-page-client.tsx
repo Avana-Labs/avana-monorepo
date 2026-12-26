@@ -395,7 +395,8 @@ export function RewardsPageClient() {
     if (wallet && linkOwed) void recordClientQuest("share-referral-link")
   }, [wallet, linkOwed])
   const heldBps = rewards?.activeRedemptions.reduce((sum, r) => sum + r.bps, 0) ?? 0
-  const canRedeem = rewards ? maxRedeemSteps(rewards.availablePoints, heldBps, rewards.redemption) > 0 : false
+  // Points kept from the last visit are shown, but Redeem waits for the live read.
+  const canRedeem = rewards && !rewards.kept ? maxRedeemSteps(rewards.availablePoints, heldBps, rewards.redemption) > 0 : false
   const redeemHref = canRedeem ? actionPagePath("rewards", "claim", { return: `/rewards?tab=${tab}` }) : undefined
 
   const { onClick: getStarted } = useTransactAccessCta()

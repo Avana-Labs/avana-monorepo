@@ -3,10 +3,14 @@
 import { useCallback } from "react"
 import { useRouter } from "next/navigation"
 import { NAV_BACK } from "@/app/components/page-transition"
+import { actionLinkState } from "@/app/lib/action-system/action-links"
 
+/** The page this action was opened from: kept with its link (action-links.ts), or an old link's `return`. */
 export function actionReturnParams(): { return?: string } {
   if (typeof window === "undefined") return {}
-  const value = new URLSearchParams(window.location.search).get("return")
+  const value =
+    actionLinkState(`${window.location.pathname}${window.location.search}`)?.return ??
+    new URLSearchParams(window.location.search).get("return")
   return value ? { return: value } : {}
 }
 

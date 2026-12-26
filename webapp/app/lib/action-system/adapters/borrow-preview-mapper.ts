@@ -4,10 +4,9 @@ import { formatFixed } from "@/app/lib/borrow-system/model"
 import type { TransactionPreview } from "@/app/lib/borrow-system/contracts"
 import type { ActionMetricRow, ActionPreviewUi, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { humanizeBlockedReason } from "@/app/lib/action-system/blocked-reason"
-import { marketBorrowApyFigures, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
-import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
+import { formatMaxLtvPct, marketBorrowApyFigures, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
+import { healthFactorBand, healthFactorRisk } from "@/app/lib/health/health-factor-bands"
 import {
-  BORROW_RISK_ACKNOWLEDGEMENT,
   SAFE_BORROW_HEALTH_FACTOR,
   borrowLimits,
   borrowRiskZone,
@@ -45,16 +44,16 @@ function hfTone(value: number | null): "default" | "positive" | "warning" | "dan
 function riskFromPreview(preview: TransactionPreview, healthAfter: number) {
   // A repay, or any action that lifts the health factor, is no risk: it warned "Borrowing gets tighter" at 1.20 → 1.36.
   if (healthAfter > hfToNumber(preview.before.healthFactorWad)) return null
-  const band = healthFactorBand(healthAfter)
-  if (preview.riskLabel === "danger" || band.id === "danger") {
+  const level = healthFactorRisk(healthAfter)
+  if (preview.riskLabel === "danger" || level === "danger") {
     return {
       level: "danger" as const,
       title: "This borrow puts your position at risk",
       message: `Health factor will drop to ${formatActionHealthFactor(healthAfter)} after this transaction. You are at risk of liquidation.`,
     }
   }
-  // One scale with the health badge: "Moderate" (1.75 to 2.5) is no risk, so the button never reads "Risky" beside a Moderate badge.
-  if (preview.riskLabel === "warning" || band.id === "watch") {
+  // One scale with the health badge: from 1.50 up ("Moderate", "Safe") is no risk, so the button never reads "Risky" there.
+  if (preview.riskLabel === "warning" || level === "warning") {
     return {
       level: "warning" as const,
       title: "Borrowing gets tighter",
@@ -92,7 +91,12 @@ function positionRows(preview: TransactionPreview, position: PositionYield | und
       moved("collateralValueUsd6") * position.collateralApy -
       (position.costsUsd + moved("totalBorrowedUsd6") * position.debtRate),
   }
-  const apy = (side: "before" | "after") => (equity[side] > 0.005 ? (earns[side] / equity[side]) * 100 : 0)
+  // On the collateral, as Portfolio states the position's net: one base on both sides, so the next visit's "before" is this "after".
+  const capital = {
+    before: fixedToNumber(preview.before.collateralValueUsd6, 6),
+    after: fixedToNumber(preview.after.collateralValueUsd6, 6),
+  }
+  const apy = (side: "before" | "after") => (capital[side] > 0.005 ? (earns[side] / capital[side]) * 100 : 0)
   return [
     {
       id: "position-apy",
@@ -100,13 +104,6 @@ function positionRows(preview: TransactionPreview, position: PositionYield | und
       value: formatActionPercentBeforeAfter(apy("before"), apy("after")),
       before: formatActionPercent(apy("before")),
       after: formatActionPercent(apy("after")),
-    },
-    {
-      id: "annual-earnings",
-      label: "Annual projected earnings",
-      value: formatActionUsdBeforeAfter(earns.before, earns.after),
-      before: formatActionUsd(earns.before),
-      after: formatActionUsd(earns.after),
     },
     balance,
   ]
@@ -221,7 +218,7 @@ export function mapBorrowTransactionPreviewToActionUi(
   const debtAfter = fixedToNumber(preview.after.totalBorrowedUsd6, 6)
   const beforeLtvPct = fixedToNumber(preview.before.currentLtvWad, 18) * 100
   const afterLtvPct = fixedToNumber(preview.after.currentLtvWad, 18) * 100
-  // Max and "Maximum safe borrow" stop at a health factor of 1.10 (F-055), within the borrowing power (the collateral factor, which in Aave V4 also ends at a health factor of 1.00) and the asset's available market liquidity.
+  // Max and "Maximum safe borrow" stop at a health factor of 1.10, within the borrowing power (the collateral factor, which in Aave V4 also ends at a health factor of 1.00) and the asset's available market liquidity.
   const borrowPowerCapUsd = options.maxBorrowUsd ?? borrowingPowerUsd(preview, "before")
   const liquidityUsd =
     options.availableLiquidityUsd != null && Number.isFinite(options.availableLiquidityUsd)
@@ -238,9 +235,8 @@ export function mapBorrowTransactionPreviewToActionUi(
   const zone = borrowRiskZone(options.amountUsd, limits)
   // Half a cent of slack so a Max that rounds up by a fraction of a cent still passes.
   const exceedsLiquidity = liquidityUsd != null && options.amountUsd > liquidityUsd + 0.005
+  // Max is the limit: past it the borrow is refused, with the reason.
   const allowed = preview.allowed && !exceedsLiquidity && zone !== "blocked"
-  // Past the safe maximum, down to a health factor of 1.00: allowed once the liquidation risk is accepted at Review.
-  const needsRiskAcknowledgement = allowed && zone === "acknowledge"
   const rawBlockedReason = preview.validationErrors[0] ?? ""
   const limitingCondition =
     limits.limitedBy === "health"
@@ -254,13 +250,7 @@ export function mapBorrowTransactionPreviewToActionUi(
     !allowed && options.amountUsd > maxBorrowUsd
       ? `Maximum safe borrow is ${formatActionUsd(maxBorrowUsd, { exact: true })}, limited by ${limitingCondition}.`
       : (humanizeBlockedReason(rawBlockedReason) ?? "Action unavailable")
-  const risk = needsRiskAcknowledgement
-    ? {
-        level: "danger" as const,
-        title: "Above the maximum safe borrow",
-        message: `Maximum safe borrow is ${formatActionUsd(maxBorrowUsd, { exact: true })}. This amount takes the health factor to ${formatActionHealthFactor(healthAfter)}, and Review asks you to accept the liquidation risk.`,
-      }
-    : riskFromPreview(preview, healthAfter)
+  const risk = riskFromPreview(preview, healthAfter)
   // Quoted as an APY, as Loop quotes the same debt, each rate rounded once: the premium is the rounded total less the rounded base, so the two figures shown add up (4.69% + 0.47% read as 5.15%).
   const rate = marketBorrowApyFigures(options.ratePct, options.riskPremiumBps)
   const premiumLabel = riskPremiumLabel(rate.premiumApyPct)
@@ -302,7 +292,7 @@ export function mapBorrowTransactionPreviewToActionUi(
         rawAfter: healthAfter,
         tone: hfTone(healthAfter),
       },
-      ...positionRows(preview, options.position).filter((row) => row.id !== "annual-earnings"),
+      ...positionRows(preview, options.position),
       liquidationPriceRow(preview, healthBefore, healthAfter),
       // On the basis of "Available to borrow" and Max: the safe maximum (a health factor of 1.10), not the collateral factor's full capacity, so the form and its summary name one figure ($3,984 read as $4,175).
       ...details([
@@ -327,7 +317,7 @@ export function mapBorrowTransactionPreviewToActionUi(
           ? [
               {
                 id: "liquidation-threshold",
-                label: "Liquidation threshold",
+                label: "Liquidation at",
                 value: formatActionPercent(options.liquidationThresholdPct),
               },
             ]
@@ -357,7 +347,6 @@ export function mapBorrowTransactionPreviewToActionUi(
     blockedReason: allowed ? null : blockedReason,
     validationErrors: preview.validationErrors,
     ...(preview.walletSteps ? { walletSteps: preview.walletSteps } : {}),
-    ...(needsRiskAcknowledgement ? { riskAcknowledgement: BORROW_RISK_ACKNOWLEDGEMENT } : {}),
     warnings: preview.warnings,
   }
 }
@@ -424,7 +413,7 @@ export function mapBorrowRepayPreviewToActionUi(
         before: formatActionUsd(beforeDebt),
         after: formatActionUsd(afterDebt),
       },
-      ...positionRows(preview, options.position).filter((row) => row.id !== "annual-earnings"),
+      ...positionRows(preview, options.position),
       borrowingPowerRow(preview),
       {
         id: "health-factor",
@@ -475,6 +464,8 @@ export function mapBorrowSupplyPreviewToActionUi(
     collateralSymbol: string
     borrowSymbol: string
     collateralFactorPct: number
+    /** The market's liquidation threshold: Max LTV keeps the safe margin under it, as the tables do. */
+    liquidationThresholdPct?: number
     riskPremiumPct?: number | null
     availableUsd: readonly [number, number]
     borrowableAssetsLabel: string
@@ -519,9 +510,9 @@ export function mapBorrowSupplyPreviewToActionUi(
     borrowSymbol: options.borrowSymbol,
     amountUsd: pledgeUsd,
     amountUsdLabel: formatActionUsd(pledgeUsd, { exact: true }),
-    // "Max LTV", the collateral factor's one name on every page.
+    // "Max LTV" as the tables show it: the safe borrow limit; the collateral factor is "Liquidation at".
     rateLabel: "Max LTV",
-    rateValue: formatActionPercent(options.collateralFactorPct),
+    rateValue: formatMaxLtvPct(options.collateralFactorPct, options.liquidationThresholdPct),
     marketLabel: "Market",
     marketValue: options.marketLabel,
     balanceLabel: maxPledgeUsd > 0 ? "Wallet balance" : "Borrow power",
@@ -556,6 +547,11 @@ export function mapBorrowSupplyPreviewToActionUi(
         },
       ]),
       ...creditScopeMetric(options.creditScopeLabel),
+      ...details(
+        options.collateralFactorPct > 0
+          ? [{ id: "liquidation-threshold", label: "Liquidation at", value: formatActionPercent(options.collateralFactorPct) }]
+          : [],
+      ),
       // The premium the market page shows; "Collateral risk 4.50%" was the liquidation gap under another name.
       ...details(
         !(options.riskPremiumPct != null && options.riskPremiumPct > 0)

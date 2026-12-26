@@ -82,10 +82,10 @@ const FIT_PHONE_FIGURE_COL = "w-[50%] sm:hidden"
 const FIT_COLUMNS: Record<DetailTransactionPreset, Partial<Record<DetailTransactionColumnId, FitColumn>>> = {
   standard: {
     time: { col: "w-[12%] max-sm:hidden sm:max-md:w-[14%] lg:max-xl:w-[14%]", ...FIT_TIME_EDGE },
-    type: { col: "w-[13%] max-sm:w-auto sm:max-md:w-[19%] lg:max-xl:w-[19%]", ...FIT_PHONE_START },
-    for: { col: "w-[26%] max-sm:hidden sm:max-md:w-[29%] lg:max-xl:w-[29%]", ...FIT_PHONE_HIDDEN },
-    usd: { col: "w-[16%] max-sm:hidden", ...FIT_PHONE_HIDDEN },
-    wallet: { col: "w-[25%] max-sm:hidden sm:max-md:w-[22%] lg:max-xl:w-[22%]", ...FIT_PHONE_HIDDEN },
+    type: { col: "w-[20%] max-sm:w-auto sm:max-md:w-[24%] lg:max-xl:w-[24%]", ...FIT_PHONE_START },
+    for: { col: "w-[24%] max-sm:hidden sm:max-md:w-[26%] lg:max-xl:w-[26%]", ...FIT_PHONE_HIDDEN },
+    usd: { col: "w-[15%] max-sm:hidden", ...FIT_PHONE_HIDDEN },
+    wallet: { col: "w-[19%] max-sm:hidden sm:max-md:w-[20%] lg:max-xl:w-[20%]", ...FIT_PHONE_HIDDEN },
   },
   pool: {
     time: { col: "w-[11%] max-sm:hidden sm:max-md:w-[14%] lg:max-xl:w-[14%]", ...FIT_TIME_EDGE },

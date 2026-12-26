@@ -132,6 +132,11 @@ export const loadChainMarketAddresses = requestCache(async (): Promise<MarketAdd
 /** One read of the chain's lists now, once per request, for an address the shared copy does not hold. */
 const loadFreshChainBook = requestCache(async (): Promise<BookRead> => readChainAddresses({ fresh: true }))
 
+/** Reads the chain's lists now (once per request) into the book, for a name the book does not hold yet; throws when they cannot be read. */
+export async function readChainAddressesNow(): Promise<void> {
+  if ((await loadFreshChainBook()).failed) throw new Error(MARKET_DATA_UNAVAILABLE)
+}
+
 export type AddressLookup =
   | { found: true; id: string }
   | { found: false; otherNetwork: AddressNetwork | null }

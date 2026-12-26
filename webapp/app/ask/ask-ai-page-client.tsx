@@ -6,12 +6,15 @@ import {
   AskAIProposalPanelCloseContext,
   AskAIProposalPanelContext,
   asProposal,
+  askedHere,
+  pendingCardOf,
   type AskAIProposal,
   type AskAIProposalOutcome,
 } from "./components/ask-ai-action-proposal"
 import { AskAISidePanel } from "./components/ask-ai-side-panel"
+import { chatContextUsage } from "./components/ask-ai-environment-store"
 import { writeChatAddress } from "./chat-history"
-import { answerPendingProposal } from "./components/ask-ai-voice"
+import { answerPendingProposal, proposalAnswerTaken, proposalAnswerWaits, runWhenShown, setKnownPendingCard } from "./components/ask-ai-voice"
 import { useClaimGuestThreads } from "@/app/ask/claim-guest-threads"
 import { getAppSettings } from "@/app/lib/settings/app-settings"
 import { trackEvent } from "@/app/lib/analytics/track-event"
@@ -82,7 +85,7 @@ import {
 } from "./sandbox-portfolio-snapshot"
 import { chainMarketRows, sandboxEarnMarkets, sandboxMarketRows, withoutRowLinks, type SandboxMarketRow } from "./sandbox-market-rows"
 import { applySandboxCheckinChanges, sandboxCheckinRows } from "./ask-ai-sandbox-checkins"
-import { borrowApyPct, formatLtvPct, riskPremiumRangeLabel } from "@/app/lib/borrow-market-rows"
+import { borrowApyPct, riskPremiumRangeLabel, shownMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { marketHref as marketPageHref } from "@/app/lib/market-address/book"
 
 type EnqueueTurnArgs = FunctionArgs<typeof api.askAI.enqueueTurn>
@@ -327,7 +330,7 @@ function withoutEmptyColumns<R extends { cells: string[] }>(columns: string[], r
   return [columns.filter((_, index) => kept[index]), rows.map((row) => ({ ...row, cells: row.cells.filter((_, index) => kept[index]) }))]
 }
 
-/** Two decimals in the viewer's digits and currency, as the market lists ("$32.00K → $29.90K" read alike, L7): to the cent under $10,000, compact from there. */
+/** Two decimals in the viewer's digits and currency, as the market lists ("$32.00K → $29.90K" read alike): to the cent under $10,000, compact from there. */
 const formatCompactUsd = (value: unknown, _oneDecimal = false): string | null => {
   if (typeof value !== "number" || !Number.isFinite(value)) return null
   if (Math.abs(value) < 10_000) return formatActionUsd(value, { exact: true })
@@ -724,8 +727,8 @@ export function buildFinancialCard(
               pctApy(m.netApyPct ?? m.apyPct, "") ?? NOT_APPLICABLE,
               leverageOf(m) ?? NOT_APPLICABLE,
               withPremium(pctApy(m.borrowApyPct, ""), m.riskPremiumPct) ?? NOT_APPLICABLE,
-              // The Loop page's Max LTV, as it writes it (73.5%).
-              typeof m.maxLtvPct === "number" && Number.isFinite(m.maxLtvPct) ? formatLtvPct(m.maxLtvPct) : NOT_APPLICABLE,
+              // The Loop page's Max LTV, as the rows carry it (already derived from the factor and threshold, so the words agree).
+              typeof m.maxLtvPct === "number" && Number.isFinite(m.maxLtvPct) ? `${shownMaxLtvPct(m.maxLtvPct)}%` : NOT_APPLICABLE,
               // The Loop page's section ("Stable Loops") where the row names it, as the list groups them.
               String(m.category ?? m.venueLabel ?? m.hubLabel ?? "Avana"),
             ],
@@ -1332,10 +1335,22 @@ export function AskAIPageClient({
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [handleNewThread])
 
+  /** A yes waiting for its card to show: its bubble is on screen at once, and goes if the card takes it. */
+  const [heldAnswer, setHeldAnswer] = useState<{ id: string; text: string; at: number } | null>(null)
+  /** The questions sent from this page: only their answers run a card the server confirmed. */
+  const sentHereRef = useRef(new Set<string>())
+
   const sendPrompt = useCallback(
     async (prompt: string, images: readonly AskAISentImage[] = []) => {
       if (!prompt && images.length === 0) return
-      if (images.length === 0 && answerPendingProposal(prompt)) return
+      // A yes or no for the waiting card runs it, or drops it; one no card takes goes on as a message.
+      if (images.length === 0 && answerPendingProposal(prompt)) {
+        const held = proposalAnswerWaits() ? { id: crypto.randomUUID(), text: prompt, at: Date.now() } : null
+        if (held) setHeldAnswer(held)
+        const taken = await proposalAnswerTaken()
+        if (held) setHeldAnswer((current) => (current?.id === held.id ? null : current))
+        if (taken) return
+      }
       const clientRequestId = crypto.randomUUID()
       const startedAt = Date.now()
       // Over the server's limit: the composer keeps such a message; any other way in is told here, not by the server.
@@ -1468,6 +1483,7 @@ export function AskAIPageClient({
         }
         trackEvent("ask_ai_question")
         const promptMessageId = queued.promptMessageId
+        if (typeof promptMessageId === "string") sentHereRef.current.add(promptMessageId)
         if (imageUrls.length && typeof promptMessageId === "string")
           setLocalImages((current) => ({ ...current, [promptMessageId]: imageUrls }))
         if (fileChips.length && typeof promptMessageId === "string")
@@ -1618,7 +1634,7 @@ export function AskAIPageClient({
   }, [cancelQueuedTurn, cancelRunningTurn, pendingTurn, resolvedActiveThreadId])
 
   const inLine = Boolean(turnQueue?.some((turn) => String(turn.id) === pendingTurn?.id && "waiting" in turn && turn.waiting))
-  const messages = useMemo<readonly ThreadMessage[]>(() => {
+  const turnMessages = useMemo<readonly ThreadMessage[]>(() => {
     const persistedMessages = shownMessages
     if (!pendingTurn) return persistedMessages
     const persistedPrompt = persistedMessages.some(
@@ -1664,6 +1680,36 @@ export function AskAIPageClient({
       })
     return [...persistedMessages, ...transient]
   }, [inLine, pendingTurn, shownMessages])
+  const messages = useMemo<readonly ThreadMessage[]>(
+    () =>
+      heldAnswer
+        ? [
+            ...turnMessages,
+            {
+              id: `${heldAnswer.id}-held`,
+              role: "user",
+              content: [{ type: "text", text: heldAnswer.text }],
+              attachments: [],
+              createdAt: new Date(heldAnswer.at),
+              metadata: { custom: {} },
+            },
+          ]
+        : turnMessages,
+    [heldAnswer, turnMessages],
+  )
+
+  // The waiting card, from the messages themselves: a yes said while its reply is still being written finds it.
+  const ranOnYesRef = useRef(new Set<string>())
+  useEffect(() => {
+    const pending = pendingCardOf(turnMessages, Date.now(), activeNetwork)
+    setKnownPendingCard(pending?.key ?? null, pending?.action ?? null)
+    // A yes that reached the server came back with its card marked confirmed: it runs once, when it shows, and only on the page that sent that yes.
+    if (pending?.confirmed && askedHere(turnMessages, pending.messageId, sentHereRef.current) && !ranOnYesRef.current.has(pending.key)) {
+      ranOnYesRef.current.add(pending.key)
+      runWhenShown(pending.key)
+    }
+  }, [activeNetwork, turnMessages])
+  useEffect(() => () => setKnownPendingCard(null), [])
 
   const runtime = useExternalStoreRuntime({
     messages,
@@ -1825,13 +1871,9 @@ export function AskAIPageClient({
             (Boolean(activeThreadId) && threadPageStatus === "LoadingFirstPage") ||
             (Boolean(resolvedActiveThreadId) && messagePageStatus === "LoadingFirstPage")
           }
-          usage={
-            richPartsByMessage.get(
-              messageResults.findLast(
-                (message) => message.role === "assistant" && Boolean(richPartsByMessage.get(message.id)?.usage),
-              )?.id ?? "",
-            )?.usage
-          }
+          usage={chatContextUsage(
+            messageResults.map((message) => (message.role === "assistant" ? richPartsByMessage.get(message.id)?.usage : undefined)),
+          )}
           model={
             richPartsByMessage.get(
               messageResults.findLast(

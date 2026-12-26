@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { fixedDigits, formatMultiple } from "@/app/lib/format"
+import { formatMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { liquidationBonusRange } from "@sandbox/app/lib/borrow-detail/risk-parameters"
 import { depositCapacityUsd, sandboxAssetFactors } from "@sandbox/app/lib/sandbox-data/risk-module"
 import type { PoolDetail, RiskAssessment } from "@/app/lib/borrow-detail/types"
@@ -43,6 +44,10 @@ export function seededHash(seed: string) {
 }
 
 const pct = (fraction: number, digits = 2) => `${(fraction * 100).toFixed(digits)}%`
+
+/** Max LTV as the tables show it: min(CF, LT / 1.10), never the raw collateral factor. */
+const loopMaxLtv = (market: LoopMarket) =>
+  formatMaxLtvPct(market.collateralFactor * 100, market.liquidationThreshold != null ? market.liquidationThreshold * 100 : undefined)
 
 function compactUsd(value: number): string {
   // Two decimals in K, one from M up.
@@ -118,10 +123,23 @@ export function sandboxLoopParameters(snapshot: readonly SandboxParameter[] | nu
     return { ...parameter, value: value ?? fallback ?? parameter.value }
   })
   const ids = new Set(fromSnapshot.map((parameter) => parameter.id))
-  return [...fromSnapshot, ...catalog.filter((entry) => !ids.has(entry.id))].filter((parameter) =>
-    reported(parameter.value),
-  )
+  return [...fromSnapshot, ...catalog.filter((entry) => !ids.has(entry.id))]
+    .filter((parameter) => reported(parameter.value))
+    .map((parameter) =>
+      parameter.id === "collateralFactor"
+        ? { ...parameter, label: "Max LTV", value: loopMaxLtv(market) }
+        : parameter.id === "liquidationThreshold"
+          ? { ...parameter, label: LIQUIDATION_AT }
+          : parameter,
+    )
 }
+
+/** The liquidation threshold under the one name the risk metrics use too. */
+const LIQUIDATION_AT = "Liquidation at"
+const THRESHOLD_NAME = "Liquidation threshold"
+
+/** A changelog entry's parameter under the page's name for it. */
+const pageName = (name: string) => (name.trim().toLowerCase() === THRESHOLD_NAME.toLowerCase() ? LIQUIDATION_AT : name)
 
 /** The max liquidation bonus (0..1) the parameters list: the top of the "2.50% – 5.00%" range. */
 export function maxLiquidationBonus(parameters: readonly SandboxParameter[], market: LoopMarket): number {
@@ -168,19 +186,31 @@ export function sandboxLoopChangelog(
   market: LoopMarket,
 ): SandboxChangelog {
   const entries = changelog ?? []
-  if (entries.length === 0) return catalogChangelog(parameters, market)
+  // Governance sets the collateral factor itself, not the Max LTV the parameters derive from it.
+  const factor = { id: "collateralFactor", label: "Collateral factor", value: pct(market.collateralFactor) }
+  const governed = parameters.map((parameter) =>
+    parameter.id === "collateralFactor"
+      ? { ...parameter, ...factor }
+      : parameter.id === "liquidationThreshold"
+        ? { ...parameter, label: THRESHOLD_NAME }
+        : parameter,
+  )
+  const named = (list: SandboxChangelog): SandboxChangelog => list.map((entry) => ({ ...entry, parameter: pageName(entry.parameter) }))
+  if (entries.length === 0) return named(catalogChangelog(governed, market))
   const aligned = new Set(["collateralFactor", "liquidationThreshold"])
   const byLabel = new Map(
-    parameters.filter((parameter) => aligned.has(parameter.id)).map((p) => [p.label.toLowerCase(), p.value] as const),
+    governed.filter((parameter) => aligned.has(parameter.id)).map((p) => [p.label.toLowerCase(), p.value] as const),
   )
   const seen = new Set<string>()
-  return entries.map((entry) => {
-    const key = entry.parameter.toLowerCase()
-    const current = byLabel.get(key)
-    if (current === undefined || seen.has(key)) return entry
-    seen.add(key)
-    return { ...entry, current }
-  })
+  return named(
+    entries.map((entry) => {
+      const key = entry.parameter.toLowerCase()
+      const current = byLabel.get(key)
+      if (current === undefined || seen.has(key)) return entry
+      seen.add(key)
+      return { ...entry, current }
+    }),
+  )
 }
 
 /** The risk card: the snapshot's assessment (a summary of the market's catalog values when the snapshot has none) with the Loop row's max leverage, collateral factor and threshold, and the Risk Module rows of the market's snapshot figures, its capacity used read against the parameters' Deposit capacity. */
@@ -192,7 +222,7 @@ export function sandboxLoopRisk(
 ): RiskAssessment {
   const listed: Record<string, string | undefined> = {
     leverage: formatMultiple(market.maxLeverage),
-    collateralFactor: pct(market.collateralFactor, 0),
+    collateralFactor: loopMaxLtv(market),
     lt: market.liquidationThreshold != null ? pct(market.liquidationThreshold, 0) : undefined,
   }
   const premiumBps = Math.round(Number(snapshot?.premiumBps ?? risk?.premiumBps ?? 0)) || 0
@@ -206,14 +236,15 @@ export function sandboxLoopRisk(
     metrics: [
       { id: "leverage", label: "Max leverage", value: listed.leverage! },
       { id: "collateralFactor", label: "Max LTV", value: listed.collateralFactor! },
-      ...(listed.lt ? [{ id: "lt", label: "Liquidation threshold", value: listed.lt }] : []),
+      ...(listed.lt ? [{ id: "lt", label: "Liquidation at", value: listed.lt }] : []),
     ],
   }
   return {
     ...base,
     metrics: base.metrics.map((metric) => {
       const value = listed[metric.id]
-      return value ? { ...metric, value } : metric
+      const label = metric.id === "collateralFactor" ? "Max LTV" : metric.id === "lt" ? "Liquidation at" : metric.label
+      return value ? { ...metric, label, value } : metric
     }),
     ...(snapshot?.slug
       ? {

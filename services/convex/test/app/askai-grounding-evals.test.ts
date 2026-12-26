@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest"
 import { compactPortfolioContext, unverifiedAnswerFigures } from "../../convex/askAIAgent"
 import { routeAskAITurn } from "../../convex/lib/askAI/domainGate"
-import { numbersIn, ungroundedNumbers } from "../../convex/lib/askAI/grounding"
+import { exampleAmounts, numbersIn, ungroundedNumbers } from "../../convex/lib/askAI/grounding"
 import { sandboxPortfolio } from "../../convex/lib/askAI/sandboxSnapshot"
 import { CASES, portfolio, READS, wallet } from "./askai-known-wallet"
 
@@ -128,5 +128,32 @@ describe("French and German figures", () => {
       ["1,234", 1234],
       ["2x", 2],
     ])
+  })
+})
+
+describe("the user's own target and an example amount", () => {
+  const read = { healthFactor: 1.8512, debtUsd: 321.35, borrowMoreToTarget: 69.94, healthAfterExample: 1.586 }
+  const question = "How much GHO can I borrow before it drops below 1.5?"
+
+  it("reads the target written with more decimals as one figure", () => {
+    expect(numbersIn("It drops below 1.50 after 69.94 GHO.").map((figure) => figure.text)).toEqual(["1.50", "69.94"])
+    expect(ungroundedNumbers("You can borrow 69.94 GHO more before it drops below 1.50.", read, question)).toEqual([])
+  })
+
+  it.each([
+    ["an if", "If you borrow 50 GHO, it would sit near 1.59."],
+    ["a sentence that starts with the action", "Borrowing 50 GHO would put you near 1.59."],
+    ["a say", "Say you repay another $200, it would rise."],
+  ])("takes a round amount after %s as an example", (_what, answer) => {
+    expect(ungroundedNumbers(answer, read, question)).toEqual([])
+  })
+
+  it("still checks amounts stated as facts or precise ones", () => {
+    expect(ungroundedNumbers("You can borrow 50 GHO more.", read, question)).toEqual(["50"])
+    expect(ungroundedNumbers("You borrowed 50 GHO, if I read it right.", read, question)).toEqual(["50"])
+    expect([...exampleAmounts("If you borrow 52.75 GHO, it would be 1.58.")]).toEqual([])
+    // A cue later in the sentence never clears the fact before it.
+    expect(ungroundedNumbers("You can borrow 50 GHO now, and if ETH falls it would drop.", read, question)).toEqual(["50"])
+    expect([...exampleAmounts("Repay 40 GHO first; say you then borrow 30 GHO, it would hold.")]).toEqual(["30"])
   })
 })

@@ -5,7 +5,7 @@ import { buildLendCatalogMarketsRecord } from "@sandbox/app/lib/lend-system/cata
 import { mergeConvexLendSnapshots, type LendConvexSnapshot } from "@sandbox/app/lib/lend-system/market-hydration"
 import { simulateDeposit } from "@sandbox/app/lib/lend-engine/simulation"
 
-// SQ9: in Sandbox the Lend and Borrow forms valued 30,000 USDC at $30,000 while the token line read $0.999693. The
+// In Sandbox the Lend and Borrow forms valued 30,000 USDC at $30,000 while the token line read $0.999693. The
 // Sandbox engine read its own price store and context, which nothing in the app fed or provided, so it fell back to
 // the $1 fixture. Both now read the app's live price.
 

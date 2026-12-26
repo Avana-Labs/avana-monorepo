@@ -2,12 +2,11 @@
 
 import Link from "next/link"
 import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
-import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import { formatDate } from "@/app/lib/format"
 import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { AskAIFitTable } from "./ask-ai-fit-table"
+import { AskAIFigureTable, AskAIFitTable } from "./ask-ai-fit-table"
 import { currentHref } from "@/app/lib/stored-links"
 
 export type AskAIFinancialResult = {
@@ -80,7 +79,8 @@ function ResultTable({ columns, rows }: { columns: string[]; rows: ResultRow[] }
   const venueInName = venue > 0 && names.some((name, index) => names.indexOf(name) !== index)
   return (
     <AskAIFitTable
-      className="mt-3"
+      variant="prose"
+      rightFigures={columns.slice(1).flatMap((_, index) => (rows.every((row) => !row.cells[index + 1] || row.cells[index + 1] === "—" || /\d/.test(row.cells[index + 1]!)) ? [index] : []))}
       columns={columns}
       contentKey={JSON.stringify([columns, rows.map((row) => [row.cells, row.tag ?? "", row.premiums ?? {}])])}
       defaultFigure={defaultFigureOf(columns)}
@@ -88,7 +88,7 @@ function ResultTable({ columns, rows }: { columns: string[]; rows: ResultRow[] }
       rows={rows.map((row) => ({
         id: row.id,
         testId: "ask-ai-result-row",
-        className: cn(row.href && "relative transition-colors hover:bg-muted/50"),
+        className: cn(row.href && "relative transition-colors hover:bg-muted/40"),
         name: <RowName row={row} />,
         oneFigureName: venueInName && row.cells[venue] ? <RowName row={row} sub={row.cells[venue]} /> : undefined,
         figures: row.cells.slice(1).map((cell, index) => {
@@ -117,63 +117,41 @@ export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialRes
     return [t(head), ...rest].join(" · ")
   }
   const title = label(result.title)
+  const changes = result.metrics.some((metric) => metric.after)
+  const table = result.columns?.length && result.rows?.length ? { columns: result.columns, rows: result.rows } : null
+  const notes = [
+    ...(result.badges ?? []),
+    ...(result.asOf ? [t("As of {date}").replace("{date}", formatDate(new Date(result.asOf), { dateStyle: "short", timeStyle: "medium" }))] : []),
+    ...(result.freshness === "stale" ? [t("Stale")] : result.freshness === "unavailable" ? [t("Unavailable")] : []),
+  ]
   return (
-    <section
-      aria-label={title}
-      className="w-full overflow-hidden rounded-2xl border border-border/60 bg-card p-4 text-sm shadow-sm shadow-black/[0.02]"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-medium text-foreground">{title}</h3>
-        {result.freshness ? (
-          <span
-            className={cn(
-              "rounded-full px-2 py-0.5 text-xs capitalize",
-              result.freshness === "fresh"
-                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                : result.freshness === "stale"
-                  ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                  : "bg-muted text-muted-foreground",
-            )}
-          >
-            {t(result.freshness === "fresh" ? "Fresh" : result.freshness === "stale" ? "Stale" : "Unavailable")}
-          </span>
-        ) : null}
-      </div>
-      {result.badges?.length ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {result.badges.map((label) => (
-            <Badge key={label} variant="secondary">
-              {label}
-            </Badge>
-          ))}
-        </div>
+    <section aria-label={title} className="flex w-full min-w-0 flex-col gap-4 text-sm" data-testid="ask-ai-financial-result">
+      {result.metrics.length ? (
+        <AskAIFigureTable
+          title={title}
+          columns={changes ? [t("Now"), t("After")] : [""]}
+          contentKey={JSON.stringify([title, result.metrics])}
+          rows={result.metrics.map((metric) => ({
+            id: metric.label,
+            label: label(metric.label),
+            values: changes ? [metric.value, metric.after ?? "—"] : [metric.value],
+          }))}
+        />
+      ) : table ? (
+        // No figures to head: the title is its own line above the rows.
+        <p className="-mb-2 font-medium text-foreground" data-testid="ask-ai-result-title">
+          {title}
+        </p>
       ) : null}
-      <dl className="mt-3 grid grid-cols-1 gap-x-5 gap-y-3 sm:grid-cols-2">
-        {result.metrics.map((metric, index) => (
-          <div
-            key={metric.label}
-            className={cn(
-              "min-w-0 border-t border-border/50 pt-2",
-              index === 0 && result.metrics.length > 1 && "sm:col-span-2",
-            )}
-          >
-            <dt className="text-xs text-muted-foreground">{label(metric.label)}</dt>
-            <dd
-              className={cn(
-                "mt-1 flex flex-wrap items-baseline gap-2 font-medium tabular-nums text-foreground",
-                index === 0 && "text-xl",
-              )}
-            >
-              <span>{metric.value}</span>
-              {metric.after ? <span className="text-muted-foreground">→ {metric.after}</span> : null}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {result.columns?.length && result.rows?.length ? <ResultTable columns={result.columns} rows={result.rows} /> : null}
-      {result.asOf ? (
-        <p className="mt-3 text-xs text-muted-foreground">
-          {t("As of {date}").replace("{date}", formatDate(new Date(result.asOf), { dateStyle: "short", timeStyle: "medium" }))}
+      {table ? <ResultTable columns={table.columns} rows={table.rows} /> : null}
+      {notes.length ? (
+        <p className="-mt-2 text-xs text-muted-foreground">
+          {notes.map((note, index) => (
+            <span key={`${index}-${note}`}>
+              {index > 0 ? " · " : null}
+              <span>{note}</span>
+            </span>
+          ))}
         </p>
       ) : null}
     </section>

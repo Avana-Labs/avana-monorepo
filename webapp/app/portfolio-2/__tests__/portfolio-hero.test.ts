@@ -65,7 +65,7 @@ describe("rangeLine", () => {
   })
 })
 
-// P18: the hero uses the detail pages' chart; each range ends on today's figure and an empty line runs flat.
+// The hero uses the detail pages' chart; each range ends on today's figure and an empty line runs flat.
 describe("portfolioChartFeed", () => {
   it("gives every range its points, ending on today's value, and carries the meta and format", () => {
     const feed = portfolioChartFeed({

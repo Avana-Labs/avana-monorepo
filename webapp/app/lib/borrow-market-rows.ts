@@ -9,6 +9,7 @@ import { lpTokenPriceUsd, type WeightedConstituent } from "@/app/lib/prices/lp-t
 import { canonicalPriceUsd } from "@/app/lib/prices/canonical"
 import { compareBorrowSections } from "@/app/lib/borrow-system/section-order"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
+import { maxBorrowLtv } from "@/app/lib/borrow-system/borrow-limits"
 
 export type BorrowDexId = string
 
@@ -79,6 +80,8 @@ export type BorrowPoolRow = {
   dexLabel: string
   chain?: string
   ltv: number
+  /** The market's liquidation threshold (%), when read: Max LTV is min(ltv, this / 1.10). */
+  liquidationThresholdPct?: number
   dexes: DexChip[]
   borrowableTokens: BorrowAssetVisual[]
   aprMin: number
@@ -105,6 +108,26 @@ export function poolLpTokenPriceUsd(pool: Pick<BorrowPoolRow, "constituents">): 
 export function formatLtvPct(ltv: number): string {
   const rounded = Math.round(ltv * 10) / 10
   return `${Number.isInteger(rounded) ? rounded : fixedDigits(rounded, 1)}%`
+}
+
+/** Max LTV (%) as every table and chip shows it: the most a borrow takes before the safe health factor of 1.10 (the Max and "Borrowing power" of every form). The collateral factor itself is where liquidation starts ("Liquidation at"). */
+export function maxLtvPctFromCollateralFactor(collateralFactorPct: number, liquidationThresholdPct = collateralFactorPct): number {
+  return maxBorrowLtv(collateralFactorPct, liquidationThresholdPct)
+}
+
+/** A Max LTV as shown: rounded down, so it never reads above where Max stops (81.8% reads "81%", not "82%"). */
+export function shownMaxLtvPct(maxLtvPct: number): number {
+  return Math.floor(maxLtvPct + 1e-9)
+}
+
+/** "68%" for a 75% collateral factor. */
+export function formatMaxLtvPct(collateralFactorPct: number, liquidationThresholdPct?: number): string {
+  return `${shownMaxLtvPct(maxLtvPctFromCollateralFactor(collateralFactorPct, liquidationThresholdPct))}%`
+}
+
+/** A Borrow pool row's Max LTV, from its collateral factor and liquidation threshold. */
+export function formatPoolMaxLtvPct(pool: Pick<BorrowPoolRow, "ltv" | "liquidationThresholdPct">): string {
+  return formatMaxLtvPct(pool.ltv, pool.liquidationThresholdPct)
 }
 
 /** Markets can mix native "ETH" and wrapped "WETH" labels for the same underlying collateral asset; collapse the bare native symbol to WETH so an identical asset never reads as two different tokens. */
@@ -236,7 +259,7 @@ export function borrowablePremiumLabel(asset: Pick<BorrowableAsset, "borrowApr" 
   return riskPremiumLabel(borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct).premiumApyPct)
 }
 
-/** The list then shows a placeholder, never one weighted figure: a list row cached by an older build carried a debt-weighted premium and no range, and Sepolia's first load read "+1.97%" where the asset page read "+1.83–2.20%" (R1#H1). */
+/** The list then shows a placeholder, never one weighted figure: a list row cached by an older build carried a debt-weighted premium and no range, and Sepolia's first load read "+1.97%" where the asset page read "+1.83–2.20%". */
 export function borrowableListPremiumLabel(asset: Pick<BorrowableAsset, "riskPremiumRange">): string | null | undefined {
   if (asset.riskPremiumRange === undefined) return undefined
   return riskPremiumRangeLabel(asset.riskPremiumRange)

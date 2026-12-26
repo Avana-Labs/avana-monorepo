@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { resolveSnapshotQuery } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
 import { sandboxLoopMarkets } from "../loop-markets"
+import { formatMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import {
   maxLiquidationBonus,
   sandboxLoopChangelog,
@@ -22,10 +23,35 @@ describe("Sandbox Loop detail data", () => {
     const changelog = sandboxLoopChangelog(content.changelog, parameters, market)
     expect(changelog.length).toBeGreaterThan(0)
     const newestCf = changelog.find((entry) => entry.parameter === "Collateral factor")
-    expect(newestCf?.current).toBe(parameters.find((p) => p.id === "collateralFactor")?.value)
+    // Governance sets the factor itself, not the Max LTV derived from it.
+    expect(newestCf?.current).toBe(`${(market.collateralFactor * 100).toFixed(2)}%`)
     const fallback = sandboxLoopChangelog([], parameters, market)
     expect(fallback.length).toBeGreaterThan(3)
     expect(fallback.every((entry) => entry.previous !== "—" && entry.current !== "—" && /^\d{4}-\d{2}-\d{2}$/.test(entry.date))).toBe(true)
+  })
+
+  it("states Max LTV as the tables do, never the raw collateral factor", async () => {
+    const parameters = sandboxLoopParameters((await read("multiply/riskParameters:getRiskParameters")).parameters, market)
+    const maxLtv = formatMaxLtvPct(market.collateralFactor * 100, market.liquidationThreshold != null ? market.liquidationThreshold * 100 : undefined)
+    expect(parameters.find((p) => p.id === "collateralFactor")).toMatchObject({ label: "Max LTV", value: maxLtv })
+    const snapshot = await resolveSnapshotQuery("markets:getMarketSnapshot", { scope: "multiply", slug: SLUG })
+    for (const risk of [await read("multiply/riskAssessment:getRisk"), null]) {
+      const metrics = sandboxLoopRisk(risk, market, snapshot, parameters).metrics
+      expect(metrics.find((m) => m.id === "collateralFactor")).toMatchObject({ label: "Max LTV", value: maxLtv })
+      expect(metrics.find((m) => m.id === "lt")?.label ?? "Liquidation at").toBe("Liquidation at")
+    }
+  })
+
+  it("names the liquidation threshold \"Liquidation at\" in the parameters and the changelog, as the risk metrics do", async () => {
+    const parameters = sandboxLoopParameters((await read("multiply/riskParameters:getRiskParameters")).parameters, market)
+    expect(parameters.find((p) => p.id === "liquidationThreshold")?.label).toBe("Liquidation at")
+    expect(parameters.some((p) => p.label === "Liquidation threshold")).toBe(false)
+    const content = await read("multiply/content:getContent")
+    for (const changelog of [sandboxLoopChangelog(content.changelog, parameters, market), sandboxLoopChangelog([], parameters, market)]) {
+      expect(changelog.some((entry) => entry.parameter === "Liquidation threshold")).toBe(false)
+      const newest = changelog.find((entry) => entry.parameter === "Liquidation at")
+      expect(newest?.current).toBe(`${(market.liquidationThreshold! * 100).toFixed(2)}%`)
+    }
   })
 
   it("gives the risk card the Loop row's figures and the Risk Module rows", async () => {

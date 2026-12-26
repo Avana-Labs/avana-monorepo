@@ -15,6 +15,18 @@ describe("lpAccountFigures", () => {
     expect(figures.tickPct).toBe(87.5)
   })
 
+  it("uses Max LTV as the limit: a debt at the safe maximum reads 100% used and fills the bar to the tick", () => {
+    // One factor for both, as Aave V4: Max LTV is 75 / 1.10 = 68.18%.
+    const collateralUsd = 1_000
+    const debtUsd = (collateralUsd * 75) / 100 / 1.1
+    const figures = lpAccountFigures({ collateralUsd, debtUsd, collateralFactorPct: 75, liquidationThresholdPct: 75 })
+    expect(figures.limitPct).toBeCloseTo(68.18, 2)
+    expect(figures.borrowLimitUsd).toBeCloseTo(681.82, 2)
+    expect(figures.usedPct).toBeCloseTo(100, 6)
+    expect(figures.availableUsd).toBeCloseTo(0, 6)
+    expect(figures.barFillPct).toBeCloseTo(figures.tickPct!, 6)
+  })
+
   it("never shows less than $0 available, and keeps the bar inside its track past the threshold", () => {
     const figures = lpAccountFigures({ collateralUsd: 1_000, debtUsd: 900, collateralFactorPct: 70, liquidationThresholdPct: 80 })
     expect(figures.availableUsd).toBe(0)
@@ -23,7 +35,8 @@ describe("lpAccountFigures", () => {
 
   it("leaves what a missing factor or no collateral needs null, never a guess", () => {
     expect(lpAccountFigures({ collateralUsd: 1_000, debtUsd: 100, collateralFactorPct: 70, liquidationThresholdPct: null })).toMatchObject({
-      borrowLimitUsd: 700,
+      // Without a threshold the factor is both, as the forms read it: 70 / 1.10.
+      borrowLimitUsd: 7_000 / 11,
       barFillPct: null,
       tickPct: null,
     })

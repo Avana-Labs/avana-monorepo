@@ -19,7 +19,7 @@ import {
 import { buildRepayPreviewModel } from "@/app/lib/borrow-system/preview-builders"
 import type { BorrowSystemState as AppBorrowSystemState } from "@/app/lib/borrow-system/model"
 
-// SQ5 / SQ6 / SQ7: in Sandbox the borrow form, the repay review and Portfolio read one account per market (as on chain)
+// In Sandbox the borrow form, the repay review and Portfolio read one account per market (as on chain)
 // and one borrow rate. A second pledged market on the same Spoke used to lift the form's health factor and "Available
 // to borrow" above Portfolio's, and the form's rate (base + modelled premium) read above Portfolio's (base × (1 +
 // the market's premium)).

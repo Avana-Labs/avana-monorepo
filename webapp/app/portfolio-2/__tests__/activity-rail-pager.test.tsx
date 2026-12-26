@@ -25,7 +25,7 @@ vi.mock("@/app/lib/activity/receipt-links", async (importOriginal) => ({
   useActiveChainExplorerBase: () => null,
 }))
 
-// P21: the rail's rows are the detail pages' transaction table, with the columns a rail has room for.
+// The rail's rows are the detail pages' transaction table, with the columns a rail has room for.
 describe("Activity rail rows as v4's compact list", () => {
   beforeEach(() => {
     nav.push.mockReset()
@@ -60,7 +60,7 @@ describe("Activity rail rows as v4's compact list", () => {
       primaryLabel: "WETH / USDC",
       secondaryLabel: "Pledge",
     }
-    // A dear token's amount stays short enough for the rail: three digits at most, the symbol whole (P21).
+    // A dear token's amount stays short enough for the rail: three digits at most, the symbol whole.
     const withdraw: PortfolioActivityRow = {
       id: "sim-wbtc",
       txHash: "sim-wbtc",
@@ -79,7 +79,7 @@ describe("Activity rail rows as v4's compact list", () => {
       </DisplayPreferencesProvider>,
     )
     const view = within(container)
-    // P27: v4's compact rows, with no header row or type column: the action and its token, the age, the amount.
+    // v4's compact rows, with no header row or type column: the action and its token, the age, the amount.
     expect(view.queryAllByRole("columnheader")).toHaveLength(0)
     const [supplyRow, pledgeRow, withdrawRow] = view.getAllByRole("link", { name: /View transaction/ })
     expect(supplyRow).toHaveTextContent("Deposit USDC")

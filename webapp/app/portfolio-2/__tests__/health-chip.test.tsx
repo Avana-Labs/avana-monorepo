@@ -7,7 +7,7 @@ import { HealthChip } from "../tabs/group-primitives"
 
 afterEach(cleanup)
 
-// P12: every Spoke group on the Borrow tab carries a health pill, one that owes nothing included.
+// Every Spoke group on the Borrow tab carries a health pill, one that owes nothing included.
 describe("HealthChip", () => {
   it("names a group's health factor and band", () => {
     render(<HealthChip value={1.74} />)

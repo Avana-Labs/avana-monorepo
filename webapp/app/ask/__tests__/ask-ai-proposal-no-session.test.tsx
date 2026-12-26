@@ -12,7 +12,7 @@ import { AskAIProposalPreview, asProposal } from "../components/ask-ai-action-pr
 
 afterEach(cleanup)
 
-// 22 Dec live Sepolia check, signed out: an earlier conversation reopened with a Borrow card, the card asked for the
+// Live Sepolia, signed out: an earlier conversation reopened with a Borrow card, the card asked for the
 // wallet's sessions that a visitor without a wallet has none of, and "Ask AI couldn't load" replaced the whole page.
 describe("an Ask AI action card without a wallet session", () => {
   it.each([

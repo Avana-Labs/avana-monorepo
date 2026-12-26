@@ -81,6 +81,11 @@ vi.mock("convex/react", async (importOriginal) => {
 
 import { WalletTab } from "../tabs/wallet-tab"
 import { livePriceByAssetId, recordedUnitBasis, walletPoolFacts, walletTabFigures } from "../tabs/wallet-tab-model"
+import { actionLinkState } from "@/app/lib/action-system/action-links"
+import { installMarketAddresses } from "@/app/lib/market-address/book"
+
+// The pool the Pledge link names, so its address carries the pool's name.
+installMarketAddresses([{ kind: "pool", id: "weth-usdc-full", path: "/borrow/sandbox/collateral/test-full/weth-usdc" }])
 
 const WALLET = "wallet-live"
 
@@ -168,13 +173,15 @@ describe("Portfolio 2 WalletTab", () => {
     const asset = within(row).getByTestId("portfolio2-lp-asset")
     expect(within(asset).getByText("v3 · Full range")).toBeTruthy()
     expect(within(asset).getByTestId("portfolio2-venue-icon").getAttribute("src")).toContain("uni")
-    expect(within(row).getByText("75%")).toBeTruthy()
-    expect(within(row).getByText("35 bps")).toBeTruthy()
+    // Max LTV is the band's safe borrow limit, as the Borrow tables read it: its 75% LTV held under its 80% liquidation
+    // threshold / 1.10 (72.7%, shown 72%), never the factor / 1.10 of the balance row (68%). The premium is named.
+    expect(within(row).getByText("72%")).toBeTruthy()
+    expect(within(row).getByText("Premium 0.35%")).toBeTruthy()
     expect(within(row).getByText("$700.00")).toBeTruthy()
     expect(within(row).getByText("In range")).toBeTruthy()
-    expect(within(row).getByRole("link", { name: "Pledge" }).getAttribute("href")).toBe(
-      "/actions/pledge?market=weth-usdc-full&return=%2Fportfolio%3Ftab%3Dwallet",
-    )
+    const pledge = within(row).getByRole("link", { name: "Pledge" }).getAttribute("href")!
+    expect(pledge).toBe("/borrow/weth-usdc-test/pledge")
+    expect(actionLinkState(pledge)).toEqual({ market: "weth-usdc-full", return: "/portfolio?tab=wallet" })
     // The pledged LP belongs to the Borrow tab.
     expect(screen.queryByText("$900.00")).toBeNull()
     const tables = screen.getAllByRole("table")
@@ -240,9 +247,10 @@ describe("wallet tab model", () => {
       range: { kind: "full", lowerPct: 0, upperPct: 0 },
       inRange: true,
       ltvPct: 75,
+      liquidationThresholdPct: 80,
       riskPremiumBps: 120,
     })
-    expect(walletPoolFacts(lpRow, { bands: [] })).toMatchObject({ venue: null, range: null, inRange: null, riskPremiumBps: null })
+    expect(walletPoolFacts(lpRow, { bands: [] })).toMatchObject({ venue: null, range: null, inRange: null, riskPremiumBps: null, ltvPct: 75, liquidationThresholdPct: null })
   })
 })
 

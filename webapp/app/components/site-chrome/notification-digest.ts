@@ -14,7 +14,7 @@ type Formatters = {
   alertBelow?: number
 }
 
-/** The alert level a position's sentence, health bar and chips all name: its own (set from its row, else the wallet's Settings level, which the digest already resolves), else the wallet's Settings level, never a fixed 2 (XM6). */
+/** The alert level a position's sentence, health bar and chips all name: its own (set from its row, else the wallet's Settings level, which the digest already resolves), else the wallet's Settings level, never a fixed 2. */
 export function alertLevelOf(item: Pick<DigestItem, "alertBelow">, settingsBelow?: number): number {
   return item.alertBelow ?? settingsBelow ?? DEFAULT_APP_SETTINGS.alerts.healthFactorBelow
 }

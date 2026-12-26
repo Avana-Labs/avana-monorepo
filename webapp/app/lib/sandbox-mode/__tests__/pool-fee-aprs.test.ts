@@ -12,7 +12,7 @@ import { sandboxLoopMarkets } from "../loop-markets"
 const loop = (poolSlug: string) => sandboxLoopMarkets().find((market) => market.poolSlug === poolSlug)!
 
 describe("Sandbox pool fee APRs", () => {
-  it("quotes every Loop market's Net APY at its stated leverage, with no display cap (N2)", () => {
+  it("quotes every Loop market's Net APY at its stated leverage, with no display cap", () => {
     const markets = sandboxLoopMarkets()
     expect(markets.length).toBe(MULTIPLY_MARKET_CATALOG.length)
     for (const market of markets) {
@@ -31,7 +31,7 @@ describe("Sandbox pool fee APRs", () => {
     expect(loopMarketToRow(loop("usdc-usdt")).swapFeeApr).toBe("8.76%")
   })
 
-  it("gives each Borrow pool of a pair its own fee APY, the Uniswap v3 pool the pair's (N8)", async () => {
+  it("gives each Borrow pool of a pair its own fee APY, the Uniswap v3 pool the pair's", async () => {
     const rows = (await resolveSnapshotQuery("markets:listBorrowMarketSnapshots", {})) as any[]
     const apr = (slug: string) => rows.find((row) => row.slug === slug)?.supplyApyPct
     expect(apr("uni-v3-bluechip-weth-usdt")).toBe(34.8)

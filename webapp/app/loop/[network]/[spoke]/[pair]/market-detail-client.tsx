@@ -135,7 +135,7 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
         />
       }
     >
-      {/* About comes right under the chart, as on Lend and Borrow; the figures are in Key Statistics after it (L10). */}
+      {/* About comes right under the chart, as on Lend and Borrow; the figures are in Key Statistics after it. */}
       <MarketHero detail={detail} hideIdentity className="mb-12" />
 
       <AboutNewsSection
@@ -156,7 +156,7 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
         newsImageLabel={detail.hero.name}
         afterAbout={
           <>
-            {/* One Key Statistics, as on Lend and Borrow (L10): four top-row figures, then the fees and the pool's
+            {/* One Key Statistics, as on Lend and Borrow: four top-row figures, then the fees and the pool's
                 hook in one card. The debt asset has its own section under it. */}
             <KeyStatisticsPanel
               testId="loop-key-statistics"

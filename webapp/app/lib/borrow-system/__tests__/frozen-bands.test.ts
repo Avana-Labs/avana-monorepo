@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { activeBandFor, frozenMarketRedirect, frozenRefuses } from "@/app/lib/borrow-system/frozen-bands"
 
 // /actions/pledge?market=sepolia-market-3-104, an old band frozen after
-// the 21 Dec relist, showed a normal Pledge form.
+// a relist, showed a normal Pledge form.
 const POOL = "0x60aea616" + "0".repeat(56)
 const docs = [
   { chainId: 11155111, slug: "sepolia-market-3-103", pool: POOL, kind: "full-range" as const, frozen: false },

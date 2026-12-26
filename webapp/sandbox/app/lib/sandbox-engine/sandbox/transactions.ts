@@ -1647,7 +1647,7 @@ export const recordTransaction = mutation({
       // Pre-transaction lend supplied from the product-balance ledger, which the transition check
       // must use instead of the positions row — that row can lag out of sync.
       let lendSuppliedBeforeUsd: number | undefined
-      // Token price implied by the supplied ledger (token-denominated since #296): the conversion
+      // Token price implied by the supplied ledger (token-denominated): the conversion
       // fallback for a lend withdraw of an asset the oracle does not cover, such as stocks.
       let lendLedgerPriceUsd: number | undefined
       let lendTokenMove: LendTokenMove | undefined

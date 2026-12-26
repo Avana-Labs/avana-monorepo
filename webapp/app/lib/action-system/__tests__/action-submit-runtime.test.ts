@@ -67,3 +67,36 @@ describe("runActionSubmitFlow", () => {
     }
   })
 })
+
+describe("a send still pending after the long wait", () => {
+  it("goes back to Review while it is held, and on to the receipt once it lands", async () => {
+    const { beginSend, endSend, holdSend, tieSend } = await import("@/app/lib/routers/held-send")
+    let follow: { follower?: { id: number } } = {}
+    const stages: string[] = []
+    let land: () => void = () => {}
+    const promise = runActionSubmitFlow({
+      simulated: false,
+      timeoutMs: 0,
+      onStage: (stage) => stages.push(stage),
+      execute: (given) =>
+        new Promise<{ receipt: { status: string; hash: string } }>((resolve) => {
+          follow = given
+          land = () => resolve({ receipt: { status: "success", hash: "0x01" } })
+        }),
+    })
+    await Promise.resolve()
+    // The action's wallet ties its send to the follower the flow handed down.
+    tieSend({ hash: "0x01" }, follow.follower!)
+    const ticket = beginSend({ hash: "0x01", chainId: 11155111 })
+    expect(holdSend(ticket)).toBe(true)
+    expect(stages.at(-1)).toBe("review")
+    endSend(ticket)
+    expect(stages.at(-1)).toBe("processing")
+    land()
+    await promise
+    expect(stages).toEqual(["wallet_sign", "processing", "review", "processing", "confirmed", "refreshing_position", "reconciled"])
+    // Nothing follows a send once the action is done: a later one says still pending instead.
+    tieSend({ hash: "0x02" }, follow.follower!)
+    expect(holdSend(beginSend({ hash: "0x02" }))).toBe(false)
+  })
+})

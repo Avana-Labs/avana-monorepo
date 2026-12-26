@@ -148,20 +148,34 @@ function ThinkingIndicatorLive({ label = "Thinking…", since }: { label?: strin
   )
 }
 
+/** Message actions and times show on hover or keyboard focus with a mouse, and stay in view on touch screens. */
+const ON_HOVER_CLASS =
+  "opacity-0 transition-opacity duration-150 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100 [@media(hover:none)]:opacity-100"
+
+/** A question's time: on hover or focus with a mouse; on a touch screen when the question is tapped (`shown`). */
+const USER_TIME_CLASS = "opacity-0 transition-opacity duration-150 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100"
+
 function DirectMessageTimestamp({
   createdAt,
   align = "left",
+  shown = false,
 }: {
   createdAt?: Date
   align?: "left" | "right" | "inline"
+  shown?: boolean
 }) {
   if (!(createdAt instanceof Date) || Number.isNaN(createdAt.getTime())) return null
   return (
     <time
       dateTime={createdAt.toISOString()}
-      className={`px-2 py-1.5 text-xs leading-none text-muted-foreground ${
-        align === "right" ? "self-end" : align === "left" ? "self-start" : "self-center"
-      }`}
+      className={cn(
+        "px-2 py-1.5 text-xs leading-none text-muted-foreground",
+        align === "right"
+          ? cn("pointer-events-none absolute end-0 top-full whitespace-nowrap", USER_TIME_CLASS, shown && "opacity-100")
+          : align === "left"
+            ? "self-start"
+            : "self-center",
+      )}
     >
       {formatAskAIMessageTimestamp(createdAt)}
     </time>
@@ -244,8 +258,15 @@ export function DirectUserMessage({ message }: { message: ThreadMessage }) {
   const images = userMessageImages(message)
   const files = userMessageFiles(message)
   const viewer = useImageViewer()
+  const [timeShown, setTimeShown] = useState(false)
   return (
-    <div className="group/msg relative mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col items-end gap-2 px-2 py-2 text-[15px] leading-6 tracking-normal md:text-[16px] md:leading-[26px]">
+    <div
+      className="group/msg relative mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col items-end gap-2 px-2 text-[15px] leading-6 tracking-normal md:text-[16px] md:leading-[26px]"
+      data-time-shown={timeShown || undefined}
+      onPointerUp={(event) => {
+        if (event.pointerType === "touch") setTimeShown((shown) => !shown)
+      }}
+    >
       {files.length ? (
         <div className="flex max-w-[92%] flex-wrap justify-end gap-2 md:max-w-[85%]" data-testid="ask-ai-user-files">
           {files.map((file, index) => (
@@ -294,7 +315,7 @@ export function DirectUserMessage({ message }: { message: ThreadMessage }) {
           {body ? <UserBubbleText text={body} /> : null}
         </div>
       ) : null}
-      <DirectMessageTimestamp createdAt={message.createdAt} align="right" />
+      <DirectMessageTimestamp createdAt={message.createdAt} align="right" shown={timeShown} />
     </div>
   )
 }
@@ -316,13 +337,15 @@ function SourcesPart({ sources }: { sources: Source[] }) {
 function StreamingText({
   text,
   streaming,
+  revealKey,
   onPlayingChange,
 }: {
   text: string
   streaming: boolean
+  revealKey?: string
   onPlayingChange?: (playing: boolean) => void
 }) {
-  const [visible, playing] = useRevealedText(text, streaming)
+  const [visible, playing] = useRevealedText(text, streaming, revealKey)
   const written = useRef(streaming).current
   useEffect(() => {
     onPlayingChange?.(playing)
@@ -334,15 +357,17 @@ function DirectAssistantPart({
   part,
   streaming,
   live,
+  revealKey,
   onPlayingChange,
 }: {
   part: ThreadMessage["content"][number]
   streaming?: boolean
   live?: boolean
+  revealKey?: string
   onPlayingChange?: (playing: boolean) => void
 }) {
   if (part.type === "text")
-    return <StreamingText text={part.text} streaming={Boolean(streaming)} onPlayingChange={onPlayingChange} />
+    return <StreamingText text={part.text} streaming={Boolean(streaming)} revealKey={revealKey} onPlayingChange={onPlayingChange} />
   if (part.type !== "data") return null
   if (part.name === "tool-activity")
     return <AskAIToolActivity steps={part.data as AskAIToolStep[]} streaming={Boolean(streaming)} />
@@ -443,7 +468,7 @@ function DirectAssistantMessage({
   const [sent, setSent] = useState(false)
   const [copied, setCopied] = useState(false)
   const [helpful, setHelpful] = useState(false)
-  const [playing, setPlaying] = useState(false)
+  const [playing, setPlaying] = useState(() => message.status?.type === "running")
   const copyResetRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => void (copyResetRef.current && clearTimeout(copyResetRef.current)), [])
   const lastTextIndex = message.content.findLastIndex((part) => part.type === "text")
@@ -467,6 +492,9 @@ function DirectAssistantMessage({
   const pausedUntil = askAIPausedUntil(errorValue)
   const persisted = !message.id.endsWith("-assistant")
   const renderableContent = content.filter(isRenderableAssistantPart)
+  // Cards and tables under the reply wait for its words to reach them.
+  const textAt = renderableContent.findLastIndex((part) => part.type === "text")
+  const shownContent = playing && textAt >= 0 ? renderableContent.slice(0, textAt + 1) : renderableContent
   return (
     <div className="group/msg px-2 text-[15px] leading-[25px] tracking-normal text-foreground md:text-[16px] md:leading-[26px]" {...{ [ASK_AI_ANSWER_ATTR]: "" }}>
       <div className="flex flex-col gap-4" aria-live="polite" aria-atomic="false">
@@ -474,12 +502,13 @@ function DirectAssistantMessage({
           // Keep the live indicator for all of them so the chat never shows a blank turn.
           <ThinkingIndicatorLive since={thinkingSince} label={waitsInLine(message) ? "One moment." : undefined} />
         ) : (
-          renderableContent.map((part, index) => (
+          shownContent.map((part, index) => (
             <DirectAssistantPart
               key={`${part.type}-${index}`}
               part={part}
               streaming={message.status?.type === "running"}
               live={live}
+              revealKey={`${messageRenderKey(message)}:${index}`}
               onPlayingChange={part.type === "text" ? setPlaying : undefined}
             />
           ))
@@ -497,8 +526,8 @@ function DirectAssistantMessage({
           />
         ) : null}
         {complete && persisted && !playing && responseText.trim() ? (
-          <div className="flex flex-col items-start gap-2">
-            <div className="flex items-center gap-2 text-muted-foreground">
+          <div className="-mt-2 flex flex-col items-start gap-2">
+            <div className={cn("-ms-1.5 flex items-center gap-0.5 text-muted-foreground", !feedbackOpen && !sent && ON_HOVER_CLASS)} data-testid="ask-ai-message-actions">
               {!feedbackOpen && !sent ? (
                 <>
                   <button
@@ -515,7 +544,7 @@ function DirectAssistantMessage({
                         })
                         .catch(() => {})
                     }}
-                    className="inline-flex size-8 items-center justify-center rounded-md hover:bg-muted hover:text-foreground"
+                    className="inline-flex size-7 items-center justify-center rounded-md hover:bg-muted hover:text-foreground"
                   >
                     {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
                   </button>
@@ -528,7 +557,7 @@ function DirectAssistantMessage({
                       await submitFeedback({ threadId, messageId: message.id, categories: ["Helpful"] })
                       setHelpful(true)
                     }}
-                    className="inline-flex size-8 items-center justify-center rounded-md hover:bg-muted hover:text-foreground disabled:opacity-50"
+                    className="inline-flex size-7 items-center justify-center rounded-md hover:bg-muted hover:text-foreground disabled:opacity-50"
                   >
                     <ThumbsUp className="size-4" />
                   </button>
@@ -536,7 +565,7 @@ function DirectAssistantMessage({
                     type="button"
                     aria-label={t("Report a problem with this answer")}
                     onClick={() => setFeedbackOpen(true)}
-                    className="inline-flex size-8 items-center justify-center rounded-md hover:bg-muted hover:text-foreground"
+                    className="inline-flex size-7 items-center justify-center rounded-md hover:bg-muted hover:text-foreground"
                   >
                     <ThumbsDown className="size-4" />
                   </button>
@@ -655,7 +684,7 @@ export function Composer({
   const tooLong = isOverAskAILimit(value)
   const sentByVoiceRef = useRef(false)
   const submittingRef = useRef(false)
-  const voice = useVoiceInput({ value, onChange })
+  const voice = useVoiceInput({ value, onChange, inputRef: textareaRef })
   const [quotes, setQuotes] = useState<string[]>([])
   useEffect(() => {
     const onQuote = (event: Event) => {
@@ -685,7 +714,7 @@ export function Composer({
   }, [voice.recording])
   useEffect(() => {
     const el = textareaRef.current
-    if (voice.recording && el) el.scrollTop = el.scrollHeight
+    if (voice.recording && el && el.selectionEnd >= el.value.length) el.scrollTop = el.scrollHeight
   }, [value, voice.recording])
   const submit = async () => {
     // A second press while the last words are still being written must not send the message twice.
@@ -701,6 +730,7 @@ export function Composer({
       return
     }
     sentByVoiceRef.current = spoken
+    voice.sent()
     let images: AskAISentImage[] = []
     flushSync(() => {
       onChange("")
@@ -813,10 +843,8 @@ export function Composer({
             ref={textareaRef}
             data-ask-ai-composer
             value={value}
-            onChange={(event) => {
-              if (voice.recording) voice.takeOver()
-              onChange(event.currentTarget.value)
-            }}
+            // Typing, clicking or moving the caret while it listens is fine: the next words go where the caret is.
+            onChange={(event) => onChange(event.currentTarget.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault()
@@ -1121,7 +1149,7 @@ export function AskAIThread({
         >
           <AskAISidebarGlyph />
         </button>
-        {/* S41: one thin row: the title, its "…" menu beside it; no New or filter on the right. */}
+        {/* One thin row: the title, its "…" menu beside it; no New or filter on the right. */}
         <div className="flex min-w-0 flex-1 items-center gap-1">
           {title && threadId && renaming ? (
             <form
@@ -1257,7 +1285,7 @@ export function AskAIThread({
             ) : (
               <>
                 <AskAIQuoteButton />
-                <div className="mb-14 flex flex-col gap-y-8 empty:hidden">
+                <div className="mb-14 flex flex-col gap-y-6 empty:hidden">
                   {canLoadMoreMessages ? (
                     <button
                       type="button"

@@ -152,7 +152,8 @@ describe("SearchCommand keyboard navigation", () => {
     const subtitles = (await screen.findAllByText(/0\.05% pool fee/)).map((node) => node.textContent)
     expect(subtitles[0]).toMatch(/^\$1(,234|\.23K)\S* available \/ 0\.05% pool fee/)
     expect(subtitles[1]).toBe("0.05% pool fee / Uniswap v3")
-    expect(screen.getAllByText("80% Max LTV")).toHaveLength(2)
+    // The safe borrow limit: an 80% collateral factor over a health factor of 1.10, rounded down (72.7% → 72%).
+    expect(screen.getAllByText("72% Max LTV")).toHaveLength(2)
     const { fireEvent } = await import("@testing-library/react")
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "gho" } })
     // All 17 under a badge of 17 (12 of 17), with no Hub id ("ethereum") in the line.
@@ -163,7 +164,7 @@ describe("SearchCommand keyboard navigation", () => {
     expect(screen.getByRole("listbox").textContent).not.toContain("ethereum")
   })
 
-  it("quotes a Loop market at the leverage the Loop list shows, never the public cap (B4)", async () => {
+  it("quotes a Loop market at the leverage the Loop list shows, never the public cap", async () => {
     const token = (symbol: string) => ({ symbol, address: `0x${symbol}`, decimals: 6 })
     const loopMarket = (id: string, targetLeverage: number | undefined) => ({
       id,

@@ -103,6 +103,14 @@ describe("loop preview mappers", () => {
     expect(mapLoopPreviewToActionUi(preview, { ...options, t: (key: string) => key }).risk).toBeNull()
   })
 
+  it("reads Risky under a health factor of 1.50 and danger under 1.20, as Borrow does", () => {
+    const at = (healthFactor: number) =>
+      mapLoopPreviewToActionUi(loopPreviewFixture({ after: { ...preview.after, healthFactor } }), { ...options, t: (key: string) => key }).risk
+    expect(at(1.5)).toBeNull()
+    expect(at(1.3)).toMatchObject({ level: "warning", title: "Health factor is low" })
+    expect(at(1.15)).toMatchObject({ level: "danger", title: "Risk of liquidation" })
+  })
+
   it("maps loop metrics with fees, interest and one-time costs apart", () => {
     const ui = mapLoopPreviewToActionUi(preview, options)
 
@@ -130,7 +138,6 @@ describe("loop preview mappers", () => {
       "liquidity-added",
       "ltv",
       "borrowing-power",
-      "annual-earnings",
       "swap-fee-apr",
       "borrow-apy",
       "selling",
@@ -214,7 +221,6 @@ describe("loop preview mappers", () => {
     ])
     expect(ui.metrics.filter((row) => row.priority === "detail").map((row) => row.label)).toEqual([
       "Leverage",
-      "Annual projected earnings",
       "Borrowing power",
       "Exposure",
       "LTV",
@@ -223,8 +229,9 @@ describe("loop preview mappers", () => {
       "Exchange rate",
       "Price difference",
     ])
-    expect(ui.amountLabel).toBe("1.50× USDC / USDT")
-    // AN-13: the Collateral card holds the collateral left in dollars, not the leverage under an "LP" pill.
+    // The leverage the simulated unwind ends at, with no pair name.
+    expect(ui.amountLabel).toBe("1.50×")
+    // The Collateral card holds the collateral left in dollars, not the leverage under an "LP" pill.
     expect(ui.amountUnitLabel).toBeUndefined()
     expect(Number(ui.amountValue?.replace(/[$,]/g, ""))).toBeCloseTo(ui.amountUsd, 2)
     expect(ui.executionSteps?.map((step) => step.id)).toEqual(["unwind", "swap", "repay"])
@@ -251,17 +258,14 @@ describe("loop preview mappers", () => {
     })
 
     expect(ui.amountLabel).toBe("USDC / USDT")
-    // The Minimum received row states what comes back; no rate row repeats it.
+    // "You receive" states what comes back: no second figure for it, no "loss" row, the cost by its usual name.
     expect(ui.rateLabel).toBe("")
     expect(ui.metrics.filter((row) => row.priority !== "detail").map((row) => row.label)).toEqual([
       "Debt repaid",
-      "Minimum received",
-      "Estimated swap loss",
+      "Execution cost (one-time)",
     ])
-    expect(ui.metrics.filter((row) => row.priority === "detail").map((row) => row.label)).toEqual([
-      "Collateral unwound",
-    ])
-    expect(ui.metrics.find((row) => row.id === "collateral-sold")?.value).toBe("$25,000.00")
+    expect(ui.metrics.filter((row) => row.priority === "detail")).toEqual([])
+    expect(ui.amountUsd).toBe(9_990)
     // The always-zero dust has no row; the balance row states it.
     expect(ui.balanceValue).toBe("$0.00")
   })

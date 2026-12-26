@@ -5,7 +5,7 @@ import {
 } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
 import { borrowLimits, SAFE_BORROW_HEALTH_FACTOR } from "@/app/lib/borrow-system/borrow-limits"
 
-// XM2: a position with $3,198.03 of liquidation value (collateral × collateral factor) and $452.58 of debt. The full
+// A position with $3,198.03 of liquidation value (collateral × collateral factor) and $452.58 of debt. The full
 // capacity left is $2,745.45 (a health factor of 1.00); the safe maximum, the Borrow page's "Available" and the Borrow
 // form's Max, is $3,198.03 / 1.10 − $452.58 = $2,454.72. Remove printed the first under "Borrowing power".
 const LIQUIDATION_VALUE_USD6 = 3_198_030_000n
@@ -29,7 +29,7 @@ const metric = (ui: { metrics: ReadonlyArray<{ id: string; before?: string; afte
 
 const removeOptions = { percent: 25, safePercent: 100, removeUsd: 999.38, marketLabel: "WBTC / USDC", poolLabel: "WBTC / USDC" }
 
-describe("Borrowing power is one figure on every form (XM2)", () => {
+describe("Borrowing power is one figure on every form", () => {
   it("Remove names the safe maximum, as Borrow's Available, never the full capacity", () => {
     const before = snapshot(LIQUIDATION_VALUE_USD6, DEBT_USD6)
     const after = snapshot((LIQUIDATION_VALUE_USD6 * 3n) / 4n, DEBT_USD6)

@@ -1,9 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { avanaActionRouterAbi } from "@avana/protocol/abis"
-import { decodeFunctionData, getAddress, parseAbi, type Address, type Hex } from "viem"
+import { decodeFunctionData, encodeAbiParameters, encodeEventTopics, getAddress, parseAbi, type Address, type Hex } from "viem"
 import type { UmbrellaDeployment } from "../deployment"
 import { setRouterAddresses } from "@/app/lib/routers/router-addresses"
-const mock = vi.hoisted(() => ({ read: vi.fn(), send: vi.fn(), sign: vi.fn(), simulate: vi.fn() }))
+const mock = vi.hoisted(() => ({
+  read: vi.fn(),
+  send: vi.fn(),
+  sign: vi.fn(),
+  simulate: vi.fn(),
+  atomic: false,
+  batches: [] as { to: string; data: string }[][],
+  logs: [] as unknown[],
+}))
 vi.mock("@/app/lib/chain/public-client", () => ({
   chainPublicClient: () => ({ readContract: mock.read }),
 }))
@@ -13,12 +21,23 @@ vi.mock("@/app/lib/borrow-system/chain-execution-viem", () => ({
     chainId: 31337,
     sendTransaction: mock.send,
     signTypedData: mock.sign,
+    ...(mock.atomic
+      ? {
+          batch: {
+            mode: "atomic",
+            queued: [],
+            after: [],
+            sendCalls: async (calls: { to: string; data: string }[]) => (mock.batches.push([...calls]), "batch-1"),
+            waitForCalls: async () => ({ status: "success", hashes: [`0x${"e".repeat(64)}`] }),
+          },
+        }
+      : {}),
   }),
   viemRouterChain: () => ({
     readContract: mock.read,
     latestBlockTimestamp: async () => 1_000n,
     call: mock.simulate,
-    waitForReceipt: async () => ({ status: "success", logs: [] }),
+    waitForReceipt: async () => ({ status: "success", logs: mock.logs }),
   }),
 }))
 import { readUmbrellaMarketGroup, sendUmbrellaAction } from "../chain"
@@ -192,7 +211,8 @@ describe("Umbrella actions through the action router", () => {
   afterEach(() => setRouterAddresses([]))
 
   it("stakes in one transaction: the amount and 10 bps of it in the hub asset, one Permit2 signature", async () => {
-    const hash = await sendUmbrellaAction(first, account, "stake", 1_000_000_000n, () => {}, 100_000_000n)
+    const { hash, executedAmount } = await sendUmbrellaAction(first, account, "stake", 1_000_000_000n, () => {}, 100_000_000n)
+    expect(executedAmount).toBeUndefined()
     expect(hash).toBe(`0x${"1".padStart(64, "0")}`)
     expect(sent).toHaveLength(1)
     expect(signed.map((s) => s.primaryType)).toEqual(["PermitBatchTransferFrom"])
@@ -228,6 +248,24 @@ describe("Umbrella actions through the action router", () => {
     expect(permit).toMatchObject({ token: first.stakeToken, value: 375_000_000n })
   })
 
+  it("reads the amount the chain moved for the receipt: a stake's pull less its fee, an unstake's payout plus its fee", async () => {
+    const TRANSFER = parseAbi(["event Transfer(address indexed from, address indexed to, uint256 value)"])
+    const transfer = (from: Address, to: Address, value: bigint) => ({
+      address: first.asset,
+      topics: encodeEventTopics({ abi: TRANSFER, eventName: "Transfer", args: { from, to } }),
+      data: encodeAbiParameters([{ type: "uint256" }], [value]),
+    })
+    try {
+      mock.logs = [transfer(account, ROUTER, 1_001_000_000n)]
+      expect((await sendUmbrellaAction(first, account, "stake", 1_000_000_000n, () => {}, 100_000_000n)).executedAmount).toBe(1_000_000_000n)
+      // The request asked for 2,000; the Spoke paid out 1,500 less the 1.5 fee.
+      mock.logs = [transfer(ROUTER, account, 1_498_500_000n)]
+      expect((await sendUmbrellaAction(first, account, "unstake", 2_000_000_000n, () => {})).executedAmount).toBe(1_500_000_000n)
+    } finally {
+      mock.logs = []
+    }
+  })
+
   it("claims every reward with the claim permit, the fee from each reward in its own token", async () => {
     await sendUmbrellaAction(first, account, "claim", 0n, () => {})
     expect(signed.map((s) => s.primaryType)).toEqual(["ClaimAllRewards"])
@@ -236,6 +274,26 @@ describe("Umbrella actions through the action router", () => {
     expect(call.functionName).toBe("claimRewards")
     expect(call.args[0]).toBe(first.stakeToken)
     expect(call.args[3]).toEqual([3_000_000n, 9n])
+  })
+
+  it("stakes and unstakes in one window from an atomic wallet: an exact approval and the router call, no signature", async () => {
+    mock.atomic = true
+    mock.batches = []
+    try {
+      await sendUmbrellaAction(first, account, "stake", 1_000_000_000n, () => {}, 100_000_000n)
+      await sendUmbrellaAction(first, account, "unstake", 2_000_000_000n, () => {})
+    } finally {
+      mock.atomic = false
+    }
+    expect(signed).toEqual([])
+    expect(sent).toEqual([])
+    expect(mock.batches.map((calls) => calls.map((c) => c.to))).toEqual([
+      [first.asset, ROUTER],
+      [first.stakeToken, ROUTER],
+    ])
+    const approve = parseAbi(["function approve(address spender, uint256 amount)"])
+    expect(decodeFunctionData({ abi: approve, data: mock.batches[0]![0]!.data as Hex }).args).toEqual([getAddress(ROUTER), 1_001_000_000n])
+    expect(decodeFunctionData({ abi: approve, data: mock.batches[1]![0]!.data as Hex }).args).toEqual([getAddress(ROUTER), 375_000_000n])
   })
 
   it("sends nothing when the router call does not simulate", async () => {
@@ -254,5 +312,18 @@ describe("Umbrella actions through the action router", () => {
     })
     expect([functionName, args[0]]).toEqual(["redeem", 40n])
     expect(signed).toEqual([])
+  })
+
+  it("reports the cooldown's wallet step, so the card moves on from Confirm in wallet once the wallet sends it", async () => {
+    const { resetWalletStepProgress, walletStepProgress } = await import("@/app/lib/routers/wallet-steps")
+    resetWalletStepProgress()
+    await sendUmbrellaAction(first, account, "cooldown", 0n, () => {})
+    expect(walletStepProgress()).toEqual([
+      { kind: "transaction", phase: "waiting" },
+      { kind: "transaction", phase: "done" },
+    ])
+    resetWalletStepProgress()
+    await sendUmbrellaAction(first, account, "withdrawSupply", 0n, () => {})
+    expect(walletStepProgress().map((event) => event.phase)).toEqual(["waiting", "done"])
   })
 })

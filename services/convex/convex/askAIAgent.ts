@@ -85,8 +85,9 @@ import {
   stressPositionTool,
   createAskAITurnTools,
 } from "./askAIAgentTools"
-import { asksSomething, cardAsRun, cardInWords, cardOutcomesNote, CARD_REPLY_MS, portfolioCardFor } from "./lib/askAI/cardPolicy"
-import { yesNoAnyLanguage } from "./lib/askAI/yesNo"
+import { asksSomething, cardAsRun, cardInWords, cardOutcomesNote, CARD_REPLY_MS, confirmedAgain, portfolioCardFor, withCardNetwork } from "./lib/askAI/cardPolicy"
+import { cardActionOf, yesNoAnyLanguage } from "./lib/askAI/yesNo"
+import { withShownMaxLtv } from "./lib/askAI/maxLtv"
 
 // Re-exported for existing importers (tests); the source of truth now lives in agent-instructions.ts.
 export { ASK_AI_AGENT_INSTRUCTIONS }
@@ -326,7 +327,7 @@ export const SANDBOX_REFERENCE_NOTE =
 
 /** How a market answer quotes Avana's rates, on Sandbox and on a chain alike: each figure and unit as its page shows it. */
 export const MARKET_RATES_NOTE =
-  "Quote every rate exactly as given, with two decimals and the unit named here. Borrow rows are one Spoke each: name the Spoke, give its borrowApyPct as the borrow APY (never an APY) and, when riskPremiumPct is there, the risk premium beside it (\"5.02% APY + 0.51% risk premium\"); riskPremiumMinPct and riskPremiumMaxPct are the premium's range when it depends on the collateral pledged (\"5.02% APY plus a risk premium of 0.51% to 2.54%, depending on the collateral\"); borrowedUsd is how much is borrowed and drawCapUsd its draw cap (say \"draw cap\"). For the cheapest place to borrow, give the row with the lowest borrow APY. Earn rows give supplyApyPct as the deposit APY (say \"deposit APY\", never \"supply APY\"), with riskPremiumPct, when there, as the risk premium added on top of it (\"2.37% deposit APY plus a +0.55% risk premium\"). Always open the reply with one short sentence that answers the question, even when a card or table is shown. When the answer is one market (\"what's the best…\"), say it in one or two everyday sentences, with its rate and what borrowing costs, and no table. For a list or comparison of several markets, follow the first line with a small markdown table, one row a market, and never string the figures through a sentence. When a row has a path, its name in the table and in the sentence links to it as [name](path). Loop rows give netApyPct, the Net APY at targetLeverage (state both, as \"83.10% at 2.55×\"), and borrowApyPct, the base borrow APY, with riskPremiumPct as the risk premium beside it: call it the borrow APY, never an APY. A collateral row (an LP market, or a Borrow row with a collateral field) is borrowing against that LP: maxLtvPct is its Max LTV, liquidationThresholdPct its liquidation threshold, lpFeeApyPct the LP's fee APY, and each borrowRates entry (or the row itself) is what borrowing that asset against it costs, borrowApyPct with riskPremiumPct beside it. Never say a premium or rate is missing when its field is there."
+  "Quote every rate exactly as given, with two decimals and the unit named here. Borrow rows are one Spoke each: name the Spoke, give its borrowApyPct as the borrow APY (never an APY) and, when riskPremiumPct is there, the risk premium beside it (\"5.02% APY + 0.51% risk premium\"); riskPremiumMinPct and riskPremiumMaxPct are the premium's range when it depends on the collateral pledged (\"5.02% APY plus a risk premium of 0.51% to 2.54%, depending on the collateral\"); borrowedUsd is how much is borrowed and drawCapUsd its draw cap (say \"draw cap\"). For the cheapest place to borrow, give the row with the lowest borrow APY. Earn rows give supplyApyPct as the deposit APY (say \"deposit APY\", never \"supply APY\"), with riskPremiumPct, when there, as the risk premium added on top of it (\"2.37% deposit APY plus a +0.55% risk premium\"). Always open the reply with one short sentence that answers the question, even when a card or table is shown. When the answer is one market (\"what's the best…\"), say it in one or two everyday sentences, with its rate and what borrowing costs, and no table. For a list or comparison of several markets, follow the first line with a small markdown table, one row a market, and never string the figures through a sentence. When a row has a path, its name in the table and in the sentence links to it as [name](path). Loop rows give netApyPct, the Net APY at targetLeverage (state both, as \"83.10% at 2.55×\"), and borrowApyPct, the base borrow APY, with riskPremiumPct as the risk premium beside it: call it the borrow APY, never an APY. A collateral row (an LP market, or a Borrow row with a collateral field) is borrowing against that LP: maxLtvPct is its Max LTV (the most a borrow takes, as the Borrow page shows it), liquidationThresholdPct where liquidation starts (the page's \"Liquidation at\"), lpFeeApyPct the LP's fee APY, and each borrowRates entry (or the row itself) is what borrowing that asset against it costs, borrowApyPct with riskPremiumPct beside it. Never say a premium or rate is missing when its field is there."
 
 export const AAVE_CHAINS_NOTE =
   "data.chains is Aave's own chain list, the chains its data covers. Answer from it: a chain in data.asked with served false, or one the user names that is not in data.chains, is not covered. No testnet is covered: Aave's data does not serve Ethereum Sepolia (chain id 11155111), so Avana's Sepolia markets are read from Avana itself. Name the versions (v3, v4) of each covered chain the user asks about; for a list, give the chain names."
@@ -381,8 +382,8 @@ export function compactMarketContext(payload: unknown) {
             ? { kind, suppliedUsd, borrowedUsd, drawCapUsd, availableUsd, maxLeverage, netApyPct, targetLeverage, category, debt, path }
             : { tvlUsd }),
           utilizationPct,
-          maxLtvPct,
-          liquidationThresholdPct,
+          // Max LTV as the pages show it, never the raw collateral factor; liquidationThresholdPct is "Liquidation at".
+          ...withShownMaxLtv({ maxLtvPct, liquidationThresholdPct }),
           ...(sandbox ? { collateral } : { borrowRates, lpFeeApyPct }),
         }
       })
@@ -932,7 +933,7 @@ const turnRun = {
     // A chain card with no wallet signed in reads "Connect a wallet first.", and so does the reply.
     const connected = Boolean(turn.wallet)
     const cardReply =
-      lastCard && lastCard.ageMs < CARD_REPLY_MS && !pickedAsk && !turn.attachments?.length ? yesNoAnyLanguage(ownWords) : null
+      lastCard && lastCard.ageMs < CARD_REPLY_MS && !pickedAsk && !turn.attachments?.length ? yesNoAnyLanguage(ownWords, undefined, cardActionOf(lastCard.payload)) : null
     const answersCard = cardReply !== null && !asksSomething(lastReply)
     const amended =
       lastCard && cardReply === null && lastCard.ageMs < CARD_REPLY_MS && (lastCard.status === "waiting" || lastCard.status === "cancelled") && !pickedAsk && !actionAskFromPrompt(normalizeAskAIPrompt(ownWords))
@@ -963,9 +964,9 @@ const turnRun = {
           guidance: `${amountWaits ? "They asked for a part of a figure that is not known here: the card below has not run." : "They changed the amount: the card below has the new one and has not run. Say in one short sentence what it would now do."} ${actionCardGuidance(facts, sandboxTurn, amountWaits, connected)}`,
         }
       } else if (answersCard && lastCard) {
-        const showAgain = cardReply === "confirm" && (lastCard.status === "waiting" || lastCard.status === "cancelled")
-        const targets = showAgain ? await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId }) : null
-        const facts = showAgain
+        const wantsAgain = cardReply === "confirm" && (lastCard.status === "waiting" || lastCard.status === "cancelled")
+        const targets = wantsAgain ? await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId }) : null
+        const shownFacts = wantsAgain
           ? actionCardFacts(lastCard.payload as Parameters<typeof actionCardFacts>[0], targets?.snapshot ?? null, await feeRules())
           : null
         const settled =
@@ -978,19 +979,32 @@ const turnRun = {
             : lastCard.status === "done"
               ? "Say in one short sentence that this action already ran, once. To do it again they ask for it again."
               : "Say in one short sentence that it is still running, and its card shows when it is done; if the page was reloaded meanwhile, they check Activity before saying yes again in two minutes."
-        const settles = showAgain ? "replaced" : cardReply === "cancel" && lastCard.status !== "done" && lastCard.status !== "running" ? "cancelled" : null
-        if (settles && lastCard.messageId !== undefined && lastCard.index !== undefined)
-          await ctx.runMutation(internal.askAITools.settleCardForTurn, { turnId: turn.turnId, messageId: lastCard.messageId, index: lastCard.index, status: settles })
+        const settles = wantsAgain ? "replaced" : cardReply === "cancel" && lastCard.status !== "done" && lastCard.status !== "running" ? "cancelled" : null
+        const kept =
+          settles && lastCard.messageId !== undefined && lastCard.index !== undefined
+            ? await ctx.runMutation(internal.askAITools.settleCardForTurn, { turnId: turn.turnId, messageId: lastCard.messageId, index: lastCard.index, status: settles })
+            : null
+        // The card started running meanwhile (a yes on another page): it is never shown again to run a second time.
+        const showAgain = wantsAgain && kept?.ok !== false
+        const facts = showAgain ? shownFacts : null
+        const needsAmount = cardNeedsAmount(lastCard.payload as Parameters<typeof cardNeedsAmount>[0])
+        // The same card again, marked so the page that sent this yes runs it at once: one yes, never a second.
+        const again = showAgain && facts ? confirmedAgain(lastCard.payload, { needsAmount, blocked: facts.blockers.length > 0, canSign: sandboxTurn || connected }) : lastCard.payload
+        const runsNow = again.confirmed === true
         prefetched = {
           toolName: lastCard.kind === "swap" ? "propose_swap" : "propose_action",
           ...(showAgain ? { financialKind: lastCard.kind } : {}),
-          payload: showAgain ? lastCard.payload : null,
-          modelContext: { card: cardAsRun(lastCard), status: lastCard.status, ...(facts ? cardFacts(facts) : {}) },
+          payload: showAgain ? again : null,
+          modelContext: { card: cardAsRun(lastCard), status: kept?.ok === false ? kept.status : lastCard.status, ...(facts ? cardFacts(facts) : {}) },
           guidance: facts
-            ? [
-                "Their yes reached no waiting card, so nothing has run and nothing was sent. The same card is shown again below. Say in one short sentence that it has not run yet and what it does.",
-                actionCardGuidance(facts, sandboxTurn, cardNeedsAmount(lastCard.payload as Parameters<typeof cardNeedsAmount>[0]) && { unclear: false }, connected),
-              ].join(" ")
+            ? runsNow
+              ? sandboxTurn
+                ? "Their yes runs this action now, below: nothing has run yet. Say in one short sentence what it does. Never ask for another yes, never say to press anything, and never mention a wallet."
+                : "Their yes runs this action now: their wallet opens below to sign it, and nothing has run yet. Say in one short sentence what it does and that their wallet opens to sign it. Never ask for another yes and never say to press anything."
+              : [
+                  "Nothing has run and nothing was sent yet. Say in one short sentence what it does.",
+                  actionCardGuidance(facts, sandboxTurn, needsAmount && { unclear: false }, connected),
+                ].join(" ")
             : settled,
         }
       } else if (route.tools.includes("price_chart")) {
@@ -1555,6 +1569,11 @@ const turnRun = {
       }
       observedUsage = usage
       const steps = await result.steps
+      // The chat's context meter reads the last model call (what it was sent and wrote), never the sum of every step's.
+      const lastStepUsage = steps.at(-1)?.usage
+      let contextUsage = lastStepUsage
+        ? { inputTokens: lastStepUsage.inputTokens ?? 0, outputTokens: lastStepUsage.outputTokens ?? 0, totalTokens: lastStepUsage.totalTokens ?? 0 }
+        : { ...usage }
       const tools = [
         ...new Set([
           ...(prefetched ? [prefetched.toolName] : []),
@@ -1587,7 +1606,7 @@ const turnRun = {
           : []),
       ])
       // One entry per financial tool call made. `payload` is the tool's result verbatim; `dataProvenance` is read defensively because it is added separately.
-      const financialResults = [
+      const financialResults = withCardNetwork([
         ...(prefetched?.financialKind
           ? [
               {
@@ -1616,7 +1635,7 @@ const turnRun = {
             return [{ kind, ...(dataProvenance ? { dataProvenance } : {}), payload: output }]
           }),
         ),
-      ]
+      ], turn.network ?? (turn.sandbox ? "sandbox" : "sepolia"))
       const retrievalChunks = ragResults.flatMap((ragResult) => {
         const rows = Array.isArray(ragResult.entries)
           ? ragResult.entries
@@ -1707,6 +1726,7 @@ const turnRun = {
           abortSignal: stopped.signal,
           providerOptions: { openai: { ...askAIRequestPolicy(process.env, "fast"), ...askAIPromptCache("one call") } },
         })
+        contextUsage = { inputTokens: retried.usage.inputTokens ?? 0, outputTokens: retried.usage.outputTokens ?? 0, totalTokens: retried.usage.totalTokens ?? 0 }
         usage.inputTokens += retried.usage.inputTokens ?? 0
         usage.outputTokens += retried.usage.outputTokens ?? 0
         usage.totalTokens += retried.usage.totalTokens ?? 0
@@ -1743,7 +1763,7 @@ const turnRun = {
         usage,
         richParts: {
           sources,
-          usage,
+          usage: contextUsage,
           ...(financialResults.length > 0 ? { financialResults } : {}),
           ...(retrievalChunks.length > 0 ? { retrievalChunks } : {}),
           ...(visual ? { visual } : {}),

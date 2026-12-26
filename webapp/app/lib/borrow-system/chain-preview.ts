@@ -1,3 +1,4 @@
+import type { CallMode } from "@/app/lib/routers/atomic-batch"
 import { isAddress, type Address } from "viem"
 import type { ChainBorrowRefs, PledgeableLp } from "@/app/lib/borrow-system/chain-refs"
 import type {
@@ -12,6 +13,7 @@ import type { RouterAddresses } from "@/app/lib/routers/router-addresses"
 import type { WalletStep } from "@/app/lib/routers/wallet-steps"
 import type { TokenFigure } from "@/app/lib/action-system/wallet-flow"
 import { CurrentActionError, planCurrentBorrowAction } from "./current-actions"
+import { RISKY_HEALTH_FACTOR } from "@/app/lib/health/health-factor-bands"
 
 /**
  * Previews of a borrow, a repay, a pledge, a collateral withdrawal or a fee collection at the latest block, in the shape
@@ -27,11 +29,14 @@ export type BorrowPreviewDeps = {
   state(): BorrowSystemState
   /** The chain's routers, for the wallet prompts; defaults to the manifest's. */
   routers?(chainId: number): RouterAddresses | null
+  /** How the connected wallet takes an action's calls (`walletCallMode`); signatures when not given. */
+  callMode?(chainId: number): Promise<CallMode | null>
 }
 
 /** Health factors below these are shown as danger and warning (WAD). */
 const DANGER_HF = 1_100_000_000_000_000_000n
-const WARNING_HF = 1_500_000_000_000_000_000n
+// "Risky" starts where it does on every page (1.50).
+const WARNING_HF = BigInt(Math.round(RISKY_HEALTH_FACTOR * 100)) * 10n ** 16n
 
 const EMPTY: TransactionMetricsSnapshot = {
   collateralValueUsd6: 0n,
@@ -127,8 +132,10 @@ async function previewWalletSteps(
       owner,
       chainId: plan.chainId,
       call: plan.call,
+      pledge: plan.pledge,
       ...(deps.routers ? { routers: deps.routers } : {}),
       symbolOf,
+      calls: (await deps.callMode?.(plan.chainId)) ?? null,
     })
   } catch {
     return null

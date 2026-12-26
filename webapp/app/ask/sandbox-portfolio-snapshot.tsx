@@ -25,7 +25,9 @@ import { entryOf } from "@/app/lib/sandbox-mode/umbrella-entry"
 import { depositMarketId } from "@/app/portfolio-2/tabs/earn-tab"
 import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
 import { weightedBorrowAprPct } from "@/app/portfolio-2/lp-account-model"
-import { LOOP_SPOKES, loopBorrowRate, marketRowsForOlderBackend } from "./sandbox-market-rows"
+import { LOOP_SPOKES, loopBorrowRate, marketRowsForOlderBackend, pageMaxLtvPct } from "./sandbox-market-rows"
+
+const optionalMaxLtv = (maxLtvPct: number | undefined) => (maxLtvPct !== undefined ? { maxLtvPct } : {})
 
 /** An LP the wallet holds and has not pledged, with the most it could borrow at the app's safe maximum, and its market's Max LTV and risk premium. */
 export type WalletLpRow = { pair: string; venue: string; marketId: string; valueUsd: number; canBorrowUsd?: number; maxLtvPct?: number; riskPremiumBps?: number }
@@ -46,7 +48,8 @@ export function walletLpRows(state: Pick<BorrowSystemState, "accounts" | "market
           marketId,
           valueUsd,
           ...(canBorrowUsd != null && canBorrowUsd > 0 ? { canBorrowUsd } : {}),
-          maxLtvPct: wadToPercent(market.riskConfig.collateralFactorWad),
+          // Max LTV as the Borrow page shows it, never the raw collateral factor.
+          ...optionalMaxLtv(pageMaxLtvPct(wadToPercent(market.riskConfig.collateralFactorWad), wadToPercent(market.riskConfig.liquidationThresholdWad))),
           ...(Number.isFinite(market.listPremiumBps) ? { riskPremiumBps: market.listPremiumBps } : {}),
         },
       ]

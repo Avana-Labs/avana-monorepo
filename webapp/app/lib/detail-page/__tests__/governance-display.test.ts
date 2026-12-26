@@ -40,7 +40,7 @@ describe("isUnlimitedCap", () => {
     expect(collateralRiskPctOf({ premiumBps: 2500 })).toBe(25)
     expect(collateralRiskPctOf({ premiumBps: 1000, premiumMaxBps: 5000 })).toBeNull()
   })
-  // Two changes on 22 Dec; the date alone picked either one as the latest.
+  // Two changes on one day; the date alone picked either one as the latest.
   it("takes the latest change by time when two share a date, else the list's newest-first order", () => {
     const changes = [
       { id: "old", parameter: "Collateral risk", previous: "4.00%", current: "5.00%", date: "2026-12-22", at: 1_000 },

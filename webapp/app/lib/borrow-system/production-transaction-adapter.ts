@@ -1,3 +1,4 @@
+import type { SendFollow } from "@/app/lib/routers/held-send"
 import type { BorrowAction } from "@/app/lib/borrow-system/model"
 import type {
   ActionResult,
@@ -21,7 +22,7 @@ const EMPTY_METRICS = {
 
 export type ProductionBorrowTransactionSource = Partial<{
   previewTransaction: (intent: TransactionIntent) => Promise<TransactionPreview>
-  executeTransaction: (intent: TransactionIntent) => Promise<ActionResult>
+  executeTransaction: (intent: TransactionIntent, follow?: SendFollow) => Promise<ActionResult>
   pledgePositionKey: (action: Extract<BorrowAction, { type: "supplyCollateral" }>) => `0x${string}` | undefined
   now: () => number
   generateId: (prefix: string) => string
@@ -91,8 +92,8 @@ export class ProductionTransactionAdapter implements TransactionAdapter {
     }
   }
 
-  async executeTransaction(intent: TransactionIntent): Promise<ActionResult> {
+  async executeTransaction(intent: TransactionIntent, follow?: SendFollow): Promise<ActionResult> {
     if (!this.source.executeTransaction) throw new Error(TRANSACTIONS_UNAVAILABLE)
-    return this.source.executeTransaction(intent)
+    return this.source.executeTransaction(intent, follow)
   }
 }

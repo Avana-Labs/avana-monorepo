@@ -73,6 +73,13 @@ const securityHeaders = [
 ]
 
 /** @type {import('next').NextConfig} */
+// Each page's action words, the last part of an action's readable address (ACTION_WORDS in app/lib/action-system/action-words.ts).
+const ACTION_ROUTE_WORDS = {
+  borrow: "pledge|borrow|repay|remove|collect",
+  earn: "deposit|withdraw",
+  loop: "open|increase|deleverage|close",
+}
+
 const nextConfig = {
   poweredByHeader: false,
   // Cache Components: data is uncached unless a scope opts in with "use cache". Pages still render
@@ -118,7 +125,7 @@ const nextConfig = {
     optimizePackageImports: ["framer-motion", "@hugeicons/react", "@hugeicons/core-free-icons"],
     // A lazily loaded part asks only for the code the page does not have yet. Without this each lazy part came as a
     // merged file with its own copy of what was already loaded: on Portfolio 633 copies, 942 KB (160 KB gzip) of the
-    // 3,461 KB the page downloads (run-7 preview 45a1bb49).
+    // 3,461 KB the page downloads.
     turbopackChunking: { generateComponentChunks: true },
   },
   // Kept few on purpose: a moved page's links are changed where they are written, and links saved in the database are
@@ -132,16 +139,28 @@ const nextConfig = {
     ]
   },
   async rewrites() {
-    return [
-      // SIWE → JWT bridge: Convex fetches the OIDC discovery doc + JWKS at these
-      // well-known paths to verify the app's JWTs. Served by /api route handlers.
-      { source: "/.well-known/openid-configuration", destination: "/api/siwe/openid-configuration" },
-      { source: "/.well-known/jwks.json", destination: "/api/siwe/jwks" },
-      // The old Portfolio's address serves the Portfolio. A rewrite, not a redirect: browsers may still hold the old
-      // permanent /portfolio → /dashboard redirect, and a redirect back would loop. The page keeps /dashboard as its
-      // pathname, so the pathname-keyed lists (route access, session scope, nav, loading shell) name it beside /portfolio.
-      { source: "/dashboard", destination: "/portfolio" },
-    ]
+    return {
+      // An action's readable address (app/lib/action-system/action-words.ts) is served by the one action route, ahead of
+      // the market pages its page shares (/earn/usdc/deposit beside /earn/<network>/<token>). Only these words match.
+      beforeFiles: [
+        ...Object.entries(ACTION_ROUTE_WORDS).flatMap(([page, words]) => [
+          { source: `/${page}/:word(${words})`, destination: `/actions/:word?__page=${page}` },
+          { source: `/${page}/:slug/:word(${words})`, destination: `/actions/:word?__page=${page}&__slug=:slug` },
+          { source: `/${page}/:slug/:word(${words})/:n(\\d+)`, destination: `/actions/:word?__page=${page}&__slug=:slug&__n=:n` },
+        ]),
+        { source: "/rewards/:word(redeem)", destination: "/actions/:word?__page=rewards" },
+      ],
+      afterFiles: [
+        // SIWE → JWT bridge: Convex fetches the OIDC discovery doc + JWKS at these
+        // well-known paths to verify the app's JWTs. Served by /api route handlers.
+        { source: "/.well-known/openid-configuration", destination: "/api/siwe/openid-configuration" },
+        { source: "/.well-known/jwks.json", destination: "/api/siwe/jwks" },
+        // The old Portfolio's address serves the Portfolio. A rewrite, not a redirect: browsers may still hold the old
+        // permanent /portfolio → /dashboard redirect, and a redirect back would loop. The page keeps /dashboard as its
+        // pathname, so the pathname-keyed lists (route access, session scope, nav, loading shell) name it beside /portfolio.
+        { source: "/dashboard", destination: "/portfolio" },
+      ],
+    }
   },
   async headers() {
     return [

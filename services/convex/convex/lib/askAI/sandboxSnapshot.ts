@@ -4,6 +4,8 @@ import { v, type Infer } from "convex/values"
 import { BORROW_WORDS, DEPOSIT_WORDS, OWN_WORDS } from "./moneyWords.ts"
 import { sanitizeAaveData } from "./aaveMcp"
 import { ASK_AI_PRICE_SYMBOLS } from "./symbols"
+import { withShownMaxLtv } from "./maxLtv"
+import { buildPositionContext, computeBorrowCapacity } from "./positionContext"
 
 /**
  * Sandbox positions live only in the user's browser tab (the Sandbox engine runs there), so Ask AI cannot read them.
@@ -303,7 +305,7 @@ function sandboxBase(snapshot: SandboxSnapshot) {
 
 const loopsBesideBorrow = (snapshot: SandboxSnapshot) => (snapshot.source === "wallet" ? [] : snapshot.loops)
 
-/** Capacity and risk figures as the Portfolio panel shows them (S6): every loan, the Borrow accounts' and the loops' outside them, so "What is my health factor?" answers the panel's Health and Borrowed, never "no borrow positions". */
+/** Capacity and risk figures as the Portfolio panel shows them: every loan, the Borrow accounts' and the loops' outside them, so "What is my health factor?" answers the panel's Health and Borrowed, never "no borrow positions". */
 function borrowFigures(snapshot: SandboxSnapshot) {
   const loops = loopsBesideBorrow(snapshot)
   const collateralValueUsd = cents(
@@ -346,6 +348,47 @@ export function owedInToken(snapshot: SandboxSnapshot, symbol: string, usd: numb
   const amount = usd / price
   const digits = amount >= 1 ? 2 : 6
   return { owed: `${amount.toLocaleString("en-US", { maximumFractionDigits: digits })} ${symbol}` }
+}
+
+/** The health factor a borrow with no amount stays at or above ("borrow more" fills the most that keeps it here). */
+export const SAFE_BORROW_HEALTH_FACTOR = 1.5
+
+type BorrowAccount = SandboxSnapshot["borrow"][number]
+
+/** The account's liquidation threshold (percent): the one its own health factor implies, else its market's. */
+function accountThresholdPct(row: BorrowAccount, snapshot: SandboxSnapshot): number | null {
+  if (row.debtUsd > 0 && row.collateralUsd > 0 && typeof row.healthFactor === "number" && Number.isFinite(row.healthFactor) && row.healthFactor > 0)
+    return ((row.healthFactor * row.debtUsd) / row.collateralUsd) * 100
+  const own = pairSymbols(row.pair).sort().join("/")
+  const market = snapshot.markets?.find((entry) => entry.collateral && entry.liquidationThresholdPct && pairSymbols(entry.collateral).sort().join("/") === own)
+  return market?.liquidationThresholdPct ?? null
+}
+
+/** How much more (dollars) a Borrow account can borrow while its health factor stays at or above `target`, capped by what it may still borrow. */
+export function borrowableAtHealthFactor(row: BorrowAccount, snapshot: SandboxSnapshot, target = SAFE_BORROW_HEALTH_FACTOR): number | null {
+  if (!(row.collateralUsd > 0)) return null
+  const liquidationThresholdPct = accountThresholdPct(row, snapshot)
+  if (!liquidationThresholdPct) return null
+  const position = buildPositionContext(
+    { positionId: row.marketId ?? row.pair, product: "borrow", collateralValueUsd: row.collateralUsd, debtValueUsd: row.debtUsd, maxLtvPct: liquidationThresholdPct, liquidationThresholdPct, lastUpdatedAt: snapshot.asOf },
+    snapshot.asOf,
+  )
+  const room = computeBorrowCapacity(position, { healthFactorTargets: [target] }).atHfTargets[0]?.borrowableUsd ?? 0
+  return Math.floor(Math.max(0, Math.min(room, row.availableUsd)) * 100) / 100
+}
+
+/** The token a Borrow account's next borrow is in: the one it already owes most of, else the asked one. */
+export function borrowAccountToken(row: BorrowAccount, asked?: string): string | undefined {
+  if (asked) return asked
+  return [...row.debts].filter((debt) => debt.usd > 0).sort((a, b) => b.usd - a.usd)[0]?.symbol.toLowerCase()
+}
+
+function borrowableNote(snapshot: SandboxSnapshot, row: BorrowAccount) {
+  const usd = borrowableAtHealthFactor(row, snapshot)
+  if (usd === null) return {}
+  const token = borrowAccountToken(row)
+  const inToken = token ? owedInToken(snapshot, token.toUpperCase(), usd).owed : undefined
+  return { borrowableAtHealthFactor1_5Usd: usd, ...(inToken ? { borrowableAtHealthFactor1_5: inToken } : {}) }
 }
 
 export type WatchablePosition = { product: "loop" | "borrow"; marketId: string; label: string }
@@ -935,8 +978,11 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
       // The pool on every collateral row ("Uniswap v3 Stable · GHO / USDC"), so two rows never read alike.
       ...(row.spoke || row.collateral ? { venueLabel: [row.spoke, row.collateral].filter(Boolean).join(" · ") } : {}),
       ...(row.collateral ? { collateral: row.collateral } : {}),
-      ...(row.maxLtvPct !== undefined ? { maxLtvPct: row.maxLtvPct } : {}),
-      ...(row.liquidationThresholdPct !== undefined ? { liquidationThresholdPct: row.liquidationThresholdPct } : {}),
+      // Max LTV as the pages show it (never the raw collateral factor), and "Liquidation at".
+      ...withShownMaxLtv({
+        ...(row.maxLtvPct !== undefined ? { maxLtvPct: row.maxLtvPct } : {}),
+        ...(row.liquidationThresholdPct !== undefined ? { liquidationThresholdPct: row.liquidationThresholdPct } : {}),
+      }),
       ...(row.kind === "earn"
         ? {
             ...(row.supplyApyPct !== undefined ? { supplyApyPct: row.supplyApyPct } : {}),
@@ -1265,7 +1311,7 @@ export function networkNote(network: AskAINetworkName): string {
 
 /** How the model reads the standing context. Rates are APY only, in every language, as the app shows them; the liquidation rules come from Avana's docs and the figures here, never a refusal. */
 export const STANDING_CONTEXT_NOTE =
-  "standing holds the user's whole position snapshot as their app shows it right now: Earn deposits, Borrow accounts with their health factors, Loops, Umbrella stakes and reserves, Rewards AVA points, wallet tokens, token prices and every Earn market. It comes with every question, in every language and however long: answer any question about their positions, rates, health factor, Umbrella, Rewards or prices from it (with the turn's other data, which is newer when both give a figure), in the user's language. Never say you cannot see their positions, a rate, a health factor, the Earn markets, Umbrella or their points when standing has them; when a list is empty, they hold none of it. Rates are APY in every language, never APR (never \"APR\", \"TAEG\", \"TAE\" or \"effektiver Jahreszins\"): give a deposit's apyPct with its riskPremiumPct as the premium on top (\"4.06% APY (+0.99% risk premium)\"), a debt's borrowApyPct the same way, an Earn market's apyPct with its riskPremiumPct. Umbrella apyPct is the reserve's APY. lpBorrowRates is what borrowing against the LP they named costs (its pair may be written in either order, ETH as WETH). earnTotals is the whole Earn list's: never sum rows for a total. A debt's owed is its amount in its own token; debtUsd, usd and valueUsd are dollars: write them with $, never with a token's name. prices are the app's token prices: use them for liquidation math (a position is liquidated when its health factor falls below 1; the health factor moves with the collateral's value over the debt's). For how liquidation works, say what Avana's docs and these figures say; never refuse."
+  "standing holds the user's whole position snapshot as their app shows it right now: Earn deposits, Borrow accounts with their health factors, Loops, Umbrella stakes and reserves, Rewards AVA points, wallet tokens, token prices and every Earn market. It comes with every question, in every language and however long: answer any question about their positions, rates, health factor, Umbrella, Rewards or prices from it (with the turn's other data, which is newer when both give a figure), in the user's language. Never say you cannot see their positions, a rate, a health factor, the Earn markets, Umbrella or their points when standing has them; when a list is empty, they hold none of it. Rates are APY in every language, never APR (never \"APR\", \"TAEG\", \"TAE\" or \"effektiver Jahreszins\"): give a deposit's apyPct with its riskPremiumPct as the premium on top (\"4.06% APY (+0.99% risk premium)\"), a debt's borrowApyPct the same way, an Earn market's apyPct with its riskPremiumPct. Umbrella apyPct is the reserve's APY. A Borrow row's borrowableAtHealthFactor1_5 (borrowableAtHealthFactor1_5Usd in dollars) is how much more it can borrow while its health factor stays at or above 1.5: give it when they ask how much more they can borrow, and never say it cannot be told. lpBorrowRates is what borrowing against the LP they named costs (its pair may be written in either order, ETH as WETH). earnTotals is the whole Earn list's: never sum rows for a total. A debt's owed is its amount in its own token; debtUsd, usd and valueUsd are dollars: write them with $, never with a token's name. prices are the app's token prices: use them for liquidation math (a position is liquidated when its health factor falls below 1; the health factor moves with the collateral's value over the debt's). For how liquidation works, say what Avana's docs and these figures say; never refuse."
 
 type StandingContext = Record<string, unknown>
 
@@ -1301,6 +1347,7 @@ export function standingContext(snapshot: SandboxSnapshot): StandingContext {
       debtUsd: cents(row.debtUsd),
       availableUsd: cents(row.availableUsd),
       healthFactor: row.healthFactor === undefined ? null : roundPct(row.healthFactor),
+      ...borrowableNote(snapshot, row),
       debts: row.debts.map((debt) => ({ symbol: debt.symbol, ...owedInToken(snapshot, debt.symbol, debt.usd), usd: cents(debt.usd), ...debtRate(row, debt) })),
     })),
     loops: snapshot.loops.map((row) => ({
@@ -1343,8 +1390,10 @@ export function standingContext(snapshot: SandboxSnapshot): StandingContext {
                     borrow: row.name,
                     ...(row.borrowApyPct !== undefined ? { borrowApyPct: row.borrowApyPct } : {}),
                     ...(row.riskPremiumPct !== undefined ? { riskPremiumPct: row.riskPremiumPct } : {}),
-                    ...(row.maxLtvPct !== undefined ? { maxLtvPct: row.maxLtvPct } : {}),
-                    ...(row.liquidationThresholdPct !== undefined ? { liquidationThresholdPct: row.liquidationThresholdPct } : {}),
+                    ...withShownMaxLtv({
+                      ...(row.maxLtvPct !== undefined ? { maxLtvPct: row.maxLtvPct } : {}),
+                      ...(row.liquidationThresholdPct !== undefined ? { liquidationThresholdPct: row.liquidationThresholdPct } : {}),
+                    }),
                   },
                 ]
               : [],

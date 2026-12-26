@@ -107,6 +107,43 @@ describe("Ask AI voice pauses scripts only", () => {
     expect(await t.run((ctx) => recordAskAIVoice(ctx, "ask-guest:long", 1, now + 1))).toBe(false)
   })
 
+  test("one dictation's phrases are one recording; its speech time still counts", async () => {
+    const t = voiceTest()
+    const now = Date.now()
+    for (let i = 0; i < GUARD.voiceBurstRecordings * 2; i++) {
+      expect(await t.run((ctx) => recordAskAIVoice(ctx, SUBJECT, undefined, now + i * 2_000, "dictation-one"))).toBe(true)
+      expect(await t.run((ctx) => recordAskAIVoice(ctx, SUBJECT, 1.8, now + i * 2_000 + 1_900))).toBe(true)
+    }
+    // Separate dictations still count one each.
+    const many = []
+    for (let i = 0; i < GUARD.voiceBurstRecordings; i++) many.push(await t.run((ctx) => recordAskAIVoice(ctx, "ask-guest:many", undefined, now + i * 1_000, `dictation-${i}a`)))
+    expect(many.indexOf(false)).toBe(GUARD.voiceBurstRecordings - 1)
+    const spoken = (GUARD.voiceWindowMs / 1_000) * GUARD.voiceSpeechPerWindow
+    expect(await t.run((ctx) => recordAskAIVoice(ctx, "ask-guest:speech", undefined, now, "dictation-two"))).toBe(true)
+    expect(await t.run((ctx) => recordAskAIVoice(ctx, "ask-guest:speech", spoken + 1, now + 1))).toBe(false)
+  })
+
+  test("one dictation id covers its phrases for 10 minutes from the first, then counts as another recording", async () => {
+    const t = voiceTest()
+    const now = Date.now()
+    const record = (at: number, session: string) => t.run((ctx) => recordAskAIVoice(ctx, "ask-guest:kept-id", undefined, at, session))
+    // One id kept for 11 minutes: from minute 10 its phrases are a second recording.
+    for (let at = now; at <= now + 11 * 60_000; at += 10_000) expect(await record(at, "dictation-kept")).toBe(true)
+    const others = []
+    for (let i = 0; i < GUARD.voiceBurstRecordings - 3; i++) others.push(await record(now + 11 * 60_000 + i + 1, `dictation-other-${i}`))
+    expect(others.every(Boolean)).toBe(true)
+    // The kept id's two recordings and the others are one short of the burst rule: one more dictation reaches it.
+    expect(await record(now + 11 * 60_000 + 100, "dictation-last")).toBe(false)
+  })
+
+  test("a dictation's phrases through the server never pause", async () => {
+    process.env.OPENAI_API_KEY = "test"
+    const send = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ text: "hello", usage: { seconds: 2 } }))
+    const owner = voiceTest().withIdentity({ subject: SUBJECT })
+    for (let i = 0; i < GUARD.voiceBurstRecordings + 5; i++) expect(await owner.action(api.askAIVoice.transcribe, { ...AUDIO, session: "dictation-one" })).toEqual({ text: "hello" })
+    expect(send).toHaveBeenCalledTimes(GUARD.voiceBurstRecordings + 5)
+  })
+
   test("a paused script's next recording is never sent to OpenAI", async () => {
     process.env.OPENAI_API_KEY = "test"
     const send = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ text: "hello", usage: { seconds: 2 } }))

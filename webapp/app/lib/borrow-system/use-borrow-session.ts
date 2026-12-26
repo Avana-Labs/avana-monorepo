@@ -20,6 +20,8 @@ import { ProductionTransactionAdapter } from "@/app/lib/borrow-system/production
 import { executeBorrowOnChain, pledgePositionKey } from "@/app/lib/borrow-system/chain-execution"
 import { previewBorrowOnChain } from "@/app/lib/borrow-system/chain-preview"
 import { connectedBorrowWallet, viemBorrowChain } from "@/app/lib/borrow-system/chain-execution-viem"
+import type { SendFollow } from "@/app/lib/routers/held-send"
+import { walletCallMode } from "@/app/lib/routers/atomic-batch"
 import { chainBorrowRefs, pledgeableLps, rememberConfirmedPledge, requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
 import { ProductionBorrowReadAdapter } from "@/app/lib/borrow-system/production-read-adapter"
 import {
@@ -47,7 +49,7 @@ export function useBorrowSession({
   const [transactionReceipts] = useState<SyntheticTransactionReceipt[]>([])
   const [isPending, setIsPending] = useState(false)
   const [loadedPositionsWallet, setLoadedPositionsWallet] = useState<string | null>(null)
-  // The wallet's LP balances arrive on their own read: the Pledge list waits for them, never "No LP yet" first (B1t).
+  // The wallet's LP balances arrive on their own read: the Pledge list waits for them, never "No LP yet" first.
   const [loadedLpWallet, setLoadedLpWallet] = useState<string | null>(null)
 
   useEffect(() => {
@@ -112,18 +114,18 @@ export function useBorrowSession({
       new ProductionTransactionAdapter({
         previewTransaction: (intent) =>
           previewBorrowOnChain(
-            { refs: chainBorrowRefs, lps: pledgeableLps, chain: viemBorrowChain, state: () => stateRef.current },
+            { refs: chainBorrowRefs, lps: pledgeableLps, chain: viemBorrowChain, state: () => stateRef.current, callMode: walletCallMode },
             intent,
           ),
         pledgePositionKey: (action) =>
           pledgePositionKey(chainBorrowRefs(action.walletId), pledgeableLps(action.walletId), action.marketId, action.amountUsd6),
-        executeTransaction: (intent) =>
+        executeTransaction: (intent, follow) =>
           executeBorrowOnChain(
             {
               refs: chainBorrowRefs,
               lps: pledgeableLps,
               chain: viemBorrowChain,
-              wallet: connectedBorrowWallet,
+              wallet: (chainId) => connectedBorrowWallet(chainId, { calls: "action", follower: follow?.follower }),
               state: () => stateRef.current,
               onConfirmed: (pledgedMarket, wallet) => {
                 if (pledgedMarket && wallet) rememberConfirmedPledge(wallet, pledgedMarket)
@@ -145,10 +147,10 @@ export function useBorrowSession({
     [transactionAdapter],
   )
   const executeTransaction = useCallback(
-    async (intent: TransactionIntent): Promise<ActionResult> => {
+    async (intent: TransactionIntent, follow?: SendFollow): Promise<ActionResult> => {
       setIsPending(true)
       try {
-        return await transactionAdapter.executeTransaction(intent)
+        return await transactionAdapter.executeTransaction(intent, follow)
       } finally {
         setIsPending(false)
       }

@@ -108,6 +108,10 @@ export type LoopExecutionTotals = {
   finalDebt: bigint
   /** WAD; maxUint256 when no debt remains. */
   healthFactor: bigint
+  /** Debt the unwind repaid, in the debt token's units. */
+  repaid?: bigint
+  /** The tokens the transaction sent to the wallet (ERC-20 transfers), by token address. */
+  received?: { token: string; amount: bigint }[]
 }
 
 export type LoopTransactionResult = {

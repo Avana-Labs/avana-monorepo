@@ -20,7 +20,7 @@ export function tryTestnetName(): string | null {
   return entry.shortLabel ?? entry.label
 }
 
-/** Null when the build deploys none, so it never lands on a mode with no deployment, as it did with Ethereum Sepolia in a build without it (R7). */
+/** Null when the build deploys none, so it never lands on a mode with no deployment, as it did with Ethereum Sepolia in a build without it. */
 export function testnetInviteMode(): NetworkModeId | null {
   return defaultChainMode()
 }

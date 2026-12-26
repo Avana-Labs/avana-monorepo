@@ -4,6 +4,7 @@ import { CHAIN_KEYS, type ChainKey } from "@/app/lib/chains"
 import { GRANT_REASONS, isGrantLine, plainGrantReason } from "@/app/lib/onboarding/grant-lines"
 import { ChainRefused } from "./chain"
 import { marketLpLine, type ChainGrantOptions, type GrantLines, type GrantProgress, type GrantStep } from "./grant"
+import type { RebalanceLane } from "./rebalance"
 import { readStock, type FaucetStock } from "./stock"
 import type { FaucetQueue, JoinResult, QueueView, StoredGrant } from "./store"
 import { Worker } from "./worker"
@@ -65,6 +66,7 @@ export class Faucet {
   private readonly sleep: (ms: number) => Promise<void>
   private readonly now: () => number
   private readonly log: (message: string) => void
+  private readonly id: () => string
   private readonly workers = new Map<ChainKey, Worker>()
 
   constructor(
@@ -80,12 +82,46 @@ export class Faucet {
     const log = settings.log ?? ((message: string) => console.error(message))
     // An RPC error names its URL, which holds the endpoint's key.
     this.log = (message) => log(message.replace(/\bhttps?:\/\/\S+/g, "<rpc>"))
-    const worker = { now: this.now, sleep: this.sleep, id: settings.id ?? (() => crypto.randomUUID()), log: this.log, receiptMs: settings.receiptMs }
+    this.id = settings.id ?? (() => crypto.randomUUID())
+    const worker = { now: this.now, sleep: this.sleep, id: this.id, log: this.log, receiptMs: settings.receiptMs }
     for (const chain of this.chains()) this.workers.set(chain, new Worker(options[chain]!, queue, worker))
   }
 
   chains(): ChainKey[] {
     return CHAIN_KEYS.filter((c) => this.options[c] !== undefined)
+  }
+
+  /** The chain's reads and wallets, for the pool rebalance (rebalance.ts). */
+  chainOptions(chain: ChainKey): ChainGrantOptions | null {
+    return this.options[chain] ?? null
+  }
+
+  /**
+   * Lane 0 of the chain's queue, the faucet wallet's own, for a rebalance run: no grant is sent from it while held.
+   * `until`: when the request running it must be done; the grants that waited are sent until then at most.
+   */
+  rebalanceLane(chain: ChainKey, { until }: { until?: number } = {}): RebalanceLane | null {
+    const options = this.options[chain]
+    if (!options) return null
+    const leaseId = this.id()
+    const release = () => this.queue.release(options.chainId, 0, leaseId, { failed: [], tried: false, keep: false })
+    return {
+      // The lane alone: the grants queued on it stay queued and go out after the run.
+      hold: async () => {
+        const lease = await this.queue.lease(options.chainId, 0, leaseId, 1, { hold: true })
+        if (lease.state === "leased") return
+        if (lease.state !== "busy") await release().catch(() => undefined)
+        throw new Error("a grant is being sent from the faucet wallet: run again in a minute")
+      },
+      sent: async (tx) => {
+        if (!(await this.queue.sent(options.chainId, 0, leaseId, { ...tx, jobs: [] })).ok) throw new Error("the faucet wallet's lane was taken: run again in a minute")
+      },
+      // The grants that waited for the run go out now.
+      release: async () => {
+        await release()
+        void this.workers.get(chain)?.drive(0, Math.min(this.now() + this.workMs, until ?? Number.POSITIVE_INFINITY))
+      },
+    }
   }
 
   async stock(chain: ChainKey): Promise<FaucetStock | null> {

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { SwapAssetPickerDialog } from "@/app/actions/swap/swap-asset-picker-dialog"
 import type { SwapAsset } from "@/app/lib/swap-system"
@@ -77,5 +77,66 @@ describe("SwapAssetPickerDialog on the Buy side", () => {
     const option = screen.getByRole("option", { name: "USD Coin (USDC)" })
     expect(option.textContent).toContain("$2.00")
     expect(option.textContent).not.toContain("$10.00")
+  })
+})
+
+const ether: SwapAsset = { ...asset("eth", "ETH", "Ether"), isNative: true, assetType: "native" }
+
+describe("SwapAssetPickerDialog with a gas-only token", () => {
+  function renderGasOnly(balances: { assetId: string; amount: number }[], onSelect = vi.fn()) {
+    render(
+      <SwapAssetPickerDialog
+        open
+        onOpenChange={() => {}}
+        title="Sell"
+        assets={[ether, asset("usdc", "USDC", "USD Coin")]}
+        balances={balances.map((b) => ({ ...b, sourceType: "wallet" }) as never)}
+        selectedAssetId="usdc"
+        excludedAssetId=""
+        gasOnlyAssetIds={["eth"]}
+        onSelect={onSelect}
+      />,
+    )
+    return onSelect
+  }
+
+  it("lists held ETH under Your tokens, but it cannot be picked", () => {
+    const onSelect = renderGasOnly([{ assetId: "eth", amount: 0.025 }])
+    const option = screen.getByRole("option", { name: "Ether (ETH)" })
+    expect(option).toHaveAttribute("aria-disabled", "true")
+    expect(option.textContent).toContain("Gas only")
+    expect(option.textContent).toContain("0.03 ETH")
+    expect(screen.getByText("Your tokens")).toBeInTheDocument()
+    fireEvent.click(option)
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(screen.queryByRole("button", { name: "Pick ETH" })).toBeNull()
+  })
+
+  it("leaves ETH out when the wallet holds none", () => {
+    renderGasOnly([])
+    expect(screen.queryByRole("option", { name: "Ether (ETH)" })).toBeNull()
+  })
+})
+
+describe("SwapAssetPickerDialog while typing a search", () => {
+  it("keeps one height and the quick picks, so the list never jumps", () => {
+    renderPicker(
+      [asset("usdc", "USDC", "USD Coin"), asset("usdt", "USDT", "Tether"), asset("gho", "GHO", "GHO")],
+      [{ assetId: "usdc", amount: 5 }],
+    )
+    const dialog = screen.getByRole("dialog")
+    expect(dialog.className).toMatch(/(^|\s)h-\[min\(/)
+    expect(dialog.className).not.toMatch(/max-h-/)
+    const picks = screen.getAllByRole("button", { name: /^Pick / }).length
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search tokens" }), { target: { value: "us" } })
+    expect(screen.getAllByRole("button", { name: /^Pick / })).toHaveLength(picks)
+    const list = screen.getByRole("listbox")
+    expect(within(list).getByRole("option", { name: "USD Coin (USDC)" })).toBeInTheDocument()
+    expect(within(list).queryByRole("option", { name: "GHO (GHO)" })).toBeNull()
+  })
+
+  it("finds a held token whose balance row spells its id in another case", () => {
+    renderPicker([asset("usdc", "USDC", "USD Coin")], [{ assetId: "USDC", amount: 5 }])
+    expect(screen.getByRole("option", { name: "USD Coin (USDC)" }).textContent).toContain("$10.00")
   })
 })

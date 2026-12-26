@@ -114,7 +114,7 @@ const HIDDEN = "••••"
 
 /** A notification body as Settings asks for it. Health factors and percentages are not balances and stay. */
 export function displayNotificationBody(body: string, options: { exact: (usd: number) => string; hide: boolean }): string {
-  // Each dollar figure is held by a private-use mark while the rest of the body (health factors, token amounts, percentages, written in English) takes the viewer's digits: "WBTC · 1,85" beside "2,00", never "1.85" (L7).
+  // Each dollar figure is held by a private-use mark while the rest of the body (health factors, token amounts, percentages, written in English) takes the viewer's digits: "WBTC · 1,85" beside "2,00", never "1.85".
   const amounts: string[] = []
   const held = body.replace(USD_AMOUNT, (_match, digits: string) => {
     amounts.push(options.hide ? HIDDEN : options.exact(Number(digits.replace(/,/g, ""))))

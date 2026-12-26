@@ -15,20 +15,16 @@ import { feeUsdLabel, walletFlowUi } from "@/app/lib/action-system/wallet-flow"
 import { A_CENT, DUST_AMOUNT } from "@/app/lib/action-system/adapters/lend-preview-mapper"
 import { feeTokenInOrder, LP_VALUE_FEE_ASSETS } from "@/app/lib/fees/front-end-fee"
 import type { LpFeeHoldings } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
-import { HEALTH_BANDS } from "@/app/lib/health/health-factor-bands"
+import { healthFactorBand, healthFactorRisk } from "@/app/lib/health/health-factor-bands"
 import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { formatTokenAmount, fixedDigits, formatMultiple } from "@/app/lib/format"
 
 type Translate = (key: string) => string
 
-// Near the 1.0 liquidation floor there is almost no safety buffer, so this reads as danger (a firm "Risk of liquidation"), not a soft caution.
-const NEAR_LIQUIDATION_HF = HEALTH_BANDS.find((band) => band.id === "danger")?.max ?? 1.2
-
-function hfTone(value: number) {
-  if (!Number.isFinite(value)) return "positive" as const
-  if (value < NEAR_LIQUIDATION_HF) return "danger" as const
-  if (value < 1.5) return "warning" as const
-  return "positive" as const
+// The health bands' own tone, as on Borrow.
+function hfTone(value: number): ActionMetricTone {
+  if (!Number.isFinite(value)) return "positive"
+  return healthFactorBand(value).tone
 }
 
 function hfNumber(value: number | "infinity") {
@@ -218,7 +214,9 @@ function riskOf(
   t: Translate,
 ): ActionPreviewUi["risk"] {
   const liquidationIndex = preview.validationErrors.findIndex((entry) => entry.toLowerCase().includes("health factor"))
-  if (preview.riskLabel === "danger" || (Number.isFinite(healthAfter) && healthAfter < NEAR_LIQUIDATION_HF)) {
+  const level = healthFactorRisk(healthAfter)
+  // Near the 1.0 liquidation floor there is almost no safety buffer, so this reads as danger (a firm "Risk of liquidation"), not a soft caution.
+  if (preview.riskLabel === "danger" || level === "danger") {
     return {
       level: "danger",
       title: t("Risk of liquidation"),
@@ -231,6 +229,10 @@ function riskOf(
   }
   if (messages.warnings.length > 0) {
     return { level: "warning", title: t("Review leverage carefully"), message: messages.warnings[0]! }
+  }
+  // Under 1.50 a loop that lowers the health factor reads "Risky", as every action; unwinding toward safety does not.
+  if (level === "warning" && healthAfter < hfNumber(preview.before.healthFactor)) {
+    return { level: "warning", title: t("Health factor is low"), message: t("Review leverage carefully") }
   }
   if (loopLowersNetApy(preview)) {
     return {
@@ -261,15 +263,6 @@ function powerUsd(preview: LoopTransactionPreview, at: "before" | "after"): numb
     borrowPowerUsd: side.collateralValueUsd * preview.collateralFactor - side.debtValueUsd,
     liquidityUsd: null,
   }).safeUsd
-}
-
-function annualEarningsRow(preview: LoopTransactionPreview, t: Translate): ActionMetricRow {
-  return metricBeforeAfter(
-    "annual-earnings",
-    t("Annual projected earnings"),
-    formatActionUsd(equityUsd(preview.before) * preview.before.netApy),
-    formatActionUsd(equityUsd(preview.after) * preview.after.netApy),
-  )
 }
 
 export function mapLoopPreviewToActionUi(
@@ -344,7 +337,6 @@ export function mapLoopPreviewToActionUi(
         formatActionUsd(powerUsd(preview, "after")),
         borrowCapacityTone,
       ),
-      annualEarningsRow(preview, t),
       metricValue("swap-fee-apr", t("Swap fee APY"), formatActionRatioPercent(preview.rates.swapFeeApr)),
       metricValue(
         "borrow-apy",
@@ -450,6 +442,11 @@ export function mapLoopDeleveragePreviewToActionUi(
     preview.amounts.repaidUsd > 0 &&
     preview.amounts.repaidUsd < A_CENT
   const allowed = preview.allowed && !dust
+  // The leverage the simulated unwind ends at, which the chain then matches; the typed target only until it is read. No pair name: the card above names it.
+  const resultLeverage =
+    preview.allowed && Number.isFinite(preview.after.leverage) && preview.after.leverage >= 1
+      ? preview.after.leverage
+      : options.targetLeverage
 
   return {
     quoteId: preview.intent.id,
@@ -459,7 +456,7 @@ export function mapLoopDeleveragePreviewToActionUi(
       { id: "repay", label: t("Repay debt") },
     ],
     allowed,
-    amountLabel: `${formatMultiple(options.targetLeverage)} ${options.collateralSymbol}`,
+    amountLabel: formatMultiple(resultLeverage),
     amountValue: exactUsd(preview.after.collateralValueUsd),
     assetLabel: options.collateralSymbol,
     assetSymbol: options.collateralSymbol,
@@ -470,7 +467,7 @@ export function mapLoopDeleveragePreviewToActionUi(
     marketLabel: t("Market"),
     marketValue: "",
     balanceLabel: t("Target leverage"),
-    balanceValue: formatMultiple(options.targetLeverage),
+    balanceValue: formatMultiple(resultLeverage),
     maxAmount: preview.before.leverage,
     metrics: [
       metricBeforeAfter(
@@ -503,7 +500,6 @@ export function mapLoopDeleveragePreviewToActionUi(
           leverageLabel(preview.before.leverage),
           leverageLabel(preview.after.leverage),
         ),
-        annualEarningsRow(preview, t),
         metricBeforeAfter(
           "borrowing-power",
           t("Borrowing power"),
@@ -559,7 +555,13 @@ export function mapLoopClosePreviewToActionUi(
   },
 ): ActionPreviewUi {
   const { t } = options
-  const minimumReceivedUsd = Math.max(0, preview.amounts.returnedUsd)
+  // What comes back after the fee: the same figure as the "You receive" row, the LP and the debt token left over.
+  const back = preview.receives ?? []
+  const backUsd = back.reduce((sum, figure) => sum + figure.usd, 0)
+  const feeFromBackUsd = (preview.fees ?? [])
+    .filter((fee) => back.some((figure) => figure.symbol === fee.symbol))
+    .reduce((sum, fee) => sum + fee.usd, 0)
+  const receivedUsd = Math.max(0, preview.amounts.returnedUsd - Math.min(backUsd, feeFromBackUsd))
   const base = mapLoopDeleveragePreviewToActionUi(preview, {
     marketLabel: options.marketLabel,
     targetLeverage: 1,
@@ -576,9 +578,9 @@ export function mapLoopClosePreviewToActionUi(
     ],
     amountLabel: options.collateralSymbol,
     amountValue: t("Full close"),
-    amountUsd: minimumReceivedUsd,
-    amountUsdLabel: formatActionUsd(minimumReceivedUsd, { exact: true }),
-    // "You receive" says what comes back and "Minimum received" its floor: no third figure for the same LP.
+    amountUsd: receivedUsd,
+    amountUsdLabel: formatActionUsd(receivedUsd, { exact: true }),
+    // "You receive" says what comes back; no second figure for it, and the swap's cost by its usual name.
     rateLabel: "",
     rateValue: "",
     balanceLabel: t("Remaining dust"),
@@ -586,17 +588,7 @@ export function mapLoopClosePreviewToActionUi(
     // The remaining dust is always zero and the balance row already states it: no metric row for it.
     metrics: [
       metricValue("debt-repaid", t("Debt repaid"), exactUsd(preview.amounts.repaidUsd)),
-      ...(preview.tokenCollateral
-        ? []
-        : [metricValue("minimum-received", t("Minimum received"), exactUsd(minimumReceivedUsd), "positive")]),
-      ...loopSwapCostRows(preview, t, t("Estimated swap loss")),
-      detail(
-        metricValue(
-          "collateral-sold",
-          t("Collateral unwound"),
-          exactUsd(Math.abs(preview.amounts.liquidityValueChangeUsd)),
-        ),
-      ),
+      ...loopSwapCostRows(preview, t),
       ...loopCashflowMetrics(options.cashflow, t),
     ],
     ...loopFlow(preview, options.collateralSymbol),

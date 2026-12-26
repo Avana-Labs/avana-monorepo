@@ -7,6 +7,7 @@ import { describe, expect, test } from "vitest"
 import { MARKET_RATES_NOTE, compactMarketContext } from "../../convex/askAIAgent"
 import { borrowApyParts, collateralPremiumApyPct, withPageRates } from "../../convex/lib/askAI/marketRates"
 import { sandboxMarkets, sandboxPortfolio, type SandboxSnapshot } from "../../convex/lib/askAI/sandboxSnapshot"
+import { shownMaxLtvPct, withShownMaxLtv } from "../../convex/lib/askAI/maxLtv"
 
 const apy = (aprPct: number) => Math.round(Math.expm1(aprPct / 100) * 10_000) / 100
 
@@ -98,9 +99,21 @@ describe("sandboxMarkets: the Sandbox's own figures", () => {
       venueLabel: "Uniswap v3 Blue-Chip · cbBTC/WETH",
       borrowApyPct: 5.02,
       riskPremiumPct: 0.88,
-      maxLtvPct: 73.5,
+      // The Borrow page's Max LTV: min(73.5, 78.5 / 1.10) rounded down, never the raw factor; "Liquidation at" stays 78.5.
+      maxLtvPct: 71,
       liquidationThresholdPct: 78.5,
     })
+  })
+
+  test("a Max LTV already shown as the page shows it comes back unchanged", () => {
+    expect(shownMaxLtvPct(75, 85)).toBe(75)
+    expect(shownMaxLtvPct(75)).toBe(68)
+    expect(shownMaxLtvPct(90, 90)).toBe(81)
+    expect(shownMaxLtvPct(shownMaxLtvPct(73.5, 78.5), 78.5)).toBe(71)
+    expect(withShownMaxLtv({ maxLtvPct: 71, liquidationThresholdPct: 78.5 })).toEqual({ maxLtvPct: 71, liquidationThresholdPct: 78.5 })
+    // No threshold: the row is left as it came.
+    expect(withShownMaxLtv({ maxLtvPct: 77 })).toEqual({ maxLtvPct: 77 })
+    expect(shownMaxLtvPct(0)).toBeUndefined()
   })
 
   test("a Spoke row keeps its premium range, an Earn row and a Loop row their premium", () => {

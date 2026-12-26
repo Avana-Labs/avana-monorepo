@@ -1,5 +1,6 @@
 "use client"
 
+import { withExecutedAmount } from "@/app/lib/action-system/executed-amount"
 import { useKeptDraft } from "@/app/lib/action-system/use-kept-draft"
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { isAddress } from "viem"
@@ -23,6 +24,7 @@ import {
   sandboxDepositAmount,
   mapLendDepositPreviewToActionUi,
   mapLendWithdrawPreviewToActionUi,
+  lendWithdrawCloses,
 } from "@/app/lib/action-system/adapters/lend-preview-mapper"
 import { mapBorrowSuccessToActionUi } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
@@ -38,6 +40,7 @@ import {
   shouldShowActionSessionLoading,
 } from "@/app/components/action-page/action-session-loading"
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
+import { sameWalletSteps, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import { isSandboxPage, useIsSandbox } from "@/app/lib/network-mode/client"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
@@ -65,13 +68,20 @@ export function withdrawEarnedRows(metrics: ActionPreviewUi["metrics"], now = Da
 }
 
 /** A before → after row reads where it ended, as a receipt names the health factor after a borrow; the interest earned is the review's live figure, frozen at `now`. */
-export function lendReceiptRows(preview: Pick<ActionPreviewUi, "metrics" | "marketValue">, now = Date.now()) {
+export function lendReceiptRows(
+  preview: Pick<ActionPreviewUi, "metrics" | "marketValue">,
+  now = Date.now(),
+  { closed = false }: { closed?: boolean } = {},
+) {
   const row = (metric: ActionPreviewUi["metrics"][number]) => {
     if (metric.id === "earnings") return withdrawEarnedRows([metric], now)
     const value = (metric.after ?? metric.value)?.trim().replace(/\s*\([^)]*\)$/, "")
     return value ? [{ id: metric.id, label: metric.label, value }] : []
   }
-  const shown = preview.metrics.filter((metric) => metric.id !== "risk-premium")
+  // A closed position has no balance left to state.
+  const shown = preview.metrics.filter(
+    (metric) => metric.id !== "risk-premium" && !(closed && metric.id === "supplied-remaining"),
+  )
   const market = preview.marketValue?.trim()
   return [
     ...shown.filter((metric) => metric.priority !== "detail").flatMap(row),
@@ -121,7 +131,7 @@ export function LendActionPageClient({
   // A lend market is "available" whenever it exists in the catalog or session. An unknown initial id (stale link) is treated as "no initial market" so the user lands on the picker instead of a "Market unavailable" dead-end.
   const requestedMarketId = initialMarketId ?? initialAssetId
   const validInitialMarketId = resolveRequestedLendMarketId(session.state.markets, requestedMarketId)
-  // On Sepolia the markets arrive after the first render: a requested market is unknown only once they are in. Before that the page shows its loading card, never the picker it would then swap for the form (B1t).
+  // On Sepolia the markets arrive after the first render: a requested market is unknown only once they are in. Before that the page shows its loading card, never the picker it would then swap for the form.
   const marketsKnown = Object.keys(session.state.markets).length > 0
   const hasInvalidInitialMarket = Boolean(requestedMarketId) && !validInitialMarketId && marketsKnown
   const awaitingRequestedMarket = Boolean(requestedMarketId) && !validInitialMarketId && !marketsKnown
@@ -154,6 +164,8 @@ export function LendActionPageClient({
     setStage,
     fallbackMessage: "Unable to sign the transaction",
   })
+  // The prompts the send in flight planned: a batch turned down since Review is planned again at Confirm.
+  const [sentSteps, setSentSteps] = useState<WalletStep[] | null>(null)
   const [amount, setAmount] = useKeptDraft(`lend:${kind}:${initialMarketId ?? initialAssetId ?? ""}:amount`, initialAmount)
   const deferredAmount = useDeferredValue(amount)
   const previewKey = JSON.stringify([amount, marketId, walletId, kind])
@@ -472,28 +484,32 @@ export function LendActionPageClient({
               riskPremiumApy: market.riskPremiumApy,
             })
 
+      setSentSteps(preview.walletSteps ?? null)
       const simulated = isSandboxPage()
       const result = await runActionSubmitFlow({
         simulated,
         needsAllowance: kind === "deposit",
         onStage: setStage,
         timeoutMs: 0,
-        execute: async () => session.executeTransaction(preview.intent),
+        execute: async (follow) => session.executeTransaction(preview.intent, follow),
       })
 
       if (result.receipt.status !== "success") throw new Error(result.receipt.error ?? t("Transaction failed"))
+      // Withdrawing it all closes the position: the receipt says so, with what came back and the interest, never an APY or a zero balance.
+      const closed = kind === "withdraw" && lendWithdrawCloses(preview)
+      const receiptPreviewUi = withExecutedAmount(executionPreviewUi, result.receipt.executedAmount, { symbol: market.asset.symbol, priceUsd: assetPriceUsd, digits: 4 })
       setSuccessUi({
         // The Swap's one small receipt: the amount, its rate and the hash; no barcode or rows card.
         compactReceipt: true,
-        receiptRows: lendReceiptRows(executionPreviewUi),
+        receiptRows: lendReceiptRows(executionPreviewUi, Date.now(), { closed }),
         ...mapBorrowSuccessToActionUi({
-          title: `${descriptor.primaryVerb} successful`,
+          title: closed ? "Position closed" : `${descriptor.primaryVerb} successful`,
           receiptHash: result.receipt.hash ?? null,
           receiptChainId: market.chainId,
           metrics: executionPreviewUi.metrics,
           href: dashboardHrefForProduct("lend"),
           primaryCtaLabel: successDashboardCtaLabel("lend"),
-          preview: executionPreviewUi,
+          preview: closed ? { ...receiptPreviewUi, rateLabel: "", rateValue: "" } : receiptPreviewUi,
           verb: descriptor.primaryVerb,
           feeAction: feeActionForKind(kind),
           feeIncluded: result.receipt.feeIncluded,
@@ -557,7 +573,7 @@ export function LendActionPageClient({
       </ActionPageShell>
     )
 
-  // One frame from form to receipt: the page title stays put at every stage, never swapped for a review heading (B1t).
+  // One frame from form to receipt: the page title stays put at every stage, never swapped for a review heading.
   const hideTitle = embedded
   const isHomeLayout = embedded && layout === "home"
 
@@ -586,7 +602,12 @@ export function LendActionPageClient({
       ) : null}
 
       {isSubmittingStage(stage) ? (
-        <ActionProcessingStage verb={descriptor.primaryVerb} preview={previewUi} closeHref={closeHref} stage={stage} />
+        <ActionProcessingStage
+          verb={descriptor.primaryVerb}
+          preview={previewUi && sentSteps && !sameWalletSteps(sentSteps, previewUi.walletSteps) ? { ...previewUi, walletSteps: sentSteps } : previewUi}
+          closeHref={closeHref}
+          stage={stage}
+        />
       ) : null}
 
       {stage === "review" && previewUi ? (

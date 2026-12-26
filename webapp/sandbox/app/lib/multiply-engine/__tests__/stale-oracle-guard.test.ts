@@ -22,7 +22,7 @@ const baseline = {
   collateralPriceUsd: 1934,
 }
 
-describe("multiply stale-oracle guard (C15)", () => {
+describe("multiply stale-oracle guard", () => {
 
   it("blocks a leverage open when the collateral oracle price is stale", () => {
     const result = validateMultiplyAction({ ...baseline, oracleStale: true })

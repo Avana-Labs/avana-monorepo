@@ -66,7 +66,8 @@ describe("loop markets from services/convex", () => {
     expect(market.pairLabel).toBe("USDC / USDT")
     expect(market.feeMode).toBe("stable")
     expect(market.collateralFactor).toBe(0.8)
-    expect(market.maxLeverage).toBeCloseTo(5, 9)
+    // Max LTV, the borrow limit: 80% / 1.10 = 72.7%, so 1 / (1 − 0.727) = 3.66×, never the collateral factor's 5×.
+    expect(market.maxLeverage).toBe(3.66)
     expect(market.minHealthFactor).toBe(LOOP_PROTOCOL_MIN_HEALTH_FACTOR)
     // Quoted at the Smart Loop's target health factor 1.10: L = 1 / (1 − 0.8 / 1.1) = 3.667, floored to the 3.66× the
     // row and the action's slider show, so swap fees on 3.66x the equity minus interest on 2.66x:
@@ -215,7 +216,7 @@ describe("loop market detail", () => {
         amountLabel: "2,500.00 USDC",
         amountUsd: 2_500,
         tokenSymbol: "USDC",
-        walletLabel: "0x0000…00A7", // checksum case (T15)
+        walletLabel: "0x0000…00A7", // checksum case
         txHash: `0x${"ab".repeat(32)}`,
       }),
     ])
@@ -235,7 +236,7 @@ describe("loop market detail", () => {
       "7.79%",
       "$12",
     ])
-    // L10: the market's size has the Lend pages' name, and Borrow APY is left to the debt asset group.
+    // The market's size has the Lend pages' name, and Borrow APY is left to the debt asset group.
     expect(buildLoopQuickStats(detail, t, (usd) => `$${usd}`)[0]?.label).toBe("Total Deposits")
     // Without a reported fee the Swap fee row is left out, never the mode alone ("Volatile fee").
     expect(buildLoopMarketRates(detail, t).map((stat) => stat.id)).toEqual(["maxLtv", "leverage", "netApyAtMax"])
@@ -251,7 +252,7 @@ describe("loop market detail", () => {
 })
 
 describe("loopHeadline", () => {
-  it("quotes the Net APY at the target leverage, negative when the borrow costs more than the fees (B17)", async () => {
+  it("quotes the Net APY at the target leverage, negative when the borrow costs more than the fees", async () => {
     const { loopHeadline } = await import("../read-model")
     // Blue-chip at 80% CF and HF 1.20 is 3x: 34.8% fees against GHO 5.31% is 93.8% (design record, worked example).
     const blue = loopHeadline(0.348, 0.0531, 0.8, "blue-chip", 5)

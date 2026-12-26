@@ -323,7 +323,7 @@ async function trackOnce(ctx: ActionCtx, chainId: number, intents: readonly Open
     const mined = i.status === "pending" && next.status === "included";
     const credit = receipt?.success && attributed && (mined || next.status === "confirmed" || next.status === "indexed");
     // A confirmed borrow, repay, deposit or pledge completes its quest: the router's calls emit Spoke events the log
-    // quests do not name, so the intent is the record (B1v: borrow and repay quests never credited). The kind is
+    // quests do not name, so the intent is the record (else borrow and repay quests are never credited). The kind is
     // the client's word: the wallet's own transaction must have made that call. A smart wallet's is sent by its bundler,
     // to a contract of its own, and counts by the router's event that names the wallet and the call.
     if (credit && deployment && Object.hasOwn(QUEST_OF_INTENT_KIND, i.kind)) {

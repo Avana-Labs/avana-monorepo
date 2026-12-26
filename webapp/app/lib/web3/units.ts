@@ -1,7 +1,7 @@
 /**
  * viem's `formatUnits`, `parseUnits` and `zeroAddress`, copied from viem's import-free `utils/unit/Value.ts` (MIT) so a
  * first-load module can use them without the "viem" entry point: through it, Turbopack bundled viem's error classes
- * and @noble/hashes into the home page (about 72 KiB gzip, bundle analysis 14 Dec 2026). The test checks both agree.
+ * and @noble/hashes into the home page (about 72 KiB gzip in a bundle analysis). The test checks both agree.
  */
 
 export const zeroAddress = "0x0000000000000000000000000000000000000000" as const

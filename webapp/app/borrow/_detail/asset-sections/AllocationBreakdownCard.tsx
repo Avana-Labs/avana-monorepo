@@ -1,7 +1,7 @@
 "use client"
 
 import { fixedDigits } from "@/app/lib/format"
-import { formatLtvPct } from "@/app/lib/borrow-market-rows"
+import { maxLtvPctFromCollateralFactor, shownMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { poolSymbolsFromId, readablePoolName } from "@/app/lib/pool-names"
 import { feeTierLabel } from "@/app/lib/borrow-system/fee-tier"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
@@ -71,6 +71,11 @@ function displayLabel(label: string | undefined): string {
 
 type FoldableRow = AssetDetail["allocation"][number]
 
+/** A row's Max LTV: its collateral factor held under its liquidation threshold / 1.10, as every Borrow table reads it. */
+const rowMaxLtvPct = (row: Pick<FoldableRow, "collateralFactorPct" | "liquidationThresholdPct">) =>
+  maxLtvPctFromCollateralFactor(row.collateralFactorPct ?? 0, row.liquidationThresholdPct)
+const maxLtvLabel = (maxLtvPct: number) => `${shownMaxLtvPct(maxLtvPct)}%`
+
 export function foldAllocationRows(rows: readonly FoldableRow[]): Array<FoldableRow & { rowIds: string[] }> {
   const groups = new Map<string, FoldableRow[]>()
   for (const row of rows) {
@@ -93,14 +98,21 @@ export function foldAllocationRows(rows: readonly FoldableRow[]): Array<Foldable
       if (label) fees.set(label, Number.parseFloat(label))
     }
     const feeTier = [...fees.entries()].sort((a, b) => a[1] - b[1]).map(([label]) => label).join(" · ")
-    const cfs = group.map((row) => row.collateralFactorPct).filter((cf): cf is number => cf !== undefined)
+    const best = group
+      .filter((row) => row.collateralFactorPct !== undefined)
+      .reduce<FoldableRow | undefined>((top, row) => (!top || rowMaxLtvPct(row) > rowMaxLtvPct(top) ? row : top), undefined)
     return {
       ...lead,
       poolName,
       venueLabel: displayLabel(lead.venueLabel || group.find((row) => row.venueLabel)?.venueLabel),
       ...(symbols ? { visuals: [tokenVisual(symbols[0]), tokenVisual(symbols[1])] as FoldableRow["visuals"] } : {}),
       ...(feeTier ? { feeTier } : {}),
-      ...(cfs.length > 0 ? { collateralFactorPct: Math.max(...cfs) } : {}),
+      ...(best
+        ? {
+            collateralFactorPct: best.collateralFactorPct,
+            ...(best.liquidationThresholdPct !== undefined ? { liquidationThresholdPct: best.liquidationThresholdPct } : {}),
+          }
+        : {}),
       sharePct: group.reduce((sum, row) => sum + row.sharePct, 0),
       valueUsd: group.reduce((sum, row) => sum + row.valueUsd, 0),
       rowIds: group.map((row) => row.id),
@@ -138,16 +150,16 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
     detail.hero.symbol,
   )
 
-  const collateralFactorByPoolId = useMemo(() => {
+  const maxLtvByPoolId = useMemo(() => {
     const map = new Map<string, number>()
     for (const market of resolveCollateralForAsset(detail.row)) {
-      map.set(market.id, market.collateralFactorPct)
+      map.set(market.id, maxLtvPctFromCollateralFactor(market.collateralFactorPct))
     }
     // Prefer Convex-hydrated CF on allocation rows when present.
     for (const row of detail.allocation) {
       if (row.collateralFactorPct === undefined) continue
       const poolId = poolIdFromAllocationRow(detail.row.id, row.id)
-      map.set(poolId, row.collateralFactorPct)
+      map.set(poolId, rowMaxLtvPct(row))
     }
     return map
   }, [detail.allocation, detail.row])
@@ -158,7 +170,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
       .map((row) => {
         const poolId = poolIdFromAllocationRow(detail.row.id, row.id)
         const poolIds = row.rowIds.map((rowId) => poolIdFromAllocationRow(detail.row.id, rowId))
-        const cfs = poolIds.map((id) => collateralFactorByPoolId.get(id)).filter((cf): cf is number => cf !== undefined)
+        const maxLtvs = poolIds.map((id) => maxLtvByPoolId.get(id)).filter((pct): pct is number => pct !== undefined)
         return {
           ...row,
           visuals: row.visuals.map((visual) =>
@@ -167,13 +179,13 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
           poolId,
           poolIds,
           href: marketHrefForAllocationRow(detail.row.id, row.id),
-          collateralFactorPct: cfs.length > 0 ? Math.max(...cfs) : (row.collateralFactorPct ?? 0),
+          maxLtvPct: maxLtvs.length > 0 ? Math.max(...maxLtvs) : rowMaxLtvPct(row),
         }
       })
       .sort((a, b) => {
         switch (sortKey) {
           case "cf":
-            return (a.collateralFactorPct - b.collateralFactorPct) * direction
+            return (a.maxLtvPct - b.maxLtvPct) * direction
           case "allocation":
             return (a.sharePct - b.sharePct) * direction
           case "pool":
@@ -181,7 +193,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
             return a.poolName.localeCompare(b.poolName) * direction
         }
       })
-  }, [collateralFactorByPoolId, detail.allocation, detail.row.id, sortDirection, sortKey])
+  }, [maxLtvByPoolId, detail.allocation, detail.row.id, sortDirection, sortKey])
 
   const toggleSort = (nextKey: SortKey) => {
     if (sortKey === nextKey) {
@@ -300,7 +312,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                         ) : (
                           <span className={DETAIL_FIGURE_CLASS}>
                             {shownPhoneFigure === "cf"
-                              ? formatLtvPct(row.collateralFactorPct)
+                              ? maxLtvLabel(row.maxLtvPct)
                               : `${fixedDigits(row.sharePct, 2)}%`}
                           </span>
                         )}
@@ -313,7 +325,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                           "px-2 text-right max-sm:hidden",
                         )}
                       >
-                        {formatLtvPct(row.collateralFactorPct)}
+                        {maxLtvLabel(row.maxLtvPct)}
                       </td>
                       <td
                         className={cn(

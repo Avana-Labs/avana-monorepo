@@ -200,7 +200,7 @@ export function AboutNewsSection({
               {t("Governance activity")}
             </h2>
             {/* Phones fit the table to the screen: #, the parameter and one figure its header's menu picks (Current,
-                Previous or Date; C49). From `sm` up it keeps its four columns. */}
+                Previous or Date). From `sm` up it keeps its four columns. */}
             <div className="relative overflow-x-auto">
               <table className="w-full table-fixed border-separate border-spacing-0 text-[13px] sm:min-w-[560px]">
                 {/* The parameter takes what is left: Previous and Current share the room a "10,000,000 USDC" needs, and

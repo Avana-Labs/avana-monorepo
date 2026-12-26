@@ -10,7 +10,7 @@
 // that came out different are written. What no log announces is read on a clock: interest and the pools' token balances
 // every 2 hours, every view once a day. The same clock is the safety net for a log that never arrives (a feed moved to
 // another aggregator, a node that leaves one out): prices and totals are asked again every 6 hours whatever the logs
-// say (757 KB of requests on Sepolia, 21 Dec 2026, against 1.5 MB for every view), so no figure outlives that; and a
+// say (757 KB of requests on Sepolia, against 1.5 MB for every view), so no figure outlives that; and a
 // run whose logs can't be read, or that finds a log it acted on gone, asks every view. A market listed on chain appears once its release manifest is written
 // (`deployments:setFromManifest`, which also makes the next run read everything); its content arrives with the listing
 // metadata.

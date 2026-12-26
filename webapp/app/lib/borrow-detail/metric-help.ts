@@ -31,6 +31,7 @@ const METRIC_HELP_BY_LABEL: Readonly<Record<string, string>> = {
   profitability: "Estimated max return on equity at this market's public max multiplier.",
   "net apy": "Estimated net APY at this market's public max multiplier.",
   "liquidation ltv": "Loan-to-value at which the position becomes eligible for liquidation.",
+  "liquidation at": "Loan-to-value at which the position becomes eligible for liquidation.",
 }
 
 export function resolveBorrowDetailMetricHelp(label: string): string | undefined {

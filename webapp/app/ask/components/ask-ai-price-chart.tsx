@@ -196,7 +196,7 @@ export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
   return (
     <SectionCard
       title={title}
-      bodyClassName="p-4 sm:p-5"
+      chrome="plain"
       rightSlot={
         <span className="rounded-full border border-border px-2 py-0.5 text-[12px] font-medium tabular-nums text-muted-foreground">
           {widget.range}

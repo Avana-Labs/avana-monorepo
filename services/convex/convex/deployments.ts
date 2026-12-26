@@ -235,7 +235,7 @@ export const explorers = query({ args: {}, handler: (ctx) => readExplorers(ctx) 
  * minus the time Convex stored it, so it never exceeds the real lead: the newest stored log, or the sampler's last read
  * of the head block (`chainGas.blockTime`, written by every sample). The sampler's
  * read keeps the lead current when the chain's time is advanced with no new logs, which otherwise left every age small
- * and a stale price unflagged (anvil-qa F-053). 0 on a live network, whose blocks are stored after they are made, and
+ * and a stale price unflagged. 0 on a live network, whose blocks are stored after they are made, and
  * for a chain with neither. The app adds it to the wall clock.
  */
 export const clocks = query({ args: {}, handler: (ctx) => readClocks(ctx) });

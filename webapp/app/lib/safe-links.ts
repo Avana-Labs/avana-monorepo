@@ -1,4 +1,5 @@
 /** Link guards shared by every page: same-origin return paths and external https links. */
+import { readActionAddress } from "@/app/lib/action-system/action-words"
 
 const INTERNAL_BASE = "https://avana.invalid"
 // Browsers read "\" as "/" and strip tab, CR and LF from URLs, so "/\evil.example" and "/\t/evil.example" both resolve to another origin.
@@ -40,6 +41,7 @@ export function opensAction(href: string): boolean {
     const url = new URL(href, INTERNAL_BASE)
     const path = decodeURIComponent(url.pathname)
     if (/^\/+actions\/+swap\/*$/i.test(path)) return url.search !== ""
+    if (readActionAddress(path.replace(/\/{2,}/g, "/").toLowerCase())) return true
     return /^\/+actions(?:\/|$)/i.test(path) || (/^\/+umbrella\/*$/i.test(path) && url.searchParams.has("amount"))
   } catch {
     return true

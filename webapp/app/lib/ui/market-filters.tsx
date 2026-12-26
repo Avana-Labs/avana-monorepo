@@ -834,7 +834,7 @@ export function MarketFiltersBar({
       data-testid="market-filters"
     >
       {/* Below lg the pills stay on one line, whole, and scroll sideways (edge to edge of a phone's screen); each
-          edge with more pills past it fades, so a cut pill never reads as the end of the row (M2). The same room above
+          edge with more pills past it fades, so a cut pill never reads as the end of the row. The same room above
           and below them, so they sit level with the search. */}
       <div
         ref={rail.ref}

@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useContext } from "react"
+import { useCallback, useContext, useMemo } from "react"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useShowDollarAmounts } from "@/app/components/display-preferences"
 import { formatTokenAmount } from "@/app/lib/format"
@@ -23,6 +23,8 @@ import type { UserAssetBalance } from "@/app/lib/swap-system/contracts"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { SWAP_ASSETS } from "@/app/lib/swap-system/catalog"
+import { readDeviceCopy, WALLET_LP_COPY } from "@/app/lib/chain/device-copy"
+import { useHasMounted } from "@/app/lib/ui/use-has-mounted"
 
 export type DetailWalletTokenBalance = { amount: number; usd: number | undefined }
 
@@ -90,19 +92,27 @@ export function useDetailWalletBalances(): DetailWalletBalances {
   )
 
   const accounts = borrow?.state.accounts
+  // Until the wallet's LPs are read, the values this device last read stand in (after hydration, so the server's frame still matches).
+  const mounted = useHasMounted()
+  const lpRead = borrow?.lpBalancesLoaded !== false
+  const lpCopy = useMemo(
+    () => (mounted && connected && walletId && !lpRead ? readDeviceCopy<Record<string, bigint>>(WALLET_LP_COPY, walletId) : null),
+    [connected, lpRead, mounted, walletId],
+  )
+  const lpBalances = lpCopy ?? (walletId ? accounts?.[walletId]?.walletLpBalancesUsd6 : undefined)
   const lpUsd = useCallback(
     (marketIds: string | readonly string[]) => {
-      const balances = walletId ? accounts?.[walletId]?.walletLpBalancesUsd6 : undefined
+      const balances = lpBalances
       if (!balances) return 0
       const ids = typeof marketIds === "string" ? [marketIds] : marketIds
       return usd6ToNumber(ids.reduce((sum, id) => sum + (balances[id] ?? BigInt(0)), BigInt(0)))
     },
-    [accounts, walletId],
+    [lpBalances],
   )
 
   const lpMarketIn = useCallback(
     (marketIds: readonly string[]) => {
-      const balances = walletId ? accounts?.[walletId]?.walletLpBalancesUsd6 : undefined
+      const balances = lpBalances
       let best: string | null = null
       for (const id of marketIds) {
         const value = balances?.[id] ?? BigInt(0)
@@ -110,7 +120,7 @@ export function useDetailWalletBalances(): DetailWalletBalances {
       }
       return best
     },
-    [accounts, walletId],
+    [lpBalances],
   )
 
   const lendPositions = lendState?.positions
@@ -144,8 +154,10 @@ export function useDetailWalletBalances(): DetailWalletBalances {
     [accounts, walletId],
   )
 
-  const loading = connected && lend !== null && !lend.positionsLoaded
-  const lpLoading = connected && borrow !== null && borrow.lpBalancesLoaded === false
+  // A balance already known (this device's last read, painted while the chain is read again) shows in place of a skeleton.
+  const tokensKnown = Object.keys((walletId ? lendState?.walletBalances?.[walletId] : undefined) ?? {}).length > 0
+  const loading = connected && lend !== null && !lend.positionsLoaded && !tokensKnown
+  const lpLoading = connected && borrow !== null && !lpRead && !lpCopy
   return { connected, loading, lpLoading, token, lpUsd, lpMarketIn, hasDeposit, pledgedIn, debtIn }
 }
 

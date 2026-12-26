@@ -53,7 +53,7 @@ export default async function MarketDetailPage({ params }: PageProps) {
   const borrowPromise = fetchBorrowPage().catch(() => null)
   const market = await marketOfPage(params)
   if (!market.found) {
-    if (market.otherNetwork) return <NotFoundContent otherNetwork={market.otherNetwork} />
+    if (market.otherNetwork) return <NotFoundContent otherNetwork={market.otherNetwork} product="borrow" />
     notFound()
   }
 

@@ -165,13 +165,13 @@ export function ActionLeverageRuler({
       className={variant === "field" ? cn(ACTION_FIELD_SURFACE_CLASS, ACTION_SECONDARY_SURFACE_CLASS, "pb-5") : cn(ACTION_INSET_CLASS, "pb-3 pt-4")}
       data-testid="action-leverage-ruler"
     >
-      {/* The label alone: the thumb holds the value, so no pill repeats it (L9). A screen reader still hears it. */}
+      {/* The label alone: the thumb holds the value, so no pill repeats it. A screen reader still hears it. */}
       <div
         className="flex items-center justify-between gap-3 text-[14px] font-normal leading-5 text-muted-foreground"
       >
         <span>
           {t(label)}
-          {/* No value while the ruler waits for its market: a shell's "1.00×" is not the market's leverage (B3). */}
+          {/* No value while the ruler waits for its market: a shell's "1.00×" is not the market's leverage. */}
           <span className="sr-only" aria-live="polite" aria-atomic="true" data-testid="action-leverage-value">
             {pending ? null : formatRulerValue(currentValue, valueSuffix)}
           </span>
@@ -248,7 +248,7 @@ export function ActionLeverageRuler({
         style={{ gridTemplateColumns: `repeat(${labels.length}, minmax(0, 1fr))` }}
         data-testid="action-leverage-ticks"
       >
-        {/* Each mark's label sets the value to it (B13: 0/25/50/75/100% on Remove were not clickable). The mark the
+        {/* Each mark's label sets the value to it (0/25/50/75/100% on Remove too). The mark the
             thumb sits on keeps its place but hides: the thumb already reads "0%", so it never shows twice. */}
         {labels.map((tick, index) =>
           tick === 0 && valueSuffix === "%" ? (

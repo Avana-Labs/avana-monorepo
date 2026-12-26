@@ -13,6 +13,7 @@ import { installMarketAddresses } from "@/app/lib/market-address/book"
 installMarketAddresses([
   { kind: "pool", id: "a", path: "/borrow/sepolia/collateral/test/a" },
   { kind: "pool", id: "b", path: "/borrow/sepolia/collateral/test/b" },
+  { kind: "pool", id: "p1", path: "/borrow/sepolia/collateral/test/p1" },
   { kind: "loop", id: "m0.162", path: "/loop/sepolia/test/m0.162?borrow=usdc" },
 ])
 
@@ -23,6 +24,8 @@ vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
 vi.mock("../use-band-markets", () => ({ useBandMarkets: () => [] }))
 
 import { LoopTab } from "../tabs/loop-tab"
+import { actionLinkState } from "@/app/lib/action-system/action-links"
+import { actionOfHref } from "@/app/lib/action-system/contracts"
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({
@@ -163,8 +166,8 @@ describe("Available to pledge", () => {
     expect(caption).toHaveClass("block", "truncate")
     expect(caption.className).not.toMatch(/(^|\s)(max-(sm|md):)?hidden(\s|$)/)
     const href = within(rows[0]!).getByRole("link").getAttribute("href")!
-    expect(href).toContain("/actions/pledge?market=p1")
-    expect(decodeURIComponent(href)).toContain("return=/portfolio?tab=borrow")
+    expect(href).toBe("/borrow/p1/pledge")
+    expect(actionLinkState(href)).toMatchObject({ market: "p1", return: "/portfolio?tab=borrow" })
     expect(section.textContent).toContain("Borrow up to $11,572.73")
     // The list says what to do next: no empty note over it.
     expect(screen.queryByText(/No borrow accounts yet/)).toBeNull()
@@ -216,8 +219,9 @@ describe("Available to loop on a phone", () => {
     expect(loss.className).toContain("rose")
     expect(loss.className).not.toContain("success")
     const href = within(rows[0]!).getByRole("link").getAttribute("href")!
-    expect(href).toContain("/actions/loop?market=m0.162")
-    expect(decodeURIComponent(href)).toContain("return=/portfolio?tab=loop")
+    expect(href).toBe("/loop/m0.162/open")
+    expect(actionOfHref(href)).toEqual({ product: "loop", kind: "loop" })
+    expect(actionLinkState(href)).toMatchObject({ market: "m0.162", return: "/portfolio?tab=loop" })
     expect(screen.queryAllByRole("button")).toHaveLength(0)
     expect(screen.queryByRole("table")).toBeNull()
   })
@@ -238,7 +242,7 @@ describe("Available to loop on a phone", () => {
     renderLoop([{ position, market, netApyPct: 11 }], [])
     const card = screen.getByTestId("portfolio2-phone-position")
     for (const text of ["$10,000.00", "$5,000.00", "+11.00%"]) expect(within(card).getAllByText(text)).toHaveLength(1)
-    expect(card.textContent).toContain("borrows GHO · 2.00×")
+    expect(card.textContent).toContain("GHO debt · 2.00×")
     expect(within(card).queryAllByRole("button")).toHaveLength(0)
     const links = within(card).getAllByRole("link")
     expect(links).toHaveLength(1)

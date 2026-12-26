@@ -30,7 +30,7 @@ afterEach(() => {
   shownFirstPage = firstPage
 })
 
-describe("useDetailMarketTransactions (B7)", () => {
+describe("useDetailMarketTransactions", () => {
   it("keeps a row the live first page drops after a press, and reads on past pages that list nothing", async () => {
     query.mockResolvedValueOnce({ rows: [], next: "log-40" }).mockResolvedValueOnce({ rows: [row(41)], next: null })
     const { result, rerender } = render()

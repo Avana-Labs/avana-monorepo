@@ -24,6 +24,39 @@ export function widestName(table: HTMLTableElement, column: number): number {
   return Math.ceil(widest)
 }
 
+export type AskAIFigureRow = { id: string; label: ReactNode; values: ReactNode[]; testId?: string }
+
+/** A card's figures as a plain table in the reply: its title heads the names, the figures sit right-aligned, hairline rows, no box. */
+export function AskAIFigureTable({
+  title,
+  columns = [""],
+  rows,
+  contentKey,
+  className,
+}: {
+  title: string
+  columns?: string[]
+  rows: AskAIFigureRow[]
+  contentKey: string
+  className?: string
+}) {
+  return (
+    <AskAIFitTable
+      variant="prose"
+      className={className}
+      columns={[title, ...columns]}
+      contentKey={contentKey}
+      rightFigures={columns.map((_, index) => index)}
+      rows={rows.map((row) => ({
+        id: row.id,
+        testId: row.testId,
+        name: <span className="block truncate">{row.label}</span>,
+        figures: row.values,
+      }))}
+    />
+  )
+}
+
 export type AskAIFitTableRow = {
   id: string
   name: ReactNode
@@ -101,7 +134,7 @@ export function AskAIFitTable({
           <tr
             className={
               prose
-                ? "text-left text-[14px] [&>th]:whitespace-nowrap [&>th]:border-b [&>th]:border-border [&>th]:pb-2 [&>th]:pt-1 [&>th]:font-semibold [&>th]:text-foreground [&>th:first-child]:pl-0"
+                ? "text-left text-[14px] [&>th]:whitespace-nowrap [&>th]:border-b [&>th]:border-border [&>th]:pb-2 [&>th]:pt-1 [&>th]:font-medium [&>th]:text-foreground [&>th:first-child]:pl-0"
                 : TABLE_HEADER_ROW
             }
           >
@@ -114,7 +147,7 @@ export function AskAIFitTable({
               {columns[0] ? t(columns[0]) : null}
             </th>
             {oneFigure ? (
-              <th scope="col" className="pl-1 pr-3 text-right">
+              <th scope="col" className={cn("pl-1 pr-3 text-right", prose && "pr-0")}>
                 <span className="inline-flex min-w-0 max-w-[6.5rem] justify-end">
                   <PickerMenu
                     options={options}
@@ -135,7 +168,7 @@ export function AskAIFitTable({
               </th>
             ) : (
               figureLabels.map((label, index) => (
-                <th key={label} scope="col" className={cn("px-3", right(index) && "text-right", prose && "last:pr-0")}>
+                <th key={index} scope="col" className={cn("px-3", right(index) && "text-right", prose && "last:pr-0")}>
                   {label}
                 </th>
               ))
@@ -150,7 +183,7 @@ export function AskAIFitTable({
               key={row.id}
               className={cn(
                 "[&>td]:border-t [&>td]:border-border/50",
-                prose && "[&>td:first-child]:pl-0 [&>td:last-child]:pr-0 [&>td]:align-top [&>td]:py-3 [&:first-child>td]:border-t-0",
+                prose && "[&>td:first-child]:pl-0 [&>td:last-child]:pr-0 [&>td]:align-top [&>td]:py-2.5 [&:first-child>td]:border-t-0",
                 row.className,
               )}
               data-testid={row.testId}

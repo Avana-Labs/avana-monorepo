@@ -5,7 +5,7 @@ import { useAmountDisplayPreferences } from "@/app/components/display-preference
 import { TokenIcon } from "@/app/components/token-icon"
 import { lpPairVisuals, supportRequestHref } from "@/app/dashboard/dashboard-wallet-tab"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
-import { formatLtvPct } from "@/app/lib/borrow-market-rows"
+import { formatMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatNumber } from "@/app/lib/currency/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -26,7 +26,7 @@ const DASH = "—"
 
 export type PoolEntry = { row: DashboardWalletBalanceRow; facts: WalletPoolFacts; borrowUsd?: number }
 
-/** The wallet's unpledged LPs with their Pledge buttons: the Wallet tab's Pools (numbered; LTV over the risk premium in bps, then the value; each pair's icons stacked as Activity's) and the Borrow tab's Available to pledge (value, and what each could borrow). */
+/** The wallet's unpledged LPs with their Pledge buttons: the Wallet tab's Pools (numbered; Max LTV over the risk premium, then the value; each pair's icons stacked as Activity's) and the Borrow tab's Available to pledge (value, and what each could borrow). */
 export function PoolsTable({
   entries,
   returnHref,
@@ -98,10 +98,11 @@ const PoolRow = memo(function PoolRow({
   const { exact, summary } = useCurrency()
   const m = (value: string) => (showDollarAmounts ? value : MASK)
   const name = readablePoolName(row.name)
-  const visuals = lpPairVisuals({ ...row, name })
-  const icon = visuals ? showBorrow ? <PairIcon visuals={visuals} /> : <StackedPairIcon visuals={visuals} /> : <TokenIcon symbol={row.symbol} size="md" />
   const venue = facts.venue ?? ""
   const label = lpPoolLabel({ name: facts.marketName ?? name, venue, feeTier: facts.feeTier, range: lpRangeKey(facts.range) })
+  // The icons of the pair as the row names it, in its order ("WBTC / tBTC" over a "tBTC-WBTC-500" id).
+  const visuals = lpPairVisuals({ ...row, name: label.pair }) ?? lpPairVisuals({ ...row, name })
+  const icon = visuals ? showBorrow ? <PairIcon visuals={visuals} /> : <StackedPairIcon visuals={visuals} /> : <TokenIcon symbol={row.symbol} size="md" />
   const linkName = `${label.pair} LP`
   const testId = "portfolio2-wallet-pool"
 
@@ -167,7 +168,7 @@ const PoolRow = memo(function PoolRow({
         caption={showBorrow ? t("of {amount}").replace("{amount}", m(summary(row.valueUsd))) : status}
       />
     )
-  const ltv = facts.ltvPct != null ? m(formatLtvPct(facts.ltvPct)) : DASH
+  const ltv = facts.ltvPct != null ? m(formatMaxLtvPct(facts.ltvPct, facts.liquidationThresholdPct ?? undefined)) : DASH
   const valueCell = <LpFigure key="value" label={t("Value")} value={value} caption={status} />
   return (
     <LpTableRow
@@ -185,14 +186,14 @@ const PoolRow = memo(function PoolRow({
               <LpFigure key="borrow" label={t("Can borrow")} value={borrow} caption={borrowUsd == null ? undefined : t("Safe max")} />,
             ]
           : [
-              // The premium in basis points of the borrow rate, green under the LTV (never "10%").
+              // The collateral risk premium (its share of the borrow rate), named as the Borrow list names it.
               <LpFigure
                 key="ltv"
                 label={t("LTV / Risk")}
                 value={ltv}
                 caption={
                   facts.riskPremiumBps != null ? (
-                    <span className="text-success">{m(`${formatNumber(facts.riskPremiumBps, { maximumFractionDigits: 0 })} bps`)}</span>
+                    <span className="text-success">{m(`${t("Premium")} ${formatNumber(facts.riskPremiumBps / 100, { maximumFractionDigits: 2 })}%`)}</span>
                   ) : undefined
                 }
               />,

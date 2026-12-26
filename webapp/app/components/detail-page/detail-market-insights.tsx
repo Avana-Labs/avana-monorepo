@@ -119,7 +119,7 @@ function OracleSection({
         ...(loanSymbol ? { loan: { asset: loanSymbol, feeds: [mainnetFeedFor(loanSymbol, chain, loanPrice ?? null)] } } : {}),
       }
     }
-    return { ...chainOracleConfiguration({ config, lp, symbol, pairSymbol, price, lpPrice, rows, explorerBase }), role }
+    return { ...chainOracleConfiguration({ config, lp, symbol, pairSymbol, price, lpPrice, tokenPrice: priceFor, rows, explorerBase }), role }
   }, [chain, config, loanSymbol, explorerBase, lp, pairSymbol, priceFor, priceUsd, rows, sandbox, scope, slug, symbol])
   if (!oracle) return null
   // The feed's round time is a block time: its age runs on the chain's clock.

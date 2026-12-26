@@ -2,11 +2,10 @@
 
 /* eslint-disable @next/next/no-img-element -- small local token icons at fixed boxes: plain images keep this page,
    which the guest layout ships, free of the token-icon registry */
-import { playDistortionWave } from "@/app/lib/motion/distortion-wave"
 import { type ComponentPropsWithoutRef, type ReactNode, useEffect, useRef, useState } from "react"
 import { Check, ExternalLink, LoaderCircle, X } from "@/app/components/icons"
 import { AVANA_EXTERNAL_LINKS } from "@/app/components/external-links"
-import { LOGO_UNFOLDS_ONCE, LogoUnfolds } from "@/app/components/motion/logo-unfolds"
+import { LOGO_UNFOLDS_LOOP, LOGO_UNFOLDS_ONCE, LogoUnfolds } from "@/app/components/motion/logo-unfolds"
 import { WalletCtaText } from "@/app/components/wallet-cta-text"
 import { SkeletonText } from "@/components/ui/skeleton"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -66,7 +65,7 @@ function useCreep(pct: number, running: boolean, cap: number): number {
   return running ? shown : pct
 }
 
-/** The rail across the top: it fills as the funds arrive; while they are on their way a wave rolls along the whole track and the fill creeps and shimmers, so the page never reads as stuck. */
+/** The rail across the top: it fills as the funds arrive; while they are on their way the fill creeps and shimmers, so the page never reads as stuck. */
 function ProgressRail({
   pct,
   running = false,
@@ -86,7 +85,6 @@ function ProgressRail({
       data-testid="onboarding-rail"
       data-running={running || undefined}
     >
-      {running ? <span className={styles.wave} /> : null}
       <div
         className="relative h-full overflow-hidden rounded-full bg-brand transition-[width] duration-700 ease-out"
         style={{ width: `${shown}%` }}
@@ -324,7 +322,7 @@ export function TestnetWelcome({
   signing = false,
   connecting = false,
   question,
-  sending = false,
+  finishing = false,
   enterLabel = "Enter the testnet",
 }: {
   mode: NetworkModeId | null
@@ -341,7 +339,8 @@ export function TestnetWelcome({
   complete?: boolean
   noFaucet?: boolean
   question?: { title: string; card: ReactNode }
-  sending?: boolean
+  /** The questions are done and the funds are still on their way: the logo turns until they are in. */
+  finishing?: boolean
 }) {
   const { t } = useTranslation()
   const connects = enterLabel === "Get Started" && !failure && !noFaucet
@@ -350,7 +349,13 @@ export function TestnetWelcome({
   const networkName = networkMode.shortLabel ?? networkMode.label
   const rows = useGrantRowList()
   const asking = Boolean(question) && !complete
-  const screen = complete ? "complete" : asking || ((busy || rawProgress) && !failure && !noFaucet) ? "entering" : "welcome"
+  const screen = complete
+    ? "complete"
+    : finishing && !failure && !noFaucet
+      ? "finishing"
+      : asking || ((busy || rawProgress) && !failure && !noFaucet)
+        ? "entering"
+        : "welcome"
   const liveLines = useGrantLines()
   const progress = rawProgress ? withGrantLines(rawProgress, liveLines) : rawProgress
   const allReceived = progress ? rows.every((row) => progress[row.id] === "done") : false
@@ -358,16 +363,28 @@ export function TestnetWelcome({
   // Its fade-in held the server-rendered card at the start of the animation until the page's first animation frame, so a guest's /umbrella or /portfolio sat faded for seconds while the page hydrated (8 s on the dev server).
   const [firstScreen] = useState(screen)
   const reveal = screen === firstScreen ? undefined : styles.reveal
+  // A logo that turned while the funds arrived keeps turning on the welcome, never starts over.
+  const [turning, setTurning] = useState(false)
+  if (screen === "finishing" && !turning) setTurning(true)
   useEffect(() => {
-    if (screen === "entering") new Image().src = LOGO_UNFOLDS_ONCE
+    if (screen !== "entering") return
+    new Image().src = LOGO_UNFOLDS_ONCE
+    new Image().src = LOGO_UNFOLDS_LOOP
   }, [screen])
 
-  if (screen === "complete") {
+  if (screen === "complete" || screen === "finishing") {
+    const done = screen === "complete"
     return (
-      <OnboardingCard data-testid="testnet-welcome" data-state="complete" className="self-center text-center">
-        <div key="complete" className={cn("pb-16", reveal)} role="status" data-testid="onboarding-opening">
-          <LogoUnfolds once />
-          <Headline title={`${t("You're now on")} ${networkName}`} line={t("One more second…")} center />
+      <OnboardingCard data-testid="testnet-welcome" data-state={screen} className="self-center text-center">
+        <div
+          key="opening"
+          className={cn("pb-16", reveal)}
+          role="status"
+          aria-busy={done ? undefined : true}
+          data-testid={done ? "onboarding-opening" : "onboarding-finishing"}
+        >
+          <LogoUnfolds once={!turning} />
+          <Headline title={done ? t("Welcome to {network}").replace("{network}", networkName) : t("Almost there…")} center />
         </div>
       </OnboardingCard>
     )
@@ -375,7 +392,7 @@ export function TestnetWelcome({
 
   if (screen === "entering") {
     const pct = fundingPct(progress, liveLines)
-    const moving = !asking || sending
+    const moving = !asking
     // One title that says what is happening now: the setup, each token and LP as it is sent, or the question being asked. Between two lines it names the next one, so it never falls back or names one already in.
     const next = activeLine ?? (liveLines.some((entry) => entry.phase === "confirmed") ? liveLines.find((entry) => entry.phase === "queued") : undefined)
     const title = asking
@@ -387,15 +404,16 @@ export function TestnetWelcome({
           : t("Setting up your wallet")
     return (
       <OnboardingCard data-testid="testnet-welcome" data-state={asking ? "questions" : "entering"}>
+        {/* During the questions the rail stands still and only fills as the funds land: nothing moves on Continue. */}
         <ProgressRail
-          pct={moving ? (allReceived ? 96 : pct) : 100}
+          pct={moving ? (allReceived ? 96 : pct) : allReceived ? 100 : pct}
           cap={moving ? (allReceived ? 99 : Math.min(96, pct + 22)) : 100}
           running={moving}
           thick
         />
         {/* A question is a form, not a status: only the funding's own title and card are read out as they change. */}
         <div key="entering" className={reveal} {...(asking ? {} : { role: "status", "aria-busy": true })}>
-          <h1 key={title} className={cn(TITLE_CLASS, "text-swap-in")}>
+          <h1 key={asking ? "question" : title} className={cn(TITLE_CLASS, !asking && "text-swap-in")}>
             {title}
           </h1>
           {asking ? question!.card : <GrantProgressCard rows={progress ?? NOTHING_YET} lines={liveLines} chainId={networkMode.chainId} />}
@@ -430,10 +448,7 @@ export function TestnetWelcome({
           data-testid="onboarding-button"
           className={ONBOARDING_PRIMARY_CLASS}
           disabled={noFaucet || signing}
-          onClick={(event) => {
-            if (!failure && enterLabel === "Enter the testnet") void playDistortionWave(event.currentTarget)
-            ;(failure?.signIn && onSignIn ? onSignIn : onEnter)()
-          }}
+          onClick={() => (failure?.signIn && onSignIn ? onSignIn : onEnter)()}
         >
           {noFaucet
             ? t("No faucet here")

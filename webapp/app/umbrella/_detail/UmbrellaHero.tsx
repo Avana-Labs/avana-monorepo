@@ -147,7 +147,7 @@ export function UmbrellaHero() {
             <div className={cn("relative max-sm:hidden", STAT_GRID_CLASS)} data-testid="umbrella-hero-stats">
               {stats.map((item) => (
                 <div key={item.label} className={STAT_CELL_CLASS}>
-                  {/* T14: the value sits at the cell's foot, so the four share one baseline also when a long label
+                  {/* The value sits at the cell's foot, so the four share one baseline also when a long label
                       ("Gewichteter APY" at 1024) takes two lines. */}
                   <div className={cn("flex min-w-0 items-center gap-1", STAT_LABEL_CLASS)}>
                     <span className="min-w-0 break-words">{t(item.label)}</span>

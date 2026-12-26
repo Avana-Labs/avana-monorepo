@@ -228,7 +228,7 @@ describe("Sandbox Loop adapter", () => {
     expect(raise.after.netApy).toBeCloseTo(loopNetApy(market.swapFeeApr, market.debt.borrowApy, after.leverage), 5)
   }, 30_000)
 
-  // SQ3: closing a loop returned its equity to a Multiply bucket, never to the wallet's ETH.
+  // Closing a loop returned its equity to a Multiply bucket, never to the wallet's ETH.
   it("returns a closed loop's collateral to the wallet", async () => {
     const rendered = await mountStack()
     const ethBefore = await walletEth()

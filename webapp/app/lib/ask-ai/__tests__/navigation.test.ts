@@ -22,7 +22,7 @@ describe("Ask AI navigation", () => {
     },
   )
 
-  it.each(["/actions/deposit?asset=usdc&amount=100", "/actions", "/%61ctions/repay", "//actions/repay", "/actions/swap?from=USDC&to=ETH", "/ACTIONS/borrow"])(
+  it.each(["/actions/deposit?asset=usdc&amount=100", "/actions", "/%61ctions/repay", "//actions/repay", "/actions/swap?from=USDC&to=ETH", "/ACTIONS/borrow", "/borrow/gho-usdc/repay", "/earn/usdc/deposit?amount=100", "/loop/open"])(
     "never closes onto a prefilled action (%s): a link from outside could name it",
     (returnHref) => expect(resolveAskAICloseHref(returnHref)).toBe("/"),
   )

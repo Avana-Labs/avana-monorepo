@@ -133,7 +133,7 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
+describe("Sandbox Loop on a loop the wallet holds", () => {
   it("takes collateral to add, with the wallet's balance and Max, and quotes the top-up", async () => {
     state.session = sessionWith([held])
     render(<LoopActionPageClient kind="loop" initialMarketId={market.id} />)

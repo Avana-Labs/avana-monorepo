@@ -2,6 +2,7 @@ import type { LendAction, LendMarket, LendSystemState } from "@/app/lib/lend-sys
 import type { LendPageData } from "@/app/lib/data/providers/lend/types"
 import type { PortfolioLendTabData } from "@/app/lib/data/providers/portfolio/types"
 import type { WalletStep } from "@/app/lib/routers/wallet-steps"
+import type { SendFollow } from "@/app/lib/routers/held-send"
 
 export type LendTransactionActionType = "deposit" | "withdraw" | "claim"
 export type LendTransactionStatus = "idle" | "pending" | "success" | "failed"
@@ -46,6 +47,8 @@ export type LendTransactionResult = {
   simulated: boolean
   timestamp: number
   feeIncluded?: boolean
+  /** The amount the transaction moved, in tokens, read from its transfers; absent when its logs did not show it. */
+  executedAmount?: number
   error?: string
 }
 
@@ -104,5 +107,6 @@ export type LendTransactionAdapter = {
   mode: "production"
   createIntent(action: LendAction): LendTransactionIntent
   previewTransaction(intent: LendTransactionIntent): Promise<LendTransactionPreview>
-  executeTransaction(intent: LendTransactionIntent): Promise<LendActionResult>
+  /** `follow` ties its sends to the page that follows them. */
+  executeTransaction(intent: LendTransactionIntent, follow?: SendFollow): Promise<LendActionResult>
 }

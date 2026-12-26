@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest"
 import {
   ACTION_GAS_UNITS,
+  BATCH_OVERHEAD_GAS_UNITS,
+  actionGasUnits,
+  approvalCount,
   gasPriceNow,
+  paidGasPrice,
   loadSandboxSwapFeeUsd,
   sandboxNetworkCostUsd,
 } from "@/app/lib/action-system/network-cost"
@@ -27,3 +31,62 @@ describe("gasPriceNow", () => {
   })
 })
 
+
+describe("paidGasPrice", () => {
+  // Sepolia wallets paid about 1 gwei while the node suggested a 2 wei tip: a deposit read $0.06 and cost $0.87.
+  it("is the next base fee plus the median of recent blocks' 75th percentile tip", () => {
+    const history = {
+      baseFeePerGas: [20_000_000n, 19_000_000n, 18_000_000n],
+      reward: [[980_000_000n], [20_000_000n], [990_000_000n], [975_000_000n]],
+    }
+    expect(paidGasPrice(history)).toBe(18_000_000n + 980_000_000n)
+  })
+
+  it("uses the tip this wallet paid last when it is known", () => {
+    expect(paidGasPrice({ baseFeePerGas: [18_000_000n], reward: [[980_000_000n]] }, 50_000_000n)).toBe(68_000_000n)
+  })
+
+  it("is null without a base fee", () => {
+    expect(paidGasPrice({ baseFeePerGas: [], reward: [] })).toBeNull()
+  })
+})
+
+describe("actionGasUnits", () => {
+  it("adds each approval the review plans to the action's own gas", () => {
+    const steps = [{ kind: "approve" }, { kind: "signature" }, { kind: "transaction" }]
+    expect(approvalCount(steps)).toBe(1)
+    expect(actionGasUnits("lend-deposit", { walletSteps: steps })).toBe(ACTION_GAS_UNITS["lend-deposit"] + 60_000)
+    expect(actionGasUnits("umbrella-stake", { walletSteps: [{ kind: "approve" }] })).toBe(ACTION_GAS_UNITS["umbrella-stake"] + 130_000)
+  })
+
+  it("counts the calls a batched window holds: approvals, both position manager calls and the batch itself", async () => {
+    const { walletWindows } = await import("@/app/lib/routers/wallet-steps")
+    const firstDeposit = walletWindows(
+      [{ kind: "approve", purpose: "manager" }, { kind: "approve", token: "0x00000000000000000000000000000000000000e1" }, { kind: "transaction" }],
+      "atomic",
+    )
+    expect(firstDeposit).toHaveLength(1)
+    // The manager's approval, the token's, and the manager's revocation after the call.
+    expect(approvalCount(firstDeposit)).toBe(3)
+    expect(actionGasUnits("lend-deposit", { walletSteps: firstDeposit })).toBe(ACTION_GAS_UNITS["lend-deposit"] + 3 * 60_000 + BATCH_OVERHEAD_GAS_UNITS)
+    expect(actionGasUnits("lend-deposit", { walletSteps: [{ kind: "transaction" }] })).toBe(ACTION_GAS_UNITS["lend-deposit"])
+  })
+
+  it("counts ETH wrapped before a swap as one more call", () => {
+    expect(approvalCount([{ kind: "transaction", purpose: "wrap" }, { kind: "approve" }, { kind: "signature" }, { kind: "transaction" }])).toBe(2)
+    // A pledge sent first is part of the action's own figure.
+    expect(approvalCount([{ kind: "transaction", purpose: "pledge" }, { kind: "transaction" }])).toBe(0)
+  })
+
+  it("prefers the simulated gas over the usual figure", () => {
+    expect(actionGasUnits("loop-open", { gasUnits: 2_100_000 })).toBe(2_100_000)
+    expect(actionGasUnits("loop-open", { gasUnits: 0 })).toBe(ACTION_GAS_UNITS["loop-open"])
+  })
+
+  it("puts a real Sepolia deposit near what it cost on chain", () => {
+    // 0.000547 ETH paid at 0.99 gwei.
+    const eth = (actionGasUnits("lend-deposit") * 0.99e9) / 1e18
+    expect(eth).toBeGreaterThan(0.0005)
+    expect(eth).toBeLessThan(0.0006)
+  })
+})

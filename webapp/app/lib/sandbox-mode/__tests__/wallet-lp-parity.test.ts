@@ -7,7 +7,7 @@ import { EXAMPLE_UNI_MARKET_ID, makeExampleBorrowSystemState } from "@sandbox/ap
 import { sandboxBalanceRows } from "../wallet-balances"
 
 /**
- * SQ10: the Pledge form's "available LP" (the credit engine's `walletLpBalancesUsd6`) and Portfolio's unpledged LP row
+ * The Pledge form's "available LP" (the credit engine's `walletLpBalancesUsd6`) and Portfolio's unpledged LP row
  * (the engine's `productBalances.borrow` row, which the engine reprices at its live pool price) must read the same
  * figure, before and after the pool's LP price moves.
  */

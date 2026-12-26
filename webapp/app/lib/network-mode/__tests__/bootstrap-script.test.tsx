@@ -52,7 +52,7 @@ describe("network mode bootstrap", () => {
     expect(replace).not.toHaveBeenCalled()
   })
 
-  // R7: a mode remembered from a build that had it (or chosen by mistake) must not open where it has no deployment.
+  // A mode remembered from a build that had it (or chosen by mistake) must not open where it has no deployment.
   it("opens Sandbox, not a remembered chain mode this build lists but does not deploy", () => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "31337")
     localStorage.setItem(LAST_CHAIN_MODE_STORAGE_KEY, "ethereum-sepolia")

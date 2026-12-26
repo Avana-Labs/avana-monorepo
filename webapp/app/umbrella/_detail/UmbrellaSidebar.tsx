@@ -9,6 +9,8 @@ import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
 import { ActionConfigureStage, type ActionNextStep } from "@/app/components/action-page/action-configure-stage"
 import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
+import { ActionOutcomeBanner } from "@/app/components/action-page/action-banners"
+import { STILL_PENDING, STILL_PENDING_UNTRACKED } from "@/app/lib/routers/send-messages"
 import {
   ActionAccessPanel,
   ActionLoadingPanel,
@@ -27,6 +29,7 @@ import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { formatDisplayDate, formatTokenAmount } from "@/app/lib/format"
 import { amountBeforeFee, frontendFeeBps } from "@/app/lib/fees/front-end-fee"
+import { useFrontendFeeRules } from "@/app/lib/fees/use-frontend-fee-rules"
 import { UMBRELLA_FEE_ACTIONS, type UmbrellaAction } from "@/app/lib/umbrella/fees"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { isSandboxPage } from "@/app/lib/network-mode/client"
@@ -152,6 +155,8 @@ export function UmbrellaSidebar({
   initialAmount?: string
 }) {
   const { t } = useTranslation()
+  // The fee rows follow the wallet's fee discount once it loads.
+  useFrontendFeeRules()
   const session = useUmbrella()
   // A guest or a wallet still onboarding gets the access button on the card (ActionConfigureStage) and never submits.
   const access = useTransactAccess()
@@ -278,7 +283,8 @@ export function UmbrellaSidebar({
     !!position &&
     !blockedReason &&
     !amountReason &&
-    !session.busy
+    !session.busy &&
+    session.live
   const nextStep: ActionNextStep | null = amountReason
     ? { reason: amountReason }
     : entry.marketError || entry.walletError
@@ -481,12 +487,25 @@ export function UmbrellaSidebar({
 
   return card(
     session.busy && currentTransaction ? (
-      <ActionProcessingStage
-        verb={activeTitle}
-        preview={preview}
-        closeHref="/umbrella"
-        stage={currentTransaction.phase === "wallet" ? "wallet_sign" : "submitted"}
-      />
+      <>
+        <ActionProcessingStage
+          verb={activeTitle}
+          preview={preview}
+          closeHref="/umbrella"
+          stage={currentTransaction.phase === "wallet" ? "wallet_sign" : "submitted"}
+        />
+        {/* Held past the long wait: the card waits on, and the button stays locked until it lands. */}
+        {currentTransaction.pending ? (
+          <div role="status" data-testid="action-pending-notice">
+            <ActionOutcomeBanner
+              tone="pending"
+              title="Still pending"
+              message={currentTransaction.hash ? STILL_PENDING : STILL_PENDING_UNTRACKED}
+              {...(currentTransaction.hash ? { href: "/activity" } : {})}
+            />
+          </div>
+        ) : null}
+      </>
     ) : currentTransaction?.phase === "confirmed" ? (
       <ActionSuccessStage
         success={{
@@ -591,13 +610,15 @@ export function UmbrellaSidebar({
         animateDetails={false}
         allowAssetSwitchWhenReadOnly
         outcome={
-          currentTransaction?.error
-            ? {
-                tone: "error",
-                title: "Something went wrong",
-                message: isWalletCancel(currentTransaction.error) ? CANCELLED_REASON : currentTransaction.error,
-              }
-            : null
+          currentTransaction?.pending && currentTransaction.error
+            ? { tone: "pending", title: "Still pending", message: currentTransaction.error }
+            : currentTransaction?.error
+              ? {
+                  tone: "error",
+                  title: "Something went wrong",
+                  message: isWalletCancel(currentTransaction.error) ? CANCELLED_REASON : currentTransaction.error,
+                }
+              : null
         }
       />
     ),

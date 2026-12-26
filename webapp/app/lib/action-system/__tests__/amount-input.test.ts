@@ -144,7 +144,7 @@ describe("amount field: typed key by key and pasted, in five languages", () => {
 
   it("never reads a pasted wallet figure a thousand times too big", () => {
     for (const locale of ["de-DE", "es-ES", "id-ID", "pt-BR", "nl-NL", "tr-TR", "it-IT"]) {
-      // One to three digits, a dot, three digits: a decimal, never a thousands group (R1 H7: "0.125 WBTC" pasted as 125).
+      // One to three digits, a dot, three digits: a decimal, never a thousands group ("0.125 WBTC" must not paste as 125).
       expect(readGroupedDecimalInput("1.234", "", locale)).toBe("1.234")
       expect(readGroupedDecimalInput("0.125", "", locale)).toBe("0.125")
       expect(readGroupedDecimalInput("12.345", "", locale)).toBe("12.345")

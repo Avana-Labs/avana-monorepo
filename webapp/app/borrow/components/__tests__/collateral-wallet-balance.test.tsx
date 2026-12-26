@@ -5,6 +5,7 @@ import { AvanaIdentityContext, BorrowSessionContext } from "@/app/lib/avana-sess
 import type { BorrowPoolRow, DexGroup } from "@/app/lib/borrow-market-rows"
 import { TransactAccessContext } from "@/app/lib/transact-access"
 import { CollateralPoolsTable } from "../collateral-pools-table"
+import { actionLinkState } from "@/app/lib/action-system/action-links"
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (text: string) => text }) }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), prefetch: vi.fn() }), usePathname: () => "/borrow", useSearchParams: () => new URLSearchParams() }))
@@ -83,6 +84,7 @@ describe("Borrow's collateral table, wallet balance", () => {
     fireEvent.pointerDown(screen.getByRole("button", { name: "More actions" }), { button: 0, ctrlKey: false })
     fireEvent.click(screen.getByRole("button", { name: "More actions" }))
     const remove = await screen.findByRole("menuitem", { name: /Remove/ })
-    expect(remove.closest("a")?.getAttribute("href") ?? remove.getAttribute("href")).toContain("market=market-custom")
+    const href = remove.closest("a")?.getAttribute("href") ?? remove.getAttribute("href")
+    expect(actionLinkState(href!)?.market).toBe("market-custom")
   })
 })

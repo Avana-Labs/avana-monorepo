@@ -24,7 +24,7 @@ describe("borrowed-asset valuation — §7 (amount × own price, never LP)", () 
   })
 })
 
-describe("repriceDebtValueUsd6 — debt tracks the borrowed token's spot price (D2)", () => {
+describe("repriceDebtValueUsd6 — debt tracks the borrowed token's spot price", () => {
 
   it("scales debt up when the borrowed asset appreciates (ETH 1900 → 2100)", () => {
     // $5,000 of ETH debt at $1,900 becomes $5,000 × 2100/1900 ≈ $5,526.32.

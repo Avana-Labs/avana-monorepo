@@ -23,10 +23,12 @@ import type {
   LoopTransactionResult,
 } from "./contracts"
 import type { LoopMarket, LoopPosition } from "./types"
+import type { SendFollow } from "@/app/lib/routers/held-send"
 
 export type LoopSessionAdapter = {
   previewTransaction(intent: LoopIntent): Promise<LoopTransactionPreview>
-  executeTransaction(intent: LoopIntent, reviewed: LoopReviewedCall): Promise<LoopTransactionResult>
+  /** `follow` ties its sends to the page that follows them. */
+  executeTransaction(intent: LoopIntent, reviewed: LoopReviewedCall, follow?: SendFollow): Promise<LoopTransactionResult>
   readPositions(walletId: string, markets: readonly LoopMarket[]): Promise<LoopPosition[]>
   /** The chain reads `loop.position` takes for a position's cash flow, and the position's LPVault. */
   readLive(walletId: string, market: LoopMarket, position: LoopPosition): Promise<LoopLiveReads | null>
@@ -53,11 +55,12 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
   const adapter = useMemo<LoopSessionAdapter>(() => {
     if (injected) return injected
     const load = async () => {
-      const [chain, viem] = await Promise.all([import("./chain"), import("./chain-viem")])
+      const [chain, viem, { walletCallMode }] = await Promise.all([import("./chain"), import("./chain-viem"), import("@/app/lib/routers/atomic-batch")])
       const deps: LoopExecutionDeps = {
         refs: chainBorrowRefs,
         chain: viem.viemLoopChain,
         wallet: viem.connectedLoopWallet,
+        callMode: walletCallMode,
         market: (slug) => marketsRef.current.find((market) => market.id === slug) ?? null,
         onConfirmed: requestBorrowPositionsRefresh,
         lps: pledgeableLps,
@@ -70,9 +73,10 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
         const { chain, deps } = await load()
         return chain.previewLoopOnChain(deps, intent)
       },
-      executeTransaction: async (intent, reviewed) => {
+      executeTransaction: async (intent, reviewed, follow) => {
         const { chain, deps } = await load()
-        return chain.executeLoopReviewed(deps, intent, reviewed)
+        const wallet: LoopExecutionDeps["wallet"] = (chainId, options) => deps.wallet(chainId, { ...options, follower: follow?.follower })
+        return chain.executeLoopReviewed({ ...deps, wallet }, intent, reviewed)
       },
       readPositions: async (wallet, list) => (await import("./chain")).readLoopPositions(pageReads, wallet, list),
       readLive: async (wallet, market, position) =>
@@ -180,10 +184,11 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
       intent: LoopIntent,
       reviewed: LoopReviewedCall,
       preview?: LoopTransactionPreview,
+      follow?: SendFollow,
     ): Promise<LoopTransactionResult> => {
       setIsPending(true)
       try {
-        const result = await adapter.executeTransaction(intent, reviewed)
+        const result = await adapter.executeTransaction(intent, reviewed, follow)
         if (result.status === "success") {
           setTransactionHistory((history) => [
             {

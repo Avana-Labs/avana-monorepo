@@ -139,7 +139,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs, pageSlug }: Pr
           />
           {authedWallet && canIncrease ? (
             <Dialog key={`${authedWallet}:${detail.id}`} open={increaseOpen} onOpenChange={setIncreaseOpen}>
-              {/* No title inside the action card (B21): the shared sheet names it for screen readers. */}
+              {/* No title inside the action card: the shared sheet names it for screen readers. */}
               <SheetContent title={t("Increase")}>
                 <PledgedLiquidityIncrease
                   key={`${authedWallet}:${detail.id}`}
@@ -172,7 +172,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs, pageSlug }: Pr
         mediaVariant="icon"
         afterAbout={
           <>
-            {/* Four top-row figures, the rest in one card under them (L10). */}
+            {/* Four top-row figures, the rest in one card under them. */}
             <KeyStatisticsPanel
               testId="pool-key-statistics"
               hero={keyStats.hero}

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // The wallet behind an account proxy, as the activity feeds and the top-holder lists show it. A CDP Spoke's events name
-// the position's proxy; its wallet is the stored `accounts` row's. A proxy whose account was never stored (the 22 Dec
+// the position's proxy; its wallet is the stored `accounts` row's. A proxy whose account was never stored (the
 // relisted bands: `AaveAdapter.AccountCreated` imported before its market was known) takes the wallet the same
 // transaction's adapter events name: the `AccountCreated` that names this proxy, else the one wallet the transaction's
 // `AaveAdapter.*` events name. One rule for both pages (one borrow read 0xcf3d…f548 in Top Borrowers and

@@ -44,7 +44,7 @@ export default async function BorrowAssetPage({ params }: PageProps) {
   await connection()
   const market = await marketOfPage(params)
   if (!market.found) {
-    if (market.otherNetwork) return <NotFoundContent otherNetwork={market.otherNetwork} />
+    if (market.otherNetwork) return <NotFoundContent otherNetwork={market.otherNetwork} product="borrow" />
     notFound()
   }
   const canonicalSlug = market.id

@@ -65,7 +65,7 @@ afterEach(() => {
 })
 
 describe("Portfolio 2 hero", () => {
-  // P18: the detail pages' hero chart (hover readout, axis labels, range pills), fed with the portfolio's lines.
+  // The detail pages' hero chart (hover readout, axis labels, range pills), fed with the portfolio's lines.
   // No Net APY tag beside the change.
   it("feeds the detail pages' chart the net value, ending on today's figure, with no Net APY beside its change", () => {
     const now = Date.now()
@@ -92,6 +92,12 @@ describe("Portfolio 2 hero", () => {
     cleanup()
     return render(<DisplayPreferencesProvider>{aside}</DisplayPreferencesProvider>)
   }
+
+  it("shows the known net value while only the chart's history loads", () => {
+    renderHero(EMPTY, {}, { historyPending: true })
+    expect(chart.props?.loading).toBe(true)
+    expect(chart.props?.valuePending).toBe(false)
+  })
 
   it("shows the health factor while something is owed", () => {
     const view = renderSummary({ lowestHealthFactor: 1.95 })

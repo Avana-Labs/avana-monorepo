@@ -288,6 +288,8 @@ export interface LpOracleConfig {
   /** That leg's own heartbeat (release manifest), seconds; null when no leg lists one. */
   readonly heartbeatSeconds: number | null;
   readonly governedBy: GovernedBy | null;
+  /** What one vault token holds: 10^decimals of liquidity across the band's ticks, tokens in pool order. */
+  readonly unit?: { readonly decimals: number; readonly tokens: readonly string[]; readonly tokenDecimals: readonly number[]; readonly tickLower: number; readonly tickUpper: number };
 }
 
 export type OracleConfig = AssetOracleConfig | LpOracleConfig;
@@ -371,6 +373,7 @@ export async function oracleConfig(ctx: QueryCtx, a: { chainId: number; scope: O
     updatedAt: due?.updatedAt ?? ms(round.roundUpdatedAt),
     heartbeatSeconds: due?.heartbeatSeconds ?? null,
     governedBy: round.governedBy ?? null,
+    unit: { decimals: m.unitDecimals, tokens: m.tokens, tokenDecimals: m.tokenDecimals, tickLower: m.bandLower, tickUpper: m.bandUpper },
   };
 }
 

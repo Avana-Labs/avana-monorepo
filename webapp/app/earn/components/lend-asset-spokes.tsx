@@ -4,7 +4,7 @@ import { HowItWorks } from "@/app/components/how-it-works"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 import { useRouter, useSearchParams } from "next/navigation"
-import { memo, useCallback, useEffect, useMemo, useState } from "react"
+import { createContext, memo, useCallback, useContext, useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { RowActionContent } from "@/app/components/row-action-content"
 import { RowMoreMenu, type RowMoreItem } from "@/app/components/row-more-menu"
@@ -49,7 +49,9 @@ import {
   tableStickyCell,
   SECTION_STICKY_BAR_CLASS,
 } from "@/app/lib/ui/table-row-hover"
-import { TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
+import { HoverFlip, TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
+import { useShowDollarAmounts } from "@/app/components/display-preferences"
+import { useOwnLendDeposits, type OwnDepositFor } from "./use-own-lend-deposits"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { formatTokenQuantity } from "@/app/lib/lend-system/read-model"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -213,6 +215,19 @@ function useRowTokenAmounts(row: AssetRow) {
 
 type EarnPhoneFigure = "deposits" | "apy" | "available" | "utilization"
 
+const OwnDepositContext = createContext<OwnDepositFor>(() => undefined)
+
+/** A row the wallet supplied: its deposit under the name, flipping to the unit price on hover as the ticker does. */
+function OwnDepositCaption({ row, usd }: { row: AssetRow; usd: number }) {
+  const { t } = useTranslation()
+  const { compact, price: formatPrice } = useCurrency()
+  const priceFor = useCanonicalPriceFor()
+  const showDollarAmounts = useShowDollarAmounts()
+  const deposit = `${t("Your deposit")} ${showDollarAmounts ? compact(usd) : "••••"}`
+  const price = priceFor(row.symbol) ?? row.unitPriceUsd
+  return <HoverFlip front={deposit} back={price === undefined ? deposit : formatPrice(price)} touch={deposit} />
+}
+
 function AssetRowView({
   row,
   index,
@@ -233,6 +248,10 @@ function AssetRowView({
   const marketId = "marketId" in row && typeof row.marketId === "string" ? row.marketId : row.symbol.toLowerCase()
   const detailHref = knownMarketHref("earn", marketId) ?? row.href ?? marketHref("earn", marketId)
   const amounts = useRowTokenAmounts(row)
+  const ownDepositUsd = useContext(OwnDepositContext)({
+    marketId: "marketId" in row && typeof row.marketId === "string" ? row.marketId : undefined,
+    symbol: row.symbol,
+  })
   const depositsUsd =
     amounts.depositsUsd !== undefined ? formatCompactCurrency(amounts.depositsUsd, ctx) : serverCompactUsd(row.totalDepositsSecondaryLabel ?? row.totalDepositsSecondary, ctx)
   const availableUsdLabel =
@@ -293,7 +312,13 @@ function AssetRowView({
             </MorphPart>
           </MarketDetailLink>
         }
-        caption={<TokenTickerPriceLabel symbol={row.symbol} unitPriceUsd={row.unitPriceUsd} />}
+        caption={
+          ownDepositUsd !== undefined && ownDepositUsd > 0 ? (
+            <OwnDepositCaption row={row} usd={ownDepositUsd} />
+          ) : (
+            <TokenTickerPriceLabel symbol={row.symbol} unitPriceUsd={row.unitPriceUsd} />
+          )
+        }
         wrap
       />
     </td>
@@ -304,7 +329,7 @@ function AssetRowView({
       </td>
     ) : null}
 
-    {/* The APY; a phone shows the one figure its header's menu picks instead (C42). */}
+    {/* The APY; a phone shows the one figure its header's menu picks instead. */}
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
       <PhoneFigureCell
         phone={
@@ -678,66 +703,69 @@ export function LendAssetSpokes({
   }, [revealedGroups, whole])
   const [views, setViews] = useState<Record<string, SectionView>>({})
   const setView = useCallback((title: string, view: SectionView) => setViews((current) => ({ ...current, [title]: view })), [])
+  const ownDeposit = useOwnLendDeposits()
 
   return (
-    <section
-      id="markets"
-      className="mt-6 scroll-mt-24 space-y-8 sm:mt-[38px] sm:space-y-[58px]"
-      style={{ overflowAnchor: "none" }}
-    >
-      <div className="py-2.5">
-        <MarketFiltersBar
-          items={filterItems}
-          value={filters}
-          onChange={setFilters}
-          marketOptions={lendMarketOptions}
-          assetOptions={assetOptions}
-          search={search}
-          onSearchChange={setSearch}
-          searchPlaceholder={t("Search assets")}
-          trailing={<HowItWorks topic="lend" />}
-        />
-      </div>
-
-      {/* At least one screen tall, so narrowing the filters never shortens the page enough to
-          force the browser to pull the scroll position back. */}
-      <div className="min-h-[100svh] space-y-14">
-        {revealedGroups.length > 0 ? (
-          revealedGroups.map((group, index) => firstFrame && !firstFrame.drawn[index] ? null : (
-            <div key={group.title} className="space-y-8">
-              <AssetSection
-                title={group.title}
-                subtitle={group.subtitle}
-                rows={group.rows}
-                limit={firstFrame?.drawn[index]}
-                view={views[group.title] ?? DEFAULT_SECTION_VIEW}
-                onViewChange={setView}
-                onDeposit={onDeposit}
-              />
-              {group.title === "ETH Based" ? (
-                <div className="flex justify-center">
-                  <div className="h-px w-full max-w-[980px] bg-gradient-to-r from-transparent via-border/80 to-transparent dark:via-white/10" />
-                </div>
-              ) : null}
-            </div>
-          ))
-        ) : allRows.length === 0 ? (
-          <div role="status" className="py-16 text-center text-[14px] text-muted-foreground">
-            {t("No data available yet.")}
-          </div>
-        ) : (
-          <MarketFiltersEmptyState
-            message={t("No assets match these filters.")}
-            onClear={() => {
-              setFilters(EMPTY_MARKET_FILTERS)
-              setSearch("")
-            }}
+    <OwnDepositContext.Provider value={ownDeposit}>
+      <section
+        id="markets"
+        className="mt-6 scroll-mt-24 space-y-8 sm:mt-[38px] sm:space-y-[58px]"
+        style={{ overflowAnchor: "none" }}
+      >
+        <div className="py-2.5">
+          <MarketFiltersBar
+            items={filterItems}
+            value={filters}
+            onChange={setFilters}
+            marketOptions={lendMarketOptions}
+            assetOptions={assetOptions}
+            search={search}
+            onSearchChange={setSearch}
+            searchPlaceholder={t("Search assets")}
+            trailing={<HowItWorks topic="lend" />}
           />
-        )}
-        {firstFrame && firstFrame.reservePx > 0 ? <div aria-hidden style={{ height: firstFrame.reservePx }} /> : null}
-      </div>
+        </div>
 
-      {hasMore ? <RevealSentinel sentinelRef={sentinelRef} active={isRevealing} /> : null}
-    </section>
+        {/* At least one screen tall, so narrowing the filters never shortens the page enough to
+            force the browser to pull the scroll position back. */}
+        <div className="min-h-[100svh] space-y-14">
+          {revealedGroups.length > 0 ? (
+            revealedGroups.map((group, index) => firstFrame && !firstFrame.drawn[index] ? null : (
+              <div key={group.title} className="space-y-8">
+                <AssetSection
+                  title={group.title}
+                  subtitle={group.subtitle}
+                  rows={group.rows}
+                  limit={firstFrame?.drawn[index]}
+                  view={views[group.title] ?? DEFAULT_SECTION_VIEW}
+                  onViewChange={setView}
+                  onDeposit={onDeposit}
+                />
+                {group.title === "ETH Based" ? (
+                  <div className="flex justify-center">
+                    <div className="h-px w-full max-w-[980px] bg-gradient-to-r from-transparent via-border/80 to-transparent dark:via-white/10" />
+                  </div>
+                ) : null}
+              </div>
+            ))
+          ) : allRows.length === 0 ? (
+            <div role="status" className="py-16 text-center text-[14px] text-muted-foreground">
+              {t("No data available yet.")}
+            </div>
+          ) : (
+            <MarketFiltersEmptyState
+              message={t("No assets match these filters.")}
+              onClear={() => {
+                setFilters(EMPTY_MARKET_FILTERS)
+                setSearch("")
+              }}
+            />
+          )}
+          {firstFrame && firstFrame.reservePx > 0 ? <div aria-hidden style={{ height: firstFrame.reservePx }} /> : null}
+        </div>
+
+        {hasMore ? <RevealSentinel sentinelRef={sentinelRef} active={isRevealing} /> : null}
+      </section>
+    </OwnDepositContext.Provider>
   )
 }

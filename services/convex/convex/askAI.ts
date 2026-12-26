@@ -631,11 +631,11 @@ export const voiceSession = internalQuery({
 
 /** Counts a recording of the caller's for the bot guard (lib/askAI/botGuard.ts recordAskAIVoice); false once paused. */
 export const recordVoice = internalMutation({
-  args: { seconds: v.optional(v.number()) },
-  handler: async (ctx, { seconds }): Promise<{ ok: boolean }> => {
+  args: { seconds: v.optional(v.number()), session: v.optional(v.string()) },
+  handler: async (ctx, { seconds, session }): Promise<{ ok: boolean }> => {
     const identity = await getSessionIdentity(ctx).catch(() => null)
     if (!identity?.subject) return { ok: false }
-    return { ok: await recordAskAIVoice(ctx, identity.subject, seconds) }
+    return { ok: await recordAskAIVoice(ctx, identity.subject, seconds, Date.now(), session) }
   },
 })
 
@@ -1113,7 +1113,9 @@ export const cancelQueuedTurn = mutation({
     const ownerSubject = await requireOwnerSubject(ctx)
     if (turn.ownerSubject !== ownerSubject) throw new Error("Ask AI turn not found")
     await requireOwnedThread(ctx, turn.threadId)
-    if (turn.status !== "queued") throw new Error("Only queued turns can be cancelled")
+    // A turn that started meanwhile is stopped as Stop stops it; one already over has nothing left to cancel.
+    if (turn.status === "running") return void (await stopRunningTurn(ctx, turn.threadId))
+    if (turn.status !== "queued") return
     if (turn.budgetReservationId) await releaseUnstartedReservation(ctx, turn.budgetReservationId)
     await recordTurnOutcome(ctx, turn, "cancelled")
     await ctx.db.patch(turnId, { status: "cancelled", timeoutOutcome: "cancelled", waitingSince: undefined, updatedAt: Date.now() })
@@ -1183,33 +1185,35 @@ async function answerHasWords(ctx: MutationCtx, turn: Doc<"askAITurns">, streamI
 
 export const cancelRunningTurn = mutation({
   args: { threadId: v.string() },
-  handler: async (ctx, { threadId }) => {
-    const { ownerSubject } = await requireOwnedThread(ctx, threadId)
-    const running = await ctx.db
-      .query("askAITurns")
-      .withIndex("by_thread_status_created", (q) => q.eq("threadId", threadId).eq("status", "running"))
-      .first()
-    if (!running || running.ownerSubject !== ownerSubject) return false
-    const streams = await listStreams(ctx, components.agent, { threadId, includeStatuses: ["streaming"] })
-    const answered = await answerHasWords(ctx, running, streams.map((stream) => stream.streamId))
-    await Promise.all(
-      streams.map((stream) =>
-        abortStream(ctx, components.agent, { streamId: stream.streamId, reason: "Cancelled by user" }),
-      ),
-    )
-    await recordTurnOutcome(ctx, running, "cancelled")
-    await releaseReservedTokens(ctx, running.budgetReservationId)
-    await releaseGenerationSlot(ctx, running._id)
-    await ctx.db.patch(running._id, { status: "cancelled", timeoutOutcome: "cancelled", ...(answered ? {} : { refundedAttempt: running.attempt }), updatedAt: Date.now() })
-    // Stopped before its first word, the message is given back (Stop took 20 → 19). Once words arrived it counts: a script read each answer, stopped it and never used up its day.
-    if (!answered) {
-      await refundAskAIMessage(ctx, running.ownerSubject)
-      await recordAskAIEarlyStop(ctx, running.ownerSubject)
-    }
-    await scheduleNextQueuedTurn(ctx, threadId)
-    return true
-  },
+  handler: async (ctx, { threadId }) => stopRunningTurn(ctx, threadId),
 })
+
+async function stopRunningTurn(ctx: MutationCtx, threadId: string): Promise<boolean> {
+  const { ownerSubject } = await requireOwnedThread(ctx, threadId)
+  const running = await ctx.db
+    .query("askAITurns")
+    .withIndex("by_thread_status_created", (q) => q.eq("threadId", threadId).eq("status", "running"))
+    .first()
+  if (!running || running.ownerSubject !== ownerSubject) return false
+  const streams = await listStreams(ctx, components.agent, { threadId, includeStatuses: ["streaming"] })
+  const answered = await answerHasWords(ctx, running, streams.map((stream) => stream.streamId))
+  await Promise.all(
+    streams.map((stream) =>
+      abortStream(ctx, components.agent, { streamId: stream.streamId, reason: "Cancelled by user" }),
+    ),
+  )
+  await recordTurnOutcome(ctx, running, "cancelled")
+  await releaseReservedTokens(ctx, running.budgetReservationId)
+  await releaseGenerationSlot(ctx, running._id)
+  await ctx.db.patch(running._id, { status: "cancelled", timeoutOutcome: "cancelled", ...(answered ? {} : { refundedAttempt: running.attempt }), updatedAt: Date.now() })
+  // Stopped before its first word, the message is given back (Stop took 20 → 19). Once words arrived it counts: a script read each answer, stopped it and never used up its day.
+  if (!answered) {
+    await refundAskAIMessage(ctx, running.ownerSubject)
+    await recordAskAIEarlyStop(ctx, running.ownerSubject)
+  }
+  await scheduleNextQueuedTurn(ctx, threadId)
+  return true
+}
 
 export const completeGeneratedTurn = internalMutation({
   args: {

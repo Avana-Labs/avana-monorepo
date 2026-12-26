@@ -43,7 +43,7 @@ describe("useMultiplySession", () => {
     expect(result.current.transactionHistory.length).toBeGreaterThan(0)
   })
 
-  it("derives multiplierAfter from the transaction's position, not its tx id (issue #142)", () => {
+  it("derives multiplierAfter from the transaction's position, not its tx id", () => {
     const walletId = "demo-wallet"
     const sessionSeed = buildMultiplySessionSeed(walletId)
     const { result } = renderHook(() => useMultiplySession({ walletId, sessionSeed, persistState: false }))
@@ -87,7 +87,7 @@ describe("useMultiplySession", () => {
     expect(item?.multiplierAfter).toBe(2.5)
   })
 
-  it("derives the per-market open budget from the wallet's liquid holdings when no 'available' row exists (E1)", () => {
+  it("derives the per-market open budget from the wallet's liquid holdings when no 'available' row exists", () => {
     const walletId = "demo-wallet"
     const sessionSeed = buildMultiplySessionSeed(walletId)
     const { result } = renderHook(() => useMultiplySession({ walletId, sessionSeed, persistState: false }))

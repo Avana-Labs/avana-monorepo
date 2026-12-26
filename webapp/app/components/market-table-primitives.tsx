@@ -310,7 +310,7 @@ export function HoverActionGroup({
 }) {
   // Always visible on desktop, but faded at rest (both chips share the muted
   // fill) so the row stays calm; hovering (or keyboard focus) fades them to full
-  // opacity while the primary chip morphs to the brand fill. Kept as designed (revert the T13 change).
+  // opacity while the primary chip morphs to the brand fill. Kept as designed.
   return (
     <div
       className={cn(

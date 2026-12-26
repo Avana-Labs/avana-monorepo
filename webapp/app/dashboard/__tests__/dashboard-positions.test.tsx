@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { DashboardBorrowTab } from "@/app/dashboard/dashboard-borrow-tab"
+import { actionLinkState } from "@/app/lib/action-system/action-links"
 
 const push = vi.fn()
 const ltvCardProps = vi.fn()
@@ -69,7 +70,8 @@ describe("DashboardBorrowTab", () => {
     render(<DashboardBorrowTab section="debts" debtPositions={[debtRow] as never} returnHref="/portfolio" />)
 
     fireEvent.click(screen.getByText("open-repay"))
-    expect(push).toHaveBeenCalledWith("/actions/repay?market=uni-v3-bluechip-weth-usdc&debt=debt-1&return=%2Fportfolio")
+    expect(push).toHaveBeenCalledWith("/borrow/weth-usdc/repay")
+    expect(actionLinkState("/borrow/weth-usdc/repay")).toEqual({ market: "uni-v3-bluechip-weth-usdc", debt: "debt-1", return: "/portfolio" })
   })
 })
 

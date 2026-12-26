@@ -14,7 +14,7 @@ import type {
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
 import { loopNetApy } from "@/app/lib/loop-system/read-model"
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
-import { sandboxLoopBandFeeApr, sandboxMultiplyIdOf } from "./loop-markets"
+import { sandboxLoopBandFeeApr, sandboxLoopMaxLeverage, sandboxMultiplyIdOf } from "./loop-markets"
 import { parseSandboxAdding, parseSandboxOpening } from "./loop-opening"
 import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
 import { canonicalTokenSymbol } from "@sandbox/app/lib/tokens/canonical-symbol"
@@ -92,7 +92,7 @@ export const SANDBOX_LOOP_MESSAGES = {
 /**
  * The Avana platform fee of a Sandbox Loop action, on the basis the chain quote uses (app/lib/loop-system/chain.ts): a
  * loop pays 10 bps (the fee rules' rate) of what it borrows, a deleverage or close of what it repays, through the same
- * `frontendFeeUsd` every other action's fee row reads. It read $0 on every Sandbox Loop (SQ23).
+ * `frontendFeeUsd` every other action's fee row reads. It read $0 on every Sandbox Loop.
  */
 export function sandboxLoopPlatformFee(action: string, borrowedUsd: number, repaidUsd: number) {
   const basisUsd = action === "loop" ? borrowedUsd : repaidUsd
@@ -351,7 +351,7 @@ export function useSandboxLoopAdapter(
       const listed = listedMarkets.current.find((market) => market.poolSlug === record.id)
       const supplyApy = listed?.swapFeeApr ?? sandboxLoopBandFeeApr(record)
       const borrowApy = listed?.debt.borrowApy ?? (record.economics.borrowApy as number)
-      const maxLeverage = record.risk.publicMaxMultiplier as number
+      const maxLeverage = listed?.maxLeverage ?? sandboxLoopMaxLeverage(record.risk)
       // A top-up's "before" is the position as it stands; its leverage once the top-up lands is the ruler's floor.
       const addUsd = position.addUsd ?? 0
       const before = metrics(position.collateralValueUsd - addUsd, position.debtValueUsd, lt, supplyApy, borrowApy)
@@ -396,7 +396,7 @@ export function useSandboxLoopAdapter(
       const minHealth = record.risk.minHealthFactor as number
       const healthLow = typeof after.healthFactor === "number" && after.healthFactor < minHealth * 1.2
       // Only a health-factor rule is a liquidation risk: a balance or leverage-range error left a "Risk of
-      // liquidation" banner beside "Action unavailable" with no debt at all (SQ20).
+      // liquidation" banner beside "Action unavailable" with no debt at all.
       const healthBlocked = errors.includes(SANDBOX_LOOP_MESSAGES.healthFactor)
       const debtDelta = afterDebt - position.debtValueUsd
       const equity = Math.max(0, position.collateralValueUsd - position.debtValueUsd)

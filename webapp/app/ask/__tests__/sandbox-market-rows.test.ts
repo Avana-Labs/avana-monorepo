@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { earnApyFigures } from "@/app/lib/lend-system/earn-apy"
+import { maxLtvPctFromCollateralFactor, shownMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { sandboxMarketRows, sandboxMarketRowsFor } from "../sandbox-market-rows"
 import { buildFinancialCard, marketIcons } from "../ask-ai-page-client"
 import { SANDBOX_SNAPSHOT_LIMITS, assertSandboxSnapshotBounds, pageMarketsAnswer, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
@@ -69,7 +70,7 @@ describe("the Sandbox markets Ask AI is sent", () => {
   it("sends the USDC Earn row at the APY the Earn page shows ('I don't have the USDC supply APY')", async () => {
     const rows = await sandboxMarketRows("What is the USDC supply APY on Earn?")
     const earn = rows.find((row) => row.kind === "earn" && row.name === "USDC")
-    // The Earn list row's own APY (3.63% on 23 Dec), the figure the Earn page shows.
+    // The Earn list row's own APY (3.63%), the figure the Earn page shows.
     const { resolveSnapshotQuery } = await import("@sandbox/app/lib/sandbox-data/snapshot-resolver")
     const list = (await resolveSnapshotQuery("markets:listMarketSnapshots")) as Array<{ scope: string; slug: string; supplyApyPct: number; riskPremiumApyPct?: number }>
     const usdc = list.find((row) => row.scope === "lend" && row.slug === "usdc")!
@@ -89,7 +90,7 @@ describe("the Sandbox markets Ask AI is sent", () => {
     const rows = await sandboxMarketRows("Which Loop market has the highest net APY, at what leverage, and what does it cost to borrow?")
     const loops = rows.filter((row) => row.kind === "loop")
     expect(loops).toHaveLength(20)
-    // The Loop list's own figures, its best first (ETH / USDT 83.10% at 2.55× on 23 Dec).
+    // The Loop list's own figures, its best first (ETH / USDT 83.10% at 2.55×).
     const { resolveSnapshotQuery } = await import("@sandbox/app/lib/sandbox-data/snapshot-resolver")
     const { sandboxLoopMarkets } = await import("@/app/lib/sandbox-mode/loop-markets")
     const best = sandboxLoopMarkets(await resolveSnapshotQuery("markets:listMultiplyMarketSnapshots")).sort((a, b) => b.netApyAtMax - a.netApyAtMax)[0]!
@@ -150,7 +151,9 @@ describe("the Sandbox markets Ask AI is sent", () => {
     const every = sandboxLoopMarkets(await resolveSnapshotQuery("markets:listMultiplyMarketSnapshots"))
     expect(loops).toHaveLength(every.length)
     const best = [...every].sort((a, b) => b.netApyAtMax - a.netApyAtMax)[0]!
-    expect(loops[0]).toMatchObject({ name: best.pairLabel, maxLtvPct: Math.round(best.collateralFactor * 1000) / 10 })
+    // The Loop page's Max LTV, never the raw collateral factor, and its "Liquidation at".
+    const threshold = (best.liquidationThreshold ?? best.collateralFactor) * 100
+    expect(loops[0]).toMatchObject({ name: best.pairLabel, maxLtvPct: shownMaxLtvPct(maxLtvPctFromCollateralFactor(best.collateralFactor * 100, threshold)), liquidationThresholdPct: Math.round(threshold * 10) / 10 })
     for (const row of loops) expect(row.maxLtvPct).toBeGreaterThan(0)
     expect(rows.some((row) => row.kind === "earn" && row.name === "USDC")).toBe(true)
   })
@@ -227,6 +230,18 @@ describe("the Market results card for Sandbox markets", () => {
     })!
     expect(card.columns).toEqual(["Market", "Net APY", "Leverage", "Borrow APY", "Venue"])
     expect(card.rows![0]!.cells).toEqual(["ETH / GHO", "71.23%", "2.40×", "4.10%", "Uniswap v4 Loop Blue-Chip"])
+  })
+
+  it("the table's Max LTV is the figure the words get, never divided again", () => {
+    const card = buildFinancialCard("market", {
+      simulated: true,
+      markets: [
+        { kind: "loop", scope: "multiply", slug: "eth-gho--gho", symbol: "ETH / GHO", venueLabel: "Uniswap v4 Loop Blue-Chip", netApyPct: 71.23, apyPct: 71.23, targetLeverage: 2.4, borrowApyPct: 4.1, maxLtvPct: 68, liquidationThresholdPct: 75 },
+      ],
+      providerData: [],
+    })!
+    expect(card.columns).toContain("Max LTV")
+    expect(card.rows![0]!.cells).toContain("68%")
   })
 
   it("writes a Spoke's rate as the Borrow list does: its APY, then the risk premium's +X%", () => {

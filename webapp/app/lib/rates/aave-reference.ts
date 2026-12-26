@@ -1,5 +1,5 @@
 /**
- * Aave's own interest rate curves and usage, read from Aave's API on 22 Dec 2026 (pro.aave.com's
+ * Aave's own interest rate curves and usage, read once from Aave's API (pro.aave.com's
  * `api.aave.com/internal/v4/graphql` for Aave V4, `api.v3.aave.com/graphql` for Aave V3 Ethereum). The Sandbox and the
  * test networks' made-up usage price every Hub asset on these, so their rates read like Aave's.
  *
@@ -25,7 +25,7 @@ export type AaveCurve = {
   slopeAbovePct: number
   /** Share of interest kept by the protocol, percent (Aave V4's liquidity fee, V3's reserve factor). */
   feePct: number
-  /** Aave's usage of the token on 22 Dec 2026, percent, as its rate reads it: drawn ÷ (drawn + idle liquidity). */
+  /** Aave's usage of the token at that read, percent, as its rate reads it: drawn ÷ (drawn + idle liquidity). */
   usagePct: number
   source: string
 }

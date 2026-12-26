@@ -119,7 +119,7 @@ export function AskAILoadingBody() {
   }, [])
   return (
     <main data-testid="ask-ai-loading-body" aria-label="Loading Ask AI" aria-busy className={ASK_AI_MAIN_CLASS}>
-      {/* From lg the chat list sits on the left, as the live page draws it: its rows, then the recent chats in grey (B1d). */}
+      {/* From lg the chat list sits on the left, as the live page draws it: its rows, then the recent chats in grey. */}
       <aside aria-hidden className="hidden w-[260px] shrink-0 flex-col gap-0.5 bg-muted/20 p-3 min-[1440px]:flex">
         <div className={SKELETON_NAV_ROW}>
           <Plus className={SKELETON_NAV_ICON} />

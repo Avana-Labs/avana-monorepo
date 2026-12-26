@@ -12,15 +12,20 @@ import { SheetContent } from "@/components/ui/sheet"
 import { ActionInSheetContext } from "@/app/components/action-page/action-page-shell"
 import { primaryCtaClass } from "@/app/components/action-page/action-cta"
 import { useTransactAccessCta } from "@/app/lib/transact-access"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { parseUmbrellaAsset, umbrellaProposalHref, umbrellaProposalTarget } from "@/app/lib/umbrella/tab-param"
 import { umbrellaCardAvailable } from "@/app/umbrella/umbrella-card-available"
 import { api } from "@/convex/_generated/api"
+import { cardActionOf } from "@/convex/lib/askAI/yesNo"
 import { askAIBackendClient } from "../ask-ai-convex-boundary"
 import {
   ASK_AI_PENDING_PROPOSAL,
   ASK_AI_PROPOSAL_PENDING_EVENT,
+  ASK_AI_RUN_WHEN_SHOWN_EVENT,
   ASK_AI_VOICE_CANCEL_EVENT,
   ASK_AI_VOICE_CONFIRM_EVENT,
+  takeQueuedAnswer,
+  useKnownPendingCard,
 } from "./ask-ai-voice"
 import { LazyActionPageClient, LazySwapPageClient, LazyUmbrellaStakeCard, preloadAskAIActionForms } from "./ask-ai-lazy"
 import { cn } from "@/lib/utils"
@@ -44,7 +49,18 @@ export type AskAIProposal = (
       label?: string
     }
   | { proposed: true; type: "swap"; from: string; to: string; amount?: string }
-) & { saved?: AskAISavedCard }
+) & {
+  saved?: AskAISavedCard
+  /** Shown again because a yes for it reached the server: the page that sent that yes runs it at once. */
+  confirmed?: boolean
+  /** The network it was made on: a yes on the other network never runs it. */
+  network?: "sandbox" | "sepolia"
+}
+
+/** A saved card's own name in the chat (`messageId:index`): which card a yes is for. */
+export function proposalKey(proposal: Pick<AskAIProposal, "saved">): string | null {
+  return proposal.saved ? `${proposal.saved.messageId}:${proposal.saved.index}` : null
+}
 
 /** Saves what became of a saved answer's card. A "running" claim the server refuses (`ok: false`) means the card already ran (here or on another device) or is running: it is not run again. */
 export async function saveProposalOutcome(
@@ -75,6 +91,52 @@ export function asProposal(payload: unknown): AskAIProposal | null {
   if (p.type === "swap" && typeof p.from === "string" && typeof p.to === "string") return p as AskAIProposal
   if (p.type === "action" && typeof p.product === "string" && typeof p.kind === "string") return p as AskAIProposal
   return null
+}
+
+/** A card older than this no longer answers a yes: the request it came from is stale. */
+export const PENDING_CARD_MS = 15 * 60 * 1000
+
+type ChatMessageLike = {
+  id: string
+  role: string
+  createdAt?: Date
+  status?: { type: string }
+  content: readonly unknown[]
+}
+
+/**
+ * The card a yes runs, read from the chat's messages, not from the page: the last answer's last action card while it
+ * still waits. Known as soon as the answer arrives, before its words reach the card and it shows.
+ */
+export function pendingCardOf(
+  messages: readonly ChatMessageLike[],
+  now: number,
+  network?: "sandbox" | "sepolia",
+): { key: string; messageId: string; confirmed: boolean; action: string | null } | null {
+  const last = messages.at(-1)
+  if (!last || last.role !== "assistant" || last.status?.type === "incomplete") return null
+  const created = last.createdAt?.getTime()
+  if (created === undefined || !Number.isFinite(created) || now - created >= PENDING_CARD_MS) return null
+  const part = [...last.content]
+    .reverse()
+    .find((entry): entry is { data: unknown } => {
+      const p = entry as { type?: unknown; name?: unknown } | null
+      return p?.type === "data" && p.name === "action-proposal"
+    })
+  const proposal = part ? asProposal(part.data) : null
+  const key = proposal ? proposalKey(proposal) : null
+  const status = proposal?.saved?.outcome?.status
+  if (!proposal || !key || status === "done" || status === "cancelled" || status === "replaced" || status === "running") return null
+  if (network && proposal.network && proposal.network !== network) return null
+  if (proposal.type === "action" && proposal.product === "umbrella" && !umbrellaCardAvailable()) return null
+  return { key, messageId: last.id, confirmed: proposal.confirmed === true, action: cardActionOf(proposal) }
+}
+
+/** The question an answer replies to was sent from this page. */
+export function askedHere(messages: readonly { id: string; role: string }[], answerId: string, sentHere: ReadonlySet<string>): boolean {
+  const at = messages.findIndex((message) => message.id === answerId)
+  const asked = at > 0 ? messages.slice(0, at).findLast((message) => message.role === "user") : undefined
+  return Boolean(asked && sentHere.has(asked.id))
 }
 
 export const AskAIProposalPanelContext = createContext<((proposal: AskAIProposal) => void) | null>(null)
@@ -298,19 +360,23 @@ export function AskAIActionProposal({
     setOpen(true)
   }
   const closePanel = useContext(AskAIProposalPanelCloseContext)
+  const cardKey = proposalKey(proposal)
+  // The chat's own messages name the waiting card; without them (a card shown on its own), the last one on the page is.
+  const pendingKey = useKnownPendingCard()
+  const network = useIsSandbox() ? "sandbox" : "sepolia"
+  const elsewhere = Boolean(proposal.network && proposal.network !== network)
+  const active = !elsewhere && (pendingKey ? pendingKey === cardKey : live)
   useEffect(() => {
-    if (answered || linkOnly || !live || done || dropped || replaced) return
+    if (answered || linkOnly || !active || done || dropped || replaced) return
     const w = window as unknown as Record<string, unknown>
     const isNewest = () => {
+      if (pendingKey) return pendingKey === cardKey && document.contains(anchorRef.current)
       const cards = document.querySelectorAll("[data-ask-ai-proposal-anchor]")
       return cards[cards.length - 1] === anchorRef.current
     }
-    if (isNewest()) {
-      w[ASK_AI_PENDING_PROPOSAL] = true
-      window.dispatchEvent(new Event(ASK_AI_PROPOSAL_PENDING_EVENT))
-    }
     const onConfirm = () => {
       if (!isNewest()) return
+      takeQueuedAnswer(cardKey)
       setAnswered(true)
       setBlockedBy(null)
       delete w[ASK_AI_PENDING_PROPOSAL]
@@ -333,6 +399,7 @@ export function AskAIActionProposal({
     }
     const onCancel = () => {
       if (!isNewest()) return
+      takeQueuedAnswer(cardKey)
       setAnswered(true)
       setReopened(false)
       setDroppedHere(true)
@@ -343,14 +410,30 @@ export function AskAIActionProposal({
       closePanel?.()
       void saveProposalOutcome(proposal.saved, "cancelled")
     }
+    // Confirmed on the server after this card showed: it runs now, whichever of the two came first.
+    const onConfirmedThere = (event: Event) => {
+      if ((event as CustomEvent<unknown>).detail !== cardKey || !isNewest()) return
+      if (takeQueuedAnswer(cardKey) === "confirm") onConfirm()
+    }
     window.addEventListener(ASK_AI_VOICE_CONFIRM_EVENT, onConfirm)
     window.addEventListener(ASK_AI_VOICE_CANCEL_EVENT, onCancel)
+    window.addEventListener(ASK_AI_RUN_WHEN_SHOWN_EVENT, onConfirmedThere)
+    if (isNewest()) {
+      // The card's action: a yes that names another action is no yes for it.
+      w[ASK_AI_PENDING_PROPOSAL] = cardActionOf(proposal) ?? true
+      // A yes said while the reply was still being written waited for this card: it runs now.
+      const waiting = takeQueuedAnswer(cardKey)
+      if (waiting === "confirm") onConfirm()
+      else if (waiting === "cancel") onCancel()
+      else window.dispatchEvent(new Event(ASK_AI_PROPOSAL_PENDING_EVENT))
+    }
     return () => {
       window.removeEventListener(ASK_AI_VOICE_CONFIRM_EVENT, onConfirm)
       window.removeEventListener(ASK_AI_VOICE_CANCEL_EVENT, onCancel)
+      window.removeEventListener(ASK_AI_RUN_WHEN_SHOWN_EVENT, onConfirmedThere)
       if (isNewest() || !document.contains(anchorRef.current)) delete w[ASK_AI_PENDING_PROPOSAL]
     }
-  }, [answered, proposal, inline, live, done, dropped, replaced])
+  }, [answered, proposal, inline, active, pendingKey, cardKey, done, dropped, replaced])
 
   const cancelled = (dropped || droppedHere) && !done
   const buttonClass = cn(

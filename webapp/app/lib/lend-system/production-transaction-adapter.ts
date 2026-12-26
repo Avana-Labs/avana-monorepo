@@ -7,6 +7,7 @@ import type {
 } from "./contracts"
 
 import { TRANSACTIONS_UNAVAILABLE } from "@/app/lib/borrow-system/production-transaction-adapter"
+import type { SendFollow } from "@/app/lib/routers/held-send"
 
 const EMPTY_METRICS = {
   suppliedAmount: 0,
@@ -20,7 +21,7 @@ const EMPTY_METRICS = {
 
 type ProductionLendTransactionAdapterOptions = Partial<{
   previewTransaction: (intent: LendTransactionIntent) => Promise<LendTransactionPreview>
-  executeTransaction: (intent: LendTransactionIntent) => Promise<LendActionResult>
+  executeTransaction: (intent: LendTransactionIntent, follow?: SendFollow) => Promise<LendActionResult>
   now: () => number
   generateId: (prefix: string) => string
 }>
@@ -65,8 +66,8 @@ export class ProductionLendTransactionAdapter implements LendTransactionAdapter 
     }
   }
 
-  async executeTransaction(intent: LendTransactionIntent): Promise<LendActionResult> {
+  async executeTransaction(intent: LendTransactionIntent, follow?: SendFollow): Promise<LendActionResult> {
     if (!this.source.executeTransaction) throw new Error(TRANSACTIONS_UNAVAILABLE)
-    return this.source.executeTransaction(intent)
+    return this.source.executeTransaction(intent, follow)
   }
 }

@@ -13,7 +13,7 @@ function normalizeBorrowAssetKey(value: string) {
   return value.trim().toLowerCase()
 }
 
-/** The borrow asset once the collateral changes to `poolId`: the same base asset on the new pool's Spoke when that collateral can lend it; none when it cannot, with the asset's symbol so the page can ask for another one (it must never switch silently: USDC became GHO and the GHO borrow was executed, anvil-qa F-056); and the market's first borrowable token when nothing was chosen. */
+/** The borrow asset once the collateral changes to `poolId`: the same base asset on the new pool's Spoke when that collateral can lend it; none when it cannot, with the asset's symbol so the page can ask for another one (it must never switch silently: USDC once became GHO and the GHO borrow was executed); and the market's first borrowable token when nothing was chosen. */
 export function borrowAssetForPool(
   state: BorrowSystemState,
   currentAssetId: string,

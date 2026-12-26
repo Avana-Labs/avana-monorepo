@@ -19,7 +19,7 @@ const UNAVAILABLE = "—"
 
 /** The market's governance borrow cap (services/convex `borrowCap`, shown as "Borrow capacity" among the risk parameters): a ceiling on total borrows, not what the pledged collateral can borrow, so it can sit far above Total Pledged. */
 export const BORROW_CAP_STAT = {
-  label: "Borrow cap",
+  label: "Borrow capacity",
   tooltip:
     "The most this market lets borrowers draw in total. It is a ceiling, so it can exceed Total Pledged: what can be borrowed is also limited by the collateral pledged.",
 } as const

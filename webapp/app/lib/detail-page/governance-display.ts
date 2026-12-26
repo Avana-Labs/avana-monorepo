@@ -62,14 +62,14 @@ export function formatChangelogDate(date: string, locale: string, nowMs: number 
   }
 }
 
-const COLLATERAL_ONLY_PARAMETER = /^(max ltv|collateral risk|collateral factor|liquidation (bonus|penalty|threshold)|pledge capacity)$/i
+const COLLATERAL_ONLY_PARAMETER = /^(max ltv|collateral risk|collateral factor|liquidation (bonus|penalty|threshold|at)|pledge capacity)$/i
 
 /** An asset page's changes: its own, without a collateral's Max LTV, collateral risk or liquidation terms. */
 export function ownChanges<T extends { parameter: string }>(changelog: readonly T[]): T[] {
   return changelog.filter((entry) => !COLLATERAL_ONLY_PARAMETER.test(entry.parameter.trim()))
 }
 
-/** One row per change: two bands' reserves of one token state the same change twice ("Max LTV — → 85%, 3 Dec"). */
+/** One row per change: two bands' reserves of one token state the same change twice ("Max LTV — → 85%, <date>"). */
 export function uniqueChanges<T extends { parameter: string; previous: string; current: string; date: string }>(changelog: readonly T[]): T[] {
   const seen = new Set<string>()
   return changelog.filter((entry) => {

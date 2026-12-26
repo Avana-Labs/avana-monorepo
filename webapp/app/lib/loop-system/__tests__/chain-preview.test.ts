@@ -318,6 +318,30 @@ describe("previewLoopOnChain", () => {
     expect(preview.reviewed!.pledge!.call).toMatchObject({ feeReserveId: 3n, feeToken: GHO })
   })
 
+  it("counts the gas of a Loop open's pledge and loop, leaving the approvals before them to its wallet steps", async () => {
+    const refs: ChainBorrowRefs = {
+      ...ghoRefs,
+      accounts: [],
+      markets: [{ chainId: 1, marketId: "7", poolSlug: "v4-usdc-usdt", integrationId: 4, spoke: SPOKE }] as never,
+      debtReserves: [{ chainId: 1, spoke: SPOKE, reserveId: "3", asset: GHO, assetSlug: "gho", decimals: 18, priceUsd8: "100000000" }],
+    }
+    const { deps } = fakeChain({ refs })
+    const chain = deps.chain(1)!
+    chain.simulateCalls = vi.fn(async ({ account, calls }) => {
+      const last = await chain.call({ account, ...calls.at(-1)! })
+      if (!last.ok) return last
+      // The NFT's approval and the fee's (50,000 each), the pledge (400,000), the loop (500,000).
+      const byCall = calls.map((_, i) => (i === calls.length - 1 ? 500_000n : i === calls.length - 2 ? 400_000n : 50_000n))
+      return { ...last, gasUsed: byCall.reduce((a, b) => a + b, 0n), gasUsedByCall: byCall }
+    })
+    deps.lps = () => [
+      { chainId: 1, integrationId: 4, marketId: "7", positionKey: KEY, npm: MANAGER, tokenId: 42n, valueUsd6: 9_976_000_000n } as never,
+    ]
+    const preview = await previewLoopOnChain(deps, { ...intent, marketSlug: ghoMarket.id })
+    expect(preview.validationErrors).toEqual([])
+    expect(preview.gasUnits).toBe(900_000)
+  })
+
   it("refuses a position outside the market", async () => {
     const { deps } = fakeChain()
     const preview = await previewLoopOnChain(deps, { ...intent, positionId: loopPositionId(1, "8", KEY) })

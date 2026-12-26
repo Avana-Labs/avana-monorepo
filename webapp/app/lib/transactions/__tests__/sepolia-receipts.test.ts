@@ -53,7 +53,7 @@ const decode = (prefix: string, trusted: TrustedContracts = TRUSTED) => {
   return decodeReceiptAction({ tx, logs, trusted })
 }
 
-/** The chain's view calls the receipt makes, answered as Sepolia answered them on 23 Dec. */
+/** The chain's view calls the receipt makes, answered as Sepolia answered them. */
 const reader: ReceiptReader & { calls: string[] } = {
   calls: [],
   async readContract(call: { address: Address; functionName: string; args?: readonly unknown[] }) {

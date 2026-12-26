@@ -574,7 +574,7 @@ export const settleCardForTurn = internalMutation({
     const outcomes = { ...((parts.proposalOutcomes ?? {}) as Record<string, ProposalOutcome>) }
     const result = nextProposalOutcome(outcomes[String(index)], { status }, Date.now())
     if (result.ok) await ctx.db.patch(row._id, { parts: { ...parts, proposalOutcomes: { ...outcomes, [String(index)]: result.outcome } } })
-    return null
+    return { ok: result.ok, status: result.outcome.status }
   },
 })
 

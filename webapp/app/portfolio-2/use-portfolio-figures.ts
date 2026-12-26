@@ -82,13 +82,16 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
     }
   }, [borrow.groups, lendMetrics.netApyPct, lendMetrics.totalSuppliedUsd, loops.rows, loopsOutside.collateralUsd, loopsOutside.debts, netValue.netValueUsd, stakeUsd, summary, unpledged.borrowUsd])
 
-  // The Sandbox keeps no copy (its wallet is the tab's), so it shows the loading frame until its sessions have hydrated, never their seed's $0.
+  // The Sandbox's copy is the tab's (its wallet is the tab's): a refresh paints its last figures, a new tab waits for its sessions, never their seed's $0.
   const mode = useNetworkMode()
   const scope = figuresScope(mode, walletId)
   // The live prices too: figures priced from the server's seed are provisional (the Wallet tab read $466,419, then $463,263 once the Sandbox's prices answered), so they never show.
   const pricesLive = usePricesLive()
   const settled = netValue.ready && !loops.loading && pricesLive
-  const steady = useSteadyFigures(scope ?? (sandbox ? "sandbox" : null), figures, settled, { keepCopy: scope !== null })
+  const steady = useSteadyFigures(scope ?? (sandbox ? "sandbox" : null), figures, settled, {
+    keepCopy: scope !== null || sandbox,
+    session: scope === null && sandbox,
+  })
 
   return {
     summary,

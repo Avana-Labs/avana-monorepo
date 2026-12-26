@@ -27,6 +27,7 @@ import { TABLE_ACTION_BUTTON } from "@/app/lib/ui/table-row-hover"
 import { asViewer } from "@/app/components/__tests__/wallet-viewer-test-utils"
 import { ActionIcon } from "@/app/components/action-icon"
 import { marketHref } from "@/app/lib/market-address/book"
+import { actionLinkState } from "@/app/lib/action-system/action-links"
 
 const row = (overrides: Partial<LoopMarketRow> = {}): LoopMarketRow => ({
   href: "/loop/markets/usdc-usdt",
@@ -94,7 +95,8 @@ describe("Loop markets table columns and row action", () => {
       render(<ActionIcon label="loop" className="size-3.5 shrink-0" />).container.innerHTML,
     )
     fireEvent.click(button)
-    expect(router.push).toHaveBeenCalledWith("/actions/loop?market=usdc-usdt--usdt")
+    expect(router.push).toHaveBeenCalledWith("/loop/usdc-usdt/open")
+    expect(actionLinkState("/loop/usdc-usdt/open")?.market).toBe("usdc-usdt--usdt")
   })
 
   it("reads the market's id from its page link", () => {

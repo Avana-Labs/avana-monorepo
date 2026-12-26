@@ -3,35 +3,17 @@
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { NotFoundContent } from "@/app/not-found-content"
-
-const OPENED_KEY = "avana.opened-actions"
-const MAX_OPENED = 20
+import { readActionAddress } from "@/app/lib/action-system/action-words"
+import { openedActionsHere, rememberOpenedAction } from "@/app/lib/action-system/opened-from-app"
 
 const currentHref = () => `${window.location.pathname}${window.location.search}`
-
-function openedHere(): string[] {
-  try {
-    const stored: unknown = JSON.parse(window.sessionStorage.getItem(OPENED_KEY) ?? "[]")
-    return Array.isArray(stored) ? stored.filter((href) => typeof href === "string") : []
-  } catch {
-    return []
-  }
-}
-
-function remember(href: string) {
-  try {
-    const next = [...openedHere().filter((entry) => entry !== href), href].slice(-MAX_OPENED)
-    window.sessionStorage.setItem(OPENED_KEY, JSON.stringify(next))
-  } catch {
-    // Storage blocked: a reload of this page then reads as an outside link.
-  }
-}
 
 export function RememberActionLink() {
   useEffect(() => {
     const path = window.location.pathname
+    // The address the page opened at, or the one its form wrote in its place (a pool picked there).
     const keep = () => {
-      if (window.location.pathname === path) remember(currentHref())
+      if (window.location.pathname === path || readActionAddress(window.location.pathname)) rememberOpenedAction(currentHref())
     }
     keep()
     window.addEventListener("pagehide", keep)
@@ -47,7 +29,7 @@ export function ActionLinkGate() {
   useEffect(() => {
     if (asked.current) return
     asked.current = true
-    if (openedHere().includes(currentHref())) router.refresh()
+    if (openedActionsHere().includes(currentHref())) router.refresh()
     else setRefused(true)
   }, [router])
   return refused ? (

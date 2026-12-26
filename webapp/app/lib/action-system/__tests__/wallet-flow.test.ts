@@ -26,3 +26,20 @@ describe("walletFlowUi", () => {
     expect(other.platformFeeLabel).toBe("2.43 USDC")
   })
 })
+
+describe("a discounted fee", () => {
+  it("shows the fee charged, not the cent it rounds to, and the amount sent at its precision", () => {
+    const flow = walletFlowUi({
+      sends: [{ symbol: "GHO", amount: 100, usd: 100 }],
+      fees: [{ symbol: "GHO", amount: 0.098, usd: 0.098 }],
+    })
+    expect(flow.platformFeeTokens).toBe("0.098 GHO")
+    expect(flow.walletSends).toBe("100.098 GHO")
+  })
+
+  it("keeps a dollar fee to the cent when the cent states it", () => {
+    const flow = walletFlowUi({ sends: [{ symbol: "USDC", amount: 851.4, usd: 851.4 }], fees: [{ symbol: "USDC", amount: 0.8514, usd: 0.8514 }] })
+    expect(flow.platformFeeTokens).toBe("0.85 USDC")
+    expect(flow.walletSends).toBe("852.25 USDC")
+  })
+})

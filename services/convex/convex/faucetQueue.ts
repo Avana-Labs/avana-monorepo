@@ -116,15 +116,21 @@ export const view = query({
   },
 });
 
+/**
+ * Takes a lane for a worker: its jobs, or the transactions a lapsed lease left to follow (`resume`). With `hold` (a
+ * pool rebalance on the faucet wallet's nonce) it takes the lane only, no job, and never a lapsed lease's
+ * transactions: those stay for a worker, and the lane reads busy.
+ */
 export const lease = mutation({
-  args: { secret: v.string(), chainId: v.number(), lane: v.number(), leaseId: v.string(), take: v.number() },
-  handler: async (ctx, { secret, chainId, lane, leaseId, take }) => {
+  args: { secret: v.string(), chainId: v.number(), lane: v.number(), leaseId: v.string(), take: v.number(), hold: v.optional(v.boolean()) },
+  handler: async (ctx, { secret, chainId, lane, leaseId, take, hold }) => {
     checkSecret(secret);
     checkChainId(chainId);
     if (!CLAIM_ID.test(leaseId)) throw codedError("INVALID_GRANT: leaseId is a UUID");
     const now = Date.now();
     const row = await laneOf(ctx, chainId, lane);
     if (row?.leaseId && row.leaseId !== leaseId && row.leasedUntil > now) return { state: "busy" as const };
+    if (hold && row && row.txs.length > 0 && row.leaseId !== leaseId) return { state: "busy" as const };
     const held = row?.leaseId ? await leasedJobs(ctx, chainId, lane, row.leaseId) : [];
     if (row && row.txs.length > 0 && row.leaseId !== leaseId) {
       for (const job of held) await ctx.db.patch(job._id, { leaseId });
@@ -133,7 +139,7 @@ export const lease = mutation({
     }
     for (const job of held) await ctx.db.patch(job._id, { leaseId: undefined });
     const jobs: Doc<"faucetJobs">[] = [];
-    for (const stage of [0, 1]) {
+    for (const stage of hold ? [] : [0, 1]) {
       const room = Math.min(Math.max(1, take), MAX_TAKE) - jobs.length;
       if (room <= 0) break;
       // Jobs added from now on are left out of the read, so a crowd joining never makes a lease start over.
@@ -250,11 +256,14 @@ export const report = mutation({
     const row = await laneOf(ctx, chainId, 0);
     if (!row) return { told: false };
     const told = row.told ?? {};
-    const now = { eth: levelLeft(ethLeft), token: levelLeft(tokenLeft), funded: levelFunded(row.funded ?? 0) };
+    // Every lane funds wallets and keeps its own count: the total is their sum.
+    const lanes = await ctx.db.query("faucetLanes").withIndex("by_lane", (q) => q.eq("chainId", chainId)).collect();
+    const funded = lanes.reduce((sum, lane) => sum + (lane.funded ?? 0), 0);
+    const now = { eth: levelLeft(ethLeft), token: levelLeft(tokenLeft), funded: levelFunded(funded) };
     const lower = (next?: number, before?: number) => next !== undefined && (before === undefined || next < before);
     const news = lower(now.eth, told.eth) || lower(now.token, told.token) || (now.funded ?? 0) > (told.funded ?? 0);
     if (now.eth !== told.eth || now.token !== told.token || now.funded !== told.funded) await ctx.db.patch(row._id, { told: now });
-    if (news) await ctx.scheduler.runAfter(0, internal.faucetQueue.emailStock, { chainId, funded: row.funded ?? 0, ethLeft, tokenLeft, token, wallet });
+    if (news) await ctx.scheduler.runAfter(0, internal.faucetQueue.emailStock, { chainId, funded, ethLeft, tokenLeft, token, wallet });
     return { told: news };
   },
 });

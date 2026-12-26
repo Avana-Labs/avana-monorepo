@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation"
 import { useRef, useState, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { readActionAddress } from "@/app/lib/action-system/action-words"
 import { Header } from "@/app/components/header"
 import { WrongNetworkBanner } from "@/app/components/wrong-network-banner"
 import { NetworkSwitchBanner } from "@/app/components/network-mode/network-switch-banner"
@@ -42,7 +43,8 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
   const contentRef = useRef<HTMLDivElement>(null)
   // Focused routes (Ask AI, swap, every action page) keep their own full-screen chrome on phones; on desktop they sit under the site header and above the footer like every other page.
-  const isActionRoute = pathname.startsWith("/actions/") || pathname === "/ask"
+  const actionPage = pathname.startsWith("/actions/") || readActionAddress(pathname) !== null
+  const isActionRoute = actionPage || pathname === "/ask"
   const fillsWindow = pathname === "/ask"
   const treeKey = useNetworkModeTreeKey()
   const switchPhase = useNetworkSwitch()?.phase
@@ -84,7 +86,7 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
           place, the most urgent first. The test-funds notice is outside the page tree, so it outlives the onboarding
           page and a network switch. */}
       <NetworkNoticeSlot
-        fullScreenFlow={pathname.startsWith("/actions/") || pathname.startsWith("/ask")}
+        fullScreenFlow={actionPage || pathname.startsWith("/ask")}
         urgent={
           <>
             <NetworkSwitchBanner />

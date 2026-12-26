@@ -46,7 +46,7 @@ export function Portfolio2Client() {
   const searchTab = searchParams.get("tab")
   const [tab, setTab] = useState<TabId>(() => resolveTab(searchTab))
   useEffect(() => setTab(resolveTab(searchTab)), [searchTab])
-  // P8: the tab lives in the address only, so it changes with `history.replaceState`, which Next folds into `useSearchParams` with no server round trip (`router.replace` re-rendered the page on the server, ~700 ms a click).
+  // The tab lives in the address only, so it changes with `history.replaceState`, which Next folds into `useSearchParams` with no server round trip (`router.replace` re-rendered the page on the server, ~700 ms a click).
   const handleTab = useCallback((next: TabId) => {
     setTab(next)
     const params = new URLSearchParams(window.location.search)
@@ -96,14 +96,14 @@ export function Portfolio2Client() {
       <DashboardAccessNotice />
       {/*
         v4's layout inside /dashboard's 1120px container: the main column, a 48px gap and the 340px rail. Below lg the
-        page is one column that reads the hero, the tabs, then the rail, then Learn (M4); from lg Learn
+        page is one column that reads the hero, the tabs, then the rail, then Learn; from lg Learn
         stays under the tabs and the rail spans both rows on the right, from the top, beside the chart, as a detail
         page's sidebar sits beside its hero chart. As there (`lg:grid-rows-[auto_1fr]`), a rail taller than the main
         column leaves its extra height under Learn, never between the tabs and Learn.
       */}
       {/* The greeting has the first line to itself, to the page's right edge; the net value, the chart and the rail all
           start on the next one. */}
-      <PortfolioGreeting pending={figuresPending || historyPending} className="mb-6 md:mb-10" />
+      <PortfolioGreeting className="mb-6 md:mb-10" />
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_268px] lg:grid-rows-[auto_1fr] lg:gap-x-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-x-12">
         <div className="min-w-0 space-y-14 lg:col-start-1 lg:row-start-1">
           <PortfolioHero figures={figures} history={history} historyPending={historyPending} figuresPending={figuresPending} />

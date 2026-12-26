@@ -5,7 +5,7 @@ import { lpTokenPriceUsd, normalizeWeights } from "@/app/lib/prices/lp-token-pri
 
 afterEach(() => resetCanonicalPrices())
 
-describe("stablecoin depeg flows through the stack (C5)", () => {
+describe("stablecoin depeg flows through the stack", () => {
   it("does not permanently assume USDC/USDT/DAI/GHO = 1 — live depeg is reflected", () => {
     setCanonicalPrices({ usdc: 1.0, usdt: 0.999, dai: 1.001, gho: 0.998 })
     expect(canonicalPriceUsd("USDT")).toBe(0.999)

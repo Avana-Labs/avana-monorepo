@@ -101,7 +101,7 @@ export function SpokeDistributionSection({
           {/* The name column takes the rest: wide enough for the longest Spoke name on one line beside its logo. */}
           <col className="hidden w-[16%] sm:table-column" />
           <col className="hidden w-[14%] sm:table-column" />
-          <col className="hidden w-[14%] md:table-column" />
+          <col className="hidden w-[14%] md:table-column lg:hidden xl:table-column" />
           <col className="hidden w-[14%] sm:table-column" />
         </colgroup>
         <thead>
@@ -112,7 +112,7 @@ export function SpokeDistributionSection({
             <th className="hidden px-2 sm:table-cell">{t("Share")}</th>
             <th className="hidden px-2 sm:table-cell">{t("Borrowed")}</th>
             <th
-              className="hidden px-2 md:table-cell"
+              className="hidden px-2 md:table-cell lg:hidden xl:table-cell"
               title={t("What the Hub lets this Spoke borrow: its borrowed plus what it can still draw now.")}
             >
               {t("Draw cap")}
@@ -181,7 +181,7 @@ export function SpokeDistributionSection({
                 <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, "hidden px-2 sm:table-cell")}>
                   <span className={DETAIL_FIGURE_CLASS}>{money(row.owedUsd)}</span>
                 </td>
-                <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, "hidden px-2 md:table-cell")}>
+                <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, "hidden px-2 md:table-cell lg:hidden xl:table-cell")}>
                   <span className={DETAIL_FIGURE_CLASS}>{money(drawCap)}</span>
                 </td>
                 <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_LAST_CLASS, "hidden pl-2 pr-4 sm:table-cell")}>
@@ -212,8 +212,8 @@ export function SpokeDistributionSection({
               </PhoneFigureColumnCell>
               <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, "hidden px-2 sm:table-cell")} />
               {/* Umbrella borrows nothing: its cover reads across the figure columns, never as a Borrowed figure. Three
-                  columns from md (Borrowed, Draw cap, Utilization), two from sm (Draw cap is hidden there). */}
-              {(["hidden md:table-cell", "hidden sm:table-cell md:hidden"] as const).map((show, i) => (
+                  columns where Draw cap shows (md, and xl beside the sidebar), two elsewhere. */}
+              {(["hidden md:table-cell lg:hidden xl:table-cell", "hidden sm:table-cell md:hidden lg:table-cell xl:hidden"] as const).map((show, i) => (
                 <td
                   key={show}
                   colSpan={i === 0 ? 3 : 2}

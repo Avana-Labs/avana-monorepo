@@ -14,7 +14,7 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatHealthFactor, homeVisualToBorrowVisual } from "@/app/lib/data/borrow-domain"
 import type { DebtRowContext } from "@/app/lib/data/borrow-position-types"
 import type { CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
-import { marketBorrowApyFigures, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
+import { marketBorrowApyFigures, maxLtvPctFromCollateralFactor, riskPremiumLabel, shownMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { formatApy } from "@/app/lib/format"
 import { formatLpPoolDetail, lpPoolLabel } from "@/app/lib/lend-system/market-labels"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -371,7 +371,7 @@ function BorrowAccountRow({
           cells={
             <>
               <LpHealthCell healthFactor={hasDebt ? block.healthFactor : null} />
-              <LpCardCell label={t("Max LTV")}>{shortPct(collateralFactorPct)}</LpCardCell>
+              <LpCardCell label={t("Max LTV")}>{shortPct(collateralFactorPct == null ? null : shownMaxLtvPct(maxLtvPctFromCollateralFactor(collateralFactorPct, liquidationThresholdPct ?? undefined)))}</LpCardCell>
               <LpCardCell label={t("Used")}>
                 <span>{m(summary(block.borrowedUsd))}</span>
                 {figures.usedPct != null ? (

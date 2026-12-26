@@ -82,7 +82,7 @@ export function LendMarketDetailClient({ detail: served }: Props) {
   const offChainPrice = isSandbox && mainnetFeedFor(detail.hero.symbol, detail.hero.chain).source === "sandbox"
   const priceUsd = React.useMemo(() => {
     if (livePriceUsd !== undefined && Number.isFinite(livePriceUsd) && livePriceUsd > 0) return livePriceUsd
-    // Else the market's own price, a number: the Price stat is a printed label, and reading it back as English made a comma-decimal language's "$0,999809" 999,809 (L5).
+    // Else the market's own price, a number: the Price stat is a printed label, and reading it back as English made a comma-decimal language's "$0,999809" 999,809.
     const rowPriceUsd = detail.row.assetPriceUsd
     return Number.isFinite(rowPriceUsd) && rowPriceUsd > 0 ? rowPriceUsd : undefined
   }, [detail.row.assetPriceUsd, livePriceUsd])
@@ -164,7 +164,7 @@ export function LendMarketDetailClient({ detail: served }: Props) {
               <QuickStatsGrid detail={supplierDetail} product="lend" />
             </section>
             <DeferredDetailContent>
-              {/* The Earn premium is APY points on top of the Deposit APY, not a share of the base rate (E2). */}
+              {/* The Earn premium is APY points on top of the Deposit APY, not a share of the base rate. */}
               <RiskSection detail={detail} premiumKind="depositYield" />
             </DeferredDetailContent>
           </>

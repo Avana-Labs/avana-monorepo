@@ -4,7 +4,7 @@
  * The sandbox's canonical "current time". Every mock/chart anchors its date range
  * to this one clock so ranges stay consistent across surfaces (list hero, detail
  * charts, history) instead of each module drifting to its own hardcoded month.
- * Matches the borrow/lend/multiply system-state `now` (Jun 19, 2026).
+ * Matches the borrow/lend/multiply system-state `now`.
  */
 export const SANDBOX_NOW = Date.UTC(2026, 5, 19)
 

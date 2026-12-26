@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils"
 
-const LOOP = "/illustrations/avana-mark-unfolds.webp"
+export const LOGO_UNFOLDS_LOOP = "/illustrations/avana-mark-unfolds.webp"
 export const LOGO_UNFOLDS_ONCE = "/illustrations/avana-mark-unfolds-once.webp"
 const STILL = "/illustrations/avana-mark-unfolded.webp"
 
@@ -9,7 +9,7 @@ export function LogoUnfolds({ once = false, className }: { once?: boolean; class
     <picture aria-hidden>
       <source media="(prefers-reduced-motion: reduce)" srcSet={STILL} />
       <img
-        src={once ? LOGO_UNFOLDS_ONCE : LOOP}
+        src={once ? LOGO_UNFOLDS_ONCE : LOGO_UNFOLDS_LOOP}
         alt=""
         width={256}
         height={144}

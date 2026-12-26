@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { formatNumber } from "@/app/lib/currency/format"
 import { formatPercent, localizeFigureLabel } from "@/app/lib/format"
+import { formatMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { resolveBorrowDetailMetricHelp } from "@/app/lib/borrow-detail/metric-help"
 import { useCurrency } from "@/app/lib/currency/use-currency"
@@ -111,9 +112,9 @@ export function CollateralBandsSection({
       note: priceNote || undefined,
       noteTone: isInside === false ? "text-warning" : undefined,
     },
-    // Protocol Parameters' precision, 2 decimals ("73.5%" here read "76.50%" there).
-    { label: "Max LTV", value: formatPercent(band.ltv * 100) },
-    { label: "Liquidation threshold", value: formatPercent(band.liquidationThreshold * 100) },
+    // The tables' Max LTV (the safe borrow limit); the collateral factor is where liquidation starts.
+    { label: "Max LTV", value: formatMaxLtvPct(band.ltv * 100, band.liquidationThreshold * 100) },
+    { label: "Liquidation at", value: formatPercent(band.liquidationThreshold * 100) },
     { label: "Liquidation bonus", value: bandLiquidationBonus(band.liquidationBonus, liquidationBonusRange) },
   ]
   const named = tiers.filter((entry) => entry !== "")

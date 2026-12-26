@@ -1,3 +1,4 @@
+import { followSendShowing, type SendFollow } from "@/app/lib/routers/held-send"
 import { resetWalletStepProgress } from "@/app/lib/routers/wallet-steps"
 
 type ActionSubmitResult = {
@@ -45,7 +46,8 @@ export async function runActionSubmitFlow<T extends ActionSubmitResult>(options:
   /** Defaults to the simulated action timeout. On-chain flows pass 0 to keep waiting for the receipt. */
   timeoutMs?: number
   onStage: (stage: import("./contracts").ActionStage) => void
-  execute: () => Promise<T>
+  /** Runs the action; `follow` goes to the wallet it sends with, so the page follows its sends. */
+  execute: (follow: SendFollow) => Promise<T>
 }): Promise<T> {
   resetWalletStepProgress()
   if (options.needsAllowance) {
@@ -61,7 +63,11 @@ export async function runActionSubmitFlow<T extends ActionSubmitResult>(options:
 
   // On chain the wallet signs inside `execute`: the card stays "Pending" until it answers, never "Submitted" with its steps ticked before the signature.
   if (options.simulated) options.onStage("submitted")
-  const result = await raceWithTimeout(options.execute(), options.timeoutMs ?? EXECUTE_TIMEOUT_MS)
+  // A send still pending after the long wait is held: Review with Confirm locked, and back here once it lands.
+  const result = await followSendShowing(
+    (follower) => raceWithTimeout(options.execute({ follower }), options.timeoutMs ?? EXECUTE_TIMEOUT_MS),
+    (isHeld) => options.onStage(isHeld ? "review" : "processing"),
+  )
   options.onStage("confirmed")
   if (options.simulated) await delay(RECONCILIATION_STAGE_SIMULATED_MS)
   options.onStage("refreshing_position")

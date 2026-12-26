@@ -14,7 +14,7 @@ type LendRow = { marketId: string; amount: number; state: "available" | "deposit
 
 const NONE: readonly OwnDeposit[] = []
 
-/** The Sandbox wallet's Earn deposits, read from the engine itself: a detail page mounts the product sessions only around its sidebar, so its page has no Lend session to ask (Sandbox #24). */
+/** The Sandbox wallet's Earn deposits, read from the engine itself: a detail page mounts the product sessions only around its sidebar, so its page has no Lend session to ask. */
 export function useSandboxOwnDeposits(sandbox: boolean): readonly OwnDeposit[] {
   const balances = useQuery(productBalancesRef, sandbox ? { wallet: SANDBOX_WALLET_ADDRESS } : "skip") as
     | { lend?: LendRow[] }

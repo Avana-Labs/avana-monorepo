@@ -399,6 +399,7 @@ export function RecentActivity({
       return {
         at: row.at,
         product: row.product,
+        kind: row.kind,
         token: pair ? { symbol: pair[0], pairSymbol: pair[1] } : { symbol: inferActivityTokenSymbol(row) },
       }
     })

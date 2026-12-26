@@ -1,7 +1,7 @@
 "use client"
 
 import { fixedDigits } from "@/app/lib/format"
-import { memo, useMemo, useState } from "react"
+import { memo, useState } from "react"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 import { useRouter } from "next/navigation"
@@ -30,6 +30,7 @@ import { RowActionContent } from "@/app/components/row-action-content"
 import { RowMoreMenu } from "@/app/components/row-more-menu"
 import { TableWalletBalanceCell, repayDebtHref, swapFromHref, useDetailWalletBalances, useWalletConnected } from "@/app/borrow/_detail/ui/detail-wallet-balances"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
+import { usePointerHold, useSteadyOrder } from "@/app/lib/ui/use-steady-order"
 
 import {
   TABLE_ACTION_BUTTON,
@@ -54,6 +55,8 @@ import {
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, useMorphSource } from "@/app/components/morph"
 import { heroVenueLabel } from "@/app/components/hero-contract-line"
+
+const assetRowId = (asset: BorrowableAsset) => asset.id
 
 type BorrowableAssetsTableProps = {
   rows: BorrowableAsset[]
@@ -187,7 +190,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
         <TableWalletBalanceCell wallet={wallet} symbol={asset.symbol} />
       </td>
     ) : null}
-    {/* The borrow APY; a phone shows the one figure its header's menu picks instead (C41). */}
+    {/* The borrow APY; a phone shows the one figure its header's menu picks instead. */}
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
       <PhoneFigureCell
         phone={
@@ -307,25 +310,24 @@ function LoanAssetsSection({
     setSortDirection(nextKey === "asset" ? "asc" : "desc")
   }
 
-  const sortedAssets = useMemo(() => {
-    const direction = sortDirection === "asc" ? 1 : -1
-
-    return [...assets].sort((a, b) => {
-      switch (sortKey) {
-        case "apy":
-          return (a.borrowApr - b.borrowApr) * direction
-        case "borrows":
-          return (a.totalBorrowedUsd - b.totalBorrowedUsd) * direction
-        case "capacityFilled":
-          return (drawCapUsePct(a) - drawCapUsePct(b)) * direction
-        case "liquidity":
-          return (a.availableUsd - b.availableUsd) * direction
-        case "asset":
-        default:
-          return a.name.localeCompare(b.name) * direction
-      }
-    })
-  }, [assets, sortDirection, sortKey])
+  const direction = sortDirection === "asc" ? 1 : -1
+  // Figures that load later never move a row under the pointer; the rows take their places once it leaves.
+  const { held, hold } = usePointerHold()
+  const sortedAssets = useSteadyOrder(assets, assetRowId, `${sortKey}:${sortDirection}`, (a, b) => {
+    switch (sortKey) {
+      case "apy":
+        return (a.borrowApr - b.borrowApr) * direction
+      case "borrows":
+        return (a.totalBorrowedUsd - b.totalBorrowedUsd) * direction
+      case "capacityFilled":
+        return (drawCapUsePct(a) - drawCapUsePct(b)) * direction
+      case "liquidity":
+        return (a.availableUsd - b.availableUsd) * direction
+      case "asset":
+      default:
+        return a.name.localeCompare(b.name) * direction
+    }
+  }, held)
 
   const sortHeader = (key: typeof sortKey, label: string, hint?: string, wrap?: boolean) => (
     <SortHeaderButton
@@ -358,7 +360,7 @@ function LoanAssetsSection({
             className={cn(TABLE_HEADER_CELL, "px-4", TABLE_PHONE_FIGURE_CELL, LOAN_TABLE_LAYOUT.header.apr)}
             aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}
           >
-            {/* Phones: a menu picking the one figure every row shows (C41); Total Borrows first. */}
+            {/* Phones: a menu picking the one figure every row shows; Total Borrows first. */}
             <PhoneFigureMenu
               options={phoneFigures}
               value={phoneFigure}
@@ -407,7 +409,7 @@ function LoanAssetsSection({
         </tr>
       </thead>
 
-      <tbody key={`loan-${sortKey}-${sortDirection}-${sortedAssets.length}`}>
+      <tbody key={`loan-${sortKey}-${sortDirection}`} {...hold}>
         {sortedAssets.map((asset, index) => (
           <LoanAssetsRow key={asset.id} asset={asset} index={index} phoneFigure={phoneFigure} onBorrow={onBorrow} />
         ))}

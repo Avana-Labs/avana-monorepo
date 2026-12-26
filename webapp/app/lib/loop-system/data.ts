@@ -8,7 +8,7 @@ import type {
 import type { LoopPositionRef, LoopPositionView } from "@/convex/loop"
 import { fixtureFeeAprPct } from "@/app/lib/market-fixtures"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
-import { LOOP_ACTION_MAX_LEVERAGE } from "./leverage-limits"
+import { LOOP_ACTION_MAX_LEVERAGE, loopMaxLeverage } from "./leverage-limits"
 import { loopHeadline } from "./read-model"
 import type { LoopFeeMode, LoopMarket, LoopPositionCashflow, LoopRange } from "./types"
 
@@ -104,7 +104,8 @@ export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowD
     priceUsd: null,
   })
   const collateralFactor = row.maxLtvPct / 100
-  const maxLeverage = loopMaxLeverageFromLtv(collateralFactor)
+  // The borrow limit's leverage (Max LTV, a health factor of 1.10), never the collateral factor's own 1 / (1 − CF).
+  const maxLeverage = loopMaxLeverage(collateralFactor, borrow.band?.liquidationThreshold)
   const fixtureFeeApr = fixtureFeeAprPct(row.chainId, row.pair.symbols[0], row.pair.symbols[1])
   const swapFeeApr = aprToApyPct(fixtureFeeApr ?? row.swapFeeAprPct) / 100
   const seen = new Set<number>()

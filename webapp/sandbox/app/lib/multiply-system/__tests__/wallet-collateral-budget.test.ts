@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { deriveMultiplyCollateralBudgetUsd } from "@sandbox/app/lib/multiply-system/wallet-collateral-budget"
 
 describe("deriveMultiplyCollateralBudgetUsd", () => {
-  it("adds a parked Multiply bucket to the wallet's holding instead of replacing it (SQ3)", () => {
+  it("adds a parked Multiply bucket to the wallet's holding instead of replacing it", () => {
     const budget = deriveMultiplyCollateralBudgetUsd({
       explicitBucketsUsd: { "usdc-gho": 180.33 },
       markets: { "usdc-gho": { collateralAsset: { symbol: "USDC" } } },

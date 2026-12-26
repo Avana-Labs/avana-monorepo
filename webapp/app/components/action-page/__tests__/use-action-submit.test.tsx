@@ -2,7 +2,8 @@ import { act, renderHook } from "@testing-library/react"
 import { useState } from "react"
 import { describe, expect, it, vi } from "vitest"
 import { useActionSubmit } from "../use-action-submit"
-import { actionFailure } from "@/app/lib/routers/wallet-steps"
+import { actionFailure, CANCELLED_REASON } from "@/app/lib/routers/wallet-steps"
+import { SEND_CANCELLED, SendCancelledError } from "@/app/lib/routers/send-messages"
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
@@ -50,6 +51,18 @@ describe("useActionSubmit", () => {
     expect(retry).toHaveBeenCalledTimes(1)
     expect(actionFailure()).toBeNull()
     error.mockRestore()
+  })
+
+  it("reads a cancel sent from the wallet like a rejection, never as an error", async () => {
+    const { result } = renderHook(() => {
+      const [, setStage] = useState("review")
+      return useActionSubmit({ setStage, fallbackMessage: "Transaction failed" })
+    })
+    await act(() => result.current.submit(async () => Promise.reject(new SendCancelledError())))
+    expect(actionFailure()).toBe(CANCELLED_REASON)
+    // The page rethrew the send's words as a plain error.
+    await act(() => result.current.submit(async () => Promise.reject(new Error(SEND_CANCELLED))))
+    expect(actionFailure()).toBe(CANCELLED_REASON)
   })
 
   it("switches the wallet first on another chain, and stops only when the switch is rejected", async () => {

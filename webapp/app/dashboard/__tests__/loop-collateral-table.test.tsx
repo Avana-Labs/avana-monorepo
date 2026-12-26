@@ -7,6 +7,7 @@ import {
 } from "@/app/dashboard/loop-collateral-table"
 import type { LoopPositionLiveApy } from "@/app/dashboard/dashboard-tab-metrics"
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
+import { actionLinkState } from "@/app/lib/action-system/action-links"
 
 const push = vi.fn()
 let showDollarAmounts = true
@@ -56,9 +57,8 @@ describe("LoopCollateralTable", () => {
   })
 
   it("builds the action hrefs from the market, the position and the return page", () => {
-    expect(loopPositionActionHref(rows[0]!, "deleverage", "/portfolio?tab=loop")).toBe(
-      "/actions/deleverage?market=eth-usdt--usdt&position=demo-wallet%3Aeth-usdt&return=%2Fportfolio%3Ftab%3Dloop",
-    )
+    expect(loopPositionActionHref(rows[0]!, "deleverage", "/portfolio?tab=loop")).toBe("/loop/eth-usdt/deleverage")
+    expect(actionLinkState("/loop/eth-usdt/deleverage")).toEqual({ market: "eth-usdt--usdt", position: "demo-wallet:eth-usdt", return: "/portfolio?tab=loop" })
   })
 
   it("renders per-loop Net APY and live carry when apy terms are supplied", () => {

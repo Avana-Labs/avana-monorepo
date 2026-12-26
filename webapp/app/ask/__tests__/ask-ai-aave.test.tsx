@@ -47,7 +47,7 @@ describe("Aave rich results", () => {
     expect(screen.getByText("eMode: Stablecoins")).toBeInTheDocument()
   })
 
-  it("strips claim transactions and renders only claimable reward chips", () => {
+  it("strips claim transactions and lists the claimable rewards in one table", () => {
     const payload = aaveEnvelope({
       v3: {
         rewards: [
@@ -61,7 +61,12 @@ describe("Aave rich results", () => {
     })
     const card = buildAaveCard("aave_rewards", payload)!
     render(<AskAIFinancialResultCard result={card} />)
-    expect(screen.getByText("12.50 GHO claimable")).toBeInTheDocument()
+    expect(screen.getByRole("row", { name: /GHO\s*12\.50/ })).toBeInTheDocument()
+    expect(screen.getByTestId("ask-ai-result-title").textContent).toBe("Aave claimable rewards")
+    // Beyond the title, the raw payload never shows.
+    expect(
+      screen.queryByText(/claimable/, { ignore: 'script, style, [data-testid="ask-ai-result-title"]' }),
+    ).not.toBeInTheDocument()
     expect(JSON.stringify(card)).not.toContain("0x")
   })
 

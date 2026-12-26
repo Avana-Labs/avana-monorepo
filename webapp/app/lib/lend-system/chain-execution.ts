@@ -7,9 +7,12 @@ import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/
 import { actionDeadlineSeconds, type BorrowChain, type BorrowWallet } from "@/app/lib/borrow-system/chain-execution"
 import { planSpokeManagerApproval, spokeManagerApproval } from "@/app/lib/routers/permits"
 import { buildPull, planPullSteps } from "@/app/lib/routers/pull"
-import { TRANSACTION_STEP, type WalletStep } from "@/app/lib/routers/wallet-steps"
+import type { CallMode } from "@/app/lib/routers/atomic-batch"
+import { TRANSACTION_STEP, walletWindows, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import { ROUTERS_UNAVAILABLE, routerAddresses, type RouterAddresses } from "@/app/lib/routers/router-addresses"
 import { RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
+import { executedTokenAmount } from "@/app/lib/routers/token-transfers"
+import { sendMessageOf } from "@/app/lib/routers/send-messages"
 import type { LendHubAssetRef } from "@/app/lib/lend-system/chain-lend-refs"
 import type { LendActionResult, LendTransactionIntent, LendTransactionPreview } from "@/app/lib/lend-system/contracts"
 import type { LendSystemState } from "@/app/lib/lend-system/model"
@@ -35,6 +38,8 @@ export type LendExecutionDeps = {
   recordIntent?: IntentRecorder
   /** The Permit2 nonce of a signature (random by default). */
   permit2Nonce?: () => bigint
+  /** How the connected wallet takes an action's calls (`walletCallMode`), for the review; signatures when not given. */
+  callMode?(chainId: number): Promise<CallMode | null>
 }
 
 /** One Lend action as the action router call that sends it: the Spoke reserve, the amount sent and the fee's basis. */
@@ -141,7 +146,8 @@ export async function planLendWalletSteps(
     const routers = (deps.routers ?? routerAddresses)(asset.chainId)
     if (!routers) return null
     const { plan, fee } = await planLendCall(deps, chain, asset, account, actionType, requested)
-    const manager = await planSpokeManagerApproval({ chain, owner: account, spoke: plan.spoke, router: routers.actionRouter })
+    const calls = (await deps.callMode?.(asset.chainId)) ?? null
+    const manager = await planSpokeManagerApproval({ chain, owner: account, spoke: plan.spoke, router: routers.actionRouter, calls })
     const underlying = asset.underlying as Address
     const pull =
       plan.feeAction === "supply"
@@ -156,9 +162,10 @@ export async function planLendWalletSteps(
               { token: underlying, amount: fee },
             ],
             ...(symbol ? { symbolOf: () => symbol } : {}),
+            calls,
           })
         : []
-    return [...manager, ...pull, TRANSACTION_STEP]
+    return walletWindows([...manager, ...pull, TRANSACTION_STEP], calls)
   } catch {
     return null
   }
@@ -247,6 +254,7 @@ function result(
   hash: string,
   error?: string,
   feeIncluded?: boolean,
+  executedAmount?: number,
 ): LendActionResult {
   const timestamp = deps.now?.() ?? Date.now()
   const actionType = intent.actionType
@@ -259,11 +267,22 @@ function result(
     after: NO_METRICS,
   }
   const payload = intent.payload
-  const amount = payload?.type === "deposit" ? payload.depositAmount : payload?.type === "withdraw" ? payload.withdrawAmount : 0
+  const reviewed = payload?.type === "deposit" ? payload.depositAmount : payload?.type === "withdraw" ? payload.withdrawAmount : 0
+  const amount = executedAmount ?? reviewed
   const state = deps.state()
   return {
     preview,
-    receipt: { id: intent.id, hash, status, actionType, simulated: false, timestamp, feeIncluded, ...(error ? { error } : {}) },
+    receipt: {
+      id: intent.id,
+      hash,
+      status,
+      actionType,
+      simulated: false,
+      timestamp,
+      feeIncluded,
+      ...(executedAmount !== undefined ? { executedAmount } : {}),
+      ...(error ? { error } : {}),
+    },
     historyItem: {
       id: intent.id,
       intentId: intent.id,
@@ -287,6 +306,7 @@ function result(
  * the asset) inside the call (contracts/design/routers.md): the supply, to the asset's one open lend reserve, pulls the
  * amount and the fee with one signature (Permit2 or EIP-2612); the withdrawal pays the fee from the assets withdrawn.
  * The first action on a Spoke also carries the wallet's signed approval of the router as its position manager there.
+ * A wallet with a call queue signs nothing: `setUserPositionManager` and an exact approval go out with the call.
  * Claim is not sent from here. Resolves with a failed result (never throws) for anything the chain or the wallet refuses.
  */
 export async function executeLendOnChain(deps: LendExecutionDeps, intent: LendTransactionIntent): Promise<LendActionResult> {
@@ -337,10 +357,19 @@ export async function executeLendOnChain(deps: LendExecutionDeps, intent: LendTr
     const sent = await sendRouterCall({ chain, wallet, call: { to: routers.actionRouter, data }, onSubmitted: record(plan.feeAction) })
     if (sent.status !== "success") return result(deps, intent, "failed", sent.hash, "The transaction reverted.")
     deps.onConfirmed?.()
-    return result(deps, intent, "success", sent.hash, undefined, true)
+    // What the chain moved: the supply's pull less its fee, or what the withdrawal paid out plus the fee kept from it.
+    const executed = executedTokenAmount({
+      logs: sent.logs,
+      wallet: wallet.account,
+      token: underlying,
+      direction: plan.feeAction === "supply" ? "out" : "in",
+      fee,
+    })
+    return result(deps, intent, "success", sent.hash, undefined, true, executed === null ? undefined : Number(formatUnits(executed, asset.decimals)))
   } catch (error) {
     if (isUserRejection(error)) return result(deps, intent, "failed", "", "You rejected the transaction.")
-    const message = error instanceof ActionError || error instanceof RouterCallRejectedError ? error.message : "The transaction failed."
+    const message =
+      error instanceof ActionError || error instanceof RouterCallRejectedError ? error.message : (sendMessageOf(error) ?? "The transaction failed.")
     return result(deps, intent, "failed", "", message)
   }
 }

@@ -89,7 +89,7 @@ export function needsWrite(existing: { readonly updatedAt: number }, row: { read
   return valuesOf(existing) !== valuesOf(row) || row.updatedAt - existing.updatedAt >= rewriteMs;
 }
 
-/** The price fields of a row whose sample may have failed to read the price (F-052, partial pricing). A good read writes the new price and drops any stale mark. */
+/** The price fields of a row whose sample may have failed to read the price (partial pricing). A good read writes the new price and drops any stale mark. */
 type KeptPrice<K extends string> = Partial<Record<K, string>> & { priceStaleSince?: number };
 
 export function keptPrice<K extends "priceUsd8" | "debtPrice">(

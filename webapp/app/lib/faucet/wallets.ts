@@ -79,6 +79,8 @@ export interface FaucetWallets {
   address(lane: number): Address
   /** The next nonce, mined transactions only: a second transaction on it replaces the first. */
   nonce(lane: number): Promise<number>
+  /** The next nonce after the transactions still in flight too: a new transaction never takes one of their nonces. */
+  pendingNonce?(lane: number): Promise<number>
   delegated(lane: number): Promise<boolean>
   /** The ETH a wallet must hold to send a full batch now, and to raise its fee every time: a node asks for all of it. */
   mostCost(): Promise<bigint>
@@ -118,6 +120,7 @@ export function faucetWallets(client: PublicClient, chainId: number, key: Hex, l
     lanes,
     address: (lane) => account(lane).address,
     nonce: async (lane) => Number(BigInt((await rpc.request({ method: "eth_getTransactionCount", params: [account(lane).address, "latest"] })) as Hex)),
+    pendingNonce: async (lane) => Number(BigInt((await rpc.request({ method: "eth_getTransactionCount", params: [account(lane).address, "pending"] })) as Hex)),
     delegated: async (lane) => {
       const code = (await rpc.request({ method: "eth_getCode", params: [account(lane).address, "latest"] })) as Hex
       return code.toLowerCase() === `0xef0100${BATCH_EXECUTOR.slice(2).toLowerCase()}`

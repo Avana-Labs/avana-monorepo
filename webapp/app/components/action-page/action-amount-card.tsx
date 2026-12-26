@@ -122,6 +122,8 @@ type ActionAmountCardProps = {
   holdInputHeight?: boolean
   /** Values not read yet: grey bars where the amount and its USD value go, never "0" or "$0.00" (empty-states spec). */
   loading?: boolean
+  /** Only the USD line is still being read (a quote for the typed amount): a grey bar there, the field stays typeable. */
+  usdLoading?: boolean
   receiveWeth?: boolean
   onReceiveWethChange?: (value: boolean) => void
   showReceiveWethToggle?: boolean
@@ -156,6 +158,7 @@ export function ActionAmountCard({
   readOnly = false,
   holdInputHeight = true,
   loading = false,
+  usdLoading = false,
   receiveWeth = false,
   onReceiveWethChange,
   showReceiveWethToggle = false,
@@ -502,7 +505,7 @@ export function ActionAmountCard({
   const usdRow = readOnly && !loading && !approxUsdLabel && !balanceInline ? null : (
     <div className="mt-1 flex items-center justify-between gap-3 text-[13px]">
       <div className="min-w-0 truncate text-muted-foreground">
-        {loading ? (
+        {loading || usdLoading ? (
           <span
             aria-hidden
             data-testid="action-usd-skeleton"

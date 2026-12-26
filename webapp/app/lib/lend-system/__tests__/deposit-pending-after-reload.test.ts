@@ -27,7 +27,7 @@ const asset: LendHubAssetRef = {
   lendReserves: [{ spoke: SPOKE, reserveId: "1" }],
 }
 
-describe("a chain deposit interrupted by a reload (X89)", () => {
+describe("a chain deposit interrupted by a reload", () => {
   it("records the deposit's hash as soon as it is sent, before it is mined", async () => {
     const recordIntent = vi.fn(async () => {})
     let mined: ((receipt: { status: "success"; logs: [] }) => void) | null = null

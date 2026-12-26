@@ -25,7 +25,7 @@ describe("sendRouterCall", () => {
     expect(sendTransaction).toHaveBeenCalledWith({ to: TO, data: "0x1234", gas: 250_000n })
   })
 
-  it("waits for the wallet's pending transactions, then simulates, then asks the wallet (check 112)", async () => {
+  it("waits for the wallet's pending transactions, then simulates, then asks the wallet", async () => {
     const { chain, wallet, sendTransaction } = fixtures(null)
     const order: string[] = []
     let settle!: () => void
@@ -48,6 +48,31 @@ describe("sendRouterCall", () => {
     vi.mocked(chain.call).mockResolvedValue({ ok: false, error: Object.assign(new Error("reverted"), { data: `0x8b063d73${"0".repeat(128)}` }) })
     await expect(sendRouterCall({ chain, wallet, call: { to: TO, data: "0x1234" } })).rejects.toThrow("The price moved too far for this size.")
     expect(sendTransaction).not.toHaveBeenCalled()
+  })
+
+  it("records the sped-up hash for Activity and returns it as the send's", async () => {
+    const { chain, wallet } = fixtures(null)
+    const faster = `0x${"fa".repeat(32)}` as const
+    vi.mocked(chain.waitForReceipt).mockResolvedValue({ status: "success", logs: [], hash: faster })
+    const onSubmitted = vi.fn()
+    const sent = await sendRouterCall({ chain, wallet, call: { to: TO, data: "0x1234" }, onSubmitted })
+    expect(onSubmitted.mock.calls).toEqual([["0xabc"], [faster]])
+    expect(sent.hash).toBe(faster)
+  })
+
+  it("reads a batch the wallet reports failed with no transaction as failed, never as an unreturned one", async () => {
+    const { chain, wallet } = fixtures(null)
+    const batched = {
+      ...wallet,
+      batch: {
+        mode: "atomic" as const,
+        queued: [{ to: TO, data: "0x01" as const }],
+        after: [],
+        sendCalls: vi.fn(async () => "batch-1"),
+        waitForCalls: vi.fn(async () => ({ status: "reverted" as const, hashes: [] })),
+      },
+    } as unknown as RouterWallet
+    await expect(sendRouterCall({ chain, wallet: batched, call: { to: TO, data: "0x1234" } })).rejects.toThrow("The transaction failed.")
   })
 
   it("leaves the gas to the wallet when the node cannot estimate", async () => {

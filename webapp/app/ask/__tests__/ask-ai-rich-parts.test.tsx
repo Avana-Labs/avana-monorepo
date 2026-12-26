@@ -93,6 +93,9 @@ describe("AskAIPageClient rich parts", () => {
       expect(timestamp).toHaveClass("px-2", "py-1.5")
       expect(timestamp).not.toHaveClass("pr-2", "mt-1.5")
     }
+    // The question's time takes no line of its own and shows on hover, as the answer's copy, rating and time do.
+    expect(timestamps[0]).toHaveClass("absolute", "opacity-0", "group-hover/msg:opacity-100")
+    expect(screen.getByTestId("ask-ai-message-actions")).toHaveClass("opacity-0", "group-hover/msg:opacity-100", "group-focus-within/msg:opacity-100")
   })
 
   const portfolioPayload = {
@@ -137,7 +140,8 @@ describe("AskAIPageClient rich parts", () => {
   it("shows a compact product table when asked to see the portfolio", () => {
     renderPortfolioAnswer("Show me my portfolio")
     expect(screen.getByRole("region", { name: "Your Avana portfolio" })).toBeInTheDocument()
-    expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["Product", "Value"])
+    // The headline figures, then the products, each a plain table.
+    expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["Your Avana portfolio", "", "Product", "Value"])
     expect(screen.getByText("$300,152.89")).toBeInTheDocument()
   })
 

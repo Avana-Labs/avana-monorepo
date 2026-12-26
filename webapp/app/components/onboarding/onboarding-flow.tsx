@@ -95,6 +95,12 @@ type QuestionStep = "personalize" | "dexSources" | "answered"
 /** How long the card waits to learn whether the wallet answered before; after it, the questions show without the answer. */
 export const SAVED_ANSWERS_WAIT_MS = 1_500
 
+/** The longest the funding screen holds the user: past it the questions show while the funds keep arriving. */
+export const SETUP_SCREEN_MAX_MS = 7_000
+
+/** The longest "Almost there…" turns after the questions: past it the card says the setup did not finish, and Try again runs it again. */
+export const FINISHING_MAX_MS = 60_000
+
 /** How long the done screen shows before the app opens by itself: the logo unfolds once (2.4 s) and rests a moment. */
 export const ENTER_APP_AFTER_MS = 3_000
 
@@ -128,7 +134,12 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
   // The faucet's lines that failed (an LP line on a busy RPC): their rows stay unchecked until Try again re-runs them.
   const [missing, setMissing] = useState<readonly string[]>([])
   const [grantFailure, setGrantFailure] = useState<SetupFailure>(GRANT_FAILED)
+  const [analyzed, setAnalyzed] = useState(false)
+  const [setupWaitOver, setSetupWaitOver] = useState(false)
   const running = useRef(false)
+  // Each click's run: one given up on (the faucet never answered) no longer clears the next one's state.
+  const runId = useRef(0)
+  const [finishTimedOut, setFinishTimedOut] = useState(false)
   const step = state?.onboardingStep ?? "wallet"
   const entered = grant !== null
   const profile = useTabRead(api.wallet.profiles.getMine, wallet && entered ? {} : "skip") as
@@ -136,7 +147,6 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
   const [question, setQuestion] = useState<QuestionStep | null>(null)
   const [answers, setAnswers] = useState<LpGreeting>({})
   const holdings = useGrantHoldings(entered ? wallet : null)
-  // Gas and tokens are in: the user may enter while the LP positions finish in the background (Sepolia run S1).
   const lines = useGrantLines()
   const funding = useTestnetFunding()
   const tokensLanded =
@@ -184,13 +194,16 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
   const enter = useCallback(async () => {
     if (!wallet || running.current) return
     running.current = true
+    const run = ++runId.current
     setBusy(true)
     setFailure(null)
+    setFinishTimedOut(false)
     const granted = fund(wallet)
     try {
       // Every click runs the whole setup again (services/convex records the entry only after the wallet check). Each step is safe to repeat, so a step read before a reload or a reset never makes Retry fail the same way again.
       await beginAnalysis({ wallet })
       await completeAnalysis({ wallet })
+      setAnalyzed(true)
       // The wallet is marked done only once the faucet funded it: a done wallet skips this page for good, so an unfunded one would never see it again.
       const landed = new Promise<"landed">((resolve) => {
         landedResolve.current = () => resolve("landed")
@@ -201,10 +214,12 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
       if (first !== "funded" && first !== "partial" && first !== "landed" && !landedNow.current) return
       await finish(wallet)
     } catch (error) {
-      setFailure(setupFailure(error))
+      if (run === runId.current) setFailure(setupFailure(error))
     } finally {
-      running.current = false
-      setBusy(false)
+      if (run === runId.current) {
+        running.current = false
+        setBusy(false)
+      }
     }
   }, [beginAnalysis, completeAnalysis, finish, fund, wallet])
 
@@ -218,6 +233,13 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
     void enter()
   }, [enter, step, wallet])
 
+  // The funding screen moves on by itself: the questions never wait for the funds.
+  useEffect(() => {
+    if (!entered || setupWaitOver) return
+    const timer = window.setTimeout(() => setSetupWaitOver(true), SETUP_SCREEN_MAX_MS)
+    return () => window.clearTimeout(timer)
+  }, [entered, setupWaitOver])
+
   const sending = grant === "funding"
   const setupDone = setupFinished || step === "done"
   useEffect(() => {
@@ -229,17 +251,23 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
         running.current = false
       })
   }, [busy, failure, finish, grant, setupDone, tokensLanded, wallet])
-  const complete =
-    entered && setupDone && (tokensLanded || (grant !== "failed" && (holdsWholeGrant(holdings) || grant === "funded" || grant === "partial")))
-  const shownFailure = failure ?? (grant === "failed" && !complete ? grantFailure : null)
+  // The whole grant answered, or only LPs left that the faucet keeps sending in the background.
+  const fundsIn =
+    grant === "funded" ||
+    grant === "partial" ||
+    (funding.status === "funding" && Boolean(funding.partial)) ||
+    (grant === "failed" ? tokensLanded : holdsWholeGrant(holdings))
+  const questionsOpen = entered && analyzed && grant !== "unavailable" && (tokensLanded || fundsIn || setupWaitOver)
+  const ready = entered && setupDone && fundsIn
+  const shownFailure = failure ?? (grant === "failed" && !ready ? grantFailure : null)
 
-  // Once the gas and tokens are in and the LPs are on their way: the questions, unless the wallet answered them before (the first onboarding's rule: a saved name or DEX).
+  // While the funds arrive: the questions, unless the wallet answered them before (a saved name or DEX).
   const saved = profile?.preferences
   const answeredBefore = Boolean(saved?.name || (saved?.dexSources && saved.dexSources.length > 0))
   // The questions showed before the read answered: a late "answered before" still ends them, until the user starts.
   const askedUnread = useRef(false)
   useEffect(() => {
-    if (!complete) return
+    if (!questionsOpen) return
     if (question === "personalize" && askedUnread.current && profile !== undefined) {
       askedUnread.current = false
       if (answeredBefore) setQuestion("answered")
@@ -255,10 +283,24 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
       setQuestion("personalize")
     }, SAVED_ANSWERS_WAIT_MS)
     return () => window.clearTimeout(timer)
-  }, [answeredBefore, complete, profile, question])
-  const asking = complete && (question === "personalize" || question === "dexSources")
+  }, [answeredBefore, questionsOpen, profile, question])
+  const asking = questionsOpen && (question === "personalize" || question === "dexSources")
 
-  const finished = complete && question === "answered"
+  const finished = ready && question === "answered"
+  // Every question answered while the funds are still on their way: the logo turns until they are in, for a minute at most.
+  const finishing = entered && question === "answered" && !ready
+  useEffect(() => {
+    if (!finishing || failure || finishTimedOut) return
+    const timer = window.setTimeout(() => {
+      // The run waiting on the faucet is let go, so Try again starts a new one.
+      runId.current += 1
+      running.current = false
+      setBusy(false)
+      setFinishTimedOut(true)
+    }, FINISHING_MAX_MS)
+    return () => window.clearTimeout(timer)
+  }, [failure, finishTimedOut, finishing])
+  const timedOutFailure = finishing && finishTimedOut ? { reason: SETUP_NOT_FINISHED, signIn: false } : null
   const greetingName = answers.name ?? saved?.name
   const greetingDexSources = answers.dexSources ?? saved?.dexSources
   const greeting = useMemo(() => ({ name: greetingName, dexSources: greetingDexSources }), [greetingDexSources, greetingName])
@@ -267,8 +309,8 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
     opening.current = { router, greeting }
   }, [greeting, router])
   useEffect(() => {
-    if (complete) opening.current.router.prefetch(AFTER_ONBOARDING)
-  }, [complete])
+    if (questionsOpen) opening.current.router.prefetch(AFTER_ONBOARDING)
+  }, [questionsOpen])
   useEffect(() => {
     if (!finished) return
     rememberLpGreeting(opening.current.greeting)
@@ -281,8 +323,8 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
       <TestnetWelcome
         mode={mode}
         onEnter={() => void enter()}
-        busy={busy || (sending && !complete)}
-        failure={shownFailure}
+        busy={busy || (sending && !ready)}
+        failure={shownFailure ?? timedOutFailure}
         onSignIn={() => {
           // Signed in again, the wallet enters without a second click.
           markEnterTestnetIntent()
@@ -290,7 +332,7 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
         }}
         progress={entered ? grantRows(holdings, sending, missingRows(missing)) : null}
         complete={finished}
-        sending={sending}
+        finishing={finishing}
         question={
           !asking ? undefined : question === "personalize" ? {
             title: t(PERSONALIZE_TITLE),

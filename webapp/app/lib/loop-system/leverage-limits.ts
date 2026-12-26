@@ -1,4 +1,5 @@
-import { HEALTH_BANDS } from "@/app/lib/health/health-factor-bands"
+import { RISKY_HEALTH_FACTOR } from "@/app/lib/health/health-factor-bands"
+import { maxBorrowLtv } from "@/app/lib/borrow-system/borrow-limits"
 
 export const LOOP_MARKET_LEVERAGE_SCALE = 1
 
@@ -100,7 +101,16 @@ export function maxLeverageAtHealthFactor(collateralFactor: number, minHealthFac
   return ratio >= 1 ? LOOP_ACTION_MAX_LEVERAGE : Math.min(LOOP_ACTION_MAX_LEVERAGE, 1 / (1 - ratio))
 }
 
-/** The highest leverage a loop on a market can reach, which the Loop ruler and its quote stop at: the market's public maximum, the leverage its collateral factor allows (debt up to CF × value), and the leverage that keeps the health factor at the market's minimum (health valued with the liquidation threshold where the market states one). */
+/** The leverage of the borrow limit, Max LTV (`maxBorrowLtv`): 1 / (1 − Max LTV), floored to the ruler's step, within the action ceiling. 4.40× at an 85% collateral factor (Max LTV 77%). */
+export function loopMaxLeverage(collateralFactor: number, liquidationThreshold?: number) {
+  const ltv = maxBorrowLtv(collateralFactor, liquidationThreshold)
+  if (!(ltv > 0)) return LOOP_ACTION_MIN_LEVERAGE
+  if (ltv >= 1) return LOOP_ACTION_MAX_LEVERAGE
+  const exact = Math.min(LOOP_ACTION_MAX_LEVERAGE, 1 / (1 - ltv))
+  return Number((Math.floor(exact / LOOP_ACTION_SLIDER_STEP + 1e-6) * LOOP_ACTION_SLIDER_STEP).toFixed(2))
+}
+
+/** The highest leverage a loop on a market can reach, which the Loop ruler and its quote stop at: the market's public maximum, the leverage of its Max LTV (the borrow limit, never past it toward a health factor of 1.00), and the leverage that keeps the health factor at the market's minimum (health valued with the liquidation threshold where the market states one). */
 export function loopLeverageCap(market: {
   maxLeverage: number
   collateralFactor: number
@@ -108,7 +118,6 @@ export function loopLeverageCap(market: {
   minHealthFactor: number
 }) {
   const derived: number[] = []
-  if (market.collateralFactor > 0 && market.collateralFactor < 1) derived.push(1 / (1 - market.collateralFactor))
   if (market.minHealthFactor > 0) {
     derived.push(
       maxLeverageAtHealthFactor(market.liquidationThreshold ?? market.collateralFactor, market.minHealthFactor),
@@ -118,6 +127,8 @@ export function loopLeverageCap(market: {
   if (Number.isFinite(market.maxLeverage) && market.maxLeverage >= LOOP_ACTION_MIN_LEVERAGE)
     caps.push(market.maxLeverage)
   const publicMax = Math.min(...caps)
+  // Already on the step grid, and its edge (a health factor of 1.10) is no quote's limit.
+  if (market.collateralFactor > 0) caps.push(loopMaxLeverage(market.collateralFactor, market.liquidationThreshold))
   for (const cap of derived) {
     // A limit the risk rules derive below the public maximum sits a step inside its exact edge, where the quote would reject it; one at or above the public maximum leaves that maximum as stated.
     if (!Number.isFinite(cap) || cap <= 0 || cap >= publicMax - 1e-9) continue
@@ -126,8 +137,8 @@ export function loopLeverageCap(market: {
   return Number(Math.max(LOOP_ACTION_MIN_LEVERAGE, Math.min(...caps)).toFixed(2))
 }
 
-/** The health factor under which a loop reads "Risky" (the action's amber button, `riskOf` in loop-preview-mapper.ts): the "At risk" band's top, or the market's own minimum where that is higher. */
-const LOOP_RISKY_HEALTH_FACTOR = HEALTH_BANDS.find((band) => band.id === "danger")?.max ?? 1.2
+/** The health factor under which a loop reads "Risky" (the action's amber button, `riskOf` in loop-preview-mapper.ts), as every action: 1.50, or the market's own minimum where that is higher. */
+const LOOP_RISKY_HEALTH_FACTOR = RISKY_HEALTH_FACTOR
 /** Room over that line for the swaps' price impact and the fee, which leave the health factor a little under the formula's. */
 const LOOP_SAFE_HEALTH_MARGIN = 1.05
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { BorrowPoolRow } from "@/app/lib/borrow-market-rows"
+import { formatPoolMaxLtvPct, type BorrowPoolRow } from "@/app/lib/borrow-market-rows"
 import type { BorrowAccountState } from "@/app/lib/borrow-system/model/types"
 import {
   bandFiguresFromRows,
@@ -47,6 +47,17 @@ describe("Borrow pool groups", () => {
     // The row names every band market it stands for, so a wallet's LP in any of them counts.
     expect(rows[0]!.bandIds).toEqual(["full", "custom"])
     expect(rows[1]!.bandIds).toBeUndefined()
+  })
+
+  it("states the pool's Max LTV from the band with the highest one, with that band's threshold", () => {
+    const rows = groupBorrowPoolRows(
+      [row("custom", { ltv: 90, liquidationThresholdPct: 85 }), row("full", { ltv: 80, liquidationThresholdPct: 95 }), row("other")],
+      docs,
+    )
+    // Custom: min(90, 85 / 1.10) = 77.27%; Full: min(80, 95 / 1.10) = 80%.
+    expect(rows[0]!.liquidationThresholdPct).toBe(95)
+    expect(formatPoolMaxLtvPct(rows[0]!)).toBe("80%")
+    expect(formatPoolMaxLtvPct(row("custom", { ltv: 90, liquidationThresholdPct: 85 }))).toBe("77%")
   })
 
   it("gives each band its own Borrow row's figures, and a band without a row its pool's only when asked", () => {

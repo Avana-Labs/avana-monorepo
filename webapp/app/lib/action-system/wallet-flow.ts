@@ -56,11 +56,19 @@ function bySymbol(figures: readonly TokenFigure[]): TokenFigure[] {
   return [...totals.values()]
 }
 
-/** A fee in its token: a dollar token to the cent ("0.85 USDC", not "0.8514 USDC ($0.85)"), any other as it reads. */
+/**
+ * A fee in its token: a dollar token to the cent ("0.85 USDC", not "0.8514 USDC ($0.85)"), unless the cent misstates
+ * what is charged (a discounted 0.098 GHO read "0.10 GHO"); any other as it reads.
+ */
 const feeFigure = (fee: TokenFigure) =>
-  fee.amount >= 0.01 && Math.abs(fee.amount - fee.usd) <= fee.usd * 0.02
+  fee.amount >= 0.01 &&
+  Math.abs(fee.amount - fee.usd) <= fee.usd * 0.02 &&
+  Math.abs(Math.round(fee.amount * 100) / 100 - fee.amount) <= fee.amount * 0.005
     ? tokenFigure(fee.amount, fee.symbol)
     : smallTokenFigure(fee.amount, fee.symbol)
+
+/** The decimals a fee figure shows ("0.098 GHO" has 3), so the amount sent with it reads at the same precision. */
+const shownDecimals = (figure: string) => figure.split(" ")[0]?.split(/[.,]/)[1]?.length ?? 0
 
 const NOTHING = 1e-6
 
@@ -75,9 +83,16 @@ export function walletFlowUi(
   const incoming = net.filter((figure) => figure.amount > NOTHING).map((figure) => smallTokenFigure(figure.amount, figure.symbol))
   // A fee in a token the action does not otherwise send (a pledge's 8.08 USDC beside its LP) stays on the fee's own row: in "You send" too it made the line run long and said the fee twice.
   const sentSymbols = new Set((flow.sends ?? []).filter((figure) => figure.amount > 0).map((figure) => figure.symbol))
+  // A fee shown past the cent: the amount sent with it, in the same token, at its precision (100.098 GHO, not 100.10).
+  const feePlaces = new Map(fees.map((fee) => [fee.symbol, shownDecimals(feeFigure(fee))]))
   const outgoing = net
     .filter((figure) => figure.amount < -NOTHING && sentSymbols.has(figure.symbol))
-    .map((figure) => smallTokenFigure(-figure.amount, figure.symbol))
+    .map((figure) => {
+      const places = feePlaces.get(figure.symbol) ?? 0
+      return places > 2 && -figure.amount >= 1
+        ? `${formatNumber(-figure.amount, { minimumFractionDigits: 2, maximumFractionDigits: Math.min(places, 6) })} ${figure.symbol}`
+        : smallTokenFigure(-figure.amount, figure.symbol)
+    })
   const lp = (pair: string | null | undefined, usd?: number | null) => {
     if (!pair) return []
     const name = /\bLP$/.test(pair) ? pair : `${pair} LP`

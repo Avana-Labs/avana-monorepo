@@ -20,7 +20,7 @@ import {
   type PendingMarketRow,
 } from "@/app/lib/data/borrow-domain"
 import { borrowMarketDetailPath } from "@/app/lib/borrow-routes"
-import { formatBorrowPairLabel, formatLtvPct } from "@/app/lib/borrow-market-rows"
+import { formatBorrowPairLabel, formatLtvPct, formatPoolMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { liquidationThresholdPctFromMaxLtvPct } from "@/app/lib/borrow-system/liquidation-threshold"
 import { BorrowableAssetsPanel } from "./borrowable-assets-table"
 import { TokenBubble } from "./atoms"
@@ -65,6 +65,9 @@ import { sectionsForRows, useFirstPaintParts } from "@/app/lib/ui/use-first-pain
 import { groupedRowsOnFirstScreen } from "@/app/lib/navigation/first-screen"
 import { shownFrom, useWindowTier, type WindowTier } from "@/app/lib/ui/use-window-tier"
 import { WindowFigureCell } from "@/app/lib/ui/window-figure-cell"
+import { usePointerHold, useSteadyOrder } from "@/app/lib/ui/use-steady-order"
+
+const poolRowId = (pool: BorrowPoolRow) => pool.id
 
 type CollateralPoolsTableProps = {
   groups: ReadonlyArray<DexGroup>
@@ -134,7 +137,7 @@ function SectionTabs({
           className={[
             cn("tap-area-y relative border-b-2 pb-2 text-center transition-colors md:text-left", TAB_CLASS),
             activeTab === tab.id
-              ? // The active underline in Avana cyan, as the shared underline tabs' (P34b).
+              ? // The active underline in Avana cyan, as the shared underline tabs'.
                 "border-brand text-foreground"
               : "border-transparent text-muted-foreground hover:text-foreground",
           ].join(" ")}
@@ -272,7 +275,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
         <TableWalletBalanceCell wallet={wallet} lpMarketIds={bandIds} />
       </td>
     ) : null}
-    {/* The fee APR; a phone shows the one figure its header's menu picks instead (C41). */}
+    {/* The fee APR; a phone shows the one figure its header's menu picks instead. */}
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
       <WindowFigureCell
         tier={tier}
@@ -282,7 +285,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
           ) : phoneFigure === "apr" ? (
             formatApy((pool.aprMin + pool.aprMax) / 2)
           ) : phoneFigure === "ltv" ? (
-            formatLtvPct(pool.ltv)
+            formatPoolMaxLtvPct(pool)
           ) : (
             compact(pool.tvlUsd)
           )
@@ -299,7 +302,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
     ) : null}
     {drawsColumn(tier, "ltv") ? (
     <td className={cn(TABLE_CELL_PADDING, COLLATERAL_TABLE_LAYOUT.cell.ltv, TABLE_ROW_HOVER_BG)}>
-      <div className={cn(TABLE_CELL_NUMERIC, "font-data")}>{formatLtvPct(pool.ltv)}</div>
+      <div className={cn(TABLE_CELL_NUMERIC, "font-data")}>{formatPoolMaxLtvPct(pool)}</div>
       {liquidationThresholdCaption(pool) ? (
         <div className={cn(TABLE_CELL_CAPTION, "font-data tabular-nums")}>
           {t("LT")}: {liquidationThresholdCaption(pool)}
@@ -413,29 +416,28 @@ function CollateralDesktopTable({
     onViewChange({ ...view, sortKey: nextKey, sortDirection: nextKey === "asset" ? "asc" : "desc" })
   }
 
-  const sortedRows = useMemo(() => {
-    const direction = sortDirection === "asc" ? 1 : -1
-
-    return [...rows].sort((a, b) => {
-      switch (sortKey) {
-        case "apy":
-          return ((a.aprMin + a.aprMax) / 2 - (b.aprMin + b.aprMax) / 2) * direction
-        case "cf":
-          return (a.ltv - b.ltv) * direction
-        case "deposits":
-          return (a.tvlUsd - b.tvlUsd) * direction
-        case "capacityFilled":
-          return ((a.capacityFilledPct ?? -1) - (b.capacityFilledPct ?? -1)) * direction
-        case "asset":
-        default:
-          return (
-            `${a.visuals[0].symbol}/${a.visuals[1].symbol}`.localeCompare(
-              `${b.visuals[0].symbol}/${b.visuals[1].symbol}`,
-            ) * direction
-          )
-      }
-    })
-  }, [rows, sortDirection, sortKey])
+  const direction = sortDirection === "asc" ? 1 : -1
+  // Figures that load later never move a row under the pointer; the rows take their places once it leaves.
+  const { held, hold } = usePointerHold()
+  const sortedRows = useSteadyOrder(rows, poolRowId, `${sortKey}:${sortDirection}`, (a, b) => {
+    switch (sortKey) {
+      case "apy":
+        return ((a.aprMin + a.aprMax) / 2 - (b.aprMin + b.aprMax) / 2) * direction
+      case "cf":
+        return (a.ltv - b.ltv) * direction
+      case "deposits":
+        return (a.tvlUsd - b.tvlUsd) * direction
+      case "capacityFilled":
+        return ((a.capacityFilledPct ?? -1) - (b.capacityFilledPct ?? -1)) * direction
+      case "asset":
+      default:
+        return (
+          `${a.visuals[0].symbol}/${a.visuals[1].symbol}`.localeCompare(
+            `${b.visuals[0].symbol}/${b.visuals[1].symbol}`,
+          ) * direction
+        )
+    }
+  }, held)
 
   const sortHeader = (key: typeof sortKey, label: string, hint?: string, wrap?: boolean) => (
     <SortHeaderButton
@@ -470,7 +472,7 @@ function CollateralDesktopTable({
             className={cn(TABLE_HEADER_CELL, "ps-4", TABLE_PHONE_FIGURE_CELL, COLLATERAL_TABLE_LAYOUT.header.apr)}
             aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}
           >
-            {/* Phones: a menu picking the one figure every row shows (C41); Total Pledged first. */}
+            {/* Phones: a menu picking the one figure every row shows; Total Pledged first. */}
             <PhoneFigureMenu
               options={phoneFigures}
               value={phoneFigure}
@@ -522,7 +524,7 @@ function CollateralDesktopTable({
           ) : null}
         </tr>
       </thead>
-      <tbody key={`collateral-${sortKey}-${sortDirection}-${sortedRows.length}`}>
+      <tbody key={`collateral-${sortKey}-${sortDirection}`} {...hold}>
         {sortedRows.map((pool, index) => (
           <CollateralPoolRow
             key={pool.id}
@@ -720,7 +722,7 @@ const SpokeDesktopSection = memo(function SpokeDesktopSection({
           <div className="max-md:hidden">
             <SectionTabs activeTab={ownTab ?? activeTab} onTabChange={setOwnTab} />
           </div>
-          {/* C38: the DEX's logo before the Spoke's full name, as Portfolio's groups draw it.
+          {/* The DEX's logo before the Spoke's full name, as Portfolio's groups draw it.
               Desktop: tabs left, name right; phones: the page's one switch above every Spoke. */}
           <h3
             className={cn("flex min-w-0 items-center gap-2 max-md:order-first", SECTION_TITLE_CLASS)}

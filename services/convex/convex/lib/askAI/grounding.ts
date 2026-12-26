@@ -157,10 +157,36 @@ function computed(figure: AnswerNumber, operands: readonly number[]): boolean {
   return false
 }
 
+const ACTION = String.raw`(?:borrow|repay|deposit|add|supply|withdraw|swap|stake|lend|put\s+in)`
+const HYPOTHETICAL_CUE = /\b(?:if|say|suppose|imagine|for example|for instance|e\.g\.)(?=\W)/i
+const ACTION_AMOUNT = new RegExp(String.raw`\b${ACTION}(?:ing|ping)?\s+(?:another\s+|an?\s+(?:extra|further)\s+|extra\s+|more\s+)?(\$\s?)?(\d{1,3}(?:,\d{3})+|\d+)(?!\d|[.,]\d)`, "gi")
+const GERUND_START = new RegExp(String.raw`^\s*(?:[*_]+\s*)?${ACTION}(?:ing|ping)\b`, "i")
+
+/**
+ * A round amount picked as an example ("If you borrow 50 GHO, it would be 1.59", "Borrowing 100 USDC would…"): a
+ * what-if, not a figure read from the wallet. Only an amount after the cue: "You can borrow 500 GHO; if ETH falls…"
+ * states a fact.
+ */
+export function exampleAmounts(answer: string): Set<string> {
+  const found = new Set<string>()
+  for (const sentence of answer.split(/(?<=[.!?])\s+|\n+/)) {
+    const cue = sentence.search(HYPOTHETICAL_CUE)
+    const from = cue >= 0 ? cue : GERUND_START.test(sentence) && /\bwould\b/i.test(sentence) ? 0 : -1
+    if (from < 0) continue
+    for (const match of sentence.matchAll(ACTION_AMOUNT)) {
+      if (match.index < from) continue
+      const digits = match[2]!.replace(/,/g, "")
+      if (Number(digits) > 0 && digits.replace(/0+$/, "").length <= 2) found.add(`${match[1] ? "$" : ""}${match[2]}`)
+    }
+  }
+  return found
+}
+
 /** `read` is everything the model was given (tool results, the prefetched data, the docs passages); the question's own numbers count as read, and so does arithmetic on figures already grounded (`computed`). */
 export function ungroundedNumbers(answer: string, read: unknown, prompt = ""): string[] {
   const written = numbersIn(answer)
-  const figures = written.filter((figure) => !isCount(figure))
+  const examples = exampleAmounts(answer)
+  const figures = written.filter((figure) => !isCount(figure) && !examples.has(figure.text.replace(/^\$\s+/, "$")))
   if (figures.length === 0) return []
   const facts = [...new Set(factsOf([read, prompt]))]
   let open = figures.filter((figure) => !isHealthLimit(figure) && !grounded(figure, facts))

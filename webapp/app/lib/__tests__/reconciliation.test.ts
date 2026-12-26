@@ -8,7 +8,7 @@ import { boundedFeeUsd } from "@sandbox/app/lib/sandbox-engine/sandbox/transacti
 import { avanaPlatformFeeUsd } from "@sandbox/app/lib/action-system/formatters"
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 import { formatActionFeeSummary } from "@/app/lib/action-system/formatters"
-import { formatLtvPct } from "@/app/lib/borrow-market-rows"
+import { formatLtvPct, formatMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { formatMultiple } from "@/app/lib/format"
 import { buildLoopDebtStats, buildLoopMarketRates, type LoopMarketDetail } from "@/app/lib/loop-system/detail"
 import { loopMarketToRow } from "@/app/lib/loop-system/read-model"
@@ -63,7 +63,7 @@ describe("Hub ↔ Spokes", () => {
     }
     // USDC as Aave's V4 Core Hub reads it today: 84.52% used, 4.69% APR (4.80% APY), 3.63% supply APY before the
     // premiums; its Ethereum Spokes' collateral risk (debt-weighted, on Aave's scale; Solana's Spokes draw on no
-    // Ethereum Hub since 22 Dec) adds 0.89%.
+    // Ethereum Hub) adds 0.89%.
     const usdc = rows.find((row) => row.slug === "usdc")
     expect(usdc.utilizationPct).toBeCloseTo(84.52, 2)
     expect(aprToApyPct(usdc.borrowAprPct)).toBeCloseTo(4.797, 2)
@@ -251,7 +251,7 @@ describe("Loop", () => {
     expect(stats).toMatchObject({ marketBorrowed: "$400", spokeBorrowed: "$900", drawCap: "$1200", utilization: "75.00%", spokeAvailable: "$300" })
   })
 
-  it("quotes the same Net APY, at the same stated leverage, on the list and the detail page (N2)", () => {
+  it("quotes the same Net APY, at the same stated leverage, on the list and the detail page", () => {
     for (const market of sandboxLoopMarkets()) {
       const row = loopMarketToRow(market)
       const rates = buildLoopMarketRates({ market, feeConfig: null } as unknown as LoopMarketDetail, t)
@@ -261,27 +261,29 @@ describe("Loop", () => {
       expect(netApy.value, market.id).toBe(row.apy)
       // The leverage it is quoted at stays on the row's data (no "at X×" is shown beside Net APY).
       if (market.targetLeverage != null) expect(row.apyLeverage, market.id).toBe(formatMultiple(market.targetLeverage))
-      // Max LTV at the list's precision.
-      expect(rates.find((stat) => stat.id === "maxLtv")?.value, market.id).toBe(formatLtvPct(market.collateralFactor * 100))
+      // Max LTV as the list shows it: the borrow limit at a safe health factor.
+      expect(rates.find((stat) => stat.id === "maxLtv")?.value, market.id).toBe(formatMaxLtvPct(row.collateralFactor * 100, row.liquidationThreshold != null ? row.liquidationThreshold * 100 : undefined))
+      // A 50% collateral factor under a 65% liquidation threshold stays 50%: the safe limit (65 / 1.10) is above it.
+      if (market.id === "aave-gho--gho") expect(rates.find((stat) => stat.id === "maxLtv")?.value).toBe("50%")
     }
   })
 })
 
 describe("one format per field", () => {
-  it("Max LTV keeps its half point and drops a bare .0 (N9)", () => {
+  it("Max LTV keeps its half point and drops a bare .0", () => {
     expect(formatLtvPct(93.5)).toBe("93.5%")
     expect(formatLtvPct(94)).toBe("94%")
     expect(formatLtvPct(73.5)).toBe("73.5%")
   })
 
-  it("a leverage multiple reads two decimals and ×, everywhere (U12)", () => {
+  it("a leverage multiple reads two decimals and ×, everywhere", () => {
     expect(formatMultiple(2)).toBe("2.00×")
     expect(formatMultiple(1.93)).toBe("1.93×")
   })
 })
 
 describe("fees", () => {
-  it("the engine charges the fee the review shows, in full (N5)", () => {
+  it("the engine charges the fee the review shows, in full", () => {
     for (const action of ["borrow", "repay", "pledge", "withdrawCollateral", "loop"]) {
       for (const amountUsd of [100, 9.99, 25_000]) {
         const shown = frontendFeeUsd(action, amountUsd)

@@ -53,7 +53,7 @@ describe("LoopDebtCard", () => {
     expect(onMax).toHaveBeenCalledTimes(1)
   })
 
-  // SQ25: the Max line read "Current debt: 59747.93", without the thousands separator every amount has.
+  // The Max line read "Current debt: 59747.93", without the thousands separator every amount has.
   it("groups the current debt on Deleverage's Max line", () => {
     render(
       <LoopDebtCard

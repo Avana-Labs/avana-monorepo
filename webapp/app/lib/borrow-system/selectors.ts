@@ -123,6 +123,9 @@ export function selectBorrowMarketSummaries(state: BorrowSystemState, walletId: 
       dexLabel,
       chain: market.display.chain,
       ltv: Math.round(fixedToNumber(market.riskConfig.collateralFactorWad, 18) * 1000) / 10,
+      ...(market.riskConfig.liquidationThresholdWad > 0n
+        ? { liquidationThresholdPct: fixedToNumber(market.riskConfig.liquidationThresholdWad, 18) * 100 }
+        : {}),
       dexes: [{ id: slugify(dexLabel) || "dex", label: dexLabel }],
       borrowableTokens: market.relations.supportedBorrowAssetIds
         .map((assetId) => state.assets[assetId])
@@ -259,7 +262,7 @@ export function selectAllAvailableCollateralPools(state: BorrowSystemState, wall
   const account = state.accounts[walletId]
 
   return Object.values(state.markets).map((market) => {
-    // The market's own account: a borrow here draws only on this market's collateral, so another market's pledge on the same Spoke never counts toward this pool (anvil-qa F-051).
+    // The market's own account: a borrow here draws only on this market's collateral, so another market's pledge on the same Spoke never counts toward this pool.
     const metrics = account ? metricsForPosition(state, walletId, market.id) : null
     const collateralUsd = metrics ? fixedToNumber(metrics.poolCollateralValueUsd6, 6) : 0
     const ownCollateralUsd = (account?.collateralPositions ?? [])

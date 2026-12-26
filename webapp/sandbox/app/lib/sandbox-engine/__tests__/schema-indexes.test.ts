@@ -7,7 +7,7 @@ import indexes from "../schema-indexes.json"
 const file = resolve(__dirname, "../schema-indexes.json")
 
 // The engine starts from schema-indexes.json alone: schema.ts is 52 KB of code a page ran in one task (105 ms on a
-// desktop, PageSpeed, run-7 preview) only to read these lists. After an index change in schema.ts, write the file
+// desktop, PageSpeed, preview build) only to read these lists. After an index change in schema.ts, write the file
 // again with: UPDATE_SCHEMA_INDEXES=1 npx vitest run sandbox/app/lib/sandbox-engine/__tests__/schema-indexes.test.ts
 it("lists every table's indexes as schema.ts defines them, and the engine starts without schema.ts", () => {
   const defined = Object.fromEntries(Object.entries(schema.tables).map(([table, def]) => [table, def.indexes]))

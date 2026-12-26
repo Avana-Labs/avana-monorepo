@@ -226,6 +226,8 @@ export type AllocationRow = {
   borrowAprPct: number
   /** Collateral factor % for this pool — from product-siloed `borrowRiskParameters` when hydrated; AllocationBreakdownCard falls back to catalog if absent. */
   collateralFactorPct?: number
+  /** The pool's liquidation threshold %, when its risk parameters carry it: Max LTV is min(collateral factor, this / 1.10). */
+  liquidationThresholdPct?: number
   feeTier?: string
   tvlUsd?: number
 }

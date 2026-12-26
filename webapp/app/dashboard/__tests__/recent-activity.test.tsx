@@ -162,7 +162,7 @@ describe("RecentActivity sub-cent amounts", () => {
   })
 })
 
-describe("RecentActivity amount sign convention (#F2)", () => {
+describe("RecentActivity amount sign convention", () => {
   it("assigns a consistent cash-flow sign to every action kind", () => {
     const cashIn: PortfolioActivityRow["kind"][] = ["borrow", "withdraw", "claim", "unstake", "reduce", "close"]
     const cashOut: PortfolioActivityRow["kind"][] = [

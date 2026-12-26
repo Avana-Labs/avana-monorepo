@@ -20,7 +20,7 @@ describe("transaction-history helpers", () => {
     expect(merged[0]?.amountLabel).toBe("$1")
   })
 
-  it("mergeTransactionRows lists every source newest first (#40)", () => {
+  it("mergeTransactionRows lists every source newest first", () => {
     const row = (id: string, at: string) => ({ id, at, kind: "supply", amountLabel: "$1", txHashShort: "0x" })
     const merged = mergeTransactionRows(
       [row("old-session", "2026-12-06T10:00:00Z")],

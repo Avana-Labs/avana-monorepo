@@ -97,7 +97,8 @@ function useChainWalletBalances(walletId: string | null | undefined): UserAssetB
   )
 }
 
-const NO_LP_POSITIONS: WalletLpPosition[] = []
+/** What `useWalletLpPositions` gives where there is no wallet to read (no address, no chain, the Sandbox): not a read. */
+export const NO_LP_POSITIONS: WalletLpPosition[] = []
 
 /**
  * The wallet's LP NFTs on the active chain, from the same read as its balances: each with the market that accepts it

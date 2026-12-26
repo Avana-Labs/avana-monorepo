@@ -140,7 +140,7 @@ export function ActionMainButton({
         secondary ? "grid-cols-2" : "grid-cols-1",
         sticky &&
           "sticky bottom-0 z-20 -mx-4 bg-background px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:static md:mx-0 md:bg-transparent md:p-0",
-        // The line and the bar's own ground belong to a bar with content under it, never to a button that simply follows its card (SPM-7).
+        // The line and the bar's own ground belong to a bar with content under it, never to a button that simply follows its card.
         sticky &&
           pinned &&
           "before:absolute before:inset-x-0 before:-top-3 before:h-3 before:border-t before:border-border before:bg-background md:before:hidden",

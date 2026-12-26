@@ -121,18 +121,18 @@ describe("Loop summaries", () => {
       t: identity,
     })
     expectSummary(actionSummaryRows(withNetwork(preview)), {
-      rows: ["Position APY", "Net Equity", "Annual projected earnings", "Borrowing power", "Health factor", "Leverage", "Position debt", "Position exposure", "Liquidity added", "LTV", "Swap fee APY", "Borrow APY", "Selling", "Buying", "Exchange rate", "Price difference", "Execution cost (one-time)", "Avana fee", "Network Fee"],
-      more: ["Position debt", "Position exposure", "Liquidity added", "LTV", "Swap fee APY", "Borrow APY", "Selling", "Buying", "Exchange rate", "Price difference", "Execution cost (one-time)"],
+      rows: ["Position APY", "Net Equity", "Borrowing power", "Health factor", "Leverage", "Position debt", "Position exposure", "Liquidity added", "LTV", "Swap fee APY", "Borrow APY", "Selling", "Buying", "Exchange rate", "Price difference", "Execution cost (one-time)", "Avana fee", "Network Fee"],
+      more: ["Position exposure", "Liquidity added", "LTV", "Swap fee APY", "Borrow APY", "Selling", "Buying", "Exchange rate", "Price difference", "Execution cost (one-time)"],
     })
   })
 
-  it("Close: the debt repaid, the minimum received and the costs", () => {
+  it("Close: the debt repaid, what comes back and the costs", () => {
     const preview = mapLoopClosePreviewToActionUi(
       loopPreview({ intent: { ...loopPreview().intent, actionType: "close" }, amounts: { borrowedUsd: 0, repaidUsd: 15_000, liquidityValueChangeUsd: -24_990, returnedUsd: 9_990 } }),
       { marketLabel: "USDC / USDT · USDC", collateralSymbol: "USDC / USDT", t: identity },
     )
     expectSummary(actionSummaryRows(withNetwork(preview)), {
-      rows: ["Debt repaid", "Minimum received", "You receive", "Collateral unwound", "Estimated swap loss", "Avana fee", "Network Fee"],
+      rows: ["Debt repaid", "You receive", "Execution cost (one-time)", "Avana fee", "Network Fee"],
     })
   })
 })

@@ -135,7 +135,7 @@ describe("the market rows a Sepolia tab sends Ask AI", () => {
   it("name the LPs a Spoke takes when asked which LP to pledge, in any language", async () => {
     const read = { list: async () => listFor(BASE_CHAIN), loops: async () => [] }
     const rows = await chainMarketRows("what's the cheapest thing I can borrow here and what LP do I need?", read)
-    expect(rows.find((row) => row.kind === "borrow")!.collaterals).toEqual(["USDC / USDT (Max LTV 90%)", "DAI / USDT (Max LTV 90%)"])
+    expect(rows.find((row) => row.kind === "borrow")!.collaterals).toEqual(["USDC / USDT (Max LTV 81%)", "DAI / USDT (Max LTV 81%)"])
     expect((await chainMarketRows("Quel est le taux d'emprunt USDT ?", read)).some((row) => row.kind === "borrow")).toBe(true)
   })
 

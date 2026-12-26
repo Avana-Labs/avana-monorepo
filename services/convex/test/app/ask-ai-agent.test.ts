@@ -176,6 +176,23 @@ describe("Ask AI generated-turn lifecycle", () => {
     expect(queue.map((row) => [row.prompt, row.status])).toEqual([["Analyze risk", "cancelled"]])
   })
 
+  test("cancelling a queued turn that has started stops it, and one already over is left as it is", async () => {
+    const t = askAITest()
+    const owner = t.withIdentity({ subject: "ask-guest:cancel-started" })
+    const thread = await owner.mutation(api.askAI.create, {})
+    const turn = await owner.mutation(api.askAI.enqueueTurn, {
+      threadId: thread.threadId,
+      prompt: "Analyze risk",
+      clientRequestId: "cancel-started",
+    })
+    await t.mutation(internal.askAI.claimQueuedTurn, { turnId: turn.turnId })
+
+    await expect(owner.mutation(api.askAI.cancelQueuedTurn, { turnId: turn.turnId })).resolves.toBeNull()
+    expect((await t.run((ctx) => ctx.db.get(turn.turnId)))?.status).toBe("cancelled")
+    expect((await owner.query(api.askAI.quota, {})).used).toBe(0)
+    await expect(owner.mutation(api.askAI.cancelQueuedTurn, { turnId: turn.turnId })).resolves.toBeNull()
+  })
+
   // Stop showed a red error with no Retry and took a message (20 → 19).
   test("an answer stopped before its first word gives its message back and can be retried", async () => {
     const t = askAITest()

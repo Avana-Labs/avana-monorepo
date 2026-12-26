@@ -53,7 +53,7 @@ type ActionConfigureStageProps = {
   receiveWeth?: boolean
   onReceiveWethChange?: (value: boolean) => void
   isPending?: boolean
-  outcome?: { tone: "error" | "success"; title: string; message: string } | null
+  outcome?: { tone: "error" | "success" | "pending"; title: string; message: string } | null
   assetOptions?: ActionAssetOption[]
   selectedAssetId?: string
   onAssetSelect?: (id: string) => void
@@ -149,9 +149,10 @@ export function ActionConfigureAmountSection({
   amountUnitLabel,
   inputLabel,
   amountUsdLabel,
+  amountUsdLoading = false,
   displayAmount,
   allowAssetSwitchWhenReadOnly,
-}: Pick<
+}: { amountUsdLoading?: boolean } & Pick<
   ActionConfigureStageProps,
   | "verb"
   | "amount"
@@ -196,6 +197,7 @@ export function ActionConfigureAmountSection({
       onAmountChange={onAmountChange}
       amountDecimals={amountDecimals}
       approxUsdLabel={amountUsdLabel ?? preview?.amountUsdLabel ?? exact(0)}
+      usdLoading={amountUsdLoading}
       assetLabel={pillLabel}
       unitLabel={amountUnitLabel}
       footer={amountFooter}
@@ -287,7 +289,7 @@ export function ActionConfigureStage({
   networkCost,
 }: ActionConfigureStageProps) {
   const { t } = useTranslation()
-  const networkCostLabel = useNetworkCostLabel(networkCost, { gasUnits: preview?.gasUnits })
+  const networkCostLabel = useNetworkCostLabel(networkCost, { gasUnits: preview?.gasUnits, walletSteps: preview?.walletSteps })
   const configureStage = stage === "error" ? "configure" : stage
   const amountEntered = parsePositiveActionAmount(amount) != null
   // Every block below (the USD line, the health factor, the summary, the button's label) reads the last preview until the new one lands, so a keystroke never unmounts and remounts them and the health-factor bar moves from its last value instead of jumping.
@@ -348,7 +350,7 @@ export function ActionConfigureStage({
       (blockedReason && primaryLabel !== "Enter an amount"
         ? primaryLabel
         : firstPreviewPending && !blockedReason
-          ? // Held, not clickable, on the action's own words until its first preview lands (B1t).
+          ? // Held, not clickable, on the action's own words until its first preview lands.
             t(verb)
           : !blockedReason && !isValid && amountEntered && !quotePending
             ? STATUS_LINES.invalidAmount

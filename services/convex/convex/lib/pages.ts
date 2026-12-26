@@ -71,7 +71,7 @@ export function lendSnapshot(asset: WithSlug<HubAssetRow>, content: PageContent 
     chainId: asset.chainId,
     ...identity(content, { name: symbol, symbol }),
     hubId: asset.hub,
-    // A price whose oracle read keeps failing is the last good one, kept for the totals; the pages read the asset's price as unavailable (F-052: partial pricing).
+    // A price whose oracle read keeps failing is the last good one, kept for the totals; the pages read the asset's price as unavailable (partial pricing).
     ...servedPrice(asset, price),
     ...(hubLabel ? { hubLabel } : {}),
     reserveFactorPct: bpsToPct(asset.liquidityFeeBps),
@@ -110,7 +110,7 @@ export function assetSnapshot(
     hubId: asset.hub,
     hubAssetKey: hubAssetKey(asset),
     hubLiquidityUsd: usd(asset.liquidity, asset.decimals, price),
-    // A price whose oracle read keeps failing is the last good one, kept for the totals; the pages read the asset's price as unavailable (F-052: partial pricing).
+    // A price whose oracle read keeps failing is the last good one, kept for the totals; the pages read the asset's price as unavailable (partial pricing).
     ...servedPrice(asset, price),
     ...(hubLabel ? { hubLabel } : {}),
     reserveFactorPct: bpsToPct(asset.liquidityFeeBps),
@@ -197,7 +197,7 @@ export function interestRateModel(slug: string, asset: HubAssetRow): InterestRat
   };
 }
 
-/** "Assets you can borrow" on a pool page: each debt reserve of the market's Spoke at this market's rate, with what the market can borrow of it now under the speed limits and when more frees up (BOR-024). */
+/** "Assets you can borrow" on a pool page: each debt reserve of the market's Spoke at this market's rate, with what the market can borrow of it now under the speed limits and when more frees up. */
 export function poolBorrowables(
   market: MarketRow,
   reserves: readonly WithSlug<SpokeReserveRow>[],

@@ -8,7 +8,7 @@ import {
   samePairSupplyItem,
 } from "@/app/components/action-page/borrow-action-selection"
 
-describe("Borrow fill amounts (M26)", () => {
+describe("Borrow fill amounts", () => {
   // The float floor of 570.67 × 100 is 57066.99999999999, which filled 570.66.
   it("fills a picked LP's whole value to the cent, never a cent low", () => {
     expect(String(Math.floor(570.67 * 100) / 100)).toBe("570.66")

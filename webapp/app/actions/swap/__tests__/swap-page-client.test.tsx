@@ -27,7 +27,7 @@ function renderSwap() {
 }
 
 describe("SwapPageClient", () => {
-  // Prod 2026-09-23: a guest on /actions/swap saw only a disabled "Select assets" button.
+  // On prod: a guest on /actions/swap saw only a disabled "Select assets" button.
   it("offers a guest Get Started instead of a disabled button", () => {
     render(
       <TransactAccessContext.Provider value="guest">

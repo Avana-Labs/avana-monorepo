@@ -1,13 +1,16 @@
 "use client"
 
 import { useCallback, useMemo, useState } from "react"
-import type { Address } from "viem"
+import { isAddress, type Address } from "viem"
 import { rememberIntentToken } from "@/app/lib/activity/intent-token-hints"
 import { connectedBorrowWallet } from "@/app/lib/borrow-system/chain-execution-viem"
+import type { SendFollow } from "@/app/lib/routers/held-send"
 import { formatActivityTokenAmount } from "@/app/lib/currency/format"
 import { TRANSACTIONS_UNAVAILABLE } from "@/app/lib/borrow-system/production-transaction-adapter"
 import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
+import { walletCallMode } from "@/app/lib/routers/atomic-batch"
 import { useRouterAddresses } from "@/app/lib/routers/router-addresses"
+import type { WalletStep } from "@/app/lib/routers/wallet-steps"
 import { SWAP_ASSETS, SWAP_CHAIN_ID } from "./catalog"
 import { swapProviderFor } from "./providers"
 import {
@@ -24,7 +27,7 @@ import {
 } from "./providers/uniswap"
 import { useSwapContracts, type SwapContracts } from "./swap-contracts-sync"
 import { sendSwap, type SwapApprovalResult, type SwapExecutionDeps } from "./swap-execution"
-import { sendUniswapSwap, type UniswapExecutionDeps } from "./uniswap-execution"
+import { planUniswapSwapSteps, sendUniswapSwap, type UniswapExecutionDeps } from "./uniswap-execution"
 import { swapChain } from "./swap-wallet"
 import {
   unsupportedSwapQuote,
@@ -143,7 +146,7 @@ export function useSwapSession({ walletId, guest = false }: { walletId: string; 
       chain,
       provider,
       config,
-      wallet: () => connectedBorrowWallet(SWAP_CHAIN_ID),
+      wallet: () => connectedBorrowWallet(SWAP_CHAIN_ID, { calls: "swap" }),
     }
     return { provider, execution }
   }, [contracts, providerId, routers])
@@ -171,10 +174,13 @@ export function useSwapSession({ walletId, guest = false }: { walletId: string; 
     [cow, uniswap],
   )
   const executeSwap = useCallback(
-    async (quote: SwapQuote, _options?: SwapExecutionOptions): Promise<SwapTransactionRecord> => {
+    async (quote: SwapQuote, options?: SwapExecutionOptions & SendFollow): Promise<SwapTransactionRecord> => {
+      // The page that follows the swap gets its sends tied to it.
+      const follower = options?.follower
       let record: SwapTransactionRecord
-      if (uniswap) record = await sendUniswapSwap(uniswap.execution, quote, walletId)
-      else if (cow?.execution) record = await sendSwap(cow.execution, quote, walletId)
+      if (uniswap)
+        record = await sendUniswapSwap({ ...uniswap.execution, wallet: () => connectedBorrowWallet(SWAP_CHAIN_ID, { calls: "swap", follower }) }, quote, walletId)
+      else if (cow?.execution) record = await sendSwap({ ...cow.execution, wallet: () => connectedBorrowWallet(SWAP_CHAIN_ID, { follower }) }, quote, walletId)
       else throw new Error(TRANSACTIONS_UNAVAILABLE)
       setState((current) => ({ ...current, transactions: [record, ...current.transactions] }))
       if (record.swapTransactionHash) {
@@ -188,6 +194,27 @@ export function useSwapSession({ walletId, guest = false }: { walletId: string; 
       return record
     },
     [cow, uniswap, walletId],
+  )
+  /** The wallet prompts a quoted Uniswap swap asks for (`planUniswapSwapSteps`); null when they cannot be read. */
+  const planWalletSteps = useCallback(
+    async (quote: SwapQuote): Promise<WalletStep[] | null> => {
+      const order = uniswap?.provider.orderQuote(quote.id)
+      if (!uniswap || !order || !isAddress(walletId)) return null
+      try {
+        return await planUniswapSwapSteps({
+          chain: uniswap.execution.chain,
+          account: walletId,
+          order,
+          permit2: uniswap.execution.config.permit2,
+          router: uniswap.execution.config.universalRouter,
+          symbol: order.sell.symbol,
+          mode: await walletCallMode(SWAP_CHAIN_ID, "swap"),
+        })
+      } catch {
+        return null
+      }
+    },
+    [uniswap, walletId],
   )
   const hydrateBalances = useCallback(
     (balances: UserAssetBalance[]) => {
@@ -216,6 +243,7 @@ export function useSwapSession({ walletId, guest = false }: { walletId: string; 
       requiresApproval,
       approve,
       executeSwap,
+      planWalletSteps,
       hydrateBalances,
     }),
     [
@@ -231,6 +259,7 @@ export function useSwapSession({ walletId, guest = false }: { walletId: string; 
       requiresApproval,
       approve,
       executeSwap,
+      planWalletSteps,
       hydrateBalances,
     ],
   )

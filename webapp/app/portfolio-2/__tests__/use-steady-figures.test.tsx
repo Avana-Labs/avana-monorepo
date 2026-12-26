@@ -45,3 +45,27 @@ describe("useSteadyFigures", () => {
     expect(mount("sepolia:0xbb", { netValueUsd: 0 }, false).result.current).toBeNull()
   })
 })
+
+describe("useSteadyFigures in the Sandbox tab", () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    window.sessionStorage.clear()
+  })
+
+  const mount = (figures: Figures, settled: boolean) =>
+    renderHook((props: { figures: Figures; settled: boolean }) =>
+      useSteadyFigures("sandbox", props.figures, props.settled, { session: true }),
+    { initialProps: { figures, settled } })
+
+  it("paints the tab's last figures after a refresh, and keeps them out of the device's copy", () => {
+    mount({ netValueUsd: 466_419 }, true).unmount()
+    expect(window.localStorage.length).toBe(0)
+    const again = mount({ netValueUsd: 0 }, false)
+    expect(again.result.current?.netValueUsd).toBe(466_419)
+  })
+
+  it("waits in a new tab", () => {
+    const view = mount({ netValueUsd: 0 }, false)
+    expect(view.result.current).toBeNull()
+  })
+})

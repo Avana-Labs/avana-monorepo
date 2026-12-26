@@ -1,6 +1,6 @@
 "use client"
 
-import { replaceAddress } from "@/app/lib/navigation/replace-address"
+import { replaceActionAddress } from "@/app/lib/action-system/action-links"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useKeptDraft } from "@/app/lib/action-system/use-kept-draft"
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
@@ -55,9 +55,11 @@ import {
 } from "@/app/components/action-page/action-session-loading"
 import { formatActionAmount, formatActionUsd } from "@/app/lib/action-system/formatters"
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
+import { sameWalletSteps } from "@/app/lib/routers/wallet-steps"
 import { isSandboxPage, useNetworkMode } from "@/app/lib/network-mode/client"
 import { isTestNetwork, usePoolVenueHref, venuePoolsPageHref } from "@/app/lib/borrow-system/lp-source"
 import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
+import { walletHoldingOf } from "./repay-wallet-balance"
 import { dexLinksFor } from "@/app/lib/detail-page/dex-links"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { humanizeBlockedReason } from "@/app/lib/action-system/blocked-reason"
@@ -144,6 +146,7 @@ function supplyPreviewUi(
     collateralSymbol: market?.display.visuals[0]?.symbol ?? "LP",
     borrowSymbol: market?.display.visuals[1]?.symbol ?? "",
     collateralFactorPct: market ? wadToPercent(market.riskConfig.collateralFactorWad) : 0,
+    ...(market ? { liquidationThresholdPct: wadToPercent(market.riskConfig.liquidationThresholdWad) } : {}),
     riskPremiumPct: market?.listPremiumBps != null ? market.listPremiumBps / 100 : null,
     // What the Borrow form offers next, before and after: the borrowing power itself is more than its Max lends.
     availableUsd: [
@@ -205,6 +208,7 @@ export function BorrowActionPageClient({
   initialDebtId,
   lpPairSymbols,
   assetSymbolHint,
+  onMarketChange,
 }: {
   kind: Extract<ActionKind, "borrow" | "repay" | "supply" | "remove" | "claim">
   closeHref?: string
@@ -219,6 +223,8 @@ export function BorrowActionPageClient({
   initialDebtId?: string
   lpPairSymbols?: readonly [string, string]
   assetSymbolHint?: string
+  /** The pool the form is on, each time it changes: the action's address keeps it for a reload. */
+  onMarketChange?: (marketId: string) => void
 }) {
   const descriptor = getActionDescriptor("borrow", kind)
   useFrontendFeeRules()
@@ -334,6 +340,9 @@ export function BorrowActionPageClient({
       : (resolvedInitialMarket ??
           (hasInvalidInitialMarket || kind !== "supply" ? "" : (session.collateralPools[0]?.id ?? ""))),
   )
+  useEffect(() => {
+    if (marketId) onMarketChange?.(marketId)
+  }, [marketId, onMarketChange])
   const adoptedLinkedMarketRef = useRef(false)
   useLayoutEffect(() => {
     if (adoptedLinkedMarketRef.current || embedded || !initialMarketId || initialAssetId || hasInvalidInitialMarket) return
@@ -359,10 +368,6 @@ export function BorrowActionPageClient({
   const deferredPercent = useDeferredValue(percent)
   const [previewResult, setPreviewResult] = useState<{ key: string; value: ActionPreviewUi | null } | null>(null)
   const [reviewPreviewUi, setReviewPreviewUi] = useState<ActionPreviewUi | null>(null)
-  // F-055: a borrow past the safe maximum is signed only once this box is ticked at Review.
-  const [riskAccepted, setRiskAccepted] = useState(false)
-  const riskAcceptedRef = useRef(false)
-  riskAcceptedRef.current = riskAccepted
   const [claimPositionId, setClaimPositionId] = useState(initialPositionId ?? "")
   const [removePositionId, setRemovePositionId] = useState(initialPositionId ?? "")
   const removePosition = useMemo(() => {
@@ -473,7 +478,7 @@ export function BorrowActionPageClient({
   const rawPreviewUi = previewResult?.key === previewKey ? previewResult.value : null
 
   const debts = useMemo(() => selectHomeDebtMap(session.state, walletId), [session.state, walletId])
-  // Removing collateral that still backs a debt is refused on chain: the button says why ("Repay debt first"), never a bare "Not available" (B1x).
+  // Removing collateral that still backs a debt is refused on chain: the button says why ("Repay debt first"), never a bare "Not available".
   const previewUi = useMemo(() => {
     if (kind !== "remove" || !rawPreviewUi || !rawPreviewUi.blockedReason) return rawPreviewUi
     if (!((debts[marketId] ?? 0) > 0)) return rawPreviewUi
@@ -533,7 +538,7 @@ export function BorrowActionPageClient({
     (market: string, asset: string) => {
       if (embedded || typeof window === "undefined") return
       const url = actionPagePath("borrow", "borrow", { market, ...(asset ? { asset } : {}), ...actionReturnParams() })
-      replaceAddress(url)
+      replaceActionAddress(url)
     },
     [embedded],
   )
@@ -573,7 +578,7 @@ export function BorrowActionPageClient({
       }
       if ((kind === "supply" || kind === "remove" || kind === "claim") && !embedded && typeof window !== "undefined") {
         const url = actionPagePath("borrow", kind, { market: poolId, ...actionReturnParams() })
-        replaceAddress(url)
+        replaceActionAddress(url)
       }
     },
     [
@@ -679,7 +684,7 @@ export function BorrowActionPageClient({
       assetAvailableUsd(session.state, resolvedBorrowAssetId) ?? Number.POSITIVE_INFINITY,
     )
     const maxTokens = Math.max(0, capUsd) / priceUsd
-    // Floored as Max fills the field (P12): "1,581.65" read beside a Max of 1,581.64.
+    // Floored as Max fills the field: "1,581.65" read beside a Max of 1,581.64.
     const shownTokens = maxTokens >= 0.01 ? Number(maxFillAmount(maxTokens, 2)) : maxTokens
     return { maxTokens, valueLabel: formatActionAmount(shownTokens, asset.symbol, 4) }
   }, [kind, resolvedBorrowAssetId, activeMarketId, pledgeFor, session.state, walletId])
@@ -752,10 +757,7 @@ export function BorrowActionPageClient({
   const repaySymbol = debtPosition ? session.state.assets[debtPosition.assetId]?.symbol.toLowerCase() : undefined
   const repayWalletBalance = useMemo(() => {
     if (kind !== "repay" || !repayAssetId || !repayHoldings || !isAddress(walletId)) return null
-    const held = repayHoldings.filter((row) => row.sourceType === "wallet")
-    const byId = held.filter((row) => [repayAssetId, repayAssetId.split(":").pop()].includes(row.assetId.toLowerCase()))
-    const rows = byId.length > 0 ? byId : held.filter((row) => repaySymbol !== undefined && row.symbol?.toLowerCase() === repaySymbol)
-    return rows.reduce((sum, row) => sum + row.amount, 0)
+    return walletHoldingOf(repayHoldings, repayAssetId, repaySymbol)
   }, [kind, repayAssetId, repayHoldings, repaySymbol, walletId])
   const lpStepReading = lpSource === "faucet" && lpMissing && walletTokens === undefined
   const walletFunded = Boolean(walletTokens?.some((balance) => balance.sourceType === "wallet" && balance.amount > 0))
@@ -808,10 +810,12 @@ export function BorrowActionPageClient({
     [supplyItems],
   )
 
+  // Only while the pledge is being set up: a pledge that used up this pool's LP keeps its receipt, never jumps to another pool.
+  const settingUp = stage === "configure" || stage === "select"
   const samePairItemId = useMemo(() => {
-    if (!lpMissing) return null
+    if (!lpMissing || !settingUp) return null
     return samePairSupplyItem(marketId, supplyItems, session.state.markets)
-  }, [lpMissing, marketId, session.state.markets, supplyItems])
+  }, [lpMissing, marketId, session.state.markets, settingUp, supplyItems])
   useEffect(() => {
     if (samePairItemId) selectSupplyMarket(samePairItemId)
   }, [samePairItemId, selectSupplyMarket])
@@ -1416,14 +1420,12 @@ export function BorrowActionPageClient({
     }
     if (stage === "configure") {
       if (!previewUi?.allowed) return
-      setRiskAccepted(false)
       setReviewPreviewUi(previewUi)
       setStage("review")
       return
     }
     if (stage !== "review" && stage !== "error") return // allow in-place retry from error
     if (!submittedPreviewUi?.allowed) return
-    if (submittedPreviewUi.riskAcknowledgement && !riskAcceptedRef.current) return
     if (await blockWrongNetwork(networkGuardRef.current)) return
 
     await submit(async () => {
@@ -1487,6 +1489,8 @@ export function BorrowActionPageClient({
       if (!preview.allowed) throw new Error(humanizeBlockedReason(preview.validationErrors[0]) ?? "Action unavailable")
 
       let executionPreviewUi = submittedPreviewUi
+      // The token a borrow or a repay receipt counts in, as the review named it.
+      let receiptSymbol: string | undefined
       if (kind === "borrow") {
         const token = session
           .getBorrowableAssetsForMarket(activeMarketId)
@@ -1494,6 +1498,7 @@ export function BorrowActionPageClient({
         const borrowMarket = session.state.markets[activeMarketId]
         const maxBorrowUsd = maxBorrowAfterPledge(preview, Boolean(pledgeFor(activeMarketId).pledgeLpUsd6))
         const priceUsd = usd6ToNumber(session.state.assets[resolvedBorrowAssetId ?? ""]?.snapshot.priceUsd6 ?? 0n)
+        receiptSymbol = token?.symbol
         executionPreviewUi = mapBorrowTransactionPreviewToActionUi(preview, {
           position: positionYield(session.state, walletId, activeMarketId, resolvedBorrowAssetId),
           symbol: token?.symbol ?? "Asset",
@@ -1532,6 +1537,7 @@ export function BorrowActionPageClient({
         if (!repay) throw new Error("Missing repay-asset price")
         const { priceUsd: repayPriceUsd, amountUsd: repayAmountUsd } = repay
         const repayModel = buildRepayPreviewModel(session.state, walletId, debtPosition.id, repayAmountUsd)
+        receiptSymbol = session.state.assets[debtPosition.assetId]?.symbol
         executionPreviewUi = mapBorrowRepayPreviewToActionUi(preview, {
           position: debtPosition.marketId
             ? positionYield(session.state, walletId, debtPosition.marketId, debtPosition.assetId)
@@ -1563,12 +1569,13 @@ export function BorrowActionPageClient({
       }
 
       // A price that moved since Review can take the amount past the safe maximum, or past what the account can take.
-      if (kind === "borrow" && executionPreviewUi) {
-        if (!executionPreviewUi.allowed) throw new Error(executionPreviewUi.blockedReason ?? "Action unavailable")
-        if (executionPreviewUi.riskAcknowledgement && !riskAcceptedRef.current) {
-          throw new Error("Accept the liquidation risk at Review to continue.")
-        }
+      if (kind === "borrow" && executionPreviewUi && !executionPreviewUi.allowed) {
+        throw new Error(executionPreviewUi.blockedReason ?? "Action unavailable")
       }
+
+      // The card lists the prompts this send plans (a batch turned down since Review is planned again).
+      if (preview.walletSteps && !sameWalletSteps(preview.walletSteps, submittedPreviewUi.walletSteps))
+        setReviewPreviewUi({ ...submittedPreviewUi, walletSteps: preview.walletSteps })
 
       const simulated = isSandboxPage()
       const result = await runActionSubmitFlow({
@@ -1576,16 +1583,17 @@ export function BorrowActionPageClient({
         needsAllowance: false,
         onStage: setStage,
         timeoutMs: 0,
-        execute: async () => {
+        execute: async (follow) => {
           const pledgeUsd6 = pledgeFor(activeMarketId).pledgeLpUsd6
           if (kind === "borrow" && pledgeUsd6 && preview.intent.simulated) {
             const pledged = await session.executeTransaction(
               session.createIntent({ type: "supplyCollateral", walletId, marketId: activeMarketId, amountUsd6: pledgeUsd6 }),
+              follow,
             )
             if (pledged.receipt.status !== "success") return pledged
             const { pledgeLpUsd6: _pledged, ...borrowAction } = preview.intent.payload as Extract<BorrowAction, { type: "borrow" }>
             try {
-              return await session.executeTransaction(session.createIntent(borrowAction))
+              return await session.executeTransaction(session.createIntent(borrowAction), follow)
             } catch (error) {
               // The pledge is saved; a borrow that could not be saved says so on screen, never only in the console.
               setPledgeLp(null)
@@ -1597,7 +1605,7 @@ export function BorrowActionPageClient({
               throw error
             }
           }
-          return session.executeTransaction(preview.intent)
+          return session.executeTransaction(preview.intent, follow)
         },
       })
 
@@ -1612,6 +1620,10 @@ export function BorrowActionPageClient({
           : { amountUsd: executedAmountUsd, amountUsdLabel: formatActionUsd(executedAmountUsd, { exact: true }) }),
         // A Remove receipt reads the dollars removed, not the percentage; its "You received" row says in what.
         ...(kind === "remove" ? { amountLabel: formatActionUsd(executedAmountUsd, { exact: true }) } : {}),
+        // A borrow or a repay reads the tokens the transaction moved, in the reviewed token.
+        ...((kind === "borrow" || kind === "repay") && result.receipt.executedAmount && receiptSymbol
+          ? { amountLabel: formatActionAmount(result.receipt.executedAmount, receiptSymbol, kind === "repay" ? 4 : undefined) }
+          : {}),
       }
 
       const pledgedUsd6 = kind === "borrow" ? pledgeFor(activeMarketId).pledgeLpUsd6 : undefined
@@ -1664,9 +1676,11 @@ export function BorrowActionPageClient({
   const showActionMax = kind === "borrow" || kind === "repay" || (kind === "supply" && pledgeAvailableUsd6 > 0n)
   const wholePositionPledge = kind === "supply" && networkMode !== "sandbox"
   const pledgeFill = wholePositionPledge && pledgeAvailableUsd6 > 0n ? pledgeFillAmount(pledgeAvailableUsd6) : null
+  // The whole position is the only amount: the field shows its value from the start, never a "0" that looks typeable.
+  // Only while configuring: a balance read landing at Review or on the receipt never rewrites the pledged amount.
   useEffect(() => {
-    if (pledgeFill) setAmount((current) => (current ? pledgeFill : current))
-  }, [pledgeFill])
+    if (pledgeFill && stage === "configure") setAmount(pledgeFill)
+  }, [pledgeFill, stage])
   const handleActionMax = useCallback(() => {
     // Repay fills the selected debt from its raw USD6 value and price, with or without a preview: the exact amount owed, floored to 6 dp so it leaves no visible dust and never rounds above the debt.
     if (kind === "repay" && debtPosition) {
@@ -1710,7 +1724,7 @@ export function BorrowActionPageClient({
   const borrowHintSettled =
     walletReading || lpStepReading || (picker != null && isAddress(walletId) && !borrowAccounts.loaded) ? null : borrowHint
 
-  // One frame from form to receipt: the page title stays put at every stage, never swapped for a review heading (B1t).
+  // One frame from form to receipt: the page title stays put at every stage, never swapped for a review heading.
   const hideTitle = embedded
   const isHomeLayout = embedded && layout === "home"
   const shellDensity = sidebar ? "sidebar" : isHomeLayout ? "home" : "default"
@@ -2084,11 +2098,6 @@ export function BorrowActionPageClient({
           onSecondary={handleBack}
           primaryPending={isPending}
           blockedReason={networkGuard.blockedReason}
-          confirmationGate={
-            reviewPreviewUi.riskAcknowledgement
-              ? { label: reviewPreviewUi.riskAcknowledgement, checked: riskAccepted, onCheckedChange: setRiskAccepted }
-              : undefined
-          }
           networkCost={networkCost}
           contextCard={collateralContextBar}
         />
@@ -2215,7 +2224,7 @@ export function BorrowActionPageClient({
                 (repayDebtHint?.valueLabel ?? borrowHintSettled?.valueLabel)
           }
           onMax={showActionMax ? handleActionMax : undefined}
-          // A pledge's figure is USD (it picks the whole LP position that covers it), never an LP unit count (AN-12): the balance line states it in dollars, and the pill names the pool, which a "USD" pill hid (SQ19).
+          // A pledge's figure is USD (it picks the whole LP position that covers it), never an LP unit count: the balance line states it in dollars, and the pill names the pool, which a "USD" pill hid.
           amountUnitLabel={kind === "remove" ? "%" : undefined}
           amountVariant={amountVariantUnderCollateral}
           belowAmountSlot={collateralBelow ? collateralContextBar : undefined}

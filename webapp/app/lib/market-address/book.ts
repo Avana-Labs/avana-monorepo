@@ -23,6 +23,7 @@ const LIST_PAGE: Readonly<Record<MarketAddressKind, string>> = { earn: "/earn", 
 
 const byId = new Map<string, string>()
 const byPath = new Map<string, string>()
+let version = 0
 
 const idKey = (kind: MarketAddressKind, id: string) => `${kind}:${id.toLowerCase()}`
 const pathKey = (kind: MarketAddressKind, path: string) => `${kind}:${path.toLowerCase()}`
@@ -30,10 +31,25 @@ const pathKey = (kind: MarketAddressKind, path: string) => `${kind}:${path.toLow
 /** Adds addresses to the book; an address already held keeps the market that first had it. */
 export function installMarketAddresses(entries: readonly MarketAddressEntry[]): void {
   for (const entry of entries) {
-    byId.set(idKey(entry.kind, entry.id), entry.path)
+    const id = idKey(entry.kind, entry.id)
+    if (byId.get(id) !== entry.path) version += 1
+    byId.set(id, entry.path)
     const key = pathKey(entry.kind, entry.path)
     if (!byPath.has(key)) byPath.set(key, entry.id)
   }
+}
+
+/** Grows each time the book learns an address, so a list made from it knows when to be made again. */
+export function marketAddressVersion(): number {
+  return version
+}
+
+/** Every address the book holds, ids in lower case. */
+export function marketAddressEntries(): MarketAddressEntry[] {
+  return [...byId].map(([key, path]) => {
+    const at = key.indexOf(":")
+    return { kind: key.slice(0, at) as MarketAddressKind, id: key.slice(at + 1), path }
+  })
 }
 
 installMarketAddresses(SANDBOX_MARKET_ADDRESSES)

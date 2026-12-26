@@ -1,3 +1,5 @@
+import type { SendFollower } from "@/app/lib/routers/held-send"
+import { RISKY_HEALTH_FACTOR } from "@/app/lib/health/health-factor-bands"
 import { avanaBorrowRouterAbi, lpVaultAbi } from "@avana/protocol/abis"
 import {
   decodeFunctionResult,
@@ -22,15 +24,18 @@ import { isUserRejection } from "@/app/lib/routers/user-rejection"
 import { V4_POOL_KEYS, V4_QUOTER_ABI } from "./v4-quoter"
 import { frontendFeeAmount, frontendFeeRules, type FeeRules } from "@/app/lib/fees/front-end-fee"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
-import { buildPull, NO_PULL, planRouterPull, type RouterChain, type RouterPull, type RouterWallet } from "@/app/lib/routers/pull"
-import type { WalletStep } from "@/app/lib/routers/wallet-steps"
+import { buildPull, NO_PULL, planPullSteps, planRouterPull, type RouterChain, type RouterPull, type RouterWallet } from "@/app/lib/routers/pull"
+import { TRANSACTION_STEP, walletWindows, type WalletStep } from "@/app/lib/routers/wallet-steps"
+import { tokensReceived } from "@/app/lib/routers/token-transfers"
+import { PLEDGE_REVERTED, sendMessageOf } from "@/app/lib/routers/send-messages"
 import type { TokenFigure } from "@/app/lib/action-system/wallet-flow"
 import { ROUTERS_UNAVAILABLE, routerAddresses, type RouterAddresses } from "@/app/lib/routers/router-addresses"
 import { feeNeededMessage, walletBalance } from "@/app/lib/routers/fee-balance"
 import { REVERT_REASONS, REVERT_UNKNOWN, revertKind } from "@/app/lib/routers/revert-reason"
 import { RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
 import { approveCall } from "@/app/lib/routers/pull"
-import { lpVaultNftPermit, NO_NFT_PERMIT } from "@/app/lib/routers/permits"
+import { lpVaultNftPermit, NO_NFT_PERMIT, planLpVaultNftPermit } from "@/app/lib/routers/permits"
+import type { BatchKind, CallMode } from "@/app/lib/routers/atomic-batch"
 import type { PledgeableLp } from "@/app/lib/borrow-system/chain-refs"
 import { borrowRouterLegs, encodeBorrowRouterCall, lpValueFee, type BorrowRouterCall } from "@/app/lib/borrow-system/current-actions"
 import { AAVE_V3_POOL_PREMIUM_ABI, LOOP_EXECUTOR_ABI, LOOP_HOOK_ABI, POOL_MANAGER_EXTSLOAD_ABI } from "./abi"
@@ -76,7 +81,10 @@ export type LoopWallet = RouterWallet
 export type LoopExecutionDeps = {
   refs(wallet: string): ChainBorrowRefs | null
   chain(chainId: number): LoopChain | null
-  wallet(chainId: number): Promise<LoopWallet | null>
+  /** With `calls`, the wallet sends setup as calls (atomic-batch.ts): a Loop open that pledges its NFT asks for them. */
+  wallet(chainId: number, options?: { calls?: BatchKind; follower?: SendFollower }): Promise<LoopWallet | null>
+  /** How the connected wallet takes an action's calls (`walletCallMode`), for a Loop open's review. */
+  callMode?(chainId: number): Promise<CallMode | null>
   market(slug: string): LoopMarket | null
   onConfirmed?(): void
   now?: () => number
@@ -87,7 +95,7 @@ export type LoopExecutionDeps = {
   routers?(chainId: number): RouterAddresses | null
   /** The Permit2 nonce of a signature (random by default). */
   permit2Nonce?: () => bigint
-  /** The wallet's unpledged LP NFTs a market accepts: Loop pledges one and loops it in the same batch (B1q). */
+  /** The wallet's unpledged LP NFTs a market accepts: Loop pledges one and loops it in the same batch. */
   lps?(wallet: string): readonly PledgeableLp[]
   /** The front-end fee rules (the app's by default). */
   feeRules?: FeeRules
@@ -345,7 +353,7 @@ export async function readLoopPositions(
   return [...pledged, ...unpledgedLoopPositions(deps, wallet, markets, pledged)]
 }
 
-/** The wallet's unpledged LP NFTs in a Loop pool's bands, as positions at 1x: the loop pledges them first (B1q). */
+/** The wallet's unpledged LP NFTs in a Loop pool's bands, as positions at 1x: the loop pledges them first. */
 function unpledgedLoopPositions(
   deps: Pick<LoopExecutionDeps, "lps">,
   wallet: string,
@@ -606,7 +614,7 @@ async function readQuoteContext(deps: LoopExecutionDeps, intent: LoopIntent): Pr
   if (market.status !== "active" && intent.actionType === "loop")
     throw new LoopQuoteError("This market is paused for new loops.")
   const refs = deps.refs(intent.walletId)
-  // An LP NFT still in the wallet is pledged by the same batch as the loop (B1q): the quote runs as if pledged.
+  // An LP NFT still in the wallet is pledged by the same batch as the loop: the quote runs as if pledged.
   const walletLp =
     deps.lps?.(intent.walletId).find(
       (lp) => sameMarket(lp, market) && lower(lp.positionKey) === lower(parsed.positionKey),
@@ -813,7 +821,7 @@ function blockedPreview(intent: LoopIntent, market: LoopMarket | null, reason: s
 function riskLabel(hf: number | null, floor: number): LoopTransactionPreview["riskLabel"] {
   if (hf == null) return "safe"
   if (hf < floor) return "danger"
-  return hf < 1.5 ? "warning" : "safe"
+  return hf < RISKY_HEALTH_FACTOR ? "warning" : "safe"
 }
 
 /** The front-end fee leg of an action, on its basis in debt-token units; null without a rule or for a zero fee. */
@@ -1073,7 +1081,7 @@ export const LOOP_LEVERAGE_TOO_HIGH =
 /**
  * Shown when a loop's swap legs move the route pools past their minimum output: the Universal Router's
  * `V3TooLittleReceived()` and v4-periphery's `V4TooLittleReceived(uint256,uint256)`. On anvil a 2x GHO loop reverted
- * with the latter (the route pools too shallow for the size), and the card only said the chain rejected it (AN-9).
+ * with the latter (the route pools too shallow for the size), and the card only said the chain rejected it.
  */
 export const LOOP_PRICE_IMPACT_TOO_HIGH = "The price impact of this change is too high. Lower the target."
 
@@ -1104,7 +1112,11 @@ async function simulateLoopCall(
   // The NFT is pledged by its own transaction first: the review simulates that pledge (its NFT approval and fee
   // allowance first) and the loop in order on the node, which the wallet then sends one transaction at a time.
   const simulated = await ctx.chain.simulateCalls?.({ account: ctx.account, calls: [...pledgeCalls(ctx.router, ctx.pledge), loop] })
-  return simulated ?? { ok: false, error: new LoopQuoteError(LOOP_PLEDGE_FIRST) }
+  if (!simulated) return { ok: false, error: new LoopQuoteError(LOOP_PLEDGE_FIRST) }
+  // The gas of the pledge and the loop: the approvals ahead of them are counted from the review's wallet steps.
+  if (!simulated.ok) return simulated
+  const byCall = simulated.gasUsedByCall
+  return byCall && byCall.length >= 2 ? { ...simulated, gasUsed: byCall.at(-2)! + byCall.at(-1)! } : simulated
 }
 
 /** The calls that pledge `pledge` from the wallet without a signature: the NFT's approval, the fee's, then the pledge. */
@@ -1344,11 +1356,15 @@ export function parseLoopReceiptTotals(logs: readonly Log[], executor?: Address 
         liquidityChange: -BigInt(totals.liquidityRemoved),
         finalDebt: totals.finalDebt,
         healthFactor: totals.healthFactor,
+        repaid: totals.repaid,
+        ...(event.args.wallet ? { received: tokensReceived(logs, event.args.wallet) } : {}),
       }
     }
   }
   return null
 }
+
+export { tokensReceived }
 
 function result(
   deps: LoopExecutionDeps,
@@ -1362,10 +1378,13 @@ function result(
 
 /**
  * The wallet prompts `executeLoopReviewed` asks for with `reviewed`, in order, from the same reads and without sending
- * anything: the fee's pull (`planRouterPull`), then the router transaction. Null when they cannot be read.
+ * anything: the fee's pull (`planRouterPull`), then the router transaction. A Loop open lists its pledge first: from a
+ * wallet with a call mode the NFT's approval, one exact approval per fee token, the pledge and the loop (one window
+ * when atomic); from one that signs, the pledge's NFT permit and pull, the pledge, then the loop fee's pull and the
+ * loop. Null when they cannot be read.
  */
 export async function planLoopWalletSteps(
-  deps: Pick<LoopExecutionDeps, "chain" | "routers">,
+  deps: Pick<LoopExecutionDeps, "chain" | "routers" | "callMode">,
   owner: string,
   reviewed: LoopReviewedCall,
   feeSymbol?: string,
@@ -1374,13 +1393,29 @@ export async function planLoopWalletSteps(
   const routers = (deps.routers ?? routerAddresses)(reviewed.chainId)
   if (!chain || !routers || !isAddress(owner)) return null
   try {
+    const feeLegs = reviewed.fee ? [{ token: reviewed.fee.token, amount: reviewed.fee.amount }] : []
+    const symbolOf = feeSymbol ? { symbolOf: (token: Address) => (reviewed.fee && lower(token) === lower(reviewed.fee.token) ? feeSymbol : undefined) } : {}
+    if (reviewed.pledge) {
+      const calls = (await deps.callMode?.(reviewed.chainId)) ?? null
+      const { call } = reviewed.pledge
+      const pullOf = (legs: { token: Address; amount: bigint }[]) =>
+        planPullSteps({ chain, owner, chainId: reviewed.chainId, spender: reviewed.router, permit2: routers.permit2, legs, ...symbolOf, calls })
+      const nft = await planLpVaultNftPermit({ chain, owner, chainId: reviewed.chainId, router: reviewed.router, npm: call.npm, tokenId: call.tokenId, lpVault: call.lpVault, calls })
+      // With a call queue the pledge's approval covers the loop's fee too; signing, each pulls its own.
+      const pledgePull = await pullOf([...borrowRouterLegs(call), ...(calls ? feeLegs : [])])
+      // Permit2's one-time approval for a token the pledge already approves is not asked again.
+      const approvedFirst = (step: WalletStep) =>
+        step.oneTime && pledgePull.some((first) => first.oneTime && first.kind === step.kind && first.token && step.token && lower(first.token) === lower(step.token))
+      const loopPull = calls ? [] : (await pullOf(feeLegs)).filter((step) => !approvedFirst(step))
+      return walletWindows([...nft, ...pledgePull, { kind: "transaction", purpose: "pledge" }, ...loopPull, TRANSACTION_STEP], calls)
+    }
     return await planRouterPull({
       chain,
       owner,
       chainId: reviewed.chainId,
       spender: reviewed.router,
       permit2: routers.permit2,
-      legs: reviewed.fee ? [{ token: reviewed.fee.token, amount: reviewed.fee.amount }] : [],
+      legs: feeLegs,
       ...(feeSymbol ? { symbolOf: () => feeSymbol } : {}),
     })
   } catch {
@@ -1403,7 +1438,8 @@ export async function executeLoopReviewed(
   const chain = deps.chain(reviewed.chainId)
   if (!chain) return result(deps, intent, "failed", "", { error: "This network is unavailable." })
   try {
-    const wallet = await deps.wallet(reviewed.chainId)
+    // A Loop open (its NFT pledged first) sends its setup as calls; increase, deleverage and close stay as they are.
+    const wallet = reviewed.pledge ? await deps.wallet(reviewed.chainId, { calls: "action" }) : await deps.wallet(reviewed.chainId)
     if (!wallet || lower(wallet.account) !== lower(intent.walletId)) {
       return result(deps, intent, "failed", "", {
         chainId: reviewed.chainId,
@@ -1425,7 +1461,9 @@ export async function executeLoopReviewed(
       recordSentHashes(recorder, { chainId: reviewed.chainId, wallet: wallet.account, kind, hashes: [hash] })
     const feeLegs = reviewed.fee ? [{ token: reviewed.fee.token, amount: reviewed.fee.amount }] : []
     if (reviewed.pledge) {
-      // The pledge goes first, as its own transaction: never a wallet batch. The router has no pledge-and-loop call.
+      // The pledge goes first: the router has no pledge-and-loop call. A wallet with a call queue approves the pledge's
+      // and the loop's fees together (one exact approval per token) and, when atomic, sends the pledge and the loop in
+      // one batch; otherwise the pledge is its own transaction.
       const { adapter, call: pledgeCall } = reviewed.pledge
       const deadline = BigInt(reviewed.deadline)
       const nft = await lpVaultNftPermit({
@@ -1443,15 +1481,18 @@ export async function executeLoopReviewed(
         wallet,
         spender: reviewed.router,
         permit2: routers.permit2,
-        legs: borrowRouterLegs(pledgeCall),
+        legs: [...borrowRouterLegs(pledgeCall), ...(wallet.batch ? feeLegs : [])],
         deadline,
         ...(deps.permit2Nonce ? { nonce: deps.permit2Nonce } : {}),
         onApproval: record("approve"),
       })
       const pledgeTx = { to: reviewed.router, data: encodeBorrowRouterCall(adapter, pledgeCall, pledgePull, nft) }
-      const pledged = await sendRouterCall({ chain, wallet, call: pledgeTx, onSubmitted: record("pledge") })
-      if (pledged.status !== "success") {
-        return result(deps, intent, "failed", pledged.hash, { chainId: reviewed.chainId, error: "The pledge reverted." })
+      if (wallet.batch?.mode === "atomic") wallet.batch.queued.push({ ...pledgeTx, step: { kind: "transaction", purpose: "pledge" } })
+      else {
+        const pledged = await sendRouterCall({ chain, wallet, call: pledgeTx, onSubmitted: record("pledge") })
+        if (pledged.status !== "success") {
+          return result(deps, intent, "failed", pledged.hash, { chainId: reviewed.chainId, error: PLEDGE_REVERTED })
+        }
       }
     }
     const fee = reviewed.fee?.amount ?? 0n
@@ -1460,7 +1501,8 @@ export async function executeLoopReviewed(
       wallet,
       spender: reviewed.router,
       permit2: routers.permit2,
-      legs: feeLegs,
+      // The pledge's approval already covers the loop's fee.
+      legs: reviewed.pledge && wallet.batch ? [] : feeLegs,
       deadline: BigInt(reviewed.deadline),
       ...(deps.permit2Nonce ? { nonce: deps.permit2Nonce } : {}),
       onApproval: record("approve"),
@@ -1491,7 +1533,7 @@ export async function executeLoopReviewed(
     }
     if (isUserRejection(error))
       return result(deps, intent, "failed", "", { chainId: reviewed.chainId, error: "You rejected the transaction." })
-    return result(deps, intent, "failed", "", { chainId: reviewed.chainId, error: "The transaction failed." })
+    return result(deps, intent, "failed", "", { chainId: reviewed.chainId, error: sendMessageOf(error) ?? "The transaction failed." })
   }
 }
 

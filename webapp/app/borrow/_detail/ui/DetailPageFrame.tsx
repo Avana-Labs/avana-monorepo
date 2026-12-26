@@ -78,7 +78,7 @@ export function DetailPageFrame({
         <div className="container mx-auto px-4">
           <DetailPageWidth>
             {/* The breadcrumb; a long name truncates. Phones show only a back link, "‹ Loop": the page's name is the
-                title right under it (C25). Below lg the round links end this row (C40); from lg, the identity row's. */}
+                title right under it. Below lg the round links end this row; from lg, the identity row's. */}
             <div className="mb-4 flex items-center justify-between gap-3">
               <nav
                 aria-label={t("Breadcrumb")}

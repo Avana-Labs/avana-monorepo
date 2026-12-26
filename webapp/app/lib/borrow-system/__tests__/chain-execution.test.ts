@@ -1,5 +1,5 @@
 import { avanaBorrowRouterAbi } from "@avana/protocol/abis"
-import { decodeFunctionData, getAddress, type Address, type Hex } from "viem"
+import { decodeFunctionData, encodeAbiParameters, encodeEventTopics, getAddress, parseAbi, type Address, type Hex, type Log } from "viem"
 import { describe, expect, it, vi } from "vitest"
 import {
   executeBorrowOnChain,
@@ -253,6 +253,17 @@ describe("executeBorrowOnChain through the borrow router", () => {
     expect(calls).toEqual(["pledge", "borrow"])
   })
 
+  it("plans every prompt of a borrow that pledges first, the pledge's own included, one row per prompt", async () => {
+    const { previewBorrowOnChain } = await import("@/app/lib/borrow-system/chain-preview")
+    const borrowWithPledge = intent({ marketId: "weth-usdc-30", assetId: "usdc", amountUsd6: 1_200_000_000n, pledgePositionKey: KEY_B })
+    const { deps, sent, signed } = harness({ permit2Allowance: 2n ** 255n, lps: [lp(12n, 60_000_000_000n, KEY_B)] })
+    const preview = await previewBorrowOnChain({ ...deps, callMode: async () => null }, borrowWithPledge)
+    const steps = preview.walletSteps!
+    expect(steps.filter((step) => step.kind === "transaction").map((step) => step.purpose ?? null)).toEqual(["pledge", null])
+    await executeBorrowOnChain(deps, borrowWithPledge)
+    expect(steps).toHaveLength(signed.length + sent.length)
+  })
+
   it("pays a pledge's fee in GHO when the wallet has no USDC, and names the fee when it has neither", async () => {
     const GHO = getAddress("0x00000000000000000000000000000000000000e9")
     const both = {
@@ -323,6 +334,34 @@ describe("executeBorrowOnChain through the borrow router", () => {
   })
 })
 
+const TRANSFER = parseAbi(["event Transfer(address indexed from, address indexed to, uint256 value)"])
+const transfer = (token: Address, from: Address, to: Address, value: bigint) =>
+  ({ address: token, topics: encodeEventTopics({ abi: TRANSFER, eventName: "Transfer", args: { from, to } }), data: encodeAbiParameters([{ type: "uint256" }], [value]) }) as unknown as Log
+
+describe("a borrow receipt's amount", () => {
+  it("reads the debt token the transaction moved: a borrow's payout plus its fee, a repay's pull less its fee", async () => {
+    const borrowed = harness()
+    borrowed.deps.chain().waitForReceipt = async () => ({ status: "success", logs: [transfer(USDC, BORROW_ROUTER, WALLET, 1_198_800_000n)] })
+    const b = await executeBorrowOnChain(borrowed.deps, intent({ marketId: "weth-usdc-30", assetId: "usdc", amountUsd6: 1_200_000_000n }))
+    expect(b.receipt.executedAmount).toBe(1_200)
+    expect(b.historyItem.executedAmountUsd6).toBe(1_200_000_000n)
+
+    const repaid = harness({ routerAllowance: 2n ** 255n })
+    // A repay that took less than reviewed: 1,500 USDC and its 2 USDC fee.
+    repaid.deps.chain().waitForReceipt = async () => ({ status: "success", logs: [transfer(USDC, WALLET, BORROW_ROUTER, 1_502_000_000n)] })
+    const r = await executeBorrowOnChain(repaid.deps, intent({ actionType: "repay", debtPositionId: "debt:31337:7:1", amountUsd6: 2_000_000_000n }))
+    expect(r.receipt.executedAmount).toBe(1_500)
+    expect(r.historyItem.executedAmountUsd6).toBe(1_500_000_000n)
+  })
+
+  it("keeps the reviewed amount when the logs show no transfer", async () => {
+    const { deps } = harness()
+    const b = await executeBorrowOnChain(deps, intent({ marketId: "weth-usdc-30", assetId: "usdc", amountUsd6: 1_200_000_000n }))
+    expect(b.receipt.executedAmount).toBeUndefined()
+    expect(b.historyItem.executedAmountUsd6).toBe(1_200_000_000n)
+  })
+})
+
 describe("pickCovering", () => {
   const v = (x: bigint) => x
   it("takes the smallest single item that covers the target", () => {
@@ -330,5 +369,81 @@ describe("pickCovering", () => {
   })
   it("takes the largest first until the target is covered", () => {
     expect(pickCovering([5n, 10n, 20n], v, 28n)).toEqual([20n, 10n])
+  })
+})
+
+describe("executeBorrowOnChain from a wallet that sends atomic batches", () => {
+  /** The harness's wallet with an atomic call queue: each `wallet_sendCalls` is kept, nothing is signed. */
+  function batching(deps: ReturnType<typeof harness>["deps"]) {
+    const batches: { to: Address; data: Hex }[][] = []
+    const wallet = async () => {
+      const single = await deps.wallet()
+      return {
+        ...single,
+        batch: {
+          mode: "atomic" as const,
+          queued: [],
+          after: [],
+          sendCalls: async (calls: readonly { to: Address; data: Hex }[]) => (batches.push([...calls]), "batch-1"),
+          waitForCalls: async () => ({ status: "success" as const, hashes: [HASH as Hex] }),
+        },
+      } satisfies BorrowWallet
+    }
+    return { deps: { ...deps, wallet }, batches }
+  }
+  const names = (calls: { to: Address; data: Hex }[]) =>
+    calls.filter((c) => c.to === BORROW_ROUTER).map((c) => decodeFunctionData({ abi: avanaBorrowRouterAbi, data: c.data }).functionName)
+
+  it("pledges in one window: the NFT approval, the fee's exact approval and the pledge, no signature", async () => {
+    const h = harness({ lps: [lp(12n, 60_000_000_000n, KEY_B)] })
+    const { deps, batches } = batching(h.deps)
+    const r = await executeBorrowOnChain(deps, intent({ actionType: "deposit", marketId: "weth-usdc-30", amountUsd6: 40_000_000_000n }))
+    expect(r.result.status).toBe("success")
+    expect(h.signed).toEqual([])
+    expect(h.sent).toEqual([])
+    expect(batches).toHaveLength(1)
+    expect(batches[0]!.map((c) => c.to)).toEqual([NPM, USDC, BORROW_ROUTER])
+    expect(names(batches[0]!)).toEqual(["pledge"])
+  })
+
+  it("pledges a wallet LP and borrows on it in one window", async () => {
+    const h = harness({ lps: [lp(12n, 60_000_000_000n, KEY_B)] })
+    const { deps, batches } = batching(h.deps)
+    const r = await executeBorrowOnChain(deps, intent({ marketId: "weth-usdc-30", assetId: "usdc", amountUsd6: 1_200_000_000n, pledgePositionKey: KEY_B }))
+    expect(r.result.status).toBe("success")
+    expect(h.signed).toEqual([])
+    expect(h.sent).toEqual([])
+    expect(batches).toHaveLength(1)
+    expect(batches[0]!.map((c) => c.to)).toEqual([NPM, USDC, BORROW_ROUTER, BORROW_ROUTER])
+    expect(names(batches[0]!)).toEqual(["pledge", "borrow"])
+  })
+
+  it("repays and removes collateral in one window each: an exact approval and the router call", async () => {
+    for (const action of [
+      intent({ actionType: "repay", debtPositionId: "debt:31337:7:1", amountUsd6: 2_000_000_000n }),
+      intent({
+        actionType: "withdraw",
+        positionId: "collateral:31337:7",
+        payload: { type: "removeCollateral", walletId: WALLET, positionId: "collateral:31337:7", percentBps: 5_000 },
+      }),
+    ]) {
+      const h = harness()
+      const { deps, batches } = batching(h.deps)
+      const r = await executeBorrowOnChain(deps, action)
+      expect(r.result.status).toBe("success")
+      expect(h.signed).toEqual([])
+      expect(h.sent).toEqual([])
+      expect(batches).toHaveLength(1)
+      expect(batches[0]!.map((c) => c.to)).toEqual([USDC, BORROW_ROUTER])
+    }
+  })
+
+  it("borrows as one plain transaction: nothing to set up, no batch", async () => {
+    const h = harness()
+    const { deps, batches } = batching(h.deps)
+    await executeBorrowOnChain(deps, intent({ marketId: "weth-usdc-30", assetId: "usdc", amountUsd6: 1_000_000_000n }))
+    expect(batches).toEqual([])
+    expect(h.sent).toHaveLength(1)
+    expect(h.signed).toEqual([])
   })
 })

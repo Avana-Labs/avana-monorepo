@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { lendDepositMax, sandboxDepositAmount } from "@/app/lib/action-system/adapters/lend-preview-mapper"
+import { lendDepositMax, lendWithdrawCloses, sandboxDepositAmount } from "@/app/lib/action-system/adapters/lend-preview-mapper"
 import { lendReceiptRows, withdrawEarnedRows } from "@/app/components/action-page/lend-action-page-client"
 import { mapBorrowSuccessToActionUi } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
 import { mapLendDepositPreviewToActionUi, mapLendWithdrawPreviewToActionUi } from "@/app/lib/action-system/adapters/lend-preview-mapper"
@@ -55,9 +55,10 @@ describe("the withdraw receipt", () => {
     riskPremiumApy: 0.0099,
   })
 
-  it("keeps the review's Position APY and its green risk premium, as the deposit receipt does", () => {
-    expect(review.rateLabel).toBe("Position APY")
+  it("states the Deposit APY with its green premium, as Deposit does", () => {
+    expect(review.rateLabel).toBe("Deposit APY")
     expect(review.rateValue).toBe("4.05%")
+    expect(review.metrics.find((row) => row.id === "risk-premium")).toMatchObject({ value: "+0.99%", tone: "positive" })
     const success = mapBorrowSuccessToActionUi({
       title: "Withdraw successful",
       receiptHash: "sim-1",
@@ -65,15 +66,45 @@ describe("the withdraw receipt", () => {
       href: "/portfolio",
       preview: review,
     })
-    expect(success.receiptContext).toMatchObject({ rateLabel: "Position APY", rateValue: "4.05%", ratePremium: "+0.99%" })
+    expect(success.receiptContext).toMatchObject({ rateLabel: "Deposit APY", rateValue: "4.05%", ratePremium: "+0.99%" })
   })
 
-  it("keeps the review's earnings, balance and market rows", () => {
+  it("keeps the review's balance and market rows", () => {
     const rows = lendReceiptRows(review)
-    expect(rows.map((row) => row.label)).toEqual(["Annual projected earnings", "Net balance", "Market"])
-    expect(rows[1]!.value).toContain("19,990")
-    expect(rows[1]!.value).toContain("GHO")
-    expect(rows[2]!.value).toBe("GHO · Core")
+    expect(rows.map((row) => row.label)).toEqual(["Net balance", "Market"])
+    expect(rows[0]!.value).toContain("19,990")
+    expect(rows[0]!.value).toContain("GHO")
+    expect(rows[1]!.value).toBe("GHO · Core")
+  })
+})
+
+describe("the full withdraw receipt", () => {
+  const preview = {
+    intent: { id: "withdraw-all" },
+    allowed: true,
+    before: { suppliedAmount: 999.53, suppliedValueUsd: 999.53, currentApy: 0.0293, interestEarned: 1.25 },
+    after: { suppliedAmount: 0, suppliedValueUsd: 0, currentApy: 0, interestEarned: 0 },
+    validationErrors: [],
+    warnings: [],
+  } as unknown as LendTransactionPreview
+  const review = mapLendWithdrawPreviewToActionUi(preview, {
+    symbol: "GHO",
+    amount: 999.53,
+    marketLabel: "GHO",
+    balanceAmount: 999.53,
+    assetPriceUsd: 1,
+    supplyApy: 0.0293,
+    riskPremiumApy: 0.0055,
+  })
+
+  it("closes the position", () => {
+    expect(lendWithdrawCloses(preview)).toBe(true)
+  })
+
+  it("lists the interest earned and the market, never an empty balance", () => {
+    const rows = lendReceiptRows(review, Date.now(), { closed: true })
+    expect(rows.map((row) => row.label)).toEqual(["Interest earned", "Market"])
+    expect(rows[0]!.value).toBe("$1.25")
   })
 })
 
@@ -99,12 +130,12 @@ describe("the deposit receipt", () => {
 
   it("keeps the review's rows in its order, each where it ended, the premium under the APY only", () => {
     const rows = lendReceiptRows(review)
-    expect(rows.map((row) => row.label)).toEqual(["Annual projected earnings", "Net balance", "Wallet balance", "Market", "Lifetime earnings"])
-    expect(rows[1]!.value).toContain("54,607.51 USDT")
-    expect(rows[2]!.value).toContain("USDT")
-    expect(rows[2]!.value).not.toContain("→")
-    expect(rows[3]!.value).toBe("USDT · Core")
-    expect(rows[4]!.value).toBe("$10.84")
+    expect(rows.map((row) => row.label)).toEqual(["Net balance", "Wallet balance", "Market", "Lifetime earnings"])
+    expect(rows[0]!.value).toContain("54,607.51 USDT")
+    expect(rows[1]!.value).toContain("USDT")
+    expect(rows[1]!.value).not.toContain("→")
+    expect(rows[2]!.value).toBe("USDT · Core")
+    expect(rows[3]!.value).toBe("$10.84")
     const success = mapBorrowSuccessToActionUi({ title: "Deposit successful", receiptHash: "sim-2", metrics: review.metrics, href: "/portfolio", preview: review })
     expect(success.receiptContext).toMatchObject({ rateLabel: "Deposit APY", ratePremium: "+0.50%" })
   })

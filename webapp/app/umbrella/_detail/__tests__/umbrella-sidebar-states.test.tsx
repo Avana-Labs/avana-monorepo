@@ -10,6 +10,7 @@ import {
 } from "@/app/lib/umbrella/session"
 import { WrongNetworkStateProvider } from "@/app/lib/web3/wrong-network-context"
 import { UmbrellaSidebar, umbrellaSwapHref } from "../UmbrellaSidebar"
+import { STILL_PENDING } from "@/app/lib/routers/send-messages"
 
 vi.mock("../UmbrellaCoverage", () => ({ UmbrellaRiskMetrics: () => null }))
 
@@ -70,6 +71,7 @@ function session(entries: UmbrellaEntry[], overrides: Partial<UmbrellaSession> =
     entries,
     transaction: undefined,
     busy: false,
+    live: true,
     ...overrides,
   } as unknown as UmbrellaSession
 }
@@ -127,6 +129,31 @@ describe("Umbrella action card states", () => {
       expect(mainButton()).toHaveTextContent("Enter amount")
     },
   )
+
+  it("says a stake still unsettled after the whole wait is pending, never that it went wrong", () => {
+    const transaction = { wallet: WALLET, marketId: "umbrella-gho", action: "stake", amount: units(1), phase: "error", error: STILL_PENDING, pending: true }
+    renderSidebar(session([entry()], { transaction } as unknown as Partial<UmbrellaSession>))
+    expect(screen.getByText("Still pending")).toBeInTheDocument()
+    expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument()
+  })
+
+  it("keeps a held stake on its card with Still pending and a link to Activity, nothing to press", () => {
+    const transaction = { wallet: WALLET, marketId: "umbrella-gho", action: "stake", amount: units(1), phase: "pending", hash: `0x${"ab".repeat(32)}`, pending: true }
+    renderSidebar(session([entry()], { transaction, busy: true } as unknown as Partial<UmbrellaSession>))
+    const notice = screen.getByTestId("action-pending-notice")
+    // Under its "Still pending" title the message does not say it twice.
+    expect(notice).toHaveTextContent("Check Activity for the result.")
+    expect(notice).not.toHaveTextContent(STILL_PENDING)
+    expect(notice.querySelector("a")).toHaveAttribute("href", "/activity")
+    expect(screen.queryByRole("button", { name: /^Stake$/ })).not.toBeInTheDocument()
+  })
+
+  it("reads a send still in flight from its flag, not from its words", () => {
+    const transaction = { wallet: WALLET, marketId: "umbrella-gho", action: "stake", amount: units(1), phase: "error", error: "Noch ausstehend.", pending: true }
+    renderSidebar(session([entry()], { transaction } as unknown as Partial<UmbrellaSession>))
+    expect(screen.getByText("Still pending")).toBeInTheDocument()
+    expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument()
+  })
 
   it("keeps Wait for cooldown for a stake that is still cooling", () => {
     renderSidebar(
@@ -188,7 +215,7 @@ describe("Umbrella action card states", () => {
     expect(screen.queryByTestId("action-status-line")).toBeNull()
   })
 
-  // SQ16: Claim shows what it claims and Review repeats it, at the precision of "You receive": in cents the claim read
+  // Claim shows what it claims and Review repeats it, at the precision of "You receive": in cents the claim read
   // 11.42 while 11.4137 less its 0.0114 fee arrived as 11.4023.
   it("shows the claimable rewards on Claim and in its review", () => {
     const reward = { token: GHO, amount: 11_429_300_000_000_000_000n, symbol: "GHO", decimals: 18 }
@@ -217,6 +244,20 @@ describe("Umbrella action card states", () => {
     )
     expect(mainButton()).toBeDisabled()
     expect(mainButton()).not.toHaveTextContent("Loading")
+  })
+
+  it("waits for the chain read before a kept copy's figures can be acted on", () => {
+    const { rerender } = renderSidebar(session([entry()], { live: false }))
+    fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: "1" } })
+    expect(mainButton()).toBeDisabled()
+    rerender(
+      <TransactAccessContext.Provider value="ready">
+        <UmbrellaContext.Provider value={session([entry()])}>
+          <UmbrellaSidebar marketId="umbrella-gho" onMarketChange={() => undefined} initialTab="stake" />
+        </UmbrellaContext.Provider>
+      </TransactAccessContext.Provider>,
+    )
+    expect(mainButton()).toBeEnabled()
   })
 
   it("keeps its own button for a wallet on another chain: no switch step", () => {

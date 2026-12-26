@@ -69,6 +69,32 @@ describe("Supported Collateral in the Activity History's look", () => {
   })
 })
 
+describe("Supported Collateral's Max LTV", () => {
+  it("reads each pool's factor held under its liquidation threshold / 1.10, as the Borrow tables do", () => {
+    const own = {
+      ...detail,
+      allocation: [
+        // A 70% LTV under an 85% threshold stops at 70%, never 70 / 1.10 (63%).
+        { ...pool("uni-v2-weth-usdc", "WETH / USDC", "0.05%", 62.5, 70), liquidationThresholdPct: 85 },
+        // No threshold read: the factor stands for it (80 / 1.10 = 72.7%, shown 72%).
+        pool("uni-v2-wbtc-usdc", "WBTC / USDC", "0.30%", 37.5, 80),
+      ],
+    } as unknown as AssetDetail
+    render(
+      <TransactAccessContext.Provider value={"ready" as TransactAccess}>
+        <AvanaIdentityContext.Provider value={{ walletId: "w1", walletAddress: "0x1" }}>
+          <BorrowSessionContext.Provider value={{ state: { accounts: {} } } as never}>
+            <AllocationBreakdownCard detail={own} />
+          </BorrowSessionContext.Provider>
+        </AvanaIdentityContext.Provider>
+      </TransactAccessContext.Provider>,
+    )
+    const table = screen.getByRole("table")
+    expect(within(within(table).getByText("WETH / USDC").closest("tr")!).getAllByText("70%").length).toBeGreaterThan(0)
+    expect(within(within(table).getByText("WBTC / USDC").closest("tr")!).getAllByText("72%").length).toBeGreaterThan(0)
+  })
+})
+
 // The Sepolia GHO page listed 42 rows, "USDC / GHO" six times with no fee tier, and raw
 // "univ4-USDC-USDe-100" with broken icons. One row per pair, readable, with its fee tiers.
 describe("Supported Collateral folds a pair's pools into one readable row", () => {

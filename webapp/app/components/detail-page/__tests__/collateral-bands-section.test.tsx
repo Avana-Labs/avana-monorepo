@@ -74,11 +74,18 @@ describe("CollateralBandsSection", () => {
       "Pledged positions",
       "Price range",
       "Max LTV",
-      "Liquidation threshold",
+      "Liquidation at",
       "Liquidation bonus",
     ])
       expect(within(container.querySelector("[data-testid^='collateral-band-']")!).getByText(label)).toBeInTheDocument()
     expect(screen.getByText("Only these fee tiers can be pledged")).toBeInTheDocument()
+  })
+
+  it("shows the safe borrow limit as Max LTV and the collateral factor as Liquidation at", () => {
+    show([band({})])
+    const figure = (label: string) => screen.getByText(label).closest("article")?.textContent ?? ""
+    expect(figure("Max LTV")).toContain("77%")
+    expect(figure("Liquidation at")).toContain("85")
   })
 
   it("shows the newer active range when a pool lists two Custom ranges", () => {

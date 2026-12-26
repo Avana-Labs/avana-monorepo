@@ -27,6 +27,7 @@ describe("requiresOnboarding", () => {
     "/rewards",
     "/actions/borrow",
     "/actions/swap",
+    "/borrow/gho-usdc/repay",
     "/support-center",
     "/onboarding",
     "/portfolios",

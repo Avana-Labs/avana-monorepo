@@ -42,6 +42,7 @@ import { poolLearnLinks, tokenLearnLinks, type LearnLink } from "@/app/lib/detai
 import { isTestnetMode } from "@/app/lib/detail-page/dex-links"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+import { readActionAddress } from "@/app/lib/action-system/action-words"
 
 type BlockProps = {
   children: ReactNode
@@ -130,7 +131,7 @@ function PortfolioPageSkeleton() {
       </div>
 
       {/* The rail (PortfolioRail), beside the chart from lg: For you, then Recent activities, each a title over rows split
-          by hairlines, with no card (V27). */}
+          by hairlines, with no card. */}
       <aside className="min-w-0 space-y-5 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:-mt-2.5">
         {/* For you: on phones the title with its two arrows and one row at a time, as the card draws them; from md
             the title alone over its four rows. */}
@@ -425,7 +426,7 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
                 figure={
                   hero && (hero.figureUsd !== undefined || hero.figure) ? (
                     <MorphPart morphKey={key} part="figure">
-                      {/* The page's own format when the row gave the number (T4), else the row's text. */}
+                      {/* The page's own format when the row gave the number, else the row's text. */}
                       <span className={HERO_FIGURE_CLASS}>
                         {hero.figureUsd !== undefined ? formatChartValue("usdCompact", hero.figureUsd) : hero.figure}
                       </span>
@@ -452,6 +453,8 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
 
 export function RouteContentSkeleton() {
   const pathname = usePathname() ?? ""
+  // An action at its readable address (/earn/usdc/deposit) is no market page.
+  if (readActionAddress(pathname)) return null
   if (/^\/borrow\/[^/]+\/collateral\/[^/]+\/[^/]+/.test(pathname)) return <DetailPageSkeleton product="pool" />
   if (/^\/borrow\/[^/]+\/borrowable\/[^/]+\/[^/]+/.test(pathname)) return <DetailPageSkeleton product="asset" />
   if (/^\/earn\/[^/]+\/[^/]+/.test(pathname)) return <DetailPageSkeleton product="lend" />

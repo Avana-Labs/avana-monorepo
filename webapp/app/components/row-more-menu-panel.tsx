@@ -1,6 +1,6 @@
 "use client"
 
-import { Fragment, useEffect, useState } from "react"
+import { Fragment, useEffect, useRef, useState } from "react"
 import { usePathname } from "next/navigation"
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
 import { ActionSheetLink } from "@/app/components/action-page/action-sheet-link"
@@ -50,6 +50,8 @@ export function RowMoreMenuPanel({
   const [open, setOpen] = useState(Boolean(defaultOpen))
   const pathname = usePathname()
   const [openedOn] = useState(pathname)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const leftOutside = useRef(false)
   useEffect(() => {
     if (pathname !== openedOn) setOpen(false)
   }, [pathname, openedOn])
@@ -60,6 +62,7 @@ export function RowMoreMenuPanel({
     <DropdownMenuPrimitive.Root modal={false} open={open} onOpenChange={setOpen}>
       <DropdownMenuPrimitive.Trigger asChild>
         <button
+          ref={trigger}
           type="button"
           aria-label={label}
           data-testid="row-more-menu"
@@ -74,6 +77,15 @@ export function RowMoreMenuPanel({
           align="end"
           sideOffset={6}
           collisionPadding={12}
+          // Focus goes back to the button without scrolling the page to it; a click elsewhere keeps its own focus.
+          onInteractOutside={() => {
+            leftOutside.current = true
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            if (!leftOutside.current) trigger.current?.focus({ preventScroll: true })
+            leftOutside.current = false
+          }}
           onClick={(event) => event.stopPropagation()}
           className={ROW_MENU_PANEL}
         >

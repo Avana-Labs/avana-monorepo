@@ -31,7 +31,7 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
 vi.mock("@/app/components/action-page/action-flow-header", () => ({ ActionFlowHeader: () => null, ActionFlowSteps: () => null }))
 vi.mock("@/app/components/action-page/processing-narration", () => ({
   ProcessingNarration: () => null,
-  useActionSigned: () => false,
+  useProcessingSteps: () => [],
 }))
 
 import { RewardsActionPageClient } from "@/app/components/action-page/rewards-action-page-client"
@@ -155,6 +155,13 @@ describe("the redeem page", () => {
     type("300")
     expect(primary().disabled).toBe(true)
     expect(primary()).toHaveTextContent("Min 1,000 AVA")
+  })
+
+  it("cannot redeem points kept from the last visit until the live read lands", () => {
+    state.rewards = { ...wallet({ availablePoints: 9000 }), kept: true }
+    render(<RewardsActionPageClient />)
+    type("1000")
+    expect(primary().disabled).toBe(true)
   })
 
   it("cannot continue at the discount limit", () => {

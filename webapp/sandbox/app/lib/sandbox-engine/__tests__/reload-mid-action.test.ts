@@ -12,7 +12,7 @@ import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runti
 const WALLET = "0x0000000000000000000000000000000000000a11"
 const macrotask = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-describe("a Sandbox action interrupted by a reload (X89)", () => {
+describe("a Sandbox action interrupted by a reload", () => {
   it("shows Processing before anything is written: a reload then leaves nothing behind", async () => {
     const order: string[] = []
     await runActionSubmitFlow({

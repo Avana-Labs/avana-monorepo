@@ -24,7 +24,7 @@ import { publishWrongNetworkState, WrongNetworkStateProvider } from "@/app/lib/w
 import { clearWalletDisconnectRequest, useWalletDisconnectRequested } from "@/app/lib/web3/wallet-disconnect-request"
 
 const walletConnectProjectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID ?? ""
-// The headless QA harness seeds a SIWE token without a live wagmi connection, so the SIWE provider must not auto-sign-out on "disconnect" in that mode.
+// The headless test harness seeds a SIWE token without a live wagmi connection, so the SIWE provider must not auto-sign-out on "disconnect" in that mode.
 
 // WalletConnect logs a warning (and silently overrides metadata.url) whenever the configured URL differs from the actual page origin.
 export function resolveAppOrigin() {

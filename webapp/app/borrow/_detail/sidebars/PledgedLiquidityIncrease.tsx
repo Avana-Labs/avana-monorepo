@@ -8,15 +8,18 @@ import { aaveAdapterAbi, avanaBorrowRouterAbi } from "@avana/protocol/abis"
 import { encodeAddLiquidity } from "@avana/protocol/calldata"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { adapterFor, chainBorrowRefs, requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
-import { connectedBorrowWallet, viemRouterChain } from "@/app/lib/borrow-system/chain-execution-viem"
+import { connectedBorrowWallet, tiedWallet, viemRouterChain } from "@/app/lib/borrow-system/chain-execution-viem"
 import { lpValueFee } from "@/app/lib/borrow-system/current-actions"
 import { frontendFeeRules } from "@/app/lib/fees/front-end-fee"
 import { formatTokenAmount } from "@/app/lib/format"
-import { buildPull } from "@/app/lib/routers/pull"
+import { walletCallMode } from "@/app/lib/routers/atomic-batch"
+import { buildPull, planRouterPull } from "@/app/lib/routers/pull"
 import { ROUTERS_UNAVAILABLE, routerAddresses } from "@/app/lib/routers/router-addresses"
 import { sendRouterCall } from "@/app/lib/routers/send"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
-import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wallet-steps"
+import { reportActionFailure, reportWalletCancelled, type WalletStep } from "@/app/lib/routers/wallet-steps"
+import { isSendCancelled, isStillPending } from "@/app/lib/routers/send-messages"
+import { followSendShowing } from "@/app/lib/routers/held-send"
 import type { UserCollateralPosition } from "@/app/lib/borrow-system/model"
 import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
@@ -67,6 +70,8 @@ type Quote = {
   expected: readonly [string, string]
   min: readonly [string, string]
   addedUsd: number
+  /** The wallet's prompts for this increase: one window for a wallet that batches. */
+  walletSteps?: WalletStep[]
 }
 
 /**
@@ -314,7 +319,27 @@ export function PledgedLiquidityIncrease({
       const reserves = refs.debtReserves.filter((r) => r.chainId === market.chainId && r.spoke.toLowerCase() === market.spoke.toLowerCase())
       const { fee, feeReserveId, feeToken } = lpValueFee(frontendFeeRules(), "pledge", addedUsd6, reserves)
       const feeReserve = reserves.find((r) => BigInt(r.reserveId) === feeReserveId)
+      const routers = routerAddresses(market.chainId)
+      const symbolOf = (token: Address) =>
+        token.toLowerCase() === token0.toLowerCase() ? symbols[0] : token.toLowerCase() === token1.toLowerCase() ? symbols[1] : (feeReserve?.assetSlug ?? "").toUpperCase() || undefined
+      const walletSteps = routers
+        ? await planRouterPull({
+            chain: viemRouterChain(client),
+            owner: wallet as Address,
+            chainId: market.chainId,
+            spender: routers.borrowRouter,
+            permit2: routers.permit2,
+            legs: [
+              { token: token0, amount: amount0Desired },
+              { token: token1, amount: amount1Desired },
+              { token: feeToken, amount: fee },
+            ],
+            symbolOf,
+            calls: await walletCallMode(market.chainId),
+          }).catch(() => undefined)
+        : undefined
       setQuote({
+        ...(walletSteps ? { walletSteps } : {}),
         chainId: market.chainId,
         expiresAt: Date.now() + 60_000,
         adapter: adapter.aaveAdapter as Address,
@@ -352,45 +377,57 @@ export function PledgedLiquidityIncrease({
       const routers = routerAddresses(quote.chainId)
       const client = chainPublicClient(quote.chainId)
       if (!routers || !client) throw new Error(t(ROUTERS_UNAVAILABLE))
-      const signer = await connectedBorrowWallet(quote.chainId)
+      // Setup as calls with the router call, as every action sends it: one window for a wallet that batches.
+      const signer = await connectedBorrowWallet(quote.chainId, { calls: "action" })
       if (signer?.account.toLowerCase() !== wallet.toLowerCase()) throw new Error(t("Connect this wallet on the position's network."))
       const chain = viemRouterChain(client)
       const deadline = (await chain.latestBlockTimestamp()) + actionDeadlineSeconds()
-      const pull = await buildPull({
-        chain,
-        wallet: signer,
-        spender: routers.borrowRouter,
-        permit2: routers.permit2,
-        legs: [
-          { token: quote.tokens[0], amount: quote.amounts[0] },
-          { token: quote.tokens[1], amount: quote.amounts[1] },
-          { token: quote.feeToken, amount: quote.fee },
-        ],
-        deadline,
-      })
-      const data = encodeFunctionData({
-        abi: avanaBorrowRouterAbi,
-        functionName: "addLiquidity",
-        args: [quote.adapter, quote.positionKey, quote.amounts, quote.feeReserveId, quote.fee, pull],
-      })
-      // "Submitted" only once the wallet has signed and the chain has the transaction.
-      const sent = await sendRouterCall({
-        chain,
-        wallet: signer,
-        call: { to: routers.borrowRouter, data },
-        onSubmitted: (submitted) => {
-          setHash(submitted)
-          setStage("submitted")
+      // Still pending after the long wait: Review with Confirm locked until it lands, so it is never sent twice.
+      const sent = await followSendShowing(
+        async (follower) => {
+          // Its sends are this page's, whatever else is in flight.
+          const wallet = tiedWallet(signer, follower)
+          const pull = await buildPull({
+            chain,
+            wallet,
+            spender: routers.borrowRouter,
+            permit2: routers.permit2,
+            legs: [
+              { token: quote.tokens[0], amount: quote.amounts[0] },
+              { token: quote.tokens[1], amount: quote.amounts[1] },
+              { token: quote.feeToken, amount: quote.fee },
+            ],
+            deadline,
+          })
+          const data = encodeFunctionData({
+            abi: avanaBorrowRouterAbi,
+            functionName: "addLiquidity",
+            args: [quote.adapter, quote.positionKey, quote.amounts, quote.feeReserveId, quote.fee, pull],
+          })
+          // "Submitted" only once the wallet has signed and the chain has the transaction.
+          return sendRouterCall({
+            chain,
+            wallet,
+            call: { to: routers.borrowRouter, data },
+            onSubmitted: (submitted) => {
+              setHash(submitted)
+              setStage("submitted")
+            },
+          })
         },
-      })
+        (isHeld) => setStage(isHeld ? "review" : "submitted"),
+      )
       if (sent.status !== "success") throw new Error(t("The transaction reverted. Review a fresh quote."))
       setHash(sent.hash)
       setStage("success")
       requestBorrowPositionsRefresh()
     } catch (error) {
       // Every failure reads the same: the review again, and the failure notice under its buttons.
-      if (isUserRejection(error)) reportWalletCancelled(true)
-      else reportActionFailure(increaseFailure(error, t("The increase could not be completed. Check the network and try again.")))
+      if (isUserRejection(error) || isSendCancelled(error)) reportWalletCancelled(true)
+      else
+        reportActionFailure(increaseFailure(error, t("The increase could not be completed. Check the network and try again.")), {
+          pending: isStillPending(error),
+        })
       setStage("review")
     } finally {
       setBusy(false)
@@ -426,6 +463,7 @@ export function PledgedLiquidityIncrease({
           blockedReason: null,
           validationErrors: [],
           warnings: [],
+          ...(quote.walletSteps ? { walletSteps: quote.walletSteps } : {}),
         }
       : null
   const processingPreview: ActionPreviewUi | null = quotedPreview && symbols ? { ...quotedPreview, assetSymbol: symbols[0], borrowSymbol: symbols[1] } : null

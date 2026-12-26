@@ -4,7 +4,7 @@ import { fixedDigits, formatMultiple } from "@/app/lib/format"
 import { useKeptDraft } from "@/app/lib/action-system/use-kept-draft"
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { defaultLoopDebtMarket } from "@/app/lib/loop-system/data"
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react"
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useLayoutEffect, useSyncExternalStore } from "react"
 import { useRouter } from "next/navigation"
 import { rememberLoopShellShape } from "@/app/borrow/_detail/sidebars/SidebarShell"
 import { useLoopSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
@@ -21,6 +21,7 @@ import {
   withLoopExistingPositionAmount,
 } from "@/app/lib/action-system/adapters/loop-preview-mapper"
 import { formatLoopPairLabel } from "@/app/lib/loop-system/market-labels"
+import { smallTokenFigure } from "@/app/lib/action-system/wallet-flow"
 import { mapBorrowSuccessToActionUi, reviewReceiptRows } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
 import { actionReturnParams, useActionClose } from "@/app/components/action-page/action-close"
@@ -61,6 +62,8 @@ import { loopQuoteKey, loopQuoteRequest } from "@/app/lib/loop-system/quote-requ
 import { useAppSettings } from "@/app/lib/settings/app-settings"
 import { LoopDebtAssetSelector, LoopPriceDifferenceNotice } from "@/app/components/action-page/loop-action-controls"
 import { translateLoopMessage } from "@/app/lib/loop-system/messages"
+import { isPendingReason } from "@/app/lib/routers/send-messages"
+import { batchRefusals, subscribeBatchRefusals } from "@/app/lib/routers/atomic-batch"
 import { useLoopPositionCashflow } from "@/app/lib/loop-system/use-loop-cashflow"
 import type { LoopTransactionPreview, LoopTransactionResult } from "@/app/lib/loop-system/contracts"
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
@@ -191,8 +194,66 @@ function receiptMetrics(t: (key: string) => string, result: LoopTransactionResul
     totals.healthFactor >= 2n ** 255n || totals.finalDebt === 0n
       ? Number.POSITIVE_INFINITY
       : Number(totals.healthFactor) / 1e18
-  // The receipt reads like Swap, Deposit and Borrow: the reviewed rows with the executed health factor, no raw NFT liquidity units or extra detail rows (Sepolia run S8 follow-up).
+  // The receipt reads like Swap, Deposit and Borrow: the reviewed rows with the executed health factor, no raw NFT liquidity units or extra detail rows.
   return [{ id: "hf", label: t("Health factor"), value: formatActionHealthFactor(healthFactor), rawAfter: healthFactor }]
+}
+
+/**
+ * What an unwind did on chain, from its `UnwindExecuted` totals and the transfers to the wallet: the debt it repaid,
+ * the debt left, the leverage that leaves and the tokens that came back. Null for a loop, a Sandbox action or a
+ * receipt without totals, which keep the reviewed figures.
+ */
+export function unwindReceiptFigures(
+  result: Pick<LoopTransactionResult, "totals">,
+  market: Pick<LoopMarket, "token0" | "token1" | "debt">,
+  quote: Pick<LoopTransactionPreview, "after"> & Partial<Pick<LoopTransactionPreview, "fees">>,
+): { repaid: number | null; debtAfter: number; debtAfterUsd: number | null; leverage: number | null; received: string | null } | null {
+  const totals = result.totals
+  if (!totals || totals.repaid === undefined) return null
+  const units = (amount: bigint, decimals: number) => Number(amount) / 10 ** decimals
+  const debtAfter = units(totals.finalDebt, market.debt.decimals)
+  const debtAfterUsd = market.debt.priceUsd ? debtAfter * market.debt.priceUsd : null
+  // The liquidity removed is fixed by the reviewed call, so the collateral left is the review's; the debt is the chain's.
+  const collateral = quote.after.collateralValueUsd
+  const leverage =
+    debtAfterUsd != null && collateral > 0 && collateral - debtAfterUsd > 0 ? collateral / (collateral - debtAfterUsd) : null
+  const tokens = [market.debt, market.token0, market.token1]
+  // The fee leaves the wallet after the transfers in, so what is kept is net of it, as the review's "You receive".
+  const feeLeft = new Map<string, number>()
+  for (const fee of quote.fees ?? []) feeLeft.set(fee.symbol, (feeLeft.get(fee.symbol) ?? 0) + Math.max(0, fee.amount))
+  const received = (totals.received ?? []).flatMap(({ token, amount }) => {
+    const known = tokens.find((entry) => entry.address.toLowerCase() === token.toLowerCase())
+    const gross = known ? units(amount, known.decimals) : 0
+    const fee = known ? Math.min(gross, feeLeft.get(known.symbol) ?? 0) : 0
+    if (known && fee > 0) feeLeft.set(known.symbol, (feeLeft.get(known.symbol) ?? 0) - fee)
+    const value = gross - fee
+    return known && value > 1e-9 ? [smallTokenFigure(value, known.symbol)] : []
+  })
+  return {
+    repaid: units(totals.repaid, market.debt.decimals),
+    debtAfter,
+    debtAfterUsd,
+    leverage,
+    received: received.length ? [...new Set(received)].join(" + ") : null,
+  }
+}
+
+/** A receipt's Debt and Net equity rows, from the debt the chain left. */
+function onChainLeadRow(
+  row: ActionMetricRow,
+  onChain: NonNullable<ReturnType<typeof unwindReceiptFigures>>,
+  market: Pick<LoopMarket, "debt">,
+  quote: Pick<LoopTransactionPreview, "after">,
+): ActionMetricRow {
+  if (row.id === "review-debt") {
+    const after = formatActionAmount(onChain.debtAfter, market.debt.symbol, 2)
+    return { ...row, value: after, after }
+  }
+  if (row.id === "review-equity" && onChain.debtAfterUsd != null) {
+    const after = formatActionUsd(Math.max(0, quote.after.collateralValueUsd - onChain.debtAfterUsd), { exact: true })
+    return { ...row, value: after, after }
+  }
+  return row
 }
 
 export function LoopActionPageClient({
@@ -374,6 +435,14 @@ export function LoopActionPageClient({
   const [expiredUi, setExpiredUi] = useState<LoopReviewUi | null>(null)
   const [quoteExpired, setQuoteExpired] = useState(false)
   const [quoteNonce, setQuoteNonce] = useState(0)
+  // A batch the wallet turned down: back on Review the quote is planned again, so a retry shows the prompts that come instead.
+  const refusals = useSyncExternalStore(subscribeBatchRefusals, batchRefusals, () => 0)
+  const quotedRefusals = useRef(refusals)
+  useEffect(() => {
+    if (refusals === quotedRefusals.current || (stage !== "configure" && stage !== "review" && stage !== "error")) return
+    quotedRefusals.current = refusals
+    setQuoteNonce((nonce) => nonce + 1)
+  }, [refusals, stage])
   const cashflow = useLoopPositionCashflow(market, adding ? realPosition : position)
   // A quote is reviewed and signed only while it answers them: a changed amount or target keeps Review disabled until its own quote lands (a stale quote once repaid 10x the typed debt).
   const requested = useMemo(
@@ -403,7 +472,7 @@ export function LoopActionPageClient({
 
   // Deleverage's field unit: the debt token at its price, else USD (a token without a price cannot be converted).
   const debtPriceUsd = market?.debt.priceUsd && market.debt.priceUsd > 0 ? market.debt.priceUsd : null
-  // A stablecoin debt repays in cents, any other token in about a cent's worth, as the debt card states it: the field read "17,070.836625" GHO (SQ25).
+  // A stablecoin debt repays in cents, any other token in about a cent's worth, as the debt card states it: the field read "17,070.836625" GHO.
   const repayDecimals =
     debtPriceUsd && market && !isStableSymbol(market.debt.symbol) ? tokenInputDecimals(debtPriceUsd) : 2
   const repayUsd = useMemo(() => {
@@ -633,7 +702,7 @@ export function LoopActionPageClient({
         needsAllowance: false,
         timeoutMs: 0,
         onStage: setStage,
-        execute: () => {
+        execute: (follow) => {
           // Right before signing, the inputs must still be the ones this quote answers; if not, back to review.
           const changed: LoopTransactionResult = {
             id: quote.intent.id,
@@ -645,7 +714,7 @@ export function LoopActionPageClient({
           }
           const sent =
             requestedKeyRef.current === executedKey
-              ? session.executeTransaction(quote.intent, reviewed, quote)
+              ? session.executeTransaction(quote.intent, reviewed, quote, follow)
               : Promise.resolve(changed)
           return sent.then((receipt) => ({
             ...receipt,
@@ -662,20 +731,27 @@ export function LoopActionPageClient({
         setQuoteNonce((nonce) => nonce + 1)
         return
       }
-      if (result.status !== "success")
-        throw new Error(translateLoopMessage(t, result.error ?? "The transaction failed."))
+      if (result.status !== "success") {
+        const reason = result.error ?? "The transaction failed."
+        // A send still in flight keeps its own words, so the notice reads "Still pending" in every language.
+        throw isPendingReason(reason) ? new Error(reason) : new Error(translateLoopMessage(t, reason))
+      }
 
+      // An unwind's receipt is the chain's: the debt it repaid, the debt left and what came back, never the review's estimate.
+      const onChain = quote.intent.actionType === "loop" ? null : unwindReceiptFigures(result, market, quote)
       // The receipt states what was executed: the signed quote's leverage, never the field's.
       const target =
-        Number.isFinite(quote.after.leverage) && quote.after.leverage >= 1
+        onChain?.leverage ??
+        (Number.isFinite(quote.after.leverage) && quote.after.leverage >= 1
           ? quote.after.leverage
-          : (quote.intent.targetLeverage ?? 1)
+          : (quote.intent.targetLeverage ?? 1))
       const debtDeltaUsd = quote.after.debtValueUsd - quote.before.debtValueUsd
       const debtMovedUsd = kind !== "close" && Number.isFinite(debtDeltaUsd) && debtDeltaUsd !== 0 ? Math.abs(debtDeltaUsd) : null
       const debtAdded = debtDeltaUsd > 0
+      const repaidLabel = onChain?.repaid != null ? formatActionAmount(onChain.repaid, market.debt.symbol, 2) : null
       const executedMetrics = receiptMetrics(t, result)
       const success = mapBorrowSuccessToActionUi({
-        // Short headline for every Loop receipt: "Loop successful", never "Increase leverage successful" (Sepolia run S8).
+        // Short headline for every Loop receipt: "Loop successful", never "Increase leverage successful".
         title: kind === "close" ? t("Close successful") : t(`${receiptVerb} successful`),
         receiptHash: result.hash || null,
         receiptChainId: result.chainId,
@@ -686,15 +762,18 @@ export function LoopActionPageClient({
         ],
         href: dashboardHrefForProduct("loop"),
         primaryCtaLabel: successDashboardCtaLabel("loop"),
-        // A loop's headline is the debt it adds, the base of its platform fee, not the $10 top-up (prod-test #21). Every leverage change shows the debt it moved, never the collateral value (Sepolia run S8).
+        // A loop's headline is the debt it adds, the base of its platform fee, not the $10 top-up. Every leverage change shows the debt it moved, never the collateral value.
         preview:
           debtMovedUsd != null
             ? {
                 ...reviewedUi,
-                amountUsd: debtMovedUsd,
-                amountLabel: debtPriceUsd
-                  ? formatActionAmount(debtMovedUsd / debtPriceUsd, market.debt.symbol, 2)
-                  : formatActionUsd(debtMovedUsd),
+                amountUsd: !debtAdded && onChain?.repaid != null && debtPriceUsd ? onChain.repaid * debtPriceUsd : debtMovedUsd,
+                amountLabel:
+                  !debtAdded && repaidLabel
+                    ? repaidLabel
+                    : debtPriceUsd
+                      ? formatActionAmount(debtMovedUsd / debtPriceUsd, market.debt.symbol, 2)
+                      : formatActionUsd(debtMovedUsd),
                 rateLabel: t("Borrow APY"),
                 // The base rate, the risk premium on its own green row under it, as the review and every Borrow receipt show them; never the two merged into one figure.
                 rateValue: formatActionPercent(loopBaseBorrowApy(quote.rates.borrowApy, market.debt.riskPremiumBps) * 100),
@@ -710,14 +789,18 @@ export function LoopActionPageClient({
               // The review's own rows in its words ("Total collateral", "Debt"), with the executed health factor; the rate has its own row above them.
               receiptRows:
                 kind === "close"
-                  ? reviewReceiptRows({ metrics: success.metrics, marketValue: "" }, CLOSE_RECEIPT_SKIPS)
+                  ? onChain
+                    ? [{ id: "debt-repaid", label: t("Debt repaid"), value: repaidLabel ?? "" }]
+                    : reviewReceiptRows({ metrics: success.metrics, marketValue: "" }, CLOSE_RECEIPT_SKIPS)
                   : [
                       { id: "leverage", label: "Leverage", value: formatMultiple(target) },
                       ...reviewReceiptRows(
                         {
                           metrics: [
                             ...success.metrics.filter((row) => !LEAD_ROW_RESTATED_METRICS.has(row.id)),
-                            ...(reviewedUi.leadRows ?? []).filter((row) => row.id !== "review-leverage"),
+                            ...(reviewedUi.leadRows ?? [])
+                              .filter((row) => row.id !== "review-leverage")
+                              .map((row) => (onChain ? onChainLeadRow(row, onChain, market, quote) : row)),
                           ],
                           marketValue: reviewedUi.marketValue || market.pairLabel,
                         },
@@ -726,6 +809,14 @@ export function LoopActionPageClient({
                     ],
               receiptContext: {
                 ...success.receiptContext,
+                // What reached the wallet, from the transaction's transfers: the LP back on a close, and any token.
+                ...(onChain
+                  ? {
+                      walletReceives:
+                        [kind === "close" ? `${market.pairLabel} LP` : null, onChain.received].filter(Boolean).join(" + ") ||
+                        undefined,
+                    }
+                  : {}),
                 ...(debtMovedUsd != null && loopRiskPremiumLabel(quote.rates.borrowApy, market.debt.riskPremiumBps)
                   ? { ratePremium: loopRiskPremiumLabel(quote.rates.borrowApy, market.debt.riskPremiumBps)! }
                   : {}),
@@ -976,7 +1067,7 @@ export function LoopActionPageClient({
     )
   }
 
-  // One frame from form to receipt: the page title stays put at every stage, never swapped for a review heading (B1t).
+  // One frame from form to receipt: the page title stays put at every stage, never swapped for a review heading.
   const hideTitle = embedded
   const isHomeLayout = embedded && layout === "home"
   const shellDensity = sidebar ? "sidebar" : isHomeLayout ? "home" : "default"
@@ -1017,6 +1108,23 @@ export function LoopActionPageClient({
     kind === "loop" && quote?.allowed ? quote.after.debtValueUsd : (position?.debtValueUsd ?? 0)
   // Deleverage's debt card is its input: the debt to repay, with Max for all of it.
   const repaying = kind === "deleverage" && position != null
+  // The line under the repay field states what the chain's quote repays (the unwind swap decides it), never the typed
+  // amount's own value; while that quote is read it is a grey bar.
+  const typedRepayUnits = parsePositiveActionAmount(repayInput)
+  const repayQuoted = repaying && typedRepayUnits != null && typedRepayUnits <= debtInRepayUnit + 1e-9
+  const chainRepayUsd = repayQuoted && quoteCurrent && quote?.allowed ? quote.amounts.repaidUsd : null
+  const repayUsdPending = repayQuoted && !quoteCurrent
+  const repayUsdLabel =
+    chainRepayUsd == null || !market
+      ? undefined
+      : Math.abs(chainRepayUsd - (repayUsd ?? 0)) < 0.01
+        ? formatActionUsd(chainRepayUsd, { exact: true })
+        : t("Repays {amount}").replace(
+            "{amount}",
+            debtPriceUsd != null
+              ? formatActionAmount(chainRepayUsd / debtPriceUsd, market.debt.symbol)
+              : formatActionUsd(chainRepayUsd, { exact: true }),
+          )
   const loopNeutral = kind === "loop" && !openingNew && !hasUserInput
   const debtCard = market ? (
     <LoopDebtCard
@@ -1037,7 +1145,7 @@ export function LoopActionPageClient({
       }
       leverageBefore={kind === "loop" && realPosition && !openingNew ? realPosition.leverage : undefined}
       currentDebt={kind !== "loop" || !quote?.allowed}
-      // A held loop shows the debt it carries, never "0" (P10); a wallet with no loop shows the empty box.
+      // A held loop shows the debt it carries, never "0"; a wallet with no loop shows the empty box.
       empty={loopNeutral && !((position?.debtValueUsd ?? 0) > 0)}
       footer={debtFooter}
       repay={
@@ -1048,6 +1156,8 @@ export function LoopActionPageClient({
               onAmountChange: handleRepayChange,
               onMax: handleRepayMax,
               readOnly: !repaying,
+              ...(repayUsdLabel ? { usdLabel: repayUsdLabel } : {}),
+              usdPending: repayUsdPending,
             }
           : undefined
       }
@@ -1089,7 +1199,7 @@ export function LoopActionPageClient({
           : market
             ? t(STATUS_LINES.noLp)
             : t("No position")
-  // The button's next step when there is nothing to act on (empty-states spec, section 4): the button is the only text. Over the wallet's budget the button says why, not "Invalid amount" (prod-test #26).
+  // The button's next step when there is nothing to act on (empty-states spec, section 4): the button is the only text. Over the wallet's budget the button says why, not "Invalid amount".
   const overBudget =
     takesAmount && session.positionsLoaded && Number.parseFloat(openAmount.replace(/,/g, "")) > openBudgetUsd + 0.005
   const pledgeBand = unpledgedBand ?? market?.bands[0]
@@ -1278,7 +1388,8 @@ export function LoopActionPageClient({
           preview={
             requested && previewUi && (quoteCurrent || previewUi.allowed)
               ? // The button appends the preview's amount to the verb; a leverage change reads two words alone.
-                leverageChange || kind === "close"
+                // Reduce leverage names the chain's resulting leverage, so none until its own quote lands.
+                leverageChange || kind === "close" || (kind === "deleverage" && !quoteCurrent)
                 ? { ...previewUi, amountLabel: "" }
                 : previewUi
               : null

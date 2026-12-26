@@ -202,25 +202,45 @@ describe("Activity: in-flight transactions are rows", () => {
     expect(screen.queryByTestId("activity-intent-row")).toBeNull()
   })
 
-  it("names an in-flight row's token from its receipt, and its approval's, opening the in-app receipt", () => {
-    rememberIntentToken(H2, { symbol: "GHO", amountLabel: "100 GHO" })
-    state.intents = [
-      { ...intent(H1, "approve", "included"), submittedAt: Date.now() - 50_000 },
-      { ...intent(H2, "deposit", "included"), submittedAt: Date.now() - 46_000 },
-    ]
+  const renderPanel = () =>
     render(
       <DisplayPreferencesProvider>
         <RecentActivity rows={[]} walletId={WALLET} maxRows={8} variant="panel" />
       </DisplayPreferencesProvider>,
     )
+
+  it("names an in-flight row's token from its receipt, its approval folded into it, opening the in-app receipt", () => {
+    rememberIntentToken(H2, { symbol: "GHO", amountLabel: "100 GHO" })
+    state.intents = [
+      { ...intent(H1, "approve", "included"), submittedAt: Date.now() - 50_000 },
+      { ...intent(H2, "deposit", "included"), submittedAt: Date.now() - 46_000 },
+    ]
+    renderPanel()
     const rows = screen.getAllByTestId("activity-rail-row")
-    expect(rows).toHaveLength(2)
+    expect(rows).toHaveLength(1)
     expect(rows[0]).toHaveTextContent("Deposit GHO")
     expect(rows[0]).toHaveTextContent("100 GHO")
     expect(rows[0]!.querySelector("img, [data-token-icon], svg")).not.toBeNull()
-    expect(rows[1]).toHaveTextContent("Approve GHO")
+    expect(screen.queryByText(/Approve/)).not.toBeInTheDocument()
     fireEvent.click(rows[0]!)
     expect(push).toHaveBeenCalledWith(`/activity/${H2}`)
+  })
+
+  it("keeps an approval no action follows as its own row, named with its own token", () => {
+    rememberIntentToken(H1, { symbol: "USDC" })
+    rememberIntentToken(H2, { symbol: "GHO", amountLabel: "100 GHO" })
+    state.intents = [
+      { ...intent(H2, "deposit", "included"), submittedAt: Date.now() - 300_000 },
+      { ...intent(H1, "approve", "included"), submittedAt: Date.now() - 20_000 },
+    ]
+    renderPanel()
+    const rows = screen.getAllByTestId("activity-rail-row")
+    expect(rows).toHaveLength(2)
+    const approval = rows.find((node) => node.textContent?.includes("Approve"))!
+    expect(approval).toHaveTextContent("Approve USDC")
+    expect(approval).not.toHaveTextContent("GHO")
+    fireEvent.click(approval)
+    expect(push).toHaveBeenCalledWith(`/activity/${H1}`)
   })
 })
 

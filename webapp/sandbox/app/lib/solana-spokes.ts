@@ -98,7 +98,7 @@ export function solanaPoolFaqs(args: {
   ]
 }
 
-/** Real on-chain pool accounts (live DEX APIs, 2026-12-01). Pools without a verified address are omitted. */
+/** Real on-chain pool accounts (live DEX APIs). Pools without a verified address are omitted. */
 export const SOLANA_POOL_ADDRESSES: Readonly<Record<string, string>> = {
   "raydium-clmm-sol-usdc": "3ucNos4NbumPLZNWztqGHNFFgkHeRMBQAVemeeomsUxv",
   "raydium-clmm-ray-sol": "2AXXcN6oN9bBT5owwmTH53C7QHUXvhLeu718Kqt8rvY2",

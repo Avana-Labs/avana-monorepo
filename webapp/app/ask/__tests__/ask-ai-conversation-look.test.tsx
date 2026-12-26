@@ -1,4 +1,4 @@
-import { cleanup } from "@testing-library/react"
+import { cleanup, fireEvent, render } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 /**
@@ -14,8 +14,25 @@ vi.mock("../components/ask-ai-side-panel", () => ({
   AskAISettingsMenu: () => null,
 }))
 import { formatAskAIQuotes, splitAskAIQuotes } from "../components/ask-ai-quote"
+import { DirectUserMessage } from "../components/ask-ai-thread"
 
 afterEach(cleanup)
+
+describe("a question's time", () => {
+  it("shows on a touch screen when the question is tapped, and goes on the next tap", () => {
+    const message = { id: "u1", role: "user", content: [{ type: "text", text: "Borrow 20 GHO" }], createdAt: new Date(2026, 0, 2, 9, 30), attachments: [], metadata: { custom: {} } }
+    const { container } = render(<DirectUserMessage message={message as never} />)
+    const time = container.querySelector("time")!
+    expect(time.className).not.toMatch(/(^|\s)opacity-100(\s|$)/)
+    fireEvent.pointerUp(container.firstElementChild!, { pointerType: "touch" })
+    expect(time.className).toMatch(/(^|\s)opacity-100(\s|$)/)
+    fireEvent.pointerUp(container.firstElementChild!, { pointerType: "touch" })
+    expect(time.className).not.toMatch(/(^|\s)opacity-100(\s|$)/)
+    // A mouse click is not a tap: hover shows it.
+    fireEvent.pointerUp(container.firstElementChild!, { pointerType: "mouse" })
+    expect(time.className).not.toMatch(/(^|\s)opacity-100(\s|$)/)
+  })
+})
 
 describe("quotes", () => {
   it("go first in the question as > lines and come back out of it", () => {
