@@ -5,7 +5,7 @@ import { ASK_AI_PRICE_SYMBOLS } from "./symbols"
 import { pairSymbols } from "./sandboxSnapshot"
 
 /** "Can you pledge the LP that I have" opens the Pledge card on that LP. Which LP it means is read here, from the question and the wallet's unpledged LPs, so the card never depends on the model finding a market id. */
-export type UnpledgedLp = { pair: string; venue: string; marketId: string; valueUsd: number; canBorrowIfPledgedUsd?: number }
+export type UnpledgedLp = { pair: string; venue: string; marketId: string; valueUsd: number; canBorrowIfPledgedUsd?: number; maxLtvPct?: number; riskPremiumBps?: number }
 
 export type PledgeProposal = {
   proposed: true
@@ -27,6 +27,11 @@ export type PledgeAnswer =
 const POINTS_BACK = /\b(it|that|this|them|those|these|that one|this one)\b/i
 const DESCRIBES = /\b(?:that|which) (?:i|we)(?:['\u2019]ve)?\b/gi
 const SMALLEST = /\b(smallest|lowest|cheapest)\b/i
+// "My safest LP" means the one the app trusts most: the highest Max LTV, then the lowest risk premium. Read before SMALLEST, so "lowest-risk" never means the smallest.
+const SAFEST = /\b(safest|safer|safe|least risky|less risky|lowest[- ]risk|most secure)\b/i
+const maxLtvOf = (row: UnpledgedLp) => row.maxLtvPct ?? (row.valueUsd > 0 ? ((row.canBorrowIfPledgedUsd ?? 0) / row.valueUsd) * 100 : 0)
+const safestFirst = (a: UnpledgedLp, b: UnpledgedLp) =>
+  maxLtvOf(b) - maxLtvOf(a) || (a.riskPremiumBps ?? Infinity) - (b.riskPremiumBps ?? Infinity) || b.valueUsd - a.valueUsd
 
 const wrapped = (symbol: string) => (symbol === "eth" ? "weth" : symbol === "btc" ? "wbtc" : symbol)
 
@@ -96,7 +101,7 @@ export function pledgeAnswer(prompt: string, lps: readonly UnpledgedLp[], pledge
     return { kind: "none" }
   }
   if (matches.length > 1 && !named.length && POINTS_BACK.test(prompt.replace(DESCRIBES, " "))) return { kind: "choose" }
-  const lp = SMALLEST.test(prompt) ? matches[matches.length - 1]! : matches[0]!
+  const lp = SAFEST.test(prompt) ? [...matches].sort(safestFirst)[0]! : SMALLEST.test(prompt) ? matches[matches.length - 1]! : matches[0]!
   return {
     kind: "card",
     lp,

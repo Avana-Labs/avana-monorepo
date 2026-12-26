@@ -90,6 +90,8 @@ export const sandboxSnapshotValidator = v.object({
         marketId: v.string(),
         valueUsd: v.number(),
         canBorrowUsd: optionalNumber,
+        maxLtvPct: optionalNumber,
+        riskPremiumBps: optionalNumber,
       }),
     ),
   ),
@@ -457,6 +459,8 @@ export function sandboxPledgeTargets(snapshot: SandboxSnapshot) {
               marketId: row.marketId,
               valueUsd: wholeCents(row.valueUsd),
               ...(row.canBorrowUsd !== undefined ? { canBorrowIfPledgedUsd: wholeCents(row.canBorrowUsd) } : {}),
+              ...(row.maxLtvPct !== undefined ? { maxLtvPct: row.maxLtvPct } : {}),
+              ...(row.riskPremiumBps !== undefined ? { riskPremiumBps: row.riskPremiumBps } : {}),
             })),
         }
       : {}),

@@ -162,6 +162,9 @@ describe("the wallet's unpledged LPs", () => {
     expect(rows[1]!.canBorrowUsd).toBeCloseTo((1_979.715 * 0.9) / 1.1, 5)
     // A higher liquidation threshold: the Max LTV sets it, never Max LTV / 1.10.
     expect(rows[0]!.canBorrowUsd).toBeCloseTo(2_500 * 0.775, 5)
+    // Each market's Max LTV goes with it, so "my safest LP" can be read.
+    expect(rows.map((row) => row.maxLtvPct)).toEqual([77.5, 90])
+    expect(buildSandboxSnapshot(input({ walletLps: rows })).walletLps!.map((row) => row.maxLtvPct)).toEqual([77.5, 90])
     expect(buildSandboxSnapshot(input({ walletLps: rows })).walletLpTotals!.canBorrowUsd).toBeCloseTo(2_500 * 0.775 + (1_979.715 * 0.9) / 1.1, 5)
     expect(walletLpRows(state, null)).toEqual([])
     // Sent rounded as the pages show it: the server's cut of the raw value read a cent low in a reply.
