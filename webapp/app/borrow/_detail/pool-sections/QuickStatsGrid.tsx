@@ -85,7 +85,7 @@ function StatsGrid({ stats, columns = 3 }: { stats: QuickStatLike[]; columns?: 3
               {tooltip ? <ActionMetricHelp text={tooltip} topic={stat.label} /> : null}
             </div>
             <div className="mt-1.5 font-data text-[20px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[22px]">
-              {stat.translateValue ? t(stat.value) : serverCompactUsd(stat.value, ctx)}
+              {stat.translateValue || stat.value === "Unlimited" ? t(stat.value) : serverCompactUsd(stat.value, ctx)}
             </div>
             {stat.riskPremiumLabel ? (
               <div className="mt-1 font-data text-[13px] tabular-nums text-success rtl:text-right" data-testid="risk-premium-label">

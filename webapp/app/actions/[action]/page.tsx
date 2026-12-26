@@ -82,10 +82,20 @@ function readableHref(word: string, query: Query): string {
   return `/${path}${shown.size ? `?${shown.toString()}` : ""}`
 }
 
+/** The pool or asset a readable address names on this network, or null when the network does not list it. */
+async function slugTargetOf(product: ActionProduct, slug: string) {
+  const network = addressNetworkOfMode(await readNetworkMode()) ?? "sepolia"
+  const target = actionSlugTarget(product, network, slug)
+  if (target || network !== "sepolia") return target
+  await readChainAddressesNow()
+  return actionSlugTarget(product, network, slug)
+}
+
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   await connection()
   const { action: word } = await params
-  const action = actionOf(word, await searchParams)
+  const query = await searchParams
+  const action = actionOf(word, query)
   if (!action) {
     return buildSeoMetadata({
       title: "Action unavailable",
@@ -96,6 +106,11 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
   const title = ACTION_TITLES[action.product]?.[action.kind] ?? "Action"
   // A reload is not same-origin either: the tab keeps the action's title while the gate checks it, and names a refused link itself.
   if (!openedFromApp(await headers())) return { title: await localizedTitle(title), robots: { index: false } }
+  // A pool this network does not list opens the not-found page, under its title.
+  const slug = readParam(query.__slug)?.toLowerCase()
+  if (action.readable && slug && !(await slugTargetOf(action.product, slug))) {
+    return { title: await localizedTitle("Page not found"), robots: { index: false } }
+  }
   return buildSeoMetadata({
     title: await localizedTitle(title),
     description: `Complete your ${title.toLowerCase()} transaction on Avana.`,
@@ -117,12 +132,7 @@ export default async function ActionPage({ params, searchParams }: PageProps) {
   if (!action.readable) return <OldActionLinkRedirect product={product} kind={kind} query={shown} />
 
   const slug = readParam(query.__slug)?.toLowerCase()
-  const network = addressNetworkOfMode(await readNetworkMode()) ?? "sepolia"
-  let target = slug ? actionSlugTarget(product, network, slug) : null
-  if (slug && !target && network === "sepolia") {
-    await readChainAddressesNow()
-    target = actionSlugTarget(product, network, slug)
-  }
+  const target = slug ? await slugTargetOf(product, slug) : null
   // A pool the network does not list is not found, as its market page is.
   if (slug && !target) notFound()
 

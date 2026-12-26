@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils"
 import { fixedDigits } from "@/app/lib/format"
+import { bidiFigure } from "@/app/lib/currency/locale-digits"
 
 type Format = "percent" | "number" | "bps"
 
@@ -78,10 +79,7 @@ export function DeltaPill({
         className,
       )}
     >
-      <span>
-        {sign}
-        {formatDelta(rounded, format, digits)}
-      </span>
+      <span>{bidiFigure(`${sign}${formatDelta(rounded, format, digits)}`)}</span>
       {label ? <span>{label}</span> : null}
     </span>
   )

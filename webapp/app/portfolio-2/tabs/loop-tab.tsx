@@ -214,6 +214,7 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
                       venue={loopVenue(row.market)}
                       detail={t("{amount} available · at {leverage}×")
                         .replace("{amount}", m(summary(row.valueUsd)))
+                        .replace("{leverage}×", formatMultiple(row.market.targetLeverage ?? row.market.maxLeverage))
                         .replace("{leverage}", fixedDigits(row.market.targetLeverage ?? row.market.maxLeverage, 2))}
                       figure={signedPct(netPct)}
                       figureToneClassName={netClass(netPct)}

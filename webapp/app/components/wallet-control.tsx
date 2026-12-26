@@ -31,7 +31,7 @@ function ConnectedWalletSlot({ size }: { size: WalletControlSize }) {
   const ref = useWalletSlotRef(size === "mobile" ? "wallet-control-mobile" : "wallet-control-desktop")
   const token = useSiweToken()
   const { cta } = walletButtonClasses(size)
-  // Until the SDK's control lands in the slot (the first click of a visit downloads it), the header keeps a control in its place: "Connecting…" in the Connect button's box, or the signed-in wallet's pill.
+  // Until the SDK's control lands in the slot (the first click of a visit downloads it), the header keeps a control in its place: the Connect button's own words (no wallet is picked yet), or the signed-in wallet's pill.
   const [asked, setAsked] = useState(false)
   const fallback = token?.wallet ? (
     <AccountTrigger
@@ -46,7 +46,7 @@ function ConnectedWalletSlot({ size }: { size: WalletControlSize }) {
     />
   ) : (
     <span className={buttonVariants({ ...WALLET_CTA_BUTTON, className: cta })} aria-hidden>
-      <WalletCtaText size={size} connecting />
+      <WalletCtaText size={size} connecting={false} />
     </span>
   )
   return (

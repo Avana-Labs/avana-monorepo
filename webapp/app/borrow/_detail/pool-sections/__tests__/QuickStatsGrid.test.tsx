@@ -12,7 +12,19 @@ vi.mock("@/app/components/display-preferences", () => ({
   }),
 }))
 
+vi.mock("@/app/lib/i18n/use-translation", () => ({
+  useTranslation: () => ({ t: (key: string) => (key === "Unlimited" ? "無制限" : key), language: "EN" }),
+}))
+
 afterEach(cleanup)
+
+describe("QuickStatsGrid words", () => {
+  it("translates an Unlimited cap instead of printing it in English", () => {
+    render(<QuickStatsGrid detail={{ quickStats: [{ id: "depositCapacity", label: "Deposit capacity", value: "Unlimited" }] }} />)
+    expect(screen.getByText("無制限")).toBeInTheDocument()
+    expect(screen.queryByText("Unlimited")).toBeNull()
+  })
+})
 
 const detail = {
   quickStats: [

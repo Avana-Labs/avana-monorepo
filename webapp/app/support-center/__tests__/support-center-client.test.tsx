@@ -70,6 +70,26 @@ afterEach(() => {
 })
 
 describe("Support Center", () => {
+  it("offers Loop's problems, not only how it works", () => {
+    render(<SupportCenterClient />)
+    fireEvent.change(screen.getByLabelText("Category"), { target: { value: "loop" } })
+    const topics = [...(screen.getByLabelText("Topic") as HTMLSelectElement).options].map((option) => option.value)
+    expect(topics).toEqual(expect.arrayContaining(["how-loop-works", "loop-pending", "loop-close", "loop-health"]))
+  })
+
+  it("gives every category a topic for when something goes wrong", () => {
+    render(<SupportCenterClient />)
+    for (const [category, topic] of [
+      ["earn-umbrella", "cannot-withdraw"],
+      ["borrowing-capacity", "transaction-failed"],
+      ["health-liquidation", "low-health"],
+      ["swap-rewards", "swap-less"],
+    ]) {
+      fireEvent.change(screen.getByLabelText("Category"), { target: { value: category } })
+      const topics = [...(screen.getByLabelText("Topic") as HTMLSelectElement).options].map((option) => option.value)
+      expect(topics).toContain(topic)
+    }
+  })
 
   it("sends a draft prefilled through ?message= and confirms once the backend has it", async () => {
     openAt(`?message=${encodeURIComponent(DRAFT)}`)

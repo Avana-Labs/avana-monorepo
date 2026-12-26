@@ -35,7 +35,16 @@ export function ActionLinkGate() {
     else setRefused(true)
   }, [router])
   useEffect(() => {
-    if (refused) document.title = `${t("Page not found")} | Avana`
+    if (!refused) return
+    const title = `${t("Page not found")} | Avana`
+    const keep = () => {
+      if (document.title !== title) document.title = title
+    }
+    keep()
+    // The page's own title (the action's) can land after this, streamed in with its metadata: the refused page keeps its own.
+    const observer = new MutationObserver(keep)
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true })
+    return () => observer.disconnect()
   }, [refused, t])
   return refused ? (
     <NotFoundContent />

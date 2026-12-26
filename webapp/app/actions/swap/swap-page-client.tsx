@@ -6,7 +6,9 @@ import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import type { ReactNode } from "react"
 
 import { usePreloadActionStages } from "@/app/lib/action-system/preload-action-stages"
-import { localizeDecimalInput, maxFillAmount, tokenInputDecimals, typedAmount } from "@/app/lib/action-system/amount-input"
+import { cutDecimals, localizeDecimalInput, maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
+import { useAmountInput } from "@/app/components/action-page/use-amount-input"
+import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-settings"
 import { DEFAULT_SELL_ASSET_ID, defaultSellAssetId } from "@/app/lib/swap-system/default-sell-asset"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
@@ -22,6 +24,8 @@ import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
 import { PercentChips, QuickPickIcons, fractionAmount } from "@/app/components/action-page/field-quick-chips"
 import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
+import { SwapPriceNotice } from "@/app/components/action-page/swap-price-notice"
+import { quoteDeviation } from "@/app/lib/swap-system/quote-deviation"
 import { useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
 import { useSwapWalletSteps } from "@/app/lib/swap-system/use-swap-wallet-steps"
 import { feeUsdLabel } from "@/app/lib/action-system/wallet-flow"
@@ -54,6 +58,7 @@ import {
   quoteStateOf,
   slippageValueLabel,
   swapButtonState,
+  pairSwapFeeBps,
   swapFeeUsd,
   swapNetworkCostLabel,
   swapRestrictionLabel,
@@ -488,6 +493,7 @@ export function SwapPageClient({
     inputPriceUsd,
     outputPriceUsd,
     preview: previewUi,
+    feeBps: pairSwapFeeBps(inputAsset?.symbol, outputAsset?.symbol, frontendFeeBps("swap")),
   })
   const steadyOutput = steady.outputAmount
   const fallbackConversion =
@@ -500,6 +506,9 @@ export function SwapPageClient({
     swap.balancesLoaded && !validation.valid && inputAsset && validation.reason && validation.reason !== "invalid_amount"
       ? swapRestrictionLabel(validation.reason, inputAsset, t, formatAmount, NATIVE_GAS_RESERVE_ETH)
       : null
+  const deviation = restriction
+    ? null
+    : quoteDeviation({ inputAmount: quoteAmount, outputAmount: steadyOutput, inputPriceUsd, outputPriceUsd, impactPct: priceImpactPct })
   const canFlip = Boolean(inputAssetId && outputAssetId) && !(noEthSells && outputAsset?.isNative)
   const flipTokens = () => {
     if (!canFlip || !inputAssetId || !outputAssetId) return
@@ -682,6 +691,7 @@ export function SwapPageClient({
               {outcome.message}
             </div>
           ) : null}
+          <SwapPriceNotice deviation={deviation} />
           {/* One action button only: the page's close (x) leaves it (decision 11). */}
           <ActionMainButton
             state={buttonState}
@@ -773,15 +783,19 @@ function SwapAssetField({
   const { t } = useTranslation()
   const showDollarAmounts = useOptionalDisplayPreferences()?.showDollarAmounts ?? true
   const asset = SWAP_ASSETS.find((item) => item.id === assetId)
+  const inputRef = useRef<HTMLInputElement>(null)
+  // The typed amount with the viewer's decimal separator ("0,5" in German); the quote is already written out.
+  const display = readOnly ? amount : localizeDecimalInput(amount)
+  const onInput = useAmountInput(inputRef, display, (typed) => onAmountChange?.(cutDecimals(typed, asset?.decimals ?? 18)))
   return (
     <SwapStyleField label={label} tone={tone} aside={aside} className="py-3">
       <div className="mt-1.5 flex min-h-10 items-center justify-between gap-3 max-[360px]:flex-col max-[360px]:items-stretch">
         <div className="min-w-0 flex-1">
           <input
-            // The typed amount with the viewer's decimal separator ("0,5" in German); the quote is already written out.
-            value={readOnly ? amount : localizeDecimalInput(amount)}
+            ref={inputRef}
+            value={display}
             readOnly={readOnly}
-            onChange={(event) => onAmountChange?.(typedAmount(event.target.value, asset?.decimals))}
+            onChange={onInput}
             inputMode="decimal"
             className={`w-full min-w-0 border-0 bg-transparent p-0 text-[clamp(1.5rem,4vw,2rem)] font-normal leading-none tracking-[-0.04em] outline-none placeholder:text-muted-foreground/80 ${
               amount && amount !== "0" ? "text-foreground" : "text-muted-foreground/80"

@@ -29,4 +29,17 @@ describe("HomeActionContextBar", () => {
 
     expect(screen.getByText("$4,200.00")).toBeInTheDocument()
   })
+
+  it.each([
+    ["Uniswap v3", "v3 · 0.01%"],
+    ["Uniswap v4", "v4 · 0.01%"],
+  ])("names a %s pool's venue beside the label, never in the pill", (venue, line) => {
+    const lp = { ...pool, name: "GHO / USDC", venue, feeTier: "0.01%", category: `${venue} 0.01%` }
+    for (const variant of ["card", "inset"] as const) {
+      render(<HomeActionContextBar pool={lp} onOpenPool={() => undefined} variant={variant} showValue={false} />)
+      expect(screen.getByTestId("pool-venue")).toHaveTextContent(line)
+      expect(screen.getByText("GHO / USDC")).toBeInTheDocument()
+      cleanup()
+    }
+  })
 })

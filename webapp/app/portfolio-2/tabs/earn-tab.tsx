@@ -14,6 +14,7 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import type { PortfolioLendTabData } from "@/app/lib/data/providers/portfolio/types"
 import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { formatApy } from "@/app/lib/format"
+import { bidiFigure } from "@/app/lib/currency/locale-digits"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { resolveRequestedLendMarketId } from "@/app/lib/lend-system/market-ids"
 import { requestLendPositionsRefresh } from "@/app/lib/lend-system/use-chain-lend-positions"
@@ -125,7 +126,7 @@ export function EarnTab({
             )
           }
         />
-        <TabStat label={t("Next 30 days")} value={m(`+${summary(metrics.projectedEarnings30dUsd)}`)} />
+        <TabStat label={t("Next 30 days")} value={m(bidiFigure(`+${summary(metrics.projectedEarnings30dUsd)}`))} />
       </div>
 
       <section>

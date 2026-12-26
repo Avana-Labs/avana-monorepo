@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }))
@@ -22,6 +22,15 @@ describe("an action page asked for from outside the app", () => {
     expect(await screen.findByText("Page not found")).toBeTruthy()
     expect(document.title).toBe("Page not found | Avana")
     expect(router.refresh).not.toHaveBeenCalled()
+  })
+
+  it("keeps its title when the action's title lands after it", async () => {
+    go("/loop/usdt-weth/open")
+    if (!document.head.querySelector("title")) document.head.appendChild(document.createElement("title"))
+    render(<ActionLinkGate />)
+    expect(await screen.findByText("Page not found")).toBeTruthy()
+    document.head.querySelector("title")!.textContent = "Loop | Avana"
+    await waitFor(() => expect(document.title).toBe("Page not found | Avana"))
   })
 
   it("opens again on a reload of the address the app opened in this tab", () => {

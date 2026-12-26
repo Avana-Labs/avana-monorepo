@@ -8,6 +8,7 @@ import { ACTION_FIELD_SURFACE_CLASS, ACTION_PRIMARY_SURFACE_CLASS } from "@/app/
 
 export function ActionContextSelectorCard({
   label,
+  aside,
   value,
   approxUsdLabel,
   collateralSymbol,
@@ -17,6 +18,8 @@ export function ActionContextSelectorCard({
   placeholder = false,
 }: {
   label: string
+  /** One short line beside the label: the pool's venue and fee tier. */
+  aside?: React.ReactNode
   value: string
   approxUsdLabel?: string
   collateralSymbol: string
@@ -42,7 +45,14 @@ export function ActionContextSelectorCard({
           so the collateral card has the same rhythm as the amount/percent fields it sits
           beside — on the homepage, the detail-page sidebars, and the full action pages. */}
       <div className={`${ACTION_FIELD_SURFACE_CLASS} ${ACTION_PRIMARY_SURFACE_CLASS}`}>
-        <div className="text-[14px] font-normal leading-5 text-muted-foreground">{t(label)}</div>
+        {aside ? (
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0 truncate text-[14px] font-normal leading-5 text-muted-foreground">{t(label)}</div>
+            {aside}
+          </div>
+        ) : (
+          <div className="text-[14px] font-normal leading-5 text-muted-foreground">{t(label)}</div>
+        )}
         {/* container-type set inline (Tailwind here doesn't emit @container) so the pair
             name below can size off the CARD width via cqi — shrinking to fit the narrow
             detail-page sidebar instead of truncating, while staying large on the

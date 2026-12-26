@@ -1,6 +1,6 @@
 
 import { describe, expect, it } from "vitest"
-import { axisTicksUnderPill, buildHeroAreaGeometry, HERO_Y_PILL_CLEARANCE } from "../hero-area-chart"
+import { axisTicksUnderPill, buildHeroAreaGeometry, dateLabelSpace, HERO_Y_PILL_CLEARANCE } from "../hero-area-chart"
 
 describe("value axis labels under the value pill", () => {
   const series = Array.from({ length: 30 }, (_, index) => ({ time: index * 86_400_000, value: 900_000 + index * 5_000, label: `d${index}` }))
@@ -37,5 +37,45 @@ describe("HeroAreaChart", () => {
     expect(new Set(labels).size).toBe(labels.length)
     expect(geometry.min).toBeLessThanOrEqual(44_200)
     expect(geometry.max).toBeGreaterThanOrEqual(44_202)
+  })
+})
+
+describe("date axis labels", () => {
+  const months = ["2026年5月", "2026年6月", "2026年7月", "2026年8月", "2026年9月", "2026年10月", "2026年11月", "2026年12月"]
+  const series = Array.from({ length: 240 }, (_, index) => ({
+    time: index * 86_400_000,
+    value: 100 + index,
+    label: months[Math.floor(index / 30)]!,
+  }))
+  const extent = (label: string) => [...label].reduce((width, char) => width + (/[\u3000-\u9fff]/.test(char) ? 12 : 6.5), 0)
+
+  it.each([375, 768, 1_280])("never lets Japanese month labels run together at %ipx", (width) => {
+    const ticks = buildHeroAreaGeometry(series, width, 310, "All").xAxisTicks
+    expect(ticks.length).toBeGreaterThan(1)
+    const spans = ticks.map((tick) => {
+      const w = extent(tick.label)
+      const start = tick.anchor === "start" ? tick.x : tick.anchor === "middle" ? tick.x - w / 2 : tick.x - w
+      return [start, start + w] as const
+    })
+    for (let index = 1; index < spans.length; index += 1) expect(spans[index]![0]).toBeGreaterThan(spans[index - 1]![1])
+  })
+
+  it("drops a short month's label rather than print it into the next one", () => {
+    const short = Array.from({ length: 84 }, (_, index) => ({
+      time: index * 86_400_000,
+      value: 100 + index,
+      label: index < 12 ? "2026年9月" : index < 24 ? "2026年10月" : "2026年11月",
+    }))
+    const ticks = buildHeroAreaGeometry(short, 375, 310, "All").xAxisTicks
+    const spans = ticks.map((tick) => {
+      const w = extent(tick.label)
+      const start = tick.anchor === "start" ? tick.x : tick.anchor === "middle" ? tick.x - w / 2 : tick.x - w
+      return [start, start + w] as const
+    })
+    for (let index = 1; index < spans.length; index += 1) expect(spans[index]![0]).toBeGreaterThan(spans[index - 1]![1])
+  })
+
+  it("keeps the room English dates had between middle labels", () => {
+    expect(dateLabelSpace({ x: 0, label: "Sep 26", anchor: "middle" }, { x: 0, label: "Nov 26", anchor: "middle" })).toBe(54)
   })
 })

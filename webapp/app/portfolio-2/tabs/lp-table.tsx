@@ -1,6 +1,7 @@
 "use client"
 
 import { fixedDigits } from "@/app/lib/format"
+import { bidiFigure } from "@/app/lib/currency/locale-digits"
 import { formatNumber } from "@/app/lib/currency/format"
 import { createContext, useContext, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { HoverActionGroup } from "@/app/components/market-table-primitives"
@@ -455,7 +456,7 @@ export function signedPct(value: number | null): string {
   if (value == null || !Number.isFinite(value)) return "—"
   if (Number(Math.abs(value).toFixed(2)) === 0) return `${fixedDigits(0, 2)}%`
   const body = fixedDigits(Math.abs(value), 2)
-  return `${value > 0 ? "+" : "\u2212"}${body}%`
+  return bidiFigure(`${value > 0 ? "+" : "\u2212"}${body}%`)
 }
 
 export function LpAccountCard({

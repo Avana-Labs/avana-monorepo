@@ -15,6 +15,7 @@ import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-s
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { fillFeeRate } from "@/app/lib/fees/front-end-fee"
 import { formatTokenAmount } from "@/app/lib/format"
+import { bidiFigure } from "@/app/lib/currency/locale-digits"
 import { formatNumber } from "@/app/lib/currency/format"
 
 /** A wallet balance to two decimals, as Earn's and every token amount reads ("3.65", never "3.6513"); dust keeps its digits. */
@@ -173,7 +174,7 @@ export function WalletTab({
         {walletPnl ? (
           <TabStat
             label={t("Unrealized P/L")}
-            value={m(`${pnlSign}${summary(pnlDir === 0 ? 0 : Math.abs(walletPnl.pnlUsd))}`)}
+            value={m(bidiFigure(`${pnlSign}${summary(pnlDir === 0 ? 0 : Math.abs(walletPnl.pnlUsd))}`))}
             tone={pnlTone}
           />
         ) : null}
