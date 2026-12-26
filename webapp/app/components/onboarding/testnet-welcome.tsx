@@ -384,7 +384,7 @@ export function TestnetWelcome({
           data-testid={done ? "onboarding-opening" : "onboarding-finishing"}
         >
           <LogoUnfolds once={!turning} />
-          <Headline title={done ? `${t("Welcome to")} ${networkName}` : t("Almost there…")} center />
+          <Headline title={done ? t("Welcome to {network}").replace("{network}", networkName) : t("Almost there…")} center />
         </div>
       </OnboardingCard>
     )

@@ -179,6 +179,20 @@ describe("usePortfolioHistory after a refresh", () => {
     expect(result.current.history.netValue.map((point) => point.value)).toContain(900)
   })
 
+  it("keeps the last chart through a signed-out frame, which reads no history", () => {
+    const day = Date.UTC(2026, 11, 1)
+    state.rows = [{ day, netValueUsd: 900, suppliedUsd: 300, borrowedUsd: 50, lowestHealthFactor: 2 }]
+    renderHook(() => usePortfolioHistory(WALLET, figures, label)).unmount()
+
+    state.authenticated = false
+    renderHook(() => usePortfolioHistory(WALLET, figures, label)).unmount()
+
+    state.authenticated = true
+    state.rows = undefined
+    const { result } = renderHook(() => usePortfolioHistory(WALLET, figures, label))
+    expect(result.current.history.netValue.map((point) => point.value)).toContain(900)
+  })
+
   it("still waits on a first visit", () => {
     state.rows = undefined
     const { result } = renderHook(() => usePortfolioHistory(WALLET, figures, label))

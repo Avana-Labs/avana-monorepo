@@ -23,8 +23,8 @@ describe("risk parameter normalization", () => {
     )
 
     expect(about.governanceParameters?.parameters.map((parameter) => parameter.label)).toEqual(RISK_PARAMETER_LABELS)
-    // Max LTV is the safe borrow limit: the collateral factor over a health factor of 1.10 (63.5% → 58%).
-    expect(about.governanceParameters?.parameters.map((parameter) => parameter.value)).toEqual(["58%", "—", "—", "—"])
+    // Max LTV is the safe borrow limit: the collateral factor over a health factor of 1.10, rounded down (63.5% → 57.7% → 57%).
+    expect(about.governanceParameters?.parameters.map((parameter) => parameter.value)).toEqual(["57%", "—", "—", "—"])
   })
 
   it("keeps the four parameters of a full set and drops the ones shown elsewhere", () => {

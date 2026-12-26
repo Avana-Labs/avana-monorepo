@@ -173,8 +173,9 @@ describe("Portfolio 2 WalletTab", () => {
     const asset = within(row).getByTestId("portfolio2-lp-asset")
     expect(within(asset).getByText("v3 · Full range")).toBeTruthy()
     expect(within(asset).getByTestId("portfolio2-venue-icon").getAttribute("src")).toContain("uni")
-    // Max LTV is the safe borrow limit (75% collateral factor / 1.10); the premium is named.
-    expect(within(row).getByText("68%")).toBeTruthy()
+    // Max LTV is the band's safe borrow limit, as the Borrow tables read it: its 75% LTV held under its 80% liquidation
+    // threshold / 1.10 (72.7%, shown 72%), never the factor / 1.10 of the balance row (68%). The premium is named.
+    expect(within(row).getByText("72%")).toBeTruthy()
     expect(within(row).getByText("Premium 0.35%")).toBeTruthy()
     expect(within(row).getByText("$700.00")).toBeTruthy()
     expect(within(row).getByText("In range")).toBeTruthy()
@@ -246,9 +247,10 @@ describe("wallet tab model", () => {
       range: { kind: "full", lowerPct: 0, upperPct: 0 },
       inRange: true,
       ltvPct: 75,
+      liquidationThresholdPct: 80,
       riskPremiumBps: 120,
     })
-    expect(walletPoolFacts(lpRow, { bands: [] })).toMatchObject({ venue: null, range: null, inRange: null, riskPremiumBps: null })
+    expect(walletPoolFacts(lpRow, { bands: [] })).toMatchObject({ venue: null, range: null, inRange: null, riskPremiumBps: null, ltvPct: 75, liquidationThresholdPct: null })
   })
 })
 

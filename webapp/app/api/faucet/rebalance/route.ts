@@ -42,10 +42,13 @@ export async function POST(request: Request) {
   }
   const only = Array.isArray(body.only) ? body.only.filter((x): x is string => typeof x === "string").slice(0, 100) : undefined
 
+  const dryRun = body.dryRun !== false
+  const lane = dryRun ? null : faucet?.rebalanceLane("ethereum")
   try {
     const report = await rebalancePools(options, {
       ...REBALANCE_DEFAULTS,
-      dryRun: body.dryRun !== false,
+      dryRun,
+      ...(lane ? { lane } : {}),
       toleranceBps: bounded(body.toleranceBps, 10, 500, REBALANCE_DEFAULTS.toleranceBps),
       maxUsdPerPool: bounded(body.maxUsdPerPool, 1, 100_000, REBALANCE_DEFAULTS.maxUsdPerPool),
       maxUsdTotal: bounded(body.maxUsdTotal, 1, 500_000, REBALANCE_DEFAULTS.maxUsdTotal),

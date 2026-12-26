@@ -27,6 +27,7 @@ import type {
   SwapSession,
 } from "@/app/lib/avana-session/avana-sessions-provider"
 import { useLoopSession } from "@/app/lib/loop-system/use-loop-session"
+import { setActionLinkScope } from "@/app/lib/action-system/action-links"
 import { useSandboxLoopAdapter, type SandboxPriceRow } from "./loop-adapter"
 import { SandboxLoopMarketsHydrator } from "./loop-markets-hydrator"
 import { sandboxSwapCalls, sandboxSwapFlags } from "./swap-bridge"
@@ -104,6 +105,8 @@ function SandboxContextBridge({ children }: { children: ReactNode }) {
     [lend, borrow, swap, loop],
   )
   const identity = useMemo<AvanaIdentity>(() => ({ walletId: SANDBOX_WALLET, walletAddress: SANDBOX_WALLET }), [])
+  // Before the pages under it write their action links: each link is the Sandbox wallet's.
+  setActionLinkScope(`sandbox:${SANDBOX_WALLET}`)
 
   if (!value || !lend || !borrow || !swap) return null
   return (

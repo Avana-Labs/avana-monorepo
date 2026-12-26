@@ -92,9 +92,11 @@ function positionRows(preview: TransactionPreview, position: PositionYield | und
       moved("collateralValueUsd6") * position.collateralApy -
       (position.costsUsd + moved("totalBorrowedUsd6") * position.debtRate),
   }
-  // The capital the APY is on: borrowed or repaid tokens stay the wallet's, so only collateral moved in or out changes
-  // it. A borrow then costs its interest on the same capital and the APY falls, never rises because the equity shrank.
-  const capital = { before: equity.before, after: equity.before + moved("collateralValueUsd6") }
+  // On the collateral, as Portfolio states the position's net: one base on both sides, so the next visit's "before" is this "after".
+  const capital = {
+    before: fixedToNumber(preview.before.collateralValueUsd6, 6),
+    after: fixedToNumber(preview.after.collateralValueUsd6, 6),
+  }
   const apy = (side: "before" | "after") => (capital[side] > 0.005 ? (earns[side] / capital[side]) * 100 : 0)
   return [
     {

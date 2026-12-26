@@ -31,6 +31,17 @@ afterEach(() => {
 })
 
 describe("Faucet", () => {
+  it("holds the faucet wallet's lane for a pool rebalance, so no grant sends on its nonce meanwhile", async () => {
+    const { faucet, queue } = setup()
+    const GRANT_LEASE = "00000000-0000-4000-8000-000000000001"
+    const lane = faucet.rebalanceLane("ethereum")!
+    await lane.hold()
+    expect((await queue.lease(CHAIN_ID, 0, GRANT_LEASE, 1)).state).not.toBe("leased")
+    await lane.release()
+    expect((await queue.lease(CHAIN_ID, 0, GRANT_LEASE, 1)).state).toBe("leased")
+    await expect(lane.hold()).rejects.toThrow(/grant is being sent/)
+  })
+
   it("gives a wallet its ETH, tokens, LPs and stake, tells each line as it happens, and never twice", async () => {
     const { chain, faucet } = setup()
     const events: GrantProgress[] = []

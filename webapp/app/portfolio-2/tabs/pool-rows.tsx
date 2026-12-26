@@ -168,7 +168,7 @@ const PoolRow = memo(function PoolRow({
         caption={showBorrow ? t("of {amount}").replace("{amount}", m(summary(row.valueUsd))) : status}
       />
     )
-  const ltv = facts.ltvPct != null ? m(formatMaxLtvPct(facts.ltvPct)) : DASH
+  const ltv = facts.ltvPct != null ? m(formatMaxLtvPct(facts.ltvPct, facts.liquidationThresholdPct ?? undefined)) : DASH
   const valueCell = <LpFigure key="value" label={t("Value")} value={value} caption={status} />
   return (
     <LpTableRow

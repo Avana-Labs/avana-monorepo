@@ -7,6 +7,7 @@ import { HoverActionGroup } from "@/app/components/market-table-primitives"
 import { ActionSheetLink } from "@/app/components/action-page/action-sheet-link"
 import { ChevronDown } from "@/app/components/icons"
 import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
+import { shownMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { HEALTH_BANDS } from "@/app/lib/health/health-factor-bands"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
@@ -376,7 +377,7 @@ export function LpHealthCell({ healthFactor }: { healthFactor: number | null }) 
 export const shortPct = (value: number | null | undefined) =>
   value == null || !Number.isFinite(value) ? "—" : `${formatNumber(value, { maximumFractionDigits: 1 })}%`
 
-/** The account's bar, on a scale from 0 to its liquidation threshold: its debt over its collateral filled in its usage colour, a black tick at the collateral factor (its borrow limit), and the liquidation zone in Avana's cyan from the tick to the end. */
+/** The account's bar, on a scale from 0 to its liquidation threshold: its debt over its collateral filled in its usage colour, a black tick at Max LTV (its borrow limit), and the liquidation zone in Avana's cyan from the tick to the end. */
 export function LpUsageBar({
   figures,
   collateralFactorPct,
@@ -426,7 +427,7 @@ export function LpUsageBar({
         </span>
         <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
           <span aria-hidden className="h-2.5 w-0.5 rounded-sm bg-foreground" />
-          {t("Borrow limit {percent}").replace("{percent}", shortPct(collateralFactorPct))}
+          {t("Borrow limit {percent}").replace("{percent}", shortPct(figures.limitPct != null ? shownMaxLtvPct(figures.limitPct) : collateralFactorPct))}
         </span>
         <span className="ml-auto inline-flex items-center gap-1.5 whitespace-nowrap">
           <span aria-hidden className="h-2 w-3 rounded-sm bg-brand" />

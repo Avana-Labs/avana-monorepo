@@ -65,7 +65,9 @@ export type WalletPoolFacts = {
   /** The market's band: Full range, or a Custom band around its center price. Null without the band market. */
   range: LoopRange | null
   inRange: boolean | null
+  /** The band's LTV and its liquidation threshold (%): Max LTV is min(LTV, threshold / 1.10). */
   ltvPct: number | null
+  liquidationThresholdPct: number | null
   riskPremiumBps: number | null
 }
 
@@ -101,7 +103,9 @@ export function walletPoolFacts(
     feeTier: row.unsupportedLp ? null : markets?.[marketId]?.display?.feeTier?.trim() || null,
     range: doc ? bandRangeOf(marketId, bands) : null,
     inRange: band?.priceInside ?? null,
-    ltvPct: row.ltvPct != null && Number.isFinite(row.ltvPct) ? row.ltvPct : null,
+    // The listed band's own LTV and collateral factor, where liquidation starts; the balance row's factor without one.
+    ltvPct: doc && doc.ltvBps > 0 ? doc.ltvBps / 100 : row.ltvPct != null && Number.isFinite(row.ltvPct) ? row.ltvPct : null,
+    liquidationThresholdPct: doc && doc.collateralFactorBps > 0 ? doc.collateralFactorBps / 100 : null,
     riskPremiumBps: resolvePoolRiskPremiumBps(row, markets) ?? null,
   }
 }

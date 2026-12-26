@@ -17,26 +17,35 @@ const snapshot = (collateralUsd: number, debtUsd: number) => ({
 const preview = (before: ReturnType<typeof snapshot>, after: ReturnType<typeof snapshot>) =>
   ({ intent: { id: "x" }, allowed: true, before, after, validationErrors: [], warnings: [] }) as never
 
-// $1,000 of collateral earning 15%, $300 of debt at 6%: $132 a year on $700 of equity, 18.86%.
+// $1,000 of collateral earning 15%, $300 of debt at 6%: $132 a year on the $1,000 of collateral, as Portfolio states it.
 const position = { earnsUsd: 150, costsUsd: 18, collateralApy: 0.15, debtRate: 0.06 }
 const apy = (ui: { metrics: ReadonlyArray<{ id: string; before?: string; after?: string }> }) =>
   ui.metrics.find((row) => row.id === "position-apy")
+const borrow = (debtBefore: number, costsUsd: number) =>
+  mapBorrowTransactionPreviewToActionUi(preview(snapshot(1000, debtBefore), snapshot(1000, debtBefore + 100)), {
+    position: { ...position, costsUsd },
+    symbol: "GHO",
+    amountUsd: 100,
+    priceUsd: 1,
+    marketLabel: "GHO / USDC",
+    ratePct: 6,
+    balanceLabel: "Available to borrow",
+    balanceUsd: 10_000,
+  })
 
 describe("Position APY on borrow reviews", () => {
   it("falls after a borrow: the new debt's interest is a cost on the same capital", () => {
-    const ui = mapBorrowTransactionPreviewToActionUi(preview(snapshot(1000, 300), snapshot(1000, 400)), {
-      position,
-      symbol: "GHO",
-      amountUsd: 100,
-      priceUsd: 1,
-      marketLabel: "GHO / USDC",
-      ratePct: 6,
-      balanceLabel: "Available to borrow",
-      balanceUsd: 10_000,
-    })
-    expect(apy(ui)?.before).toBe("18.86%")
-    // $126 on the same $700.
-    expect(apy(ui)?.after).toBe("18.00%")
+    const ui = borrow(300, 18)
+    expect(apy(ui)?.before).toBe("13.20%")
+    // $126 on the same $1,000.
+    expect(apy(ui)?.after).toBe("12.60%")
+  })
+
+  it("opens the next borrow at the figure the last one ended on", () => {
+    const first = borrow(300, 18)
+    // The borrowed $100 at 6% now sits in the position's costs.
+    const next = borrow(400, 24)
+    expect(apy(next)?.before).toBe(apy(first)?.after)
   })
 
   it("rises after a repay", () => {
@@ -49,7 +58,8 @@ describe("Position APY on borrow reviews", () => {
       selectedDebtUsd: 300,
       yearlyInterestSavedUsd: 6,
     })
-    expect(apy(ui)?.after).toBe("19.71%")
+    expect(apy(ui)?.before).toBe("13.20%")
+    expect(apy(ui)?.after).toBe("13.80%")
   })
 
   it("counts pledged collateral as new capital", () => {

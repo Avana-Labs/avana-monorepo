@@ -29,7 +29,12 @@ import {
 } from "./portfolio-history"
 import { useBorrowHistory } from "./use-borrow-history"
 
-export type PortfolioHistory = { history: PortfolioSeries; pending: boolean }
+export type PortfolioHistory = {
+  history: PortfolioSeries
+  pending: boolean
+  /** False when the wallet's snapshots were not read (a signed-out frame): the chart then is not one to keep. */
+  read?: boolean
+}
 
 /** After every figure has loaded, the snapshot waits this long, so a balance still settling is not recorded. */
 const RECORD_SETTLE_MS = 5_000
@@ -229,8 +234,8 @@ export function useKeptHistory(walletId: string, live: PortfolioHistory): Portfo
   const wallet = isAddress(walletId) ? walletId.toLowerCase() : null
   const copy = useMemo(() => (hydrated && wallet ? readDeviceCopy<PortfolioSeries>(HISTORY_COPY, wallet) : null), [hydrated, wallet])
   useEffect(() => {
-    if (wallet && !live.pending) saveDeviceCopy(HISTORY_COPY, wallet, live.history)
-  }, [live.history, live.pending, wallet])
+    if (wallet && !live.pending && live.read !== false) saveDeviceCopy(HISTORY_COPY, wallet, live.history)
+  }, [live.history, live.pending, live.read, wallet])
   if (!live.pending || !copy) return live
   return { history: copy, pending: false }
 }
@@ -258,7 +263,11 @@ function useSnapshotHistory(
   const [nowMs] = useState(() => Date.now())
   const history = useMemo(() => snapshotHistory(rows ?? [], borrow.borrowed, nowMs, label), [borrow.borrowed, label, nowMs, rows])
   // Still signing in to Convex counts as loading: an empty chart then is not the wallet's history.
-  return { history, pending: borrow.loading || (Boolean(wallet) && (authLoading || (isAuthenticated && rows === undefined))) }
+  return {
+    history,
+    pending: borrow.loading || (Boolean(wallet) && (authLoading || (isAuthenticated && rows === undefined))),
+    read: rows !== undefined,
+  }
 }
 
 function recordedPoint(wallet: string): FigurePoint | null {

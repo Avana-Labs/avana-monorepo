@@ -11,6 +11,7 @@ import {
 } from "@/app/lib/onboarding/testnet-funding"
 import {
   ENTER_APP_AFTER_MS,
+  FINISHING_MAX_MS,
   OnboardingFlow,
   SAVED_ANSWERS_WAIT_MS,
   SETUP_SCREEN_MAX_MS,
@@ -463,6 +464,21 @@ describe("testnet onboarding: the questions while the funds arrive", () => {
     expect(card()).toHaveAttribute("data-state", "complete")
   })
 
+  it("plays no wave on Continue: the rail's light stays off through both questions", async () => {
+    const releaseGrant = await untilTheLpWait()
+    const lit = () => rail().hasAttribute("data-running") || rail().querySelector("span") !== null
+    expect(lit()).toBe(false)
+    fireEvent.change(screen.getByLabelText("What should we call you?"), { target: { value: "Ada" } })
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }))
+    await screen.findByTestId("onboarding-dex-sources")
+    expect(lit()).toBe(false)
+    fireEvent.click(screen.getByRole("button", { name: "Uniswap" }))
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }))
+    expect(await finishing()).toBeInTheDocument()
+    expect(screen.queryByTestId("onboarding-rail")).toBeNull()
+    await act(async () => releaseGrant())
+  })
+
   describe("when the read of the saved answers is slow", () => {
     afterEach(() => vi.useRealTimers())
 
@@ -544,5 +560,30 @@ describe("testnet onboarding: the done screen opens the app", () => {
     expect(screen.getByTestId("onboarding-opening")).toHaveTextContent("Welcome to Sepolia")
     await act(async () => vi.advanceTimersByTimeAsync(ENTER_APP_AFTER_MS))
     expect(push).toHaveBeenCalledWith("/portfolio")
+  })
+
+  it("stops turning after a minute when the faucet never answers, and Try again runs the setup again", async () => {
+    profile = ANSWERED_BEFORE
+    const releaseGrant = holdGrant()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    fireEvent.click(enterButton())
+    await act(async () => vi.advanceTimersByTimeAsync(SETUP_SCREEN_MAX_MS + 100))
+    expect(screen.getByTestId("onboarding-finishing")).toBeInTheDocument()
+    await act(async () => vi.advanceTimersByTimeAsync(FINISHING_MAX_MS - 1_000))
+    expect(screen.getByTestId("onboarding-finishing")).toBeInTheDocument()
+
+    await act(async () => vi.advanceTimersByTimeAsync(1_500))
+    expect(title()).toHaveTextContent("Not finished yet")
+    expect(beginAnalysis).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
+    await act(async () => vi.advanceTimersByTimeAsync(50))
+    // The faucet's open request is joined, not sent twice.
+    expect(beginAnalysis).toHaveBeenCalledTimes(2)
+    expect(grant).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId("onboarding-finishing")).toBeInTheDocument()
+    await act(async () => releaseGrant())
+    await act(async () => vi.advanceTimersByTimeAsync(50))
+    expect(screen.getByTestId("onboarding-opening")).toBeInTheDocument()
   })
 })

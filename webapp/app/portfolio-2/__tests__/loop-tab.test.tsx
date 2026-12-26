@@ -128,8 +128,8 @@ describe("Portfolio 2 Loop tab", () => {
     const cell = (label: string) => within(card).getByText(label).closest("div")!.querySelector("dd")!
     expect(cell("Health").textContent).toBe("1.80Moderate")
     expect(cell("Leverage").textContent).toBe("2.00×")
-    // $5,000 of the $9,000 limit.
-    expect(cell("Used").textContent).toBe("$5,000.0055.6%")
+    // $5,000 of the $8,181.82 limit: Max LTV, 90% / 1.10 = 81.82% of the collateral.
+    expect(cell("Used").textContent).toBe("$5,000.0061.1%")
     expect(cell("Fee APY").textContent).toBe("+0.79%")
     expect(cell("Borrow APY").textContent).toBe("\u22125.00%")
     // No threshold reported: the bar draws no tick, and the legend says so with a dash.

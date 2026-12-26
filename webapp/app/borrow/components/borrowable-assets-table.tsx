@@ -30,7 +30,7 @@ import { RowActionContent } from "@/app/components/row-action-content"
 import { RowMoreMenu } from "@/app/components/row-more-menu"
 import { TableWalletBalanceCell, repayDebtHref, swapFromHref, useDetailWalletBalances, useWalletConnected } from "@/app/borrow/_detail/ui/detail-wallet-balances"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
-import { useSteadyOrder } from "@/app/lib/ui/use-steady-order"
+import { usePointerHold, useSteadyOrder } from "@/app/lib/ui/use-steady-order"
 
 import {
   TABLE_ACTION_BUTTON,
@@ -311,7 +311,8 @@ function LoanAssetsSection({
   }
 
   const direction = sortDirection === "asc" ? 1 : -1
-  // Sorted once per sort the user picks: figures that load later never move a row under the pointer.
+  // Figures that load later never move a row under the pointer; the rows take their places once it leaves.
+  const { held, hold } = usePointerHold()
   const sortedAssets = useSteadyOrder(assets, assetRowId, `${sortKey}:${sortDirection}`, (a, b) => {
     switch (sortKey) {
       case "apy":
@@ -326,7 +327,7 @@ function LoanAssetsSection({
       default:
         return a.name.localeCompare(b.name) * direction
     }
-  })
+  }, held)
 
   const sortHeader = (key: typeof sortKey, label: string, hint?: string, wrap?: boolean) => (
     <SortHeaderButton
@@ -408,7 +409,7 @@ function LoanAssetsSection({
         </tr>
       </thead>
 
-      <tbody key={`loan-${sortKey}-${sortDirection}`}>
+      <tbody key={`loan-${sortKey}-${sortDirection}`} {...hold}>
         {sortedAssets.map((asset, index) => (
           <LoanAssetsRow key={asset.id} asset={asset} index={index} phoneFigure={phoneFigure} onBorrow={onBorrow} />
         ))}

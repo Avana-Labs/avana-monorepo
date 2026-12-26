@@ -1,5 +1,5 @@
 import "server-only"
-import { decodeFunctionResult, encodeFunctionData, getAddress, maxUint256, parseAbi, type Address, type Hex } from "viem"
+import { decodeFunctionResult, encodeFunctionData, getAddress, parseAbi, type Address, type Hex } from "viem"
 import {
   encodeUniversalRouterExecute,
   encodeV3Path,
@@ -11,7 +11,7 @@ import {
 import { checkChain, tokenBalance, tokenDecimals, type Rpc } from "./chain"
 import type { ChainGrantOptions } from "./grant"
 import { mapLimit, READS_AT_ONCE, type LpManifest } from "./lp-mint"
-import { primaryFeed, type ExternalEntry } from "./manifest"
+import { primaryFeed, staleFeedHours, type ExternalEntry } from "./manifest"
 import {
   cappedInput,
   clSwapExactIn,
@@ -48,6 +48,14 @@ export interface RebalanceSettings {
   readonly receiptWaitMs: number
   readonly now?: () => number
   readonly sleep?: (ms: number) => Promise<void>
+  /** The faucet wallet's grant lane, held while a real run sends, so no grant shares its nonce. */
+  readonly lane?: RebalanceLane
+}
+
+/** The faucet queue's lane 0 (the faucet wallet's own), held for a run: `hold` refuses while a grant is being sent. */
+export interface RebalanceLane {
+  hold(): Promise<void>
+  release(): Promise<void>
 }
 
 export const REBALANCE_DEFAULTS: Omit<RebalanceSettings, "dryRun"> = {
@@ -55,7 +63,8 @@ export const REBALANCE_DEFAULTS: Omit<RebalanceSettings, "dryRun"> = {
   maxUsdPerPool: 25_000,
   maxUsdTotal: 200_000,
   slippageBps: 100,
-  sendForMs: 220_000,
+  // The route has 300 s: the last send's 60 s receipt wait and the reads around it fit after 150 s.
+  sendForMs: 150_000,
   receiptWaitMs: 60_000,
 }
 
@@ -99,7 +108,7 @@ interface PoolToken {
   readonly address: Address
   readonly symbol: string
   readonly decimals: number
-  readonly feed: FeedPrice
+  readonly feed: FeedPrice & { readonly updatedAt?: bigint }
 }
 
 interface PoolKey {
@@ -153,7 +162,6 @@ const PERMIT2 = parseAbi([
   "function allowance(address owner, address token, address spender) view returns (uint160 amount, uint48 expiration, uint48 nonce)",
 ])
 const MAX_UINT160 = 2n ** 160n - 1n
-const MAX_UINT48 = 2 ** 48 - 1
 /** The fee a Uniswap v2 pair keeps of each input. */
 const V2_FEE_BPS = 30
 
@@ -257,9 +265,12 @@ export function planSwap(state: PoolState, sqrtTarget: bigint, held: (token: Poo
 async function swapCalls(rpc: Rpc, m: LpManifest, state: PoolState, plan: Plan, wallet: Address, minimum: bigint, deadline: bigint): Promise<Call[]> {
   const { sell, buy, swap } = plan
   const calls: Call[] = []
+  // Exact amounts: the faucet wallet never leaves a standing allowance. A token that refuses to change a non-zero allowance is set to 0 first.
   const approve = async (spender: Address) => {
     const allowed = await read<bigint>(rpc, sell.address, ERC20, "allowance", [wallet, spender])
-    if (allowed < swap.amountIn) calls.push({ to: sell.address, data: encodeFunctionData({ abi: ERC20, functionName: "approve", args: [spender, maxUint256] }) })
+    if (allowed >= swap.amountIn) return
+    if (allowed > 0n) calls.push({ to: sell.address, data: encodeFunctionData({ abi: ERC20, functionName: "approve", args: [spender, 0n] }) })
+    calls.push({ to: sell.address, data: encodeFunctionData({ abi: ERC20, functionName: "approve", args: [spender, swap.amountIn] }) })
   }
   if (state.venue === "uniswap-v2") {
     const router = externalOf(m.external, "uniswap-v2", "UniswapV2Router02")
@@ -274,8 +285,9 @@ async function swapCalls(rpc: Rpc, m: LpManifest, state: PoolState, plan: Plan, 
   const permit2 = externalOf(m.external, "uniswap-v4", "Permit2")
   await approve(permit2)
   const [allowed, expiration] = await read<readonly [bigint, number, number]>(rpc, permit2, PERMIT2, "allowance", [wallet, sell.address, router])
-  if (allowed < swap.amountIn || BigInt(expiration) < deadline + 86_400n) {
-    calls.push({ to: permit2, data: encodeFunctionData({ abi: PERMIT2, functionName: "approve", args: [sell.address, router, MAX_UINT160, MAX_UINT48] }) })
+  if (allowed < swap.amountIn || BigInt(expiration) < deadline) {
+    const amount = swap.amountIn > MAX_UINT160 ? MAX_UINT160 : swap.amountIn
+    calls.push({ to: permit2, data: encodeFunctionData({ abi: PERMIT2, functionName: "approve", args: [sell.address, router, amount, Number(deadline)] }) })
   }
   const command =
     state.venue === "uniswap-v3"
@@ -347,6 +359,9 @@ export async function rebalancePools(options: ChainGrantOptions, settings: Rebal
       return { listed: p, error: messageOf(error) }
     }
   })
+  const block = (await rpc.request({ method: "eth_getBlockByNumber", params: ["latest", false] })) as { timestamp: Hex }
+  const blockTime = BigInt(block.timestamp)
+  const deadline = blockTime + 1_800n
   const reports: PoolReport[] = []
   const pending: { listed: Listed; state: PoolState; target: bigint; gap: number; feedPrice: number }[] = []
   for (const entry of states) {
@@ -355,6 +370,15 @@ export async function rebalancePools(options: ChainGrantOptions, settings: Rebal
       continue
     }
     const state = entry.state
+    // A stale feed is no price to move a pool to.
+    const stale = [state.token0, state.token1].flatMap((token) => {
+      const hours = token.feed.updatedAt != null ? staleFeedHours(token.feed.updatedAt, blockTime) : null
+      return hours != null ? [`the ${token.symbol} / USD feed is ${hours} h old`] : []
+    })
+    if (stale.length > 0) {
+      reports.push({ pool: state.id, market: state.market, venue: state.venue, pair: pairName(state), status: "skipped", reason: stale.join("; ") })
+      continue
+    }
     const target = feedSqrtPriceX96(state.token0.feed, state.token1.feed, state.token0.decimals, state.token1.decimals)
     const gap = priceGapBps(state.sqrtPrice, target)
     const feedPrice = priceOfState(state, target)
@@ -367,63 +391,85 @@ export async function rebalancePools(options: ChainGrantOptions, settings: Rebal
   // The widest gaps first, so a run that ends early has fixed the worst pools.
   pending.sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap))
   let spentUsd = 0
-  const block = (await rpc.request({ method: "eth_getBlockByNumber", params: ["latest", false] })) as { timestamp: Hex }
-  const deadline = BigInt(block.timestamp) + 1_800n
   let stopped: string | null = null
-  for (const { listed: entry, state, target, gap, feedPrice } of pending) {
-    const head = { pool: state.id, market: state.market, venue: state.venue, pair: pairName(state), feedPrice, priceBefore: priceOfState(state, state.sqrtPrice), gapBeforeBps: round(gap) }
-    if (stopped) {
-      reports.push({ ...head, status: "not-reached", reason: stopped })
-      continue
-    }
+  // A dry run sends nothing, so it counts what its earlier plans already sold and bought.
+  const planned = new Map<string, bigint>()
+  const lane = !settings.dryRun && pending.length > 0 ? settings.lane : undefined
+  let held = false
+  if (lane) {
     try {
-      const stock = new Map<string, bigint>()
-      for (const token of [state.token0, state.token1]) stock.set(token.address, await tokenBalance(rpc, token.address, wallet))
-      const plan = planSwap(state, target, (token) => stock.get(token.address) ?? 0n, Math.max(0, Math.min(settings.maxUsdPerPool, settings.maxUsdTotal - spentUsd)))
-      if (plan.swap.amountIn === 0n) {
-        reports.push({ ...head, status: "skipped", reason: spentUsd >= settings.maxUsdTotal ? "the run's total is used up" : `the faucet wallet holds no ${plan.sell.symbol} to sell` })
-        continue
-      }
-      const minimum = minOut(plan.swap.amountOut, settings.slippageBps)
-      const swap = {
-        sell: plan.sell.symbol,
-        amountIn: units(plan.swap.amountIn, plan.sell.decimals),
-        buy: plan.buy.symbol,
-        expectedOut: units(plan.swap.amountOut, plan.buy.decimals),
-        minOut: units(minimum, plan.buy.decimals),
-        usd: round(plan.usd),
-        capped: plan.swap.amountIn < plan.ideal.amountIn,
-        expectedGapAfterBps: round(priceGapBps(plan.swap.sqrtAfter, target)),
-      }
-      const calls = await swapCalls(rpc, m, state, plan, wallet, minimum, deadline)
-      if (settings.dryRun) {
-        // The batch is simulated as the faucet wallet would send it: a swap that would revert says so now.
-        await wallets.estimate(0, calls)
-        spentUsd += plan.usd
-        reports.push({ ...head, status: "planned", swap })
-        continue
-      }
-      if (now() - startedAt > settings.sendForMs) {
-        stopped = "the run's time is up: run again"
-        reports.push({ ...head, status: "not-reached", swap, reason: stopped })
-        continue
-      }
-      const sent = await send(rpc, wallets, calls, settings)
-      spentUsd += plan.usd
-      const after = await readPool(rpc, m, entry).catch(() => null)
-      reports.push({
-        ...head,
-        status: sent.status === "success" ? "swapped" : "failed",
-        swap,
-        txHash: sent.hash,
-        ...(after ? { priceAfter: priceOfState(after, after.sqrtPrice), gapAfterBps: round(priceGapBps(after.sqrtPrice, target)) } : {}),
-        ...(sent.status === "reverted" ? { reason: "the swap reverted" } : sent.status === null ? { reason: "sent, not in a block yet" } : {}),
-      })
-      // One transaction in flight at a time: a swap still waiting for its block ends the run.
-      if (sent.status === null) stopped = "the last swap is not in a block yet: run again in a minute"
+      await lane.hold()
+      held = true
     } catch (error) {
-      reports.push({ ...head, status: "failed", reason: messageOf(error) })
+      stopped = messageOf(error)
     }
+  }
+  try {
+    for (const { listed: entry, state, target, gap, feedPrice } of pending) {
+      const head = { pool: state.id, market: state.market, venue: state.venue, pair: pairName(state), feedPrice, priceBefore: priceOfState(state, state.sqrtPrice), gapBeforeBps: round(gap) }
+      if (!stopped && now() - startedAt > settings.sendForMs) stopped = "the run's time is up: run again"
+      if (stopped) {
+        reports.push({ ...head, status: "not-reached", reason: stopped })
+        continue
+      }
+      try {
+        const stock = new Map<string, bigint>()
+        for (const token of [state.token0, state.token1]) {
+          const held = (await tokenBalance(rpc, token.address, wallet)) + (planned.get(token.address) ?? 0n)
+          stock.set(token.address, held > 0n ? held : 0n)
+        }
+        const plan = planSwap(state, target, (token) => stock.get(token.address) ?? 0n, Math.max(0, Math.min(settings.maxUsdPerPool, settings.maxUsdTotal - spentUsd)))
+        if (plan.swap.amountIn === 0n) {
+          reports.push({ ...head, status: "skipped", reason: spentUsd >= settings.maxUsdTotal ? "the run's total is used up" : `the faucet wallet holds no ${plan.sell.symbol} to sell` })
+          continue
+        }
+        const minimum = minOut(plan.swap.amountOut, settings.slippageBps)
+        const swap = {
+          sell: plan.sell.symbol,
+          amountIn: units(plan.swap.amountIn, plan.sell.decimals),
+          buy: plan.buy.symbol,
+          expectedOut: units(plan.swap.amountOut, plan.buy.decimals),
+          minOut: units(minimum, plan.buy.decimals),
+          usd: round(plan.usd),
+          capped: plan.swap.amountIn < plan.ideal.amountIn,
+          expectedGapAfterBps: round(priceGapBps(plan.swap.sqrtAfter, target)),
+        }
+        const calls = await swapCalls(rpc, m, state, plan, wallet, minimum, deadline)
+        if (settings.dryRun) {
+          // The batch is simulated as the faucet wallet would send it: a swap that would revert says so now.
+          await wallets.estimate(0, calls)
+          spentUsd += plan.usd
+          planned.set(plan.sell.address, (planned.get(plan.sell.address) ?? 0n) - plan.swap.amountIn)
+          planned.set(plan.buy.address, (planned.get(plan.buy.address) ?? 0n) + plan.swap.amountOut)
+          reports.push({ ...head, status: "planned", swap })
+          continue
+        }
+        // The lane's lease runs out on its own: it is taken again before every send.
+        if (lane) await lane.hold().catch((error: unknown) => Promise.reject(new LaneBusy(messageOf(error))))
+        const sent = await send(rpc, wallets, calls, settings)
+        spentUsd += plan.usd
+        const after = await readPool(rpc, m, entry).catch(() => null)
+        reports.push({
+          ...head,
+          status: sent.status === "success" ? "swapped" : "failed",
+          swap,
+          txHash: sent.hash,
+          ...(after ? { priceAfter: priceOfState(after, after.sqrtPrice), gapAfterBps: round(priceGapBps(after.sqrtPrice, target)) } : {}),
+          ...(sent.status === "reverted" ? { reason: "the swap reverted" } : sent.status === null ? { reason: "sent, not in a block yet" } : {}),
+        })
+        // One transaction in flight at a time: a swap still waiting for its block ends the run.
+        if (sent.status === null) stopped = "the last swap is not in a block yet: run again in a minute"
+      } catch (error) {
+        reports.push({ ...head, status: "failed", reason: messageOf(error) })
+        // Without the lane no more sends: a grant may be on the faucet wallet's nonce.
+        if (error instanceof LaneBusy) stopped = error.message
+      }
+    }
+  } finally {
+    if (lane && held) await lane.release().catch(() => undefined)
   }
   return { chainId: options.chainId, wallet, dryRun: settings.dryRun, toleranceBps: settings.toleranceBps, pools: reports }
 }
+
+/** The faucet wallet's lane could not be held: a grant may be on its nonce. */
+class LaneBusy extends Error {}

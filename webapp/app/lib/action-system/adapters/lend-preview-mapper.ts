@@ -277,8 +277,8 @@ export function mapLendWithdrawPreviewToActionUi(
   const afterApy = afterSupplied > 0 ? Math.max(0, preview.after.currentApy - rewardsApy) : beforeApy
   const beforeRate = depositRate(beforeApy, options.riskPremiumApy)
   const afterRate = depositRate(afterApy, options.riskPremiumApy)
-  // The position's APY, premium included, as Portfolio's Net APY.
-  const apyChanges = beforeRate.total !== afterRate.total
+  // As Deposit states it: the base Deposit APY with the green "+X%" premium beside it.
+  const apyChanges = beforeRate.base !== afterRate.base
   const closes = lendWithdrawCloses(preview)
   const maxWithdrawable = preview.maxWithdrawable ?? options.balanceAmount
   // Portfolio's Earned figure: the interest the deposit has earned, rewards apart, in dollars, growing at the Deposit APY. The review read "$10.8249 → $10.8249" (interest and rewards, 4 decimals) beside Portfolio's $6.42.
@@ -310,17 +310,22 @@ export function mapLendWithdrawPreviewToActionUi(
       marketLabel: options.marketLabel,
       balanceLabel: "Deposited",
       balanceAmount: options.balanceAmount,
-      rateLabel: "Position APY",
-      rateValue: apyChanges && !closes ? formatActionBeforeAfter(beforeRate.total, afterRate.total) : beforeRate.total,
+      rateLabel: "Deposit APY",
+      rateValue: apyChanges && !closes ? formatActionBeforeAfter(beforeRate.base, afterRate.base) : beforeRate.base,
       amountUsd:
         preview.allowed || !(options.assetPriceUsd && options.assetPriceUsd > 0)
           ? Math.max(0, beforeSupplied - afterSupplied)
           : options.amount * options.assetPriceUsd,
       maxAmount: maxWithdrawable,
     }),
-    // The position after and the interest it earned when there is any to the cent. Its APY already holds the premium, so no "+X%" row.
+    // The position after, the premium, and the interest it earned when there is any to the cent.
     metrics: [
       suppliedRow("supplied-remaining", preview, options.symbol),
+      ...details(
+        beforeRate.premiumLabel
+          ? [{ id: "risk-premium", label: "Risk premium", value: beforeRate.premiumLabel, tone: "positive" as const }]
+          : [],
+      ),
       ...(accruedUsd >= A_CENT
         ? [
             {

@@ -98,6 +98,9 @@ export const SAVED_ANSWERS_WAIT_MS = 1_500
 /** The longest the funding screen holds the user: past it the questions show while the funds keep arriving. */
 export const SETUP_SCREEN_MAX_MS = 7_000
 
+/** The longest "Almost there…" turns after the questions: past it the card says the setup did not finish, and Try again runs it again. */
+export const FINISHING_MAX_MS = 60_000
+
 /** How long the done screen shows before the app opens by itself: the logo unfolds once (2.4 s) and rests a moment. */
 export const ENTER_APP_AFTER_MS = 3_000
 
@@ -134,6 +137,9 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
   const [analyzed, setAnalyzed] = useState(false)
   const [setupWaitOver, setSetupWaitOver] = useState(false)
   const running = useRef(false)
+  // Each click's run: one given up on (the faucet never answered) no longer clears the next one's state.
+  const runId = useRef(0)
+  const [finishTimedOut, setFinishTimedOut] = useState(false)
   const step = state?.onboardingStep ?? "wallet"
   const entered = grant !== null
   const profile = useTabRead(api.wallet.profiles.getMine, wallet && entered ? {} : "skip") as
@@ -188,8 +194,10 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
   const enter = useCallback(async () => {
     if (!wallet || running.current) return
     running.current = true
+    const run = ++runId.current
     setBusy(true)
     setFailure(null)
+    setFinishTimedOut(false)
     const granted = fund(wallet)
     try {
       // Every click runs the whole setup again (services/convex records the entry only after the wallet check). Each step is safe to repeat, so a step read before a reload or a reset never makes Retry fail the same way again.
@@ -206,10 +214,12 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
       if (first !== "funded" && first !== "partial" && first !== "landed" && !landedNow.current) return
       await finish(wallet)
     } catch (error) {
-      setFailure(setupFailure(error))
+      if (run === runId.current) setFailure(setupFailure(error))
     } finally {
-      running.current = false
-      setBusy(false)
+      if (run === runId.current) {
+        running.current = false
+        setBusy(false)
+      }
     }
   }, [beginAnalysis, completeAnalysis, finish, fund, wallet])
 
@@ -277,8 +287,20 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
   const asking = questionsOpen && (question === "personalize" || question === "dexSources")
 
   const finished = ready && question === "answered"
-  // Every question answered while the funds are still on their way: the logo turns until they are in.
+  // Every question answered while the funds are still on their way: the logo turns until they are in, for a minute at most.
   const finishing = entered && question === "answered" && !ready
+  useEffect(() => {
+    if (!finishing || failure || finishTimedOut) return
+    const timer = window.setTimeout(() => {
+      // The run waiting on the faucet is let go, so Try again starts a new one.
+      runId.current += 1
+      running.current = false
+      setBusy(false)
+      setFinishTimedOut(true)
+    }, FINISHING_MAX_MS)
+    return () => window.clearTimeout(timer)
+  }, [failure, finishTimedOut, finishing])
+  const timedOutFailure = finishing && finishTimedOut ? { reason: SETUP_NOT_FINISHED, signIn: false } : null
   const greetingName = answers.name ?? saved?.name
   const greetingDexSources = answers.dexSources ?? saved?.dexSources
   const greeting = useMemo(() => ({ name: greetingName, dexSources: greetingDexSources }), [greetingDexSources, greetingName])
@@ -302,7 +324,7 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
         mode={mode}
         onEnter={() => void enter()}
         busy={busy || (sending && !ready)}
-        failure={shownFailure}
+        failure={shownFailure ?? timedOutFailure}
         onSignIn={() => {
           // Signed in again, the wallet enters without a second click.
           markEnterTestnetIntent()

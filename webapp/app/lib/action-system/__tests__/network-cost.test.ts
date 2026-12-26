@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   ACTION_GAS_UNITS,
+  BATCH_OVERHEAD_GAS_UNITS,
   actionGasUnits,
   approvalCount,
   gasPriceNow,
@@ -56,6 +57,25 @@ describe("actionGasUnits", () => {
     expect(approvalCount(steps)).toBe(1)
     expect(actionGasUnits("lend-deposit", { walletSteps: steps })).toBe(ACTION_GAS_UNITS["lend-deposit"] + 60_000)
     expect(actionGasUnits("umbrella-stake", { walletSteps: [{ kind: "approve" }] })).toBe(ACTION_GAS_UNITS["umbrella-stake"] + 130_000)
+  })
+
+  it("counts the calls a batched window holds: approvals, both position manager calls and the batch itself", async () => {
+    const { walletWindows } = await import("@/app/lib/routers/wallet-steps")
+    const firstDeposit = walletWindows(
+      [{ kind: "approve", purpose: "manager" }, { kind: "approve", token: "0x00000000000000000000000000000000000000e1" }, { kind: "transaction" }],
+      "atomic",
+    )
+    expect(firstDeposit).toHaveLength(1)
+    // The manager's approval, the token's, and the manager's revocation after the call.
+    expect(approvalCount(firstDeposit)).toBe(3)
+    expect(actionGasUnits("lend-deposit", { walletSteps: firstDeposit })).toBe(ACTION_GAS_UNITS["lend-deposit"] + 3 * 60_000 + BATCH_OVERHEAD_GAS_UNITS)
+    expect(actionGasUnits("lend-deposit", { walletSteps: [{ kind: "transaction" }] })).toBe(ACTION_GAS_UNITS["lend-deposit"])
+  })
+
+  it("counts ETH wrapped before a swap as one more call", () => {
+    expect(approvalCount([{ kind: "transaction", purpose: "wrap" }, { kind: "approve" }, { kind: "signature" }, { kind: "transaction" }])).toBe(2)
+    // A pledge sent first is part of the action's own figure.
+    expect(approvalCount([{ kind: "transaction", purpose: "pledge" }, { kind: "transaction" }])).toBe(0)
   })
 
   it("prefers the simulated gas over the usual figure", () => {

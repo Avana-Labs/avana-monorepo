@@ -65,6 +65,7 @@ export class Faucet {
   private readonly sleep: (ms: number) => Promise<void>
   private readonly now: () => number
   private readonly log: (message: string) => void
+  private readonly id: () => string
   private readonly workers = new Map<ChainKey, Worker>()
 
   constructor(
@@ -80,7 +81,8 @@ export class Faucet {
     const log = settings.log ?? ((message: string) => console.error(message))
     // An RPC error names its URL, which holds the endpoint's key.
     this.log = (message) => log(message.replace(/\bhttps?:\/\/\S+/g, "<rpc>"))
-    const worker = { now: this.now, sleep: this.sleep, id: settings.id ?? (() => crypto.randomUUID()), log: this.log, receiptMs: settings.receiptMs }
+    this.id = settings.id ?? (() => crypto.randomUUID())
+    const worker = { now: this.now, sleep: this.sleep, id: this.id, log: this.log, receiptMs: settings.receiptMs }
     for (const chain of this.chains()) this.workers.set(chain, new Worker(options[chain]!, queue, worker))
   }
 
@@ -91,6 +93,22 @@ export class Faucet {
   /** The chain's reads and wallets, for the pool rebalance (rebalance.ts). */
   chainOptions(chain: ChainKey): ChainGrantOptions | null {
     return this.options[chain] ?? null
+  }
+
+  /** Lane 0 of the chain's queue, the faucet wallet's own, for a rebalance run: no grant is sent from it while held. */
+  rebalanceLane(chain: ChainKey): { hold(): Promise<void>; release(): Promise<void> } | null {
+    const options = this.options[chain]
+    if (!options) return null
+    const leaseId = this.id()
+    return {
+      hold: async () => {
+        const lease = await this.queue.lease(options.chainId, 0, leaseId, 1)
+        if (lease.state !== "leased") throw new Error("a grant is being sent from the faucet wallet: run again in a minute")
+      },
+      release: async () => {
+        await this.queue.release(options.chainId, 0, leaseId, { failed: [], tried: false, keep: false })
+      },
+    }
   }
 
   async stock(chain: ChainKey): Promise<FaucetStock | null> {

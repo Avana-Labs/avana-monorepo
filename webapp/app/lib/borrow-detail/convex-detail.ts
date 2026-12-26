@@ -136,13 +136,30 @@ function mapConvexBorrowables(
   }))
 }
 
-function collateralFactorFromRiskParameters(
+function percentParameter(
   parameters: ReadonlyArray<{ id: string; value: string }> | null | undefined,
+  id: string,
 ): number | undefined {
-  const raw = parameters?.find((parameter) => parameter.id === "collateralFactor")?.value
+  const raw = parameters?.find((parameter) => parameter.id === id)?.value
   if (!raw) return undefined
   const numeric = Number.parseFloat(plainFigure(raw).replace(/[^0-9.-]/g, ""))
   return Number.isFinite(numeric) ? numeric : undefined
+}
+
+/**
+ * A pool's collateral factor and liquidation threshold as the Borrow tables read them: the listed LTV as the factor and
+ * Aave V4's collateral factor, where liquidation starts, as the threshold. A list without an LTV keeps its collateral
+ * factor for both.
+ */
+export function collateralFactorFromRiskParameters(
+  parameters: ReadonlyArray<{ id: string; value: string }> | null | undefined,
+): { collateralFactorPct: number; liquidationThresholdPct?: number } | undefined {
+  const factor = percentParameter(parameters, "collateralFactor")
+  const ltv = percentParameter(parameters, "ltv")
+  const threshold = percentParameter(parameters, "liquidationThreshold") ?? factor
+  const collateralFactorPct = ltv !== undefined && ltv > 0 ? ltv : factor
+  if (collateralFactorPct === undefined) return undefined
+  return { collateralFactorPct, ...(threshold !== undefined && threshold > 0 ? { liquidationThresholdPct: threshold } : {}) }
 }
 
 function hydrateAllocationRows(
@@ -235,7 +252,7 @@ async function enrichAllocationWithCollateralFactors(
 ): Promise<AllocationRow[] | null> {
   if (!allocation || allocation.length === 0) return allocation
   const riskRows = preloadedRiskRows ?? []
-  const cfByPool = new Map<string, number>()
+  const cfByPool = new Map<string, NonNullable<ReturnType<typeof collateralFactorFromRiskParameters>>>()
   for (const row of riskRows ?? []) {
     const cf = collateralFactorFromRiskParameters(row.parameters)
     if (cf !== undefined) cfByPool.set(row.slug, cf)
@@ -244,8 +261,8 @@ async function enrichAllocationWithCollateralFactors(
   return allocation.map((row) => {
     const prefix = `${assetId}-`
     const poolSlug = row.id.startsWith(prefix) ? row.id.slice(prefix.length) : row.id
-    const collateralFactorPct = cfByPool.get(poolSlug)
-    return collateralFactorPct === undefined ? row : { ...row, collateralFactorPct }
+    const factors = cfByPool.get(poolSlug)
+    return factors === undefined ? row : { ...row, ...factors }
   })
 }
 

@@ -29,9 +29,14 @@ async function feedDecimals(rpc: Rpc, feed: Address): Promise<number> {
   return decodeFunctionResult({ abi: feedAbi, functionName: "decimals", data })
 }
 
-async function feedAnswer(rpc: Rpc, feed: Address): Promise<bigint> {
+async function feedRound(rpc: Rpc, feed: Address): Promise<{ answer: bigint; updatedAt: bigint }> {
   const data = await call(rpc, feed, encodeFunctionData({ abi: feedAbi, functionName: "latestRoundData" }))
-  return decodeFunctionResult({ abi: feedAbi, functionName: "latestRoundData", data })[1]
+  const round = decodeFunctionResult({ abi: feedAbi, functionName: "latestRoundData", data })
+  return { answer: round[1], updatedAt: round[3] }
+}
+
+async function feedAnswer(rpc: Rpc, feed: Address): Promise<bigint> {
+  return (await feedRound(rpc, feed)).answer
 }
 
 /** A token line that cannot be resolved, and why. */
@@ -58,12 +63,25 @@ export async function resolveLine(rpc: Rpc, chainId: number, external: readonly 
   return { symbol: line.symbol, address, amount: formatUnits(tokens8, 8) }
 }
 
-/** The primary USD feed of a token named in the manifest: its latest answer and decimals. */
-export async function primaryFeed(rpc: Rpc, external: readonly ExternalEntry[], symbol: string): Promise<{ answer: bigint; decimals: number }> {
+/** The primary USD feed of a token named in the manifest: its latest answer, decimals and when it was updated (seconds). */
+export async function primaryFeed(
+  rpc: Rpc,
+  external: readonly ExternalEntry[],
+  symbol: string,
+): Promise<{ answer: bigint; decimals: number; updatedAt: bigint }> {
   const feedName = `${symbol} / USD (primary)`
   const feed = external.find((e) => e.group === "feed" && e.name.toUpperCase() === feedName.toUpperCase())
   if (!feed) throw new LineFailed(`no "${feedName}" feed in the manifest`)
-  const [decimals, answer] = await Promise.all([feedDecimals(rpc, getAddress(feed.address)), feedAnswer(rpc, getAddress(feed.address))])
+  const [decimals, { answer, updatedAt }] = await Promise.all([feedDecimals(rpc, getAddress(feed.address)), feedRound(rpc, getAddress(feed.address))])
   if (answer <= 0n) throw new LineFailed(`"${feedName}" has no price`)
-  return { answer, decimals }
+  return { answer, decimals, updatedAt }
+}
+
+/** A feed older than this is stale: a day's heartbeat (Chainlink's stablecoin feeds) and two hours of slack. */
+export const FEED_MAX_AGE_S = 26n * 3_600n
+
+/** How many hours old a feed's last update is at `nowS` when past the limit; null while it is fresh. */
+export function staleFeedHours(updatedAt: bigint, nowS: bigint, maxAgeS: bigint = FEED_MAX_AGE_S): number | null {
+  const age = nowS - updatedAt
+  return age > maxAgeS ? Math.floor(Number(age) / 3_600) : null
 }

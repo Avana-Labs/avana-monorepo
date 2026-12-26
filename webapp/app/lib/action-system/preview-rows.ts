@@ -2,7 +2,6 @@ const POSITION_ROWS: ReadonlyArray<readonly [label: string, ids: readonly string
   ["Remaining Loan", ["remaining-debt"]],
   ["Position APY", ["position-apy", "net-apy"]],
   ["Net Equity", ["net-equity", "review-equity"]],
-  ["Annual projected earnings", ["annual-earnings"]],
   ["Borrowing power", ["borrowing-power", "available-to-borrow"]],
   ["Net balance", ["net-balance", "supplied-value", "supplied-remaining"]],
   ["Health factor", ["hf", "health-factor"]],

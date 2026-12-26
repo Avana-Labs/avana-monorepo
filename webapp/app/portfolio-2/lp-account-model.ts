@@ -1,9 +1,12 @@
 import { borrowLimits } from "@/app/lib/borrow-system/borrow-limits"
+import { maxLtvPctFromCollateralFactor } from "@/app/lib/borrow-market-rows"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
 
 /** The figures of one LP account's open card (Borrow and Loop): what it may borrow, how much of that its debt uses, and where the debt sits on the bar that runs from 0 to the liquidation threshold. */
 export type LpAccountFigures = {
   borrowLimitUsd: number | null
+  /** Max LTV, percent: the borrow limit as a share of the collateral. */
+  limitPct: number | null
   /** The borrow limit less the debt, never below 0: the row's "$X available". */
   availableUsd: number | null
   /** Debt over the borrow limit, percent: the Used tag. */
@@ -12,7 +15,7 @@ export type LpAccountFigures = {
   debtPctOfCollateral: number | null
   /** The bar's fill: debt over collateral as a share of the 0 → liquidation threshold scale, percent (0..100). */
   barFillPct: number | null
-  /** The bar's tick: the collateral factor as a share of the same scale, percent (0..100). */
+  /** The bar's tick: Max LTV as a share of the same scale, percent (0..100). */
   tickPct: number | null
 }
 
@@ -36,19 +39,22 @@ export function lpAccountFigures({
   const cf = finitePositive(collateralFactorPct) ? collateralFactorPct : null
   const lt = finitePositive(liquidationThresholdPct) ? liquidationThresholdPct : null
   const hasCollateral = finitePositive(collateralUsd)
-  const borrowLimitUsd = cf != null && hasCollateral ? (collateralUsd * cf) / 100 : null
+  // Max LTV, the limit every table and form stops at.
+  const limitPct = cf != null ? maxLtvPctFromCollateralFactor(cf, lt ?? cf) : null
+  const borrowLimitUsd = limitPct != null && hasCollateral ? (collateralUsd * limitPct) / 100 : null
   const debtPctOfCollateral = hasCollateral ? (debt / collateralUsd) * 100 : null
   return {
     borrowLimitUsd,
+    limitPct,
     // The safe maximum, as the Borrow form's Max and Remove name it (`borrowLimits`): 2,892.59, not the full 3,181.
     availableUsd:
-      borrowLimitUsd == null
+      borrowLimitUsd == null || cf == null
         ? null
-        : borrowLimits({ liquidationValueUsd: lt == null ? null : (collateralUsd * lt) / 100, debtUsd: debt, borrowPowerUsd: borrowLimitUsd - debt, liquidityUsd: null }).safeUsd,
+        : borrowLimits({ liquidationValueUsd: (collateralUsd * (lt ?? cf)) / 100, debtUsd: debt, borrowPowerUsd: (collateralUsd * cf) / 100 - debt, liquidityUsd: null }).safeUsd,
     usedPct: borrowLimitUsd ? (debt / borrowLimitUsd) * 100 : null,
     debtPctOfCollateral,
     barFillPct: lt != null && debtPctOfCollateral != null ? clampPct((debtPctOfCollateral / lt) * 100) : null,
-    tickPct: lt != null && cf != null ? clampPct((cf / lt) * 100) : null,
+    tickPct: lt != null && limitPct != null ? clampPct((limitPct / lt) * 100) : null,
   }
 }
 

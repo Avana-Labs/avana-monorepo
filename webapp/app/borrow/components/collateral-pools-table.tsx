@@ -20,7 +20,7 @@ import {
   type PendingMarketRow,
 } from "@/app/lib/data/borrow-domain"
 import { borrowMarketDetailPath } from "@/app/lib/borrow-routes"
-import { formatBorrowPairLabel, formatLtvPct, formatMaxLtvPct } from "@/app/lib/borrow-market-rows"
+import { formatBorrowPairLabel, formatLtvPct, formatPoolMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { liquidationThresholdPctFromMaxLtvPct } from "@/app/lib/borrow-system/liquidation-threshold"
 import { BorrowableAssetsPanel } from "./borrowable-assets-table"
 import { TokenBubble } from "./atoms"
@@ -65,7 +65,7 @@ import { sectionsForRows, useFirstPaintParts } from "@/app/lib/ui/use-first-pain
 import { groupedRowsOnFirstScreen } from "@/app/lib/navigation/first-screen"
 import { shownFrom, useWindowTier, type WindowTier } from "@/app/lib/ui/use-window-tier"
 import { WindowFigureCell } from "@/app/lib/ui/window-figure-cell"
-import { useSteadyOrder } from "@/app/lib/ui/use-steady-order"
+import { usePointerHold, useSteadyOrder } from "@/app/lib/ui/use-steady-order"
 
 const poolRowId = (pool: BorrowPoolRow) => pool.id
 
@@ -285,7 +285,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
           ) : phoneFigure === "apr" ? (
             formatApy((pool.aprMin + pool.aprMax) / 2)
           ) : phoneFigure === "ltv" ? (
-            formatMaxLtvPct(pool.ltv)
+            formatPoolMaxLtvPct(pool)
           ) : (
             compact(pool.tvlUsd)
           )
@@ -302,7 +302,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
     ) : null}
     {drawsColumn(tier, "ltv") ? (
     <td className={cn(TABLE_CELL_PADDING, COLLATERAL_TABLE_LAYOUT.cell.ltv, TABLE_ROW_HOVER_BG)}>
-      <div className={cn(TABLE_CELL_NUMERIC, "font-data")}>{formatMaxLtvPct(pool.ltv)}</div>
+      <div className={cn(TABLE_CELL_NUMERIC, "font-data")}>{formatPoolMaxLtvPct(pool)}</div>
       {liquidationThresholdCaption(pool) ? (
         <div className={cn(TABLE_CELL_CAPTION, "font-data tabular-nums")}>
           {t("LT")}: {liquidationThresholdCaption(pool)}
@@ -417,7 +417,8 @@ function CollateralDesktopTable({
   }
 
   const direction = sortDirection === "asc" ? 1 : -1
-  // Sorted once per sort the user picks: figures that load later never move a row under the pointer.
+  // Figures that load later never move a row under the pointer; the rows take their places once it leaves.
+  const { held, hold } = usePointerHold()
   const sortedRows = useSteadyOrder(rows, poolRowId, `${sortKey}:${sortDirection}`, (a, b) => {
     switch (sortKey) {
       case "apy":
@@ -436,7 +437,7 @@ function CollateralDesktopTable({
           ) * direction
         )
     }
-  })
+  }, held)
 
   const sortHeader = (key: typeof sortKey, label: string, hint?: string, wrap?: boolean) => (
     <SortHeaderButton
@@ -523,7 +524,7 @@ function CollateralDesktopTable({
           ) : null}
         </tr>
       </thead>
-      <tbody key={`collateral-${sortKey}-${sortDirection}`}>
+      <tbody key={`collateral-${sortKey}-${sortDirection}`} {...hold}>
         {sortedRows.map((pool, index) => (
           <CollateralPoolRow
             key={pool.id}
