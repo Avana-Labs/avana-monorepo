@@ -12,8 +12,8 @@ const GUEST_PREFIX = "ask-guest:"
 const KEEP_MS = Math.max(GUARD.burstWindowMs, GUARD.repeatWindowMs)
 /** Bounds a row: past 60 recent messages either rule has long tripped. */
 const MAX_RECENT = 60
-/** The same for recordings: each leaves two entries, and 20 inside 2 minutes already pause. */
-const MAX_VOICE_RECENT = 220
+/** The same for recordings: each phrase leaves two entries, and a dictation's phrases (at least 1.5 s each) fill 10 minutes with fewer than 1,000. */
+const MAX_VOICE_RECENT = 1_000
 
 export const ASK_AI_PAUSED_MESSAGE =
   "Ask AI is paused for this session because of unusually fast activity. Everything else in Avana works as normal."
@@ -100,14 +100,23 @@ async function pauseSender(ctx: MutationCtx, subject: string, reason: Trip, now:
   await pause(ctx, subjectKey(subject), own, own?.recent ?? [], reason, now)
 }
 
-/** Voice has no cap; a sender whose recordings arrive faster than a person speaks gets the same pause as bot-speed messages. */
-export async function recordAskAIVoice(ctx: MutationCtx, subject: string, seconds?: number, now = Date.now()): Promise<boolean> {
+/** One dictation's id, sent with each of its phrases: they count as one recording. */
+export const VOICE_SESSION = /^[A-Za-z0-9_-]{8,64}$/
+
+/**
+ * Voice has no cap; a sender whose recordings arrive faster than a person speaks gets the same pause as bot-speed
+ * messages. The phrases of one dictation (`session`) are one recording; the speech-time rule still counts all of them.
+ */
+export async function recordAskAIVoice(ctx: MutationCtx, subject: string, seconds?: number, now = Date.now(), session?: string): Promise<boolean> {
   if (await askAIPausedUntil(ctx, subject, now)) return false
   const key = `v:${subject}`
   const row = await guardRow(ctx, key)
   const kept = (row?.recent ?? []).filter((event) => event.at > now - GUARD.voiceWindowMs)
-  const recent = [...kept, seconds === undefined ? { at: now } : { at: now, seconds }].slice(-MAX_VOICE_RECENT)
-  const sent = recent.filter((event) => event.seconds === undefined && event.at > now - GUARD.burstWindowMs).length
+  const dictation = session && VOICE_SESSION.test(session) ? session : undefined
+  const recent = [...kept, seconds === undefined ? { at: now, ...(dictation ? { text: dictation } : {}) } : { at: now, seconds }].slice(-MAX_VOICE_RECENT)
+  const sent = new Set(
+    recent.flatMap((event, index) => (event.seconds === undefined && event.at > now - GUARD.burstWindowMs ? [event.text ?? `#${index}`] : [])),
+  ).size
   const spoken = recent.reduce((sum, event) => sum + (event.seconds ?? 0), 0)
   if (row) await ctx.db.patch(row._id, { recent, updatedAt: now })
   else await ctx.db.insert("askAIBotGuard", { key, recent, updatedAt: now })

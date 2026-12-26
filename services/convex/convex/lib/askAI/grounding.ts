@@ -162,13 +162,19 @@ const HYPOTHETICAL_CUE = /\b(?:if|say|suppose|imagine|for example|for instance|e
 const ACTION_AMOUNT = new RegExp(String.raw`\b${ACTION}(?:ing|ping)?\s+(?:another\s+|an?\s+(?:extra|further)\s+|extra\s+|more\s+)?(\$\s?)?(\d{1,3}(?:,\d{3})+|\d+)(?!\d|[.,]\d)`, "gi")
 const GERUND_START = new RegExp(String.raw`^\s*(?:[*_]+\s*)?${ACTION}(?:ing|ping)\b`, "i")
 
-/** A round amount picked as an example ("If you borrow 50 GHO, it would be 1.59", "Borrowing 100 USDC would…"): a what-if, not a figure read from the wallet. */
+/**
+ * A round amount picked as an example ("If you borrow 50 GHO, it would be 1.59", "Borrowing 100 USDC would…"): a
+ * what-if, not a figure read from the wallet. Only an amount after the cue: "You can borrow 500 GHO; if ETH falls…"
+ * states a fact.
+ */
 export function exampleAmounts(answer: string): Set<string> {
   const found = new Set<string>()
   for (const sentence of answer.split(/(?<=[.!?])\s+|\n+/)) {
-    const whatIf = HYPOTHETICAL_CUE.test(sentence) || (GERUND_START.test(sentence) && /\bwould\b/i.test(sentence))
-    if (!whatIf) continue
+    const cue = sentence.search(HYPOTHETICAL_CUE)
+    const from = cue >= 0 ? cue : GERUND_START.test(sentence) && /\bwould\b/i.test(sentence) ? 0 : -1
+    if (from < 0) continue
     for (const match of sentence.matchAll(ACTION_AMOUNT)) {
+      if (match.index < from) continue
       const digits = match[2]!.replace(/,/g, "")
       if (Number(digits) > 0 && digits.replace(/0+$/, "").length <= 2) found.add(`${match[1] ? "$" : ""}${match[2]}`)
     }

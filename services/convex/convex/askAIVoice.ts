@@ -21,8 +21,9 @@ export function spokenSeconds(usage: unknown): number {
 }
 
 export const transcribe = action({
-  args: { audioBase64: v.string(), mimeType: v.string() },
-  handler: async (ctx, { audioBase64, mimeType }): Promise<{ text: string } | { error: string }> => {
+  // `session`: one dictation's id, the same for each of its phrases (they count as one recording).
+  args: { audioBase64: v.string(), mimeType: v.string(), session: v.optional(v.string()) },
+  handler: async (ctx, { audioBase64, mimeType, session }): Promise<{ text: string } | { error: string }> => {
     // The session a message needs (askAI.voiceSession): signed in, or Ask AI's guest session (Sandbox and visitors without a wallet); a signed-out wallet's token or a paused session is refused, so it is never free transcription.
     const identity = await ctx.auth.getUserIdentity()
     if (!identity || !(await ctx.runQuery(internal.askAI.voiceSession, {})).ok) return { error: "Sign in to use voice." }
@@ -32,7 +33,7 @@ export const transcribe = action({
     const key = process.env.OPENAI_API_KEY
     if (!key) return { error: "Voice is not set up on this server." }
     // Bot-speed recordings pause Ask AI (lib/askAI/botGuard.ts), as bot-speed messages do.
-    if (!(await ctx.runMutation(internal.askAI.recordVoice, {})).ok) return { error: ASK_AI_PAUSED_MESSAGE }
+    if (!(await ctx.runMutation(internal.askAI.recordVoice, session ? { session } : {})).ok) return { error: ASK_AI_PAUSED_MESSAGE }
     const form = new FormData()
     const ext = mimeType.includes("mp4") ? "mp4" : mimeType.includes("ogg") ? "ogg" : "webm"
     form.append("file", new Blob([Buffer.from(audioBase64, "base64")], { type: mimeType }), `speech.${ext}`)

@@ -5,7 +5,7 @@ import { actionAskFromPrompt, resolveActionAsk } from "../../convex/lib/askAI/ac
 import { cardsOfParts, confirmedAgain } from "../../convex/lib/askAI/cardPolicy"
 import { routeAskAITurn } from "../../convex/lib/askAI/domainGate"
 import { borrowableAtHealthFactor, standingContext, type SandboxSnapshot } from "../../convex/lib/askAI/sandboxSnapshot"
-import { yesNoAnswer } from "../../convex/lib/askAI/yesNo"
+import { cardActionOf, yesNoAnswer, yesNoAnyLanguage } from "../../convex/lib/askAI/yesNo"
 
 /** A GHO loan on a GHO / USDC LP: $1,000 pledged, 400 GHO owed, health factor 1.7 (liquidation at 68%). */
 const loan = {
@@ -53,6 +53,15 @@ describe("a clear borrow command opens its card at once", () => {
     expect(resolved.kind === "card" && resolved.proposal.amount).toBe("20")
   })
 
+  it("no debt yet: the threshold is the pledged LP market's, and the figure keeps the health factor at 1.5", () => {
+    const fresh = { ...loan, debtUsd: 0, healthFactor: undefined, debts: [], availableUsd: 750 }
+    const shot = { ...snapshot([fresh as never]), markets: [{ kind: "borrow", name: "GHO", slug: "uni-v4-gho-usdc:gho", collateral: "USDC / GHO", liquidationThresholdPct: 68 }] } as unknown as SandboxSnapshot
+    // 1,000 × 68% / 1.5 = 453.33
+    expect(borrowableAtHealthFactor(fresh as never, shot)).toBe(453.33)
+    // No market names its threshold: no figure, never a guess.
+    expect(borrowableAtHealthFactor(fresh as never, snapshot([fresh as never]))).toBeNull()
+  })
+
   it("never more than the account may still borrow", () => {
     const tight = { ...loan, availableUsd: 10 }
     expect(borrowableAtHealthFactor(tight, snapshot([tight]))).toBe(10)
@@ -88,6 +97,22 @@ describe("one yes runs the card", () => {
   )
 
   it.each(["Sure, borrow more against my LP", "yes borrow 5 more", "can you borrow more"])("%s → a new message", (said) => expect(yesNoAnswer(said, "en")).toBeNull())
+
+  it("a yes naming another action never runs the waiting card", () => {
+    const borrowCard = cardActionOf({ proposed: true, type: "action", product: "borrow", kind: "borrow" })
+    for (const said of ["go ahead and repay", "yes repay it", "ok swap", "go ahead and withdraw"]) {
+      expect(yesNoAnswer(said, "en", borrowCard)).toBeNull()
+      expect(yesNoAnyLanguage(said, "en", borrowCard)).toBeNull()
+    }
+    for (const said of ["go ahead and borrow", "yes borrow it", "yes", "do it"]) expect(yesNoAnyLanguage(said, "en", borrowCard)).toBe("confirm")
+    expect(yesNoAnyLanguage("go ahead and repay", "en", cardActionOf({ type: "action", product: "borrow", kind: "repay" }))).toBe("confirm")
+    expect(yesNoAnyLanguage("ok swap", "en", cardActionOf({ type: "swap", from: "usdc", to: "gho" }))).toBe("confirm")
+    expect(yesNoAnyLanguage("yes pledge it", "en", cardActionOf({ type: "action", product: "borrow", kind: "supply" }))).toBe("confirm")
+    // A no stays a no whatever it names.
+    expect(yesNoAnyLanguage("cancel", "en", borrowCard)).toBe("cancel")
+    // The card is not known: an action word is no yes.
+    expect(yesNoAnyLanguage("go ahead and borrow", "en", null)).toBeNull()
+  })
 
   it("a yes that reached the server brings the same card back confirmed, unless it cannot run as it stands", () => {
     const card = { proposed: true, type: "action", product: "borrow", kind: "borrow", assetId: "gho", amount: "20" }

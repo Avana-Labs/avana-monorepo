@@ -4,6 +4,7 @@ import { v, type Infer } from "convex/values"
 import { BORROW_WORDS, DEPOSIT_WORDS, OWN_WORDS } from "./moneyWords.ts"
 import { sanitizeAaveData } from "./aaveMcp"
 import { ASK_AI_PRICE_SYMBOLS } from "./symbols"
+import { withShownMaxLtv } from "./maxLtv"
 import { buildPositionContext, computeBorrowCapacity } from "./positionContext"
 
 /**
@@ -977,8 +978,11 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
       // The pool on every collateral row ("Uniswap v3 Stable · GHO / USDC"), so two rows never read alike.
       ...(row.spoke || row.collateral ? { venueLabel: [row.spoke, row.collateral].filter(Boolean).join(" · ") } : {}),
       ...(row.collateral ? { collateral: row.collateral } : {}),
-      ...(row.maxLtvPct !== undefined ? { maxLtvPct: row.maxLtvPct } : {}),
-      ...(row.liquidationThresholdPct !== undefined ? { liquidationThresholdPct: row.liquidationThresholdPct } : {}),
+      // Max LTV as the pages show it (never the raw collateral factor), and "Liquidation at".
+      ...withShownMaxLtv({
+        ...(row.maxLtvPct !== undefined ? { maxLtvPct: row.maxLtvPct } : {}),
+        ...(row.liquidationThresholdPct !== undefined ? { liquidationThresholdPct: row.liquidationThresholdPct } : {}),
+      }),
       ...(row.kind === "earn"
         ? {
             ...(row.supplyApyPct !== undefined ? { supplyApyPct: row.supplyApyPct } : {}),
@@ -1386,8 +1390,10 @@ export function standingContext(snapshot: SandboxSnapshot): StandingContext {
                     borrow: row.name,
                     ...(row.borrowApyPct !== undefined ? { borrowApyPct: row.borrowApyPct } : {}),
                     ...(row.riskPremiumPct !== undefined ? { riskPremiumPct: row.riskPremiumPct } : {}),
-                    ...(row.maxLtvPct !== undefined ? { maxLtvPct: row.maxLtvPct } : {}),
-                    ...(row.liquidationThresholdPct !== undefined ? { liquidationThresholdPct: row.liquidationThresholdPct } : {}),
+                    ...withShownMaxLtv({
+                      ...(row.maxLtvPct !== undefined ? { maxLtvPct: row.maxLtvPct } : {}),
+                      ...(row.liquidationThresholdPct !== undefined ? { liquidationThresholdPct: row.liquidationThresholdPct } : {}),
+                    }),
                   },
                 ]
               : [],

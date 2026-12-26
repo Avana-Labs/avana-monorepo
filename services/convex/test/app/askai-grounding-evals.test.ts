@@ -152,5 +152,8 @@ describe("the user's own target and an example amount", () => {
     expect(ungroundedNumbers("You can borrow 50 GHO more.", read, question)).toEqual(["50"])
     expect(ungroundedNumbers("You borrowed 50 GHO, if I read it right.", read, question)).toEqual(["50"])
     expect([...exampleAmounts("If you borrow 52.75 GHO, it would be 1.58.")]).toEqual([])
+    // A cue later in the sentence never clears the fact before it.
+    expect(ungroundedNumbers("You can borrow 50 GHO now, and if ETH falls it would drop.", read, question)).toEqual(["50"])
+    expect([...exampleAmounts("Repay 40 GHO first; say you then borrow 30 GHO, it would hold.")]).toEqual(["30"])
   })
 })

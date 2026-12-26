@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 import { v } from "convex/values"
+import { shownMaxLtvPct } from "./maxLtv"
 import {
   computeBorrowCapacity,
   computeFeePerDay,
@@ -189,7 +190,7 @@ export function buildAssumptionsWidget(
     type: "assumptions",
     snapshotId: ctx.snapshotId,
     asOf: ctx.asOf,
-    maxLtvPct: ctx.maxLtvPct,
+    maxLtvPct: shownMaxLtvPct(ctx.maxLtvPct, ctx.liquidationThresholdPct) ?? ctx.maxLtvPct,
     liquidationThresholdPct: ctx.liquidationThresholdPct,
     feeWindowDays: FEE_WINDOW_DAYS,
     provenance: options.provenance,

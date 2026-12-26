@@ -631,11 +631,11 @@ export const voiceSession = internalQuery({
 
 /** Counts a recording of the caller's for the bot guard (lib/askAI/botGuard.ts recordAskAIVoice); false once paused. */
 export const recordVoice = internalMutation({
-  args: { seconds: v.optional(v.number()) },
-  handler: async (ctx, { seconds }): Promise<{ ok: boolean }> => {
+  args: { seconds: v.optional(v.number()), session: v.optional(v.string()) },
+  handler: async (ctx, { seconds, session }): Promise<{ ok: boolean }> => {
     const identity = await getSessionIdentity(ctx).catch(() => null)
     if (!identity?.subject) return { ok: false }
-    return { ok: await recordAskAIVoice(ctx, identity.subject, seconds) }
+    return { ok: await recordAskAIVoice(ctx, identity.subject, seconds, Date.now(), session) }
   },
 })
 

@@ -219,6 +219,9 @@ describe("faucetQueue", () => {
       for (const [lane, funded] of [[1, 60], [2, 50]] as const) await ctx.db.insert("faucetLanes", { chainId, lane, funded, txs: [], leasedUntil: 0 });
     });
     expect(await report()).toEqual({ told: true });
+    // The email states the sum too, not only the level it passed.
+    const emails = await q.t.run(async (ctx) => (await ctx.db.system.query("_scheduled_functions").collect()).filter((job) => job.name.includes("emailStock")));
+    expect(emails.map((job) => (job.args[0] as { funded: number }).funded)).toEqual([110]);
   });
 
   test("every function refuses a caller without the server's secret", async () => {

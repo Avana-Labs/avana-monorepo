@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 import { describe, expect, it } from "vitest"
-import { asksSomething, cardInWords, cardOutcomesNote, cardsOfParts, nextProposalOutcome, PROPOSAL_RUN_HOLD_MS } from "../../convex/lib/askAI/cardPolicy"
+import { asksSomething, cardInWords, cardOutcomesNote, cardsOfParts, nextProposalOutcome, PROPOSAL_RUN_HOLD_MS, withCardNetwork } from "../../convex/lib/askAI/cardPolicy"
 
 const borrow = { proposed: true, type: "action", product: "borrow", kind: "borrow", assetId: "usdc", amount: "100", label: "USDC / DAI" }
 const swap = { proposed: true, type: "swap", from: "usdc", to: "gho", amount: "5" }
@@ -54,6 +54,18 @@ describe("what became of a chat's cards (the reply said an action had run with n
     const cards = cardsOfParts(parts({ "0": { status: "replaced", at: 1 } }), 0, 10)
     // The swap keeps its own place: its outcome is saved under it.
     expect(cards.map((card) => [card.kind, card.index])).toEqual([["swap", 1]])
+  })
+
+  it("action and swap cards carry the network they were made on", () => {
+    const saved = withCardNetwork([{ kind: "action", payload: borrow }, { kind: "swap", payload: swap }, { kind: "portfolio", payload: { rows: [] } }, { kind: "action", payload: null }], "sepolia")
+    expect(saved.map((entry) => (entry.payload as { network?: string } | null)?.network)).toEqual(["sepolia", "sepolia", undefined, undefined])
+  })
+
+  it("a card that just started running is never retired for a copy that would run it again", () => {
+    const running = nextProposalOutcome(undefined, { status: "running" }, 0)
+    expect(nextProposalOutcome(running.outcome, { status: "replaced" }, 5)).toMatchObject({ ok: false, outcome: { status: "running" } })
+    // A run that never came back within its hold is waiting again: it can be shown again.
+    expect(nextProposalOutcome(running.outcome, { status: "replaced" }, PROPOSAL_RUN_HOLD_MS + 1)).toMatchObject({ ok: true, outcome: { status: "replaced" } })
   })
 
   it("a yes answers the reply's own question, never its suggested next one", () => {

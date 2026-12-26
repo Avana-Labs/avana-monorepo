@@ -27,7 +27,9 @@ export function nextProposalOutcome(
   now: number,
 ): { ok: true; outcome: ProposalOutcome } | { ok: false; outcome: ProposalOutcome } {
   if (current?.status === "done" || (current?.status === "replaced" && next.status !== "done")) return { ok: false, outcome: current }
-  if (next.status === "running" && current?.status === "running" && now - current.at < PROPOSAL_RUN_HOLD_MS) return { ok: false, outcome: current }
+  // A run in its hold is never claimed again, nor retired for a copy that would run a second time.
+  if ((next.status === "running" || next.status === "replaced") && current?.status === "running" && now - current.at < PROPOSAL_RUN_HOLD_MS)
+    return { ok: false, outcome: current }
   return { ok: true, outcome: { status: next.status, at: now, ...(next.label ? { label: next.label } : {}), ...(next.fee ? { fee: next.fee } : {}) } }
 }
 
@@ -77,6 +79,15 @@ export function cardsOfParts(parts: unknown, createdAt: number, now: number): Re
       const { confirmed: _confirmed, ...payload } = entry.payload as Record<string, unknown>
       return [{ kind: entry.kind as RecentCard["kind"], payload, status: status(), ageMs: Math.max(0, now - createdAt), index, ...(outcome?.status === "done" && outcome.label ? { ran: outcome.label } : {}), ...(outcome?.status === "done" && outcome.fee ? { fee: outcome.fee } : {}) }]
     })
+}
+
+/** Action and swap cards carry the network they were made on: a yes on the other network never runs one. */
+export function withCardNetwork<T extends { kind: string; payload?: unknown }>(results: T[], network: "sandbox" | "sepolia"): T[] {
+  return results.map((result) =>
+    (result.kind === "action" || result.kind === "swap") && result.payload && typeof result.payload === "object" && !Array.isArray(result.payload)
+      ? { ...result, payload: { ...(result.payload as Record<string, unknown>), network } }
+      : result,
+  )
 }
 
 export function asksSomething(reply: string): boolean {
