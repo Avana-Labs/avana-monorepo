@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto"
 import { NextResponse } from "next/server"
+import { chainIds } from "@/app/lib/chains"
 import { serverFreeRpcUrls, serverRpcUrl, serverRpcUrls } from "@/app/lib/web3/server-rpc"
+import { HISTORY_LOG_CONTRACTS, TRANSFER_TOPIC } from "./history-contracts"
 import { assertSameOrigin, clientKey } from "../../_lib/request-guards"
 
 /** The browser's RPC: forwards read calls to the chain's node, so the node's key stays on the server and never ships in the page (the QuickNode URL was in the public bundle). */
@@ -59,8 +61,8 @@ const PAID_METHODS = new Set([
   "eth_maxPriorityFeePerGas",
   "net_version",
 ])
-const paidMayAnswer = (method: string, params: unknown) =>
-  method === "eth_getLogs" ? paidMayReadLogs(params) : PAID_METHODS.has(method) || process.env.RPC_PAID_USER_READS?.trim() === "1"
+const paidMayAnswer = (method: string, params: unknown, chainId: number) =>
+  method === "eth_getLogs" ? paidMayReadLogs(params, chainId) : PAID_METHODS.has(method) || process.env.RPC_PAID_USER_READS?.trim() === "1"
 
 /** The widest block range of the app's windowed `eth_getLogs` (LOG_RANGE in swap-system/chain-wallet-balances.ts). */
 const MAX_PAID_LOG_BLOCKS = 5_000n
@@ -86,11 +88,24 @@ function logSpan(filter: LogFilter): bigint | null {
   return to >= from ? to - from + 1n : 0n
 }
 
-const isTopic = (topic: unknown) => typeof topic === "string" && topic.startsWith("0x") && topic.length > 2
+/** A topic holding one address: 12 zero bytes, then the address. */
+const isAddressTopic = (topic: unknown) => typeof topic === "string" && /^0x0{24}[0-9a-fA-F]{40}$/.test(topic)
 
-/** The app's own history read: one contract's event for one indexed value (a wallet's v4 LP NFTs), asked once per device from block 0. */
-function readsOneHolder(filter: LogFilter): boolean {
-  return typeof filter.address === "string" && Array.isArray(filter.topics) && isTopic(filter.topics[0]) && filter.topics.slice(1).some(isTopic)
+/**
+ * The app's own history read, exactly as it asks it: one of the chain's LP-NFT contracts (HISTORY_LOG_CONTRACTS), its
+ * ERC-721 Transfer to one wallet, from a block (0 the first time) up to a numbered block or the head.
+ */
+function readsOneHolder(filter: LogFilter, chainId: number): boolean {
+  if (typeof filter.address !== "string" || !HISTORY_LOG_CONTRACTS[chainId]?.has(filter.address.toLowerCase())) return false
+  const topics = filter.topics
+  // viem sends the unset token id as a trailing null.
+  if (!Array.isArray(topics) || topics.length < 3 || topics.length > 4 || topics[3] != null) return false
+  if (typeof topics[0] !== "string" || topics[0].toLowerCase() !== TRANSFER_TOPIC || topics[1] != null || !isAddressTopic(topics[2])) return false
+  if (filter.blockHash !== undefined) return false
+  const from = logBlock(filter.fromBlock ?? "0x0")
+  const to = logBlock(filter.toBlock)
+  if (typeof from !== "bigint" || to === null) return false
+  return to === "head" || to >= from
 }
 
 /**
@@ -98,11 +113,11 @@ function readsOneHolder(filter: LogFilter): boolean {
  * (no free node serves history from block 0; the device keeps the answer and later reads only the newer blocks). Any other
  * wide range goes to the free node(s) only.
  */
-function paidMayReadLogs(params: unknown): boolean {
+function paidMayReadLogs(params: unknown, chainId: number): boolean {
   const filter = Array.isArray(params) ? params[0] : undefined
   if (typeof filter !== "object" || filter === null) return false
   const span = logSpan(filter as LogFilter)
-  return (span !== null && span <= MAX_PAID_LOG_BLOCKS) || readsOneHolder(filter as LogFilter)
+  return (span !== null && span <= MAX_PAID_LOG_BLOCKS) || readsOneHolder(filter as LogFilter, chainId)
 }
 
 const MAX_BODY_BYTES = 256_000
@@ -198,10 +213,10 @@ function coolsDown(url: string, trouble: boolean | "maybe", visitor: string, now
 }
 
 /** Asks each node in order until one gives a usable answer; the last node's answer otherwise. */
-async function ask(urls: readonly string[], free: ReadonlySet<string>, call: RpcRequest, visitor: string): Promise<Reply> {
+async function ask(urls: readonly string[], free: ReadonlySet<string>, call: RpcRequest, visitor: string, chainId: number): Promise<Reply> {
   let last: Reply = { error: { code: -32603, message: "Upstream RPC unavailable" } }
   const now = Date.now()
-  const paidAllowed = paidMayAnswer(String(call.method), call.params)
+  const paidAllowed = paidMayAnswer(String(call.method), call.params, chainId)
   const open = urls.filter((u) => (cooling.get(u) ?? 0) <= now && (paidAllowed || free.has(u)))
   for (const url of [...open, ...urls.filter((u) => !open.includes(u))]) {
     if (!free.has(url) && (!paidAllowed || !spendPaid(visitor))) continue
@@ -230,7 +245,16 @@ async function ask(urls: readonly string[], free: ReadonlySet<string>, call: Rpc
   return last
 }
 
-function forward(urls: readonly string[], free: ReadonlySet<string>, call: RpcRequest, visitor: string): Promise<Reply> {
+/** An answer's size as sent: a crafted call can return a huge array or object, not only a long string. */
+function replyChars(reply: Reply): number {
+  try {
+    return JSON.stringify(reply.result ?? reply.error ?? null)?.length ?? 0
+  } catch {
+    return Number.POSITIVE_INFINITY
+  }
+}
+
+function forward(urls: readonly string[], free: ReadonlySet<string>, call: RpcRequest, visitor: string, chainId: number): Promise<Reply> {
   const method = String(call.method)
   // Hashed: a key as long as the largest request, 2,000 times over, would fill this instance's memory.
   const key = createHash("sha256").update(`${urls.join(",")}|${method}|${JSON.stringify(call.params ?? [])}`).digest("base64")
@@ -243,15 +267,17 @@ function forward(urls: readonly string[], free: ReadonlySet<string>, call: RpcRe
     shared.set(key, hit)
     return hit.answer
   }
-  const answer = ask(urls, free, call, visitor)
+  const answer = ask(urls, free, call, visitor, chainId)
   if (pendingNonce) return answer
   const entry = { until: now + HEAD_MS, answer }
   shared.set(key, entry)
   answer.then(
     (reply) => {
-      // An answer the size of a whole block or a crafted call's return would fill this instance's memory.
-      if (typeof reply.result === "string" && reply.result.length > MAX_SHARED_CHARS) entry.until = 0
-      else if (isBehind(reply)) entry.until = 0
+      // An answer the size of a whole block or a crafted call's return would fill this instance's memory: never kept.
+      if (replyChars(reply) > MAX_SHARED_CHARS) {
+        entry.until = 0
+        if (shared.get(key) === entry) shared.delete(key)
+      } else if (isBehind(reply)) entry.until = 0
       else if (reply.error !== undefined) entry.until = Date.now() + ERROR_SHARE_MS
       else entry.until = Date.now() + shareMs(method, call.params, reply.result)
     },
@@ -267,13 +293,13 @@ function forward(urls: readonly string[], free: ReadonlySet<string>, call: RpcRe
   return answer
 }
 
-async function answerOne(url: readonly string[], free: ReadonlySet<string>, call: RpcRequest, visitor: string) {
+async function answerOne(url: readonly string[], free: ReadonlySet<string>, call: RpcRequest, visitor: string, chainId: number) {
   const id = call.id ?? null
   if (typeof call.method !== "string" || !READ_METHODS.has(call.method)) {
     return { jsonrpc: "2.0", id, error: { code: -32601, message: "Method not available on this RPC" } }
   }
   try {
-    const reply = await forward(url, free, call, visitor)
+    const reply = await forward(url, free, call, visitor, chainId)
     return reply.error !== undefined ? { jsonrpc: "2.0", id, error: reply.error } : { jsonrpc: "2.0", id, result: reply.result }
   } catch {
     return { jsonrpc: "2.0", id, error: { code: -32603, message: "Upstream RPC unavailable" } }
@@ -300,8 +326,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ chain: 
   if (Array.isArray(body) && body.length > MAX_BATCH) return NextResponse.json({ error: "Batch too large" }, { status: 413 })
   const visitor = clientKey(req)
   countVisitor(visitor, Array.isArray(body) ? body.length : 1)
+  const chainId = chainIds()[chain as "ethereum" | "base"]
   if (Array.isArray(body)) {
-    return NextResponse.json(await Promise.all(body.map((call) => answerOne(url, free, call, visitor))))
+    return NextResponse.json(await Promise.all(body.map((call) => answerOne(url, free, call, visitor, chainId))))
   }
-  return NextResponse.json(await answerOne(url, free, body, visitor))
+  return NextResponse.json(await answerOne(url, free, body, visitor, chainId))
 }

@@ -154,6 +154,21 @@ describe("browser RPC relay", () => {
     expect((await POST(call({ jsonrpc: "2.0", id: 1, method: "eth_chainId" }, "8.8.8.8"), ctx)).status).toBe(200)
   })
 
+  it("never keeps an oversized answer, whatever its type", async () => {
+    const { POST } = await import("../route")
+    const huge = Array.from({ length: 2_000 }, (_, i) => ({ blockNumber: `0x${i.toString(16)}`, data: `0x${"ab".repeat(40)}` }))
+    upstream.mockImplementation(async () => new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: huge })))
+    const body = { jsonrpc: "2.0", id: 1, method: "eth_getLogs", params: [{ fromBlock: "0x1", toBlock: "0x2" }] }
+    await POST(call(body), ctx)
+    await POST(call(body), ctx)
+    expect(upstream).toHaveBeenCalledTimes(2)
+    upstream.mockImplementation(async () => new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: [{ blockNumber: "0x1" }] })))
+    const small = { jsonrpc: "2.0", id: 1, method: "eth_getLogs", params: [{ fromBlock: "0x3", toBlock: "0x4" }] }
+    await POST(call(small), ctx)
+    await POST(call(small), ctx)
+    expect(upstream).toHaveBeenCalledTimes(3)
+  })
+
   it("never shares the pending nonce", async () => {
     const { POST } = await import("../route")
     const body = { jsonrpc: "2.0", id: 1, method: "eth_getTransactionCount", params: ["0xabc", "pending"] }
@@ -206,6 +221,11 @@ describe("the paid node's bill with 10,000 visitors and the free node down", () 
     vi.useRealTimers()
   })
   const wallet = (i: number) => `0x${i.toString(16).padStart(40, "0")}`
+  /** The history read's filter: the Sepolia v4 PositionManager's Transfer to one wallet, as viem sends it. */
+  const POSM = "0x429ba70129df741B2Ca2a85BC3A2a3328e5c09b4"
+  const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+  const toTopic = (i: number) => `0x${"0".repeat(24)}${i.toString(16).padStart(40, "0")}`
+  const history = (i: number, extra: Record<string, unknown> = {}) => ({ address: POSM, topics: [TRANSFER, null, toTopic(i), null], fromBlock: "0x0", toBlock: "0x989680", ...extra })
   /** One visitor's refresh: the head, the fee, then its own positions, balance, simulation and nonce. */
   const refresh = (i: number) => [
     { jsonrpc: "2.0", id: 1, method: "eth_blockNumber", params: [] },
@@ -233,12 +253,41 @@ describe("the paid node's bill with 10,000 visitors and the free node down", () 
   }, 60_000)
 
   it("answers a wallet's one-off history read (its LP NFTs from block 0) from the paid node, within the minute's budget", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "11155111")
     vi.stubEnv("RPC_PAID_CALLS_PER_MINUTE", "25")
     const { POST } = await import("../route")
     for (let i = 0; i < 200; i++) {
-      await POST(call({ jsonrpc: "2.0", id: 1, method: "eth_getLogs", params: [{ address: "0x1", topics: ["0xddf2", null, wallet(i)], fromBlock: "0x0" }] }, `10.9.0.${i}`), ctx)
+      await POST(call({ jsonrpc: "2.0", id: 1, method: "eth_getLogs", params: [history(i)] }, `10.9.0.${i}`), ctx)
     }
     expect(paidCalls).toHaveLength(25)
+  })
+
+  it("sends a history read to the paid node only for the app's own LP-NFT contracts and the app's own filter", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "11155111")
+    vi.stubEnv("RPC_PAID_USER_READS", "1")
+    const { POST } = await import("../route")
+    const logs = (filter: Record<string, unknown>, ip: string) => POST(call({ jsonrpc: "2.0", id: 1, method: "eth_getLogs", params: [filter] }, ip), ctx)
+    // Any other contract, event, extra topic, wrong topic shape or range: never the paid node.
+    await logs(history(1, { address: "0x00000000000000000000000000000000000000a1" }), "10.7.0.1")
+    await logs(history(2, { topics: ["0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925", null, toTopic(2)] }), "10.7.0.2")
+    await logs(history(3, { topics: [TRANSFER, toTopic(9), toTopic(3)] }), "10.7.0.3")
+    await logs(history(4, { topics: [TRANSFER, null, toTopic(4), "0x01"] }), "10.7.0.4")
+    await logs(history(5, { topics: [TRANSFER, null, wallet(5)] }), "10.7.0.5")
+    await logs(history(6, { fromBlock: "latest" }), "10.7.0.6")
+    await logs(history(7, { toBlock: "nonsense" }), "10.7.0.7")
+    expect(paidCalls).toEqual([])
+    // The app's own read: to a numbered block or the head, with or without viem's trailing null.
+    await logs(history(8), "10.7.0.8")
+    await logs(history(9, { toBlock: "latest" }), "10.7.0.9")
+    await logs(history(10, { topics: [TRANSFER, null, toTopic(10)] }), "10.7.0.10")
+    expect(paidCalls).toHaveLength(3)
+  })
+
+  it("on another chain, the same filter does not reach the paid node", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "1")
+    const { POST } = await import("../route")
+    await POST(call({ jsonrpc: "2.0", id: 1, method: "eth_getLogs", params: [history(1)] }, "10.6.0.1"), ctx)
+    expect(paidCalls).toEqual([])
   })
 
   it("leaves any other wide eth_getLogs to the free node, and answers the app's 5,000-block windows", async () => {
@@ -251,6 +300,7 @@ describe("the paid node's bill with 10,000 visitors and the free node down", () 
     await logs({ fromBlock: "0x0" }, "10.8.0.3")
     await logs({ address: "0x1", fromBlock: "0x0", toBlock: "0x1389" }, "10.8.0.4")
     await logs({ address: ["0x1", "0x2"], topics: ["0xddf2", null, wallet(1)], fromBlock: "0x0" }, "10.8.0.5")
+    await logs({ address: "0x1", topics: ["0xddf2", null, wallet(1)], fromBlock: "0x0" }, "10.8.0.11")
     await logs({ fromBlock: "0x0", toBlock: "nonsense" }, "10.8.0.6")
     expect(paidCalls).toEqual([])
     // The app's windows (5,000 blocks), the head alone, and one block by hash: the paid node may answer.

@@ -49,8 +49,17 @@ function toRecord(r: Row): ExportRecord {
   };
 }
 
-/** A page, a reorg refusal, or null when no block after the cursor is indexed yet (the endpoint answers 204). */
-export async function buildKeeperEvents(req: StreamRequest): Promise<KeeperStreamPage | KeeperStreamReorg | null> {
+/** Nothing after the cursor is indexed yet (the endpoint answers 204 with the indexed block in a header). */
+export interface KeeperStreamIdle {
+  readonly idle: true;
+  readonly indexedBlock: bigint;
+}
+
+/**
+ * A page, a reorg refusal, an idle answer, or null while the store has no Progress row (a fresh or reindexing store;
+ * the endpoint answers 503, so the keeper discovers over RPC instead of reading "nothing new").
+ */
+export async function buildKeeperEvents(req: StreamRequest): Promise<KeeperStreamPage | KeeperStreamReorg | KeeperStreamIdle | null> {
   const client = clientFor(req.chainId);
   const finalizedBlock = await client.getBlock({ blockTag: "finalized" });
   if (req.after) {
@@ -60,9 +69,10 @@ export async function buildKeeperEvents(req: StreamRequest): Promise<KeeperStrea
     }
   }
   const [progress] = await db.select().from(schema.chainProgress).where(eq(schema.chainProgress.chainId, req.chainId));
-  const through = streamableThrough(progress ? progress.blockNumber : null);
+  if (!progress) return null;
+  const through = streamableThrough(progress.blockNumber);
   const afterBlock = req.after ? req.after.block : -1n;
-  if (through <= afterBlock) return null;
+  if (through <= afterBlock) return { idle: true, indexedBlock: through };
 
   const raw = await rows(req.chainId, afterBlock, through, req.limit);
   const closed = closePage(raw, through, req.limit);

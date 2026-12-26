@@ -12,6 +12,9 @@ import type { DecimalString, ExportRecord, HexString } from "./export.ts";
 /** Bumped on any change to the page fields or the record kinds below. */
 export const KEEPER_STREAM_VERSION = 2;
 
+/** The 204 answer's header naming the last block the indexer has fully handled, so the keeper can tell a stall. */
+export const KEEPER_STREAM_INDEXED_HEADER = "x-avana-indexed-block";
+
 /** At most this many records per page; a page never splits a block, so a larger block is served whole. */
 export const KEEPER_STREAM_MAX_RECORDS = 1_000;
 

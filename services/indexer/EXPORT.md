@@ -47,15 +47,16 @@ Example: Convex holds `seriesThroughTime = 1,767,229,200` (01:00 UTC) for chain 
 | Response | Meaning |
 |---|---|
 | 200 + `KeeperStreamPage` | Records of whole blocks after `after` (from the start blocks when `after` is absent), up to the last block the indexer has fully handled |
-| 204 | No block after `after` is fully indexed yet |
+| 204 | No block after `after` is fully indexed yet; `x-avana-indexed-block` names the last block that is |
 | 409 + `KeeperStreamReorg` | `afterHash` is no longer the chain's hash at `after`, or a served block above `finalized` is not canonical: rewind to the `finalized` cursor it returns |
 | 400 | Malformed parameter; `after` and `afterHash` go together; `limit` is 1 to 1,000 |
 | 401 | Authentication failed |
+| 503 | The indexer has not handled a block at the chain head since it started (a fresh or reindexing store) |
 
 - **Depth.** Unlike the export, the stream does not wait for finality: `toBlock ≤ indexed − 1`. Rows at the head can still be rolled back by Ponder, which is why each cursor carries its block hash.
 - **Cursor.** `next = { block: toBlock, hash }`, the hash read over the indexer's RPC when the page was built. The bot runner sends both back; the indexer re-reads the hash at `after` and answers 409 on a mismatch. Pages never split a block (as in the export), so a cursor always points after a complete block.
 - **Catching up.** A page ends at `toBlock < indexedBlock` when it is full; the bot runner asks again until `toBlock = indexedBlock` or 204.
-- **What the bot runner does with it.** `AaveAdapter.AccountCreated` adds an account (wallet, market) to the set; every other kind only names what to re-read. Decisions never use a streamed value: the LiquidationBot re-reads every health factor on chain. A stream that fails or answers 409 falls back to the runner's own RPC scan of `AccountCreated` from the finalized block.
+- **What the bot runner does with it.** `AaveAdapter.AccountCreated` adds an account (wallet, market) to the set; every other kind only names what to re-read. Decisions never use a streamed value: the LiquidationBot re-reads every health factor on chain. A stream that fails, answers 409 or 503, or whose indexed block is more than two minutes of blocks behind the chain head falls back to the runner's own RPC scan of `AccountCreated` from the finalized block.
 
 Example: the bot runner holds `{ block: 21,400,240, hash: 0xaa… }`. Block 21,400,240 is replaced by `0xbb…`; Ponder rolls back and replays. The next request names `0xaa…`, the indexer reads `0xbb…` at that height and answers 409 with the finalized cursor `{ 21,400,176, 0xcc… }`; the runner re-reads its RPC logs from 21,400,176 and continues the stream from that cursor.
 

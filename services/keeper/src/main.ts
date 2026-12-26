@@ -14,14 +14,14 @@ import { readFileSync } from "node:fs";
 import { type PublicClient, createPublicClient, createWalletClient, defineChain, fallback, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { decryptKeystore } from "@avana/services-common/keystore";
-import { FREE_SOURCE_RPC_URL, FeedMirror, type MirrorConfig, OCR2_ABI } from "./feedMirror.ts";
+import { FREE_SOURCE_RPC_URL, FeedMirror, type MirrorConfig, OCR2_ABI, mirrorAlerts } from "./feedMirror.ts";
 import { AccountSet, CowInventory, LiquidationBot, loadSigner, multicallBatch, viemChain } from "@avana/liquidator/bot";
 import { monitorSink, teeSink } from "./monitorSink.ts";
 import { HealthBook, healthPoster, recordingChain } from "./healthSink.ts";
 import { uptimeHeartbeat } from "./uptimeHeartbeat.ts";
 import { integrationsOf, loadRunnerConfig, spokeDebtReservesOf } from "./config.ts";
 import { readHalt, startKillSwitch } from "./killSwitch.ts";
-import { type Instance, type StreamRead, Runner, instanceConfig } from "./runner.ts";
+import { type Head, type Instance, type StreamRead, Runner, instanceConfig } from "./runner.ts";
 import { IndexerStream, PAGES_PER_PASS, accountsFromRecords, liquidationsFromRecords, readStreamKey } from "./stream.ts";
 import { SupplySync } from "./supplySync.ts";
 import type { Alert } from "./alerts.ts";
@@ -85,14 +85,14 @@ async function main(): Promise<void> {
   const monitor = config.monitor ? monitorSink(config.monitor, { log: (r) => log("monitorSink", r) }) : null;
   const sink = monitor ? teeSink(logSink, monitor) : logSink;
 
-  let stream: (() => Promise<StreamRead>) | null = null;
+  let stream: ((head: Head) => Promise<StreamRead>) | null = null;
   if (config.indexer) {
     const s = new IndexerStream(config.indexer.url, settings.chainId, readStreamKey(config.indexer.keyFile));
     let first = true;
-    stream = async () => {
-      const r = await s.poll(first ? Number.MAX_SAFE_INTEGER : PAGES_PER_PASS);
+    stream = async (head) => {
+      const r = await s.poll(first ? Number.MAX_SAFE_INTEGER : PAGES_PER_PASS, head.number);
       first = r.kind !== "ok" || !r.caughtUp ? first : false;
-      return { ok: r.kind === "ok", accounts: accountsFromRecords(r.records), liquidated: liquidationsFromRecords(r.records) };
+      return { ok: r.kind === "ok", ...(r.kind === "failed" ? { error: r.error } : r.kind === "reorg" ? { error: "reorg" } : {}), accounts: accountsFromRecords(r.records), liquidated: liquidationsFromRecords(r.records) };
     };
   }
   // Shares the bots' wallet: its transactions go out after the bots' in the same pass, one at a time.
@@ -122,6 +122,15 @@ async function main(): Promise<void> {
   const mirror = config.feedMirror ? await feedMirrorOf(config.feedMirror, createPublicClient({ transport: http(settings.rpcUrl) }) as PublicClient, settings.rpcUrl, settings.chainId) : null;
   const sourceUrl = config.feedMirror?.sourceRpcUrl ?? "";
   const redactSource = (m: string) => (sourceUrl.length >= 8 ? m.split(sourceUrl).join("<source RPC>") : m);
+  // A pass that failed, or left a feed failed or stale, raises an alert: the prices the bots read may be behind.
+  const stepMirror = (m: FeedMirror) =>
+    void m.step().then(
+      (out) => {
+        const bad = mirrorAlerts(out);
+        if (bad.length > 0) log("ALERT: feed mirror", { feeds: bad });
+      },
+      (e) => log("ALERT: feed mirror failed", { message: redactSource(e instanceof Error ? e.message : String(e)) }),
+    );
   log("started", { signer: signer.address, chainId: settings.chainId, integrations: instances.map((i) => i.integrationId), stream: config.indexer !== null, monitor: config.monitor?.instance ?? null, health: config.health !== null, uptimeHeartbeat: uptime !== null, cow: settings.cow?.apiUrl ?? null, supplySync: config.supplySync });
   for (;;) {
     try {
@@ -130,7 +139,7 @@ async function main(): Promise<void> {
       // a report (every 5 minutes at most), so a pass every block re-read the same health factors.
       // Nothing on chain moved since the last pass: a pass would re-read every account for the same answer (polling every 4 s on a 12 s chain spent most of the RPC plan). The mirror still gets its turn.
       if (counters.passes > 0 && block.number === counters.lastBlock) {
-        if (mirror) void mirror.step().catch((e) => log("feed mirror failed", { message: redactSource(e instanceof Error ? e.message : String(e)) }));
+        if (mirror) stepMirror(mirror);
         await sleep(settings.pollMs);
         continue;
       }
@@ -142,7 +151,7 @@ async function main(): Promise<void> {
       // Not awaited either: at most one beat a minute, and only after a pass that completed.
       if (uptime) void uptime.beat();
       // Not awaited either: the feed mirror runs at most once a minute and logs its own failures.
-      if (mirror) void mirror.step().catch((e) => log("feed mirror failed", { message: redactSource(e instanceof Error ? e.message : String(e)) }));
+      if (mirror) stepMirror(mirror);
       for (const o of report.outcomes) {
         if ((o as { hash?: string }).hash) counters.liquidations++;
         if (o.decision.kind === "error") counters.failures++;

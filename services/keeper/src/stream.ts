@@ -3,19 +3,22 @@
 // The bot stream from the indexer (services/indexer/EXPORT.md, "Keeper stream"): pages of the account events the bots
 // follow, at the chain head, after a cursor that carries its block hash. `AaveAdapter.AccountCreated` adds an account
 // (one proxy per wallet and market) to the AaveAdapter's set; the other kinds never decide a liquidation, since the
-// LiquidationBot re-reads every health factor on chain. A failed request or a 409 after a reorg leaves the set as it
-// is, and the runner falls back to its own RPC scan of `AccountCreated` until the stream answers again.
+// LiquidationBot re-reads every health factor on chain. A failed request, a 503 from a store still indexing, a 409 after
+// a reorg, or an indexed block too far behind the chain head leaves the set as it is, and the runner falls back to its
+// own RPC scan of `AccountCreated` until the stream answers again.
 // `LiquidationModule.Liquidated` records also queue the liquidated account for the supply sync (supplySync.ts).
 
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { Address } from "viem";
-import { KEEPER_STREAM_VERSION, type ExportRecord, type KeeperStreamCursor, type KeeperStreamPage, type KeeperStreamReorg } from "@avana/services-common";
+import { KEEPER_STREAM_INDEXED_HEADER, KEEPER_STREAM_VERSION, type ExportRecord, type KeeperStreamCursor, type KeeperStreamPage, type KeeperStreamReorg, blocksFor, chainById } from "@avana/services-common";
 
 /** A request that has not answered within this time counts as a failed stream. */
 export const STREAM_TIMEOUT_MS = 2_000;
 /** Pages read per pass once caught up; the first read has no cap. */
 export const PAGES_PER_PASS = 20;
+/** An indexed block further behind the chain head than this counts as a stalled stream (accounts it has not seen are missed). */
+export const STREAM_MAX_LAG_SECONDS = 120;
 
 export interface StreamKey {
   readonly id: string;
@@ -43,10 +46,11 @@ export type PollResult =
   | { readonly kind: "reorg"; readonly records: readonly ExportRecord[] }
   | { readonly kind: "failed"; readonly records: readonly ExportRecord[]; readonly error: string };
 
-type Fetch = (url: string, init: { headers: Record<string, string>; signal: AbortSignal }) => Promise<{ status: number; json(): Promise<unknown> }>;
+type Fetch = (url: string, init: { headers: Record<string, string>; signal: AbortSignal }) => Promise<{ status: number; json(): Promise<unknown>; headers?: { get(name: string): string | null } }>;
 
 export class IndexerStream {
   cursor: KeeperStreamCursor | null = null;
+  private readonly maxLag: bigint;
 
   constructor(
     private readonly baseUrl: string,
@@ -54,9 +58,11 @@ export class IndexerStream {
     private readonly key: StreamKey,
     private readonly fetchFn: Fetch = fetch as unknown as Fetch,
     private readonly now: () => number = () => Math.floor(Date.now() / 1000),
-  ) {}
+  ) {
+    this.maxLag = BigInt(blocksFor(chainById(chainId), STREAM_MAX_LAG_SECONDS));
+  }
 
-  private async page(): Promise<{ status: 200; body: KeeperStreamPage } | { status: 204 } | { status: 409; body: KeeperStreamReorg }> {
+  private async page(): Promise<{ status: 200; body: KeeperStreamPage } | { status: 204; indexedBlock: bigint | null } | { status: 409; body: KeeperStreamReorg }> {
     const q = new URLSearchParams({ chainId: String(this.chainId) });
     if (this.cursor) {
       q.set("after", this.cursor.block);
@@ -64,7 +70,10 @@ export class IndexerStream {
     }
     const path = `/keeper/v1/events?${q.toString()}`;
     const res = await this.fetchFn(new URL(path, this.baseUrl).toString(), { headers: signedHeaders(this.key, "GET", path, this.now()), signal: AbortSignal.timeout(STREAM_TIMEOUT_MS) });
-    if (res.status === 204) return { status: 204 };
+    if (res.status === 204) {
+      const indexed = res.headers?.get(KEEPER_STREAM_INDEXED_HEADER);
+      return { status: 204, indexedBlock: indexed && /^-?\d+$/.test(indexed) ? BigInt(indexed) : null };
+    }
     if (res.status === 409) return { status: 409, body: (await res.json()) as KeeperStreamReorg };
     if (res.status !== 200) throw new Error(`indexer stream answered HTTP ${res.status}`);
     const body = (await res.json()) as KeeperStreamPage;
@@ -73,21 +82,37 @@ export class IndexerStream {
     return { status: 200, body };
   }
 
-  async poll(maxPages = PAGES_PER_PASS): Promise<PollResult> {
+  /**
+   * Reads up to `maxPages` pages. With the chain `head`, a stream whose indexed block is more than STREAM_MAX_LAG_SECONDS
+   * of blocks behind it fails (its records are still returned and the cursor moves on).
+   */
+  async poll(maxPages = PAGES_PER_PASS, head?: bigint): Promise<PollResult> {
     const records: ExportRecord[] = [];
     try {
-      for (let i = 0; i < maxPages; i++) {
+      let indexed: bigint | null = null;
+      let caughtUp = false;
+      for (let i = 0; i < maxPages && !caughtUp; i++) {
         const r = await this.page();
-        if (r.status === 204) return { kind: "ok", records, caughtUp: true };
+        if (r.status === 204) {
+          // An older indexer names no block: the cursor is then the highest the indexed block can be.
+          indexed = r.indexedBlock ?? (this.cursor ? BigInt(this.cursor.block) : null);
+          caughtUp = true;
+          break;
+        }
         if (r.status === 409) {
           this.cursor = r.body.finalized;
           return { kind: "reorg", records };
         }
         records.push(...r.body.records);
         this.cursor = r.body.next;
-        if (BigInt(r.body.toBlock) >= BigInt(r.body.indexedBlock)) return { kind: "ok", records, caughtUp: true };
+        indexed = BigInt(r.body.indexedBlock);
+        caughtUp = BigInt(r.body.toBlock) >= indexed;
       }
-      return { kind: "ok", records, caughtUp: false };
+      if (head !== undefined) {
+        if (indexed === null) return { kind: "failed", records, error: "the indexer has indexed no block yet" };
+        if (head - indexed > this.maxLag) return { kind: "failed", records, error: `the indexer is ${head - indexed} blocks behind the chain head` };
+      }
+      return { kind: "ok", records, caughtUp };
     } catch (err) {
       return { kind: "failed", records, error: err instanceof Error ? err.message : String(err) };
     }

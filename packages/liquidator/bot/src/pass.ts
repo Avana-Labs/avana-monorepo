@@ -4,7 +4,7 @@
 // LiquidationModule, with the bot's own funds or through the FlashLiquidator. Every send is simulated first. A
 // confirmed direct liquidation's pool tokens go to the inventory, which sells them back to the debt asset (cow.ts).
 
-import type { Address, Hash, Hex } from "viem";
+import { type Address, type Hash, type Hex, maxUint256 } from "viem";
 import { aaveOracleAbi, erc20Abi, flashLiquidatorAbi, liquidationModuleAbi, lpVaultAbi, riskModuleAbi, spokeAbi, v4IntegrationAbi } from "./abis.ts";
 import type { Chain, WriteCall } from "./chain.ts";
 import type { Config } from "./config.ts";
@@ -36,7 +36,11 @@ interface Market {
 type Candidate = { reserveId: bigint; debt: bigint; asset: Address; value: bigint; balance: bigint };
 type ExecutableDecision = Extract<Decision, { kind: "direct" | "flash" }>;
 type Prepared = { call: WriteCall; approval: boolean; sales?: readonly InventorySale[] };
-type Pending = { hash: Hash; approval: boolean; decision: ExecutableDecision; sales?: readonly InventorySale[] };
+type Pending = { hash: Hash; approval: boolean; decision: ExecutableDecision; sentAt: bigint; sales?: readonly InventorySale[] };
+/** A receipt check's answer: the outcome to report, or the account to decide again (replacing a stuck transaction). */
+type Reconciled = { outcome: Outcome } | { replaces?: Hash } | undefined;
+/** A sent transaction with no receipt after this many blocks is replaced, or cancelled when nothing is to be sent. */
+export const PENDING_BLOCKS = 25n;
 // Health reads of one batch go out together, as one Multicall3 call where the chain has it (viemChain). The batch is
 // what one such call holds (HEALTH_READS_PER_CALL): at 512, every batch went out as two requests, 455 reads and 57.
 const HEALTH_READ_BATCH = HEALTH_READS_PER_CALL;
@@ -61,9 +65,12 @@ export class LiquidationBot {
 
   async pass(accounts: readonly Account[]): Promise<Outcome[]> {
     const out: Outcome[] = [];
+    // The head is read once a pass, and only when a transaction is followed or sent.
+    let head: Promise<bigint> | undefined;
+    const headOf = () => (head ??= this.chain.getBlockNumber());
     for (let offset = 0; offset < accounts.length; offset += HEALTH_READ_BATCH) {
       const batch = accounts.slice(offset, offset + HEALTH_READ_BATCH);
-      const receiptChecks = Promise.allSettled(batch.map((a) => this.reconcile(a)));
+      const receiptChecks = Promise.allSettled(batch.map((a) => this.reconcile(a, headOf)));
       const healthChecks = Promise.allSettled(batch.map(async (a) => {
         const market = await this.market(a.marketId);
         const { healthFactor } = await this.chain.read<{ healthFactor: bigint }>({ address: market.spoke, abi: spokeAbi, functionName: "getUserAccountData", args: [a.account] });
@@ -75,13 +82,18 @@ export class LiquidationBot {
         try {
           const receipt = receipts[i]!;
           if (receipt.status === "rejected") throw receipt.reason;
-          if (receipt.value) {
-            out.push(receipt.value);
+          if (receipt.value && "outcome" in receipt.value) {
+            out.push(receipt.value.outcome);
             continue;
           }
-          if (read.status === "rejected") throw read.reason;
-          const o = await this.one(a, read.value.market, read.value.healthFactor);
-          if (o) out.push(o);
+          const replaces = receipt.value?.replaces;
+          try {
+            if (read.status === "rejected") throw read.reason;
+            const o = await this.one(a, read.value.market, read.value.healthFactor, headOf, replaces);
+            if (o) out.push(o);
+          } finally {
+            if (replaces && !this.pending.has(a.account)) await this.cancel(a, replaces);
+          }
         } catch (e) {
           const message = e instanceof Error ? e.message : String(e);
           this.log("liquidation failed", { account: a.account, marketId: a.marketId, message });
@@ -92,21 +104,42 @@ export class LiquidationBot {
     return out;
   }
 
-  private async reconcile(a: Account): Promise<Outcome | undefined> {
+  private async reconcile(a: Account, headOf: () => Promise<bigint>): Promise<Reconciled> {
     const pending = this.pending.get(a.account);
-    if (pending && this.chain.receipt) {
-      const status = await this.chain.receipt(pending.hash);
-      if (status === "pending") return { ...a, decision: { kind: "pending" } };
-      this.pending.delete(a.account);
-      if (status === "reverted") throw new Error(`Transaction ${pending.hash} reverted`);
-      if (!pending.approval) {
-        this.sell(pending.sales);
-        return { ...a, decision: pending.decision, hash: pending.hash };
+    if (!pending || !this.chain.receipt) return undefined;
+    let status = await this.chain.receipt(pending.hash);
+    if (status === "pending") {
+      // Its nonce was taken by another transaction: it never mines (read the receipt once more, it may just have).
+      const replaced = (await this.chain.nonceUsed?.(pending.hash)) === true;
+      if (replaced) status = await this.chain.receipt(pending.hash);
+      if (status === "pending") {
+        const age = (await headOf()) - pending.sentAt;
+        if (!replaced && age < PENDING_BLOCKS) return { outcome: { ...a, decision: { kind: "pending" } } };
+        this.pending.delete(a.account);
+        this.log("ALERT: a sent liquidation was not mined; deciding again", { account: a.account, hash: pending.hash, reason: replaced ? "nonce taken by another transaction" : `no receipt after ${age} blocks` });
+        return replaced ? {} : { replaces: pending.hash };
       }
+    }
+    this.pending.delete(a.account);
+    if (status === "reverted") throw new Error(`Transaction ${pending.hash} reverted`);
+    if (!pending.approval) {
+      this.sell(pending.sales);
+      return { outcome: { ...a, decision: pending.decision, hash: pending.hash } };
+    }
+    return undefined;
+  }
+
+  /** Frees the nonce of a stuck transaction nothing replaced, so the wallet's later sends are not held behind it. */
+  private async cancel(a: Account, hash: Hash): Promise<void> {
+    try {
+      const cancel = await this.chain.cancel?.(hash);
+      if (cancel) this.log("stuck transaction cancelled", { account: a.account, hash, cancel });
+    } catch (e) {
+      this.log("ALERT: could not cancel a stuck transaction", { account: a.account, hash, message: e instanceof Error ? e.message : String(e) });
     }
   }
 
-  private async one(a: Account, m: Market, healthFactor: bigint): Promise<Outcome | undefined> {
+  private async one(a: Account, m: Market, healthFactor: bigint, headOf: () => Promise<bigint>, replaces?: Hash): Promise<Outcome | undefined> {
     if (healthFactor >= ONE) return undefined;
 
     const reserves = this.config.spokeDebtReserves?.get(m.spoke.toLowerCase()) ?? this.config.debtReserves;
@@ -147,8 +180,8 @@ export class LiquidationBot {
           continue;
         }
         if (this.chain.submit && this.chain.receipt) {
-          const hash = await this.chain.submit(prepared.call);
-          this.pending.set(a.account, { hash, approval: prepared.approval, decision, ...(prepared.sales ? { sales: prepared.sales } : {}) });
+          const hash = await this.chain.submit(prepared.call, replaces);
+          this.pending.set(a.account, { hash, approval: prepared.approval, decision, sentAt: await headOf(), ...(prepared.sales ? { sales: prepared.sales } : {}) });
           return { ...a, decision: { kind: "pending" } };
         }
         const hash = await this.chain.send(prepared.call);
@@ -176,9 +209,13 @@ export class LiquidationBot {
       const module = this.config.liquidationModule;
       const allowance = await this.chain.read<bigint>({ address: asset, abi: erc20Abi, functionName: "allowance", args: [this.operator, module] });
       if (allowance < decision.debtToCover) {
-        const approval = { address: asset, abi: erc20Abi, functionName: "approve", args: [module, decision.debtToCover], account: this.operator };
-        if (this.chain.submit && this.chain.receipt) return { call: approval, approval: true };
-        await this.chain.send(approval);
+        // One unlimited approval: an exact one fell behind the debt's interest by the next pass. A token that refuses to
+        // change a non-zero allowance is set to 0 first.
+        const approve = (amount: bigint) => ({ address: asset, abi: erc20Abi, functionName: "approve", args: [module, amount], account: this.operator });
+        const unlimited = approve(maxUint256);
+        const steps = allowance > 0n && !(await this.chain.simulate(unlimited).then(() => true, () => false)) ? [approve(0n), unlimited] : [unlimited];
+        if (this.chain.submit && this.chain.receipt) return { call: steps[0]!, approval: true };
+        for (const step of steps) await this.chain.send(step);
       }
       const call = { address: module, abi: liquidationModuleAbi, functionName: "liquidate", args: [{ ...params, debtToCover: decision.debtToCover }], account: this.operator } as const;
       // The simulated payout is what the inventory sells once the liquidation is confirmed (capped by the balance then).
