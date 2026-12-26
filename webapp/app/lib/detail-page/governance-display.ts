@@ -49,14 +49,8 @@ export function formatChangelogDate(date: string, locale: string, nowMs: number 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return day
   const at = new Date(`${day}T00:00:00Z`)
   if (Number.isNaN(at.getTime())) return day
-  const sameYear = Number.isFinite(nowMs) && new Date(nowMs).getUTCFullYear() === at.getUTCFullYear()
   try {
-    return new Intl.DateTimeFormat(locale, {
-      month: "short",
-      day: "numeric",
-      ...(sameYear ? {} : { year: "numeric" }),
-      timeZone: "UTC",
-    }).format(at)
+    return new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(at)
   } catch {
     return day
   }
@@ -111,4 +105,9 @@ export function rescaleCollateralRiskChanges<T extends { parameter: string; prev
 export function collateralRiskPctOf(risk: { premiumBps: number; premiumMaxBps?: number } | null | undefined): number | null {
   if (!risk || risk.premiumMaxBps != null || !Number.isFinite(risk.premiumBps)) return null
   return risk.premiumBps / 100
+}
+
+/** A reserve flag change under one name, whichever way it went ("Reserve frozen: Frozen → Active" read as a freeze). */
+export function reserveChangeName(parameter: string): string {
+  return /^reserve (frozen|unfrozen|paused|unpaused|active|inactive|status)$/i.test(parameter.trim()) ? "Reserve status" : parameter
 }

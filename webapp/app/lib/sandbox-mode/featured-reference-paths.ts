@@ -8,14 +8,34 @@ export const SANDBOX_FEATURED_REFERENCE_PATHS: readonly string[] = [
 /** Points each side a reference line is averaged over: wide enough that no step or one-sample dip survives. */
 const SMOOTH_RADIUS = 10
 
+function hashOf(key: string): number {
+  let hash = 0x811c9dc5
+  for (const char of key) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193) >>> 0
+  return hash
+}
+
+const referenceLine = (index: number) =>
+  Array.from(
+    SANDBOX_FEATURED_REFERENCE_PATHS[index % SANDBOX_FEATURED_REFERENCE_PATHS.length]!.matchAll(/[ML][\d.]+,([\d.]+)/g),
+    (match) => ((60 - Number(match[1])) / 60) * 0.34,
+  )
+
+/** A market's own line: two reference lines (one run backwards) blended in the market's own mix, so no two markets draw the same shape. */
+function marketLine(key: string): number[] {
+  const hash = hashOf(key)
+  const count = SANDBOX_FEATURED_REFERENCE_PATHS.length
+  const first = referenceLine(hash % count)
+  const second = referenceLine((hash % count) + 1 + ((hash >>> 4) % (count - 1))).reverse()
+  const weight = 0.2 + (((hash >>> 8) % 1_000) / 1_000) * 0.6
+  return first.map((value, i) => (1 - weight) * value + weight * (second[i] ?? value))
+}
+
 export function sandboxFeaturedReferenceSeries(
   index: number,
   endValue: number,
-  { smooth = true }: { smooth?: boolean } = {},
+  { smooth = true, market }: { smooth?: boolean; market?: string } = {},
 ): number[] {
-  const path = SANDBOX_FEATURED_REFERENCE_PATHS[index % SANDBOX_FEATURED_REFERENCE_PATHS.length]!
-  const ys = Array.from(path.matchAll(/[ML][\d.]+,([\d.]+)/g), (match) => Number(match[1]))
-  const raw = ys.map((y) => ((60 - y) / 60) * 0.34)
+  const raw = market ? marketLine(market) : referenceLine(index)
   // The recorded lines hold rate steps and one-sample dips; a card stretches its range to full height, so they read as crashes on a stand-in line.
   const deviation = !smooth
     ? raw

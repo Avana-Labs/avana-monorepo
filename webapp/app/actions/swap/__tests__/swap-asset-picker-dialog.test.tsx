@@ -19,10 +19,16 @@ vi.mock("@/app/components/display-preferences", () => ({
   useOptionalDisplayPreferences: () => ({ showDollarAmounts: display.showDollarAmounts }),
 }))
 vi.mock("@/app/lib/prices/token-prices-context", () => ({ useCanonicalPriceFor: () => () => 2 }))
+const network = vi.hoisted(() => ({ sandbox: false }))
+vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useIsSandbox: () => network.sandbox,
+}))
 
 afterEach(() => {
   cleanup()
   display.showDollarAmounts = true
+  network.sandbox = false
 })
 
 const asset = (id: string, symbol: string, name: string): SwapAsset => ({
@@ -70,13 +76,24 @@ describe("SwapAssetPickerDialog with Hide balances", () => {
   })
 })
 
-// The tokens you can sell show what you hold; the Buy list shows each token's price instead.
+// "Your tokens" shows what the wallet holds on either side; a token it does not hold shows its price.
 describe("SwapAssetPickerDialog on the Buy side", () => {
-  it("shows the token's price, not what the wallet holds", () => {
-    renderPicker([asset("usdc", "USDC", "USD Coin")], [{ assetId: "usdc", amount: 5 }], "Buy")
-    const option = screen.getByRole("option", { name: "USD Coin (USDC)" })
-    expect(option.textContent).toContain("$2.00")
-    expect(option.textContent).not.toContain("$10.00")
+  it("shows a held token's holding under Your tokens and another token's price", () => {
+    renderPicker([asset("usdc", "USDC", "USD Coin"), asset("dai", "DAI", "Dai")], [{ assetId: "usdc", amount: 5 }], "Buy")
+    const held = screen.getByRole("option", { name: "USD Coin (USDC)" })
+    expect(held.textContent).toContain("$10.00")
+    expect(held.textContent).toContain("5")
+    expect(screen.getByRole("option", { name: "Dai (DAI)" }).textContent).toContain("$2.00")
+  })
+})
+
+describe("SwapAssetPickerDialog in the Sandbox", () => {
+  it("lists only the tokens the Sandbox prices", () => {
+    network.sandbox = true
+    renderPicker([asset("usdc", "USDC", "USD Coin"), asset("tbtc", "tBTC", "tBTC"), asset("usds", "USDS", "Sky Dollar")], [], "Buy")
+    expect(screen.getByRole("option", { name: "USD Coin (USDC)" })).toBeTruthy()
+    expect(screen.queryByRole("option", { name: "tBTC (tBTC)" })).toBeNull()
+    expect(screen.queryByRole("option", { name: "Sky Dollar (USDS)" })).toBeNull()
   })
 })
 

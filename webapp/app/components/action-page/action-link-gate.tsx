@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { NotFoundContent } from "@/app/not-found-content"
 import { readActionAddress } from "@/app/lib/action-system/action-words"
 import { openedActionsHere, rememberOpenedAction } from "@/app/lib/action-system/opened-from-app"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 
 const currentHref = () => `${window.location.pathname}${window.location.search}`
 
@@ -24,6 +25,7 @@ export function RememberActionLink() {
 
 export function ActionLinkGate() {
   const router = useRouter()
+  const { t } = useTranslation()
   const asked = useRef(false)
   const [refused, setRefused] = useState(false)
   useEffect(() => {
@@ -32,6 +34,9 @@ export function ActionLinkGate() {
     if (openedActionsHere().includes(currentHref())) router.refresh()
     else setRefused(true)
   }, [router])
+  useEffect(() => {
+    if (refused) document.title = `${t("Page not found")} | Avana`
+  }, [refused, t])
   return refused ? (
     <NotFoundContent />
   ) : (

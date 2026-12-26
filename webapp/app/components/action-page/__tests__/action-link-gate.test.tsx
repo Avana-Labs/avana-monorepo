@@ -20,6 +20,7 @@ describe("an action page asked for from outside the app", () => {
     go("/actions/deposit?market=gho&amount=999")
     render(<ActionLinkGate />)
     expect(await screen.findByText("Page not found")).toBeTruthy()
+    expect(document.title).toBe("Page not found | Avana")
     expect(router.refresh).not.toHaveBeenCalled()
   })
 
@@ -27,9 +28,11 @@ describe("an action page asked for from outside the app", () => {
     go("/actions/deposit?market=gho")
     render(<RememberActionLink />)
     cleanup()
+    document.title = "Deposit | Avana"
     render(<ActionLinkGate />)
     expect(router.refresh).toHaveBeenCalledTimes(1)
     expect(screen.queryByText("Page not found")).toBeNull()
+    expect(document.title).toBe("Deposit | Avana")
   })
 
   it("stays not found when the link changes anything, such as the amount", async () => {

@@ -93,8 +93,9 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
       path: `/actions/${word}`,
     })
   }
-  if (!openedFromApp(await headers())) return { title: await localizedTitle("Page not found"), robots: { index: false } }
   const title = ACTION_TITLES[action.product]?.[action.kind] ?? "Action"
+  // A reload is not same-origin either: the tab keeps the action's title while the gate checks it, and names a refused link itself.
+  if (!openedFromApp(await headers())) return { title: await localizedTitle(title), robots: { index: false } }
   return buildSeoMetadata({
     title: await localizedTitle(title),
     description: `Complete your ${title.toLowerCase()} transaction on Avana.`,

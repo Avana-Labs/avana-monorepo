@@ -2,6 +2,7 @@ import type { AboutCard, QuickStat } from "@/app/lib/borrow-detail"
 import type { ProtocolParameterRow } from "@/app/lib/borrow-detail/protocol-parameters"
 import { formatMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { plainFigure } from "@/app/lib/currency/locale-digits"
+import { reserveChangeName } from "@/app/lib/detail-page/governance-display"
 
 type ParameterInput = Pick<ProtocolParameterRow, "id" | "label" | "value"> | Pick<QuickStat, "id" | "label" | "value">
 type GovernanceParameters = NonNullable<AboutCard["governanceParameters"]>
@@ -39,10 +40,21 @@ export function canonicalParameterName(name: string): string {
   return MAX_LTV_ALIASES.has(key) ? MAX_LTV_LABEL : name
 }
 
-/** A changelog row's name: a collateral factor change states the liquidation line, so it reads "Liquidation at", never the Max LTV the tables derive from it. */
-function changelogParameterName(name: string): string {
-  const canonical = canonicalParameterName(name)
-  return canonical === MAX_LTV_LABEL || /^liquidation threshold$/i.test(name.trim()) ? LIQUIDATION_AT_LABEL : canonical
+const COLLATERAL_FACTOR_ALIASES = new Set(["collateral factor", "cf"])
+const COLLATERAL_FACTOR_LABEL = "Collateral factor"
+
+/** Options for a network whose collateral factor is not where liquidation starts (the Sandbox sets a liquidation threshold of its own). */
+export type GovernanceNaming = { collateralFactorApart?: boolean }
+
+/**
+ * A changelog row under the name of what it changed: a liquidation threshold reads "Liquidation at", a Max LTV "Max LTV",
+ * and a collateral factor "Liquidation at" where it is the liquidation line (Aave V4), else "Collateral factor".
+ */
+function changelogParameterName(name: string, naming: GovernanceNaming): string {
+  const key = name.trim().toLowerCase()
+  if (key === "liquidation threshold") return LIQUIDATION_AT_LABEL
+  if (COLLATERAL_FACTOR_ALIASES.has(key)) return naming.collateralFactorApart ? COLLATERAL_FACTOR_LABEL : LIQUIDATION_AT_LABEL
+  return reserveChangeName(canonicalParameterName(name))
 }
 
 /** The collateral risk premium (Risk Module), the oracle (Oracle Configuration) and the liquidation threshold (equal to the collateral factor in Aave V4) show elsewhere, so they are not repeated here. */
@@ -150,6 +162,7 @@ export function normalizeGovernanceParameters(
   about: AboutCard,
   set: GovernanceParameterSet = "collateral",
   extra: readonly ParameterInput[] = [],
+  naming: GovernanceNaming = {},
 ): GovernanceParameters {
   const incoming = [
     ...(about.governanceParameters?.parameters ?? []),
@@ -186,11 +199,11 @@ export function normalizeGovernanceParameters(
   const fromGovernance =
     about.governanceParameters?.changelog
       .filter((entry) => !isIrmLabel(entry.parameter))
-      .map((entry) => ({ ...entry, parameter: pledgeName(changelogParameterName(entry.parameter), set) })) ?? []
+      .map((entry) => ({ ...entry, parameter: pledgeName(changelogParameterName(entry.parameter, naming), set) })) ?? []
 
   const fromHistory = about.history.map((entry, index) => ({
     id: `${entry.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${index}`,
-    parameter: changelogParameterName(entry.title),
+    parameter: changelogParameterName(entry.title, naming),
     previous: "—",
     current: entry.description ?? "Updated",
     date: entry.date,
@@ -209,9 +222,10 @@ export function withGovernanceParameterView(
   parameters: readonly ParameterInput[] = [],
   set: GovernanceParameterSet = "collateral",
   extra: readonly ParameterInput[] = [],
+  naming: GovernanceNaming = {},
 ): AboutCard {
   if (about.governanceParameters?.parameters.length) {
-    return { ...about, governanceParameters: normalizeGovernanceParameters(about, set, extra) }
+    return { ...about, governanceParameters: normalizeGovernanceParameters(about, set, extra, naming) }
   }
 
   const seeded: AboutCard = {
@@ -228,5 +242,5 @@ export function withGovernanceParameterView(
     },
   }
 
-  return { ...about, governanceParameters: normalizeGovernanceParameters(seeded, set, extra) }
+  return { ...about, governanceParameters: normalizeGovernanceParameters(seeded, set, extra, naming) }
 }

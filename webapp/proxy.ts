@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { buildContentSecurityPolicy } from "@/lib/content-security-policy.mjs"
+import { isUnknownMarketPath } from "@/app/lib/market-address/unknown-market-path"
 
 /**
  * Per-request CSP nonce. Setting the CSP (with the nonce) on the forwarded REQUEST headers lets
@@ -16,7 +17,10 @@ export function proxy(request: NextRequest) {
   requestHeaders.set("x-nonce", nonce)
   requestHeaders.set("content-security-policy", csp)
 
-  const response = NextResponse.next({ request: { headers: requestHeaders } })
+  // An address that names no market is served by the 404 page, with its 404 status.
+  const response = isUnknownMarketPath(request.nextUrl.pathname, request.nextUrl.search)
+    ? NextResponse.rewrite(new URL("/404", request.url), { request: { headers: requestHeaders } })
+    : NextResponse.next({ request: { headers: requestHeaders } })
   response.headers.set("content-security-policy", csp)
   return response
 }

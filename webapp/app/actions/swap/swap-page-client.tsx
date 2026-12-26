@@ -796,7 +796,7 @@ function SwapAssetField({
           className={assetPillClass({ empty: !asset })}
         >
           {/* Accessible name = "Sell asset: <visible text>" so it contains what is on screen. */}
-          <span className="sr-only">{`${label} asset: `}</span>
+          <span className="sr-only">{`${t("{side} asset:").replace("{side}", label)} `}</span>
           {asset ? (
             <span className="inline-flex min-w-0 items-center gap-2">
               <SwapAssetIcon asset={asset} size="pill" />
