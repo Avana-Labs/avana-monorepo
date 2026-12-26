@@ -450,7 +450,7 @@ export function DetailTransactionRows({
                     return (
                       <td
                         key={column.id}
-                        className={cn(cellClass, "font-data text-[13px] font-medium tabular-nums text-muted-foreground")}
+                        className={cn(cellClass, "whitespace-normal leading-tight font-data text-[13px] font-medium tabular-nums text-muted-foreground")}
                       >
                         {timeLabel}
                       </td>

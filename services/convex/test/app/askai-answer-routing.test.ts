@@ -69,6 +69,28 @@ describe("borrowing against a named LP", () => {
     expect(answer.kind === "card" && answer.proposal.marketId).toBe("m-weeth-eth")
   })
 
+  test("'my safest LP' is the highest Max LTV, then the lowest premium, not the biggest", () => {
+    const held: UnpledgedLp[] = [
+      { pair: "TRUMP / USDC", venue: "Aerodrome", marketId: "m-trump-usdc", valueUsd: 11_235.87, maxLtvPct: 40, riskPremiumBps: 250 },
+      { pair: "USDC / USDT", venue: "Uniswap v3", marketId: "m-usdc-usdt", valueUsd: 2_000, maxLtvPct: 87, riskPremiumBps: 30 },
+      { pair: "USDC / DAI", venue: "Curve", marketId: "m-usdc-dai", valueUsd: 1_500, maxLtvPct: 87, riskPremiumBps: 20 },
+      { pair: "WETH / USDC", venue: "Uniswap v3", marketId: "m-weth-usdc", valueUsd: 5_000, maxLtvPct: 76.5, riskPremiumBps: 60 },
+    ]
+    const answer = pledgeAnswer("Borrow 500 USDC against my safest LP", held)
+    expect(answer.kind === "card" && answer.proposal).toMatchObject({ kind: "borrow", marketId: "m-usdc-dai", assetId: "usdc", amount: "500", label: "USDC / DAI" })
+    expect(pledgeAnswer("Borrow 500 USDC against my lowest-risk LP", held)).toMatchObject({ lp: { marketId: "m-usdc-dai" } })
+    expect(pledgeAnswer("Borrow 500 USDC against my biggest LP", held)).toMatchObject({ lp: { marketId: "m-trump-usdc" } })
+    expect(pledgeAnswer("Borrow 500 USDC against my smallest LP", held)).toMatchObject({ lp: { marketId: "m-usdc-dai" } })
+  })
+
+  test("'my safest LP' falls back to what each LP could borrow per dollar when Max LTV is not sent", () => {
+    const held: UnpledgedLp[] = [
+      { pair: "TRUMP / USDC", venue: "Aerodrome", marketId: "m-trump-usdc", valueUsd: 10_000, canBorrowIfPledgedUsd: 3_600 },
+      { pair: "USDC / USDT", venue: "Uniswap v3", marketId: "m-usdc-usdt", valueUsd: 2_000, canBorrowIfPledgedUsd: 1_580 },
+    ]
+    expect(pledgeAnswer("Borrow 100 USDC against my safest LP", held)).toMatchObject({ lp: { marketId: "m-usdc-usdt" } })
+  })
+
   test("says none when the wallet does not hold the named LP", () => {
     expect(pledgeAnswer("Borrow 100 GHO against my WBTC/USDT LP", lps).kind).toBe("none")
   })

@@ -12,6 +12,7 @@ import { usePortfolioFigures } from "@/app/portfolio-2/use-portfolio-figures"
 import { useSessionActivityRows } from "@/app/lib/activity/use-session-activity-rows"
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio/types"
 import type { BorrowSystemState } from "@/app/lib/borrow-system/model/types"
+import { wadToPercent } from "@/app/lib/borrow-system/model/units"
 import { pledgeBorrowUsd } from "@/app/portfolio-2/unpledged-pools"
 import type { WalletHolding } from "@/app/portfolio-2/use-depositable-tokens"
 import { SANDBOX_SNAPSHOT_LIMITS, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
@@ -26,8 +27,8 @@ import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox
 import { weightedBorrowAprPct } from "@/app/portfolio-2/lp-account-model"
 import { LOOP_SPOKES, loopBorrowRate, marketRowsForOlderBackend } from "./sandbox-market-rows"
 
-/** An LP the wallet holds and has not pledged, with the most it could borrow at the app's safe maximum. */
-export type WalletLpRow = { pair: string; venue: string; marketId: string; valueUsd: number; canBorrowUsd?: number }
+/** An LP the wallet holds and has not pledged, with the most it could borrow at the app's safe maximum, and its market's Max LTV and risk premium. */
+export type WalletLpRow = { pair: string; venue: string; marketId: string; valueUsd: number; canBorrowUsd?: number; maxLtvPct?: number; riskPremiumBps?: number }
 
 /** What each could borrow is the Portfolio's own figure (`pledgeBorrowUsd`): the lesser of Max LTV × value and the liquidation value at a health factor of 1.10. */
 export function walletLpRows(state: Pick<BorrowSystemState, "accounts" | "markets">, walletId: string | null | undefined): WalletLpRow[] {
@@ -45,6 +46,8 @@ export function walletLpRows(state: Pick<BorrowSystemState, "accounts" | "market
           marketId,
           valueUsd,
           ...(canBorrowUsd != null && canBorrowUsd > 0 ? { canBorrowUsd } : {}),
+          maxLtvPct: wadToPercent(market.riskConfig.collateralFactorWad),
+          ...(Number.isFinite(market.listPremiumBps) ? { riskPremiumBps: market.listPremiumBps } : {}),
         },
       ]
     })
@@ -179,6 +182,8 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
             // The cents the pages show: the server cuts the value to cents, and a raw one read a cent low in a reply.
             valueUsd: Math.round(money(row.valueUsd) * 100) / 100,
             ...(finite(row.canBorrowUsd) != null ? { canBorrowUsd: finite(row.canBorrowUsd) } : {}),
+            ...(finite(row.maxLtvPct) != null ? { maxLtvPct: finite(row.maxLtvPct) } : {}),
+            ...(finite(row.riskPremiumBps) != null ? { riskPremiumBps: finite(row.riskPremiumBps) } : {}),
           })),
           // Every LP's count and totals: the rows stop at the server's limit, a wallet can hold more.
           walletLpTotals: {
