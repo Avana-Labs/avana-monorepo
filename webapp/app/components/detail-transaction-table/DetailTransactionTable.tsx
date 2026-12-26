@@ -283,7 +283,8 @@ export function DetailTransactionRows({
               const header = (
                 <th
                   className={cn(
-                    "overflow-hidden",
+                    // Its cells start at the reading side, so in Arabic the labels sit right, over them.
+                    "overflow-hidden text-start",
                     dense ? "px-1.5" : "px-2",
                     !fitColumns &&
                       index === 0 &&
@@ -450,7 +451,7 @@ export function DetailTransactionRows({
                     return (
                       <td
                         key={column.id}
-                        className={cn(cellClass, "whitespace-normal leading-tight font-data text-[13px] font-medium tabular-nums text-muted-foreground")}
+                        className={cn(cellClass, "font-data text-[13px] leading-tight font-medium tabular-nums !whitespace-normal text-muted-foreground")}
                       >
                         {timeLabel}
                       </td>

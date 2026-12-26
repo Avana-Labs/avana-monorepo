@@ -404,7 +404,7 @@ const dict: TranslationDictionary = {
   Resources: "Ресурсы",
   Docs: "Документация",
   English: "Английский",
-  USD: "долл. США",
+  USD: "USD",
   "Open resources and support": "Открыть ресурсы и поддержку",
   "Resources and support": "Ресурсы и поддержка",
   "Toggle dollar amounts": "Показать или скрыть суммы",

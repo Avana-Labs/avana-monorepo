@@ -396,7 +396,7 @@ const dict: TranslationDictionary = {
   Resources: "리소스",
   Docs: "문서",
   English: "영어",
-  USD: "미국 달러",
+  USD: "USD",
   "Open resources and support": "리소스 및 지원 열기",
   "Resources and support": "리소스 및 지원",
   "Toggle dollar amounts": "금액 표시 전환",
