@@ -5,7 +5,7 @@
  * Both the mock fallback (`asset.mock.ts` / `pool.mock.ts`) AND the Convex seed
  * (`app/lib/convex-seed/build-seed.ts`) call these so the seeded product risk assessments
  * rows are byte-for-byte identical to the procedural fallback. That makes the
- * de-mock swap invisible to QA: the page renders the same numbers whether risk
+ * de-mock swap invisible: the page renders the same numbers whether risk
  * comes from Convex or the catalog.
  *
  * Keep this module dependency-light (catalog + pure formatters only) so it can be

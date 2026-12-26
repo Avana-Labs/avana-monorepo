@@ -71,7 +71,7 @@ export function lendSnapshot(asset: WithSlug<HubAssetRow>, content: PageContent 
     chainId: asset.chainId,
     ...identity(content, { name: symbol, symbol }),
     hubId: asset.hub,
-    // A price whose oracle read keeps failing is the last good one, kept for the totals; the pages read the asset's price as unavailable (F-052: partial pricing).
+    // A price whose oracle read keeps failing is the last good one, kept for the totals; the pages read the asset's price as unavailable (partial pricing).
     ...servedPrice(asset, price),
     ...(hubLabel ? { hubLabel } : {}),
     reserveFactorPct: bpsToPct(asset.liquidityFeeBps),
@@ -110,7 +110,7 @@ export function assetSnapshot(
     hubId: asset.hub,
     hubAssetKey: hubAssetKey(asset),
     hubLiquidityUsd: usd(asset.liquidity, asset.decimals, price),
-    // A price whose oracle read keeps failing is the last good one, kept for the totals; the pages read the asset's price as unavailable (F-052: partial pricing).
+    // A price whose oracle read keeps failing is the last good one, kept for the totals; the pages read the asset's price as unavailable (partial pricing).
     ...servedPrice(asset, price),
     ...(hubLabel ? { hubLabel } : {}),
     reserveFactorPct: bpsToPct(asset.liquidityFeeBps),

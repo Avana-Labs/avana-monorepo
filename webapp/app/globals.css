@@ -128,7 +128,7 @@
     --brand: 191 99% 41%;
     --brand-foreground: 0 0% 100%;
     /*
-     * Brand cyan as TEXT on light surfaces (S1). #01AAD0 on white is 2.74:1, under the 4.5:1 small text needs, so
+     * Brand cyan as TEXT on light surfaces. #01AAD0 on white is 2.74:1, under the 4.5:1 small text needs, so
      * `text-brand` (links, "Show more", APYs) draws this darker cyan, #017893: 5.09:1 on white, 4.71:1 on the #F5F5F5
      * fields. Fills, borders and the white-on-cyan buttons keep --brand; the dark theme keeps #01AAD0 for text too.
      */
@@ -142,10 +142,10 @@
     --radius-md: 12px;
     --radius-lg: 16px;
     --radius-xl: 20px; /* card standard */
-    /* One corner for every button and the header search field (control), and every card (card) (B1). */
+    /* One corner for every button and the header search field (control), and every card (card). */
     --radius-control: 6px;
     --radius-card: 6px;
-    /* Secondary buttons (B2): 8px corners on a light gray fill, a subtle border, a darker gray on hover. */
+    /* Secondary buttons: 8px corners on a light gray fill, a subtle border, a darker gray on hover. */
     --radius-control-secondary: 8px;
     --control-secondary: 0 0% 95%; /* #F2F2F2 */
     --control-secondary-hover: 0 0% 90%; /* #E6E6E6 */
@@ -232,7 +232,7 @@
     --brand-soft: 191 55% 18%;
     --brand-soft-foreground: 191 99% 41%;
 
-    /* Secondary buttons (B2): a gray a step above the page, a lighter step on hover. */
+    /* Secondary buttons: a gray a step above the page, a lighter step on hover. */
     --control-secondary: 0 0% 15%; /* #262626 */
     --control-secondary-hover: 0 0% 20%; /* #333333 */
 
@@ -332,7 +332,7 @@
 .home-reveal-tab {
   background-color: transparent !important;
   color: hsl(var(--muted-foreground)) !important;
-  /* No width or padding animation (A13): the active tab is drawn whole at once, never a clipped "Sw" or "Borro". */
+  /* No width or padding animation: the active tab is drawn whole at once, never a clipped "Sw" or "Borro". */
 }
 
 .home-reveal-tab:hover {
@@ -415,7 +415,7 @@
 
 @layer base {
   /* Body font: the Diatype variable font (preloaded, display: block; see layout.tsx) on every
-     screen, 1x, Retina and phones alike (F1). Weights go through font-weight on its 100-900 axis:
+     screen, 1x, Retina and phones alike. Weights go through font-weight on its 100-900 axis:
      body text 360, and tailwind.config.js maps font-medium 420, font-semibold 480, font-bold 540, so
      headings, active tabs and button labels styled heavier keep a visible step above body text. */
   :root {
@@ -1138,7 +1138,7 @@ html[data-network-notice-closed~="base-sepolia"] [data-network-notice-mode="base
 /* A morph part whose partner never paints on the other page (its row sits behind a tab, out of view or not rendered,
    as on /borrow's Borrowable list after going back) has only its old image. It leaves at once with the rest of the old
    page (the old root is hidden too) instead of hanging over the new page: the detail title and icon stayed painted on
-   the list's hero (T2), and even a 140ms fade still drew them over it. */
+   the list's hero, and even a 140ms fade still drew them over it. */
 ::view-transition-old(.morph):only-child,
 ::view-transition-old(.morph-text):only-child,
 ::view-transition-old(.morph-figure):only-child {
