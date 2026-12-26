@@ -283,7 +283,8 @@ export function DetailTransactionRows({
               const header = (
                 <th
                   className={cn(
-                    "overflow-hidden",
+                    // Its cells start at the reading side, so in Arabic the labels sit right, over them.
+                    "overflow-hidden text-start",
                     dense ? "px-1.5" : "px-2",
                     !fitColumns &&
                       index === 0 &&
