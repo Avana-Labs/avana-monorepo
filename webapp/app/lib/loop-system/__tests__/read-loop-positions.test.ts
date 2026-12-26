@@ -9,7 +9,7 @@ const VAULT = "0x00000000000000000000000000000000000000f1"
 const SPOKE = "0x00000000000000000000000000000000000000f2"
 const PROXY = "0x00000000000000000000000000000000000000f3"
 const POOL = `0x${"11".repeat(32)}` as Hex
-/** NFT 43315, removed at 4:23 PM and looped again at 4:26 PM on 21 Dec: the index still listed it as released. */
+/** NFT 43315, removed at 4:23 PM and looped again at 4:26 PM the same day: the index still listed it as released. */
 const KEY = `0x${43_315n.toString(16).padStart(64, "0")}` as Hex
 
 const refs = {

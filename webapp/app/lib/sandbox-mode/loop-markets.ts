@@ -6,6 +6,7 @@ import { categorizeMarket } from "@/app/lib/markets/category"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import { loopMarketSlug } from "@/app/lib/loop-system/data"
 import { LOOP_BAND_FEE_MULTIPLIER, loopHeadline } from "@/app/lib/loop-system/read-model"
+import { loopMaxLeverage } from "@/app/lib/loop-system/leverage-limits"
 import type { LoopCategory } from "@/app/lib/loop-system/categories"
 import type { LoopMarket, LoopToken } from "@/app/lib/loop-system/types"
 
@@ -66,12 +67,20 @@ export function sandboxLoopBandFeeApr(record: FeeAprRecord, row?: SandboxMultipl
   return aprToApyPct(sandboxLoopPoolFeeApr(record, row) * LOOP_BAND_FEE_MULTIPLIER[category] * 100) / 100
 }
 
+/** The market's public maximum, within the leverage of its Max LTV (the borrow limit). */
+export function sandboxLoopMaxLeverage(
+  risk: { publicMaxMultiplier: number; maxLtv: number; liquidationThreshold: number },
+  collateralFactor = risk.maxLtv,
+): number {
+  return Math.min(risk.publicMaxMultiplier, loopMaxLeverage(collateralFactor, risk.liquidationThreshold))
+}
+
 export function sandboxLoopMarket(record: MultiplyMarketRecord, row?: SandboxMultiplySnapshotRow): LoopMarket {
   const collateral = record.collateralAsset.symbol
   const debtSymbol = record.borrowAsset.symbol
   const borrowApy = row?.borrowAprPct != null ? aprToApyPct(row.borrowAprPct) / 100 : record.economics.borrowApy
   const collateralFactor = row?.maxLtvPct != null ? row.maxLtvPct / 100 : record.risk.maxLtv
-  const maxLeverage = record.risk.publicMaxMultiplier
+  const maxLeverage = sandboxLoopMaxLeverage(record.risk, collateralFactor)
   const tvlUsd = finite(row?.tvlUsd ?? row?.suppliedUsd, record.economics.availableLiquidityUsd)
   const available = finite(row?.availableUsd, record.economics.availableLiquidityUsd)
   const category = sandboxLoopCategory(collateral, debtSymbol)

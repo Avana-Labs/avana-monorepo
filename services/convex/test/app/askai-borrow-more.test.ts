@@ -53,6 +53,19 @@ describe("a clear borrow command opens its card at once", () => {
     expect(resolved.kind === "card" && resolved.proposal.amount).toBe("20")
   })
 
+  it("an amount past the account's Max is held at Max, and the reply says so", () => {
+    const resolved = resolveActionAsk(actionAskFromPrompt("borrow 500 more GHO")!, snapshot())
+    expect(resolved.kind === "card" && resolved.proposal.amount).toBe("300")
+    expect(resolved.kind === "card" && resolved.shown.amountCappedAtMax).toMatch(/Max/)
+  })
+
+  it("an account at its Max: the card waits for an amount", () => {
+    const full = { ...loan, availableUsd: 0 }
+    const resolved = resolveActionAsk(actionAskFromPrompt("borrow 50 more GHO")!, snapshot([full]))
+    expect(resolved.kind === "card" && resolved.proposal.amount).toBeUndefined()
+    expect(resolved.kind === "card" && resolved.shown.amountLeftEmpty).toMatch(/Max/)
+  })
+
   it("no debt yet: the threshold is the pledged LP market's, and the figure keeps the health factor at 1.5", () => {
     const fresh = { ...loan, debtUsd: 0, healthFactor: undefined, debts: [], availableUsd: 750 }
     const shot = { ...snapshot([fresh as never]), markets: [{ kind: "borrow", name: "GHO", slug: "uni-v4-gho-usdc:gho", collateral: "USDC / GHO", liquidationThresholdPct: 68 }] } as unknown as SandboxSnapshot

@@ -9,7 +9,7 @@ import { lpTokenPriceUsd, type WeightedConstituent } from "@/app/lib/prices/lp-t
 import { canonicalPriceUsd } from "@/app/lib/prices/canonical"
 import { compareBorrowSections } from "@/app/lib/borrow-system/section-order"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
-import { SAFE_BORROW_HEALTH_FACTOR } from "@/app/lib/borrow-system/borrow-limits"
+import { maxBorrowLtv } from "@/app/lib/borrow-system/borrow-limits"
 
 export type BorrowDexId = string
 
@@ -112,9 +112,7 @@ export function formatLtvPct(ltv: number): string {
 
 /** Max LTV (%) as every table and chip shows it: the most a borrow takes before the safe health factor of 1.10 (the Max and "Borrowing power" of every form). The collateral factor itself is where liquidation starts ("Liquidation at"). */
 export function maxLtvPctFromCollateralFactor(collateralFactorPct: number, liquidationThresholdPct = collateralFactorPct): number {
-  if (!(Number.isFinite(collateralFactorPct) && collateralFactorPct > 0)) return 0
-  const threshold = Number.isFinite(liquidationThresholdPct) && liquidationThresholdPct > 0 ? liquidationThresholdPct : collateralFactorPct
-  return Math.min(collateralFactorPct, threshold / SAFE_BORROW_HEALTH_FACTOR)
+  return maxBorrowLtv(collateralFactorPct, liquidationThresholdPct)
 }
 
 /** A Max LTV as shown: rounded down, so it never reads above where Max stops (81.8% reads "81%", not "82%"). */
@@ -261,7 +259,7 @@ export function borrowablePremiumLabel(asset: Pick<BorrowableAsset, "borrowApr" 
   return riskPremiumLabel(borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct).premiumApyPct)
 }
 
-/** The list then shows a placeholder, never one weighted figure: a list row cached by an older build carried a debt-weighted premium and no range, and Sepolia's first load read "+1.97%" where the asset page read "+1.83–2.20%" (R1#H1). */
+/** The list then shows a placeholder, never one weighted figure: a list row cached by an older build carried a debt-weighted premium and no range, and Sepolia's first load read "+1.97%" where the asset page read "+1.83–2.20%". */
 export function borrowableListPremiumLabel(asset: Pick<BorrowableAsset, "riskPremiumRange">): string | null | undefined {
   if (asset.riskPremiumRange === undefined) return undefined
   return riskPremiumRangeLabel(asset.riskPremiumRange)

@@ -14,7 +14,7 @@ import type {
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
 import { loopNetApy } from "@/app/lib/loop-system/read-model"
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
-import { sandboxLoopBandFeeApr, sandboxMultiplyIdOf } from "./loop-markets"
+import { sandboxLoopBandFeeApr, sandboxLoopMaxLeverage, sandboxMultiplyIdOf } from "./loop-markets"
 import { parseSandboxAdding, parseSandboxOpening } from "./loop-opening"
 import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
 import { canonicalTokenSymbol } from "@sandbox/app/lib/tokens/canonical-symbol"
@@ -351,7 +351,7 @@ export function useSandboxLoopAdapter(
       const listed = listedMarkets.current.find((market) => market.poolSlug === record.id)
       const supplyApy = listed?.swapFeeApr ?? sandboxLoopBandFeeApr(record)
       const borrowApy = listed?.debt.borrowApy ?? (record.economics.borrowApy as number)
-      const maxLeverage = record.risk.publicMaxMultiplier as number
+      const maxLeverage = listed?.maxLeverage ?? sandboxLoopMaxLeverage(record.risk)
       // A top-up's "before" is the position as it stands; its leverage once the top-up lands is the ruler's floor.
       const addUsd = position.addUsd ?? 0
       const before = metrics(position.collateralValueUsd - addUsd, position.debtValueUsd, lt, supplyApy, borrowApy)

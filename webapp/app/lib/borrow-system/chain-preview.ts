@@ -13,6 +13,7 @@ import type { RouterAddresses } from "@/app/lib/routers/router-addresses"
 import type { WalletStep } from "@/app/lib/routers/wallet-steps"
 import type { TokenFigure } from "@/app/lib/action-system/wallet-flow"
 import { CurrentActionError, planCurrentBorrowAction } from "./current-actions"
+import { RISKY_HEALTH_FACTOR } from "@/app/lib/health/health-factor-bands"
 
 /**
  * Previews of a borrow, a repay, a pledge, a collateral withdrawal or a fee collection at the latest block, in the shape
@@ -34,7 +35,8 @@ export type BorrowPreviewDeps = {
 
 /** Health factors below these are shown as danger and warning (WAD). */
 const DANGER_HF = 1_100_000_000_000_000_000n
-const WARNING_HF = 1_500_000_000_000_000_000n
+// "Risky" starts where it does on every page (1.50).
+const WARNING_HF = BigInt(Math.round(RISKY_HEALTH_FACTOR * 100)) * 10n ** 16n
 
 const EMPTY: TransactionMetricsSnapshot = {
   collateralValueUsd6: 0n,

@@ -6,19 +6,22 @@ export const SAFE_BORROW_HEALTH_FACTOR = 1.1
 /** Half a cent: a Max that rounds up by a fraction of a cent stays within its limit. */
 const SLACK_USD = 0.005
 
-/** The checkbox a borrow past the safe maximum needs at Review. */
-export const BORROW_RISK_ACKNOWLEDGEMENT =
-  "I understand this borrow takes my health factor below 1.10 and puts my position at risk of liquidation."
+/** Max LTV, the borrow limit every table, form and Loop ruler stops at: the collateral factor, or the liquidation threshold over 1.10 where that is lower. Percent or fraction in, the same unit out. */
+export function maxBorrowLtv(collateralFactor: number, liquidationThreshold = collateralFactor): number {
+  if (!(Number.isFinite(collateralFactor) && collateralFactor > 0)) return 0
+  const threshold = Number.isFinite(liquidationThreshold) && liquidationThreshold > 0 ? liquidationThreshold : collateralFactor
+  return Math.min(collateralFactor, threshold / SAFE_BORROW_HEALTH_FACTOR)
+}
 
 export type BorrowLimits = {
   /** USD: Max and "Maximum safe borrow": a health factor of 1.10, the borrowing power and the asset's liquidity. */
   safeUsd: number
-  /** USD: the most a borrow can take: a health factor of 1.00 (the borrowing power) and the asset's liquidity. */
+  /** USD: the borrowing power (a health factor of 1.00) and the asset's liquidity, before the 1.10 margin. */
   maxUsd: number
   limitedBy: "health" | "borrowPower" | "liquidity"
 }
 
-export type BorrowRiskZone = "safe" | "acknowledge" | "blocked"
+export type BorrowRiskZone = "safe" | "blocked"
 
 const usd6 = (value: bigint) => Number(value) / 1_000_000
 
@@ -54,9 +57,7 @@ export function borrowLimits(input: {
   return { safeUsd: Math.min(maxUsd, health), maxUsd, limitedBy }
 }
 
-/** Safe up to the safe maximum; past it, up to the maximum, only with the acknowledgement; blocked beyond. */
-export function borrowRiskZone(amountUsd: number, limits: Pick<BorrowLimits, "safeUsd" | "maxUsd">): BorrowRiskZone {
-  if (amountUsd > limits.maxUsd + SLACK_USD) return "blocked"
-  if (amountUsd > limits.safeUsd + SLACK_USD) return "acknowledge"
-  return "safe"
+/** Max is the limit: any amount past the safe maximum is refused. */
+export function borrowRiskZone(amountUsd: number, limits: Pick<BorrowLimits, "safeUsd">): BorrowRiskZone {
+  return amountUsd > limits.safeUsd + SLACK_USD ? "blocked" : "safe"
 }

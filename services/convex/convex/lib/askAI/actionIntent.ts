@@ -540,6 +540,18 @@ function safeBorrow(roomUsd: number | null, token: string | undefined, snapshot:
   return amount ? { amount, shown: { amountChosen: `they named no amount: the most that keeps the health factor at ${SAFE_BORROW_HEALTH_FACTOR}; say so, and that they can change it on the card` } } : null
 }
 
+/** A borrow never fills past the account's Max (the borrow limit, a health factor of 1.10): a larger amount they named comes back as Max. */
+function withinBorrowMax(amount: string | undefined, token: string | undefined, maxUsd: number | null | undefined, snapshot: SandboxSnapshot): { amount?: string; shown: Record<string, unknown> } {
+  const price = priceOf(token, snapshot)
+  const asked = amount ? Number(amount) : NaN
+  if (!amount || !price || maxUsd == null || !Number.isFinite(maxUsd) || !(asked * price > maxUsd + 0.005)) return { amount, shown: {} }
+  const units = Math.max(0, maxUsd) / price
+  const capped = units >= 1 ? String(Math.floor(units * 100) / 100) : decimals(units)
+  return capped
+    ? { amount: capped, shown: { amountCappedAtMax: `they asked for ${amount}, past this account's Max (the borrow limit): the card holds Max, ${capped}; say so` } }
+    : { shown: { amountLeftEmpty: "nothing more can be borrowed on this account: it is at its Max (the borrow limit)" } }
+}
+
 function resolveCard(ask: ActionAsk, snapshot: SandboxSnapshot | null): ResolvedAction {
   if (ask.type === "swap") {
     if (ask.from === ask.to) return { kind: "none", missing: "two different tokens", shown: {} }
@@ -602,11 +614,12 @@ function resolveCard(ask: ActionAsk, snapshot: SandboxSnapshot | null): Resolved
         if (account) {
           const token = borrowAccountToken(account, ask.symbol)
           const safe = ask.amount || ask.share ? null : safeBorrow(borrowableAtHealthFactor(account, snapshot), token, snapshot)
-          const amount = ask.amount ?? safe?.amount
+          const max = withinBorrowMax(ask.amount, token, account.availableUsd, snapshot)
+          const amount = max.amount ?? safe?.amount
           return {
             kind: "card",
             proposal: card({ product: "borrow", kind: "borrow", marketId: account.marketId, assetId: token, amount, label: account.pair }),
-            shown: { cardShown: "Borrow", token: token?.toUpperCase(), amount, ...(safe ? safe.shown : {}), against: account.pair, availableToBorrowUsd: account.availableUsd, ...choicesOf(ask.pick ? [] : accounts.map((row) => row.pair)) },
+            shown: { cardShown: "Borrow", token: token?.toUpperCase(), amount, ...(safe ? safe.shown : {}), ...max.shown, against: account.pair, availableToBorrowUsd: account.availableUsd, ...choicesOf(ask.pick ? [] : accounts.map((row) => row.pair)) },
             ...choicesOf(ask.pick ? [] : accounts.map((row) => row.pair)),
           }
         }
@@ -616,11 +629,12 @@ function resolveCard(ask: ActionAsk, snapshot: SandboxSnapshot | null): Resolved
           // canBorrowUsd is the most at the app's safe maximum (health factor 1.10): the same LP at 1.5.
           const room = lp.canBorrowUsd && lp.canBorrowUsd > 0 ? Math.floor(((lp.canBorrowUsd * 1.1) / SAFE_BORROW_HEALTH_FACTOR) * 100) / 100 : null
           const safe = ask.amount || ask.share ? null : safeBorrow(room, ask.symbol, snapshot)
-          const amount = ask.amount ?? safe?.amount
+          const max = withinBorrowMax(ask.amount, ask.symbol, lp.canBorrowUsd, snapshot)
+          const amount = max.amount ?? safe?.amount
           return {
             kind: "card",
             proposal: card({ product: "borrow", kind: "borrow", marketId: lp.marketId, assetId: ask.symbol, amount, label: lp.pair }),
-            shown: { cardShown: "Borrow", token: ask.symbol?.toUpperCase(), amount, ...(safe ? safe.shown : {}), pledgesLp: lp.pair, lpValueUsd: lp.valueUsd, canBorrowIfPledgedUsd: lp.canBorrowUsd, ...choicesOf(ask.pick ? [] : lps.map((row) => row.pair)) },
+            shown: { cardShown: "Borrow", token: ask.symbol?.toUpperCase(), amount, ...(safe ? safe.shown : {}), ...max.shown, pledgesLp: lp.pair, lpValueUsd: lp.valueUsd, canBorrowIfPledgedUsd: lp.canBorrowUsd, ...choicesOf(ask.pick ? [] : lps.map((row) => row.pair)) },
             ...choicesOf(ask.pick ? [] : lps.map((row) => row.pair)),
           }
         }

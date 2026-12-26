@@ -1,12 +1,7 @@
 import { getAddress } from "viem"
 import { describe, expect, it } from "vitest"
 import { mapBorrowTransactionPreviewToActionUi } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
-import {
-  BORROW_RISK_ACKNOWLEDGEMENT,
-  borrowLimits,
-  borrowRiskZone,
-  liquidationValueUsd,
-} from "@/app/lib/borrow-system/borrow-limits"
+import { borrowLimits, borrowRiskZone, liquidationValueUsd, maxBorrowLtv } from "@/app/lib/borrow-system/borrow-limits"
 import type { ChainBorrowRefs } from "@/app/lib/borrow-system/chain-refs"
 import type { TransactionMetricsSnapshot, TransactionPreview } from "@/app/lib/borrow-system/contracts"
 import { planCurrentBorrowAction } from "@/app/lib/borrow-system/current-actions"
@@ -14,14 +9,14 @@ import { emptyBorrowSystemState } from "@/app/lib/borrow-system/market-hydration
 import { DEFAULT_FEE_RULES } from "@/convex/lib/fees"
 
 // $9,950.61 of collateral at a 90% collateral factor showed a Max of $8,955.55, which
-// leaves a health factor of exactly 1.00. Max and "Maximum safe borrow" stop at 1.10; between 1.10 and
-// 1.00 the borrow needs the liquidation-risk checkbox; below 1.00 it stays blocked.
+// leaves a health factor of exactly 1.00. Max and "Maximum safe borrow" stop at 1.10, and Max is the limit:
+// any amount past it is refused, with no checkbox to go further.
 const COLLATERAL = 9_950.61
 const LIQUIDATION_VALUE = 8_955.549 // 90%
 const SAFE = LIQUIDATION_VALUE / 1.1 // 8,141.41
 
 describe("borrow limits", () => {
-  it("stops Max at a health factor of 1.10 and the borrow itself at 1.00", () => {
+  it("stops Max at a health factor of 1.10, and the borrow there too", () => {
     const limits = borrowLimits({
       liquidationValueUsd: LIQUIDATION_VALUE,
       debtUsd: 0,
@@ -33,9 +28,17 @@ describe("borrow limits", () => {
     expect(limits.limitedBy).toBe("health")
     expect(borrowRiskZone(8_000, limits)).toBe("safe")
     expect(borrowRiskZone(limits.safeUsd, limits)).toBe("safe")
-    expect(borrowRiskZone(8_500, limits)).toBe("acknowledge")
-    expect(borrowRiskZone(8_955.55, limits)).toBe("acknowledge")
+    expect(borrowRiskZone(limits.safeUsd + 0.004, limits)).toBe("safe")
+    expect(borrowRiskZone(8_500, limits)).toBe("blocked")
+    expect(borrowRiskZone(8_955.55, limits)).toBe("blocked")
     expect(borrowRiskZone(9_000, limits)).toBe("blocked")
+  })
+
+  it("Max LTV is the collateral factor, or the liquidation threshold over 1.10 where that is lower", () => {
+    expect(maxBorrowLtv(85)).toBeCloseTo(77.27, 2)
+    expect(maxBorrowLtv(0.85)).toBeCloseTo(0.7727, 4)
+    expect(maxBorrowLtv(0.75, 0.9)).toBe(0.75)
+    expect(maxBorrowLtv(0)).toBe(0)
   })
 
   it("counts the debt already drawn, and lets liquidity or the borrowing power set a lower Max", () => {
@@ -126,20 +129,39 @@ const options = (amountUsd: number) => ({
   availableLiquidityUsd: 1_000_000,
 })
 
-describe("the borrow form's Max and the liquidation-risk checkbox", () => {
-  it("allows a borrow between 1.10 and 1.00 only with the checkbox, and says so before Review", () => {
+describe("the borrow form's Max is the limit", () => {
+  it("refuses a borrow between 1.10 and 1.00, naming the safe maximum in one line, with no checkbox", () => {
     const ui = mapBorrowTransactionPreviewToActionUi(preview(8_500), options(8_500))
+    expect(ui.allowed).toBe(false)
+    expect(ui).not.toHaveProperty("riskAcknowledgement")
+    expect(ui.blockedReason).toBe("Maximum safe borrow is $8,141.41, limited by a health factor of 1.10.")
+  })
+
+  it("allows Max itself", () => {
+    const ui = mapBorrowTransactionPreviewToActionUi(preview(8_141.41), options(8_141.41))
     expect(ui.allowed).toBe(true)
-    expect(ui.riskAcknowledgement).toBe(BORROW_RISK_ACKNOWLEDGEMENT)
-    expect(ui.risk).toMatchObject({ level: "danger", title: "Above the maximum safe borrow" })
-    expect(ui.risk?.message).toContain("Maximum safe borrow is $8,141.41.")
+    expect(ui.blockedReason).toBeNull()
   })
 
   it("blocks a borrow below a health factor of 1.00, naming the safe maximum", () => {
     const ui = mapBorrowTransactionPreviewToActionUi(preview(9_000, false), options(9_000))
     expect(ui.allowed).toBe(false)
-    expect(ui.riskAcknowledgement).toBeUndefined()
     expect(ui.blockedReason).toBe("Maximum safe borrow is $8,141.41, limited by a health factor of 1.10.")
+  })
+})
+
+describe("Risky starts below a health factor of 1.50", () => {
+  const at = (healthFactor: number) => {
+    const debt = (COLLATERAL * 0.9) / healthFactor
+    return mapBorrowTransactionPreviewToActionUi(preview(debt), options(debt))
+  }
+
+  it("1.50 and up is no risk; under it the button reads Risky; under 1.20 it is danger", () => {
+    expect(at(2.6).risk).toBeNull()
+    expect(at(1.75).risk).toBeNull()
+    expect(at(1.5).risk).toBeNull()
+    expect(at(1.49).risk?.level).toBe("warning")
+    expect(at(1.19).risk?.level).toBe("danger")
   })
 })
 
@@ -153,12 +175,11 @@ describe("a borrow that pledges a wallet LP in the same batch", () => {
       after: snapshot(amountUsd),
     }) as TransactionPreview
 
-  it("counts the pledged LP in the safe maximum: no risk box for a safe amount", () => {
+  it("counts the pledged LP in the safe maximum: a safe amount is allowed", () => {
     const ui = mapBorrowTransactionPreviewToActionUi(pledging(100), { ...options(100), pledging: true })
     expect(ui.maxAmount).toBeCloseTo(SAFE, 2)
     expect(ui.allowed).toBe(true)
-    expect(ui.riskAcknowledgement).toBeUndefined()
-    expect(ui.risk?.title).not.toBe("Above the maximum safe borrow")
+    expect(ui.blockedReason).toBeNull()
   })
 })
 

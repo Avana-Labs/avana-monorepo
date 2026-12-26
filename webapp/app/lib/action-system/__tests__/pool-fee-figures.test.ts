@@ -99,8 +99,10 @@ describe("the button and the health badge read one scale", () => {
       { symbol: "USDC", amountUsd: 2_000, priceUsd: 1, marketLabel: "m", ratePct: 5, balanceLabel: "Available to borrow", balanceUsd: 3_000 },
     )
 
-  it("warns from Watch (under 1.75) down", () => {
-    expect(borrowAt(1.6).risk?.level).toBe("warning")
+  it("warns from Watch (under 1.50) down", () => {
+    expect(borrowAt(1.6).risk).toBeNull()
+    expect(borrowAt(1.5).risk).toBeNull()
+    expect(borrowAt(1.45).risk?.level).toBe("warning")
     expect(borrowAt(1.1).risk?.level).toBe("danger")
   })
 })

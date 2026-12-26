@@ -103,6 +103,14 @@ describe("loop preview mappers", () => {
     expect(mapLoopPreviewToActionUi(preview, { ...options, t: (key: string) => key }).risk).toBeNull()
   })
 
+  it("reads Risky under a health factor of 1.50 and danger under 1.20, as Borrow does", () => {
+    const at = (healthFactor: number) =>
+      mapLoopPreviewToActionUi(loopPreviewFixture({ after: { ...preview.after, healthFactor } }), { ...options, t: (key: string) => key }).risk
+    expect(at(1.5)).toBeNull()
+    expect(at(1.3)).toMatchObject({ level: "warning", title: "Health factor is low" })
+    expect(at(1.15)).toMatchObject({ level: "danger", title: "Risk of liquidation" })
+  })
+
   it("maps loop metrics with fees, interest and one-time costs apart", () => {
     const ui = mapLoopPreviewToActionUi(preview, options)
 

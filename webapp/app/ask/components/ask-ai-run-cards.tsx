@@ -6,6 +6,7 @@ import { fixedDigits, formatDate, formatPercent } from "@/app/lib/format"
 import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
 import { TokenIcon } from "@/app/components/token-icon"
 import type { ActionMetricTone } from "@/app/lib/action-system/contracts"
+import { RISKY_HEALTH_FACTOR } from "@/app/lib/health/health-factor-bands"
 import type { AskAiRun } from "@/convex/lib/askAI/modeRun"
 import type { AskAiAction, AskAiWidget } from "@/convex/lib/askAI/widgets"
 import type { RiskLevel } from "@/convex/lib/askAI/positionContext"
@@ -221,7 +222,7 @@ function Widget({ widget, ...fmt }: { widget: AskAiWidget } & Fmt) {
           columns={[t(COPY.healthFactor), t(COPY.status)]}
           contentKey={JSON.stringify(["stress", widget.presets])}
           rows={widget.presets.map((preset) => {
-            const state = preset.liquidated ? "bad" : preset.healthFactor != null && preset.healthFactor < 1.5 ? "warn" : "ok"
+            const state = preset.liquidated ? "bad" : preset.healthFactor != null && preset.healthFactor < RISKY_HEALTH_FACTOR ? "warn" : "ok"
             return {
               id: String(preset.priceShockPct),
               testId: "ask-ai-stress-row",

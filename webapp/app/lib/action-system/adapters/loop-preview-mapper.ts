@@ -15,20 +15,16 @@ import { feeUsdLabel, walletFlowUi } from "@/app/lib/action-system/wallet-flow"
 import { A_CENT, DUST_AMOUNT } from "@/app/lib/action-system/adapters/lend-preview-mapper"
 import { feeTokenInOrder, LP_VALUE_FEE_ASSETS } from "@/app/lib/fees/front-end-fee"
 import type { LpFeeHoldings } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
-import { HEALTH_BANDS } from "@/app/lib/health/health-factor-bands"
+import { healthFactorBand, healthFactorRisk } from "@/app/lib/health/health-factor-bands"
 import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { formatTokenAmount, fixedDigits, formatMultiple } from "@/app/lib/format"
 
 type Translate = (key: string) => string
 
-// Near the 1.0 liquidation floor there is almost no safety buffer, so this reads as danger (a firm "Risk of liquidation"), not a soft caution.
-const NEAR_LIQUIDATION_HF = HEALTH_BANDS.find((band) => band.id === "danger")?.max ?? 1.2
-
-function hfTone(value: number) {
-  if (!Number.isFinite(value)) return "positive" as const
-  if (value < NEAR_LIQUIDATION_HF) return "danger" as const
-  if (value < 1.5) return "warning" as const
-  return "positive" as const
+// The health bands' own tone, as on Borrow.
+function hfTone(value: number): ActionMetricTone {
+  if (!Number.isFinite(value)) return "positive"
+  return healthFactorBand(value).tone
 }
 
 function hfNumber(value: number | "infinity") {
@@ -218,7 +214,9 @@ function riskOf(
   t: Translate,
 ): ActionPreviewUi["risk"] {
   const liquidationIndex = preview.validationErrors.findIndex((entry) => entry.toLowerCase().includes("health factor"))
-  if (preview.riskLabel === "danger" || (Number.isFinite(healthAfter) && healthAfter < NEAR_LIQUIDATION_HF)) {
+  const level = healthFactorRisk(healthAfter)
+  // Near the 1.0 liquidation floor there is almost no safety buffer, so this reads as danger (a firm "Risk of liquidation"), not a soft caution.
+  if (preview.riskLabel === "danger" || level === "danger") {
     return {
       level: "danger",
       title: t("Risk of liquidation"),
@@ -231,6 +229,10 @@ function riskOf(
   }
   if (messages.warnings.length > 0) {
     return { level: "warning", title: t("Review leverage carefully"), message: messages.warnings[0]! }
+  }
+  // Under 1.50 a loop that lowers the health factor reads "Risky", as every action; unwinding toward safety does not.
+  if (level === "warning" && healthAfter < hfNumber(preview.before.healthFactor)) {
+    return { level: "warning", title: t("Health factor is low"), message: t("Review leverage carefully") }
   }
   if (loopLowersNetApy(preview)) {
     return {

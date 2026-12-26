@@ -5,9 +5,8 @@ import type { TransactionPreview } from "@/app/lib/borrow-system/contracts"
 import type { ActionMetricRow, ActionPreviewUi, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { humanizeBlockedReason } from "@/app/lib/action-system/blocked-reason"
 import { formatMaxLtvPct, marketBorrowApyFigures, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
-import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
+import { healthFactorBand, healthFactorRisk } from "@/app/lib/health/health-factor-bands"
 import {
-  BORROW_RISK_ACKNOWLEDGEMENT,
   SAFE_BORROW_HEALTH_FACTOR,
   borrowLimits,
   borrowRiskZone,
@@ -45,16 +44,16 @@ function hfTone(value: number | null): "default" | "positive" | "warning" | "dan
 function riskFromPreview(preview: TransactionPreview, healthAfter: number) {
   // A repay, or any action that lifts the health factor, is no risk: it warned "Borrowing gets tighter" at 1.20 → 1.36.
   if (healthAfter > hfToNumber(preview.before.healthFactorWad)) return null
-  const band = healthFactorBand(healthAfter)
-  if (preview.riskLabel === "danger" || band.id === "danger") {
+  const level = healthFactorRisk(healthAfter)
+  if (preview.riskLabel === "danger" || level === "danger") {
     return {
       level: "danger" as const,
       title: "This borrow puts your position at risk",
       message: `Health factor will drop to ${formatActionHealthFactor(healthAfter)} after this transaction. You are at risk of liquidation.`,
     }
   }
-  // One scale with the health badge: "Moderate" (1.75 to 2.5) is no risk, so the button never reads "Risky" beside a Moderate badge.
-  if (preview.riskLabel === "warning" || band.id === "watch") {
+  // One scale with the health badge: from 1.50 up ("Moderate", "Safe") is no risk, so the button never reads "Risky" there.
+  if (preview.riskLabel === "warning" || level === "warning") {
     return {
       level: "warning" as const,
       title: "Borrowing gets tighter",
@@ -236,9 +235,8 @@ export function mapBorrowTransactionPreviewToActionUi(
   const zone = borrowRiskZone(options.amountUsd, limits)
   // Half a cent of slack so a Max that rounds up by a fraction of a cent still passes.
   const exceedsLiquidity = liquidityUsd != null && options.amountUsd > liquidityUsd + 0.005
+  // Max is the limit: past it the borrow is refused, with the reason.
   const allowed = preview.allowed && !exceedsLiquidity && zone !== "blocked"
-  // Past the safe maximum, down to a health factor of 1.00: allowed once the liquidation risk is accepted at Review.
-  const needsRiskAcknowledgement = allowed && zone === "acknowledge"
   const rawBlockedReason = preview.validationErrors[0] ?? ""
   const limitingCondition =
     limits.limitedBy === "health"
@@ -252,13 +250,7 @@ export function mapBorrowTransactionPreviewToActionUi(
     !allowed && options.amountUsd > maxBorrowUsd
       ? `Maximum safe borrow is ${formatActionUsd(maxBorrowUsd, { exact: true })}, limited by ${limitingCondition}.`
       : (humanizeBlockedReason(rawBlockedReason) ?? "Action unavailable")
-  const risk = needsRiskAcknowledgement
-    ? {
-        level: "danger" as const,
-        title: "Above the maximum safe borrow",
-        message: `Maximum safe borrow is ${formatActionUsd(maxBorrowUsd, { exact: true })}. This amount takes the health factor to ${formatActionHealthFactor(healthAfter)}, and Review asks you to accept the liquidation risk.`,
-      }
-    : riskFromPreview(preview, healthAfter)
+  const risk = riskFromPreview(preview, healthAfter)
   // Quoted as an APY, as Loop quotes the same debt, each rate rounded once: the premium is the rounded total less the rounded base, so the two figures shown add up (4.69% + 0.47% read as 5.15%).
   const rate = marketBorrowApyFigures(options.ratePct, options.riskPremiumBps)
   const premiumLabel = riskPremiumLabel(rate.premiumApyPct)
@@ -355,7 +347,6 @@ export function mapBorrowTransactionPreviewToActionUi(
     blockedReason: allowed ? null : blockedReason,
     validationErrors: preview.validationErrors,
     ...(preview.walletSteps ? { walletSteps: preview.walletSteps } : {}),
-    ...(needsRiskAcknowledgement ? { riskAcknowledgement: BORROW_RISK_ACKNOWLEDGEMENT } : {}),
     warnings: preview.warnings,
   }
 }

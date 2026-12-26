@@ -2,7 +2,7 @@ import { earnApyFigures } from "@/app/lib/lend-system/earn-apy"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
 import { borrowApyFigures, borrowSpokeName, formatBorrowPairLabel, maxLtvPctFromCollateralFactor, shownMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { loopBorrowApyParts } from "@/app/lib/loop-system/detail"
-import { loopOpeningLeverage } from "@/app/lib/loop-system/leverage-limits"
+import { loopOpeningLeverage, loopRulerMax } from "@/app/lib/loop-system/leverage-limits"
 import { emptyBorrowSystemState, mergeConvexMarketSnapshots, type ConvexMarketSnapshot } from "@/app/lib/borrow-system/market-hydration"
 import { selectBorrowableAssets } from "@/app/lib/borrow-system/selectors"
 import { loopMarketsFromRows, type ServerLoopMarketRow } from "@/app/lib/loop-system/data"
@@ -272,7 +272,8 @@ export function sandboxMarketRowsFor(
         drawCapUsd: num(spokeLine?.drawCapUsd),
         availableUsd: num(market.availableLiquidityUsd),
         utilizationPct: num(market.utilizationPct),
-        maxLeverage: num(market.maxLeverage),
+        // Where the Loop form's ruler stops (Max LTV, the market's maximum and minimum health factor), so a card never asks for more.
+        maxLeverage: num(loopRulerMax(market)),
         // The Loop page's Max LTV and "Liquidation at": "its Max LTV isn't provided".
         ...loopRiskFigures(market),
       }),

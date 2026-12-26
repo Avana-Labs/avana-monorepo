@@ -5,6 +5,11 @@ import { parseLocaleNumber } from "@/app/lib/currency/locale-digits"
 
 type HealthBandId = "safe" | "moderate" | "watch" | "danger" | "unknown"
 
+/** Under this an action reads "Risky" (the amber button) on every page: the "Watch" band's top. */
+export const RISKY_HEALTH_FACTOR = 1.5
+/** Under this a position is close to liquidation: the "At risk" band. */
+export const AT_RISK_HEALTH_FACTOR = 1.2
+
 type HealthBand = {
   id: HealthBandId
   min: number
@@ -34,7 +39,7 @@ export const HEALTH_BANDS: readonly HealthBand[] = [
   },
   {
     id: "moderate",
-    min: 1.75,
+    min: RISKY_HEALTH_FACTOR,
     max: 2.5,
     label: "Moderate",
     tone: "warning",
@@ -46,8 +51,8 @@ export const HEALTH_BANDS: readonly HealthBand[] = [
   },
   {
     id: "watch",
-    min: 1.2,
-    max: 1.75,
+    min: AT_RISK_HEALTH_FACTOR,
+    max: RISKY_HEALTH_FACTOR,
     label: "Watch",
     tone: "warning",
     textClass: "text-orange-700 dark:text-orange-300",
@@ -59,7 +64,7 @@ export const HEALTH_BANDS: readonly HealthBand[] = [
   {
     id: "danger",
     min: 0,
-    max: 1.2,
+    max: AT_RISK_HEALTH_FACTOR,
     label: "At risk",
     tone: "danger",
     textClass: "text-rose-700 dark:text-rose-300",
@@ -88,6 +93,13 @@ export function healthFactorBand(hf: number | null | undefined): HealthBand {
   if (hf == null || Number.isNaN(hf)) return UNKNOWN_HEALTH_BAND
   if (!Number.isFinite(hf)) return HEALTH_BANDS[0]
   return HEALTH_BANDS.find((band) => hf >= band.min && hf < band.max) ?? HEALTH_BANDS[HEALTH_BANDS.length - 1]
+}
+
+/** The risk an action that lowers the health factor to `hf` carries: "danger" under 1.20, "warning" (Risky) under 1.50, none from 1.50 up. */
+export function healthFactorRisk(hf: number | null | undefined): "danger" | "warning" | null {
+  if (hf == null || Number.isNaN(hf) || !Number.isFinite(hf)) return null
+  if (hf < AT_RISK_HEALTH_FACTOR) return "danger"
+  return hf < RISKY_HEALTH_FACTOR ? "warning" : null
 }
 
 /** Canonical label for a health factor ("Safe" / "Moderate" / "Watch" / "At risk"). */

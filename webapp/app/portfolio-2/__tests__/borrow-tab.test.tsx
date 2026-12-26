@@ -101,7 +101,7 @@ describe("Portfolio 2 Borrow tab", () => {
     fireEvent.click(screen.getAllByTestId("portfolio2-account-row")[0]!)
     const card = screen.getByTestId("portfolio2-lp-card")
     const cell = (label: string) => within(card).getByText(label).closest("div")!.querySelector("dd")!
-    expect(cell("Health").textContent).toBe("1.74Watch")
+    expect(cell("Health").textContent).toBe("1.74Moderate")
     expect(cell("Max LTV").textContent).toBe("70%")
     // $8,900 of the $12,768 limit: 69.7%.
     expect(cell("Used").textContent).toBe("$8,900.0069.7%")

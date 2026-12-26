@@ -1,4 +1,5 @@
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
+import { RISKY_HEALTH_FACTOR } from "@/app/lib/health/health-factor-bands"
 import type { LoopIntent, LoopMetricsSnapshot, LoopTransactionPreview } from "@/app/lib/loop-system/contracts"
 import { healthFactorOf } from "@/app/lib/loop-system/quote"
 import { loopNetApy } from "@/app/lib/loop-system/read-model"
@@ -35,7 +36,7 @@ export function estimateLoopPreview(
     warnings: [],
     validationErrors: [],
     riskLabel:
-      healthFactor === null || healthFactor >= 1.5 ? "safe" : healthFactor < market.minHealthFactor ? "danger" : "warning",
+      healthFactor === null || healthFactor >= RISKY_HEALTH_FACTOR ? "safe" : healthFactor < market.minHealthFactor ? "danger" : "warning",
     before,
     after,
     stepCount: 1,

@@ -66,7 +66,8 @@ describe("loop markets from services/convex", () => {
     expect(market.pairLabel).toBe("USDC / USDT")
     expect(market.feeMode).toBe("stable")
     expect(market.collateralFactor).toBe(0.8)
-    expect(market.maxLeverage).toBeCloseTo(5, 9)
+    // Max LTV, the borrow limit: 80% / 1.10 = 72.7%, so 1 / (1 − 0.727) = 3.66×, never the collateral factor's 5×.
+    expect(market.maxLeverage).toBe(3.66)
     expect(market.minHealthFactor).toBe(LOOP_PROTOCOL_MIN_HEALTH_FACTOR)
     // Quoted at the Smart Loop's target health factor 1.10: L = 1 / (1 − 0.8 / 1.1) = 3.667, floored to the 3.66× the
     // row and the action's slider show, so swap fees on 3.66x the equity minus interest on 2.66x:

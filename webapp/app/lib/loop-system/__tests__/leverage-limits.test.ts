@@ -3,7 +3,10 @@ import {
   LOOP_ACTION_MAX_LEVERAGE,
   isDeleverageCloseOnly,
   loopLeverage,
+  loopLeverageCap,
+  loopMaxLeverage,
   loopQuotedLeverage,
+  loopRulerMax,
   loopSafeOpeningLeverage,
   maxLeverageAtHealthFactor,
   resolveDefaultLoopLeverage,
@@ -60,12 +63,34 @@ describe("position leverage", () => {
 // The Loop page opened on a leverage its button marked "Risky" (Sandbox USDC/GHO at 5.00×).
 describe("loopSafeOpeningLeverage", () => {
   it("is the highest leverage whose health factor stays over the Risky line, with room for the swaps", () => {
-    // LT 0.95, Risky under 1.2: 1.26 / (1.26 − 0.95) = 4.06×, floored to the ruler's step.
+    // LT 0.95, Risky under 1.5: 1.575 / (1.575 − 0.95) = 2.52×, floored to the ruler's step.
     const safe = loopSafeOpeningLeverage({ collateralFactor: 0.93, liquidationThreshold: 0.95, minHealthFactor: 1.05 })
-    expect(safe).toBe(4.06)
-    // At that leverage the health factor clears 1.2: LT × L / (L − 1).
-    expect((0.95 * safe) / (safe - 1)).toBeGreaterThan(1.2)
-    // At 5×, the old opening, it did not.
-    expect((0.95 * 5) / 4).toBeLessThan(1.2)
+    expect(safe).toBe(2.52)
+    // At that leverage the health factor clears 1.5: LT × L / (L − 1).
+    expect((0.95 * safe) / (safe - 1)).toBeGreaterThan(1.5)
+    // At 4.06×, the old opening, it did not.
+    expect((0.95 * 4.06) / 3.06).toBeLessThan(1.5)
+  })
+})
+
+// The ruler reached a health factor of 1.00 (6.67× at an 85% collateral factor) while the tables showed Max LTV 77%.
+describe("the Loop maximum stops at Max LTV", () => {
+  it("is 1 / (1 − Max LTV), Max LTV the collateral factor or the liquidation threshold over 1.10", () => {
+    expect(loopMaxLeverage(0.85)).toBe(4.4)
+    expect(loopMaxLeverage(0.85, 0.85)).toBe(4.4)
+    expect(loopMaxLeverage(0.75, 0.9)).toBe(4)
+    expect(loopMaxLeverage(0)).toBe(1)
+    // At that leverage the health factor is 1.10, where every borrow's Max stops.
+    expect((0.85 * 4.4) / 3.4).toBeCloseTo(1.1, 6)
+  })
+
+  it("the ruler and its cap never pass it", () => {
+    const sepolia = { maxLeverage: 6.67, collateralFactor: 0.85, minHealthFactor: 1 }
+    expect(loopLeverageCap(sepolia)).toBe(4.4)
+    expect(loopRulerMax(sepolia)).toBe(4.4)
+    expect(loopRulerMax({ ...sepolia, maxLeverage: 4.4 })).toBe(4.4)
+    // A lower public maximum or minimum health factor still binds first.
+    expect(loopRulerMax({ maxLeverage: 3, collateralFactor: 0.85, minHealthFactor: 1 })).toBe(3)
+    expect(loopRulerMax({ maxLeverage: 10, collateralFactor: 0.88, liquidationThreshold: 0.92, minHealthFactor: 1.12 })).toBe(5.59)
   })
 })

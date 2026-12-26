@@ -1,3 +1,5 @@
+import type { SendFollower } from "@/app/lib/routers/held-send"
+import { RISKY_HEALTH_FACTOR } from "@/app/lib/health/health-factor-bands"
 import { avanaBorrowRouterAbi, lpVaultAbi } from "@avana/protocol/abis"
 import {
   decodeFunctionResult,
@@ -80,7 +82,7 @@ export type LoopExecutionDeps = {
   refs(wallet: string): ChainBorrowRefs | null
   chain(chainId: number): LoopChain | null
   /** With `calls`, the wallet sends setup as calls (atomic-batch.ts): a Loop open that pledges its NFT asks for them. */
-  wallet(chainId: number, options?: { calls?: BatchKind }): Promise<LoopWallet | null>
+  wallet(chainId: number, options?: { calls?: BatchKind; follower?: SendFollower }): Promise<LoopWallet | null>
   /** How the connected wallet takes an action's calls (`walletCallMode`), for a Loop open's review. */
   callMode?(chainId: number): Promise<CallMode | null>
   market(slug: string): LoopMarket | null
@@ -819,7 +821,7 @@ function blockedPreview(intent: LoopIntent, market: LoopMarket | null, reason: s
 function riskLabel(hf: number | null, floor: number): LoopTransactionPreview["riskLabel"] {
   if (hf == null) return "safe"
   if (hf < floor) return "danger"
-  return hf < 1.5 ? "warning" : "safe"
+  return hf < RISKY_HEALTH_FACTOR ? "warning" : "safe"
 }
 
 /** The front-end fee leg of an action, on its basis in debt-token units; null without a rule or for a zero fee. */
