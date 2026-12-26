@@ -53,6 +53,7 @@ import { formatQuoteAmount, formatTokenAmount, fixedDigits } from "@/app/lib/for
 import { usePreloadActionStages } from "@/app/lib/action-system/preload-action-stages"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wallet-steps"
+import { isStillPending } from "@/app/lib/routers/send-messages"
 
 
 
@@ -338,7 +339,7 @@ export function HomeSwapAction({
       ],
       platformFeeLabel: feeUsdLabel(swapFeeUsd(quote, inputPriceUsd, outputPriceUsd)),
       networkCostLabel: (() => {
-        // A quote that states no cost (Uniswap on Sepolia) shows the chain's gas for a swap, as every action does (B1e).
+        // A quote that states no cost (Uniswap on Sepolia) shows the chain's gas for a swap, as every action does.
         const stated = swapNetworkCostLabel(quote, inputPriceUsd, exact)
         return stated === "—" && gasCostLabel ? gasCostLabel : stated
       })(),
@@ -453,7 +454,7 @@ export function HomeSwapAction({
     } catch (error) {
       const message = error instanceof Error ? error.message : ""
       if (/user rejected|user denied|rejected the request|cancelled in wallet/i.test(message)) reportWalletCancelled(true)
-      else reportActionFailure(actionErrorMessage(error, t("Swap failed.")))
+      else reportActionFailure(actionErrorMessage(error, t("Swap failed.")), { pending: isStillPending(error) })
       setStage("review")
     } finally {
       setIsPending(false)
@@ -791,7 +792,7 @@ function HomeSwapAssetField({
     <SwapStyleField label={label} tone={tone} aside={aside} className="py-3">
       {/* Row sizing mirrors the shared ActionAmountCard (borrow/repay/claim/remove) exactly —
           no min-heights — so the Swap Sell/Buy cards are the SAME height as the other tabs'
-          cards and there's no card-size shift when switching tabs. (#9) */}
+          cards and there's no card-size shift when switching tabs. */}
       <div className="mt-1.5 flex items-center justify-between gap-3 max-[360px]:flex-col max-[360px]:items-start">
         <div className="min-w-0 flex-1">
           <input

@@ -2471,6 +2471,7 @@ const dict: TranslationDictionary = {
   "The pledge reverted.": "担保の差し入れが失敗しました。",
   "Still pending": "保留中",
   "Still pending. Check Activity for the result.": "まだ保留中です。結果はアクティビティで確認してください。",
+  "Still pending. Your wallet shows the result when it lands.": "まだ保留中です。確定するとウォレットに結果が表示されます。",
   "Congratulations.": "おめでとうございます。",
   "You're now on": "現在のネットワーク:",
   "Setting up your wallet": "ウォレットを準備しています",

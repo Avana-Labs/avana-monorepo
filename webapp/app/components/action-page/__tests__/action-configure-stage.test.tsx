@@ -58,7 +58,7 @@ describe("ActionConfigureStage", () => {
     expect(cta).toBeDisabled()
   })
 
-  // SQ20: correcting an amount over the balance kept "Action unavailable" up while the new quote loaded.
+  // Correcting an amount over the balance kept "Action unavailable" up while the new quote loaded.
   it("drops a blocked preview as soon as the amount changes, while the next quote loads", () => {
     const blocked = { ...preview, allowed: false as const, blockedReason: "Amount exceeds the available balance." }
     const stage = (amount: string, shown: ActionPreviewUi | null) => (

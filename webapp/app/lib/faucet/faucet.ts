@@ -95,8 +95,11 @@ export class Faucet {
     return this.options[chain] ?? null
   }
 
-  /** Lane 0 of the chain's queue, the faucet wallet's own, for a rebalance run: no grant is sent from it while held. */
-  rebalanceLane(chain: ChainKey): { hold(): Promise<void>; release(): Promise<void> } | null {
+  /**
+   * Lane 0 of the chain's queue, the faucet wallet's own, for a rebalance run: no grant is sent from it while held.
+   * `until`: when the request running it must be done; the grants that waited are sent until then at most.
+   */
+  rebalanceLane(chain: ChainKey, { until }: { until?: number } = {}): { hold(): Promise<void>; release(): Promise<void> } | null {
     const options = this.options[chain]
     if (!options) return null
     const leaseId = this.id()
@@ -112,7 +115,7 @@ export class Faucet {
       // The grants that waited for the run go out now.
       release: async () => {
         await release()
-        void this.workers.get(chain)?.drive(0, this.now() + this.workMs)
+        void this.workers.get(chain)?.drive(0, Math.min(this.now() + this.workMs, until ?? Number.POSITIVE_INFINITY))
       },
     }
   }

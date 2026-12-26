@@ -2409,6 +2409,7 @@ const dict: TranslationDictionary = {
   "The pledge reverted.": "담보 제공이 실패했습니다.",
   "Still pending": "대기 중",
   "Still pending. Check Activity for the result.": "아직 대기 중입니다. 결과는 활동에서 확인하세요.",
+  "Still pending. Your wallet shows the result when it lands.": "아직 대기 중입니다. 처리되면 지갑에 결과가 표시됩니다.",
   "Congratulations.": "축하합니다.",
   "You're now on": "이제 연결된 네트워크:",
   "Setting up your wallet": "지갑을 설정하는 중",

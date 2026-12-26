@@ -13,7 +13,7 @@ import {
   statedFeeBps,
 } from "@/app/lib/fees/front-end-fee"
 
-describe("front-end fee (Q-409)", () => {
+describe("front-end fee", () => {
   it("is the same amount quoteFee gives, rounded down", () => {
     const fromConvex = quoteFee(DEFAULT_FEE_RULES, {
       action: "supply",

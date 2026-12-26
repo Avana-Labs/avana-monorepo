@@ -44,7 +44,7 @@ describe("Receipt runtime scope", () => {
   })
 })
 
-// SQ8: the Portfolio's Earn tab reads the lend markets' snapshot APYs, the same rows the Earn page and the deposit form
+// The Portfolio's Earn tab reads the lend markets' snapshot APYs, the same rows the Earn page and the deposit form
 // read; without them it fell back to the seed catalog (USDC 4.85% vs 4.58%).
 describe("Portfolio lend market scope", () => {
   it.each(["chain", "sandbox"] as const)("hydrates the lend markets wherever the Earn page does (%s)", async (kind) => {
@@ -58,7 +58,7 @@ describe("Portfolio lend market scope", () => {
   })
 })
 
-// AN-11: while the account panel is open, every page opens at least Portfolio's subscriptions (chain and Sandbox), so
+// While the account panel is open, every page opens at least Portfolio's subscriptions (chain and Sandbox), so
 // the panel's total and Activity read the same sessions everywhere; a closed panel leaves the route's scope alone.
 describe("account panel scope", () => {
   const ROUTES = ["/portfolio", "/earn", "/umbrella", "/borrow", "/loop", "/actions/swap", "/rewards", "/", "/ask"]

@@ -55,6 +55,7 @@ import {
 } from "@/app/components/action-page/action-session-loading"
 import { formatActionAmount, formatActionUsd } from "@/app/lib/action-system/formatters"
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
+import { sameWalletSteps } from "@/app/lib/routers/wallet-steps"
 import { isSandboxPage, useNetworkMode } from "@/app/lib/network-mode/client"
 import { isTestNetwork, usePoolVenueHref, venuePoolsPageHref } from "@/app/lib/borrow-system/lp-source"
 import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
@@ -367,7 +368,7 @@ export function BorrowActionPageClient({
   const deferredPercent = useDeferredValue(percent)
   const [previewResult, setPreviewResult] = useState<{ key: string; value: ActionPreviewUi | null } | null>(null)
   const [reviewPreviewUi, setReviewPreviewUi] = useState<ActionPreviewUi | null>(null)
-  // F-055: a borrow past the safe maximum is signed only once this box is ticked at Review.
+  // A borrow past the safe maximum is signed only once this box is ticked at Review.
   const [riskAccepted, setRiskAccepted] = useState(false)
   const riskAcceptedRef = useRef(false)
   riskAcceptedRef.current = riskAccepted
@@ -481,7 +482,7 @@ export function BorrowActionPageClient({
   const rawPreviewUi = previewResult?.key === previewKey ? previewResult.value : null
 
   const debts = useMemo(() => selectHomeDebtMap(session.state, walletId), [session.state, walletId])
-  // Removing collateral that still backs a debt is refused on chain: the button says why ("Repay debt first"), never a bare "Not available" (B1x).
+  // Removing collateral that still backs a debt is refused on chain: the button says why ("Repay debt first"), never a bare "Not available".
   const previewUi = useMemo(() => {
     if (kind !== "remove" || !rawPreviewUi || !rawPreviewUi.blockedReason) return rawPreviewUi
     if (!((debts[marketId] ?? 0) > 0)) return rawPreviewUi
@@ -687,7 +688,7 @@ export function BorrowActionPageClient({
       assetAvailableUsd(session.state, resolvedBorrowAssetId) ?? Number.POSITIVE_INFINITY,
     )
     const maxTokens = Math.max(0, capUsd) / priceUsd
-    // Floored as Max fills the field (P12): "1,581.65" read beside a Max of 1,581.64.
+    // Floored as Max fills the field: "1,581.65" read beside a Max of 1,581.64.
     const shownTokens = maxTokens >= 0.01 ? Number(maxFillAmount(maxTokens, 2)) : maxTokens
     return { maxTokens, valueLabel: formatActionAmount(shownTokens, asset.symbol, 4) }
   }, [kind, resolvedBorrowAssetId, activeMarketId, pledgeFor, session.state, walletId])
@@ -1581,6 +1582,10 @@ export function BorrowActionPageClient({
         }
       }
 
+      // The card lists the prompts this send plans (a batch turned down since Review is planned again).
+      if (preview.walletSteps && !sameWalletSteps(preview.walletSteps, submittedPreviewUi.walletSteps))
+        setReviewPreviewUi({ ...submittedPreviewUi, walletSteps: preview.walletSteps })
+
       const simulated = isSandboxPage()
       const result = await runActionSubmitFlow({
         simulated,
@@ -1727,7 +1732,7 @@ export function BorrowActionPageClient({
   const borrowHintSettled =
     walletReading || lpStepReading || (picker != null && isAddress(walletId) && !borrowAccounts.loaded) ? null : borrowHint
 
-  // One frame from form to receipt: the page title stays put at every stage, never swapped for a review heading (B1t).
+  // One frame from form to receipt: the page title stays put at every stage, never swapped for a review heading.
   const hideTitle = embedded
   const isHomeLayout = embedded && layout === "home"
   const shellDensity = sidebar ? "sidebar" : isHomeLayout ? "home" : "default"
@@ -2232,7 +2237,7 @@ export function BorrowActionPageClient({
                 (repayDebtHint?.valueLabel ?? borrowHintSettled?.valueLabel)
           }
           onMax={showActionMax ? handleActionMax : undefined}
-          // A pledge's figure is USD (it picks the whole LP position that covers it), never an LP unit count (AN-12): the balance line states it in dollars, and the pill names the pool, which a "USD" pill hid (SQ19).
+          // A pledge's figure is USD (it picks the whole LP position that covers it), never an LP unit count: the balance line states it in dollars, and the pill names the pool, which a "USD" pill hid.
           amountUnitLabel={kind === "remove" ? "%" : undefined}
           amountVariant={amountVariantUnderCollateral}
           belowAmountSlot={collateralBelow ? collateralContextBar : undefined}

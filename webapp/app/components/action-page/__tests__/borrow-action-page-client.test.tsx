@@ -169,7 +169,7 @@ describe("Borrow pool card with no LP in the wallet", () => {
   })
 })
 
-// SQ19: the Pledge card had a "USD" pill instead of the pool, and no balance or Max.
+// The Pledge card had a "USD" pill instead of the pool, and no balance or Max.
 describe("Pledge with LP in the wallet", () => {
   // An LP position is pledged whole on a live chain: the amount is the wallet's LP, read-only, shown from the start
   // (a "0" there looked typeable but was not).

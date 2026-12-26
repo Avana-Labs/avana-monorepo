@@ -51,7 +51,7 @@ describe("the Sandbox engine's activity as feed rows", () => {
   })
 })
 
-// SQ14: every Sandbox action the visitor takes reaches the account panel's Recent activity and Portfolio's rail.
+// Every Sandbox action the visitor takes reaches the account panel's Recent activity and Portfolio's rail.
 describe("the Sandbox engine's activity feed", () => {
   const WALLET = "0x0000000000000000000000000000000000000a11"
   const AT = Date.UTC(2026, 11, 4, 6, 0)

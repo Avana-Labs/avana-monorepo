@@ -251,7 +251,7 @@ describe("Loop", () => {
     expect(stats).toMatchObject({ marketBorrowed: "$400", spokeBorrowed: "$900", drawCap: "$1200", utilization: "75.00%", spokeAvailable: "$300" })
   })
 
-  it("quotes the same Net APY, at the same stated leverage, on the list and the detail page (N2)", () => {
+  it("quotes the same Net APY, at the same stated leverage, on the list and the detail page", () => {
     for (const market of sandboxLoopMarkets()) {
       const row = loopMarketToRow(market)
       const rates = buildLoopMarketRates({ market, feeConfig: null } as unknown as LoopMarketDetail, t)
@@ -270,20 +270,20 @@ describe("Loop", () => {
 })
 
 describe("one format per field", () => {
-  it("Max LTV keeps its half point and drops a bare .0 (N9)", () => {
+  it("Max LTV keeps its half point and drops a bare .0", () => {
     expect(formatLtvPct(93.5)).toBe("93.5%")
     expect(formatLtvPct(94)).toBe("94%")
     expect(formatLtvPct(73.5)).toBe("73.5%")
   })
 
-  it("a leverage multiple reads two decimals and ×, everywhere (U12)", () => {
+  it("a leverage multiple reads two decimals and ×, everywhere", () => {
     expect(formatMultiple(2)).toBe("2.00×")
     expect(formatMultiple(1.93)).toBe("1.93×")
   })
 })
 
 describe("fees", () => {
-  it("the engine charges the fee the review shows, in full (N5)", () => {
+  it("the engine charges the fee the review shows, in full", () => {
     for (const action of ["borrow", "repay", "pledge", "withdrawCollateral", "loop"]) {
       for (const amountUsd of [100, 9.99, 25_000]) {
         const shown = frontendFeeUsd(action, amountUsd)

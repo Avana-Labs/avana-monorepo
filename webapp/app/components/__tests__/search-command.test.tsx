@@ -164,7 +164,7 @@ describe("SearchCommand keyboard navigation", () => {
     expect(screen.getByRole("listbox").textContent).not.toContain("ethereum")
   })
 
-  it("quotes a Loop market at the leverage the Loop list shows, never the public cap (B4)", async () => {
+  it("quotes a Loop market at the leverage the Loop list shows, never the public cap", async () => {
     const token = (symbol: string) => ({ symbol, address: `0x${symbol}`, decimals: 6 })
     const loopMarket = (id: string, targetLeverage: number | undefined) => ({
       id,

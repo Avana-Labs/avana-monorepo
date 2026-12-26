@@ -2452,6 +2452,7 @@ const dict: TranslationDictionary = {
   "The pledge reverted.": "Het onderpand is mislukt.",
   "Still pending": "Nog in behandeling",
   "Still pending. Check Activity for the result.": "Nog in behandeling. Bekijk Activiteit voor het resultaat.",
+  "Still pending. Your wallet shows the result when it lands.": "Nog in behandeling. Je wallet toont het resultaat zodra het rond is.",
   "Congratulations.": "Gefeliciteerd.",
   "You're now on": "Je bent nu op",
   "Setting up your wallet": "Je wallet wordt ingesteld",

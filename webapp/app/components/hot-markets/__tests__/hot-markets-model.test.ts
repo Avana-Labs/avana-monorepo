@@ -104,7 +104,7 @@ describe("hasDepeggedToken", () => {
   })
 })
 
-// P34b: the muted line under each row's name.
+// The muted line under each row's name.
 describe("hotMarketCaption", () => {
   it("gives a token market its price and a pair its deposits, falling back to deposits without a price", () => {
     expect(hotMarketCaption({ product: "lend", priceUsd: 3_000, tvlUsd: 1e6 })).toEqual({ kind: "price", usd: 3_000 })

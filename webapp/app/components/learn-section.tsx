@@ -16,7 +16,7 @@ export type LearnCard = {
 export function LearnSection({ title, cards }: { title: string; cards: readonly LearnCard[] }) {
   return (
     <section className="min-w-0">
-      {/* A 16px medium section title, as the pages' other sections have (P28). */}
+      {/* A 16px medium section title, as the pages' other sections have. */}
       <div className="mb-3 flex items-center justify-between">
         <h2 className={SECTION_TITLE_CLASS}>{title}</h2>
       </div>

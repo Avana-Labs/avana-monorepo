@@ -174,7 +174,7 @@ export function mapLendDepositPreviewToActionUi(
     /** What borrowers' collateral risk premiums add on top of the APY (a fraction), as the Earn row's green "+X%" states it. */
     riskPremiumApy?: number
     assetPriceUsd?: number
-    /** Preview (M34): the market's preview total APY (a fraction) while nobody borrows its token; shown as the rate. */
+    /** Preview: the market's preview total APY (a fraction) while nobody borrows its token; shown as the rate. */
   },
 ): ActionPreviewUi {
   // Do not reprice those snapshots with a separately refreshed UI oracle: that can make the amount card use one price while the before/after position metrics use another.

@@ -2413,6 +2413,7 @@ const dict: TranslationDictionary = {
   "The pledge reverted.": "فشل الرهن.",
   "Still pending": "لا يزال قيد الانتظار",
   "Still pending. Check Activity for the result.": "لا يزال قيد الانتظار. راجع النشاط لمعرفة النتيجة.",
+  "Still pending. Your wallet shows the result when it lands.": "لا يزال قيد الانتظار. ستعرض محفظتك النتيجة عند اكتماله.",
   "Congratulations.": "تهانينا.",
   "You're now on": "أنت الآن على",
   "Setting up your wallet": "جارٍ إعداد محفظتك",

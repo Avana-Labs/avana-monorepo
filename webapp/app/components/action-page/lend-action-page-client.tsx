@@ -40,6 +40,7 @@ import {
   shouldShowActionSessionLoading,
 } from "@/app/components/action-page/action-session-loading"
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
+import { sameWalletSteps, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import { isSandboxPage, useIsSandbox } from "@/app/lib/network-mode/client"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
@@ -130,7 +131,7 @@ export function LendActionPageClient({
   // A lend market is "available" whenever it exists in the catalog or session. An unknown initial id (stale link) is treated as "no initial market" so the user lands on the picker instead of a "Market unavailable" dead-end.
   const requestedMarketId = initialMarketId ?? initialAssetId
   const validInitialMarketId = resolveRequestedLendMarketId(session.state.markets, requestedMarketId)
-  // On Sepolia the markets arrive after the first render: a requested market is unknown only once they are in. Before that the page shows its loading card, never the picker it would then swap for the form (B1t).
+  // On Sepolia the markets arrive after the first render: a requested market is unknown only once they are in. Before that the page shows its loading card, never the picker it would then swap for the form.
   const marketsKnown = Object.keys(session.state.markets).length > 0
   const hasInvalidInitialMarket = Boolean(requestedMarketId) && !validInitialMarketId && marketsKnown
   const awaitingRequestedMarket = Boolean(requestedMarketId) && !validInitialMarketId && !marketsKnown
@@ -163,6 +164,8 @@ export function LendActionPageClient({
     setStage,
     fallbackMessage: "Unable to sign the transaction",
   })
+  // The prompts the send in flight planned: a batch turned down since Review is planned again at Confirm.
+  const [sentSteps, setSentSteps] = useState<WalletStep[] | null>(null)
   const [amount, setAmount] = useKeptDraft(`lend:${kind}:${initialMarketId ?? initialAssetId ?? ""}:amount`, initialAmount)
   const deferredAmount = useDeferredValue(amount)
   const previewKey = JSON.stringify([amount, marketId, walletId, kind])
@@ -481,6 +484,7 @@ export function LendActionPageClient({
               riskPremiumApy: market.riskPremiumApy,
             })
 
+      setSentSteps(preview.walletSteps ?? null)
       const simulated = isSandboxPage()
       const result = await runActionSubmitFlow({
         simulated,
@@ -569,7 +573,7 @@ export function LendActionPageClient({
       </ActionPageShell>
     )
 
-  // One frame from form to receipt: the page title stays put at every stage, never swapped for a review heading (B1t).
+  // One frame from form to receipt: the page title stays put at every stage, never swapped for a review heading.
   const hideTitle = embedded
   const isHomeLayout = embedded && layout === "home"
 
@@ -598,7 +602,12 @@ export function LendActionPageClient({
       ) : null}
 
       {isSubmittingStage(stage) ? (
-        <ActionProcessingStage verb={descriptor.primaryVerb} preview={previewUi} closeHref={closeHref} stage={stage} />
+        <ActionProcessingStage
+          verb={descriptor.primaryVerb}
+          preview={previewUi && sentSteps && !sameWalletSteps(sentSteps, previewUi.walletSteps) ? { ...previewUi, walletSteps: sentSteps } : previewUi}
+          closeHref={closeHref}
+          stage={stage}
+        />
       ) : null}
 
       {stage === "review" && previewUi ? (

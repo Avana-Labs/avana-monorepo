@@ -2447,6 +2447,7 @@ const dict: TranslationDictionary = {
   "The pledge reverted.": "Penjaminan gagal.",
   "Still pending": "Masih tertunda",
   "Still pending. Check Activity for the result.": "Masih tertunda. Lihat Aktivitas untuk hasilnya.",
+  "Still pending. Your wallet shows the result when it lands.": "Masih tertunda. Dompet Anda akan menampilkan hasilnya saat selesai.",
   "Congratulations.": "Selamat.",
   "You're now on": "Kamu sekarang di",
   "Setting up your wallet": "Menyiapkan wallet kamu",

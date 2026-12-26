@@ -108,7 +108,7 @@ describe("the button and the health badge read one scale", () => {
 describe("blocked and dust amounts", () => {
   const lendSnapshot = (suppliedValueUsd: number) => ({ suppliedValueUsd, currentApy: 0.04, totalEarnedUsd: 0, rewardsEarnedUsd: 0 })
 
-  it("a withdrawal over the deposit shows the typed 5,000 and no fee line (P12), not $999.78 and $1.00", () => {
+  it("a withdrawal over the deposit shows the typed 5,000 and no fee line, not $999.78 and $1.00", () => {
     const ui = mapLendWithdrawPreviewToActionUi(
       { intent: { id: "w" }, allowed: false, before: lendSnapshot(999.78), after: lendSnapshot(999.78), validationErrors: ["Insufficient USDC"], warnings: [] } as never,
       { symbol: "USDC", amount: 5_000, marketLabel: "USDC", balanceAmount: 999.78, assetPriceUsd: 1 },

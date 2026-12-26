@@ -262,9 +262,15 @@ export class Worker {
     return calls.flat()
   }
 
-  /** The nonce of a wallet's next transaction: a node a block behind never takes it back. */
+  /**
+   * The nonce of a wallet's next transaction: a node a block behind never takes it back. The faucet wallet also sends
+   * the pool rebalance's swaps, so its next nonce skips one still in flight: a grant never replaces it. Every other
+   * lane sends only this worker's transactions, each followed to its block first.
+   */
   private async nonceOf(lane: number): Promise<number> {
-    return Math.max(this.nonces.get(lane) ?? 0, await this.chain.wallets.nonce(lane))
+    const { wallets } = this.chain
+    const next = lane === 0 && wallets.pendingNonce ? await wallets.pendingNonce(0) : await wallets.nonce(lane)
+    return Math.max(this.nonces.get(lane) ?? 0, next)
   }
 
   private async mustHold(answer: Promise<{ readonly ok: boolean }>): Promise<void> {

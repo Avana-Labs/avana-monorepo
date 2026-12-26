@@ -2444,6 +2444,7 @@ const dict: TranslationDictionary = {
   "The pledge reverted.": "Teminat verme başarısız oldu.",
   "Still pending": "Hâlâ beklemede",
   "Still pending. Check Activity for the result.": "Hâlâ beklemede. Sonuç için Etkinlik'e bakın.",
+  "Still pending. Your wallet shows the result when it lands.": "Hâlâ beklemede. Sonuç kesinleşince cüzdanınızda görünür.",
   "Congratulations.": "Tebrikler.",
   "You're now on": "Artık şu ağdasın:",
   "Setting up your wallet": "Cüzdanın hazırlanıyor",

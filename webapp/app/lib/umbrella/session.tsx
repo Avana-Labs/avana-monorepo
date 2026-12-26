@@ -7,7 +7,8 @@ import { useWalletGate, useWarmActionWallet } from "@/app/lib/web3/wallet-gate"
 import type { UmbrellaDeployment } from "./deployment"
 import type { readUmbrellaMarket, readUmbrellaPosition, UmbrellaAction } from "./chain"
 import { subscribeChainProgress } from "@/app/lib/routers/wallet-steps"
-import { STILL_PENDING, sendMessageOf } from "@/app/lib/routers/send-messages"
+import { followSendShowing, heldSendOn } from "@/app/lib/routers/held-send"
+import { isStillPending } from "@/app/lib/routers/send-messages"
 import { readDeviceCopy, saveDeviceCopy } from "@/app/lib/chain/device-copy"
 
 const UMBRELLA_COPY = "umbrella-page"
@@ -35,6 +36,8 @@ export type UmbrellaTransaction = {
   phase: "wallet" | "pending" | "confirmed" | "error"
   hash?: Hex
   error?: string
+  /** The send is still in flight past the long wait (held while `pending`, else `error` says so): never a failure. */
+  pending?: boolean
 }
 
 const UMBRELLA_INTENT_KIND: Partial<Record<UmbrellaAction, string>> = {
@@ -144,7 +147,8 @@ function useUmbrellaSession(deployments: UmbrellaDeployment[]) {
 
   const act = useCallback(
     async (entry: UmbrellaEntry, action: UmbrellaAction, amount = 0n) => {
-      if (!account || sending.current) return false
+      // A send of this page still pending after the long wait (the page opened again): nothing goes out twice.
+      if (!account || sending.current || heldSendOn(window.location.pathname)) return false
       sending.current = true
       let status: UmbrellaTransaction = {
         wallet: account,
@@ -156,35 +160,45 @@ function useUmbrellaSession(deployments: UmbrellaDeployment[]) {
       setTransaction(status)
       try {
         const chain = await import("./chain")
-        const { hash, executedAmount } = await chain.sendUmbrellaAction(
-          entry.deployments[0],
-          account,
-          action,
-          amount,
-          (hash, step) => {
-            status = { ...status, hash, phase: "pending" }
+        // Past the long wait the send is held: still pending, the button locked, the wait going on until it lands.
+        const { hash, executedAmount } = await followSendShowing(
+          () =>
+            chain.sendUmbrellaAction(
+              entry.deployments[0],
+              account,
+              action,
+              amount,
+              (hash, step) => {
+                status = { ...status, hash, phase: "pending" }
+                setTransaction(status)
+                const kind = step === "Approval" ? undefined : UMBRELLA_INTENT_KIND[action]
+                if (kind) {
+                  void import("@/app/lib/intents/record-intent").then(({ recordSubmittedIntent }) =>
+                    recordSubmittedIntent({ chainId: entry.deployments[0].chainId, wallet: account, txHash: hash, kind }),
+                  )
+                }
+              },
+              BigInt(entry.market?.priceUsd8 ?? 0),
+            ),
+          (isHeld) => {
+            const { pending: _held, ...rest } = status
+            status = isHeld ? { ...rest, pending: true } : rest
             setTransaction(status)
-            const kind = step === "Approval" ? undefined : UMBRELLA_INTENT_KIND[action]
-            if (kind) {
-              void import("@/app/lib/intents/record-intent").then(({ recordSubmittedIntent }) =>
-                recordSubmittedIntent({ chainId: entry.deployments[0].chainId, wallet: account, txHash: hash, kind }),
-              )
-            }
           },
-          BigInt(entry.market?.priceUsd8 ?? 0),
         )
         // The receipt reads the amount the chain moved, when the logs show it.
         setTransaction({ ...status, hash, ...(executedAmount ? { amount: executedAmount } : {}), phase: "confirmed" })
         return true
       } catch (error) {
         if (error instanceof Error && error.name === "UmbrellaWalletUnavailable") walletGate.connect()
+        const pending = isStillPending(error)
         const message =
-          sendMessageOf(error) === STILL_PENDING
-            ? STILL_PENDING
+          pending && error instanceof Error
+            ? error.message
             : error instanceof Error && error.name === "WaitForTransactionReceiptTimeoutError"
               ? "Receipt unavailable. Check the transaction hash before retrying."
               : "The wallet declined the request or the transaction failed."
-        setTransaction({ ...status, phase: "error", error: message })
+        setTransaction({ ...status, phase: "error", error: message, ...(pending ? { pending: true } : {}) })
         return false
       } finally {
         sending.current = false

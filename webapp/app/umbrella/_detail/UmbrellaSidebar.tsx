@@ -9,6 +9,8 @@ import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
 import { ActionConfigureStage, type ActionNextStep } from "@/app/components/action-page/action-configure-stage"
 import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
+import { ActionOutcomeBanner } from "@/app/components/action-page/action-banners"
+import { STILL_PENDING, STILL_PENDING_UNTRACKED } from "@/app/lib/routers/send-messages"
 import {
   ActionAccessPanel,
   ActionLoadingPanel,
@@ -32,7 +34,6 @@ import { UMBRELLA_FEE_ACTIONS, type UmbrellaAction } from "@/app/lib/umbrella/fe
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { isSandboxPage } from "@/app/lib/network-mode/client"
 import { CANCELLED_REASON, resetWalletStepProgress, type WalletStep } from "@/app/lib/routers/wallet-steps"
-import { STILL_PENDING } from "@/app/lib/routers/send-messages"
 import { SWAP_ASSETS } from "@/app/lib/swap-system/catalog"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
@@ -486,12 +487,25 @@ export function UmbrellaSidebar({
 
   return card(
     session.busy && currentTransaction ? (
-      <ActionProcessingStage
-        verb={activeTitle}
-        preview={preview}
-        closeHref="/umbrella"
-        stage={currentTransaction.phase === "wallet" ? "wallet_sign" : "submitted"}
-      />
+      <>
+        <ActionProcessingStage
+          verb={activeTitle}
+          preview={preview}
+          closeHref="/umbrella"
+          stage={currentTransaction.phase === "wallet" ? "wallet_sign" : "submitted"}
+        />
+        {/* Held past the long wait: the card waits on, and the button stays locked until it lands. */}
+        {currentTransaction.pending ? (
+          <div role="status" data-testid="action-pending-notice">
+            <ActionOutcomeBanner
+              tone="pending"
+              title="Still pending"
+              message={currentTransaction.hash ? STILL_PENDING : STILL_PENDING_UNTRACKED}
+              {...(currentTransaction.hash ? { href: "/activity" } : {})}
+            />
+          </div>
+        ) : null}
+      </>
     ) : currentTransaction?.phase === "confirmed" ? (
       <ActionSuccessStage
         success={{
@@ -596,8 +610,8 @@ export function UmbrellaSidebar({
         animateDetails={false}
         allowAssetSwitchWhenReadOnly
         outcome={
-          currentTransaction?.error === STILL_PENDING
-            ? { tone: "pending", title: "Still pending", message: STILL_PENDING }
+          currentTransaction?.pending && currentTransaction.error
+            ? { tone: "pending", title: "Still pending", message: currentTransaction.error }
             : currentTransaction?.error
               ? {
                   tone: "error",

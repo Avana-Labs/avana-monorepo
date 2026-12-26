@@ -130,7 +130,7 @@ function UmbrellaWorkspaceLayout({ initialAction, initialAsset, initialAmount }:
               </div>
             </aside>
           </div>
-          {/* C23: Stake on the left in brand, then Manage with Claim, Cooldown and Unstake, as on the detail pages. */}
+          {/* Stake on the left in brand, then Manage with Claim, Cooldown and Unstake, as on the detail pages. */}
           <MobileDetailActionBar className="grid grid-cols-2 gap-3">
             <PhoneActionPair
               main={{

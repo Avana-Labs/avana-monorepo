@@ -9,7 +9,7 @@ const snapshot = (collateralUsd6: bigint) => ({
   currentLtvWad: 0n,
 })
 
-// AN-12 (F-059): on anvil a typed 1,000 read "Pledge 1,000 LP" while the whole $43,749.44 position was pledged.
+// On anvil a typed 1,000 read "Pledge 1,000 LP" while the whole $43,749.44 position was pledged.
 describe("Pledge review amount", () => {
   it("shows the USD value actually pledged, under the LP pair's chip, not the typed figure as LP", () => {
     const preview = mapBorrowSupplyPreviewToActionUi(

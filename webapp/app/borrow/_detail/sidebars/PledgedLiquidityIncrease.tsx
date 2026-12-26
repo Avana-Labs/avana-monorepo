@@ -18,6 +18,8 @@ import { ROUTERS_UNAVAILABLE, routerAddresses } from "@/app/lib/routers/router-a
 import { sendRouterCall } from "@/app/lib/routers/send"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
 import { reportActionFailure, reportWalletCancelled, type WalletStep } from "@/app/lib/routers/wallet-steps"
+import { isStillPending } from "@/app/lib/routers/send-messages"
+import { followSendShowing } from "@/app/lib/routers/held-send"
 import type { UserCollateralPosition } from "@/app/lib/borrow-system/model"
 import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
@@ -380,33 +382,39 @@ export function PledgedLiquidityIncrease({
       if (signer?.account.toLowerCase() !== wallet.toLowerCase()) throw new Error(t("Connect this wallet on the position's network."))
       const chain = viemRouterChain(client)
       const deadline = (await chain.latestBlockTimestamp()) + actionDeadlineSeconds()
-      const pull = await buildPull({
-        chain,
-        wallet: signer,
-        spender: routers.borrowRouter,
-        permit2: routers.permit2,
-        legs: [
-          { token: quote.tokens[0], amount: quote.amounts[0] },
-          { token: quote.tokens[1], amount: quote.amounts[1] },
-          { token: quote.feeToken, amount: quote.fee },
-        ],
-        deadline,
-      })
-      const data = encodeFunctionData({
-        abi: avanaBorrowRouterAbi,
-        functionName: "addLiquidity",
-        args: [quote.adapter, quote.positionKey, quote.amounts, quote.feeReserveId, quote.fee, pull],
-      })
-      // "Submitted" only once the wallet has signed and the chain has the transaction.
-      const sent = await sendRouterCall({
-        chain,
-        wallet: signer,
-        call: { to: routers.borrowRouter, data },
-        onSubmitted: (submitted) => {
-          setHash(submitted)
-          setStage("submitted")
+      // Still pending after the long wait: Review with Confirm locked until it lands, so it is never sent twice.
+      const sent = await followSendShowing(
+        async () => {
+          const pull = await buildPull({
+            chain,
+            wallet: signer,
+            spender: routers.borrowRouter,
+            permit2: routers.permit2,
+            legs: [
+              { token: quote.tokens[0], amount: quote.amounts[0] },
+              { token: quote.tokens[1], amount: quote.amounts[1] },
+              { token: quote.feeToken, amount: quote.fee },
+            ],
+            deadline,
+          })
+          const data = encodeFunctionData({
+            abi: avanaBorrowRouterAbi,
+            functionName: "addLiquidity",
+            args: [quote.adapter, quote.positionKey, quote.amounts, quote.feeReserveId, quote.fee, pull],
+          })
+          // "Submitted" only once the wallet has signed and the chain has the transaction.
+          return sendRouterCall({
+            chain,
+            wallet: signer,
+            call: { to: routers.borrowRouter, data },
+            onSubmitted: (submitted) => {
+              setHash(submitted)
+              setStage("submitted")
+            },
+          })
         },
-      })
+        (isHeld) => setStage(isHeld ? "review" : "submitted"),
+      )
       if (sent.status !== "success") throw new Error(t("The transaction reverted. Review a fresh quote."))
       setHash(sent.hash)
       setStage("success")
@@ -414,7 +422,10 @@ export function PledgedLiquidityIncrease({
     } catch (error) {
       // Every failure reads the same: the review again, and the failure notice under its buttons.
       if (isUserRejection(error)) reportWalletCancelled(true)
-      else reportActionFailure(increaseFailure(error, t("The increase could not be completed. Check the network and try again.")))
+      else
+        reportActionFailure(increaseFailure(error, t("The increase could not be completed. Check the network and try again.")), {
+          pending: isStillPending(error),
+        })
       setStage("review")
     } finally {
       setBusy(false)

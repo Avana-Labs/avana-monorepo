@@ -131,7 +131,23 @@ describe("Umbrella action card states", () => {
   )
 
   it("says a stake still unsettled after the whole wait is pending, never that it went wrong", () => {
-    const transaction = { wallet: WALLET, marketId: "umbrella-gho", action: "stake", amount: units(1), phase: "error", error: STILL_PENDING }
+    const transaction = { wallet: WALLET, marketId: "umbrella-gho", action: "stake", amount: units(1), phase: "error", error: STILL_PENDING, pending: true }
+    renderSidebar(session([entry()], { transaction } as unknown as Partial<UmbrellaSession>))
+    expect(screen.getByText("Still pending")).toBeInTheDocument()
+    expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument()
+  })
+
+  it("keeps a held stake on its card with Still pending and a link to Activity, nothing to press", () => {
+    const transaction = { wallet: WALLET, marketId: "umbrella-gho", action: "stake", amount: units(1), phase: "pending", hash: `0x${"ab".repeat(32)}`, pending: true }
+    renderSidebar(session([entry()], { transaction, busy: true } as unknown as Partial<UmbrellaSession>))
+    const notice = screen.getByTestId("action-pending-notice")
+    expect(notice).toHaveTextContent(STILL_PENDING)
+    expect(notice.querySelector("a")).toHaveAttribute("href", "/activity")
+    expect(screen.queryByRole("button", { name: /^Stake$/ })).not.toBeInTheDocument()
+  })
+
+  it("reads a send still in flight from its flag, not from its words", () => {
+    const transaction = { wallet: WALLET, marketId: "umbrella-gho", action: "stake", amount: units(1), phase: "error", error: "Noch ausstehend.", pending: true }
     renderSidebar(session([entry()], { transaction } as unknown as Partial<UmbrellaSession>))
     expect(screen.getByText("Still pending")).toBeInTheDocument()
     expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument()
@@ -197,7 +213,7 @@ describe("Umbrella action card states", () => {
     expect(screen.queryByTestId("action-status-line")).toBeNull()
   })
 
-  // SQ16: Claim shows what it claims and Review repeats it, at the precision of "You receive": in cents the claim read
+  // Claim shows what it claims and Review repeats it, at the precision of "You receive": in cents the claim read
   // 11.42 while 11.4137 less its 0.0114 fee arrived as 11.4023.
   it("shows the claimable rewards on Claim and in its review", () => {
     const reward = { token: GHO, amount: 11_429_300_000_000_000_000n, symbol: "GHO", decimals: 18 }

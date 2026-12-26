@@ -24,7 +24,7 @@ function parkedCookie(): string | undefined {
     ?.slice(SIWE_PARKED_COOKIE.length + 1)
 }
 
-describe("a disconnect parks the sign-in (#40) without painting the wallet", () => {
+describe("a disconnect parks the sign-in without painting the wallet", () => {
   const fetchMock = vi.fn()
 
   beforeEach(() => {

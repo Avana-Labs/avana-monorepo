@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { Faucet, type FaucetOptions, type GrantResult } from "../faucet"
 import type { ChainGrantOptions, GrantProgress } from "../grant"
 import type { FaucetQueue } from "../store"
+import type { FaucetWallets } from "../wallets"
 import { testQueue } from "./convex-queue"
 import { CHAIN_ID, grantOptions, NPM, SIGNER, TOKEN, UNI_NPM, WALLET, world, type WorldOptions } from "./fixtures"
 
@@ -45,6 +46,47 @@ describe("Faucet", () => {
     expect(chain.ethOf(WALLET)).toBe(EACH)
     expect((await queue.lease(CHAIN_ID, 0, GRANT_LEASE, 1)).state).toBe("leased")
     await expect(lane.hold()).rejects.toThrow(/grant is being sent/)
+  })
+
+  it("never sends a grant on the nonce of a faucet wallet swap still in flight", async () => {
+    const chain = world({ stuck: (n) => n === 0 })
+    // A rebalance swap broadcast on nonce 0 that no block has yet, its lane hold already lapsed.
+    const swap = await chain.wallets.sign(0, { calls: [], nonce: 0, gas: 100_000n })
+    await chain.wallets.broadcast(swap.raw)
+    const landed = () => chain.sent.some((tx) => tx.hash === swap.hash)
+    const signed: number[] = []
+    const wallets: FaucetWallets = {
+      ...chain.wallets,
+      pendingNonce: async (lane) => (await chain.wallets.nonce(lane)) + (lane === 0 && !landed() ? 1 : 0),
+      sign: async (lane, tx) => {
+        if (lane === 0) signed.push(tx.nonce)
+        return chain.wallets.sign(lane, tx)
+      },
+      // The swap lands before anything the grant sends.
+      broadcast: async (raw) => {
+        if (!landed()) chain.mineLate(swap.hash)
+        return chain.wallets.broadcast(raw)
+      },
+    }
+    const { queue } = testQueue()
+    const fast = { pollMs: 1, receiptMs: 1, sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, Math.min(ms, 2))), log: vi.fn() }
+    const faucet = new Faucet({ ethereum: grantOptions({ rpc: chain.rpc, wallets }) }, queue, fast)
+    expect(await faucet.grant("ethereum", WALLET)).toMatchObject({ ok: true })
+    await faucet.idle()
+    expect(signed.length).toBeGreaterThan(0)
+    expect(signed.every((nonce) => nonce > 0)).toBe(true)
+    expect(chain.ethOf(WALLET)).toBe(EACH)
+  })
+
+  it("sends the grants a rebalance held back only until its request has to end", async () => {
+    const { faucet, queue, chain } = setup()
+    await queue.join(CHAIN_ID, { chain: "ethereum", wallet: WALLET, lanes: 1, gas: true })
+    const lane = faucet.rebalanceLane("ethereum", { until: Date.now() - 1 })!
+    await lane.hold()
+    await lane.release()
+    await faucet.idle()
+    // Past the request's end nothing goes out from it: the grant waits for the next worker.
+    expect(chain.ethOf(WALLET)).toBe(0n)
   })
 
   it("gives a wallet its ETH, tokens, LPs and stake, tells each line as it happens, and never twice", async () => {

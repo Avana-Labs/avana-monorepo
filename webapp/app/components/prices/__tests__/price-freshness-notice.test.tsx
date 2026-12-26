@@ -8,7 +8,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe("PriceFreshnessNotice (C4)", () => {
+describe("PriceFreshnessNotice", () => {
 
   it("surfaces a stale warning when the oracle has aged past the threshold", () => {
     vi.spyOn(ctx, "usePriceFreshness").mockReturnValue({

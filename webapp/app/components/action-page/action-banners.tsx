@@ -1,6 +1,7 @@
 "use client"
 
-import { AlertTriangle } from "@/app/components/icons"
+import Link from "next/link"
+import { AlertTriangle, Hourglass } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import type { ActionRiskLevel } from "@/app/lib/action-system/contracts"
@@ -48,12 +49,17 @@ export function ActionOutcomeBanner({
   tone,
   title,
   message,
+  href,
 }: {
   tone: "error" | "success" | "pending"
   title: string
   message: string
+  /** Where the send can be followed (Activity), linked after the message. */
+  href?: string
 }) {
   const { t } = useTranslation()
+  // A send still in flight is not a warning: a quiet hourglass, never the triangle.
+  const Icon = tone === "pending" ? Hourglass : AlertTriangle
   return (
     <div
       data-testid="action-outcome-banner"
@@ -64,12 +70,22 @@ export function ActionOutcomeBanner({
         tone === "pending" && "border-border bg-muted/40",
       )}
     >
-      <AlertTriangle
+      <Icon
         className={cn("mt-0.5 size-4 shrink-0", tone === "error" ? "text-danger" : tone === "success" ? "text-success" : "text-muted-foreground")}
       />
       <div>
         <div className="text-[15px] font-semibold">{t(title)}</div>
-        <div className="mt-1 text-[13px] text-muted-foreground">{t(message)}</div>
+        <div className="mt-1 text-[13px] text-muted-foreground">
+          {t(message)}
+          {href ? (
+            <>
+              {" "}
+              <Link href={href} className="text-foreground underline underline-offset-2">
+                {t("View activity")}
+              </Link>
+            </>
+          ) : null}
+        </div>
       </div>
     </div>
   )

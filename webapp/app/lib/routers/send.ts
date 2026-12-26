@@ -104,15 +104,21 @@ async function sendBatch(args: SendArgs, batch: CallQueue, queued: QueuedCall[],
     return sendOneByOne(args, queued)
   }
   reportWalletStep({ kind: "transaction", phase: "done" })
-  const landed = await batch.waitForCalls!(id).catch((error: unknown) => {
-    // Still in flight: its hash is recorded as sent, so Activity shows it pending and follows it to its block.
-    if (error instanceof StillPendingError && error.hash) args.onSubmitted?.(error.hash)
+  // Still in flight after the long wait: its hash is recorded as sent, so Activity shows it pending and follows it.
+  let recorded: Hex | undefined
+  const submitted = (hash: Hex) => {
+    if (hash.toLowerCase() === recorded?.toLowerCase()) return
+    recorded = hash
+    args.onSubmitted?.(hash)
+  }
+  const landed = await batch.waitForCalls!(id, submitted).catch((error: unknown) => {
+    if (error instanceof StillPendingError && error.hash) submitted(error.hash)
     throw error
   })
   // With EIP-7702 the batch is one transaction; otherwise the router call's own one, after the setup calls.
   const hash = landed.hashes.length === 1 ? landed.hashes[0] : (landed.hashes[queued.length] ?? landed.hashes.at(-1))
   if (!hash) throw new Error(NO_TRANSACTION_RETURNED)
-  args.onSubmitted?.(hash)
+  submitted(hash)
   const receipt = await chain.waitForReceipt(hash)
   const status = landed.status === "success" && receipt.status === "success" ? "success" : "reverted"
   return { hash, status, logs: receipt.logs, result: simulated?.ok ? simulated.data : "0x" }

@@ -288,7 +288,7 @@ describe("loop chain helpers", () => {
   })
 })
 
-describe("executeLoopReviewed with an NFT still in the wallet (B1q)", () => {
+describe("executeLoopReviewed with an NFT still in the wallet", () => {
   const NPM = getAddress("0x00000000000000000000000000000000000000e1")
   const VAULT = getAddress("0x00000000000000000000000000000000000000e2")
   const pledge = {

@@ -18,9 +18,12 @@ vi.mock("wagmi/actions", () => ({
   },
 }))
 vi.mock("@/app/lib/web3/web3-provider", () => ({ wagmiConfig: {} }))
+const publicClient = vi.hoisted(() => ({ current: null as unknown }))
+vi.mock("@/app/lib/chain/public-client", () => ({ chainPublicClient: () => publicClient.current }))
 
-import { BATCH_WAIT_MS, connectedBorrowWallet, pendingHashOf, viemRouterChain, viemRouterWallet } from "../chain-execution-viem"
-import { STILL_PENDING, StillPendingError } from "@/app/lib/routers/send-messages"
+import { SEND_WAIT_MS, connectedBorrowWallet, pendingHashOf, viemRouterChain, viemRouterWallet } from "../chain-execution-viem"
+import { followSend, heldSend } from "@/app/lib/routers/held-send"
+import { STILL_PENDING, STILL_PENDING_UNTRACKED, StillPendingError } from "@/app/lib/routers/send-messages"
 import { reportChainProgress, resetChainProgress } from "@/app/lib/routers/wallet-steps"
 
 const address = "0x0000000000000000000000000000000000000001"
@@ -128,7 +131,7 @@ describe("a sent batch", () => {
       const error = await viemRouterWallet(client, 11155111, "atomic").batch!.waitForCalls!("b").catch((e: unknown) => e)
       expect(error).toBeInstanceOf(StillPendingError)
       expect(error).toMatchObject({ message: STILL_PENDING, hash: `0x${"cd".repeat(32)}` })
-      expect(waitForCallsStatus.mock.calls.reduce((sum, [args]) => sum + args.timeout, 0)).toBe(BATCH_WAIT_MS)
+      expect(waitForCallsStatus.mock.calls.reduce((sum, [args]) => sum + args.timeout, 0)).toBe(SEND_WAIT_MS)
       resetChainProgress()
     } finally {
       vi.useRealTimers()
@@ -139,5 +142,106 @@ describe("a sent batch", () => {
     const waitForCallsStatus = vi.fn().mockRejectedValueOnce(new Error("Unknown bundle id"))
     const client = { account: { address }, chain: { id: 11155111 }, waitForCallsStatus } as never
     await expect(viemRouterWallet(client, 11155111, "atomic").batch!.waitForCalls!("b")).rejects.toThrow("Unknown bundle id")
+  })
+})
+
+const timedOut = (name: string) => Object.assign(new Error("Timed out"), { name })
+
+describe("a sent transaction", () => {
+  const hash = `0x${"ef".repeat(32)}` as const
+
+  it("says still pending with its hash past the long wait, never a timeout read as failed", async () => {
+    vi.useFakeTimers()
+    try {
+      const waitForTransactionReceipt = vi.fn(async ({ timeout }: { timeout: number }) => {
+        vi.advanceTimersByTime(timeout)
+        throw timedOut("WaitForTransactionReceiptTimeoutError")
+      })
+      const chain = viemRouterChain({ chain: { id: 11155111 }, waitForTransactionReceipt } as never)
+      const error = await chain.waitForReceipt(hash).catch((e: unknown) => e)
+      expect(error).toBeInstanceOf(StillPendingError)
+      expect(error).toMatchObject({ message: STILL_PENDING, hash })
+      // Far past viem's own 180 s default.
+      expect(waitForTransactionReceipt.mock.calls.reduce((sum, [args]) => sum + args.timeout, 0)).toBe(SEND_WAIT_MS)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("is held while a page follows it, and lands as a receipt", async () => {
+    vi.useFakeTimers()
+    try {
+      let looks = 0
+      const waitForTransactionReceipt = vi.fn(async ({ timeout }: { timeout: number }) => {
+        if (++looks < 5) {
+          vi.advanceTimersByTime(timeout)
+          throw timedOut("WaitForTransactionReceiptTimeoutError")
+        }
+        expect(heldSend()).toMatchObject({ hash, chainId: 11155111 })
+        return { status: "success", logs: [], blockNumber: 7n }
+      })
+      const chain = viemRouterChain({ chain: { id: 11155111 }, waitForTransactionReceipt } as never)
+      const receipt = await followSend(() => chain.waitForReceipt(hash))
+      expect(receipt).toMatchObject({ status: "success", blockNumber: 7n })
+      expect(looks).toBe(5)
+      expect(heldSend()).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe("a sent batch a page follows", () => {
+  it("keeps asking the wallet past the long wait, without a hash, and records the hash once the chain lists it", async () => {
+    vi.useFakeTimers()
+    try {
+      const found = `0x${"12".repeat(32)}` as const
+      let pendingBlock: unknown[] = []
+      const held: unknown[] = []
+      let look = 0
+      const waitForCallsStatus = vi.fn(async ({ timeout }: { timeout: number }) => {
+        look += 1
+        if (look >= 4) held.push(heldSend())
+        // The chain lists its transaction while the page still follows it.
+        if (look === 4) pendingBlock = [{ from: address, hash: found }]
+        if (look < 5) {
+          vi.advanceTimersByTime(timeout)
+          throw timedOut("WaitForCallsStatusTimeoutError")
+        }
+        return { status: "success", receipts: [{ transactionHash: found, blockNumber: 9n }] }
+      })
+      publicClient.current = { getBlock: vi.fn(async () => ({ transactions: pendingBlock })) }
+      const client = { account: { address }, chain: { id: 11155111 }, waitForCallsStatus } as never
+      const onPending = vi.fn()
+      const landed = await followSend(() => viemRouterWallet(client, 11155111, "atomic").batch!.waitForCalls!("b", onPending))
+      expect(landed).toEqual({ status: "success", hashes: [found] })
+      // Held with the batch id alone first (no hash for Activity yet), then with the hash the chain listed.
+      expect(held[0]).toEqual(expect.objectContaining({ batchId: "b", chainId: 11155111 }))
+      expect(held[0]).not.toHaveProperty("hash")
+      expect(held[1]).toEqual(expect.objectContaining({ batchId: "b", hash: found }))
+      expect(onPending).toHaveBeenCalledTimes(1)
+      expect(onPending).toHaveBeenCalledWith(found)
+      expect(heldSend()).toBeNull()
+    } finally {
+      publicClient.current = null
+      resetChainProgress()
+      vi.useRealTimers()
+    }
+  })
+
+  it("says still pending without promising Activity when nothing follows it and no hash is known", async () => {
+    vi.useFakeTimers()
+    try {
+      const waitForCallsStatus = vi.fn(async ({ timeout }: { timeout: number }) => {
+        vi.advanceTimersByTime(timeout)
+        throw timedOut("WaitForCallsStatusTimeoutError")
+      })
+      const client = { account: { address }, chain: { id: 11155111 }, waitForCallsStatus } as never
+      const error = await viemRouterWallet(client, 11155111, "atomic").batch!.waitForCalls!("b").catch((e: unknown) => e)
+      expect(error).toBeInstanceOf(StillPendingError)
+      expect(error).toMatchObject({ message: STILL_PENDING_UNTRACKED, hash: undefined })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

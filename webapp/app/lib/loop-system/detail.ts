@@ -316,7 +316,7 @@ export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): Qu
       value: formatMultiple(loopQuotedLeverage(market)),
       tooltip: "The leverage the Net APY is worked out at. Your own loop runs at the leverage you set on the slider.",
     },
-    // Without swap fees yet (a new testnet pool) the Net APY is only the borrow cost: say so, not a bare negative (B1p).
+    // Without swap fees yet (a new testnet pool) the Net APY is only the borrow cost: say so, not a bare negative.
     {
       id: "netApyAtMax",
       label: t("Net APY"),
@@ -375,7 +375,7 @@ export function buildLoopHookStats(t: Translate): QuickStat[] {
 }
 
 /**
- * The Loop page's Key Statistics (L10): four top-row figures (Net APY, Leverage, Max LTV, Total Deposits), then the
+ * The Loop page's Key Statistics: four top-row figures (Net APY, Leverage, Max LTV, Total Deposits), then the
  * card's groups: the fees and the pool's hook, then the debt asset's. The pool's other figures are not repeated: its
  * deposits are in the top row, its price in Oracle configuration and what it can borrow in the debt section.
  */

@@ -42,7 +42,7 @@ const adapterRefs = {
   debtReserves: [],
 }
 
-describe("reading the wallet's borrow accounts (F-052)", () => {
+describe("reading the wallet's borrow accounts", () => {
   it("loads every account it can and reports the one whose read reverts", async () => {
     const { views, unavailable } = await readChainAccountViews(adapterRefs as never)
     expect(views.map(({ view }) => view.proxy)).toEqual([usdcUsdt.proxy])
@@ -50,7 +50,7 @@ describe("reading the wallet's borrow accounts (F-052)", () => {
   })
 })
 
-describe("the Portfolio row of an account that could not be read (F-052)", () => {
+describe("the Portfolio row of an account that could not be read", () => {
   it("keeps the account as a 'Price unavailable' row instead of dropping it or showing $0", () => {
     const market = borrowMarketFromSnapshot(
       {

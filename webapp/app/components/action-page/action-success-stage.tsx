@@ -90,7 +90,7 @@ export function ActionSuccessStage({
       ? [...(success.receiptRows ?? []), { id: "date", label: "Transaction date", value: formatDate(dateMs, { dateStyle: "medium", timeStyle: "short" }) }]
       : success.receiptRows
 
-  // A pledge's amount is in dollars: its pool ("WETH / USDC") is the market, so the receipt and the Activity row name the pair instead of a grey icon and the hash (B1w).
+  // A pledge's amount is in dollars: its pool ("WETH / USDC") is the market, so the receipt and the Activity row name the pair instead of a grey icon and the hash.
   const PAIR = /([A-Za-z][A-Za-z0-9.-]*)\s\/\s([A-Za-z][A-Za-z0-9.-]*)$/
   const lastWord = receipt?.amountLabel.split(" ").slice(-1)[0] ?? ""
   const tokenAmount = /^[A-Za-z][A-Za-z0-9.-]*$/.test(lastWord)

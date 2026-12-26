@@ -2437,6 +2437,7 @@ const dict: TranslationDictionary = {
   "The pledge reverted.": "गिरवी विफल रही।",
   "Still pending": "अभी लंबित",
   "Still pending. Check Activity for the result.": "अभी लंबित है। परिणाम के लिए गतिविधि देखें।",
+  "Still pending. Your wallet shows the result when it lands.": "अभी लंबित है। पूरा होने पर आपका वॉलेट परिणाम दिखाएगा।",
   "Congratulations.": "बधाई हो।",
   "You're now on": "अब आप इस पर हैं:",
   "Setting up your wallet": "आपका वॉलेट सेट किया जा रहा है",

@@ -203,6 +203,19 @@ describe("one wallet window per action", () => {
     expect(walletStepStatuses([BATCHED_STEP], walletStepProgress())).toEqual(["done"])
   })
 
+  it("records a batch still pending after the long wait as sent once, when the page following it learns its hash", async () => {
+    const s = setup("atomic", { [GHO]: { router: 0n } })
+    await buildPull({ chain: s.chain, wallet: s.wallet, spender: ROUTER, permit2: PERMIT2, legs: [{ token: GHO, amount: 100n }], deadline: 1n })
+    vi.mocked(s.batch.waitForCalls!).mockImplementationOnce(async (_id, onPending) => {
+      onPending?.(HASH)
+      return { status: "success", hashes: [HASH] }
+    })
+    const onSubmitted = vi.fn()
+    await sendRouterCall({ chain: s.chain, wallet: s.wallet, call: ROUTER_CALL, onSubmitted })
+    expect(onSubmitted).toHaveBeenCalledTimes(1)
+    expect(onSubmitted).toHaveBeenCalledWith(HASH)
+  })
+
   it("sends a pledge as the NFT approval, the fee's exact approval and the pledge in one batch", async () => {
     const s = setup("atomic", { [GHO]: { router: 0n } })
     await lpVaultNftPermit({ chain: s.chain, wallet: s.wallet, router: ROUTER, npm: NPM, tokenId: 7n, lpVault: VAULT, deadline: 1n })

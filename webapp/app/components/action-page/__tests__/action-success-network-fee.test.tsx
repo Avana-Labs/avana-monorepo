@@ -57,7 +57,7 @@ describe("ActionSuccessStage platform fee", () => {
     expect(screen.getByTestId("platform-fee").textContent).toBe("1")
   })
 
-  // SQ24: the Lend receipt dropped the Network cost row Review showed; every action receipt now repeats it.
+  // The Lend receipt dropped the Network cost row Review showed; every action receipt now repeats it.
   it("repeats the review's Network cost on the receipt", () => {
     const success = mapBorrowSuccessToActionUi({ ...base, href: "/earn", preview, verb: "Deposit", feeAction: "supply" })
     render(<ActionSuccessStage closeHref="/earn" networkCost="lend-deposit" success={{ ...success, receiptHash: "sim-xyz" }} />)

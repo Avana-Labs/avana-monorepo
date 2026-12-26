@@ -54,7 +54,7 @@ afterEach(() => {
   cleanup()
 })
 
-// P11: on a chain a single read reaches the backend, so it holds in every browser.
+// On a chain a single read reaches the backend, so it holds in every browser.
 describe("useNotificationFeed on a chain", () => {
   it("asks for a signed-in wallet first", async () => {
     const { useNotificationFeed } = await loadModule()

@@ -350,7 +350,7 @@ export function ActionConfigureStage({
       (blockedReason && primaryLabel !== "Enter an amount"
         ? primaryLabel
         : firstPreviewPending && !blockedReason
-          ? // Held, not clickable, on the action's own words until its first preview lands (B1t).
+          ? // Held, not clickable, on the action's own words until its first preview lands.
             t(verb)
           : !blockedReason && !isValid && amountEntered && !quotePending
             ? STATUS_LINES.invalidAmount

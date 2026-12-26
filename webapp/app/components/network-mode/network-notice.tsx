@@ -342,7 +342,7 @@ export function NetworkNoticeSlot({
   // Under the notice every page starts its first line at the same distance, Umbrella's (64px with the page's own top
   // padding). Ask's chat fills the screen.
   const spaced = networkNoticeText(shown, t) !== null && !pathname.startsWith("/ask")
-  // MB3: below md every page but Home opens 16px under the strip, which with the page's own 24px top padding puts each
+  // Below md every page but Home opens 16px under the strip, which with the page's own 24px top padding puts each
   // first line at one height as a phone moves between pages, detail pages too (they sat 24px lower,
   // "everything's down"). Home keeps its 40px. From md every page keeps 64px.
   const listPage = pathname !== "/"
@@ -350,7 +350,7 @@ export function NetworkNoticeSlot({
     <div
       key={shown}
       ref={trackNoticeBand}
-      // An action flow is full screen below lg with its own "Step 2 of 4" header, which the strip sat above (MB6):
+      // An action flow is full screen below lg with its own "Step 2 of 4" header, which the strip sat above:
       // there the strip steps aside, and comes back from lg where the flow sits under the site header.
       className={cn(
         // From md the strip's place stays pinned under the header while the page scrolls. A closed strip takes no room

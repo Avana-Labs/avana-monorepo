@@ -156,7 +156,7 @@ export function ActionSelectStage({
                     ) : null}
                   </div>
                 )}
-                {/* Hover only, so phones drop it: its 26px go to the name and the line under it (M7). */}
+                {/* Hover only, so phones drop it: its 26px go to the name and the line under it. */}
                 <ChevronRight
                   className="size-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 max-sm:hidden"
                   aria-hidden

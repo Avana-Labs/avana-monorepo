@@ -17,7 +17,7 @@ afterEach(() => {
   network.mode = "sandbox"
 })
 
-describe("detail identity row (C13)", () => {
+describe("detail identity row", () => {
 
   it("copies the full address from its chip and links the explorer", async () => {
     const writeText = vi.fn(() => Promise.resolve())

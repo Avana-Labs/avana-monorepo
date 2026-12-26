@@ -11,6 +11,9 @@ import { faucetFromEnv } from "@/app/lib/faucet/server"
 
 export const maxDuration = 300
 
+/** The grants that waited for a run stop this long before the request ends: a worker follows its last send 40 s more. */
+const LANE_MARGIN_MS = 60_000
+
 const NO_STORE = { "cache-control": "no-store" }
 const MAX_BODY = 8 * 1024
 
@@ -23,6 +26,7 @@ function bounded(value: unknown, low: number, high: number, fallback: number): n
 
 export async function POST(request: Request) {
   await connection()
+  const startedAt = Date.now()
   const secret = process.env.CONVEX_FAUCET_SECRET ?? ""
   if (secret.length < 32) return json({ error: "not configured" }, 503)
   if (!timingSafeEqual(digest(request.headers.get("authorization") ?? ""), digest(`Bearer ${secret}`))) {
@@ -43,7 +47,7 @@ export async function POST(request: Request) {
   const only = Array.isArray(body.only) ? body.only.filter((x): x is string => typeof x === "string").slice(0, 100) : undefined
 
   const dryRun = body.dryRun !== false
-  const lane = dryRun ? null : faucet?.rebalanceLane("ethereum")
+  const lane = dryRun ? null : faucet?.rebalanceLane("ethereum", { until: startedAt + maxDuration * 1000 - LANE_MARGIN_MS })
   // The grants that waited for the run are sent after it, on this server.
   if (lane && faucet) after(() => faucet.idle())
   try {

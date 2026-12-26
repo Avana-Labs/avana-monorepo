@@ -219,7 +219,7 @@ export function mapBorrowTransactionPreviewToActionUi(
   const debtAfter = fixedToNumber(preview.after.totalBorrowedUsd6, 6)
   const beforeLtvPct = fixedToNumber(preview.before.currentLtvWad, 18) * 100
   const afterLtvPct = fixedToNumber(preview.after.currentLtvWad, 18) * 100
-  // Max and "Maximum safe borrow" stop at a health factor of 1.10 (F-055), within the borrowing power (the collateral factor, which in Aave V4 also ends at a health factor of 1.00) and the asset's available market liquidity.
+  // Max and "Maximum safe borrow" stop at a health factor of 1.10, within the borrowing power (the collateral factor, which in Aave V4 also ends at a health factor of 1.00) and the asset's available market liquidity.
   const borrowPowerCapUsd = options.maxBorrowUsd ?? borrowingPowerUsd(preview, "before")
   const liquidityUsd =
     options.availableLiquidityUsd != null && Number.isFinite(options.availableLiquidityUsd)

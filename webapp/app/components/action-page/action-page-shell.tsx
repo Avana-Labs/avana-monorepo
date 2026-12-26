@@ -104,7 +104,7 @@ export function ActionPageShell({
         )}
       >
         {/* No step row on desktop: the stepper is phone-only and its Close shows below lg (ActionFlowHeader). */}
-        {/* The title alone: no description line under it on any step (C24). */}
+        {/* The title alone: no description line under it on any step. */}
         {showTitleBlock ? (
           <div className="pb-5">
             <h1 className="text-[1.5rem] font-semibold tracking-[-0.03em] text-foreground sm:text-[1.625rem] sm:font-medium">

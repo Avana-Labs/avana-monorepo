@@ -2455,6 +2455,7 @@ const dict: TranslationDictionary = {
   "The pledge reverted.": "质押失败。",
   "Still pending": "仍在等待",
   "Still pending. Check Activity for the result.": "仍在等待。请在活动中查看结果。",
+  "Still pending. Your wallet shows the result when it lands.": "仍在等待。完成后钱包会显示结果。",
   "Congratulations.": "恭喜。",
   "You're now on": "你现在位于",
   "Setting up your wallet": "正在设置你的钱包",

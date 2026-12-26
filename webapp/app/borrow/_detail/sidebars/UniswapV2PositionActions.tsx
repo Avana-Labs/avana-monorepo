@@ -5,7 +5,9 @@ import { encodeFunctionData, formatUnits, parseAbi, parseUnits, type Address } f
 import { api } from "@/convex/_generated/api"
 import { Button } from "@/components/ui/button"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
-import { connectedBorrowWallet } from "@/app/lib/borrow-system/chain-execution-viem"
+import { connectedBorrowWallet, viemRouterChain } from "@/app/lib/borrow-system/chain-execution-viem"
+import { followSendShowing, heldSend } from "@/app/lib/routers/held-send"
+import { isStillPending, STILL_PENDING, STILL_PENDING_UNTRACKED } from "@/app/lib/routers/send-messages"
 import { requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
 import { refreshWalletBalances, useWalletLpPositions } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import { useOptionalWalletGate } from "@/app/lib/web3/wallet-gate"
@@ -59,10 +61,15 @@ export function UniswapV2PositionActions({ marketId, wallet }: { marketId: strin
       const owner = signer.account
       const pair = `0x${market.pool.slice(-40)}` as Address
       const wrapper = await client.readContract({ address: market.lpVault as Address, abi: wrapperAbi, functionName: "POSITIONS" })
-      const send = async (to: Address, data: `0x${string}`) => {
-        const hash = await signer.sendTransaction({ to, data })
-        if ((await client.waitForTransactionReceipt({ hash })).status !== "success") throw new Error(t("The transaction reverted."))
-      }
+      // Past the long wait the buttons stay locked and the wait goes on, so it is never sent twice.
+      const send = (to: Address, data: `0x${string}`) =>
+        followSendShowing(
+          async () => {
+            const hash = await signer.sendTransaction({ to, data })
+            if ((await viemRouterChain(client).waitForReceipt(hash)).status !== "success") throw new Error(t("The transaction reverted."))
+          },
+          (isHeld) => setStatus(isHeld ? t(heldSend()?.hash ? STILL_PENDING : STILL_PENDING_UNTRACKED) : ""),
+        )
       if (action === "wrap") {
         if (!/^\d+(\.\d{1,18})?$/.test(amount.trim())) throw new Error(t("Enter an LP token amount with up to 18 decimal places."))
         const units = parseUnits(amount.trim(), 18)
@@ -87,7 +94,13 @@ export function UniswapV2PositionActions({ marketId, wallet }: { marketId: strin
       requestBorrowPositionsRefresh()
       refreshWalletBalances()
     } catch (error) {
-      setStatus(error instanceof Error && !("shortMessage" in error) ? error.message : t("The action could not be completed. Check your wallet and try again."))
+      setStatus(
+        isStillPending(error) && error instanceof Error
+          ? t(error.message)
+          : error instanceof Error && !("shortMessage" in error)
+            ? error.message
+            : t("The action could not be completed. Check your wallet and try again."),
+      )
     } finally {
       pending.current = false
       setBusy(false)

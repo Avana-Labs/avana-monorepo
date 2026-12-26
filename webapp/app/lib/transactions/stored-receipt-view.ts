@@ -109,7 +109,7 @@ function receiptIcons(row: SandboxReceiptRow, product: string, kind: string): { 
   return { symbol: logoSymbol(row.marketSlug) ?? "" }
 }
 
-/** The number itself, never read back from a printed label: a label is written in the reader's language ("54.610,79 USDT" in German), and reading it as English made a receipt's sent amount and fee 1,000× off (L2). */
+/** The number itself, never read back from a printed label: a label is written in the reader's language ("54.610,79 USDT" in German), and reading it as English made a receipt's sent amount and fee 1,000× off. */
 function storedTokenAmount(row: SandboxReceiptRow, symbol: string, priceOf: PriceOf | undefined): number | null {
   if (!symbol) return null
   if (typeof row.tokenAmount === "number" && row.tokenAmount > 0) return row.tokenAmount

@@ -147,7 +147,7 @@ describe("account panel data", () => {
   })
 })
 
-// AN-11: the panel's total never shows a partial sum, and it is the same whatever page it opens on.
+// The panel's total never shows a partial sum, and it is the same whatever page it opens on.
 describe("account panel total", () => {
   // The sheet read $13,095.29 less than Portfolio, the Umbrella stake.
   it("counts the Umbrella stake, as Portfolio and Ask AI do", () => {

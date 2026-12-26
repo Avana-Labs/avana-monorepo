@@ -4,7 +4,7 @@ import { fixedDigits, formatMultiple } from "@/app/lib/format"
 import { useKeptDraft } from "@/app/lib/action-system/use-kept-draft"
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { defaultLoopDebtMarket } from "@/app/lib/loop-system/data"
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react"
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useLayoutEffect, useSyncExternalStore } from "react"
 import { useRouter } from "next/navigation"
 import { rememberLoopShellShape } from "@/app/borrow/_detail/sidebars/SidebarShell"
 import { useLoopSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
@@ -62,6 +62,8 @@ import { loopQuoteKey, loopQuoteRequest } from "@/app/lib/loop-system/quote-requ
 import { useAppSettings } from "@/app/lib/settings/app-settings"
 import { LoopDebtAssetSelector, LoopPriceDifferenceNotice } from "@/app/components/action-page/loop-action-controls"
 import { translateLoopMessage } from "@/app/lib/loop-system/messages"
+import { isPendingReason } from "@/app/lib/routers/send-messages"
+import { batchRefusals, subscribeBatchRefusals } from "@/app/lib/routers/atomic-batch"
 import { useLoopPositionCashflow } from "@/app/lib/loop-system/use-loop-cashflow"
 import type { LoopTransactionPreview, LoopTransactionResult } from "@/app/lib/loop-system/contracts"
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
@@ -192,7 +194,7 @@ function receiptMetrics(t: (key: string) => string, result: LoopTransactionResul
     totals.healthFactor >= 2n ** 255n || totals.finalDebt === 0n
       ? Number.POSITIVE_INFINITY
       : Number(totals.healthFactor) / 1e18
-  // The receipt reads like Swap, Deposit and Borrow: the reviewed rows with the executed health factor, no raw NFT liquidity units or extra detail rows (Sepolia run S8 follow-up).
+  // The receipt reads like Swap, Deposit and Borrow: the reviewed rows with the executed health factor, no raw NFT liquidity units or extra detail rows.
   return [{ id: "hf", label: t("Health factor"), value: formatActionHealthFactor(healthFactor), rawAfter: healthFactor }]
 }
 
@@ -433,6 +435,14 @@ export function LoopActionPageClient({
   const [expiredUi, setExpiredUi] = useState<LoopReviewUi | null>(null)
   const [quoteExpired, setQuoteExpired] = useState(false)
   const [quoteNonce, setQuoteNonce] = useState(0)
+  // A batch the wallet turned down: back on Review the quote is planned again, so a retry shows the prompts that come instead.
+  const refusals = useSyncExternalStore(subscribeBatchRefusals, batchRefusals, () => 0)
+  const quotedRefusals = useRef(refusals)
+  useEffect(() => {
+    if (refusals === quotedRefusals.current || (stage !== "configure" && stage !== "review" && stage !== "error")) return
+    quotedRefusals.current = refusals
+    setQuoteNonce((nonce) => nonce + 1)
+  }, [refusals, stage])
   const cashflow = useLoopPositionCashflow(market, adding ? realPosition : position)
   // A quote is reviewed and signed only while it answers them: a changed amount or target keeps Review disabled until its own quote lands (a stale quote once repaid 10x the typed debt).
   const requested = useMemo(
@@ -462,7 +472,7 @@ export function LoopActionPageClient({
 
   // Deleverage's field unit: the debt token at its price, else USD (a token without a price cannot be converted).
   const debtPriceUsd = market?.debt.priceUsd && market.debt.priceUsd > 0 ? market.debt.priceUsd : null
-  // A stablecoin debt repays in cents, any other token in about a cent's worth, as the debt card states it: the field read "17,070.836625" GHO (SQ25).
+  // A stablecoin debt repays in cents, any other token in about a cent's worth, as the debt card states it: the field read "17,070.836625" GHO.
   const repayDecimals =
     debtPriceUsd && market && !isStableSymbol(market.debt.symbol) ? tokenInputDecimals(debtPriceUsd) : 2
   const repayUsd = useMemo(() => {
@@ -721,8 +731,11 @@ export function LoopActionPageClient({
         setQuoteNonce((nonce) => nonce + 1)
         return
       }
-      if (result.status !== "success")
-        throw new Error(translateLoopMessage(t, result.error ?? "The transaction failed."))
+      if (result.status !== "success") {
+        const reason = result.error ?? "The transaction failed."
+        // A send still in flight keeps its own words, so the notice reads "Still pending" in every language.
+        throw isPendingReason(reason) ? new Error(reason) : new Error(translateLoopMessage(t, reason))
+      }
 
       // An unwind's receipt is the chain's: the debt it repaid, the debt left and what came back, never the review's estimate.
       const onChain = quote.intent.actionType === "loop" ? null : unwindReceiptFigures(result, market, quote)
@@ -738,7 +751,7 @@ export function LoopActionPageClient({
       const repaidLabel = onChain?.repaid != null ? formatActionAmount(onChain.repaid, market.debt.symbol, 2) : null
       const executedMetrics = receiptMetrics(t, result)
       const success = mapBorrowSuccessToActionUi({
-        // Short headline for every Loop receipt: "Loop successful", never "Increase leverage successful" (Sepolia run S8).
+        // Short headline for every Loop receipt: "Loop successful", never "Increase leverage successful".
         title: kind === "close" ? t("Close successful") : t(`${receiptVerb} successful`),
         receiptHash: result.hash || null,
         receiptChainId: result.chainId,
@@ -749,7 +762,7 @@ export function LoopActionPageClient({
         ],
         href: dashboardHrefForProduct("loop"),
         primaryCtaLabel: successDashboardCtaLabel("loop"),
-        // A loop's headline is the debt it adds, the base of its platform fee, not the $10 top-up (prod-test #21). Every leverage change shows the debt it moved, never the collateral value (Sepolia run S8).
+        // A loop's headline is the debt it adds, the base of its platform fee, not the $10 top-up. Every leverage change shows the debt it moved, never the collateral value.
         preview:
           debtMovedUsd != null
             ? {
@@ -1054,7 +1067,7 @@ export function LoopActionPageClient({
     )
   }
 
-  // One frame from form to receipt: the page title stays put at every stage, never swapped for a review heading (B1t).
+  // One frame from form to receipt: the page title stays put at every stage, never swapped for a review heading.
   const hideTitle = embedded
   const isHomeLayout = embedded && layout === "home"
   const shellDensity = sidebar ? "sidebar" : isHomeLayout ? "home" : "default"
@@ -1132,7 +1145,7 @@ export function LoopActionPageClient({
       }
       leverageBefore={kind === "loop" && realPosition && !openingNew ? realPosition.leverage : undefined}
       currentDebt={kind !== "loop" || !quote?.allowed}
-      // A held loop shows the debt it carries, never "0" (P10); a wallet with no loop shows the empty box.
+      // A held loop shows the debt it carries, never "0"; a wallet with no loop shows the empty box.
       empty={loopNeutral && !((position?.debtValueUsd ?? 0) > 0)}
       footer={debtFooter}
       repay={
@@ -1186,7 +1199,7 @@ export function LoopActionPageClient({
           : market
             ? t(STATUS_LINES.noLp)
             : t("No position")
-  // The button's next step when there is nothing to act on (empty-states spec, section 4): the button is the only text. Over the wallet's budget the button says why, not "Invalid amount" (prod-test #26).
+  // The button's next step when there is nothing to act on (empty-states spec, section 4): the button is the only text. Over the wallet's budget the button says why, not "Invalid amount".
   const overBudget =
     takesAmount && session.positionsLoaded && Number.parseFloat(openAmount.replace(/,/g, "")) > openBudgetUsd + 0.005
   const pledgeBand = unpledgedBand ?? market?.bands[0]

@@ -24,7 +24,7 @@ describe("compactBeforeAfter", () => {
     expect(compactBeforeAfter("999.99 USDC", "98,765,432 USDC")).toEqual({ before: "999.99", after: "98,765,432.00 USDC" })
   })
 
-  it("never mixes a full figure with a compact one (F4)", () => {
+  it("never mixes a full figure with a compact one", () => {
     // "Deposited 0.00 → 24.98K USDC" beside "Deposit 24,975.02 USDC".
     expect(compactBeforeAfter("0 USDC ($0.00)", "24,975.02 USDC ($24,975.02)")).toEqual({ before: "0.00", after: "24,975.02 USDC" })
     // "Wallet balance 25.00K → 23.76K".

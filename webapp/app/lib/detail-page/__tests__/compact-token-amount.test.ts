@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { formatCompactTokenAmount } from "@/app/lib/detail-page/transaction-display"
 
-// P21: the Activity rail's For column fits its amounts at 340px: two decimals under one, else three digits at most.
+// The Activity rail's For column fits its amounts at 340px: two decimals under one, else three digits at most.
 describe("formatCompactTokenAmount", () => {
   it("keeps a token amount to about three digits", () => {
     expect(formatCompactTokenAmount(0.9559)).toBe("0.96")

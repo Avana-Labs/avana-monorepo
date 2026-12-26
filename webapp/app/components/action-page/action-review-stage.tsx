@@ -1,8 +1,9 @@
 "use client"
 
 import { type ReactNode, useEffect, useRef, useSyncExternalStore } from "react"
-import { actionFailure, reportActionFailure, subscribeActionFailure } from "@/app/lib/routers/wallet-steps"
-import { STILL_PENDING } from "@/app/lib/routers/send-messages"
+import { actionFailure, actionFailurePending, reportActionFailure, subscribeActionFailure } from "@/app/lib/routers/wallet-steps"
+import { heldSend, heldSendOn, subscribeHeldSend } from "@/app/lib/routers/held-send"
+import { STILL_PENDING, STILL_PENDING_UNTRACKED } from "@/app/lib/routers/send-messages"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { resolveActionAmountCardProps } from "@/app/lib/action-system/action-amount-display"
 import { ActionOutcomeBanner, ActionRiskBanner } from "@/app/components/action-page/action-banners"
@@ -20,6 +21,9 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { FIT_ROOT_ATTRIBUTE, overflowPastScreen } from "@/app/components/action-page/use-fits-screen"
 import { useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { CLAIM_FEES_TOTAL_LABEL } from "@/app/lib/action-system/adapters/claim-fees-preview-mapper"
+
+/** Where a send still in flight can be followed. */
+const ACTIVITY_HREF = "/activity"
 
 const figure = (text: string) => Number(text.replace(/[$,\s]/g, ""))
 function amountRepeatsUsd(amount: { amount: string; borrowSymbol?: string }, usdLabel: string): boolean {
@@ -76,7 +80,11 @@ export function ActionReviewStage({
 }) {
   const { t } = useTranslation()
   const failure = useSyncExternalStore(subscribeActionFailure, actionFailure, () => null)
+  const failurePending = useSyncExternalStore(subscribeActionFailure, actionFailurePending, () => false)
   useEffect(() => () => reportActionFailure(null), [])
+  // A send of this page still in flight: Confirm stays locked until it lands, so it is never sent twice.
+  const anyHeld = useSyncExternalStore(subscribeHeldSend, heldSend, () => null)
+  const held = anyHeld ? heldSendOn(window.location.pathname) : null
   // The title never moves when Next opens the review: the preview folds a long list under "Show more", so the buttons show where they are.
   const stageRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -163,7 +171,7 @@ export function ActionReviewStage({
 
   return (
     <div ref={stageRef} className="space-y-4" data-testid="action-review-stage" {...{ [FIT_ROOT_ATTRIBUTE]: "" }}>
-      {/* The heading alone: no description line under it (C24). */}
+      {/* The heading alone: no description line under it. */}
       {!hideHeader ? (
         <div className="pb-1">
           <h2 className="text-ui-heading font-semibold tracking-[-0.03em] text-foreground sm:font-medium">{t(title)}</h2>
@@ -197,9 +205,9 @@ export function ActionReviewStage({
         <ActionRiskBanner level={preview.risk!.level} title={preview.risk!.title!} message={preview.risk!.message!} />
       ) : null}
 
-      {/* No "Note" box (#18, #32): the review states figures; a sentence of caveats is not shown as a card. */}
+      {/* No "Note" box: the review states figures; a sentence of caveats is not shown as a card. */}
 
-      {/* No "Wallet steps / Confirm in wallet" block: every action is one confirmation, and the button says what it does (B1y). */}
+      {/* No "Wallet steps / Confirm in wallet" block: every action is one confirmation, and the button says what it does. */}
 
       {blockedReason ? <ActionOutcomeBanner tone="error" title="Action unavailable" message={blockedReason} /> : null}
 
@@ -224,18 +232,28 @@ export function ActionReviewStage({
         primaryDisabled={
           (!preview.allowed && Boolean(preview.blockedReason)) ||
           Boolean(blockedReason) ||
-          Boolean(confirmationGate && !confirmationGate.checked)
+          Boolean(confirmationGate && !confirmationGate.checked) ||
+          Boolean(held)
         }
-        primaryPending={primaryPending}
+        primaryPending={primaryPending && !held}
         sticky
         hold
       />
 
       {/* The one failure notice, under the buttons: a cancel in the wallet, a revert or an error, amounts kept. */}
-      {failure ? (
+      {held ? (
+        <div role="status" data-testid="action-pending-notice" ref={(node) => node?.scrollIntoView?.({ block: "nearest" })}>
+          <ActionOutcomeBanner
+            tone="pending"
+            title="Still pending"
+            message={held.hash ? STILL_PENDING : STILL_PENDING_UNTRACKED}
+            {...(held.hash ? { href: ACTIVITY_HREF } : {})}
+          />
+        </div>
+      ) : failure ? (
         <div role="alert" data-testid="action-failure-notice" ref={(node) => node?.scrollIntoView?.({ block: "nearest" })}>
-          {failure === STILL_PENDING ? (
-            <ActionOutcomeBanner tone="pending" title="Still pending" message={failure} />
+          {failurePending ? (
+            <ActionOutcomeBanner tone="pending" title="Still pending" message={failure} {...(failure === STILL_PENDING ? { href: ACTIVITY_HREF } : {})} />
           ) : (
             <ActionOutcomeBanner tone="error" title="Something went wrong" message={failure} />
           )}

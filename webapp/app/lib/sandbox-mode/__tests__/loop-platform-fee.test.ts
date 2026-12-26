@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { formatActionFeeSummary } from "@/app/lib/action-system/formatters"
 import { sandboxLoopPlatformFee } from "@/app/lib/sandbox-mode/loop-adapter"
 
-// SQ23: one fee rule (services/convex/convex/lib/fees.ts, 10 bps of every value-moving action, Loop's loop, deleverage
+// One fee rule (services/convex/convex/lib/fees.ts, 10 bps of every value-moving action, Loop's loop, deleverage
 // and close included). A Sandbox Loop read $0 while a deposit, borrow, pledge or repay of the same size read 10 bps.
 describe("Sandbox Loop platform fee", () => {
   it("charges a loop the same rate as every other action, on what it borrows", () => {

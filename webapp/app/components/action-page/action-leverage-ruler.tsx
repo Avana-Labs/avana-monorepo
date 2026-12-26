@@ -165,13 +165,13 @@ export function ActionLeverageRuler({
       className={variant === "field" ? cn(ACTION_FIELD_SURFACE_CLASS, ACTION_SECONDARY_SURFACE_CLASS, "pb-5") : cn(ACTION_INSET_CLASS, "pb-3 pt-4")}
       data-testid="action-leverage-ruler"
     >
-      {/* The label alone: the thumb holds the value, so no pill repeats it (L9). A screen reader still hears it. */}
+      {/* The label alone: the thumb holds the value, so no pill repeats it. A screen reader still hears it. */}
       <div
         className="flex items-center justify-between gap-3 text-[14px] font-normal leading-5 text-muted-foreground"
       >
         <span>
           {t(label)}
-          {/* No value while the ruler waits for its market: a shell's "1.00×" is not the market's leverage (B3). */}
+          {/* No value while the ruler waits for its market: a shell's "1.00×" is not the market's leverage. */}
           <span className="sr-only" aria-live="polite" aria-atomic="true" data-testid="action-leverage-value">
             {pending ? null : formatRulerValue(currentValue, valueSuffix)}
           </span>

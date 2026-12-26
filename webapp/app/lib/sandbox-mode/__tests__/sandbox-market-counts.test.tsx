@@ -98,7 +98,7 @@ async function sandboxPageCounts() {
 
 afterEach(() => vi.unstubAllEnvs())
 
-describe("Sandbox markets on every page and chain (C18)", () => {
+describe("Sandbox markets on every page and chain", () => {
   it.each(Object.entries(BUILDS))("shows every Sandbox market on a %s build", async (_build, env) => {
     // A Sandbox request: with the rollout on and no request cookie, the server reads the Sandbox snapshot.
     vi.stubEnv("NEXT_PUBLIC_AVANA_SANDBOX_MODE", "1")

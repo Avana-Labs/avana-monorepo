@@ -110,7 +110,7 @@ export function splitCents(text: string): [string, string] {
   return /[.,]\d{2}$/.test(text) ? [text.slice(0, -3), text.slice(-3)] : [text, ""]
 }
 
-/** How long the total must hold still, once every input has arrived, before the panel shows it (AN-11). */
+/** How long the total must hold still, once every input has arrived, before the panel shows it. */
 export const BALANCE_SETTLE_MS = 500
 
 export function useSettledValue(value: number, ready: boolean, settleMs = BALANCE_SETTLE_MS): boolean {

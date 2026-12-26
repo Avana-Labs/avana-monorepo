@@ -223,7 +223,7 @@ describe("loop preview mappers", () => {
     ])
     // The leverage the simulated unwind ends at, with no pair name.
     expect(ui.amountLabel).toBe("1.50×")
-    // AN-13: the Collateral card holds the collateral left in dollars, not the leverage under an "LP" pill.
+    // The Collateral card holds the collateral left in dollars, not the leverage under an "LP" pill.
     expect(ui.amountUnitLabel).toBeUndefined()
     expect(Number(ui.amountValue?.replace(/[$,]/g, ""))).toBeCloseTo(ui.amountUsd, 2)
     expect(ui.executionSteps?.map((step) => step.id)).toEqual(["unwind", "swap", "repay"])

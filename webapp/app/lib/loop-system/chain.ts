@@ -93,7 +93,7 @@ export type LoopExecutionDeps = {
   routers?(chainId: number): RouterAddresses | null
   /** The Permit2 nonce of a signature (random by default). */
   permit2Nonce?: () => bigint
-  /** The wallet's unpledged LP NFTs a market accepts: Loop pledges one and loops it in the same batch (B1q). */
+  /** The wallet's unpledged LP NFTs a market accepts: Loop pledges one and loops it in the same batch. */
   lps?(wallet: string): readonly PledgeableLp[]
   /** The front-end fee rules (the app's by default). */
   feeRules?: FeeRules
@@ -351,7 +351,7 @@ export async function readLoopPositions(
   return [...pledged, ...unpledgedLoopPositions(deps, wallet, markets, pledged)]
 }
 
-/** The wallet's unpledged LP NFTs in a Loop pool's bands, as positions at 1x: the loop pledges them first (B1q). */
+/** The wallet's unpledged LP NFTs in a Loop pool's bands, as positions at 1x: the loop pledges them first. */
 function unpledgedLoopPositions(
   deps: Pick<LoopExecutionDeps, "lps">,
   wallet: string,
@@ -612,7 +612,7 @@ async function readQuoteContext(deps: LoopExecutionDeps, intent: LoopIntent): Pr
   if (market.status !== "active" && intent.actionType === "loop")
     throw new LoopQuoteError("This market is paused for new loops.")
   const refs = deps.refs(intent.walletId)
-  // An LP NFT still in the wallet is pledged by the same batch as the loop (B1q): the quote runs as if pledged.
+  // An LP NFT still in the wallet is pledged by the same batch as the loop: the quote runs as if pledged.
   const walletLp =
     deps.lps?.(intent.walletId).find(
       (lp) => sameMarket(lp, market) && lower(lp.positionKey) === lower(parsed.positionKey),
@@ -1079,7 +1079,7 @@ export const LOOP_LEVERAGE_TOO_HIGH =
 /**
  * Shown when a loop's swap legs move the route pools past their minimum output: the Universal Router's
  * `V3TooLittleReceived()` and v4-periphery's `V4TooLittleReceived(uint256,uint256)`. On anvil a 2x GHO loop reverted
- * with the latter (the route pools too shallow for the size), and the card only said the chain rejected it (AN-9).
+ * with the latter (the route pools too shallow for the size), and the card only said the chain rejected it.
  */
 export const LOOP_PRICE_IMPACT_TOO_HIGH = "The price impact of this change is too high. Lower the target."
 

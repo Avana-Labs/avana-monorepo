@@ -55,6 +55,11 @@ export function hasExtraWalletSteps(steps: readonly WalletStep[] | null | undefi
   return Boolean(steps && (steps.some((step) => step.kind !== "transaction") || steps.length > 1))
 }
 
+/** Whether two plans ask for the same prompts, in the same order. */
+export function sameWalletSteps(a: readonly WalletStep[] | null | undefined, b: readonly WalletStep[] | null | undefined): boolean {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+}
+
 /** The windows of a plan: one batched step for an atomic wallet with any setup, else the plan as it is. */
 export function walletWindows(steps: readonly WalletStep[], mode: CallMode | null | undefined): WalletStep[] {
   return mode === "atomic" && hasExtraWalletSteps(steps) ? [{ ...BATCHED_STEP, setup: [...steps] }] : [...steps]
@@ -74,14 +79,21 @@ function publish(next: readonly WalletStepEvent[]) {
  */
 export const CANCELLED_REASON = "Transaction was cancelled"
 let failure: string | null = null
+/** The send is still in flight (`pending`), never failed: the notice reads "Still pending" in every language. */
+let failurePending = false
 const failureListeners = new Set<() => void>()
-export function reportActionFailure(reason: string | null) {
-  if (failure === reason) return
+export function reportActionFailure(reason: string | null, options: { pending?: boolean } = {}) {
+  const pending = Boolean(reason && options.pending)
+  if (failure === reason && failurePending === pending) return
   failure = reason
+  failurePending = pending
   for (const listener of [...failureListeners]) listener()
 }
 export function actionFailure(): string | null {
   return failure
+}
+export function actionFailurePending(): boolean {
+  return failurePending
 }
 export function subscribeActionFailure(listener: () => void): () => void {
   failureListeners.add(listener)

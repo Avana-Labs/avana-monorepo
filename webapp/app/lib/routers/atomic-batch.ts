@@ -90,10 +90,28 @@ function wasRefused(tail: string): boolean {
   return true
 }
 
+/** How many batches were turned down this session: a review planned before the last one plans again. */
+let refusals = 0
+const refusalListeners = new Set<() => void>()
+
+export function batchRefusals(): number {
+  return refusals
+}
+
+export function subscribeBatchRefusals(listener: () => void): () => void {
+  refusalListeners.add(listener)
+  return () => {
+    refusalListeners.delete(listener)
+  }
+}
+
 /** A wallet turned a batch down as unsupported: its later actions on that chain are planned and sent without one. */
 export function markBatchRefused(account: string, chainId: number) {
   const tail = accountChain(account, chainId)
   refused.add(tail)
+  for (const key of [...planned.keys()]) if (key.startsWith(`${chainId}:`)) planned.delete(key)
+  refusals += 1
+  for (const listener of [...refusalListeners]) listener()
   if (typeof window === "undefined") return
   try {
     window.sessionStorage.setItem(REFUSED_KEY, JSON.stringify({ ...keptRefusals(), [tail]: Date.now() }))
@@ -152,12 +170,26 @@ async function connectedWalletCallMode(chainId: number, kind: BatchKind): Promis
 
 let probe: Probe = connectedWalletCallMode
 
+/** The mode the last review planned with, per chain and kind of batch (`chainId:kind`). */
+const planned = new Map<string, CallMode | null>()
+
 /**
- * How the connected wallet takes an action's calls on `chainId`; null when it signs its setup, or with no wallet
- * connected. The capabilities are asked once per wallet, account and chain.
+ * How the connected wallet takes an action's calls on `chainId`, for a review's plan; null when it signs its setup, or
+ * with no wallet connected. The capabilities are asked once per wallet, account and chain.
  */
 export async function walletCallMode(chainId: number, kind: BatchKind = "action"): Promise<CallMode | null> {
-  return probe(chainId, kind).catch(() => null)
+  const mode = await probe(chainId, kind).catch(() => null)
+  planned.set(`${chainId}:${kind}`, mode)
+  return mode
+}
+
+/**
+ * The mode a send uses: the one its review planned with, so the card's rows and the wallet's windows always agree (a
+ * capabilities read that failed once never splits them). Asked anew when nothing was planned or a batch was refused.
+ */
+export async function sendCallMode(chainId: number, kind: BatchKind = "action"): Promise<CallMode | null> {
+  const key = `${chainId}:${kind}`
+  return planned.has(key) ? (planned.get(key) ?? null) : walletCallMode(chainId, kind)
 }
 
 /** Replaces how the connected wallet is asked (tests); `undefined` restores the wallet's own answer. */
@@ -165,5 +197,6 @@ export function setCallModeProbe(next: Probe | undefined) {
   probe = next ?? connectedWalletCallMode
   cached.clear()
   refused.clear()
+  planned.clear()
   if (typeof window !== "undefined") window.sessionStorage.removeItem(REFUSED_KEY)
 }

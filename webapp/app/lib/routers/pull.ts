@@ -110,8 +110,11 @@ export type CallQueue = {
   after: RouterCall[]
   /** Sends `calls` as one atomic batch, one wallet window; resolves with the batch id. */
   sendCalls?(calls: readonly RouterCall[]): Promise<string>
-  /** Waits for the batch: its status and the hashes of its transactions, in order. */
-  waitForCalls?(id: string): Promise<{ status: "success" | "reverted"; hashes: Hex[] }>
+  /**
+   * Waits for the batch: its status and the hashes of its transactions, in order. `onPending` gets its hash when it is
+   * still pending after the long wait and a page follows it on.
+   */
+  waitForCalls?(id: string, onPending?: (hash: Hex) => void): Promise<{ status: "success" | "reverted"; hashes: Hex[] }>
 }
 
 /** The connected wallet on the call's chain. */

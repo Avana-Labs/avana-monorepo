@@ -37,7 +37,7 @@ afterEach(() => {
   setSnapshotLedgerDeltas(new Map())
 })
 
-describe("Portfolio's Earn tab and the Earn list read one rate (X54)", () => {
+describe("Portfolio's Earn tab and the Earn list read one rate", () => {
   it("for every Earn market, rETH included, after the visitor's own actions moved rETH's Hub", async () => {
     // What the server renders: the fixed snapshot, no visitor.
     const served = await marketList(new Map())

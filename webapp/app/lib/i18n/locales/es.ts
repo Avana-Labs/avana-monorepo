@@ -2544,6 +2544,7 @@ const dict: TranslationDictionary = {
   "The pledge reverted.": "La pignoración falló.",
   "Still pending": "Aún pendiente",
   "Still pending. Check Activity for the result.": "Aún pendiente. Revisa Actividad para ver el resultado.",
+  "Still pending. Your wallet shows the result when it lands.": "Aún pendiente. Tu billetera mostrará el resultado cuando se confirme.",
   "Congratulations.": "Enhorabuena.",
   "You're now on": "Ya estás en",
   "Setting up your wallet": "Configurando tu billetera",

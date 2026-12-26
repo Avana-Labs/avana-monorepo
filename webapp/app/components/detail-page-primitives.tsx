@@ -116,7 +116,7 @@ export function DetailPageNotice({
   const { t } = useTranslation()
   return (
     <section role="note" aria-labelledby="risk-disclosures-heading" className={className}>
-      {/* D6: the closing section's title on the shared 16px section title, like every other detail section. */}
+      {/* The closing section's title on the shared 16px section title, like every other detail section. */}
       <h2 id="risk-disclosures-heading" className={SECTION_TITLE_CLASS}>
         {t("Risk disclosures")}
       </h2>

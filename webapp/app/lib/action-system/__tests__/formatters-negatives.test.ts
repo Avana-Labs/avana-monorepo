@@ -4,7 +4,7 @@ import { formatCompactUsd, formatUsdExact } from "@/app/lib/borrow-market-rows"
 
 // Currency layer is untouched here, so the active currency stays USD ("$"),
 // which is what these assertions assume.
-describe("USD formatter negative handling (#130)", () => {
+describe("USD formatter negative handling", () => {
   it("places the minus sign OUTSIDE the currency symbol, not inside", () => {
     expect(formatActionUsd(-500)).toBe("-$500.00")
     expect(formatUsdExact(-500)).toBe("-$500.00")

@@ -109,7 +109,7 @@ describe("Umbrella values", () => {
   })
 })
 
-// AN-14: anvil showed $1,000 under the table's "In cooldown" while the summary counted it as Ready to unstake.
+// Anvil showed $1,000 under the table's "In cooldown" while the summary counted it as Ready to unstake.
 describe("Umbrella weighted APY", () => {
   const tree = (entries: UmbrellaEntry[]) => (
     <TransactAccessContext.Provider value="ready">

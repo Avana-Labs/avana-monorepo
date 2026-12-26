@@ -50,7 +50,10 @@ describe("pool rebalance route", () => {
     await POST(post({ dryRun: false, only: ["uni-USDC-WETH-500", 7] }))
     // A real run holds the faucet wallet's grant lane, so no grant shares its nonce.
     expect(rebalancePools).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ dryRun: false, only: ["uni-USDC-WETH-500"], lane }))
-    expect(rebalanceLane).toHaveBeenCalledWith("ethereum")
+    expect(rebalanceLane).toHaveBeenCalledWith("ethereum", { until: expect.any(Number) })
+    // The grants it held back stop well inside the request's 300 s.
+    const [, { until }] = rebalanceLane.mock.lastCall as unknown as [string, { until: number }]
+    expect(until).toBeLessThanOrEqual(Date.now() + 240_000)
     // The grants that waited for the run go out after it, on this server.
     expect(after).toHaveBeenCalledTimes(1)
     await after.mock.calls[0]![0]()

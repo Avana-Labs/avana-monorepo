@@ -81,7 +81,7 @@ type MarketHeroChartProps = {
   emptyMessage?: string
   /**
    * The chart's value axis, its dates and the value pill on the axis (HeroAreaChart `showAxes`). The detail pages keep
-   * them (the default); Portfolio 2 turns them off and keeps the ranges, the metric tabs and the hover readout (P24).
+   * them (the default); Portfolio 2 turns them off and keeps the ranges, the metric tabs and the hover readout.
    */
   showAxes?: boolean
   /**

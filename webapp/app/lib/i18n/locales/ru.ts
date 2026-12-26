@@ -2452,6 +2452,7 @@ const dict: TranslationDictionary = {
   "The pledge reverted.": "Залог не прошёл.",
   "Still pending": "Ещё в ожидании",
   "Still pending. Check Activity for the result.": "Ещё в ожидании. Результат смотрите в разделе «Активность».",
+  "Still pending. Your wallet shows the result when it lands.": "Ещё в ожидании. Кошелёк покажет результат, когда всё завершится.",
   "Congratulations.": "Поздравляем.",
   "You're now on": "Теперь вы в сети",
   "Setting up your wallet": "Настраиваем ваш кошелёк",

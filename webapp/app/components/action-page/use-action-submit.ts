@@ -4,6 +4,7 @@ import { useCallback, useRef, useState, type Dispatch, type SetStateAction } fro
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 import type { ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { isStillPending } from "@/app/lib/routers/send-messages"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
 import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wallet-steps"
 
@@ -51,7 +52,7 @@ export function useActionSubmit<Stage extends string>({
         else {
           const fallback = t(fallbackMessage)
           if (process.env.NODE_ENV !== "production") console.error(error instanceof Error ? error.message : fallback)
-          reportActionFailure(actionErrorMessage(error, fallback))
+          reportActionFailure(actionErrorMessage(error, fallback), { pending: isStillPending(error) })
         }
         setStage("review" as Stage)
       } finally {

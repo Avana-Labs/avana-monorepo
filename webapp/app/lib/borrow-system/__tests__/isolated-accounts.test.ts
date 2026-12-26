@@ -127,7 +127,7 @@ function walletState() {
   }
 }
 
-describe("separate accounts on one Spoke (F-051)", () => {
+describe("separate accounts on one Spoke", () => {
   it("gives each account its own Portfolio row, limit, use and health factor", () => {
     const rows = selectPortfolioSupplyRows(walletState(), WALLET)
     const byId = Object.fromEntries(rows.map((row) => [row.pool.id, row]))

@@ -74,7 +74,7 @@ export function UmbrellaCooldown({ onAction }: { onAction: (id: string, action: 
                   className={cn(ROW_BUTTON_CLASS, "max-lg:hidden")}
                   disabled={view.status === "cooling"}                  onClick={() => onAction(entry.id, view.action)}
                 >
-                  {/* B2: secondary row buttons carry no leading icon. */}
+                  {/* Secondary row buttons carry no leading icon. */}
                   {view.actionLabel}
                 </Button>
               </div>

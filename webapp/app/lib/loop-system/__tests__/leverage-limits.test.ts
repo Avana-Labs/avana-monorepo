@@ -12,7 +12,7 @@ import {
 } from "@/app/lib/loop-system/leverage-limits"
 
 describe("loopQuotedLeverage", () => {
-  it("is the target leverage the Net APY is quoted at, else the market's max (B4)", () => {
+  it("is the target leverage the Net APY is quoted at, else the market's max", () => {
     expect(loopQuotedLeverage({ targetLeverage: 5.5, maxLeverage: 10 })).toBe(5.5)
     expect(loopQuotedLeverage({ maxLeverage: 6.67 })).toBe(6.67)
     expect(loopQuotedLeverage({ maxLeverage: Number.NaN })).toBe(1)

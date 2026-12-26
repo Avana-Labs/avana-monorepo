@@ -48,7 +48,7 @@ export function useBorrowSession({
   const [transactionReceipts] = useState<SyntheticTransactionReceipt[]>([])
   const [isPending, setIsPending] = useState(false)
   const [loadedPositionsWallet, setLoadedPositionsWallet] = useState<string | null>(null)
-  // The wallet's LP balances arrive on their own read: the Pledge list waits for them, never "No LP yet" first (B1t).
+  // The wallet's LP balances arrive on their own read: the Pledge list waits for them, never "No LP yet" first.
   const [loadedLpWallet, setLoadedLpWallet] = useState<string | null>(null)
 
   useEffect(() => {
