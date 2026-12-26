@@ -29,7 +29,7 @@ export function SuppliedShares({ entry }: { entry: UmbrellaEntry }) {
   const market = entry.market!
   const idle = entry.position?.idle ?? 0n
   if (!idle) return null
-  const disabled = !session.account || session.busy
+  const disabled = !session.account || session.busy || !session.live
   return (
     <div className="rounded-radius-xl bg-field-bottom px-4 py-3" data-testid="umbrella-supplied-shares">
       <div className="flex items-center justify-between gap-3">

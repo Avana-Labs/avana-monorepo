@@ -13,6 +13,9 @@ const decode = (_: string, value: unknown) => {
   return "$inf" in value ? Infinity : value
 }
 
+/** The wallet's LP value by pool (usd6), kept for the Wallet balance cells while the LPs are read again. */
+export const WALLET_LP_COPY = "wallet-lp-usd"
+
 const keyOf = (kind: string, wallet: string) => `${PREFIX}${kind}:${wallet.toLowerCase()}`
 
 export function readDeviceCopy<T>(kind: string, wallet: string): T | null {

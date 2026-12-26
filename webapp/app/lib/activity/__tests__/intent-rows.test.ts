@@ -163,6 +163,15 @@ describe("withIntentTokens", () => {
     expect(named.map((row) => row.kind)).toEqual(["pledge", "loop"])
     expect(withIntentTokens([pledge], {}, [{ at: at(2), token: { symbol: "GHO" }, product: "lend" }]).map((row) => row.kind)).toEqual(["pledge"])
   })
+
+  it("keeps a lone Pledge when a Loop sent later is not the loop it was sent for", () => {
+    const pledge = { ...intentRow(H2, "pledge", 1), product: "borrow" as const }
+    // Minutes later: a pledge's loop follows as soon as the pledge is mined.
+    expect(withIntentTokens([pledge, { ...intentRow(H3, "loop", 8), product: "pool" }], {}, []).map((row) => row.kind)).toEqual(["pledge", "loop"])
+    // A deleverage or close of any loop is never sent for a pledge.
+    expect(withIntentTokens([pledge, { ...intentRow(H3, "deleverage", 2), product: "pool" }], {}, []).map((row) => row.kind)).toEqual(["pledge", "deleverage"])
+    expect(withIntentTokens([pledge], {}, [{ at: at(2), token: { symbol: "USDC" }, product: "pool", kind: "close" }]).map((row) => row.kind)).toEqual(["pledge"])
+  })
 })
 
 describe("one row per batch", () => {

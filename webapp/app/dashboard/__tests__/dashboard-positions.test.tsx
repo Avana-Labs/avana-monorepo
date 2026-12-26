@@ -70,8 +70,8 @@ describe("DashboardBorrowTab", () => {
     render(<DashboardBorrowTab section="debts" debtPositions={[debtRow] as never} returnHref="/portfolio" />)
 
     fireEvent.click(screen.getByText("open-repay"))
-    expect(push).toHaveBeenCalledWith("/borrow/weth-usdc-v3/repay")
-    expect(actionLinkState("/borrow/weth-usdc-v3/repay")).toEqual({ market: "uni-v3-bluechip-weth-usdc", debt: "debt-1", return: "/portfolio" })
+    expect(push).toHaveBeenCalledWith("/borrow/weth-usdc/repay")
+    expect(actionLinkState("/borrow/weth-usdc/repay")).toEqual({ market: "uni-v3-bluechip-weth-usdc", debt: "debt-1", return: "/portfolio" })
   })
 })
 

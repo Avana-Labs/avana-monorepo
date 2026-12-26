@@ -70,4 +70,18 @@ describe("ActionProcessingStage", () => {
     expect(screen.getByTestId("action-footer-primary").textContent).not.toContain("Depositing")
     expect(screen.queryByText("Waiting for a block")).toBeNull()
   })
+
+  it("names the position manager's approval and a pledge sent first by what they do", () => {
+    const planned: ActionPreviewUi = {
+      ...preview,
+      amountLabel: "1,000 GHO",
+      walletSteps: [{ kind: "approve", purpose: "manager" }, { kind: "transaction", purpose: "pledge" }, { kind: "transaction" }],
+    }
+    render(<ActionProcessingStage verb="Borrow" preview={planned} closeHref="/borrow" />)
+    expect(screen.getAllByTestId("processing-step").map((row) => row.textContent)).toEqual([
+      "Allow AvanaConfirm in wallet",
+      "PledgeWaiting",
+      "Borrow 1,000 GHOWaiting",
+    ])
+  })
 })

@@ -57,6 +57,23 @@ describe("unwindReceiptFigures", () => {
     expect(figures?.received).toBe("19.95 GHO")
   })
 
+  it("states the tokens kept after the fee, the figure the review's You receive shows", () => {
+    const figures = unwindReceiptFigures(
+      {
+        totals: {
+          liquidityChange: -1n,
+          finalDebt: 0n,
+          healthFactor: 0n,
+          repaid: 584_480_000_000_000_000_000n,
+          received: [{ token: GHO, amount: 19_950_000_000_000_000_000n }],
+        },
+      },
+      market,
+      { ...(quote as object), fees: [{ symbol: "GHO", amount: 1.95, usd: 1.95 }] } as never,
+    )
+    expect(figures?.received).toBe("18.00 GHO")
+  })
+
   it("keeps the review's figures without the unwind's totals", () => {
     expect(unwindReceiptFigures({}, market, quote)).toBeNull()
     expect(

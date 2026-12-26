@@ -21,6 +21,8 @@ export type WalletRewards = {
   availablePoints: number
   redemption: RedemptionRules
   activeRedemptions: readonly { bps: number; endsAt: number }[]
+  /** Painted from this device's last read while the live one loads: shown, never spent. */
+  kept?: boolean
 }
 
 const NO_REWARDS: WalletRewards = {
@@ -62,6 +64,7 @@ function useLiveWalletRewards(walletId: string | null | undefined): WalletReward
               availablePoints: summary.availablePoints,
               redemption: summary.redemption,
               activeRedemptions: summary.activeRedemptions,
+              ...(live === undefined ? { kept: true } : {}),
             },
     [wallet, summary, live],
   )

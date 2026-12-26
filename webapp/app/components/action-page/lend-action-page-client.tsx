@@ -1,5 +1,6 @@
 "use client"
 
+import { withExecutedAmount } from "@/app/lib/action-system/executed-amount"
 import { useKeptDraft } from "@/app/lib/action-system/use-kept-draft"
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { isAddress } from "viem"
@@ -492,6 +493,7 @@ export function LendActionPageClient({
       if (result.receipt.status !== "success") throw new Error(result.receipt.error ?? t("Transaction failed"))
       // Withdrawing it all closes the position: the receipt says so, with what came back and the interest, never an APY or a zero balance.
       const closed = kind === "withdraw" && lendWithdrawCloses(preview)
+      const receiptPreviewUi = withExecutedAmount(executionPreviewUi, result.receipt.executedAmount, { symbol: market.asset.symbol, priceUsd: assetPriceUsd, digits: 4 })
       setSuccessUi({
         // The Swap's one small receipt: the amount, its rate and the hash; no barcode or rows card.
         compactReceipt: true,
@@ -503,7 +505,7 @@ export function LendActionPageClient({
           metrics: executionPreviewUi.metrics,
           href: dashboardHrefForProduct("lend"),
           primaryCtaLabel: successDashboardCtaLabel("lend"),
-          preview: closed ? { ...executionPreviewUi, rateLabel: "", rateValue: "" } : executionPreviewUi,
+          preview: closed ? { ...receiptPreviewUi, rateLabel: "", rateValue: "" } : receiptPreviewUi,
           verb: descriptor.primaryVerb,
           feeAction: feeActionForKind(kind),
           feeIncluded: result.receipt.feeIncluded,

@@ -23,6 +23,7 @@ import { PercentChips, QuickPickIcons, fractionAmount } from "@/app/components/a
 import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
 import { useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
+import { useSwapWalletSteps } from "@/app/lib/swap-system/use-swap-wallet-steps"
 import { feeUsdLabel } from "@/app/lib/action-system/wallet-flow"
 import {
   NATIVE_GAS_RESERVE_ETH,
@@ -174,7 +175,6 @@ export function SwapPageClient({
     : 0
   // "Balance" is what the wallet holds (the figure Home shows); only Max keeps the ETH gas reserve back.
   const walletBalanceAmount = inputBalance?.amount ?? 0
-  const gasCostLabel = useNetworkCostLabel("swap")
   const soldText =
     networkMode === "sandbox" && inputBalance
       ? sandboxSoldText(
@@ -209,6 +209,8 @@ export function SwapPageClient({
         })
       : null
   const quote = quoted && quoted.key === requestKey ? quoted.quote : null
+  const walletSteps = useSwapWalletSteps(swap, quote)
+  const gasCostLabel = useNetworkCostLabel("swap", { walletSteps })
   const priceImpactPct = quote ? shownPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
   const approvalRequired =
     validation.valid && inputAsset ? swap.requiresApproval(inputAsset.id, validation.amount) : false
@@ -309,6 +311,7 @@ export function SwapPageClient({
       blockedReason: networkGuard.blockedReason,
       validationErrors: [],
       warnings: [],
+      ...(walletSteps ? { walletSteps } : {}),
       // Keep the surfaced steps terse and standard — the same short vocabulary the other actions use — and drop the internal "refresh balances" step, which no other action exposes.
       executionSteps: [
         ...(approvalRequired ? [{ id: "approve", label: `Approve ${inputAsset.symbol}` }] : []),
@@ -332,6 +335,7 @@ export function SwapPageClient({
     t,
     validation,
     walletBalanceAmount,
+    walletSteps,
   ])
 
   const reviewBuy =

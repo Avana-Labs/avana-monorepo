@@ -167,36 +167,41 @@ export function mergeInFlightIntents(
 
 /** How long after a step (an approval, a Loop's pledge) the action it was sent for follows (the next wallet prompt of the same flow). */
 const STEP_FOLLOW_MS = 10 * 60_000
+/** A Loop sends its loop as soon as its pledge is mined: a pledge older than this before a loop was not that loop's. */
+const PLEDGE_FOLLOW_MS = 3 * 60_000
+/** The loops a pledge is sent for: an open or an increase, never a deleverage or a close. */
+const LOOP_OPENS: ReadonlySet<string> = new Set(["loop", "open"])
 /** Indexed rows carry block times: allow the chain's clock to run a little behind the wall clock. */
 const CLOCK_SKEW_MS = 60_000
 
-type Follower = { id?: string; at: number; product?: PortfolioActivityRow["product"] }
+type Follower = { id?: string; at: number; product?: PortfolioActivityRow["product"]; kind?: string }
 
 /** A step folds into the first action sent after it: an approval into any action, a pledge without a receipt of its own into the loop it was sent for. */
 function foldsInto(step: IntentActivityRow, next: Follower | undefined): boolean {
   if (!next) return false
   if (step.kind === "approve") return true
-  return step.kind === "pledge" && !step.token && next.product === "pool"
+  if (step.kind !== "pledge" || step.token || next.product !== "pool") return false
+  return (next.kind === undefined || LOOP_OPENS.has(next.kind)) && next.at - Date.parse(step.at) <= PLEDGE_FOLLOW_MS
 }
 
 /**
  * The in-flight rows with their tokens, from the receipt this browser showed for each hash, and without the steps of
- * an action: an approval, or a Loop's pledge, followed within ten minutes by an action row is that action's, so it
- * has no row of its own. An approval with no action after it keeps its own row, and never borrows another row's token
+ * an action: an approval followed within ten minutes by an action row, or a Loop's pledge followed within three by a
+ * loop open, is that action's, so it has no row of its own. An approval with no action after it keeps its own row, and never borrows another row's token
  * (a pledge's USDC fee approval read "Approve GHO").
  */
 export function withIntentTokens(
   rows: readonly IntentActivityRow[],
   hints: Readonly<Record<string, IntentToken>>,
-  others: readonly { at: string; token: IntentToken | null; product?: PortfolioActivityRow["product"] }[],
+  others: readonly { at: string; token: IntentToken | null; product?: PortfolioActivityRow["product"]; kind?: string }[],
 ): IntentActivityRow[] {
   const own = rows.map((row) => {
     const hint = hints[lower(row.txHash)]
     return hint?.symbol ? { ...row, token: hint } : row
   })
   const followers: Follower[] = [
-    ...own.flatMap((row) => (row.kind !== "approve" ? [{ id: row.id, at: Date.parse(row.at), product: row.product }] : [])),
-    ...others.map((other) => ({ at: Date.parse(other.at), product: other.product })),
+    ...own.flatMap((row) => (row.kind !== "approve" ? [{ id: row.id, at: Date.parse(row.at), product: row.product, kind: row.kind }] : [])),
+    ...others.map((other) => ({ at: Date.parse(other.at), product: other.product, kind: other.kind })),
   ]
     .filter((follower) => Number.isFinite(follower.at))
     .sort((a, b) => a.at - b.at)

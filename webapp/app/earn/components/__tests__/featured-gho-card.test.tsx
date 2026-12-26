@@ -29,7 +29,7 @@ describe("Featured GHO card", () => {
 
   it("shows the APY, the GHO deposited and a Deposit link to the GHO supply action", () => {
     const { getByText, getAllByRole, getByLabelText, queryByTestId, queryByText } = render(
-      <FeaturedGhoCard gho={{ marketId: "gho-b", supplyApyPct: 4, suppliedUsd: 2_500_000, riskPremiumApyPct: 0.55 }} />,
+      <FeaturedGhoCard gho={{ marketId: "sepolia-ethereum-gho", supplyApyPct: 4, suppliedUsd: 2_500_000, riskPremiumApyPct: 0.55 }} />,
     )
     expect(getByLabelText("GHO Savings")).toBeTruthy()
     expect(getByText("4.00%")).toBeTruthy()
@@ -39,7 +39,7 @@ describe("Featured GHO card", () => {
     // The card's own button from lg; below it the pinned bottom bar's (the phone rule: no buttons in cards).
     const links = getAllByRole("link", { name: "Deposit" })
     expect(links).toHaveLength(2)
-    for (const link of links) expect(link.getAttribute("href")).toBe("/earn/deposit")
+    for (const link of links) expect(link.getAttribute("href")).toBe("/earn/gho/deposit")
     expect(links[0]).toHaveClass("max-lg:hidden", "bg-[#2EBA4A]", "text-white")
     expect(links[1]!.closest("[data-frame='mobile-bar']")).not.toBeNull()
   })

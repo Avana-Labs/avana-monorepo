@@ -20,7 +20,7 @@ import {
   borrowablePremiumLabel,
   borrowSpokeName,
   formatBorrowPairLabel,
-  formatMaxLtvPct,
+  formatPoolMaxLtvPct,
   riskPremiumLabel,
 } from "@/app/lib/borrow-market-rows"
 import { formatApy, formatMultiple, formatPercent, localizeFigureLabel } from "@/app/lib/format"
@@ -154,7 +154,7 @@ function getSearchResults(
       .filter((part) => part && part.trim())
       .join(" / "),
     eyebrow: "Collateral pool",
-    metric: `${formatMaxLtvPct(pool.ltv)} ${t("Max LTV")}`,
+    metric: `${formatPoolMaxLtvPct(pool)} ${t("Max LTV")}`,
     href: marketHref("pool", pool.id),
     keywords: `${pool.name} ${pool.venue} ${pool.spoke} collateral lp pool liquidity ${pool.borrowableTokens
       .map((token) => token.symbol)

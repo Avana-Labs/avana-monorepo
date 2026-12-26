@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, render, renderHook, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("next/navigation", () => ({
@@ -9,10 +9,11 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (text: string) => text }) }))
 
 import type { LendAssetRow } from "@/app/lib/data/lend-rows"
-import { LendSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
+import { AvanaIdentityContext, LendSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
+import { TransactAccessContext } from "@/app/lib/transact-access"
 import { asViewer } from "@/app/components/__tests__/wallet-viewer-test-utils"
 import { LendAssetSpokes } from "../lend-asset-spokes"
-import { ownDepositsByMarket } from "../use-own-lend-deposits"
+import { ownDepositsByMarket, useOwnLendDeposits } from "../use-own-lend-deposits"
 
 afterEach(() => cleanup())
 
@@ -77,5 +78,33 @@ describe("ownDepositsByMarket", () => {
     expect(byMarket.get("lend-gho")).toBe(20)
     expect(bySymbol.get("gho")).toBe(30)
     expect(byMarket.has("lend-usdc")).toBe(false)
+  })
+})
+
+describe("useOwnLendDeposits", () => {
+  it("drops the last wallet's deposit at once on a wallet switch, even when the new wallet's read fails", async () => {
+    const readPortfolioLend = vi.fn((wallet: string) =>
+      wallet === "w1"
+        ? Promise.resolve({ investments: [investment("lend-gho", "GHO", 50)], positions: [], strategyBuckets: [], history: [] })
+        : Promise.reject(new Error("read failed")),
+    )
+    const lend = { state: {}, transactionHistory: [], readAdapter: { readPortfolioLend } }
+    let walletId = "w1"
+    const { result, rerender } = renderHook(() => useOwnLendDeposits(), {
+      wrapper: ({ children }) => (
+        <TransactAccessContext.Provider value="ready">
+          <AvanaIdentityContext.Provider value={{ walletId, walletAddress: "0x1" }}>
+            <LendSessionContext.Provider value={lend as never}>{children}</LendSessionContext.Provider>
+          </AvanaIdentityContext.Provider>
+        </TransactAccessContext.Provider>
+      ),
+    })
+    await waitFor(() => expect(result.current({ marketId: "lend-gho", symbol: "GHO" })).toBe(50))
+    walletId = "w2"
+    rerender()
+    expect(result.current({ marketId: "lend-gho", symbol: "GHO" })).toBeUndefined()
+    await waitFor(() => expect(readPortfolioLend).toHaveBeenCalledWith("w2"))
+    await Promise.resolve()
+    expect(result.current({ marketId: "lend-gho", symbol: "GHO" })).toBeUndefined()
   })
 })

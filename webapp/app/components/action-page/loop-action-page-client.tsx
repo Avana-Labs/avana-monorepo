@@ -204,7 +204,7 @@ function receiptMetrics(t: (key: string) => string, result: LoopTransactionResul
 export function unwindReceiptFigures(
   result: Pick<LoopTransactionResult, "totals">,
   market: Pick<LoopMarket, "token0" | "token1" | "debt">,
-  quote: Pick<LoopTransactionPreview, "after">,
+  quote: Pick<LoopTransactionPreview, "after"> & Partial<Pick<LoopTransactionPreview, "fees">>,
 ): { repaid: number | null; debtAfter: number; debtAfterUsd: number | null; leverage: number | null; received: string | null } | null {
   const totals = result.totals
   if (!totals || totals.repaid === undefined) return null
@@ -216,10 +216,16 @@ export function unwindReceiptFigures(
   const leverage =
     debtAfterUsd != null && collateral > 0 && collateral - debtAfterUsd > 0 ? collateral / (collateral - debtAfterUsd) : null
   const tokens = [market.debt, market.token0, market.token1]
+  // The fee leaves the wallet after the transfers in, so what is kept is net of it, as the review's "You receive".
+  const feeLeft = new Map<string, number>()
+  for (const fee of quote.fees ?? []) feeLeft.set(fee.symbol, (feeLeft.get(fee.symbol) ?? 0) + Math.max(0, fee.amount))
   const received = (totals.received ?? []).flatMap(({ token, amount }) => {
     const known = tokens.find((entry) => entry.address.toLowerCase() === token.toLowerCase())
-    const value = known ? units(amount, known.decimals) : 0
-    return known && value > 0 ? [smallTokenFigure(value, known.symbol)] : []
+    const gross = known ? units(amount, known.decimals) : 0
+    const fee = known ? Math.min(gross, feeLeft.get(known.symbol) ?? 0) : 0
+    if (known && fee > 0) feeLeft.set(known.symbol, (feeLeft.get(known.symbol) ?? 0) - fee)
+    const value = gross - fee
+    return known && value > 1e-9 ? [smallTokenFigure(value, known.symbol)] : []
   })
   return {
     repaid: units(totals.repaid, market.debt.decimals),

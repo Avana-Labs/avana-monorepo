@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 vi.mock("@/app/components/action-page/action-metric-help", () => ({ ActionMetricHelp: () => null }))
 vi.mock("@/app/lib/umbrella/session", () => ({
-  useUmbrella: () => ({ account: "0x00000000000000000000000000000000000000aa", busy: false, act: vi.fn() }),
+  useUmbrella: () => ({ account: "0x00000000000000000000000000000000000000aa", busy: false, live: true, act: vi.fn() }),
 }))
 
 import { UmbrellaSuppliedShares } from "../SuppliedShares"

@@ -281,7 +281,8 @@ export function UmbrellaSidebar({
     !!position &&
     !blockedReason &&
     !amountReason &&
-    !session.busy
+    !session.busy &&
+    session.live
   const nextStep: ActionNextStep | null = amountReason
     ? { reason: amountReason }
     : entry.marketError || entry.walletError

@@ -55,9 +55,10 @@ describe("the withdraw receipt", () => {
     riskPremiumApy: 0.0099,
   })
 
-  it("states the Position APY with its premium, as Portfolio's Net APY, and no separate premium", () => {
-    expect(review.rateLabel).toBe("Position APY")
-    expect(review.rateValue).toBe("5.04%")
+  it("states the Deposit APY with its green premium, as Deposit does", () => {
+    expect(review.rateLabel).toBe("Deposit APY")
+    expect(review.rateValue).toBe("4.05%")
+    expect(review.metrics.find((row) => row.id === "risk-premium")).toMatchObject({ value: "+0.99%", tone: "positive" })
     const success = mapBorrowSuccessToActionUi({
       title: "Withdraw successful",
       receiptHash: "sim-1",
@@ -65,8 +66,7 @@ describe("the withdraw receipt", () => {
       href: "/portfolio",
       preview: review,
     })
-    expect(success.receiptContext).toMatchObject({ rateLabel: "Position APY", rateValue: "5.04%" })
-    expect(success.receiptContext?.ratePremium).toBeUndefined()
+    expect(success.receiptContext).toMatchObject({ rateLabel: "Deposit APY", rateValue: "4.05%", ratePremium: "+0.99%" })
   })
 
   it("keeps the review's balance and market rows", () => {

@@ -10,7 +10,7 @@ import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { syntheticBlockFromTime } from "@/app/lib/action-system/synthetic-receipt"
 import { NETWORK_COST_UNAVAILABLE, useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { networkCostText } from "@/app/lib/action-system/network-cost-text"
-import { actionPaidEth } from "@/app/lib/action-system/action-transactions"
+import { actionPaidEth, actionTransactionHashes } from "@/app/lib/action-system/action-transactions"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { chainExplorerBase, explorerButtonLabel, explorerTxUrl, REAL_TX_HASH } from "@/app/lib/activity/receipt-links"
 import { rememberIntentToken } from "@/app/lib/activity/intent-token-hints"
@@ -52,13 +52,15 @@ export function ActionSuccessStage({
     paidEth: number
   } | null>(null)
   const chainId = success.receiptChainId
+  // This action's own hashes, approvals first, kept from the moment its receipt opens: the shared list starts over with the next action.
+  const [sent] = useState(actionTransactionHashes)
   useEffect(() => {
     if (chainId === undefined || !hash || !/^0x[0-9a-fA-F]{64}$/.test(hash)) return
     const client = chainPublicClient(chainId)
     if (!client) return
     let cancelled = false
     void client.getTransactionReceipt({ hash: hash as Hex }).then(async (receipt) => {
-      const [block, paidEth] = await Promise.all([client.getBlock({ blockNumber: receipt.blockNumber }), actionPaidEth(client, chainId, hash)])
+      const [block, paidEth] = await Promise.all([client.getBlock({ blockNumber: receipt.blockNumber }), actionPaidEth(client, chainId, hash, sent)])
       if (cancelled) return
       setConfirmed({
         hash,
@@ -69,7 +71,7 @@ export function ActionSuccessStage({
       })
     }).catch(() => {})
     return () => { cancelled = true }
-  }, [chainId, hash])
+  }, [chainId, hash, sent])
   const [simulatedAt] = useState(() => Date.now())
   // Every Sandbox receipt is simulated, a swap's too, though its hash looks mined (it had no Block or date rows).
   const sandbox = useNetworkMode() === "sandbox"

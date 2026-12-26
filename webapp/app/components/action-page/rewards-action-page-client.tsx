@@ -124,7 +124,8 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
   const previewUi: ActionPreviewUi | null = useMemo(() => {
     if (!quote) return null
     return mapRewardsRedeemPreviewToActionUi({
-      allowed: quote.reason == null,
+      // Points kept from the last visit never redeem: the live read says what the wallet holds.
+      allowed: quote.reason == null && !rewards?.kept,
       points: quote.points,
       labels: {
         points: formatPoints(quote.availablePoints),
@@ -135,7 +136,7 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
       blockedReason: quote.reason,
       ...(blocksNote ? { warning: blocksNote } : {}),
     })
-  }, [quote, formatPoints, formatBps, formatDate, blocksNote])
+  }, [quote, rewards?.kept, formatPoints, formatBps, formatDate, blocksNote])
 
   const handleBack = useCallback(() => {
     if (stage === "review") {

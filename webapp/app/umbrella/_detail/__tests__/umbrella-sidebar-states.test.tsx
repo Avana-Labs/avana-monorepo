@@ -70,6 +70,7 @@ function session(entries: UmbrellaEntry[], overrides: Partial<UmbrellaSession> =
     entries,
     transaction: undefined,
     busy: false,
+    live: true,
     ...overrides,
   } as unknown as UmbrellaSession
 }
@@ -217,6 +218,20 @@ describe("Umbrella action card states", () => {
     )
     expect(mainButton()).toBeDisabled()
     expect(mainButton()).not.toHaveTextContent("Loading")
+  })
+
+  it("waits for the chain read before a kept copy's figures can be acted on", () => {
+    const { rerender } = renderSidebar(session([entry()], { live: false }))
+    fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: "1" } })
+    expect(mainButton()).toBeDisabled()
+    rerender(
+      <TransactAccessContext.Provider value="ready">
+        <UmbrellaContext.Provider value={session([entry()])}>
+          <UmbrellaSidebar marketId="umbrella-gho" onMarketChange={() => undefined} initialTab="stake" />
+        </UmbrellaContext.Provider>
+      </TransactAccessContext.Provider>,
+    )
+    expect(mainButton()).toBeEnabled()
   })
 
   it("keeps its own button for a wallet on another chain: no switch step", () => {

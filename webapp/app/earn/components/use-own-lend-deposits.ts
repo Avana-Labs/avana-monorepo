@@ -39,27 +39,27 @@ export function useOwnLendDeposits(): OwnDepositFor {
   const lend = useContext(LendSessionContext)
   const connected = useWalletConnected()
   const priceFor = useCanonicalPriceFor()
-  const [data, setData] = useState<PortfolioLendTabData | null>(null)
-
   const adapter = lend?.readAdapter
   const state = lend?.state
   const history = lend?.transactionHistory
+  // Held with the wallet and network it was read for: another wallet's figure is never shown, not even while its own loads.
+  const [read, setRead] = useState<{ walletId: string; adapter: unknown; data: PortfolioLendTabData | null } | null>(null)
   useEffect(() => {
-    if (!connected || !walletId || !adapter) {
-      setData(null)
-      return
-    }
+    if (!connected || !walletId || !adapter) return
     let cancelled = false
     adapter.readPortfolioLend(walletId).then(
       (next) => {
-        if (!cancelled) setData(next)
+        if (!cancelled) setRead({ walletId, adapter, data: next })
       },
-      () => undefined,
+      () => {
+        if (!cancelled) setRead((held) => (held?.walletId === walletId && held.adapter === adapter ? held : null))
+      },
     )
     return () => {
       cancelled = true
     }
   }, [adapter, connected, history, state, walletId])
+  const data = read && read.walletId === walletId && read.adapter === adapter ? read.data : null
 
   return useMemo(() => {
     if (!data || !connected) return NONE

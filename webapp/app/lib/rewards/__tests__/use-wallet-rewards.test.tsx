@@ -51,6 +51,11 @@ describe("wallet reward points", () => {
     expect(result.current?.availablePoints).toBe(120)
     expect(result.current?.completedQuests.has("connect-wallet")).toBe(true)
     expect(result.current?.historyChecked).toBe(true)
+    // Shown, never spent: Redeem waits for the live read.
+    expect(result.current?.kept).toBe(true)
+    useQuery.mockImplementation(() => SUMMARY)
+    const live = renderHook(() => useWalletRewards(WALLET))
+    expect(live.result.current?.kept).toBeUndefined()
   })
 
   it("still loads on a first visit", () => {

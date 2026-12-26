@@ -23,6 +23,22 @@ afterEach(() => {
 })
 
 describe("RowMoreMenuPanel", () => {
+  it("opens without scrolling the page: every focus it moves keeps the page still", async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, "focus")
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    render(<RowMoreMenuPanel label="Manage GHO / USDC" items={[{ label: "Repay", icon: "repay", href: "/borrow/gho-usdc/repay" }]} />)
+    const button = screen.getByTestId("row-more-menu")
+    await act(async () => {
+      fireEvent.pointerDown(button, { button: 0, ctrlKey: false, pointerType: "mouse" })
+    })
+    const menu = await screen.findByRole("menu")
+    await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true))
+    expect(focus.mock.calls.length).toBeGreaterThan(0)
+    for (const [options] of focus.mock.calls) expect(options).toEqual({ preventScroll: true })
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+
   it("gives focus back to its button on close without scrolling the page", async () => {
     render(<RowMoreMenuPanel label="Manage GHO / USDC" items={[{ label: "Repay", icon: "repay", href: "/borrow/gho-usdc/repay" }]} defaultOpen />)
     const button = screen.getByTestId("row-more-menu")

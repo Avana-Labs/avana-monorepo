@@ -5,6 +5,8 @@ import { useBorrowSession } from "@/app/lib/borrow-system/use-borrow-session"
 import { useLendSession } from "@/app/lib/lend-system/use-lend-session"
 import { useLoopSession } from "@/app/lib/loop-system/use-loop-session"
 import { useSwapSession } from "@/app/lib/swap-system/use-swap-session"
+import { setActionLinkScope } from "@/app/lib/action-system/action-links"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { useAvanaSession } from "./use-avana-session"
 import {
   AvanaIdentityContext,
@@ -19,6 +21,9 @@ import type { AvanaIdentity, AvanaSessions } from "./avana-sessions-provider"
 /** Mounts the per-wallet Borrow, Lend, Swap and Loop state. Markets are filled from services/convex by `ConvexMarketSnapshotHydrators`; wallet positions and balances stay empty until the chain reads are wired. */
 export function AvanaSessionsProvider({ walletId, children }: { walletId?: string; children: ReactNode }) {
   const avana = useAvanaSession(walletId)
+  const mode = useNetworkMode()
+  // Before the pages under it write their action links: each link is this network's and this wallet's.
+  setActionLinkScope(`${mode ?? ""}:${avana.walletId.toLowerCase()}`)
   const borrow = useBorrowSession({ walletId: avana.walletId })
   const lend = useLendSession({ walletId: avana.walletId })
   const swap = useSwapSession({ walletId: avana.walletId })

@@ -35,6 +35,27 @@ describe("notification dot", () => {
     expect(result.current).toBe(1)
   })
 
+  it("lights the dot again for an alert that left the list and came back", async () => {
+    const store = await freshStore()
+    const { result } = renderHook(() => store.useUnreadNotifications())
+    act(() => store.setUnreadNotifications(WALLET, ["health-low:a"], true))
+    act(() => store.markNotificationsSeen())
+    expect(result.current).toBe(0)
+    // A loading frame lists nothing and forgets nothing.
+    act(() => store.setUnreadNotifications(WALLET, [], false))
+    act(() => store.setUnreadNotifications(WALLET, ["health-low:a"], true))
+    expect(result.current).toBe(0)
+    // The position recovered, then fell again.
+    act(() => store.setUnreadNotifications(WALLET, [], true))
+    act(() => store.setUnreadNotifications(WALLET, ["health-low:a"], true))
+    expect(result.current).toBe(1)
+    // Forgotten on this device too, not only in this tab.
+    const reloaded = await freshStore()
+    const again = renderHook(() => reloaded.useUnreadNotifications())
+    act(() => reloaded.setUnreadNotifications(WALLET, ["health-low:a"], true))
+    expect(again.result.current).toBe(1)
+  })
+
   it("keeps each wallet's read items apart", async () => {
     const store = await freshStore()
     store.setUnreadNotifications(WALLET, ["rewards-ready"])

@@ -37,13 +37,18 @@ function publish() {
   for (const listener of listeners) listener()
 }
 
-/** The items that need the wallet now (null wallet: none). */
-export function setUnreadNotifications(wallet: string | null, ids: readonly string[]): void {
+/** The items that need the wallet now (null wallet: none). `listed`: `ids` is the wallet's whole read list, not a loading frame. */
+export function setUnreadNotifications(wallet: string | null, ids: readonly string[], listed = false): void {
   if (wallet?.toLowerCase() !== owner) {
     owner = wallet?.toLowerCase() ?? null
     seen = owner ? readSeen(owner) : new Set()
   }
   current = owner ? ids : []
+  // An item that left the list is forgotten, so the same alert lights the dot again when it comes back.
+  if (owner && listed && [...seen].some((id) => !ids.includes(id))) {
+    seen = new Set([...seen].filter((id) => ids.includes(id)))
+    safeSetItem(SEEN_KEY + owner, JSON.stringify([...seen]))
+  }
   publish()
 }
 

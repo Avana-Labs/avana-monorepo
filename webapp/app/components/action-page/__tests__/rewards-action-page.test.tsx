@@ -157,6 +157,13 @@ describe("the redeem page", () => {
     expect(primary()).toHaveTextContent("Min 1,000 AVA")
   })
 
+  it("cannot redeem points kept from the last visit until the live read lands", () => {
+    state.rewards = { ...wallet({ availablePoints: 9000 }), kept: true }
+    render(<RewardsActionPageClient />)
+    type("1000")
+    expect(primary().disabled).toBe(true)
+  })
+
   it("cannot continue at the discount limit", () => {
     state.rewards = wallet({ availablePoints: 9000, activeRedemptions: [{ bps: 2, endsAt: 1_900_000_000_000 }] })
     render(<RewardsActionPageClient />)

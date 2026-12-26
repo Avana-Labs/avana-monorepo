@@ -206,6 +206,7 @@ export function BorrowActionPageClient({
   initialDebtId,
   lpPairSymbols,
   assetSymbolHint,
+  onMarketChange,
 }: {
   kind: Extract<ActionKind, "borrow" | "repay" | "supply" | "remove" | "claim">
   closeHref?: string
@@ -220,6 +221,8 @@ export function BorrowActionPageClient({
   initialDebtId?: string
   lpPairSymbols?: readonly [string, string]
   assetSymbolHint?: string
+  /** The pool the form is on, each time it changes: the action's address keeps it for a reload. */
+  onMarketChange?: (marketId: string) => void
 }) {
   const descriptor = getActionDescriptor("borrow", kind)
   useFrontendFeeRules()
@@ -335,6 +338,9 @@ export function BorrowActionPageClient({
       : (resolvedInitialMarket ??
           (hasInvalidInitialMarket || kind !== "supply" ? "" : (session.collateralPools[0]?.id ?? ""))),
   )
+  useEffect(() => {
+    if (marketId) onMarketChange?.(marketId)
+  }, [marketId, onMarketChange])
   const adoptedLinkedMarketRef = useRef(false)
   useLayoutEffect(() => {
     if (adoptedLinkedMarketRef.current || embedded || !initialMarketId || initialAssetId || hasInvalidInitialMarket) return
@@ -1612,6 +1618,16 @@ export function BorrowActionPageClient({
           : { amountUsd: executedAmountUsd, amountUsdLabel: formatActionUsd(executedAmountUsd, { exact: true }) }),
         // A Remove receipt reads the dollars removed, not the percentage; its "You received" row says in what.
         ...(kind === "remove" ? { amountLabel: formatActionUsd(executedAmountUsd, { exact: true }) } : {}),
+        // A borrow or a repay reads the tokens the transaction moved, in the reviewed token.
+        ...((kind === "borrow" || kind === "repay") && result.receipt.executedAmount
+          ? {
+              amountLabel: formatActionAmount(
+                result.receipt.executedAmount,
+                executionPreviewUi.amountLabel.slice(executionPreviewUi.amountLabel.lastIndexOf(" ") + 1),
+                kind === "repay" ? 4 : undefined,
+              ),
+            }
+          : {}),
       }
 
       const pledgedUsd6 = kind === "borrow" ? pledgeFor(activeMarketId).pledgeLpUsd6 : undefined
@@ -1665,9 +1681,10 @@ export function BorrowActionPageClient({
   const wholePositionPledge = kind === "supply" && networkMode !== "sandbox"
   const pledgeFill = wholePositionPledge && pledgeAvailableUsd6 > 0n ? pledgeFillAmount(pledgeAvailableUsd6) : null
   // The whole position is the only amount: the field shows its value from the start, never a "0" that looks typeable.
+  // Only while configuring: a balance read landing at Review or on the receipt never rewrites the pledged amount.
   useEffect(() => {
-    if (pledgeFill) setAmount(pledgeFill)
-  }, [pledgeFill])
+    if (pledgeFill && stage === "configure") setAmount(pledgeFill)
+  }, [pledgeFill, stage])
   const handleActionMax = useCallback(() => {
     // Repay fills the selected debt from its raw USD6 value and price, with or without a preview: the exact amount owed, floored to 6 dp so it leaves no visible dust and never rounds above the debt.
     if (kind === "repay" && debtPosition) {

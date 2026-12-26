@@ -8,9 +8,10 @@ import { useNotificationDigest } from "./use-notification-digest"
 export default function UnreadNotificationsConnected({ wallet }: { wallet: string }) {
   const { digest } = useNotificationDigest()
   const ids = useMemo(() => digest?.needs.map((item) => item.id) ?? [], [digest])
+  const listed = Boolean(digest)
   useEffect(() => {
-    setUnreadNotifications(wallet, ids)
-  }, [wallet, ids])
+    setUnreadNotifications(wallet, ids, listed)
+  }, [wallet, ids, listed])
   useEffect(() => () => setUnreadNotifications(null, []), [])
   return null
 }

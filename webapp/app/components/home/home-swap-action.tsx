@@ -33,9 +33,11 @@ import { ACTION_INSET_CLASS } from "@/app/components/action-page/action-surface-
 import { shownPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
 import { useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
+import { useSwapWalletSteps } from "@/app/lib/swap-system/use-swap-wallet-steps"
 import { feeUsdLabel } from "@/app/lib/action-system/wallet-flow"
 import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import {
+  estimatedSwapFeeUsd,
   HIGH_PRICE_IMPACT_PCT,
   impactPctLabel,
   quoteStateOf,
@@ -174,9 +176,6 @@ export function HomeSwapAction({
     (balance) => balance.assetId === inputAsset?.id && balance.sourceType === "wallet",
   )
   const inputBalanceLabel = inputAsset && inputBalance ? formatAmount(inputBalance.amount) : null
-  // The gas comes in en-US digits ("~ $0.24"); it takes the viewer's, as the fee beside it does ("$0,00 · ~ $0,24").
-  const gasCostLabelEn = useNetworkCostLabel("swap")
-  const gasCostLabel = gasCostLabelEn ? localizeFigureLabel(gasCostLabelEn) : gasCostLabelEn
   const soldText =
     networkMode === "sandbox" && inputBalance
       ? sandboxSoldText(
@@ -212,6 +211,10 @@ export function HomeSwapAction({
       : null
   const current = quoted && quoted.key === requestKey ? quoted : null
   const quote = current?.quote ?? null
+  const walletSteps = useSwapWalletSteps(swap ?? {}, quote)
+  // The gas comes in en-US digits ("~ $0.24"); it takes the viewer's, as the fee beside it does ("$0,00 · ~ $0,24").
+  const gasCostLabelEn = useNetworkCostLabel("swap", { walletSteps })
+  const gasCostLabel = gasCostLabelEn ? localizeFigureLabel(gasCostLabelEn) : gasCostLabelEn
   const quoteReviewable = Boolean(current && !current.indicative)
   const priceImpactPct = quote ? shownPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
   const getQuote = swap?.getQuote
@@ -343,6 +346,7 @@ export function HomeSwapAction({
       blockedReason: networkGuard.blockedReason,
       validationErrors: [],
       warnings: [],
+      ...(walletSteps ? { walletSteps } : {}),
       executionSteps: [
         ...(approvalRequired ? [{ id: "approve", label: `Approve ${inputAsset.symbol}` }] : []),
         { id: "sign", label: t("Confirm in wallet") },
@@ -363,6 +367,7 @@ export function HomeSwapAction({
     swap,
     t,
     validation,
+    walletSteps,
   ])
 
   const submitSwap = useCallback(async () => {
@@ -519,8 +524,10 @@ export function HomeSwapAction({
       ? `1 ${inputAsset.symbol} = ${formatQuoteAmount(steadyOutput / quoteAmount)} ${outputAsset.symbol}`
       : null
   const outputAmount = steady.outputAmount ?? oracleEstimate
-  // With no quote yet (a guest), the fee is the front-end rate on the amount at its price.
-  const estimatedFeeUsd = quote ? swapFeeUsd(quote, inputPriceUsd, outputPriceUsd) : ((quoteAmount ?? 0) * inputPriceUsd * frontendFeeBps("swap")) / 10_000
+  // With no quote yet (a guest), the fee is the front-end rate on the tokens bought, as a quote takes it.
+  const estimatedFeeUsd = quote
+    ? swapFeeUsd(quote, inputPriceUsd, outputPriceUsd)
+    : estimatedSwapFeeUsd(outputAmount ?? 0, outputPriceUsd, frontendFeeBps("swap"))
   const fallbackFeeLabel = Number.isFinite(estimatedFeeUsd) ? feeUsdLabel(estimatedFeeUsd) : null
 
   const restriction =

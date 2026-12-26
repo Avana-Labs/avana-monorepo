@@ -53,6 +53,7 @@ export function ActionPageClient({
   initialDebtId,
   initialLeverage,
   embedded = false,
+  onMarketChange,
 }: {
   product: ActionProduct
   kind: ActionKind
@@ -65,6 +66,8 @@ export function ActionPageClient({
   initialLeverage?: string
   /** Inside another page (an Ask AI card): the action card alone, never the page's picker or its address (B1z13). */
   embedded?: boolean
+  /** A Borrow form's pool, each time it changes. */
+  onMarketChange?: (marketId: string) => void
 }) {
   if (!isValidAction(product, kind)) {
     const fallbackHref =
@@ -95,6 +98,7 @@ export function ActionPageClient({
         initialDebtId={initialDebtId}
         embedded={embedded}
         pledgeInPlace={embedded}
+        onMarketChange={onMarketChange}
       />
     )
   }

@@ -65,6 +65,7 @@ function renderTab(tab: UmbrellaActionKind, overrides: Record<string, unknown> =
     entries: [entry(overrides)],
     transaction: undefined,
     busy: false,
+    live: true,
   } as unknown as UmbrellaSession
   return render(
     <UmbrellaContext.Provider value={session}>
