@@ -8,6 +8,9 @@ const KEYS = [
   "Loan-to-value at which the position becomes eligible for liquidation.",
   "The approval reverted.",
   "The wallet did not return the transaction.",
+  "The pledge reverted.",
+  "Still pending",
+  "Still pending. Check Activity for the result.",
 ]
 
 describe("onboarding welcome and risk texts", () => {
