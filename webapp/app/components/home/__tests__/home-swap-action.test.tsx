@@ -8,6 +8,7 @@ import { TokenPricesContext } from "@/app/lib/prices/token-prices-context"
 import { SwapSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { sandboxSwapCalls } from "@/app/lib/sandbox-mode/swap-bridge"
 import { MockSwapProvider } from "@sandbox/app/lib/swap-system/quote-provider"
+import { sandboxBaselinePriceUsd } from "@sandbox/app/lib/prices/sandbox-baseline-prices"
 
 const { loadPicker } = vi.hoisted(() => ({ loadPicker: vi.fn() }))
 vi.mock("next/dynamic", () => ({
@@ -97,8 +98,42 @@ it("previews a guest swap at oracle prices without loading a wallet session", as
   const picker = await screen.findByRole("dialog")
   fireEvent.click(within(picker).getByRole("option", { name: "USD Coin (USDC)" }))
   fireEvent.change(screen.getByRole("textbox", { name: "Sell" }), { target: { value: "0.5" } })
-  expect(screen.getByRole("textbox", { name: "Buy" })).toHaveValue("1,500.00")
+  // $1,500 at oracle prices, less the 0.1% Avana fee a quote takes from the tokens bought; the fee line reads that $1.50.
+  expect(screen.getByRole("textbox", { name: "Buy" })).toHaveValue("1,498.50")
   expect(screen.getByText("Estimate at oracle prices")).toBeInTheDocument()
+  expect((await screen.findAllByTestId("action-details-closed")).at(-1)).toHaveTextContent("Avana fee $1.50")
+})
+
+// A wrap charges no Avana fee, so its estimate keeps the whole amount and the line reads $0.00.
+it("estimates ETH to WETH one to one with no Avana fee", async () => {
+  render(
+    <TransactAccessContext.Provider value="guest">
+      <TokenPricesContext.Provider value={{ eth: 3000, weth: 3000 }}>
+        <HomeSwapAction />
+      </TokenPricesContext.Provider>
+    </TransactAccessContext.Provider>,
+  )
+  fireEvent.click(screen.getByRole("button", { name: /^Buy asset/ }))
+  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("option", { name: "Wrapped Ether (WETH)" }))
+  fireEvent.change(screen.getByRole("textbox", { name: "Sell" }), { target: { value: "2" } })
+  expect(screen.getByRole("textbox", { name: "Buy" })).toHaveValue("2.00")
+  expect((await screen.findAllByTestId("action-details-closed")).at(-1)).toHaveTextContent("Avana fee $0.00")
+})
+
+// "1e18" in Sell became 118: the "e" was dropped and the digits after it joined the 1.
+it("reads a pasted exponent as its amount and refuses an e typed after a digit", () => {
+  render(
+    <TransactAccessContext.Provider value="guest">
+      <TokenPricesContext.Provider value={{ eth: 3000, usdc: 1 }}>
+        <HomeSwapAction />
+      </TokenPricesContext.Provider>
+    </TransactAccessContext.Provider>,
+  )
+  const sell = screen.getByRole("textbox", { name: "Sell" })
+  fireEvent.change(sell, { target: { value: "2e3" } })
+  expect(sell).toHaveValue("2000")
+  fireEvent.change(sell, { target: { value: "2000e" } })
+  expect(sell).toHaveValue("2000")
 })
 
 // The home Swap card shows the same collapsed quote row as /actions/swap once its server quote is in.
@@ -279,4 +314,40 @@ it("a link that names only the Buy token sells a token the wallet holds", () => 
   )
   expect(screen.getByRole("button", { name: /^Sell asset/ })).toHaveAccessibleName(/^Sell asset:\s*USDC$/)
   expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveAccessibleName(/^Buy asset:\s*ETH$/)
+})
+
+it("says in one line when the quote is far from the market price, and nothing when it is not", async () => {
+  for (const [ethPrice, shown] of [
+    [sandboxBaselinePriceUsd("ETH") * 0.9, true],
+    [sandboxBaselinePriceUsd("ETH"), false],
+  ] as const) {
+    const engine = new MockSwapProvider()
+    const quote = vi.fn((request: Record<string, unknown>) => engine.getQuote({ ...(request as never), walletId: "w" }))
+    const session = {
+      walletId: "w",
+      isHydrated: true,
+      swapsAvailable: true,
+      walletBalances: [{ id: "w:eth", walletId: "w", assetId: "eth", amount: 7.5, sourceType: "wallet" }],
+      transactionHistory: [],
+      requiresApproval: () => false,
+      approve: vi.fn(),
+      hydrateBalances: vi.fn(),
+      ...sandboxSwapCalls({ getQuote: quote, getIndicativeQuote: quote, executeSwap: vi.fn() }),
+    } as never
+    render(
+      <TokenPricesContext.Provider value={{ eth: ethPrice, usdc: sandboxBaselinePriceUsd("USDC") }}>
+        <SwapSessionContext.Provider value={session}>
+          <HomeSwapAction />
+        </SwapSessionContext.Provider>
+      </TokenPricesContext.Provider>,
+    )
+    fireEvent.click(screen.getByRole("button", { name: /^Buy asset/ }))
+    const picker = await screen.findByRole("dialog")
+    fireEvent.click(within(picker).getByRole("option", { name: "USD Coin (USDC)" }))
+    fireEvent.change(screen.getByRole("textbox", { name: "Sell" }), { target: { value: "1" } })
+    await screen.findByTestId("swap-quote-summary-toggle", undefined, { timeout: 3000 })
+    if (shown) expect(screen.getByTestId("swap-price-notice")).toHaveTextContent(/^Quote is [\d.,]+% above the market price$/)
+    else expect(screen.queryByTestId("swap-price-notice")).toBeNull()
+    cleanup()
+  }
 })

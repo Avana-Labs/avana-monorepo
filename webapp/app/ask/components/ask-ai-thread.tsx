@@ -1,6 +1,6 @@
 "use client"
 
-export { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
+export { ASK_AI_SUGGESTIONS, askAISuggestionsFor } from "./ask-ai-suggestions"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { canFocusTypingOnOpen } from "@/app/lib/ui/typing-focus"
 import { AskAIToolActivity, type AskAIToolStep } from "./ask-ai-tool-activity"
@@ -999,6 +999,7 @@ export function AskAIThread({
   loading = false,
   displayName = null,
   guest = false,
+  returning = false,
   title = null,
   model = null,
 }: {
@@ -1034,6 +1035,8 @@ export function AskAIThread({
   /** Onboarding `preferences.name` when signed in; guests pass null. */
   displayName?: string | null
   guest?: boolean
+  /** Has past chats: only then may the greeting welcome the person back. */
+  returning?: boolean
   title?: string | null
 }) {
   const { t } = useTranslation()
@@ -1069,8 +1072,8 @@ export function AskAIThread({
   }
   useEffect(() => () => forgetAskAIGreetingPick(), [])
   const greeting = useMemo(
-    () => formatAskAIGreeting(displayName, greetingAt.now, { guest, t, pick: greetingAt.pick }),
-    [displayName, greetingAt, guest, t],
+    () => formatAskAIGreeting(displayName, greetingAt.now, { guest, t, pick: greetingAt.pick, returning }),
+    [displayName, greetingAt, guest, returning, t],
   )
   const scrollSignature = (() => {
     const last = messages.at(-1)
@@ -1280,7 +1283,7 @@ export function AskAIThread({
                 <div className={ASK_AI_WELCOME_CLASS} data-testid="ask-ai-welcome">
                   <h1 className={ASK_AI_GREETING_CLASS}>{greeting}</h1>
                 </div>
-                {messagesRemaining === 0 ? null : <AskAIStarterRows className="md:hidden" onPick={(prompt) => void send(prompt)} />}
+                {messagesRemaining === 0 ? null : <AskAIStarterRows className="md:hidden" guest={guest} onPick={(prompt) => void send(prompt)} />}
               </>
             ) : (
               <>

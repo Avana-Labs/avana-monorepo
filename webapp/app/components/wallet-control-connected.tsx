@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 import { ConnectKitButton, useModal, useSIWE } from "connectkit"
 import { useAccount, useDisconnect } from "wagmi"
 import { ChevronDown } from "@/app/components/icons"
@@ -42,7 +42,7 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
   const isSignedIn = Boolean(siwe?.isSignedIn)
   const signingIn = Boolean(siwe?.isLoading)
   const { isWrongNetwork } = useWrongNetwork()
-  const { consumeAutoOpen, peekAutoOpen, openRequest } = useWalletGate()
+  const { consumeAutoOpen, openRequest } = useWalletGate()
   const { address: accountAddress, status: accountStatus } = useAccount()
   const { disconnect } = useDisconnect()
   const sessionWallet = useSiweToken()?.wallet
@@ -114,20 +114,17 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
 
   // It stays pending here while wagmi restores a saved connection, so an effect re-run (StrictMode, a status change) never drops it; a wallet that reconnects needs no panel.
   const pendingOpenRef = useRef(false)
-  const [opening, setOpening] = useState(() => isOnScreen(size) && peekAutoOpen())
   useEffect(() => {
     if (!isOnScreen(size)) return
     if (consumeAutoOpen()) pendingOpenRef.current = true
     if (!pendingOpenRef.current) return
     if (accountStatus === "connected") {
       pendingOpenRef.current = false
-      setOpening(false)
       return
     }
     if (accountStatus === "reconnecting") return
     pendingOpenRef.current = false
     openTriesRef.current = 1
-    setOpening(true)
     setModalOpen(true)
   }, [openRequest, accountStatus, consumeAutoOpen, size, setModalOpen])
 
@@ -137,14 +134,10 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
     if (openTriesRef.current === 0) return
     if (modalOpen || accountStatus === "connected") {
       openTriesRef.current = 0
-      setOpening(false)
       return
     }
     if (accountStatus !== "disconnected") return
-    if (openTriesRef.current >= 3) {
-      setOpening(false)
-      return
-    }
+    if (openTriesRef.current >= 3) return
     const timer = window.setTimeout(() => {
       openTriesRef.current += 1
       setModalOpen(true)
@@ -169,8 +162,8 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
           )
         }
         if (!isConnected) {
-          // Both words share one box (WalletCtaText), so the header never moves.
-          const connecting = opening || modalOpen
+          // Both words share one box (WalletCtaText), so the header never moves. "Connecting…" only once a wallet is picked: an open wallet list is not a connection yet.
+          const connecting = accountStatus === "connecting"
           return (
             <Button
               type="button"

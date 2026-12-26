@@ -95,7 +95,7 @@ function ProgressRail({
   )
 }
 
-function Headline({ title, line, center = false }: { title: string; line?: string; center?: boolean }) {
+export function Headline({ title, line, center = false }: { title: string; line?: string; center?: boolean }) {
   return (
     <>
       <h1 className={TITLE_CLASS}>{title}</h1>

@@ -229,7 +229,7 @@ const POSITION_GROUP_ICONS: Record<string, LucideIcon> = {
 
 function SessionPositionContent({ quota }: { quota?: AskAIQuota | null }) {
   const { t } = useTranslation()
-  const { walletId, pending, groups } = usePositionSummary()
+  const { walletId, groupsPending, groups } = usePositionSummary()
   const amount = useWalletAmount()
   return (
     <div className="flex flex-col pb-3" data-testid="ask-ai-position">
@@ -245,10 +245,11 @@ function SessionPositionContent({ quota }: { quota?: AskAIQuota | null }) {
               icon={POSITION_GROUP_ICONS[group.key] ?? Wallet}
               label={
                 <>
-                  {t(group.label)} <span className="text-muted-foreground">· {group.count}</span>
+                  {t(group.label)}
+                  {groupsPending ? null : <span className="text-muted-foreground"> · {group.count}</span>}
                 </>
               }
-              value={pending ? <Skeleton className="h-4 w-14" /> : <FitFigure value={amount(group.usd)} />}
+              value={groupsPending ? <Skeleton className="h-4 w-14" /> : <FitFigure value={amount(group.usd)} />}
               data-testid="ask-ai-position-row"
             />
           ))}

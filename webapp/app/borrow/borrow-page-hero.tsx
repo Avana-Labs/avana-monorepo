@@ -12,6 +12,7 @@ import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { MOBILE_EDGE_RAIL_CLASS } from "@/app/lib/ui/horizontal-rail"
 import { cn } from "@/lib/utils"
 import { HeroMarketCard } from "./borrow-hero-market-card"
+import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import { BorrowHeroLiveMetrics } from "./borrow-hero-live-metrics"
 import { shownBelow, shownFrom, useWindowTier } from "@/app/lib/ui/use-window-tier"
 import { useFirstScreenCount } from "@/app/lib/navigation/first-screen"
@@ -39,6 +40,14 @@ function buildHeroCards(
     ? pageData.poolCatalog.filter((pool) => borrowPoolFilterItem(pool).chains.includes(onlyChain))
     : pageData.poolCatalog
   const byTvl = [...catalog].sort((a, b) => b.tvlUsd - a.tvlUsd)
+  // A pair listed at more than one venue (WBTC / USDC on Uniswap v3 and v2) names its venue, so the two cards tell apart.
+  const pairCounts = new Map<string, number>()
+  for (const pool of catalog) {
+    const pair = formatBorrowPairLabel(pool)
+    pairCounts.set(pair, (pairCounts.get(pair) ?? 0) + 1)
+  }
+  const venueOf = (pool: ExplorePool, pair: string) =>
+    (pairCounts.get(pair) ?? 0) > 1 ? (heroVenueLabel(pool.venue.split(" · ")[0], pool.spokeLabel, pool.dexLabel) ?? undefined) : undefined
 
   const used = new Set<string>()
   const take = (pool: ExplorePool | null | undefined): ExplorePool | null => {
@@ -61,6 +70,7 @@ function buildHeroCards(
       href: borrowMarketDetailPath(pool.id),
       pool,
       title: formatBorrowPairLabel(pool),
+      venue: venueOf(pool, formatBorrowPairLabel(pool)),
       value: `${formatPoolMaxLtvPct(pool)} ${labels.maxLtv}`,
       delta: `${formatApy(averageApr(pool))} ${labels.feeApr}`,
       deltaTitle: labels.feeAprTitle,

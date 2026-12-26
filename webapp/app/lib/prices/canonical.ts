@@ -12,8 +12,26 @@ function normalizePrices(next: Record<string, number>): Record<string, number> {
   return out
 }
 
+const listeners = new Set<() => void>()
+
+function samePrices(a: Record<string, number>, b: Record<string, number>): boolean {
+  const keys = Object.keys(a)
+  return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key])
+}
+
 export function setCanonicalPrices(next: Record<string, number>): void {
-  priceStore = normalizePrices(next)
+  const normalized = normalizePrices(next)
+  if (samePrices(priceStore, normalized)) return
+  priceStore = normalized
+  for (const listener of [...listeners]) listener()
+}
+
+/** Called after each change of the store, so a reader outside React (the Sandbox engine) follows the same prices. */
+export function subscribeCanonicalPrices(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
 }
 
 /** Empty the store (used by test setup to prevent cross-test leakage). */

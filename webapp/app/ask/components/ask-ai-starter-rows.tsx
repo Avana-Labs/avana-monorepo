@@ -2,15 +2,16 @@
 
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
-import { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
+import { ASK_AI_SUGGESTIONS, askAISuggestionsFor } from "./ask-ai-suggestions"
 
 export const ASK_AI_STARTERS = ASK_AI_SUGGESTIONS.slice(0, 3)
 
-export function AskAIStarterRows({ onPick, className }: { onPick?: (prompt: string) => void; className?: string }) {
+export function AskAIStarterRows({ onPick, className, guest = false }: { onPick?: (prompt: string) => void; className?: string; guest?: boolean }) {
   const { t } = useTranslation()
+  const starters = guest ? askAISuggestionsFor(true).slice(0, 3) : ASK_AI_STARTERS
   return (
     <div className={cn("flex flex-col pb-2", className)} data-testid="ask-ai-starters">
-      {ASK_AI_STARTERS.map(({ icon: Icon, prompt }) => (
+      {starters.map(({ icon: Icon, prompt }) => (
         <button
           key={prompt}
           type="button"

@@ -1,4 +1,4 @@
-import type { Hex, Log } from "viem"
+import { toEventSelector, type Address, type Hex, type Log } from "viem"
 import { isBatchUnsupported, markBatchRefused } from "./atomic-batch"
 import type { CallQueue, QueuedCall, RouterCall, RouterChain, RouterWallet } from "./pull"
 import { revertReason } from "./revert-reason"
@@ -82,7 +82,9 @@ async function sendSingle(args: SendArgs, reportWaiting = true): Promise<SentRou
   const receipt = await chain.waitForReceipt(hash)
   // Sped up in the wallet: the new hash is the one Activity follows.
   if (receipt.hash) args.onSubmitted?.(receipt.hash)
-  return { hash: receipt.hash ?? hash, status: receipt.status, logs: receipt.logs, result: simulated.data }
+  const inner = receipt.status === "success" ? innerOutcome(receipt.logs, wallet.account) : "reverted"
+  if (inner === "unknown") throw new StillPendingError(receipt.hash ?? hash)
+  return { hash: receipt.hash ?? hash, status: inner === "success" ? "success" : "reverted", logs: receipt.logs, result: simulated.data }
 }
 
 async function sendBatch(args: SendArgs, batch: CallQueue, queued: QueuedCall[], after: RouterCall[]): Promise<SentRouterCall> {
@@ -123,8 +125,39 @@ async function sendBatch(args: SendArgs, batch: CallQueue, queued: QueuedCall[],
   submitted(hash)
   const receipt = await chain.waitForReceipt(hash)
   if (receipt.hash) submitted(receipt.hash)
-  const status = landed.status === "success" && receipt.status === "success" ? "success" : "reverted"
-  return { hash: receipt.hash ?? hash, status, logs: receipt.logs, result: simulated?.ok ? simulated.data : "0x" }
+  const inner = landed.status === "success" && receipt.status === "success" ? innerOutcome(receipt.logs, wallet.account) : "reverted"
+  // A smart wallet's bundle that landed with nothing of the batch in it: never shown as done; Activity has the result.
+  if (inner === "unknown") throw new StillPendingError(receipt.hash ?? hash)
+  return { hash: receipt.hash ?? hash, status: inner === "success" ? "success" : "reverted", logs: receipt.logs, result: simulated?.ok ? simulated.data : "0x" }
+}
+
+/** ERC-4337 EntryPoints (v0.6, v0.7, v0.8): a smart wallet's bundle is sent through one of them. */
+const ENTRY_POINTS = new Set(["0x5ff137d4b0fdcd49dca30c7cf57e578a026d2789", "0x0000000071727de22e5e9d8baf0edac6f37da032", "0x4337084d9e255ff0702461cf8895ce9e3b5ff108"])
+const USER_OPERATION_EVENT = toEventSelector("UserOperationEvent(bytes32,address,address,uint256,bool,uint256,uint256)")
+const SAFE_EXECUTION_SUCCESS = toEventSelector("ExecutionSuccess(bytes32,uint256)")
+const SAFE_EXECUTION_FAILURE = toEventSelector("ExecutionFailure(bytes32,uint256)")
+
+/**
+ * What a bundle that landed as a success did inside: a smart wallet's transaction succeeds even when the calls in it
+ * revert. A user operation of this wallet that failed, or a Safe's ExecutionFailure, is the batch reverting; a bundle
+ * that moved nothing (no log from any other contract) is unknown. A wallet that is neither (an account or EIP-7702)
+ * keeps the receipt's own status.
+ */
+export function innerOutcome(logs: readonly Log[], account: Address): "success" | "reverted" | "unknown" {
+  const wallet = account.toLowerCase()
+  const topic = (log: Log, index: number) => log.topics[index]?.toLowerCase()
+  const ofWallet = (word: string | undefined) => Boolean(word) && `0x${word!.slice(-40)}` === wallet
+  const operations = logs.filter((log) => topic(log, 0) === USER_OPERATION_EVENT && ofWallet(topic(log, 2)))
+  const safe = logs.filter((log) => log.address.toLowerCase() === wallet && (topic(log, 0) === SAFE_EXECUTION_SUCCESS || topic(log, 0) === SAFE_EXECUTION_FAILURE))
+  if (operations.length === 0 && safe.length === 0) return "success"
+  // UserOperationEvent's data: nonce, success, actualGasCost, actualGasUsed.
+  const failedOperation = operations.some((log) => /^[0-9a-f]{64}$/i.test(log.data.slice(66, 130)) && BigInt(`0x${log.data.slice(66, 130)}`) === 0n)
+  if (failedOperation || safe.some((log) => topic(log, 0) === SAFE_EXECUTION_FAILURE)) return "reverted"
+  const moved = logs.some((log) => {
+    const from = log.address.toLowerCase()
+    return from !== wallet && !ENTRY_POINTS.has(from)
+  })
+  return moved ? "success" : "unknown"
 }
 
 /**

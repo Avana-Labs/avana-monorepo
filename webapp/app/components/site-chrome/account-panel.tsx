@@ -24,8 +24,9 @@ import { accountPanelCarried, useCarriedAccountPanel } from "./account-panel-car
 import { HeaderPanel, HeaderPanelClose, type HeaderPanelVariant } from "./header-panel"
 import type { PanelControl } from "./use-deferred-panel"
 
+/** The address in the app's one short form ("0x0000…0a11"), as every other screen shows it. */
 export function panelAddress(address: string): string {
-  return shortAddress(address, 4)
+  return shortAddress(address)
 }
 
 export const ACCOUNT_ACTIVITY_HREF = "/activity"
@@ -156,7 +157,7 @@ function AccountPanelBody({
         <div className="flex min-w-0 items-center gap-2.5">
           <WalletAvatar address={address} className="size-9" />
           <div className="flex min-w-0 items-center gap-0.5">
-            {/* The address short and small: its first and last four characters at 13px. Hovering shows it
+            {/* The address short and small, in the app's one short form at 13px. Hovering shows it
                 whole and the copy button copies it whole; its accessible name stays the account's usual short form. */}
             <h2
               id={titleId}

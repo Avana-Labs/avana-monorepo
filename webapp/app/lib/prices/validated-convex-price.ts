@@ -1,3 +1,5 @@
+import { withPriceAliases } from "@sandbox/app/lib/prices/price-aliases"
+
 const CONVEX_PRICE_MIN_CONFIDENCE = 0.8
 export const CONVEX_PRICE_INVALID_AFTER_MS = 45 * 60 * 1000
 const USD_PEGGED_SYMBOLS = new Set(["USDC", "USDT", "DAI", "GHO", "CRVUSD", "USDE", "FRXUSD", "USDG", "RLUSD"])
@@ -40,4 +42,18 @@ export function validatedConvexPriceMap(
     if (isUsableConvexPrice(row, now, invalidAfterMs)) prices[row.symbol.trim().toLowerCase()] = row.priceUsd
   }
   return prices
+}
+
+/**
+ * The validated map as the screens read it. The Sandbox prices WETH as ETH and GHO at $1, as its engine and the server
+ * seed do, so a live update never moves a token off the price the engine values it at.
+ */
+export function liveConvexPriceMap(
+  rows: readonly ConvexPriceRow[],
+  now = Date.now(),
+  invalidAfterMs = CONVEX_PRICE_INVALID_AFTER_MS,
+  sandbox = false,
+) {
+  const prices = validatedConvexPriceMap(rows, now, invalidAfterMs)
+  return sandbox ? withPriceAliases(prices) : prices
 }

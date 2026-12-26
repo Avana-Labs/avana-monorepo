@@ -18,7 +18,7 @@ import { walletCallMode, type CallMode } from "@/app/lib/routers/atomic-batch"
 import type { SendFollow } from "@/app/lib/routers/held-send"
 import { umbrellaClaimPermit } from "@/app/lib/routers/permits"
 import { buildPull, hasTokenPermit, planPullSteps, queuedApprove, signTokenPermit, type TokenPermit } from "@/app/lib/routers/pull"
-import { ROUTERS_UNAVAILABLE, routerAddresses } from "@/app/lib/routers/router-addresses"
+import { routerAddresses, routersMissing } from "@/app/lib/routers/router-addresses"
 import { sendRouterCall } from "@/app/lib/routers/send"
 import { executedTokenAmount } from "@/app/lib/routers/token-transfers"
 import { reportWalletStep, TRANSACTION_STEP, walletWindows, type WalletStep } from "@/app/lib/routers/wallet-steps"
@@ -412,7 +412,7 @@ export async function sendUmbrellaAction(
   }
 
   const routers = routerAddresses(config.chainId)
-  if (!routers) throw new Error(ROUTERS_UNAVAILABLE)
+  if (!routers) throw new Error(routersMissing())
   const router = routers.actionRouter
   const rules = frontendFeeRules()
   const deadline = (await chain.latestBlockTimestamp()) + actionDeadlineSeconds()

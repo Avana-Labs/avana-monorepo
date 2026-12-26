@@ -173,6 +173,8 @@ describe("Rewards leaderboard on a chain", () => {
     expect(rows[0]).toHaveAttribute("data-mine", "true")
     expect(rows[0]).toHaveTextContent("#2")
     expect(rows[0]).toHaveTextContent("(You)")
+    // The address and "(You)" read as two words, copied or read aloud.
+    expect((rows[0] as HTMLTableRowElement).cells[1]!.textContent).toMatch(/[0-9a-f] \(You\)$/i)
     expect(rows[1]).toHaveTextContent("#1")
     expect(rows[1]).toHaveTextContent("325")
     expect(screen.queryByText(/No referrals yet/)).toBeNull()

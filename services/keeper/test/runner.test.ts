@@ -69,6 +69,21 @@ describe("Runner.pass", () => {
     expect(bot1.seen[2]).toEqual([{ account: A(0xa1), marketId: 1n }]);
   });
 
+  it("reads the stream at the pass's head and logs the alert once per outage", async () => {
+    const heads: bigint[] = [];
+    const lines: string[] = [];
+    let ok = false;
+    const bot = new FakeBot(() => undefined);
+    const runner = new Runner(1, [{ integrationId: 1, adapter: ADAPTER_1, bot, rpcAccounts: { refresh: async () => [] } }], { send: async () => {} }, { halted: false }, async (head) => (heads.push(head.number), { ok, error: "the indexer is 50 blocks behind the chain head", accounts: new Map() }), () => {}, (m) => lines.push(m));
+    await runner.pass({ number: 10n, timestamp: 1 });
+    await runner.pass({ number: 11n, timestamp: 2 });
+    ok = true;
+    await runner.pass({ number: 12n, timestamp: 3 });
+    expect(heads).toEqual([10n, 11n, 12n]);
+    expect(lines.filter((l) => l.startsWith("ALERT"))).toHaveLength(1);
+    expect(lines).toContain("bot stream recovered");
+  });
+
   it("sends nothing while halted, and still reports the head", async () => {
     const { runner, bot1, beats } = setup({ halted: true });
     const r = await runner.pass({ number: 5n, timestamp: 60 });

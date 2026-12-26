@@ -1,8 +1,8 @@
 // @vitest-environment edge-runtime
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Stop gives the message back only while the answer has no words: a script read each answer, stopped it at its end and
-// never used up its 50 a day. A stopped or failed turn keeps no reserved tokens.
+// Stop gives the message back only before the model replied at all: a script stopped each answer early and never used
+// up its 50 a day. A stopped or failed turn keeps no reserved tokens.
 
 import { register as registerAgent } from "@convex-dev/agent/test"
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
@@ -49,11 +49,31 @@ test("words far into a long stream are found", async () => {
   expect((await quota()).used).toBe(1)
 })
 
-test("an answer stopped while still thinking is given back", async () => {
+test("an answer stopped while still thinking counts: the model already replied", async () => {
   const { stream, stop, quota } = await runningTurn()
-  await stream([[{ type: "reasoning-delta", id: "r", delta: "Thinking" }], [{ type: "text-delta", id: "a", delta: "\n" }]])
+  await stream([[{ type: "start" }], [{ type: "start-step" }], [{ type: "reasoning-delta", id: "r", delta: "Thinking" }]])
+  await stop()
+  expect(await quota()).toMatchObject({ used: 1, tokensUsed: 0 })
+})
+
+test("an answer stopped at its first tool call counts", async () => {
+  const { stream, stop, quota } = await runningTurn()
+  await stream([[{ type: "start" }], [{ type: "tool-input-start", toolCallId: "c", toolName: "get_portfolio" }]])
+  await stop()
+  expect((await quota()).used).toBe(1)
+})
+
+test("an answer stopped before the model replied at all is given back", async () => {
+  const { stream, stop, quota } = await runningTurn()
+  await stream([[{ type: "start" }]])
   await stop()
   expect(await quota()).toMatchObject({ used: 0, tokensUsed: 0 })
+})
+
+test("an answer stopped with no stream yet is given back", async () => {
+  const { stop, quota } = await runningTurn()
+  await stop()
+  expect((await quota()).used).toBe(0)
 })
 
 test("an answer already written in full counts, though its stream is over", async () => {

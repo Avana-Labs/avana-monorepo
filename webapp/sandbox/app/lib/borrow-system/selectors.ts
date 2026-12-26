@@ -104,6 +104,10 @@ export function selectBorrowMarketSummaries(state: BorrowSystemState, walletId: 
           : 0,
       spoke: market.spokeId,
       ltv: Math.round(fixedToNumber(market.riskConfig.collateralFactorWad, 18) * 1000) / 10,
+      // With its threshold the row's Max LTV is its borrow limit itself, never that over 1.10 again.
+      ...(market.riskConfig.liquidationThresholdWad > 0n
+        ? { liquidationThresholdPct: fixedToNumber(market.riskConfig.liquidationThresholdWad, 18) * 100 }
+        : {}),
       dexes: [{ id: market.display.venue.toLowerCase(), label: venueChipLabel(market.display.venue) }],
       borrowableTokens: market.relations.supportedBorrowAssetIds
         .map((assetId) => state.assets[assetId])

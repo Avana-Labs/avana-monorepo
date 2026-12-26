@@ -15,6 +15,7 @@ import type { CallQueue, RouterChain, RouterWallet } from "@/app/lib/routers/pul
 import { beginSend, endSend, holdSend, tieSend, updateSend, type SendFollower } from "@/app/lib/routers/held-send"
 import { SendCancelledError, SendNotFoundError, StillPendingError } from "@/app/lib/routers/send-messages"
 import { chainProgress, reportChainProgress, subscribeChainProgress, trackWalletRequest } from "@/app/lib/routers/wallet-steps"
+import { isTransportError } from "@/app/lib/routers/revert-reason"
 
 /** How long a send waits for the wallet's own pending transactions, and how often it looks (Sepolia blocks are 12 s). */
 const PENDING_SETTLE_MS = 45_000
@@ -209,8 +210,9 @@ export function viemRouterChain(client: PublicClient): RouterChain {
           gasUsed: results.reduce((sum, r) => sum + (r.gasUsed ?? 0n), 0n),
           gasUsedByCall: results.map((r) => r.gasUsed ?? 0n),
         }
-      } catch {
-        // No `eth_simulateV1` on this node.
+      } catch (error) {
+        // The node did not answer: the same "network busy" as a single call. Any other refusal of the method (no `eth_simulateV1` on this node) leaves the check to the wallet, as before.
+        if (isTransportError(error)) return { ok: false, error }
         return null
       }
     },

@@ -59,6 +59,23 @@ type PlotPoint = ChartPoint & { x: number; y: number }
 type AxisTick = { value: number; y: number; label: string }
 type XAxisTick = { x: number; label: string; anchor: "start" | "middle" | "end" }
 
+// Rough width of a 12px date label: a CJK or Hangul character is about twice a Latin one ("2026年9月" ran into the next date).
+const WIDE_CHAR = /[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/
+function dateLabelWidth(label: string): number {
+  let width = 0
+  for (const char of label) width += WIDE_CHAR.test(char) ? 12 : 6.5
+  return width
+}
+
+/** The room two date labels need between their anchors: what each side covers past its anchor, plus a small gap. */
+export function dateLabelSpace(previous: XAxisTick, next: XAxisTick): number {
+  const before = dateLabelWidth(previous.label)
+  const after = dateLabelWidth(next.label)
+  const right = previous.anchor === "start" ? before : previous.anchor === "middle" ? before / 2 : 0
+  const left = next.anchor === "end" ? after : next.anchor === "middle" ? after / 2 : 0
+  return Math.max(54, right + left + 8)
+}
+
 function monotoneLinePath(points: PlotPoint[]) {
   if (points.length === 0) return ""
   if (points.length === 1) return `M ${points[0].x} ${points[0].y}`
@@ -197,7 +214,7 @@ export function buildHeroAreaGeometry(
   for (const tick of xAxisTicks) {
     if (!tick.label.trim() || labeledXAxisTicks.some((previous) => previous.label === tick.label)) continue
     const previous = labeledXAxisTicks.at(-1)
-    const labelSpace = previous ? Math.max(54, (previous.label.length + tick.label.length) * 3.25) : 0
+    const labelSpace = previous ? dateLabelSpace(previous, tick) : 0
     if (previous && tick.x - previous.x < labelSpace) {
       if (tick.anchor === "end") labeledXAxisTicks[labeledXAxisTicks.length - 1] = tick
       continue

@@ -80,6 +80,8 @@ export type BorrowPoolRow = {
   change24hPct?: number
   spoke: BorrowSpokeId
   ltv: number
+  /** Where liquidation starts (%), when the row carries it: Max LTV is min(ltv, this / 1.10). */
+  liquidationThresholdPct?: number
   dexes: DexChip[]
   borrowableTokens: BorrowAssetVisual[]
   aprMin: number

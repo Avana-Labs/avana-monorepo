@@ -25,12 +25,12 @@ function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
   const tier = useWindowTier()
   return (
     <div className="pb-4">
-      {/* From md: Collaterals Pledged on the left, the two other figures on the right. No network tag: the header's
+      {/* From md: Collateral pledged on the left, the two other figures on the right. No network tag: the header's
           strip names the network. */}
       {shownFrom(tier, "md") ? (
       <div className="hidden w-full items-start justify-between gap-4 md:flex">
         <div className="min-w-0 space-y-1.5">
-          <p className={STAT_LABEL_CLASS}>{t("Collaterals Pledged")}</p>
+          <p className={STAT_LABEL_CLASS}>{t("Collateral pledged")}</p>
           <p className={cn("text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
             <FitFigure roll value={pledged} />
           </p>

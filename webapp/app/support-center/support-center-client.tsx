@@ -104,6 +104,20 @@ function getSupportCategories(t: Translate): SupportCategory[] {
             },
           ],
         },
+        {
+          value: "cannot-withdraw",
+          label: t("I can't withdraw"),
+          articles: [
+            {
+              title: t("Hub liquidity"),
+              body: t("Withdrawals are paid from what the Hub has not lent out. When that is low, withdraw less or try again later."),
+            },
+            {
+              title: t("Cooldown"),
+              body: t("To unstake, start a cooldown. When it ends, withdraw within the window."),
+            },
+          ],
+        },
       ],
     },
     {
@@ -149,6 +163,20 @@ function getSupportCategories(t: Translate): SupportCategory[] {
             {
               title: t("Risk settings"),
               body: t("Max LTV and a market's other risk settings can also change the amount shown."),
+            },
+          ],
+        },
+        {
+          value: "transaction-failed",
+          label: t("My transaction failed"),
+          articles: [
+            {
+              title: t("Common causes"),
+              body: t("A transaction can fail when prices move before it lands, the wallet runs out of gas, or the amount passes your limit."),
+            },
+            {
+              title: t("Try again"),
+              body: t("Check the amount and the network fee, then send it again."),
             },
           ],
         },
@@ -212,6 +240,20 @@ function getSupportCategories(t: Translate): SupportCategory[] {
             },
           ],
         },
+        {
+          value: "low-health",
+          label: t("My health factor is low"),
+          articles: [
+            {
+              title: t("Add collateral"),
+              body: t("Pledge more collateral or repay part of the debt to raise your health factor."),
+            },
+            {
+              title: t("Price moves"),
+              body: t("Prices keep moving after you borrow, so check your health factor when markets move fast."),
+            },
+          ],
+        },
       ],
     },
     {
@@ -232,6 +274,48 @@ function getSupportCategories(t: Translate): SupportCategory[] {
             },
           ],
         },
+        {
+          value: "loop-pending",
+          label: t("My loop is pending"),
+          articles: [
+            {
+              title: t("Pending transaction"),
+              body: t("A loop is pending until the network confirms it. Its receipt updates once it lands."),
+            },
+            {
+              title: t("Still pending"),
+              body: t("If it stays pending for long, speed it up or cancel it in your wallet, then try again."),
+            },
+          ],
+        },
+        {
+          value: "loop-close",
+          label: t("I can't close or deleverage"),
+          articles: [
+            {
+              title: t("Close loop"),
+              body: t("Closing swaps collateral back to repay the debt in one transaction, so the pool needs the liquidity for that swap."),
+            },
+            {
+              title: t("Smaller steps"),
+              body: t("If it fails, deleverage part of it first or try again later."),
+            },
+          ],
+        },
+        {
+          value: "loop-health",
+          label: t("Why did my health factor drop?"),
+          articles: [
+            {
+              title: t("Price and interest"),
+              body: t("Health falls when the collateral's price moves against the debt, or as the debt grows with interest."),
+            },
+            {
+              title: t("Raise it"),
+              body: t("Deleverage or repay part of the debt to raise it."),
+            },
+          ],
+        },
       ],
     },
     {
@@ -249,6 +333,20 @@ function getSupportCategories(t: Translate): SupportCategory[] {
             {
               title: t("Avana fee"),
               body: t("Each swap pays the Avana fee, shown before you confirm."),
+            },
+          ],
+        },
+        {
+          value: "swap-less",
+          label: t("My swap got less than expected"),
+          articles: [
+            {
+              title: t("Price impact"),
+              body: t("A large swap in a small pool moves its price against you. Swap less, or in parts, for a better rate."),
+            },
+            {
+              title: t("Max slippage"),
+              body: t("Max slippage in Settings caps how far the price can move before the swap is refused."),
             },
           ],
         },

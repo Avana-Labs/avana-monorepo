@@ -1,14 +1,19 @@
+import { createHash, timingSafeEqual } from "node:crypto"
 import { mintSiweSession, resolveIssuer, verifyConvexJwt, verifySiweSessionJwt } from "@/app/lib/siwe/jwt"
 import { allowsStorelessSession, openSiweSession, sessionIdOf } from "@/app/lib/siwe/session-store"
 import { allowsLocalE2E, isIsolatedE2EStaging } from "@/app/lib/siwe/e2e-policy"
 import { cookies } from "next/headers"
 import { assertSameOrigin, clientKey, rateLimitShared } from "../../_lib/request-guards"
 
+const digest = (value: string) => createHash("sha256").update(value).digest()
+/** Compared in constant time, so the answer's timing tells nothing about the secret. */
+const sameSecret = (provided: string, secret: string) => timingSafeEqual(digest(provided), digest(secret))
+
 /** E2E-only: mint the HttpOnly `avana_siwe` session cookie without a real SIWE signature. */
 export async function POST(req: Request) {
   const secret = process.env.AVANA_E2E_SESSION_SECRET?.trim()
   const provided = req.headers.get("x-avana-e2e-secret")?.trim()
-  const secretOk = Boolean(isIsolatedE2EStaging() && secret && provided && secret === provided)
+  const secretOk = Boolean(isIsolatedE2EStaging() && secret && provided && sameSecret(provided, secret))
   if (!allowsLocalE2E() && !secretOk) {
     return Response.json({ error: "e2e session unavailable" }, { status: 404 })
   }

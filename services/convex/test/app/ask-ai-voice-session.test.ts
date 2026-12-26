@@ -6,7 +6,7 @@ import { convexTest } from "convex-test"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { api } from "../../convex/_generated/api"
 import schema from "../../convex/schema"
-import { spokenSeconds } from "../../convex/askAIVoice"
+import { estimatedSeconds, MAX_VOICE_BASE64, spokenSeconds } from "../../convex/askAIVoice"
 import { ASK_AI_PAUSED_MESSAGE, recordAskAIVoice } from "../../convex/lib/askAI/botGuard"
 import { ASK_AI_CONFIG } from "../../convex/lib/askAI/config"
 
@@ -153,6 +153,34 @@ describe("Ask AI voice pauses scripts only", () => {
     expect(answers[0]).toEqual({ text: "hello" })
     expect(send).toHaveBeenCalledTimes(GUARD.voiceBurstRecordings - 1)
     expect(answers[GUARD.voiceBurstRecordings - 1]).toEqual({ error: ASK_AI_PAUSED_MESSAGE })
+  })
+
+  test("recordings sent at once with one dictation id count their speech before any is heard", async () => {
+    const t = voiceTest()
+    const now = Date.now()
+    const each = estimatedSeconds(MAX_VOICE_BASE64)
+    const budget = (GUARD.voiceWindowMs / 1_000) * GUARD.voiceSpeechPerWindow
+    const answers = []
+    for (let i = 0; i < Math.ceil(budget / each) + 2; i++)
+      answers.push(await t.run((ctx) => recordAskAIVoice(ctx, "ask-guest:parallel", undefined, now + i, "dictation-same", { id: `estimate-${i}`, seconds: each })))
+    expect(answers.indexOf(false)).toBe(Math.floor(budget / each))
+  })
+
+  test("a recording's heard length replaces its estimate", async () => {
+    const t = voiceTest()
+    const now = Date.now()
+    const budget = (GUARD.voiceWindowMs / 1_000) * GUARD.voiceSpeechPerWindow
+    expect(await t.run((ctx) => recordAskAIVoice(ctx, "ask-guest:fixed", undefined, now, "dictation-fix", { id: "estimate-one", seconds: budget }))).toBe(true)
+    // Heard as 10 seconds: the estimate is gone, so the next recording has room.
+    expect(await t.run((ctx) => recordAskAIVoice(ctx, "ask-guest:fixed", 10, now + 1, undefined, { id: "estimate-one", seconds: budget }))).toBe(true)
+    expect(await t.run((ctx) => recordAskAIVoice(ctx, "ask-guest:fixed", undefined, now + 2, "dictation-fix", { id: "estimate-two", seconds: 30 }))).toBe(true)
+  })
+
+  test("the size estimate never counts more than a person said", () => {
+    // A minute of speech at a browser's usual 32 kbit/s is about 240 KB.
+    expect(estimatedSeconds(Math.ceil((240_000 * 4) / 3))).toBeLessThanOrEqual(60)
+    expect(estimatedSeconds(0)).toBe(0)
+    expect(estimatedSeconds(MAX_VOICE_BASE64)).toBeGreaterThan(0)
   })
 
   test("reads how long a recording was from either kind of bill", () => {

@@ -109,7 +109,9 @@ export function AboutNewsSection({
   const newsItems = buildNewsItems(about, newsImageUrl, newsImageLabel)
   // An asset page (Borrow or Earn) lists the asset's own changes, never a collateral's Max LTV or liquidation terms.
   const assetPage = aboutTemplate?.kind === "asset" || aboutTemplate?.kind === "lend" || aboutTemplate?.kind === "lendOffChain"
-  const governanceParameters = normalizeGovernanceParameters(about, aboutTemplate?.kind === "asset" ? "asset" : "collateral")
+  const governanceParameters = normalizeGovernanceParameters(about, aboutTemplate?.kind === "asset" ? "asset" : "collateral", [], {
+    collateralFactorApart: sandbox,
+  })
   const changelog = useTablePagination(
     rescaleCollateralRiskChanges(uniqueChanges(assetPage ? ownChanges(governanceParameters?.changelog ?? []) : (governanceParameters?.changelog ?? [])), sandbox ? collateralRiskPct : null),
     5,

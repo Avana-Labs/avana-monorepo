@@ -89,6 +89,8 @@ export function translateLoopMessage(t: Translate, message: string): string {
       return t("No route for GHO into this pool's tokens is available right now. Try again shortly.")
     case "Avana's routers are not available on this network yet.":
       return t("Avana's routers are not available on this network yet.")
+    case "Avana can't be reached right now. Try again in a moment.":
+      return t("Avana can't be reached right now. Try again in a moment.")
     default: {
       const fee = parseFeeNeeded(message)
       if (fee)

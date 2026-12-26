@@ -14,7 +14,13 @@ vi.mock("@/app/components/display-preferences", () => ({
 // The area chart / range selector are SVG-heavy and irrelevant to the headline
 // conversion under test; stub them so the test isolates the resting headline.
 vi.mock("../hero-area-chart", () => ({ HeroAreaChart: () => null }))
-vi.mock("../chart-range-selector", () => ({ ChartRangeSelector: () => null }))
+const shownRanges = vi.hoisted(() => ({ value: [] as readonly string[] }))
+vi.mock("../chart-range-selector", () => ({
+  ChartRangeSelector: ({ ranges }: { ranges: readonly string[] }) => {
+    shownRanges.value = ranges
+    return null
+  },
+}))
 afterEach(cleanup)
 
 const tip = 312_400_000
@@ -75,5 +81,19 @@ describe("empty state", () => {
     const { getByText, queryByText } = render(<MarketHeroChart feed={{ ...feed, rangeData }} />)
     expect(getByText("No data available yet.")).toBeInTheDocument()
     expect(queryByText(/▲|▼/)).toBeNull()
+  })
+})
+
+describe("a chart showing every range", () => {
+  it("leaves out a 1D with no day of points while a longer range has a line", () => {
+    const line = [{ time: 0, value: 1, label: "Dec 25" }, { time: 86_400_000, value: 2, label: "Dec 26" }]
+    const rangeData = { ...feed.rangeData, "1D": [], "1W": line, "1M": line }
+    render(<MarketHeroChart feed={{ ...feed, rangeData }} showEmptyRanges />)
+    expect(shownRanges.value).not.toContain("1D")
+    expect(shownRanges.value).toContain("1W")
+    cleanup()
+    const hours = [{ time: 0, value: 1, label: "9:00 AM" }, { time: 3_600_000, value: 2, label: "10:00 AM" }]
+    render(<MarketHeroChart feed={{ ...feed, rangeData: { ...rangeData, "1D": hours } }} showEmptyRanges />)
+    expect(shownRanges.value).toContain("1D")
   })
 })

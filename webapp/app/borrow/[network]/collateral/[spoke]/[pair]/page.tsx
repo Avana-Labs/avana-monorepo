@@ -64,14 +64,15 @@ export default async function MarketDetailPage({ params }: PageProps) {
   const bandSlugs = poolBandSlugs(slug, docs)
 
   const detailPromise = getPoolDetailFromConvex(marketId)
-  const [feeds, quickStatsPreload, detailRaw, borrow] = await Promise.all([
+  // The bands are read beside the rest, not after it: one round trip less before the page shows.
+  const [feeds, quickStatsPreload, detailRaw, borrow, bands] = await Promise.all([
     loadPoolBandsHeroHistory([slug, ...bandSlugs.filter((band) => band !== slug)]),
     preloadDetailQuickStats("pool", marketId),
     detailPromise,
     borrowPromise,
+    borrowPromise.then((borrow) => fetchCollateralBands(slug, { docs, borrow })),
   ])
   if (!detailRaw) notFound()
-  const bands = await fetchCollateralBands(slug, { docs, borrow })
   const detail = applyPoolPreloadedOverlays(detailRaw, {
     quickStats: readPreloadedQuickStats(quickStatsPreload),
   })

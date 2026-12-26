@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 type Switch = { target: string; phase: "loading" | "slow" | "failed" } | null
@@ -72,18 +72,27 @@ afterEach(() => {
 })
 
 describe("/onboarding opened in Sandbox", () => {
-  it("switches the tab in place to the chain mode this build deploys, and shows no welcome under Sandbox", () => {
+  it("keeps the network until the visitor picks the switch, then waits for it once", () => {
     const view = render(<OnboardingPageClient />)
-    expect(switchTo).toHaveBeenCalledTimes(1)
-    expect(switchTo).toHaveBeenCalledWith("ethereum-sepolia")
-    expect(screen.getByTestId("testnet-welcome-skeleton")).toBeInTheDocument()
+    expect(switchTo).not.toHaveBeenCalled()
+    expect(screen.getByTestId("testnet-switch-choice")).toBeInTheDocument()
     expect(screen.queryByRole("heading", { name: "Welcome to the testnet" })).toBeNull()
     expect(screen.queryByTestId("guest-onboarding")).toBeNull()
 
-    // While the switch is on its way the page waits for it, once.
+    fireEvent.click(screen.getByRole("button", { name: "Switch to Sepolia" }))
+    expect(switchTo).toHaveBeenCalledTimes(1)
+    expect(switchTo).toHaveBeenCalledWith("ethereum-sepolia")
     view.rerender(<OnboardingPageClient />)
+    expect(screen.getByTestId("testnet-welcome-skeleton")).toBeInTheDocument()
     expect(switchTo).toHaveBeenCalledTimes(1)
     expect(router.replace).not.toHaveBeenCalled()
+  })
+
+  it("goes back without switching when the visitor stays in Sandbox", () => {
+    render(<OnboardingPageClient />)
+    fireEvent.click(screen.getByRole("button", { name: "Use Sandbox" }))
+    expect(switchTo).not.toHaveBeenCalled()
+    expect(router.replace).toHaveBeenCalledWith("/")
   })
 
   it("goes home when this build deploys no chain mode", () => {
@@ -95,6 +104,7 @@ describe("/onboarding opened in Sandbox", () => {
 
   it("goes home when the visitor switches back to Sandbox", () => {
     const view = render(<OnboardingPageClient />)
+    fireEvent.click(screen.getByRole("button", { name: "Switch to Sepolia" }))
     state.switching = { target: "sandbox", phase: "loading" }
     view.rerender(<OnboardingPageClient />)
     expect(router.replace).toHaveBeenCalledWith("/")

@@ -189,3 +189,29 @@ describe("borrowTabTotals", () => {
     expect(totals.collateralUsd).toBe(18_240)
   })
 })
+
+describe("Borrow tab beside loop debt", () => {
+  const groups = () => groupBorrowAccountsBySpoke([supply("c", 18_240, Infinity, 0)], [], (id) => placements[id])
+
+  it("says the header's other debt is in loops, and opens the Loop tab", () => {
+    const onOpenLoops = vi.fn()
+    render(
+      <DisplayPreferencesProvider>
+        <BorrowTab groups={groups()} loaded loopDebtUsd={125_000} onOpenLoops={onOpenLoops} />
+      </DisplayPreferencesProvider>,
+    )
+    const note = screen.getByTestId("portfolio2-borrow-loop-debt")
+    expect(note).toHaveTextContent("Debt inside a loop is repaid from Loop.")
+    fireEvent.click(within(note).getByRole("button", { name: "Go to Loop" }))
+    expect(onOpenLoops).toHaveBeenCalledOnce()
+  })
+
+  it("says nothing when no loop holds debt", () => {
+    render(
+      <DisplayPreferencesProvider>
+        <BorrowTab groups={groups()} loaded />
+      </DisplayPreferencesProvider>,
+    )
+    expect(screen.queryByTestId("portfolio2-borrow-loop-debt")).toBeNull()
+  })
+})

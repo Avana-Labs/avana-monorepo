@@ -20,7 +20,7 @@
 
 `runner.ts`, for the head block:
 
-1. **Accounts.** The indexer's bot stream (`stream.ts`, `/keeper/v1/events`): `AaveAdapter.AccountCreated` adds an account (one proxy per wallet and market) to its AaveAdapter's set, kept across passes. While the stream fails or after a reorg answer, the pass uses each bot's own RPC scan of `AccountCreated` instead (`AccountSet`).
+1. **Accounts.** The indexer's bot stream (`stream.ts`, `/keeper/v1/events`): `AaveAdapter.AccountCreated` adds an account (one proxy per wallet and market) to its AaveAdapter's set, kept across passes. While the stream fails (a 503 from a store still indexing, or an indexed block more than two minutes of blocks behind the head) or after a reorg answer, the pass uses each bot's own RPC scan of `AccountCreated` instead (`AccountSet`), and logs one `ALERT` per outage.
 2. **Bots.** Unless halted, each LiquidationBot runs its pass over its accounts: health factor on the market's Spoke, the debt reserve with the largest debt, the funding decision, a simulation, then the transaction. Liquidation is in kind: the bot receives both pool tokens (or, through the FlashLiquidator, sells them to repay the loan).
 3. **Supply sync** (see below): accounts seen liquidated, and a few known accounts in turn, are checked for a remint entitlement, and `AaveAdapter.syncSupply` is sent when it would mint.
 4. **Inventory.** With `LIQUIDATION_BOT_COW_ENABLED`, the CoW inventory that every bot of the runner shares (one wallet) follows its open orders and places new ones for the pool tokens of confirmed direct liquidations (see below).

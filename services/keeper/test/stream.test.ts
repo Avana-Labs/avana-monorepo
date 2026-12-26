@@ -66,6 +66,21 @@ describe("IndexerStream", () => {
     expect(await down.poll()).toMatchObject({ kind: "failed", error: "indexer stream answered HTTP 500" });
   });
 
+  it("fails a stream whose indexer is still indexing or stalled behind the head, so the runner discovers over RPC", async () => {
+    const answer = (status: number, body: unknown = {}, indexed?: string) => async () => ({ status, json: async () => body, headers: { get: (n: string) => (n === "x-avana-indexed-block" ? indexed ?? null : null) } });
+    expect(await new IndexerStream("http://i", 1, key, answer(503)).poll(20, 100n)).toMatchObject({ kind: "failed", error: "indexer stream answered HTTP 503" });
+    // Two minutes of 12 s blocks is 10 blocks.
+    expect(await new IndexerStream("http://i", 1, key, answer(204, {}, "90")).poll(20, 100n)).toMatchObject({ kind: "ok", caughtUp: true });
+    expect(await new IndexerStream("http://i", 1, key, answer(204, {}, "89")).poll(20, 100n)).toMatchObject({ kind: "failed", error: "the indexer is 11 blocks behind the chain head" });
+    const stalled = new IndexerStream("http://i", 1, key, answer(200, page(1, 40, 40, [record("AaveAdapter.AccountCreated", "0xAA", { account: "0xbb", marketId: "7" })])));
+    const r = await stalled.poll(20, 100n);
+    expect(r).toMatchObject({ kind: "failed", error: "the indexer is 60 blocks behind the chain head" });
+    expect(r.records).toHaveLength(1);
+    expect(stalled.cursor?.block).toBe("40");
+    // An indexer that names no block on 204 is measured by the cursor, and a fresh one with no cursor fails.
+    expect(await new IndexerStream("http://i", 1, key, answer(204)).poll(20, 100n)).toMatchObject({ kind: "failed", error: "the indexer has indexed no block yet" });
+  });
+
   it("refuses a page of another stream version or chain", async () => {
     const other = new IndexerStream("http://i", 1, key, async () => ({ status: 200, json: async () => ({ ...page(1, 1, 1), version: KEEPER_STREAM_VERSION + 1 }) }));
     expect((await other.poll()).kind).toBe("failed");

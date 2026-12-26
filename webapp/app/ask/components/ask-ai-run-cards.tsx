@@ -258,7 +258,7 @@ function Widget({ widget, ...fmt }: { widget: AskAiWidget } & Fmt) {
       return (
         <p className="text-xs text-muted-foreground tabular-nums">
           {t(COPY.assumptions)} · {widget.snapshotId} · {t(COPY.asOf)}{" "}
-          {formatDate(new Date(widget.asOf), { dateStyle: "short", timeStyle: "medium" })} · {t(COPY.liqThreshold)}{" "}
+          {formatDate(new Date(widget.asOf), { dateStyle: "medium", timeStyle: "short" })} · {t(COPY.liqThreshold)}{" "}
           {formatPercent(widget.liquidationThresholdPct)} · {t(COPY.feeWindow)} {widget.feeWindowDays}d · {t(COPY.source)}:{" "}
           {widget.provenance}
         </p>

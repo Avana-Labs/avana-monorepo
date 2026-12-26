@@ -161,3 +161,67 @@ describe("amount field: typed key by key and pasted, in five languages", () => {
     expect(readGroupedDecimalInput("1\u00a0234,56", "", "ru-RU")).toBe("1234.56")
   })
 })
+
+describe("amount field: other digits, exponents and letters", () => {
+  const { sanitizeDecimalInput, readGroupedDecimalInput, normalizeTypedDigits } = amountInput
+
+  it("reads Arabic-Indic and Persian digits and the Arabic decimal mark as 0-9 and the decimal", () => {
+    expect(normalizeTypedDigits("١٢٣٫٥")).toBe("123.5")
+    expect(normalizeTypedDigits("۱۲۳")).toBe("123")
+    expect(sanitizeDecimalInput("٠٫٥", "ar")).toBe("0.5")
+    expect(sanitizeDecimalInput("١٬٢٣٤٫٥", "ar")).toBe("1234.5")
+    expect(sanitizeDecimalInput("۲۵", "ar")).toBe("25")
+    // Typed one key at a time into the field.
+    expect(readGroupedDecimalInput("1٢", "1", "ar")).toBe("12")
+    expect(readGroupedDecimalInput("12٫", "12", "ar")).toBe("12.")
+    expect(readGroupedDecimalInput("12.٥", "12.", "ar")).toBe("12.5")
+  })
+
+  it("reads a pasted exponent as its amount, never the digits around the e", () => {
+    expect(sanitizeDecimalInput("2e3", "en-US")).toBe("2000")
+    expect(sanitizeDecimalInput("1e18", "en-US")).toBe("1000000000000000000")
+    expect(sanitizeDecimalInput("1,5e-3", "de-DE")).toBe("0.0015")
+    expect(readGroupedDecimalInput("1e18", "", "en-US")).toBe("1000000000000000000")
+    expect(amountInput.boundedAmount(readGroupedDecimalInput("1e18", "", "en-US"), "5")).toBe("5")
+  })
+
+  it("a letter typed anywhere changes nothing, never cuts the amount at the letter", () => {
+    expect(readGroupedDecimalInput("1e", "1", "en-US", { start: 1, end: 1 })).toBe("1")
+    expect(readGroupedDecimalInput("1,2e34", "1,234", "en-US", { start: 3, end: 3 })).toBe("1234")
+    expect(readGroupedDecimalInput("12 34", "1234", "fr-FR", { start: 2, end: 2 })).toBe("1234")
+  })
+})
+
+describe("the caret after an edit", () => {
+  const { amountCaretOf, amountCaretPosition, groupDecimalInput } = amountInput
+
+  it("sits past the decimal mark just typed, in a language where '.' groups thousands", () => {
+    // "0" then "." in German: the field shows "0," and the next digit goes after the comma.
+    const caret = amountCaretOf("0.", 2)
+    expect(caret).toEqual({ digits: 1, afterDecimal: true })
+    expect(amountCaretPosition(groupDecimalInput("0.", "de-DE"), caret, "de-DE")).toBe(2)
+    expect(amountCaretPosition(groupDecimalInput("1000.", "de-DE"), amountCaretOf("1.000.", 6), "de-DE")).toBe(6)
+  })
+
+  it("stays after the same digits when grouping moves", () => {
+    // "1,5|234" in English (a digit typed after the group mark) is "15,2|34".
+    expect(amountCaretPosition("15,234", amountCaretOf("1,5234", 3), "en-US")).toBe(2)
+    // A mark that was dropped is not skipped over.
+    expect(amountCaretPosition("12,5", amountCaretOf("1,2,5", 2), "de-DE")).toBe(1)
+  })
+})
+
+describe("settings drafts", () => {
+  const { decimalDraft, readDecimalDraft } = amountInput
+
+  it("keeps the comma as the decimal and refuses a second mark", () => {
+    expect(decimalDraft("0,5", "0,")).toBe("0,5")
+    expect(readDecimalDraft("0,5")).toBe(0.5)
+    expect(readDecimalDraft("0.3")).toBe(0.3)
+    expect(decimalDraft("0,5,", "0,5")).toBe("0,5")
+    expect(decimalDraft("2a", "2")).toBe("2")
+    expect(decimalDraft("٠٫٥", "")).toBe("0.5")
+    expect(readDecimalDraft("")).toBeNaN()
+    expect(readDecimalDraft(",")).toBeNaN()
+  })
+})

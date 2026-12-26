@@ -5,7 +5,9 @@
 // source: Ethereum Aave V3's AaveOracle price of an Ethereum asset (the assets the chain has no Chainlink feed for), or a
 // real feed on this chain (the alternate, standby and second feeds of an asset whose primary is the chain's own
 // Chainlink feed). It never runs on a chain whose feeds Chainlink runs (CHAINLINK_RUN_FEED_CHAIN_IDS). A feed gets a new report when its answer is
-// `deviationBps` or more away from the source, or older than `heartbeatSeconds`, as a Chainlink feed updates.
+// `deviationBps` or more away from the source, or older than `heartbeatSeconds`, as a Chainlink feed updates. A `feed`
+// source's report carries that source's own time, and a source older than its heartbeat is not mirrored (a stale price
+// would come out stamped fresh): the feed is reported "stale" and the runner raises an alert.
 // Reports are built the way Chainlink's OCR2 aggregator decodes them (libocr contract2/OCR2Aggregator.sol, as
 // contracts/script/e2e/scenarios/ocr2.ts builds them): f + 1 of the four oracles sign, oracle 0 sends `transmit`.
 // The oracles are encrypted keystores with a password file (KEEPER_OCR_KEYSTORES, KEEPER_OCR_PASSWORD_FILE).
@@ -24,7 +26,12 @@ export interface MirroredFeed {
   /** Our OCR2 aggregator (the feed's `<role>Aggregator` in world.json). */
   readonly aggregator: Address;
   readonly source: MirrorSource;
+  /** A `feed` source older than this is not mirrored; SOURCE_MAX_AGE_SECONDS when absent. */
+  readonly sourceMaxAgeSeconds?: number;
 }
+
+/** Chainlink's longest feed heartbeat (24 hours) and an hour: a `feed` source older than this has stopped. */
+export const SOURCE_MAX_AGE_SECONDS = 90_000;
 
 export interface MirrorConfig {
   readonly feeds: readonly MirroredFeed[];
@@ -114,6 +121,7 @@ export function loadMirrorFeeds(path: string, readText: (p: string) => string = 
   for (const f of feeds) {
     if (!/^0x[0-9a-fA-F]{40}$/.test(f.aggregator)) throw new Error(`${path}: ${f.name}: bad aggregator`);
     if (f.source?.kind !== "aaveOracle" && f.source?.kind !== "feed") throw new Error(`${path}: ${f.name}: unknown source`);
+    if (f.sourceMaxAgeSeconds !== undefined && !(Number.isInteger(f.sourceMaxAgeSeconds) && f.sourceMaxAgeSeconds > 0)) throw new Error(`${path}: ${f.name}: bad sourceMaxAgeSeconds`);
   }
   return feeds;
 }
@@ -138,11 +146,17 @@ export interface MirrorDeps {
 
 export interface MirrorOutcome {
   readonly name: string;
-  readonly kind: "current" | "updated" | "failed";
+  readonly kind: "current" | "updated" | "failed" | "stale";
   readonly detail: string;
 }
 
+/** The feeds of a pass that need an alert: a failed report or read, or a stale source. */
+export function mirrorAlerts(out: readonly MirrorOutcome[]): { name: string; kind: string; detail: string }[] {
+  return out.filter((o) => o.kind === "failed" || o.kind === "stale").map((o) => ({ name: o.name, kind: o.kind, detail: o.detail.slice(0, 300) }));
+}
+
 type OraclePrices = ReadonlyMap<Address, Promise<ReadonlyMap<Address, bigint>>>;
+type Read = { source: bigint; sourceAt?: bigint; answer: bigint; updatedAt: bigint };
 
 /** The mirror: `step` runs a pass when `intervalMs` has passed since the last one, else does nothing. */
 export class FeedMirror {
@@ -186,15 +200,16 @@ export class FeedMirror {
     }));
   }
 
-  async #price(s: MirrorSource, prices: OraclePrices): Promise<bigint> {
-    if (s.kind === "aaveOracle") return (await prices.get(s.oracle)!).get(s.asset)!;
-    const [, answer] = await (this.deps.feeds ?? this.deps.chain).readContract({ address: s.address, abi: OCR2_ABI, functionName: "latestRoundData" });
-    return answer;
+  /** The source's price, with its own update time for a `feed` source (an AaveOracle price has none). */
+  async #price(s: MirrorSource, prices: OraclePrices): Promise<{ source: bigint; sourceAt?: bigint }> {
+    if (s.kind === "aaveOracle") return { source: (await prices.get(s.oracle)!).get(s.asset)! };
+    const [, answer, , updatedAt] = await (this.deps.feeds ?? this.deps.chain).readContract({ address: s.address, abi: OCR2_ABI, functionName: "latestRoundData" });
+    return { source: answer, sourceAt: updatedAt };
   }
 
-  async #read(f: MirroredFeed, prices: OraclePrices): Promise<{ source: bigint; answer: bigint; updatedAt: bigint }> {
-    const [source, round] = await Promise.all([this.#price(f.source, prices), this.#round(f.aggregator)]);
-    return { source, ...round };
+  async #read(f: MirroredFeed, prices: OraclePrices): Promise<Read> {
+    const [price, round] = await Promise.all([this.#price(f.source, prices), this.#round(f.aggregator)]);
+    return { ...price, ...round };
   }
 
   async #round(aggregator: Address): Promise<{ answer: bigint; updatedAt: bigint }> {
@@ -206,14 +221,21 @@ export class FeedMirror {
     return round;
   }
 
-  async #one(f: MirroredFeed, now: bigint, read: ({ ok: true } & { source: bigint; answer: bigint; updatedAt: bigint }) | { ok: false; error: unknown }): Promise<MirrorOutcome> {
+  async #one(f: MirroredFeed, now: bigint, read: ({ ok: true } & Read) | { ok: false; error: unknown }): Promise<MirrorOutcome> {
     try {
       if (!read.ok) throw read.error;
-      const { source, answer, updatedAt } = read;
+      const { source, sourceAt, answer, updatedAt } = read;
       const why = updateReason({ answer, updatedAt }, source, now, this.config);
       if (!why) return { name: f.name, kind: "current", detail: `${answer}` };
+      if (sourceAt !== undefined && now - sourceAt > BigInt(f.sourceMaxAgeSeconds ?? SOURCE_MAX_AGE_SECONDS)) {
+        const detail = `source last updated ${now - sourceAt} s ago; not mirrored (${why})`;
+        this.deps.log("feed mirror skipped a stale source", { feed: f.name, detail });
+        return { name: f.name, kind: "stale", detail };
+      }
       const [, digest, epoch] = await this.deps.chain.readContract({ address: f.aggregator, abi: OCR2_ABI, functionName: "latestConfigDigestAndEpoch" });
-      const args = await reportArgs(digest, epoch, Number(now), source, this.deps.signers);
+      // The observation time is the source's own, never later than now (the aggregator stamps the block time itself).
+      const observedAt = sourceAt !== undefined && sourceAt < now ? sourceAt : now;
+      const args = await reportArgs(digest, epoch, Number(observedAt), source, this.deps.signers);
       // Forgotten first: a send that fails may still have been mined, so the next pass reads the aggregator again.
       this.#known.delete(f.aggregator);
       const hash = await this.deps.send(f.aggregator, args);

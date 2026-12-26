@@ -18,14 +18,23 @@ export type RouterAddresses = {
 
 /** Shown when the chain's manifest names no Avana routers yet. */
 export const ROUTERS_UNAVAILABLE = "Avana's routers are not available on this network yet."
+/** Shown while Convex has not answered (down or slow): the routers are not known yet, which is not "not deployed". */
+export const ROUTERS_UNREACHABLE = "Avana can't be reached right now. Try again in a moment."
 
 let current: readonly RouterAddresses[] = []
+let answered = false
 const listeners = new Set<() => void>()
 
 /** Set by `RoutersSync` whenever Convex answers. */
 export function setRouterAddresses(next: readonly RouterAddresses[]) {
   current = next
+  answered = true
   for (const listener of listeners) listener()
+}
+
+/** Why a chain has no routers here: not yet known (Convex has not answered), or none in its manifest. */
+export function routersMissing(): string {
+  return answered ? ROUTERS_UNAVAILABLE : ROUTERS_UNREACHABLE
 }
 
 /** The routers of `chainId`, or null before they load or on a chain whose manifest has none. */

@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import {
   ASK_AI_GREETING_COUNT,
   ASK_AI_GREETING_PICK_KEY,
+  ASK_AI_RETURNING_PICK,
   askAIAnytimeGreetingLines,
   askAIGreetingLines,
   askAIGreetingPick,
@@ -56,6 +57,18 @@ export function AskAIThreadSkeleton() {
 // Where the page keeps the open chat between visits (ask-ai-page-client). With one stored, the page is reopening an old chat, so the load shows the message skeleton; otherwise it shows the real empty view straight away.
 const ACTIVE_THREAD_STORAGE_KEY = "avana.ask-ai.active-thread"
 export const ASK_AI_HAS_CHATS_KEY = "avana.ask-ai.has-chats"
+/** Kept per network: chats in Sandbox say nothing about a Sepolia visit. */
+export const askAIHasChatsKey = (network: "sandbox" | "sepolia") => `${ASK_AI_HAS_CHATS_KEY}.${network}`
+const HAS_CHATS_KEYS = [askAIHasChatsKey("sandbox"), askAIHasChatsKey("sepolia")]
+
+/** Whether this browser has had chats on either network, so the greeting may welcome the person back. */
+export function readAskAIReturning(): boolean {
+  try {
+    return HAS_CHATS_KEYS.some((key) => Boolean(window.localStorage.getItem(key)))
+  } catch {
+    return false
+  }
+}
 
 let loadingViewReady = false
 
@@ -82,7 +95,8 @@ const greetingScript = (dayLines: readonly string[], anytime: readonly string[])
   const quote = (line: string) => JSON.stringify(line).replace(/</g, "\\u003c")
   const [morning, afternoon, evening, late] = dayLines.map(quote)
   const key = JSON.stringify(ASK_AI_GREETING_PICK_KEY)
-  return `(function(){var s=document.currentScript,h=s&&s.previousElementSibling;if(!h||h.textContent)return;var w=window,i=w[${key}],c=${ASK_AI_GREETING_COUNT};if(typeof i!=="number"||i<0||i>=c||i%1){i=Math.floor(Math.random()*c);w[${key}]=i}var a=[${anytime.map(quote).join(",")}],n=new Date().getHours();h.textContent=i>0?a[i-1]:n>=5&&n<12?${morning}:n>=12&&n<17?${afternoon}:n>=17&&n<22?${evening}:${late}})()`
+  const chatKeys = HAS_CHATS_KEYS.map((chatKey) => JSON.stringify(chatKey)).join(",")
+  return `(function(){var s=document.currentScript,h=s&&s.previousElementSibling;if(!h||h.textContent)return;var w=window,i=w[${key}],c=${ASK_AI_GREETING_COUNT},r=false;if(typeof i!=="number"||i<0||i>=c||i%1){i=Math.floor(Math.random()*c);w[${key}]=i}try{r=[${chatKeys}].some(function(k){return !!w.localStorage.getItem(k)})}catch(e){}var a=[${anytime.map(quote).join(",")}],n=new Date().getHours(),j=i===${ASK_AI_RETURNING_PICK}&&!r?0:i;h.textContent=j>0?a[j-1]:n>=5&&n<12?${morning}:n>=12&&n<17?${afternoon}:n>=17&&n<22?${evening}:${late}})()`
 }
 
 export function AskAILoadingBody() {
@@ -92,7 +106,7 @@ export function AskAILoadingBody() {
   const nonce = useCspNonce()
   // The same words the live page says (no name yet), so the heading never swaps.
   const [greetingAt, setGreetingAt] = useState<Date | null>(() => (loadingViewReady ? new Date() : null))
-  const greeting = greetingAt ? formatAskAIGreeting(null, greetingAt, { guest: true, t, pick: askAIGreetingPick() }) : ""
+  const greeting = greetingAt ? formatAskAIGreeting(null, greetingAt, { guest: true, t, pick: askAIGreetingPick(), returning: readAskAIReturning() }) : ""
   const [resuming, setResuming] = useState(() => (loadingViewReady ? readResuming() : false))
   const [slow, setSlow] = useState(() => loadingSince !== null && Date.now() - loadingSince >= SLOW_LOAD_MS)
   const inputRef = useRef<HTMLTextAreaElement>(null)

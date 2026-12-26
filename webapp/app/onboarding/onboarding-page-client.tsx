@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic"
 import { useEffect, useRef } from "react"
+import { cn } from "@/lib/utils"
 import { useRouter } from "next/navigation"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
@@ -10,8 +11,12 @@ import { networkSwitchState, useNetworkMode, useNetworkSwitch } from "@/app/lib/
 import { takePageBeforeOnboarding } from "@/app/lib/network-mode/onboarding-after-switch"
 import { testnetInviteMode } from "@/app/lib/network-mode/try-testnet"
 import { useSwitchNetworkMode } from "@/app/lib/network-mode/use-switch-network-mode"
+import { networkModeFor } from "@/app/lib/network-mode/modes"
 import { GuestOnboardingFlow } from "@/app/components/onboarding/guest-onboarding-flow"
 import {
+  Headline,
+  ONBOARDING_PRIMARY_CLASS,
+  ONBOARDING_SECONDARY_CLASS,
   OnboardingCard,
   OnboardingFrame,
   TestnetWelcomeSkeleton,
@@ -23,28 +28,48 @@ const OnboardingPageConnected = dynamic(
   { ssr: false, loading: () => <TestnetWelcomeSkeleton /> },
 )
 
-/** Opened in Sandbox, it switches this tab in place to the chain mode this build deploys (`testnetInviteMode`: Ethereum Sepolia; Anvil only in a developer build on the local chain), with the switch the Sandbox notice's "Try the real testnet" makes; the page mounts again on that network and shows the welcome there, so it never shows under the Sandbox header. */
+/** Opened in Sandbox, the page asks before it changes the network: onboarding is the testnet's (`testnetInviteMode`: Ethereum Sepolia; Anvil only in a developer build on the local chain), so it offers the switch the Sandbox notice's "Try the real testnet" makes, or the way back. Once switched the page mounts again on that network and shows the welcome there. */
 function SwitchToTestnet() {
+  const { t } = useTranslation()
   const router = useRouter()
   const { switchTo } = useSwitchNetworkMode()
   const pending = useNetworkSwitch()
-  const asked = useRef(false)
   const leaveTo = useRef<string | null>(null)
+  const target = testnetInviteMode()
+  const switching = pending ?? networkSwitchState()
+  const leaving = !target || switching?.target === "sandbox"
 
   useEffect(() => {
-    const switching = networkSwitchState()
-    if (switching && switching.target !== "sandbox") return
-    const target = testnetInviteMode()
-    if (!switching && !asked.current && target) {
-      asked.current = true
-      switchTo(target)
-      return
-    }
+    if (!leaving) return
     leaveTo.current ??= takePageBeforeOnboarding()
     router.replace(leaveTo.current)
-  }, [pending, router, switchTo])
+  }, [leaving, router])
 
-  return <TestnetWelcomeSkeleton />
+  if (!target || leaving || (switching && switching.phase !== "failed")) return <TestnetWelcomeSkeleton />
+  const network = networkModeFor(target)
+  return (
+    <OnboardingCard data-testid="testnet-switch-choice">
+      <Headline
+        title={t("Try Avana on {network}").replace("{network}", network.label)}
+        line={t("Test the whole platform with risk-free test tokens, as many transactions as you like. If you have any feedback, let us know.")}
+      />
+      <div className="mt-7 flex flex-wrap gap-3">
+        <button type="button" className={cn(ONBOARDING_PRIMARY_CLASS, "mt-0")} onClick={() => switchTo(target)}>
+          {t("Switch to {chain}").replace("{chain}", network.shortLabel ?? network.label)}
+        </button>
+        <button
+          type="button"
+          className={ONBOARDING_SECONDARY_CLASS}
+          onClick={() => {
+            leaveTo.current ??= takePageBeforeOnboarding()
+            router.replace(leaveTo.current)
+          }}
+        >
+          {t("Use Sandbox")}
+        </button>
+      </div>
+    </OnboardingCard>
+  )
 }
 
 export function OnboardingPageClient() {

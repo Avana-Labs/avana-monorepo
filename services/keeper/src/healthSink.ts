@@ -44,8 +44,10 @@ export function recordingChain(chain: Chain, book: HealthBook): Chain {
     getAccountCreatedLogs: (adapter, fromBlock, toBlock) => chain.getAccountCreatedLogs(adapter, fromBlock, toBlock),
     simulate: (call) => chain.simulate(call),
     send: (call) => chain.send(call),
-    ...(chain.submit ? { submit: (call) => chain.submit!(call) } : {}),
+    ...(chain.submit ? { submit: (call, replaces) => chain.submit!(call, replaces) } : {}),
     ...(chain.receipt ? { receipt: (hash) => chain.receipt!(hash) } : {}),
+    ...(chain.nonceUsed ? { nonceUsed: (hash) => chain.nonceUsed!(hash) } : {}),
+    ...(chain.cancel ? { cancel: (hash) => chain.cancel!(hash) } : {}),
     async read<T>(call: ReadCall): Promise<T> {
       const result = await chain.read<T>(call);
       if (call.functionName === "getUserAccountData" && typeof call.args?.[0] === "string") {

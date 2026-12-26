@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 import type { RouterChain, RouterWallet } from "../pull"
-import { sendRouterCall } from "../send"
+import { toEventSelector, type Log } from "viem"
+import { innerOutcome, sendRouterCall } from "../send"
 
 const ACCOUNT = "0x00000000000000000000000000000000000000a1" as const
 const TO = "0x00000000000000000000000000000000000000b2" as const
@@ -79,5 +80,62 @@ describe("sendRouterCall", () => {
     const { chain, wallet, sendTransaction } = fixtures(null)
     await sendRouterCall({ chain, wallet, call: { to: TO, data: "0x1234" } })
     expect(sendTransaction).toHaveBeenCalledWith({ to: TO, data: "0x1234" })
+  })
+
+  describe("a smart wallet's bundle that landed", () => {
+    const ENTRY_POINT = "0x0000000071727de22e5e9d8baf0edac6f37da032" as const
+    const TOKEN = "0x00000000000000000000000000000000000000c3" as const
+    const word = (value: bigint | string) => (typeof value === "bigint" ? value.toString(16) : value.slice(2)).padStart(64, "0")
+    const operation = (success: boolean, sender: string = ACCOUNT): Log =>
+      ({
+        address: ENTRY_POINT,
+        topics: [toEventSelector("UserOperationEvent(bytes32,address,address,uint256,bool,uint256,uint256)"), `0x${"11".repeat(32)}`, `0x${word(sender)}`, `0x${word(0n)}`],
+        data: `0x${word(1n)}${word(success ? 1n : 0n)}${word(10n)}${word(20n)}`,
+      }) as unknown as Log
+    const transfer = { address: TOKEN, topics: [toEventSelector("Transfer(address,address,uint256)")], data: "0x" } as unknown as Log
+    const batched = (wallet: RouterWallet) =>
+      ({
+        ...wallet,
+        batch: {
+          mode: "atomic" as const,
+          queued: [{ to: TO, data: "0x01" as const }],
+          after: [],
+          sendCalls: vi.fn(async () => "batch-1"),
+          waitForCalls: vi.fn(async () => ({ status: "success" as const, hashes: [`0x${"ab".repeat(32)}` as const] })),
+        },
+      }) as unknown as RouterWallet
+
+    it("an inner call that reverted is a revert, though the bundle succeeded", async () => {
+      const { chain, wallet } = fixtures(null)
+      vi.mocked(chain.waitForReceipt).mockResolvedValue({ status: "success", logs: [operation(false)] })
+      expect((await sendRouterCall({ chain, wallet: batched(wallet), call: { to: TO, data: "0x1234" } })).status).toBe("reverted")
+    })
+
+    it("a bundle that moved nothing is never shown as done: Activity has the result", async () => {
+      const { chain, wallet } = fixtures(null)
+      vi.mocked(chain.waitForReceipt).mockResolvedValue({ status: "success", logs: [operation(true)] })
+      await expect(sendRouterCall({ chain, wallet: batched(wallet), call: { to: TO, data: "0x1234" } })).rejects.toThrow("Check Activity")
+    })
+
+    it("a bundle that moved tokens is a success", async () => {
+      const { chain, wallet } = fixtures(null)
+      vi.mocked(chain.waitForReceipt).mockResolvedValue({ status: "success", logs: [operation(true), transfer] })
+      expect((await sendRouterCall({ chain, wallet: batched(wallet), call: { to: TO, data: "0x1234" } })).status).toBe("success")
+    })
+
+    it("an account or EIP-7702 batch keeps the receipt's own status, logs or none", async () => {
+      expect(innerOutcome([], ACCOUNT)).toBe("success")
+      expect(innerOutcome([transfer], ACCOUNT)).toBe("success")
+      // Another wallet's failed operation in the same bundle is not this one's.
+      expect(innerOutcome([operation(false, "0x00000000000000000000000000000000000000d4"), transfer], ACCOUNT)).toBe("success")
+      const { chain, wallet } = fixtures(null)
+      expect((await sendRouterCall({ chain, wallet: batched(wallet), call: { to: TO, data: "0x1234" } })).status).toBe("success")
+      expect((await sendRouterCall({ chain, wallet, call: { to: TO, data: "0x1234" } })).status).toBe("success")
+    })
+
+    it("a Safe's ExecutionFailure is a revert", () => {
+      const failure = { address: ACCOUNT, topics: [toEventSelector("ExecutionFailure(bytes32,uint256)")], data: "0x" } as unknown as Log
+      expect(innerOutcome([failure], ACCOUNT)).toBe("reverted")
+    })
   })
 })

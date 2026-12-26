@@ -2,13 +2,13 @@
 // Copyright (c) 2026 Avana Labs
 
 import { describe, expect, it } from "vitest";
-import type { Address } from "viem";
+import { type Address, type Hash, maxUint256 } from "viem";
 import type { Chain, ReadCall, WriteCall } from "../src/chain.ts";
 import { type Config, loadConfig } from "../src/config.ts";
 import type { InventorySale } from "../src/cow.ts";
 import { ONE, decide } from "../src/decide.ts";
 import { AccountSet } from "../src/discovery.ts";
-import { LiquidationBot } from "../src/pass.ts";
+import { LiquidationBot, PENDING_BLOCKS } from "../src/pass.ts";
 
 const addr = (n: number) => `0x${n.toString(16).padStart(40, "0")}` as Address;
 const ADAPTER = addr(0xa0);
@@ -215,6 +215,102 @@ describe("liquidation pass", () => {
     pending = false;
     expect((await bot.pass(accounts)).every((outcome) => outcome.decision.kind === "direct" && outcome.hash)).toBe(true);
     expect(chain.sent).toHaveLength(2);
+  });
+
+  it("approves once without limit, so debt that grew between passes is still liquidated the next pass", async () => {
+    const chain = new FakeChain();
+    chain.balance = 10_000n * 10n ** 6n;
+    let debt = 6500n * 10n ** 6n;
+    const originalRead = chain.read.bind(chain);
+    chain.read = async <T>(call: ReadCall): Promise<T> => (call.functionName === "getUserTotalDebt" && call.args![0] === 2n ? debt as T : originalRead<T>(call));
+    const receipts = new Map<Hash, "pending" | "success">();
+    let n = 0;
+    const submit = async (c: WriteCall) => {
+      chain.sent.push(c);
+      if (c.functionName === "approve") chain.allowance = c.args![1] as bigint;
+      const hash = `0x${(++n).toString(16).padStart(64, "0")}` as Hash;
+      receipts.set(hash, "success");
+      return hash;
+    };
+    const bot = new LiquidationBot(Object.assign(chain, { submit, receipt: async (h: Hash) => receipts.get(h) ?? "pending" }), config(false), BOT);
+    await bot.pass(accounts);
+    expect(chain.sent.map((c) => c.functionName)).toEqual(["approve"]);
+    expect(chain.sent[0]!.args![1]).toBe(maxUint256);
+    debt += 1_000n;
+    await bot.pass(accounts);
+    expect(chain.sent.map((c) => c.functionName)).toEqual(["approve", "liquidate"]);
+    expect((chain.sent[1]!.args![0] as { debtToCover: bigint }).debtToCover).toBe(debt);
+  });
+
+  it("sets a token's leftover allowance to 0 first when it refuses to change it", async () => {
+    const chain = new FakeChain();
+    chain.balance = 10_000n * 10n ** 6n;
+    chain.allowance = 100n;
+    const originalSimulate = chain.simulate.bind(chain);
+    chain.simulate = async <T>(c: WriteCall): Promise<T> => {
+      if (c.functionName === "approve" && chain.allowance !== 0n) throw new Error("approve from non-zero");
+      return originalSimulate<T>(c);
+    };
+    const originalSend = chain.send.bind(chain);
+    chain.send = async (c: WriteCall) => {
+      if (c.functionName === "approve") chain.allowance = c.args![1] as bigint;
+      return originalSend(c);
+    };
+    await new LiquidationBot(chain, config(false), BOT).pass(accounts);
+    expect(chain.sent.map((c) => [c.functionName, c.args![1]])).toEqual([["approve", 0n], ["approve", maxUint256], ["liquidate", undefined]]);
+  });
+
+  it("replaces a liquidation with no receipt after the pending window, and cancels it once nothing is to be sent", async () => {
+    const chain = new FakeChain();
+    chain.balance = 10_000n * 10n ** 6n;
+    chain.allowance = 10n ** 30n;
+    let head = 100n;
+    chain.getBlockNumber = async () => head;
+    let healthy = false;
+    const originalRead = chain.read.bind(chain);
+    chain.read = async <T>(call: ReadCall): Promise<T> => (healthy && call.functionName === "getUserAccountData" ? { healthFactor: 2n * ONE } as T : originalRead<T>(call));
+    const submits: (Hash | undefined)[] = [];
+    const cancels: Hash[] = [];
+    let n = 0;
+    const lines: string[] = [];
+    const bot = new LiquidationBot(Object.assign(chain, {
+      submit: async (_: WriteCall, replaces?: Hash) => (submits.push(replaces), `0x${(++n).toString(16).padStart(64, "0")}` as Hash),
+      receipt: async () => "pending" as const,
+      cancel: async (h: Hash) => (cancels.push(h), `0x${"ee".repeat(32)}` as Hash),
+    }), config(false), BOT, (m) => lines.push(m));
+    await bot.pass(accounts);
+    head += PENDING_BLOCKS - 1n;
+    expect((await bot.pass(accounts))[0]!.decision.kind).toBe("pending");
+    expect(submits).toHaveLength(1);
+    head += 1n;
+    await bot.pass(accounts);
+    expect(submits).toEqual([undefined, `0x${"1".padStart(64, "0")}`]);
+    expect(lines.some((l) => l.startsWith("ALERT"))).toBe(true);
+    head += PENDING_BLOCKS;
+    healthy = true;
+    await bot.pass(accounts);
+    expect(cancels).toEqual([`0x${"2".padStart(64, "0")}`]);
+    expect(submits).toHaveLength(2);
+  });
+
+  it("decides again at once when another transaction took the pending one's nonce", async () => {
+    const chain = new FakeChain();
+    chain.balance = 10_000n * 10n ** 6n;
+    chain.allowance = 10n ** 30n;
+    const submits: (Hash | undefined)[] = [];
+    let n = 0;
+    let used = false;
+    const bot = new LiquidationBot(Object.assign(chain, {
+      submit: async (_: WriteCall, replaces?: Hash) => (submits.push(replaces), `0x${(++n).toString(16).padStart(64, "0")}` as Hash),
+      receipt: async () => "pending" as const,
+      nonceUsed: async () => used,
+    }), config(false), BOT);
+    await bot.pass(accounts);
+    await bot.pass(accounts);
+    expect(submits).toHaveLength(1);
+    used = true;
+    await bot.pass(accounts);
+    expect(submits).toEqual([undefined, undefined]);
   });
 
   it("records a failed account and goes on", async () => {

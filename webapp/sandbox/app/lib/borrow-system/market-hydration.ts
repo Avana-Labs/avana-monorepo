@@ -1,6 +1,7 @@
 import { parseFixed, repriceWalletLpBalances, type BorrowSystemState } from "@sandbox/app/lib/credit-engine"
 import { warnLiveFallback } from "@sandbox/app/lib/data/providers/hydration-telemetry"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
+import { sandboxBorrowLimitPct } from "@sandbox/app/lib/borrow-system/liquidation-threshold"
 
 /** One row from convex/markets.ts `listMarketSnapshots`. */
 export type ConvexMarketSnapshot = {
@@ -67,7 +68,7 @@ export function mergeConvexMarketSnapshots(
       }
       let nextCf: bigint
       if (snap.maxLtvPct !== undefined && Number.isFinite(snap.maxLtvPct)) {
-        nextCf = wadFromPct(snap.maxLtvPct)
+        nextCf = wadFromPct(sandboxBorrowLimitPct(snap.maxLtvPct))
       } else {
         warnLiveFallback("borrow", snap.slug, "maxLtvPct")
         nextCf = market.riskConfig.collateralFactorWad

@@ -631,11 +631,11 @@ export const voiceSession = internalQuery({
 
 /** Counts a recording of the caller's for the bot guard (lib/askAI/botGuard.ts recordAskAIVoice); false once paused. */
 export const recordVoice = internalMutation({
-  args: { seconds: v.optional(v.number()), session: v.optional(v.string()) },
-  handler: async (ctx, { seconds, session }): Promise<{ ok: boolean }> => {
+  args: { seconds: v.optional(v.number()), session: v.optional(v.string()), estimate: v.optional(v.object({ id: v.string(), seconds: v.number() })) },
+  handler: async (ctx, { seconds, session, estimate }): Promise<{ ok: boolean }> => {
     const identity = await getSessionIdentity(ctx).catch(() => null)
     if (!identity?.subject) return { ok: false }
-    return { ok: await recordAskAIVoice(ctx, identity.subject, seconds, Date.now(), session) }
+    return { ok: await recordAskAIVoice(ctx, identity.subject, seconds, Date.now(), session, estimate) }
   },
 })
 
@@ -1162,16 +1162,18 @@ export const retryFailedTurn = mutation({
   },
 })
 
-const isAnswerText = (part: unknown) => {
-  const chunk = part as { type?: unknown; delta?: unknown }
-  return chunk?.type === "text-delta" && typeof chunk.delta === "string" && chunk.delta.trim().length > 0
+// "start" is written before the model is called; every later part (a step, reasoning, a tool call, text, usage) is the model's reply.
+const NOT_FROM_PROVIDER = new Set(["start", "error", "abort"])
+const isProviderReply = (part: unknown) => {
+  const type = (part as { type?: unknown } | null)?.type
+  return typeof type === "string" && !NOT_FROM_PROVIDER.has(type)
 }
 
-async function answerHasWords(ctx: MutationCtx, turn: Doc<"askAITurns">, streamIds: readonly string[]): Promise<boolean> {
+async function providerReplied(ctx: MutationCtx, turn: Doc<"askAITurns">, streamIds: readonly string[]): Promise<boolean> {
   for (const streamId of streamIds) {
     for (let cursor: number | undefined = 0; cursor !== undefined; ) {
       const deltas: Array<{ end: number; parts: unknown[] }> = await ctx.runQuery(components.agent.streams.listDeltas, { threadId: turn.threadId, cursors: [{ streamId, cursor }] })
-      if (deltas.some((delta) => delta.parts.some(isAnswerText))) return true
+      if (deltas.some((delta) => delta.parts.some(isProviderReply))) return true
       cursor = deltas.at(-1)?.end
     }
   }
@@ -1196,7 +1198,7 @@ async function stopRunningTurn(ctx: MutationCtx, threadId: string): Promise<bool
     .first()
   if (!running || running.ownerSubject !== ownerSubject) return false
   const streams = await listStreams(ctx, components.agent, { threadId, includeStatuses: ["streaming"] })
-  const answered = await answerHasWords(ctx, running, streams.map((stream) => stream.streamId))
+  const answered = await providerReplied(ctx, running, streams.map((stream) => stream.streamId))
   await Promise.all(
     streams.map((stream) =>
       abortStream(ctx, components.agent, { streamId: stream.streamId, reason: "Cancelled by user" }),
@@ -1206,7 +1208,7 @@ async function stopRunningTurn(ctx: MutationCtx, threadId: string): Promise<bool
   await releaseReservedTokens(ctx, running.budgetReservationId)
   await releaseGenerationSlot(ctx, running._id)
   await ctx.db.patch(running._id, { status: "cancelled", timeoutOutcome: "cancelled", ...(answered ? {} : { refundedAttempt: running.attempt }), updatedAt: Date.now() })
-  // Stopped before its first word, the message is given back (Stop took 20 → 19). Once words arrived it counts: a script read each answer, stopped it and never used up its day.
+  // Stopped before the model replied at all, the message is given back. Once it replied (thinking, a tool call or words) it counts: a script stopped each answer early and never used up its day.
   if (!answered) {
     await refundAskAIMessage(ctx, running.ownerSubject)
     await recordAskAIEarlyStop(ctx, running.ownerSubject)
@@ -1757,6 +1759,19 @@ export async function carryGuestMessages(ctx: MutationCtx, guestSubject: string,
 
 const GUEST_SUBJECT_PREFIX = "ask-guest:"
 const GUEST_SUBJECT_MAX = 200
+
+/** Called by the web app's sign-in route: this browser's guest messages today count on the wallet's day at once, whether or not the page later moves the chats. */
+export const carryGuestMessagesAtSignIn = mutation({
+  args: { secret: v.string(), guestSubject: v.string(), wallet: v.string() },
+  handler: async (ctx, { secret, guestSubject, wallet }): Promise<{ carried: number }> => {
+    const requiredSecret = process.env.CONVEX_RATE_LIMIT_SECRET
+    if (!requiredSecret || !safeEqual(secret, requiredSecret)) throw new Error("UNAUTHORIZED: sign-in secret required")
+    if (!guestSubject.startsWith(GUEST_SUBJECT_PREFIX) || guestSubject.length <= GUEST_SUBJECT_PREFIX.length || guestSubject.length > GUEST_SUBJECT_MAX) {
+      throw codedError("ASK_AI_CLAIM_INVALID: not a guest session.")
+    }
+    return { carried: await carryGuestMessages(ctx, guestSubject, normalizeWallet(wallet)) }
+  },
+})
 /** How far ahead a claim proof may expire: the web app signs one for each sign-in. */
 const CLAIM_PROOF_MAX_AHEAD_MS = 10 * 60 * 1_000
 /** Rows one claim call moves at most; a larger guest history takes further calls until `done`. */

@@ -8,6 +8,8 @@ type SharedTabItem<T extends string> = {
   id: T
   label: ReactNode
   ariaLabel?: string
+  /** A hover tooltip, for a tab that shows only its icon. */
+  title?: string
 }
 
 type UnderlineTabItem<T extends string> = SharedTabItem<T> & { count?: number }
@@ -68,6 +70,7 @@ export function PillTabStrip<T extends string>({
             type="button"
             role="tab"
             aria-label={item.ariaLabel}
+            title={item.title}
             aria-selected={active}
             data-state={active ? "active" : "inactive"}
             onClick={() => onChange(item.id)}

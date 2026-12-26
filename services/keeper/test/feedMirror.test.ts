@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { type Address, type Hex, decodeAbiParameters, encodeAbiParameters, keccak256, recoverAddress } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { FeedMirror, type MirroredFeed, type TransmitArgs, loadMirrorFeeds, reportArgs, updateReason } from "../src/feedMirror.ts";
+import { FeedMirror, type MirroredFeed, SOURCE_MAX_AGE_SECONDS, type TransmitArgs, loadMirrorFeeds, mirrorAlerts, reportArgs, updateReason } from "../src/feedMirror.ts";
 
 const C = { deviationBps: 50, heartbeatSeconds: 3_600 };
 const keys: Hex[] = [1, 2, 3, 4].map((n) => `0x${n.toString(16).padStart(64, "0")}` as Hex);
@@ -151,6 +151,32 @@ describe("FeedMirror", () => {
     const out = await mirror.step(5);
     expect(out[0]).toMatchObject({ kind: "failed", detail: "source down" });
     expect(out[1]!.kind).toBe("current");
+  });
+
+  it("stamps a feed source's report with the source's own time, and never mirrors a source past its heartbeat", async () => {
+    const at = (sourceAt: bigint) => ({
+      ...chain,
+      readContract: async (call: { address: Address; functionName: string }) =>
+        call.address === A(0xf0) ? [1n, 310_000_000_000n, sourceAt, sourceAt, 1n] : chain.readContract(call),
+    });
+    const sent: TransmitArgs[] = [];
+    const fresh = new FeedMirror({ feeds: [feeds[1]!], ...C, intervalMs: 0 }, { chain: at(now - 30n) as never, source: source as never, signers, send: async (_, args) => (sent.push(args), "0x01"), log: () => {} });
+    expect((await fresh.step(1)).map((o) => o.kind)).toEqual(["updated"]);
+    const [ts] = decodeAbiParameters([{ type: "uint32" }, { type: "bytes32" }, { type: "int192[]" }, { type: "int192" }], sent[0]![1]);
+    expect(BigInt(ts)).toBe(now - 30n);
+    sent.length = 0;
+    const stale = new FeedMirror({ feeds: [feeds[1]!], ...C, intervalMs: 0 }, { chain: at(now - BigInt(SOURCE_MAX_AGE_SECONDS) - 1n) as never, source: source as never, signers, send: async (_, args) => (sent.push(args), "0x01"), log: () => {} });
+    const out = await stale.step(1);
+    expect(out.map((o) => o.kind)).toEqual(["stale"]);
+    expect(sent).toEqual([]);
+    expect(mirrorAlerts(out)).toHaveLength(1);
+    // The mirror file can give a source a shorter limit.
+    const short = new FeedMirror({ feeds: [{ ...feeds[1]!, sourceMaxAgeSeconds: 20 }], ...C, intervalMs: 0 }, { chain: at(now - 30n) as never, source: source as never, signers, send: async () => "0x01", log: () => {} });
+    expect((await short.step(1)).map((o) => o.kind)).toEqual(["stale"]);
+  });
+
+  it("alerts on failed and stale feeds only", () => {
+    expect(mirrorAlerts([{ name: "a", kind: "current", detail: "" }, { name: "b", kind: "updated", detail: "" }, { name: "c", kind: "failed", detail: "x" }]).map((o) => o.name)).toEqual(["c"]);
   });
 
   it("redacts the source RPC URL from a failure before logging or returning it", async () => {

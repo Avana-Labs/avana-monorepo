@@ -1,6 +1,7 @@
 import type { BorrowPoolRow } from "@/app/lib/borrow-market-rows"
 import type { RiskLevel } from "./types"
 import { formatPercent, fixedDigits } from "@/app/lib/format"
+import { bidiFigure } from "@/app/lib/currency/locale-digits"
 
 /** The one risk band of a collateral risk premium (bps), on Aave's 10–50% scale (1,000–5,000 bps of the drawn rate): under 20% Low, under 30% Moderate, under 40% Elevated, else High. */
 export function riskLevelFromBps(bps: number): RiskLevel {
@@ -50,5 +51,5 @@ export function formatPct(value: number, digits = 1): string {
 /** Compact bps label (e.g. "+0.80%"). */
 export function formatBpsAsPct(bps: number): string {
   if (!Number.isFinite(bps)) return "—"
-  return `${bps >= 0 ? "+" : ""}${fixedDigits((bps / 100), 2)}%`
+  return bidiFigure(`${bps >= 0 ? "+" : ""}${fixedDigits((bps / 100), 2)}%`)
 }

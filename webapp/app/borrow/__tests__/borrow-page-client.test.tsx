@@ -76,7 +76,7 @@ describe("BorrowPageHero", () => {
   it("renders fetched hero metrics and market rows without recomputing them locally", () => {
     renderWithPrefs(<BorrowPageHero pageData={basePageData} />)
 
-    expect(screen.getByText("Collaterals Pledged", { selector: "p" })).toBeInTheDocument()
+    expect(screen.getByText("Collateral pledged", { selector: "p" })).toBeInTheDocument()
     // Each figure renders twice: the desktop layout and the phone's one row of three.
     expect(figures("$327.40M")).toHaveLength(2)
     // "Total Collateral" ($315.7M) was dropped in the one-stat-per-page hero refactor.
@@ -99,6 +99,22 @@ describe("BorrowPageHero", () => {
     expect(Array.from(secondLine.children).map((part) => part.textContent)).toEqual(["70% LTV", "·", "5.30% APY"])
     expect(within(secondLine).getByText("5.30% APY")).toHaveAttribute("title", "Fee APY")
     expect(screen.queryByText(/Fee APY|Max LTV/)).not.toBeInTheDocument()
+    // A pair listed once does not name its venue.
+    expect(pair.textContent).toBe("WETH / USDC")
+  })
+
+  it("names the venue of a pair listed at more than one", () => {
+    const [pool] = basePageData.poolCatalog
+    const pageData = {
+      ...basePageData,
+      poolCatalog: [
+        pool,
+        { ...pool, id: "market-2", venue: "Uniswap v2 LPs", spoke: "uni-v2", ltv: 65, tvlUsd: 50_000_000 },
+      ],
+    } as unknown as BorrowPageData
+    renderWithPrefs(<BorrowPageHero pageData={pageData} />)
+    // The card shows one of the two; its venue says which.
+    expect(screen.getByText("· Uniswap v3")).toBeInTheDocument()
   })
 
   it("formats billion-scale hero metrics with compact suffix", () => {

@@ -12,6 +12,7 @@ export function useSteadySwapDisplay<P>({
   inputPriceUsd,
   outputPriceUsd,
   preview,
+  feeBps = 0,
 }: {
   pairKey: string | null
   quoteAmount: number | null
@@ -21,6 +22,8 @@ export function useSteadySwapDisplay<P>({
   inputPriceUsd: number
   outputPriceUsd: number
   preview: P | null
+  /** Avana's fee on the tokens bought: a price-based estimate is net of it, as a quote is. */
+  feeBps?: number
 }): { outputAmount: number | null; preview: P | null; previewStale: boolean } {
   const rateRef = useRef<{ pairKey: string; rate: number } | null>(null)
   const previewRef = useRef<P | null>(null)
@@ -37,7 +40,7 @@ export function useSteadySwapDisplay<P>({
     const held = rateRef.current
     if (held && held.pairKey === pairKey) outputAmount = held.rate * quoteAmount
     else if (Number.isFinite(inputPriceUsd) && inputPriceUsd > 0 && Number.isFinite(outputPriceUsd) && outputPriceUsd > 0) {
-      outputAmount = (quoteAmount * inputPriceUsd) / outputPriceUsd
+      outputAmount = ((quoteAmount * inputPriceUsd) / outputPriceUsd) * (1 - feeBps / 10_000)
     }
   }
 

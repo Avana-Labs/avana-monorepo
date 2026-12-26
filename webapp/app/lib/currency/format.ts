@@ -2,6 +2,7 @@ import type { CurrencyCode } from "@/app/components/display-preferences"
 import { compactUnit } from "@/app/lib/compact-unit"
 import { getActiveLocale, getCompactNumbers } from "@/app/lib/currency/active-rate"
 import { currencySymbolFor, exchangeRateFor, ZERO_DECIMAL_CURRENCIES } from "@/app/lib/currency/rates"
+import { bidiFigure } from "@/app/lib/currency/locale-digits"
 
 const numberFormatters = new Map<string, Intl.NumberFormat>()
 const MAX_NUMBER_FORMATTERS = 64
@@ -132,10 +133,21 @@ export function formatPriceCurrency(usd: number, ctx: CurrencyContext): string {
 const EN_US_NUMBER =
   /(?<![\d.,\p{L}]|\d[\u00a0\u202f])(\d{1,3}(?:,\d{3})+|0|[1-9]\d*)(?:\.(\d+))?(?![\d.,]*\d|[\u00a0\u202f]\d)/gu
 
+// A label that is one figure alone ("3.42×", "+0.39%"), which a right-to-left page holds left to right; never a phrase around a figure.
+const LONE_FIGURE = /^[+\-−<>~≈]?\$?[\p{Nd}.,٫٬\u00a0\u202f]*\p{Nd}[KMB%×x]?$/u
+
 /** Only the digits change: the symbol, the K/M/B and the words stay as written, and so does the number of decimals. */
 export function localizeFigureLabel(label: string): string {
   const locale = getActiveLocale()
   if (locale.startsWith("en")) return label
+  if (locale.startsWith("ar")) {
+    const figure = localizeDigits(label)
+    return LONE_FIGURE.test(figure) ? bidiFigure(figure, locale) : figure
+  }
+  return localizeDigits(label)
+}
+
+function localizeDigits(label: string): string {
   // "1.689" in a language that groups with a dot is already its digits (1,689 points), never 1.689: left as written.
   const dotGroups = formatNumber(1_000_000, { useGrouping: true }).includes(".")
   return label.replace(EN_US_NUMBER, (token: string, whole: string, fraction: string | undefined, at: number) => {

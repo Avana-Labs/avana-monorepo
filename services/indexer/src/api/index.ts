@@ -5,7 +5,7 @@
 // (services/README.md).
 
 import { Hono } from "hono";
-import { EXPORT_MAX_RECORDS } from "@avana/services-common";
+import { EXPORT_MAX_RECORDS, KEEPER_STREAM_INDEXED_HEADER } from "@avana/services-common";
 import { requireExportAuth } from "./auth.ts";
 import { buildExportPage, headReached } from "./exportPage.ts";
 import { buildHistoryPage } from "./history.ts";
@@ -25,14 +25,16 @@ app.use("/keeper/*", auth);
 
 /**
  * GET /keeper/v1/events?chainId=1&after=<block>&afterHash=<hash>&limit=<n>
- * 200 with a KeeperStreamPage; 204 when no block after the cursor is indexed yet; 409 with KeeperStreamReorg when the
- * cursor's block is no longer canonical; 400 on a malformed parameter.
+ * 200 with a KeeperStreamPage; 204 when no block after the cursor is indexed yet, with the last indexed block in
+ * `x-avana-indexed-block`; 409 with KeeperStreamReorg when the cursor's block is no longer canonical; 400 on a malformed
+ * parameter; 503 before the indexer has handled a block at the chain head (a fresh or reindexing store).
  */
 app.get("/keeper/v1/events", async (c) => {
   const req = parseStreamRequest({ chainId: c.req.query("chainId"), after: c.req.query("after"), afterHash: c.req.query("afterHash"), limit: c.req.query("limit") });
   if ("error" in req) return c.json({ error: req.error }, 400);
   const page = await buildKeeperEvents(req);
-  if (page === null) return c.body(null, 204);
+  if (page === null) return c.json({ error: "indexing; the stream is served once the indexer reaches the chain head" }, 503);
+  if ("idle" in page) return c.body(null, 204, { [KEEPER_STREAM_INDEXED_HEADER]: page.indexedBlock.toString(10) });
   if ("reorg" in page) return c.json(page, 409);
   return c.json(page);
 });

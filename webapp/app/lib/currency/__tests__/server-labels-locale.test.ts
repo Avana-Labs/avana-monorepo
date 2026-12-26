@@ -149,3 +149,13 @@ describe("dates in the viewer's language", () => {
     expect(localizeHeroFeeds({ id: "pool", heroFeed: feed }).heroFeed?.rangeData.All.at(-1)?.label).toBe("déc. 2026")
   })
 })
+
+describe("an Arabic page's lone figures", () => {
+  it("holds a multiple and a signed rate left to right, never a phrase around them", () => {
+    setActiveLocale("AR")
+    expect(localizeFigureLabel("3.42×")).toMatch(/^\u2066.*×\u2069$/)
+    expect(localizeFigureLabel("+0.39%")).toMatch(/^\u2066\+/)
+    expect(localizeFigureLabel("Max 3.42×")).not.toContain("\u2066")
+    expect(localizeFigureLabel(localizeFigureLabel("3.42×")).match(/\u2066/g)).toHaveLength(1)
+  })
+})

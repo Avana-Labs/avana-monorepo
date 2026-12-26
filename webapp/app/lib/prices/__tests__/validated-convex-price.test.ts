@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   CONVEX_PRICE_INVALID_AFTER_MS,
   isUsableConvexPrice,
+  liveConvexPriceMap,
   validatedConvexPriceMap,
 } from "@/app/lib/prices/validated-convex-price"
 
@@ -42,5 +43,21 @@ describe("validated Convex prices", () => {
         now,
       ),
     ).toEqual({ aave: 126 })
+  })
+})
+
+describe("live Convex prices as the screens read them", () => {
+  const rows = [
+    { symbol: "ETH", priceUsd: 1577, status: "fresh" as const, updatedAt: now - 60_000 },
+    { symbol: "WETH", priceUsd: 1578.52, status: "fresh" as const, updatedAt: now - 60_000 },
+    { symbol: "GHO", priceUsd: 0.999042, status: "fresh" as const, updatedAt: now - 60_000 },
+  ]
+
+  it("prices WETH as ETH and GHO at $1 in the Sandbox, as its engine does", () => {
+    expect(liveConvexPriceMap(rows, now, undefined, true)).toEqual({ eth: 1577, weth: 1577, gho: 1 })
+  })
+
+  it("keeps each token's own quote on a chain network", () => {
+    expect(liveConvexPriceMap(rows, now)).toEqual({ eth: 1577, weth: 1578.52, gho: 0.999042 })
   })
 })

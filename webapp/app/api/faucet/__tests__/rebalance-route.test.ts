@@ -36,6 +36,15 @@ describe("pool rebalance route", () => {
     expect(rebalancePools).not.toHaveBeenCalled()
   })
 
+  it("takes its own secret once it is set, and then only that one", async () => {
+    const own = "r".repeat(40)
+    vi.stubEnv("FAUCET_REBALANCE_SECRET", own)
+    expect((await POST(post({}, `Bearer ${own}`))).status).toBe(200)
+    expect((await POST(post({}))).status).toBe(401)
+    vi.stubEnv("FAUCET_REBALANCE_SECRET", "")
+    expect((await POST(post({}))).status).toBe(200)
+  })
+
   it("answers 404 where the deployment has no faucet", async () => {
     configured = false
     expect((await POST(post({}))).status).toBe(404)

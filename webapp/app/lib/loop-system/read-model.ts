@@ -2,7 +2,12 @@ import { fixedDigits, formatMultiple } from "@/app/lib/format"
 import { compactUnit } from "@/app/lib/compact-unit"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
-import { loopQuotedLeverage, maxLeverageAtHealthFactor, resolveLoopMarketDisplayMaxLeverage } from "./leverage-limits"
+import {
+  loopOpeningLeverage,
+  loopQuotedLeverage,
+  maxLeverageAtHealthFactor,
+  resolveLoopMarketDisplayMaxLeverage,
+} from "./leverage-limits"
 import type { LoopRateHistory } from "@/convex/lib/loop"
 import { LOOP_CATEGORIES, type LoopCategory } from "./categories"
 import type {
@@ -207,6 +212,12 @@ export const LOOP_TARGET_HEALTH_FACTOR: Record<LoopCategory, number> = { stable:
  * sits near the price and earns twice the pool's spread-out liquidity; a Blue-chip loop earns the pool's own APR.
  */
 export const LOOP_BAND_FEE_MULTIPLIER: Record<LoopCategory, number> = { stable: 2, smart: 2, "blue-chip": 1 }
+
+/** A market quoted where a new loop opens (`loopOpeningLeverage`, just under the Risky health factor): the table's Net APY, its leverage and the form's first leverage are then one figure. */
+export function loopQuotedAtOpening<Market extends LoopMarket>(market: Market): Market {
+  const leverage = loopOpeningLeverage(market)
+  return { ...market, targetLeverage: leverage, netApyAtMax: loopNetApy(market.swapFeeApr, market.debt.borrowApy, leverage) }
+}
 
 /** The headline of a Loop market: the leverage at its target health factor (capped by the market's max) and the Net APY there, fee APR × L − borrow APY × (L − 1). */
 export function loopHeadline(

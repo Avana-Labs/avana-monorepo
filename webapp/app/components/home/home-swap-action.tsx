@@ -5,7 +5,8 @@ import { useKeptDraft } from "@/app/lib/action-system/use-kept-draft"
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import type { ReactNode } from "react"
 
-import { localizeDecimalInput, maxFillAmount, tokenInputDecimals, typedAmount } from "@/app/lib/action-system/amount-input"
+import { cutDecimals, localizeDecimalInput, maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
+import { useAmountInput } from "@/app/components/action-page/use-amount-input"
 import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-settings"
 import { DEFAULT_SELL_ASSET_ID, defaultSellAssetId } from "@/app/lib/swap-system/default-sell-asset"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
@@ -13,6 +14,8 @@ import { useCallback, useContext, useEffect, useMemo, useState, useRef } from "r
 import { preloadedComponent } from "@/app/components/preloaded-component"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
+import { SwapPriceNotice } from "@/app/components/action-page/swap-price-notice"
+import { quoteDeviation } from "@/app/lib/swap-system/quote-deviation"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
 import { PercentChips, QuickPickIcons, fractionAmount } from "@/app/components/action-page/field-quick-chips"
 import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
@@ -38,6 +41,7 @@ import { feeUsdLabel } from "@/app/lib/action-system/wallet-flow"
 import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import {
   estimatedSwapFeeUsd,
+  pairSwapFeeBps,
   HIGH_PRICE_IMPACT_PCT,
   impactPctLabel,
   quoteStateOf,
@@ -503,10 +507,12 @@ export function HomeSwapAction({
     guest && Boolean(inputAssetId && outputAssetId) && Number(amount) > 0 && !(inputPriceUsd > 0 && outputPriceUsd > 0)
   const quoteFailed = quoteState === "error" || quoteState === "unsupported" || unpricedForGuest
   const inputAmount = Number(amount)
+  const swapFeeBps = pairSwapFeeBps(inputAsset?.symbol, outputAsset?.symbol, frontendFeeBps("swap"))
+  // Before a quote, what the amount buys at oracle prices, less Avana's fee: a live quote takes the fee from the tokens bought.
   const oracleEstimate = accessLabel && inputAsset && outputAsset && inputAsset.id !== outputAsset.id &&
     /^\d*(?:\.\d+)?$/.test(amount.trim()) && Number.isFinite(inputAmount) && inputAmount > 0 &&
     Number.isFinite(inputPriceUsd) && inputPriceUsd > 0 && Number.isFinite(outputPriceUsd) && outputPriceUsd > 0
-    ? (inputAmount * inputPriceUsd) / outputPriceUsd
+    ? ((inputAmount * inputPriceUsd) / outputPriceUsd) * (1 - swapFeeBps / 10_000)
     : null
   // Buy and the quote line hold steady while the next quote loads: never "0", never a vanishing row.
   const steady = useSteadySwapDisplay({
@@ -518,6 +524,7 @@ export function HomeSwapAction({
     inputPriceUsd,
     outputPriceUsd,
     preview: quoteReviewable ? previewUi : null,
+    feeBps: swapFeeBps,
   })
   const steadyOutput = steady.outputAmount ?? oracleEstimate
   const fallbackConversion =
@@ -528,7 +535,7 @@ export function HomeSwapAction({
   // With no quote yet (a guest), the fee is the front-end rate on the tokens bought, as a quote takes it.
   const estimatedFeeUsd = quote
     ? swapFeeUsd(quote, inputPriceUsd, outputPriceUsd)
-    : estimatedSwapFeeUsd(outputAmount ?? 0, outputPriceUsd, frontendFeeBps("swap"))
+    : estimatedSwapFeeUsd((outputAmount ?? 0) / (1 - swapFeeBps / 10_000), outputPriceUsd, swapFeeBps)
   const fallbackFeeLabel = Number.isFinite(estimatedFeeUsd) ? feeUsdLabel(estimatedFeeUsd) : null
 
   const restriction =
@@ -536,6 +543,9 @@ export function HomeSwapAction({
     !validation.valid && inputAsset && validation.reason !== "invalid_amount" && validation.reason !== "unsupported_asset"
       ? swapRestrictionLabel(validation.reason, inputAsset, t, formatAmount, NATIVE_GAS_RESERVE_ETH)
       : null
+  const deviation = restriction
+    ? null
+    : quoteDeviation({ inputAmount: quoteAmount, outputAmount: steadyOutput, inputPriceUsd, outputPriceUsd, impactPct: priceImpactPct })
 
   const buttonState = swapButtonState({
     access: accessLabel ? { label: accessLabel, href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick } : null,
@@ -684,7 +694,7 @@ export function HomeSwapAction({
                 tone="inset"
               />
               {!quote && oracleEstimate !== null ? (
-                <p className="px-1 pt-1.5 text-xs text-muted-foreground">Estimate at oracle prices</p>
+                <p className="px-1 pt-1.5 text-xs text-muted-foreground">{t("Estimate at oracle prices")}</p>
               ) : null}
             </div>
           </div>
@@ -695,6 +705,7 @@ export function HomeSwapAction({
             </div>
           ) : null}
 
+          <SwapPriceNotice deviation={deviation} />
           <ActionMainButton
             state={buttonState}
             vars={{ symbol: inputAsset?.symbol, pct: impactPctLabel(priceImpactPct) }}
@@ -788,6 +799,10 @@ function HomeSwapAssetField({
   const { t } = useTranslation()
   const showDollarAmounts = useOptionalDisplayPreferences()?.showDollarAmounts ?? true
   const asset = SWAP_ASSETS.find((item) => item.id === assetId) ?? null
+  const inputRef = useRef<HTMLInputElement>(null)
+  // The typed amount with the viewer's decimal separator ("0,5" in German); the quote is already written out.
+  const display = readOnly ? amount : localizeDecimalInput(amount)
+  const onInput = useAmountInput(inputRef, display, (typed) => onAmountChange?.(cutDecimals(typed, asset?.decimals ?? 18)))
   return (
     <SwapStyleField label={label} tone={tone} aside={aside} className="py-3">
       {/* Row sizing mirrors the shared ActionAmountCard (borrow/repay/claim/remove) exactly —
@@ -796,10 +811,10 @@ function HomeSwapAssetField({
       <div className="mt-1.5 flex items-center justify-between gap-3 max-[360px]:flex-col max-[360px]:items-start">
         <div className="min-w-0 flex-1">
           <input
-            // The typed amount with the viewer's decimal separator ("0,5" in German); the quote is already written out.
-            value={readOnly ? amount : localizeDecimalInput(amount)}
+            ref={inputRef}
+            value={display}
             readOnly={readOnly}
-            onChange={(event) => onAmountChange?.(typedAmount(event.target.value, asset?.decimals))}
+            onChange={onInput}
             inputMode="decimal"
             className={`h-[1em] w-full min-w-0 border-0 bg-transparent p-0 text-[clamp(1.5rem,4vw,2rem)] font-normal leading-none tracking-[-0.02em] outline-none placeholder:text-muted-foreground/80 ${
               amount && amount !== "0" ? "text-foreground" : "text-muted-foreground/80"
@@ -814,7 +829,7 @@ function HomeSwapAssetField({
           className={assetPillClass({ empty: !asset })}
         >
           {/* Accessible name = "Sell asset: <visible text>" so it contains what is on screen. */}
-          <span className="sr-only">{`${label} asset: `}</span>
+          <span className="sr-only">{`${t("{side} asset:").replace("{side}", label)} `}</span>
           {/* Fixed-geometry pill: a size-7 token icon fits inside the stable box so
               it never resizes between "Select asset" and a picked asset. Mirrors the
               shared ActionAmountCard pill (ASSET_PILL_CLASS) so the box is identical

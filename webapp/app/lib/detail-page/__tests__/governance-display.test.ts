@@ -4,6 +4,7 @@ import {
   isCapParameter,
   collateralRiskPctOf,
   rescaleCollateralRiskChanges,
+  formatChangelogDate,
 } from "@/app/lib/detail-page/governance-display"
 
 describe("governance display", () => {
@@ -49,5 +50,13 @@ describe("isUnlimitedCap", () => {
     expect(rescaleCollateralRiskChanges(changes, 25).find((c) => c.id === "new")).toMatchObject({ current: "25.00%" })
     const untimed = changes.map(({ at: _at, ...c }) => c).reverse()
     expect(rescaleCollateralRiskChanges(untimed, 25)[0]).toMatchObject({ id: "new", current: "25.00%" })
+  })
+})
+
+describe("formatChangelogDate", () => {
+  it("always writes the year, this year's dates too", () => {
+    const now = Date.parse("2026-12-26T12:00:00Z")
+    expect(formatChangelogDate("2026-05-13", "en", now)).toBe("May 13, 2026")
+    expect(formatChangelogDate("2025-11-19", "en", now)).toBe("Nov 19, 2025")
   })
 })

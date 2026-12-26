@@ -3,6 +3,7 @@ import type { ChartValueFormat } from "./types"
 import { compactUnit } from "@/app/lib/compact-unit"
 import { getActiveCurrency, toActive } from "@/app/lib/currency/active-rate"
 import { formatNumber } from "@/app/lib/currency/format"
+import { bidiFigure } from "@/app/lib/currency/locale-digits"
 
 /** Sign prefix that belongs BEFORE the currency symbol ("-$1.50K", not "$-1.50K"). */
 function signOf(value: number, shown: string): string {
@@ -62,7 +63,7 @@ export function formatChartValue(format: ChartValueFormat, value: number): strin
       return `${unsignedZero(value, 2)}%`
     case "ratio":
       // A plain unitless ratio (e.g. a health factor 1.60).
-      return `${unsignedZero(value, 2)}×`
+      return bidiFigure(`${unsignedZero(value, 2)}×`)
     case "usdCompact":
       return formatCompactUsd(value)
     case "price":

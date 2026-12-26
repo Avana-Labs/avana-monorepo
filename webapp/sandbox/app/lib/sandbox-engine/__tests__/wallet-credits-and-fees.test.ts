@@ -237,10 +237,12 @@ describe("A Sandbox swap's fee", () => {
 })
 
 describe("A Max borrow", () => {
-  // The Sandbox lists no `pools` row: the market's own max LTV (85%, liquidated at 95%) says what its LP can owe.
+  // The Sandbox lists no `pools` row: the market's own factor (85%, liquidated at 95%) says what its LP can owe.
+  const debtLeg = (debtUsd: number) => [{ assetId: "usdc", baseAssetId: "usdc", debtSharesUsd6: usd6(debtUsd), debtIndexRay: String(10n ** 27n), borrowRateWad: "0", principalBorrowedUsd6: usd6(debtUsd) }]
+  let sandbox: SandboxEngine
   const borrow = async (debtUsd: number) => {
     vi.spyOn(Date, "now").mockReturnValue(NOW)
-    const sandbox = engineWith({
+    sandbox = engineWith({
       ...base,
       pools: [],
       markets: base.markets.map((row) => ({ ...row, maxLtvPct: 85 })),
@@ -263,17 +265,41 @@ describe("A Max borrow", () => {
         collateralValueUsd6: usd6(8_000),
         debtValueUsd6: usd6(debtUsd),
         collateral: [lpLeg(10)],
-        debt: [{ assetId: "usdc", baseAssetId: "usdc", debtSharesUsd6: usd6(debtUsd), debtIndexRay: String(10n ** 27n), borrowRateWad: "0", principalBorrowedUsd6: usd6(debtUsd) }],
+        debt: debtLeg(debtUsd),
       },
     })
   }
 
-  it("goes through up to the market's own liquidation threshold", async () => {
-    // 90% of the pledge: over the flat 85% fallback, under this market's 95%.
-    await expect(borrow(7_200)).resolves.toBeTruthy()
+  // Max LTV at an 85% factor is 77.2%: $6,176 of the $8,000 pledge, the form's Max.
+  it("goes through up to the market's Max LTV", async () => {
+    await expect(borrow(6_170)).resolves.toBeTruthy()
   })
 
-  it("is refused past it", async () => {
+  it("is refused past Max LTV with the client's reason, though the health factor stays above 1", async () => {
+    await expect(borrow(6_300)).rejects.toThrow(/does not have enough available credit/)
+  })
+
+  it("is refused past the liquidation threshold", async () => {
     await expect(borrow(7_700)).rejects.toThrow(/undercollateralized/)
+  })
+
+  // The client refuses a removal only at a health factor of 1: 9 LP ($7,200) still back $6,170 at 95% (HF 1.11).
+  it("leaves a withdraw past Max LTV to the health factor, as the client does", async () => {
+    await borrow(6_170)
+    const positions = (await sandbox.runQuery("sandbox/transactions:getPositions", { wallet: WALLET })) as Array<{ marketSlug: string; revision?: number }>
+    const revision = positions.find((row) => row.marketSlug === SLUG)?.revision ?? 0
+    await expect(
+      record(sandbox, {
+        intentId: "remove-past-max",
+        product: "borrow",
+        kind: "withdraw",
+        marketSlug: SLUG,
+        requestedAmountUsd6: usd6(800),
+        executedAmountUsd6: usd6(800),
+        amountUsd: 800,
+        expectedRevision: revision,
+        position: { status: "open", marketSlug: SLUG, spokeId: "uni-v2", collateralValueUsd6: usd6(7_200), debtValueUsd6: usd6(6_170), collateral: [lpLeg(9)], debt: debtLeg(6_170) },
+      }),
+    ).resolves.toBeTruthy()
   })
 })

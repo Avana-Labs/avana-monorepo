@@ -1,4 +1,4 @@
-/** The search palette's global shortcuts: "/" and Ctrl/Cmd+K open it from anywhere on the page. One shared listener calls only the first registered opener, so a key press opens one palette, never one per trigger. */
+/** The search palette's global shortcuts: Ctrl/Cmd+K opens it from anywhere, "/" everywhere but Ask AI (where it focuses the input). One shared listener calls only the first registered opener, so a key press opens one palette, never one per trigger. */
 
 const openers = new Set<() => void>()
 let listening = false
@@ -21,7 +21,7 @@ export function isSearchShortcut(event: KeyboardEvent): boolean {
   }
   if (event.target instanceof Element && event.target.closest('[role="dialog"], [role="alertdialog"]')) return false
   if (event.key === "/") return !event.metaKey && !event.ctrlKey && !isTypingTarget(event.target) && !onAskPage()
-  if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey) && !event.shiftKey) return !onAskPage()
+  if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey) && !event.shiftKey) return true
   return false
 }
 

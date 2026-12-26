@@ -1,3 +1,5 @@
+import { maxBorrowLtv } from "@/app/lib/borrow-system/borrow-limits"
+
 /**
  * Single client-side source for deriving a collateral liquidation threshold from a pool's
  * max-LTV / collateral factor when the pool carries no explicit threshold.
@@ -15,4 +17,13 @@ export const LIQUIDATION_THRESHOLD_CAP_PCT = 95
 /** Implied liquidation threshold (%) for a given max-LTV/collateral factor (%). */
 export function liquidationThresholdPctFromMaxLtvPct(maxLtvPct: number): number {
   return Math.min(maxLtvPct + LIQUIDATION_THRESHOLD_SPREAD_PCT, LIQUIDATION_THRESHOLD_CAP_PCT)
+}
+
+/**
+ * The Sandbox borrow limit (%) of a pool's collateral factor: its Max LTV (`maxBorrowLtv`), the figure the Borrow table
+ * shows, cut to the tenth so a figure shown to the tenth never reads above it. The engine's borrowing power and every
+ * Max stop here; the liquidation threshold above stays where liquidation starts.
+ */
+export function sandboxBorrowLimitPct(collateralFactorPct: number): number {
+  return Math.floor(maxBorrowLtv(collateralFactorPct) * 10 + 1e-6) / 10
 }

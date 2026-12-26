@@ -43,7 +43,7 @@ import { preloadAskAIAnswerParts } from "./components/ask-ai-lazy"
 import { currentNetworkMode, useIsSandbox } from "@/app/lib/network-mode/client"
 import { networkModeFor } from "@/app/lib/network-mode/modes"
 import {
-  ASK_AI_SUGGESTIONS,
+  askAISuggestionsFor,
   AskAIThread,
   type AskAIFileChip,
   type FriendlyAskAIError,
@@ -57,7 +57,13 @@ import type { AskAIChatActions, AskAIChatRef } from "./components/ask-ai-chat-me
 import { AskAIChatDialogs, AskAIChatToast, askAIShareUrl, type AskAIChatDialog, type AskAIChatNotice } from "./components/ask-ai-chat-dialogs"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { currentAskAIQuota } from "./components/ask-ai-quota-card"
-import { ASK_AI_HAS_CHATS_KEY, AskAILoadingBody, resetAskAILoadingClock } from "./components/ask-ai-skeleton"
+import {
+  ASK_AI_HAS_CHATS_KEY,
+  AskAILoadingBody,
+  askAIHasChatsKey,
+  readAskAIReturning,
+  resetAskAILoadingClock,
+} from "./components/ask-ai-skeleton"
 import { ASK_AI_MAIN_CLASS } from "./components/ask-ai-frame"
 import { buildAaveCard } from "./components/ask-ai-aave-card"
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
@@ -115,9 +121,12 @@ export function retriesWithOlderShape(error: unknown, backend: "older" | "curren
   return OLDER_BACKEND.test(backend === "unknown" ? String(error).replace(/Server Error/g, "") : String(error))
 }
 
-function hasStoredChats(): boolean {
+/** How long the page waits for the chat list before it opens without it. */
+export const ASK_AI_LIST_WAIT_MS = 3_000
+
+function hasStoredChats(network: "sandbox" | "sepolia"): boolean {
   try {
-    return Boolean(window.localStorage.getItem(ASK_AI_HAS_CHATS_KEY))
+    return Boolean(window.localStorage.getItem(askAIHasChatsKey(network)))
   } catch {
     return false
   }
@@ -1121,7 +1130,8 @@ export function AskAIPageClient({
   const walletConnectedRef = useRef(false)
   walletConnectedRef.current = Boolean(identity?.walletId) && (sandbox || Boolean(siwe?.wallet))
   const guest = !sandbox && !siwe?.wallet
-  const [welcomeAtOnce] = useState(() => guest && !activeThreadId && !hasStoredChats())
+  const [welcomeAtOnce] = useState(() => guest && !activeThreadId && !hasStoredChats(askNetwork))
+  const [returning] = useState(readAskAIReturning)
   const sandboxSnapshotRef = useRef<SandboxSnapshot | null>(null)
   const createThread = useMutation(api.askAI.create)
   const renameThread = useMutation(api.askAI.rename)
@@ -1152,7 +1162,14 @@ export function AskAIPageClient({
   )
   // The rest fills in place, so nobody waits for it to type (S7-88): the open chat's messages over their skeleton, the archived chats, the quota.
   const selectionReady = draftThread || threads.length === 0 || Boolean(resolvedActiveThreadId)
-  const initialDataReady = (threadPageStatus !== "LoadingFirstPage" || welcomeAtOnce) && selectionReady
+  // A chat list that does not arrive never holds the whole page on its skeleton: past a short wait the page opens and the list shows it is still loading.
+  const [listWaited, setListWaited] = useState(false)
+  useEffect(() => {
+    if (threadPageStatus !== "LoadingFirstPage") return
+    const timer = window.setTimeout(() => setListWaited(true), ASK_AI_LIST_WAIT_MS)
+    return () => window.clearTimeout(timer)
+  }, [threadPageStatus])
+  const initialDataReady = (threadPageStatus !== "LoadingFirstPage" || welcomeAtOnce || listWaited) && selectionReady
   const [hasInitialized, setHasInitialized] = useState(false)
   const contentReady = hasInitialized || initialDataReady
 
@@ -1248,12 +1265,13 @@ export function AskAIPageClient({
   useEffect(() => {
     if (threadPageStatus === "LoadingFirstPage") return
     try {
-      if (threads.length > 0) window.localStorage.setItem(ASK_AI_HAS_CHATS_KEY, "1")
-      else window.localStorage.removeItem(ASK_AI_HAS_CHATS_KEY)
+      window.localStorage.removeItem(ASK_AI_HAS_CHATS_KEY)
+      if (threads.length > 0) window.localStorage.setItem(askAIHasChatsKey(askNetwork), "1")
+      else window.localStorage.removeItem(askAIHasChatsKey(askNetwork))
     } catch {
       // Storage can be blocked (private mode): the page then opens on the welcome.
     }
-  }, [threadPageStatus, threads.length])
+  }, [askNetwork, threadPageStatus, threads.length])
   useEffect(() => {
     if (!siwe?.wallet || !resolvedActiveThreadId || resolvedActiveThreadId === lastViewedThreadId) return
     const id = window.setTimeout(() => {
@@ -1323,17 +1341,6 @@ export function AskAIPageClient({
     setActiveThreadId(null)
     setDraftThread(true)
   }, [setDraftProject])
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault()
-        void handleNewThread()
-      }
-    }
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [handleNewThread])
 
   /** A yes waiting for its card to show: its bubble is on screen at once, and goes if the card takes it. */
   const [heldAnswer, setHeldAnswer] = useState<{ id: string; text: string; at: number } | null>(null)
@@ -1718,7 +1725,7 @@ export function AskAIPageClient({
     onReload: retryPending,
     onCancel: stopAnswer,
     queue: queueAdapter,
-    suggestions: ASK_AI_SUGGESTIONS.map((suggestion) => ({ prompt: suggestion.prompt })),
+    suggestions: askAISuggestionsFor(guest).map((suggestion) => ({ prompt: suggestion.prompt })),
   })
 
   const copyText = (text: string, said: string) => {
@@ -1835,6 +1842,7 @@ export function AskAIPageClient({
             setActiveThreadId(threadId)
           }}
           quota={quota}
+          loadingThreads={threadPageStatus === "LoadingFirstPage"}
           canLoadMore={threadPageStatus === "CanLoadMore" && threads.length > 0}
           onLoadMore={() => loadMoreThreads(30)}
           canLoadMoreArchived={archivedPageStatus === "CanLoadMore" && archivedThreads.length > 0}
@@ -1865,6 +1873,7 @@ export function AskAIPageClient({
           title={activeThreadTitle && activeThreadTitle !== "New Chat" ? activeThreadTitle : null}
           displayName={displayName}
           guest={guest}
+          returning={returning || threads.length > 0 || archivedThreads.length > 0}
           messagesRemaining={quota ? Math.max(0, quota.limit - quota.used) : null}
           quotaResetsAt={quota?.resetsAt ?? null}
           loading={

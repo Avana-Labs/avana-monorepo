@@ -9,7 +9,7 @@ import { planSpokeManagerApproval, spokeManagerApproval } from "@/app/lib/router
 import { buildPull, planPullSteps } from "@/app/lib/routers/pull"
 import type { CallMode } from "@/app/lib/routers/atomic-batch"
 import { TRANSACTION_STEP, walletWindows, type WalletStep } from "@/app/lib/routers/wallet-steps"
-import { ROUTERS_UNAVAILABLE, routerAddresses, type RouterAddresses } from "@/app/lib/routers/router-addresses"
+import { routerAddresses, routersMissing, type RouterAddresses } from "@/app/lib/routers/router-addresses"
 import { RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
 import { executedTokenAmount } from "@/app/lib/routers/token-transfers"
 import { sendMessageOf } from "@/app/lib/routers/send-messages"
@@ -316,7 +316,7 @@ export async function executeLendOnChain(deps: LendExecutionDeps, intent: LendTr
   try {
     const { asset, chain, requested } = resolveIntent(deps, intent)
     const routers = (deps.routers ?? routerAddresses)(asset.chainId)
-    if (!routers) throw new ActionError(ROUTERS_UNAVAILABLE)
+    if (!routers) throw new ActionError(routersMissing())
     const wallet = await deps.wallet(asset.chainId)
     if (!wallet) throw new ActionError("Connect a wallet on this network.")
     if (wallet.account.toLowerCase() !== intent.walletId.toLowerCase()) throw new ActionError("The connected account changed. Review the action again.")

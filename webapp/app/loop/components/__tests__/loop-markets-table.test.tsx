@@ -105,3 +105,13 @@ describe("Loop markets table columns and row action", () => {
     expect(loopMarketIdOf("/loop/markets/a%3Ab--c")).toBe("a:b--c")
   })
 })
+
+// German "Netto-APY" was cut to "Netto-A…" at 1024: a long translation wraps under the header instead.
+describe("Loop table Net APY header", () => {
+  it("wraps a long label instead of cutting it", () => {
+    render(<ExploreLoopsMarketsTable rows={[row()]} pageSize={12} />)
+    const label = screen.getAllByRole("button", { name: /^Net APY/ }).at(-1)!.querySelector("span")!
+    expect(label).toHaveClass("line-clamp-2")
+    expect(label).not.toHaveClass("truncate")
+  })
+})

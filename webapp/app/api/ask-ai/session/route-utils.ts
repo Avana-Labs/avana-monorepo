@@ -1,6 +1,7 @@
 import crypto from "node:crypto"
 import { ConvexHttpClient } from "convex/browser"
 import { api } from "@/convex/_generated/api"
+import { readActiveSiweSession } from "@/app/lib/siwe/session-store"
 
 export const ASK_AI_GUEST_COOKIE = "avana_ask_guest"
 const GUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -65,5 +66,28 @@ export async function recordGuestOrigin(
     await new ConvexHttpClient(url).mutation(api.askAI.recordGuestMint, { ip, secret, guestSubject, ...device })
   } catch (error) {
     console.error("[ask-ai] could not record a guest session's network for the bot guard", error)
+  }
+}
+
+/** The wallet of a live sign-in session in this browser's cookies, or null. */
+export async function signedInWallet(cookieHeader: string | null): Promise<string | null> {
+  const value = cookieHeader
+    ?.split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith("avana_siwe="))
+    ?.slice("avana_siwe=".length)
+  if (!value) return null
+  return (await readActiveSiweSession(decodeURIComponent(value)))?.wallet?.toLowerCase() ?? null
+}
+
+/** At sign-in: this browser's guest messages today count on the wallet's day, done by the server so no page can skip it. */
+export async function carryGuestMessagesToWallet(guestId: string, wallet: string): Promise<void> {
+  const url = process.env.NEXT_PUBLIC_CONVEX_URL
+  const secret = process.env.CONVEX_RATE_LIMIT_SECRET
+  if (!url || !secret) return
+  try {
+    await new ConvexHttpClient(url).mutation(api.askAI.carryGuestMessagesAtSignIn, { secret, guestSubject: `ask-guest:${guestId}`, wallet })
+  } catch (error) {
+    console.error("[ask-ai] could not count a guest's messages on the signed-in wallet", error)
   }
 }

@@ -1,6 +1,7 @@
-import { cleanup } from "@testing-library/react"
+import { act, cleanup, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { askActiveThreadKey, resetAskLandingForTests, storedActiveThread } from "../ask-ai-page-client"
+import { ASK_AI_LIST_WAIT_MS, AskAIPageClient, askActiveThreadKey, resetAskLandingForTests, storedActiveThread } from "../ask-ai-page-client"
+import { askAIHasChatsKey } from "../components/ask-ai-skeleton"
 
 vi.mock("../components/ask-ai-side-panel", () => ({ AskAISidePanel: () => null, AskAIPositionChip: () => null, AskAISettingsMenu: () => null, ASK_AI_COMPOSE_EVENT: "ask-ai:compose", ASK_AI_OPEN_SETTINGS_EVENT: "ask-ai:open-settings" }))
 const threadListStatus = vi.hoisted(() => ({ value: "Exhausted" }))
@@ -28,6 +29,23 @@ afterEach(() => {
   threadListStatus.value = "Exhausted"
   sideReads.answered = true
   window.sessionStorage.clear()
+  window.localStorage.clear()
+  vi.useRealTimers()
+})
+
+// A signed-out Sepolia visit whose chat list never came sat on the loading view (grey Recents and panel) for good.
+describe("a chat list that does not arrive", () => {
+  it("opens the page after a short wait instead of the loading view forever", () => {
+    vi.useFakeTimers()
+    threadListStatus.value = "LoadingFirstPage"
+    window.localStorage.setItem(askAIHasChatsKey("sandbox"), "1")
+    window.localStorage.setItem(askAIHasChatsKey("sepolia"), "1")
+    render(<AskAIPageClient />)
+    expect(screen.queryByTestId("ask-ai-loading-body")).not.toBeNull()
+    act(() => void vi.advanceTimersByTime(ASK_AI_LIST_WAIT_MS))
+    expect(screen.queryByTestId("ask-ai-loading-body")).toBeNull()
+    expect(screen.queryByText("No threads yet")).toBeNull()
+  })
 })
 
 // A reload of /ask reopened the last chat in Sandbox and opened a new one on Sepolia, and the one saved

@@ -121,7 +121,7 @@ export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialRes
   const table = result.columns?.length && result.rows?.length ? { columns: result.columns, rows: result.rows } : null
   const notes = [
     ...(result.badges ?? []),
-    ...(result.asOf ? [t("As of {date}").replace("{date}", formatDate(new Date(result.asOf), { dateStyle: "short", timeStyle: "medium" }))] : []),
+    ...(result.asOf ? [t("As of {date}").replace("{date}", formatDate(new Date(result.asOf), { dateStyle: "medium", timeStyle: "short" }))] : []),
     ...(result.freshness === "stale" ? [t("Stale")] : result.freshness === "unavailable" ? [t("Unavailable")] : []),
   ]
   return (

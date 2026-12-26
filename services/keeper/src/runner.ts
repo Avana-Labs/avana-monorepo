@@ -57,6 +57,8 @@ export interface SupplySyncStep {
 /** One bot stream read: the accounts per AaveAdapter and the liquidations per LiquidationModule (lower-case). */
 export interface StreamRead {
   readonly ok: boolean;
+  /** Why the read failed, for the log. */
+  readonly error?: string;
   readonly accounts: ReadonlyMap<string, readonly Account[]>;
   readonly liquidated?: readonly { readonly liquidationModule: string; readonly account: Address; readonly marketId: bigint }[];
 }
@@ -78,6 +80,8 @@ export class Runner {
   private readonly streamed = new Map<string, Map<Address, bigint>>();
   /** Unix seconds since which each account has been liquidatable without a sent liquidation. */
   private readonly liquidatableSince = new Map<string, number>();
+  /** Whether the last stream read failed, so the alert is logged once per outage. */
+  private streamFailing = false;
 
   constructor(
     private readonly chainId: number,
@@ -85,7 +89,7 @@ export class Runner {
     private readonly sink: AlertSink,
     private readonly state: { halted: boolean },
     /** Reads the bot stream; null when the runner discovers over RPC only. */
-    private readonly stream: (() => Promise<StreamRead>) | null,
+    private readonly stream: ((head: Head) => Promise<StreamRead>) | null,
     private readonly heartbeat: (block: bigint) => void = () => {},
     private readonly log: (message: string, fields?: Record<string, unknown>) => void = () => {},
     private readonly inventory: InventoryStep | null = null,
@@ -95,7 +99,7 @@ export class Runner {
   async pass(head: Head): Promise<PassReport> {
     let streamOk = false;
     if (this.stream) {
-      const r = await this.stream();
+      const r = await this.stream(head);
       streamOk = r.ok;
       for (const [adapter, accounts] of r.accounts) {
         const set = this.streamed.get(adapter) ?? new Map<Address, bigint>();
@@ -103,7 +107,11 @@ export class Runner {
         this.streamed.set(adapter, set);
       }
       for (const l of r.liquidated ?? []) this.supplySync?.noteLiquidated(l.liquidationModule, l.account, l.marketId);
-      if (!r.ok) this.log("bot stream failed: discovering over RPC this pass");
+      if (!r.ok) {
+        if (!this.streamFailing) this.log("ALERT: bot stream failed: discovering over RPC until it answers", { error: r.error ?? null });
+        this.log("bot stream failed: discovering over RPC this pass", { error: r.error ?? null });
+      } else if (this.streamFailing) this.log("bot stream recovered");
+      this.streamFailing = !r.ok;
     }
     const outcomes: (Outcome & { integrationId: number })[] = [];
     if (!this.state.halted) {

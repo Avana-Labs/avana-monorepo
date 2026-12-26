@@ -16,6 +16,8 @@ import { setConnectedWalletReader, siweConfig } from "@/app/lib/siwe/connectkit-
 import { getSiweSession, parkSiweSession, parkedSiweWallet } from "@/app/lib/siwe/auth-store"
 import { shouldParkSignIn } from "@/app/lib/siwe/parked"
 import { AVANA_EXTERNAL_LINKS } from "@/app/components/external-links"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { connectKitLanguage } from "@/app/lib/web3/connectkit-language"
 import { IS_DEV_SHORTCUT_MODE } from "@/app/lib/test-mode"
 import { APP_CHAINS } from "@/app/lib/web3/target-chain"
 import { useWalletGate } from "@/app/lib/web3/wallet-gate"
@@ -173,24 +175,26 @@ export function Web3Runtime() {
 /** Only this component reads the theme: a light/dark switch hands ConnectKit its new `mode` prop, and only ConnectKit and the components reading its context render again. wagmi, React Query and SIWE are not rendered again, and `children` keeps its elements, so nothing remounts and the wallet stays connected and signed in. */
 function ThemedConnectKitProvider({ children }: { children: ReactNode }) {
   const { resolvedTheme } = useTheme()
+  const { t, language } = useTranslation()
   return (
     <ConnectKitProvider
       mode={resolvedTheme}
       customTheme={connectKitTheme}
       options={{
+        language: connectKitLanguage(language),
         enforceSupportedChains: false,
         reducedMotion: true,
         overlayBlur: 0,
         avoidLayoutShift: false,
         disclaimer: (
           <>
-            By connecting your wallet you agree to the{" "}
+            {t("By connecting your wallet, you agree to the")}{" "}
             <a href={AVANA_EXTERNAL_LINKS.terms} target="_blank" rel="noopener noreferrer">
-              Terms of Service
+              {t("Terms of Service")}
             </a>{" "}
-            and{" "}
+            {t("and")}{" "}
             <a href={AVANA_EXTERNAL_LINKS.privacy} target="_blank" rel="noopener noreferrer">
-              Privacy Policy
+              {t("Privacy Policy")}
             </a>
           </>
         ),

@@ -71,7 +71,7 @@ export const TABLE_CELL_CLASS = "text-[15px] font-normal tracking-normal text-fo
 
 export const TABLE_CELL_NUMERIC_CLASS = `${TABLE_CELL_CLASS} tabular-nums whitespace-nowrap`
 
-export const TABLE_CAPTION_CLASS = "mt-0.5 text-[13px] tracking-normal text-muted-foreground dark:text-white/40"
+export const TABLE_CAPTION_CLASS = "mt-0.5 text-[13px] tracking-normal text-muted-foreground dark:text-white/50"
 
 /* Lists and cards that are not tables (quest cards, Umbrella's cooldown and supplied cards, a detail page's compact feed list): 13px text over 12px muted captions. */
 
@@ -79,7 +79,7 @@ export const LIST_TEXT_CLASS = "text-[13px] font-normal leading-[18px] tracking-
 
 export const LIST_TEXT_NUMERIC_CLASS = `${LIST_TEXT_CLASS} tabular-nums whitespace-nowrap`
 
-export const LIST_CAPTION_CLASS = "mt-0.5 text-[12px] leading-4 tracking-normal text-muted-foreground dark:text-white/40"
+export const LIST_CAPTION_CLASS = "mt-0.5 text-[12px] leading-4 tracking-normal text-muted-foreground dark:text-white/50"
 
 /** A row's button: the shared button's 28px control size (h-7, 13px), with one minimum width so the buttons of a list line up. */
 // 28px tall, so a touch screen gets a 44px touch area around it (globals.css `tap-area-y`).

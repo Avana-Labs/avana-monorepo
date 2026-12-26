@@ -29,9 +29,9 @@ import { TRANSACTION_STEP, walletWindows, type WalletStep } from "@/app/lib/rout
 import { tokensReceived } from "@/app/lib/routers/token-transfers"
 import { PLEDGE_REVERTED, sendMessageOf } from "@/app/lib/routers/send-messages"
 import type { TokenFigure } from "@/app/lib/action-system/wallet-flow"
-import { ROUTERS_UNAVAILABLE, routerAddresses, type RouterAddresses } from "@/app/lib/routers/router-addresses"
+import { routerAddresses, routersMissing, type RouterAddresses } from "@/app/lib/routers/router-addresses"
 import { feeNeededMessage, walletBalance } from "@/app/lib/routers/fee-balance"
-import { REVERT_REASONS, REVERT_UNKNOWN, revertKind } from "@/app/lib/routers/revert-reason"
+import { REVERT_REASONS, revertKind, revertReason } from "@/app/lib/routers/revert-reason"
 import { RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
 import { approveCall } from "@/app/lib/routers/pull"
 import { lpVaultNftPermit, NO_NFT_PERMIT, planLpVaultNftPermit } from "@/app/lib/routers/permits"
@@ -625,7 +625,7 @@ async function readQuoteContext(deps: LoopExecutionDeps, intent: LoopIntent): Pr
   if (!chainRefs || !chain || (!chainRefs.account && !walletLp))
     throw new LoopQuoteError("Pledge a Uniswap v4 position in this market first.")
   const routers = (deps.routers ?? routerAddresses)(market.chainId)
-  if (!routers) throw new LoopQuoteError(ROUTERS_UNAVAILABLE)
+  if (!routers) throw new LoopQuoteError(routersMissing())
 
   // A routed debt (GHO) is neither pool token: its legs buy both, so the quote's "other" token is token0 for display.
   const debtRouted = Boolean(market.debtRouted)
@@ -1094,7 +1094,7 @@ function loopRejection(error: unknown): string {
   const kind = revertKind(error)
   if (kind === "health") return LOOP_LEVERAGE_TOO_HIGH
   if (kind === "price") return LOOP_PRICE_IMPACT_TOO_HIGH
-  return kind ? REVERT_REASONS[kind] : REVERT_UNKNOWN
+  return kind ? REVERT_REASONS[kind] : revertReason(error)
 }
 
 /** Simulates a Loop router call from the wallet with no fee and no pull (the fee leg is added when sending). */

@@ -7,6 +7,7 @@ import { verifySiweSignature } from "@/app/lib/siwe/signature"
 import { APP_CHAIN_IDS } from "@/app/lib/web3/target-chain"
 import { rejectBots } from "../../_lib/bot-check"
 import { assertSameOrigin } from "../../_lib/request-guards"
+import { carryGuestMessagesToWallet, readAskGuestId } from "../../ask-ai/session/route-utils"
 
 /** Verify a SIWE signature and establish a server-owned browser session. */
 export async function POST(req: Request) {
@@ -66,5 +67,7 @@ export async function POST(req: Request) {
     path: "/",
     maxAge: 7 * 24 * 60 * 60,
   })
+  const guestId = readAskGuestId(req.headers.get("cookie"))
+  if (guestId) await carryGuestMessagesToWallet(guestId, address.toLowerCase())
   return Response.json({ wallet: address.toLowerCase() }, { headers: { "cache-control": "no-store" } })
 }

@@ -5,6 +5,7 @@ import { ActionConfigureAmountSection } from "@/app/components/action-page/actio
 import { groupDecimalInput, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { formatActionInputAmount, formatActionUsd } from "@/app/lib/action-system/formatters"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { formatTokenAmount } from "@/app/lib/format"
 import { isStableSymbol } from "@/app/lib/tokens/stable-symbols"
 
 /** The debt in its token at the amount fields' precision: two decimals for a stablecoin, about a cent's worth for any other token (six for ETH). */
@@ -82,7 +83,14 @@ export function LoopDebtCard({
     )
   }
 
-  const fieldAmount = empty ? "" : (tokenAmount ?? (debtUsd > 0 ? "—" : "0"))
+  // The figure in the app's token format ("9.66", "10,025.80"), as every other screen shows a token amount.
+  const fieldAmount = empty
+    ? ""
+    : priced
+      ? formatTokenAmount(Math.max(0, debtUsd / debtPriceUsd!))
+      : debtUsd > 0
+        ? "—"
+        : formatTokenAmount(0)
   const usdLabel = empty
     ? formatActionUsd(0, { exact: true })
     : !priced && currentDebt && debtUsd > 0

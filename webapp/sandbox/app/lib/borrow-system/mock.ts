@@ -17,7 +17,7 @@ import {
 } from "@sandbox/app/lib/borrow-sim"
 import { listSpokeBorrowables, type SpokeBorrowableRecord } from "@sandbox/app/lib/borrow-system/registry"
 import { HOME_COLLATERAL_POOLS, HOME_CLAIM_POSITIONS } from "@sandbox/app/lib/borrow-system/home-contracts"
-import { liquidationThresholdPctFromMaxLtvPct } from "@sandbox/app/lib/borrow-system/liquidation-threshold"
+import { liquidationThresholdPctFromMaxLtvPct, sandboxBorrowLimitPct } from "@sandbox/app/lib/borrow-system/liquidation-threshold"
 import { canonicalPriceUsd } from "@sandbox/app/lib/prices/canonical"
 
 export const HOME_POOL_TO_MARKET_ID: Record<string, string> = {
@@ -156,7 +156,8 @@ function buildMarketRecord(pool: BorrowPoolRow, borrowAssetIdsBySymbol: Map<stri
       visuals: pool.visuals.map(normalizeVisual) as [BorrowVisual, BorrowVisual],
     },
     riskConfig: {
-      collateralFactorWad: wadFromPct(pool.ltv),
+      // Borrowing power stops at Max LTV; liquidation stays at the threshold from the pool's own factor.
+      collateralFactorWad: wadFromPct(sandboxBorrowLimitPct(pool.ltv)),
       liquidationThresholdWad: estimateLiquidationThresholdWad(pool),
       riskScoreWad: estimateRiskScoreWad(pool),
     },

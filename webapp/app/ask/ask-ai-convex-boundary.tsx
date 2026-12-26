@@ -26,6 +26,7 @@ const GUEST_SESSION_ERRORS = {
   not_configured: "Ask AI is not set up on this server yet. Contact Avana Support.",
 } as const
 type GuestSessionError = keyof typeof GUEST_SESSION_ERRORS
+export const GUEST_SESSION_WAIT_MS = 15_000
 
 const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL
 const askAIConvexClient = convexUrl && /^https?:\/\//.test(convexUrl) ? new ConvexReactClient(convexUrl, CONVEX_CLIENT_OPTIONS) : null
@@ -92,8 +93,16 @@ export function AskAIConvexBoundary({ children }: { children: ReactNode }) {
       return
     }
     const controller = new AbortController()
+    // A session request that never answers shows the retry instead of the loading view forever.
+    let timedOut = false
+    const timer = window.setTimeout(() => {
+      timedOut = true
+      controller.abort()
+    }, GUEST_SESSION_WAIT_MS)
     void fetch("/api/ask-ai/session", { method: "POST", signal: controller.signal })
       .then(async (response) => {
+        // Signed in on the server, not yet on this page: Ask goes on with the wallet once the page has it.
+        if (response.status === 409) return
         if (response.status === 503) {
           const body = (await response.json().catch(() => null)) as { code?: string } | null
           setError(body?.code === "not_configured" ? "not_configured" : "unavailable")
@@ -104,13 +113,17 @@ export function AskAIConvexBoundary({ children }: { children: ReactNode }) {
         setAskAIGuestToken(token)
       })
       .catch(() => {
-        if (controller.signal.aborted) return
+        if (controller.signal.aborted && !timedOut) return
         setError("unavailable")
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false)
+        window.clearTimeout(timer)
+        if (!controller.signal.aborted || timedOut) setLoading(false)
       })
-    return () => controller.abort()
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
   }, [attempt])
 
   // Signed-in Ask keeps AvanaSessionProviders (and its Convex client) mounted above this boundary.

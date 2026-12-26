@@ -39,4 +39,21 @@ describe("a new Sandbox session's prices", () => {
     const prices = await bootWith({ eth: 4321, usdc: 900 })
     expect(prices.usdc).toBeLessThan(2)
   }, 60_000)
+
+  it("follow the app's live prices after the session opens", async () => {
+    await bootWith({ eth: 2000, weth: 2000, usdc: 1 })
+    const { setCanonicalPrices } = await import("@/app/lib/prices/canonical")
+    setCanonicalPrices({ eth: 2100.5, weth: 2100.5, usdc: 1.0002 })
+    const { runSandboxQuery } = await import("../client")
+    await vi.waitFor(
+      async () => {
+        const rows = (await runSandboxQuery("prices:getPrices", {})) as { symbol: string; priceUsd: number }[]
+        const prices = Object.fromEntries(rows.map((row) => [row.symbol.toLowerCase(), row.priceUsd]))
+        expect(prices.weth).toBe(2100.5)
+        expect(prices.eth).toBe(2100.5)
+        expect(prices.usdc).toBe(1.0002)
+      },
+      { timeout: 20_000, interval: 100 },
+    )
+  }, 60_000)
 })

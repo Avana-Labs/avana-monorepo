@@ -53,3 +53,19 @@ it("production endpoint returns 404 even with the correct secret and test flag",
   )
   expect(response.status).toBe(404)
 })
+
+it("staging refuses a wrong secret of any length, compared without leaking timing", async () => {
+  for (const [name, value] of Object.entries(env())) vi.stubEnv(name, value)
+  vi.stubEnv("AVANA_E2E_SESSION_SECRET", "test-secret")
+  const { POST } = await import("@/app/api/siwe/e2e-session/route")
+  for (const provided of ["test-secreT", "t", "test-secret-and-more"]) {
+    const response = await POST(
+      new Request("https://stage.example.com/api/siwe/e2e-session", {
+        method: "POST",
+        headers: { "x-avana-e2e-secret": provided },
+        body: JSON.stringify({ wallet: "0x1111111111111111111111111111111111111111" }),
+      }),
+    )
+    expect(response.status).toBe(404)
+  }
+})

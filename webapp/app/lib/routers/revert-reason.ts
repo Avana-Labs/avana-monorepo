@@ -28,6 +28,13 @@ export const REVERT_REASONS = {
 /** The reason of an error nothing here names: what it means for the user, never "rejected by the chain". */
 export const REVERT_UNKNOWN = "This would fail right now, so nothing was sent. Try a smaller amount or try again shortly."
 
+/** The node did not answer (a timeout, a rate limit, a dropped connection): the call was never judged, so the amount is not the problem. */
+export const REVERT_NETWORK = "The network is busy right now, so nothing was sent. Try again in a moment."
+
+const TRANSPORT_NAMES = new Set(["HttpRequestError", "TimeoutError", "WebSocketRequestError", "SocketClosedError", "LimitExceededRpcError", "ResourceUnavailableRpcError"])
+const TRANSPORT_CODES = new Set([-32005, -32002, 429])
+const TRANSPORT_TEXT = /\b429\b|rate.?limit|too many requests|timed? ?out|timeout|failed to fetch|fetch failed|network ?error|ECONNRESET|ECONNREFUSED|socket hang up|service unavailable|bad gateway|gateway timeout/i
+
 const BY_SELECTOR: Record<string, keyof typeof REVERT_REASONS> = {
   "0x851aedc1": "health", // HealthFactorBelowThreshold()
   "0xa771afc3": "health", // FinalLimits(uint256,uint256,uint256)
@@ -118,10 +125,24 @@ export function revertKind(error: unknown): keyof typeof REVERT_REASONS | null {
   return null
 }
 
+/** True when the node never answered the call (transport, timeout, rate limit) and it carries no revert of its own. */
+export function isTransportError(error: unknown): boolean {
+  if (!error || revertData(error)) return false
+  for (let e: unknown = error, depth = 0; e && depth < 8; e = (e as { cause?: unknown }).cause, depth++) {
+    const { name, status, code, message } = e as { name?: unknown; status?: unknown; code?: unknown; message?: unknown }
+    if (typeof name === "string" && TRANSPORT_NAMES.has(name)) return true
+    if (typeof status === "number" && (status === 408 || status === 429 || status >= 500)) return true
+    if (typeof code === "number" && TRANSPORT_CODES.has(code)) return true
+    if (TRANSPORT_TEXT.test(String(message ?? ""))) return true
+  }
+  return false
+}
+
 /** The user's sentence for a refused call. */
 export function revertReason(error: unknown): string {
   const kind = revertKind(error)
-  return kind ? REVERT_REASONS[kind] : REVERT_UNKNOWN
+  if (kind) return REVERT_REASONS[kind]
+  return isTransportError(error) ? REVERT_NETWORK : REVERT_UNKNOWN
 }
 
 const REVERT_CTAS: Record<keyof typeof REVERT_REASONS, string> = {
@@ -147,6 +168,7 @@ const REVERT_CTAS: Record<keyof typeof REVERT_REASONS, string> = {
 export function revertCta(message: string | null | undefined): string | null {
   if (!message) return null
   if (message === REVERT_UNKNOWN) return "Not possible now"
+  if (message === REVERT_NETWORK) return "Try again"
   const kind = (Object.keys(REVERT_REASONS) as (keyof typeof REVERT_REASONS)[]).find((key) => REVERT_REASONS[key] === message)
   return kind ? REVERT_CTAS[kind] : null
 }

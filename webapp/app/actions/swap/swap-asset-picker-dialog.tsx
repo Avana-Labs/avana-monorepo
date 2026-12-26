@@ -16,7 +16,11 @@ import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
 import { swapPickerAssets } from "@/app/lib/swap-system/catalog"
 import { useSwapContracts } from "@/app/lib/swap-system/swap-contracts-sync"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
+import { PRICE_FIXTURE } from "@sandbox/app/lib/prices/price-fixture"
 import { cn } from "@/lib/utils"
+
+/** The Sandbox's own tokens: the ones it prices (a chain's tBTC or USDS has no Sandbox price, balance or chart). */
+const SANDBOX_SWAP_TOKENS = Object.keys(PRICE_FIXTURE).map((symbol) => ({ symbol }))
 
 export function SwapAssetPickerDialog({
   open,
@@ -60,9 +64,9 @@ export function SwapAssetPickerDialog({
   const search = useRef<HTMLInputElement>(null)
   const opener = useRef<HTMLElement | null>(null)
   const needle = query.trim().toLowerCase()
-  // A chain lists the tokens its swap contracts can route; the Sandbox swaps every one.
+  // A chain lists the tokens its swap contracts can route; the Sandbox the tokens it prices.
   const contracts = useSwapContracts()
-  const routable = swapPickerAssets(assets, useIsSandbox() ? null : contracts?.tokens)
+  const routable = swapPickerAssets(assets, useIsSandbox() ? SANDBOX_SWAP_TOKENS : contracts?.tokens)
   const gasOnly = (asset: SwapAsset) => gasOnlyAssetIds.includes(asset.id)
   const matches = (asset: SwapAsset) =>
     !needle || asset.symbol.toLowerCase().includes(needle) || asset.name.toLowerCase().includes(needle)
@@ -83,7 +87,8 @@ export function SwapAssetPickerDialog({
   const row = (asset: SwapAsset) => {
     const { amount } = valueOf(asset)
     const locked = gasOnly(asset)
-    const showsHolding = (title === "Sell" || locked) && amount > 0
+    // A held token shows what the wallet holds, on either side; any other its price.
+    const showsHolding = amount > 0
     return (
       <button
         key={asset.id}

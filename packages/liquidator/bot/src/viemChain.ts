@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Avana Labs
 // The `Chain` surface on viem clients.
 
-import { type Address, type LocalAccount, createPublicClient, createWalletClient, defineChain, http, TransactionReceiptNotFoundError } from "viem";
+import { type Address, type Hash, type LocalAccount, createNonceManager, createPublicClient, createWalletClient, defineChain, http, TransactionReceiptNotFoundError } from "viem";
 import { adapterAbi } from "./abis.ts";
 import type { Chain } from "./chain.ts";
 
@@ -30,9 +30,49 @@ export function viemChain(rpcUrl: string, chainId: number, signer: LocalAccount)
   const chain = defineChain({ id: chainId, name: `chain-${chainId}`, nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [rpcUrl] } }, contracts: mc.contracts });
   const pub = createPublicClient({ chain, transport: http(rpcUrl, { batch: { batchSize: 64, wait: 5 } }), ...(mc.batch ? { batch: mc.batch } : {}) });
   const wallet = createWalletClient({ chain, transport: http(rpcUrl), account: signer });
-  const submit: NonNullable<Chain["submit"]> = async (c) => {
+  // One nonce manager for every send of the signer (liquidations, approvals, supply syncs, inventory approvals): sends
+  // close together never take the same nonce while the node's pending count lags. Past NONCE_MEMORY_MS the node's
+  // pending count is taken again, so a dropped transaction's nonce is reused instead of leaving a gap.
+  const nonces = createNonceManager({ source: { get: ({ address }) => pub.getTransactionCount({ address, blockTag: "pending" }), set() {} } });
+  const who = { address: signer.address, chainId };
+  let lastNonceAt = 0;
+  const mined = () => pub.getTransactionCount({ address: signer.address, blockTag: "latest" });
+  /** Nonce and fees of each transaction sent and not yet seen mined, for a replacement or a cancel. */
+  const sent = new Map<Hash, Sent>();
+  /** The old transaction's nonce at fees above its own, while that nonce is still open; else null. */
+  async function replacing(hash: Hash | undefined): Promise<Sent | null> {
+    const old = hash ? sent.get(hash) : undefined;
+    if (!old || (await mined()) > old.nonce) return null;
+    const fees = await pub.estimateFeesPerGas();
+    return { nonce: old.nonce, maxFeePerGas: max(fees.maxFeePerGas, bump(old.maxFeePerGas)), maxPriorityFeePerGas: max(fees.maxPriorityFeePerGas, bump(old.maxPriorityFeePerGas)) };
+  }
+  async function fresh(): Promise<Sent> {
+    const now = Date.now();
+    if (now - lastNonceAt > NONCE_MEMORY_MS) nonces.reset(who);
+    lastNonceAt = now;
+    const [nonce, fees] = await Promise.all([nonces.consume({ ...who, client: pub }), pub.estimateFeesPerGas()]).catch((error: unknown) => {
+      nonces.reset(who);
+      throw error;
+    });
+    return { nonce, maxFeePerGas: fees.maxFeePerGas, maxPriorityFeePerGas: fees.maxPriorityFeePerGas };
+  }
+  async function broadcast(tx: Sent, isFresh: boolean, write: (tx: Sent) => Promise<Hash>, replaces?: Hash): Promise<Hash> {
+    try {
+      const hash = await write(tx);
+      if (replaces) sent.delete(replaces);
+      if (sent.size >= SENT_KEPT) sent.delete(sent.keys().next().value!);
+      sent.set(hash, tx);
+      return hash;
+    } catch (error) {
+      if (isFresh) nonces.reset(who);
+      throw error;
+    }
+  }
+  const submit: NonNullable<Chain["submit"]> = async (c, replaces) => {
     const { request } = await pub.simulateContract({ ...c, account: signer } as never);
-    return wallet.writeContract(request as never);
+    const replacement = await replacing(replaces);
+    const write = (tx: Sent) => wallet.writeContract({ ...(request as object), ...tx } as never);
+    return replacement ? broadcast(replacement, false, write, replaces) : broadcast(await fresh(), true, write);
   };
   return {
     getBlockNumber: () => pub.getBlockNumber(),
@@ -48,16 +88,38 @@ export function viemChain(rpcUrl: string, chainId: number, signer: LocalAccount)
     async send(c) {
       const hash = await submit(c);
       const receipt = await pub.waitForTransactionReceipt({ hash });
+      sent.delete(hash);
       if (receipt.status !== "success") throw new Error(`transaction ${hash} reverted`);
       return hash;
     },
     submit,
     async receipt(hash) {
-      try { return (await pub.getTransactionReceipt({ hash })).status; }
-      catch (error) {
+      try {
+        const { status } = await pub.getTransactionReceipt({ hash });
+        sent.delete(hash);
+        return status;
+      } catch (error) {
         if (error instanceof TransactionReceiptNotFoundError) return "pending";
         throw error;
       }
     },
+    async nonceUsed(hash) {
+      const tx = sent.get(hash);
+      if (!tx) return false;
+      return (await mined()) > tx.nonce;
+    },
+    async cancel(hash) {
+      const replacement = await replacing(hash);
+      sent.delete(hash);
+      if (!replacement) return null;
+      return broadcast(replacement, false, (tx) => wallet.sendTransaction({ to: signer.address, value: 0n, ...tx } as never));
+    },
   };
 }
+
+type Sent = { nonce: number; maxFeePerGas: bigint; maxPriorityFeePerGas: bigint };
+const NONCE_MEMORY_MS = 30_000;
+const SENT_KEPT = 1_000;
+const max = (a: bigint, b: bigint) => (a > b ? a : b);
+/** Above the 10 % a node asks of a replacement. */
+const bump = (fee: bigint) => (fee * 9n) / 8n + 1n;

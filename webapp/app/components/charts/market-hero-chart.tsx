@@ -151,7 +151,11 @@ export function MarketHeroChart({
   // 1H/1D (which would render as duplicate sparse 2-point lines). Live heroes also opt
   // out of the synthetic 1D via `hideIntradayRange` so the headline can't jump to it.
   const availableRanges = useMemo(() => {
-    const resolved = showEmptyRanges ? [...CHART_RANGE_OPTIONS] : resolveAvailableRanges(feed.rangeData)
+    const hasLine = (range: ChartRangeOption) => distinctPointCount(feed.rangeData[range] ?? []) >= 2
+    // Every range, but never a 1D with no day of points to draw while a longer range has a line.
+    const resolved = showEmptyRanges
+      ? CHART_RANGE_OPTIONS.filter((range) => range !== "1D" || hasLine("1D") || !CHART_RANGE_OPTIONS.some(hasLine))
+      : resolveAvailableRanges(feed.rangeData)
     if (!hideIntradayRange) return resolved
     const withoutIntraday = resolved.filter((range) => range !== "1D")
     // Keep 1D when it is the only range with a real line (a market with about a day of history), so the chart

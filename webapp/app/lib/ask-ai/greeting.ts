@@ -50,13 +50,21 @@ function anytimeLines(t: Translate): Array<[string, string]> {
 }
 
 export const ASK_AI_GREETING_COUNT = 5
+/** The pick whose line greets someone back ("Back at it again?"); a visitor with no past chats gets the time-of-day line. */
+export const ASK_AI_RETURNING_PICK = 3
 
 export function formatAskAIGreeting(
   name: string | null | undefined,
   now: Date = new Date(),
-  { guest = false, t = identity, pick = 0 }: { guest?: boolean; t?: Translate; pick?: number } = {},
+  {
+    guest = false,
+    t = identity,
+    pick = 0,
+    returning = false,
+  }: { guest?: boolean; t?: Translate; pick?: number; returning?: boolean } = {},
 ): string {
-  const index = Number.isInteger(pick) && pick > 0 && pick < ASK_AI_GREETING_COUNT ? pick : 0
+  const valid = Number.isInteger(pick) && pick > 0 && pick < ASK_AI_GREETING_COUNT ? pick : 0
+  const index = valid === ASK_AI_RETURNING_PICK && !returning ? 0 : valid
   const [plain, named] = index === 0 ? dayLine(dayPartFromLocalHour(now.getHours()), t) : anytimeLines(t)[index - 1]!
   const first = guest ? null : firstNameFromDisplayName(name)
   return first ? named.replace("{name}", shortName(first)) : plain

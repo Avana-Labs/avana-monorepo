@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 import { borrowAccountToken, borrowableAtHealthFactor, owedInToken, pairSymbols, SAFE_BORROW_HEALTH_FACTOR, snapshotPriceUsd, type SandboxSnapshot } from "./sandboxSnapshot"
-import { withPlainAmounts } from "./amounts"
+import { withPlainAmounts, writtenOut } from "./amounts"
 import { ASK_AI_PRICE_SYMBOLS, namesAaveProtocol } from "./symbols"
 import { DEFAULT_FEE_RULES, LP_VALUE_ACTIONS, quoteFee, type FeeAction, type FeeRules } from "../fees"
 
@@ -65,7 +65,8 @@ function plainAmount(raw: string | undefined): string | undefined {
   const thousand = text.endsWith("k")
   const value = Number(thousand ? text.slice(0, -1) : text)
   if (!Number.isFinite(value) || value <= 0) return undefined
-  return String(thousand ? value * 1_000 : value)
+  if (!thousand && /^\d{16,}$/.test(text)) return text.replace(/^0+(?=\d)/, "")
+  return writtenOut(thousand ? value * 1_000 : value)
 }
 
 function tokensNamed(text: string): string[] {
@@ -343,7 +344,7 @@ function foreignActionAsk(written: string, unclear = false): ActionAsk | null {
     .replace(/([a-z0-9])([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])/gu, "$1 $2")
   const loop = foreignLoopAsk(text)
   if (loop) return loop
-  const amount = /(?:^|[^\d.,])(\$?\d[\d,]*(?:\.\d+)?k?)(?![\d])/.exec(text)?.[1]
+  const amount = /(?:^|[^\d.,\-\u2212])(\$?\d[\d,]*(?:\.\d+)?k?)(?![\d])/.exec(text)?.[1]
   const tokens = tokensNamed(text)
   const verbs = text.replace(ENGLISH_LOOKALIKES, " ")
   const kind = FOREIGN_VERBS.find(([, verb]) => verb.test(verbs))?.[0]
@@ -474,17 +475,16 @@ export function resolveActionAsk(ask: ActionAsk, snapshot: SandboxSnapshot | nul
   return { ...resolved, proposal: { ...resolved.proposal, amount }, shown: { ...resolved.shown, amount } }
 }
 
-/** On a real network "all" stays the card's own Max: a debt still grows, and ETH pays the gas. */
-export function shareAmount(proposal: CardLike, share: number, snapshot: SandboxSnapshot | null): string | undefined {
-  if (!snapshot || !(share > 0) || share > 1 || (share === 1 && snapshot.source === "wallet")) return undefined
+/** What the card's action can move: the wallet for a deposit, stake or swap, the supply for a withdraw, the debt for a repay. Null when it is not read. */
+function heldFor(proposal: CardLike, snapshot: SandboxSnapshot): { symbol: string; amount: number } | null {
   const symbol = tokenOf(proposal.type === "swap" ? proposal.from : proposal.assetId)
-  if (!symbol) return undefined
+  if (!symbol) return null
   const exact = <T extends { symbol: string }>(rows: readonly T[]) => {
     const own = rows.filter((row) => row.symbol.toLowerCase() === symbol)
     return own.length ? own : rows.filter((row) => sameSymbol(row.symbol, symbol))
   }
   const held = (rows: readonly { symbol: string; amount: number }[]) => exact(rows).reduce((sum, row) => sum + (Number.isFinite(row.amount) ? row.amount : 0), 0)
-  const total = (): number => {
+  const amount = ((): number | null => {
     switch (proposal.type === "swap" ? "swap" : `${proposal.product}:${proposal.kind}`) {
       case "swap":
       case "lend:deposit":
@@ -500,10 +500,16 @@ export function shareAmount(proposal: CardLike, share: number, snapshot: Sandbox
         return debt && price ? debt.usd / price : 0
       }
       default:
-        return 0
+        return null
     }
-  }
-  const part = total() * share
+  })()
+  return amount === null ? null : { symbol, amount }
+}
+
+/** On a real network "all" stays the card's own Max: a debt still grows, and ETH pays the gas. */
+export function shareAmount(proposal: CardLike, share: number, snapshot: SandboxSnapshot | null): string | undefined {
+  if (!snapshot || !(share > 0) || share > 1 || (share === 1 && snapshot.source === "wallet")) return undefined
+  const part = (heldFor(proposal, snapshot)?.amount ?? 0) * share
   return decimals(share < 1 && part >= 100 ? Math.floor(part * 100) / 100 : part) || undefined
 }
 
@@ -951,7 +957,13 @@ export function actionCardFacts(
   if (snapshot && symbol && amount != null && paysFromWallet && !unread(snapshot, "wallet")) {
     const held = heldOf(symbol, snapshot)
     if (held < amount)
-      facts.blockers.push(`Insufficient ${symbol.toUpperCase()}: the wallet holds ${Math.floor(held * 100) / 100} ${symbol.toUpperCase()}, the card asks ${amount}`)
+      facts.blockers.push(`Insufficient ${symbol.toUpperCase()}: the wallet holds ${Math.floor(held * 100) / 100} ${symbol.toUpperCase()}, the card asks ${proposal.amount ?? amount}`)
+  }
+  // A withdraw or unstake past what is there ("withdraw 1e18 USDC"), with a margin for interest still accruing.
+  if (snapshot && amount != null && proposal.type === "action" && ["lend:withdraw", "umbrella:unstake"].includes(`${proposal.product}:${proposal.kind}`) && !unread(snapshot, proposal.product === "lend" ? "lend" : "umbrella")) {
+    const there = heldFor(proposal, snapshot)
+    if (there && there.amount > 0 && amount > there.amount * 1.01)
+      facts.blockers.push(`More than is there: they have ${Math.floor(there.amount * 100) / 100} ${there.symbol.toUpperCase()} ${proposal.product === "lend" ? "in Earn" : "staked"}, the card asks ${proposal.amount ?? amount}`)
   }
   if (snapshot && proposal.product === "umbrella" && proposal.kind === "unstake" && !unread(snapshot, "umbrella")) {
     const stake = (snapshot.umbrella ?? []).find((row) => row.amount > 0 && sameSymbol(row.symbol, symbol))

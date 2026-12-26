@@ -18,7 +18,6 @@ import {
 } from "./read-model"
 import type { LoopMarket, LoopPageData } from "./types"
 import { isSandboxRequest } from "@/app/lib/network-mode/server"
-import { fixtureLine } from "@/app/lib/market-fixtures"
 
 async function fetchSandboxLoopMarkets(): Promise<LoopMarket[]> {
   const [{ sandboxServerQuery }, { sandboxLoopMarkets }] = await Promise.all([
@@ -49,27 +48,22 @@ export async function fetchLoopPage(): Promise<LoopPageData> {
     const [rows, borrow] = await Promise.all([client.query(api.loop.markets, {}), fetchBorrowPage().catch(() => null)])
     const markets = loopMarketsFromRows(rows, borrowFigures(borrow))
     const now = Math.floor(Date.now() / 1000)
-    return withFixtureLines(buildLoopPageData(markets, new Map(), now), now, { allCards: true })
+    return withoutSeededLines(buildLoopPageData(markets, await fetchFeaturedRates(client, markets), now))
   } catch (error) {
     reportServerFetchFailure("fetchLoopPage", error, { product: "loop", query: "loop.markets" })
     return EMPTY_LOOP_PAGE
   }
 }
 
-function withFixtureLines(page: LoopPageData, now: number, { allCards = false }: { allCards?: boolean } = {}): LoopPageData {
-  const replaced = new Set(page.markets.filter((market) => allCards || market.fixture).map((market) => market.id))
-  if (replaced.size === 0) return page
+/** A card draws its market's own stored rate history; a market with none draws no line. */
+function withoutSeededLines(page: LoopPageData): LoopPageData {
   return {
     ...page,
-    featured: page.featured.map((card, shape) =>
-      replaced.has(card.marketId)
-        ? { ...card, series: fixtureLine(card.marketId, card.netApyPct, now, { smooth: false, shape }) }
-        : card,
-    ),
+    featured: page.featured.map((card) => (card.series.seeded ? { ...card, series: { values: [], timestamps: [], seeded: true } } : card)),
   }
 }
 
-async function _fetchFeaturedRates(
+async function fetchFeaturedRates(
   client: NonNullable<ReturnType<typeof publicConvexClient>>,
   markets: readonly LoopMarket[],
 ): Promise<Map<string, LoopRateHistory["points"]>> {
@@ -179,7 +173,7 @@ async function withSandboxFeaturedHistory(featured: LoopPageData["featured"]): P
   const { sandboxFeaturedReferenceSeries } = await import("@/app/lib/sandbox-mode/featured-reference-paths")
   const end = Math.floor(Date.now() / 1000)
   return featured.map((card, index) => {
-    const values = sandboxFeaturedReferenceSeries(index, card.netApyPct, { smooth: false })
+    const values = sandboxFeaturedReferenceSeries(index, card.netApyPct, { smooth: false, market: `sandbox:${card.marketId}` })
     const step = 86_400 / Math.max(1, values.length - 1)
     return {
       ...card,

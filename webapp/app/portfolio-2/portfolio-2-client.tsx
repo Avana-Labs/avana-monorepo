@@ -17,7 +17,7 @@ import { LearnSection } from "./learn-section"
 import { PortfolioPhoneBar, PortfolioPhoneBarSpace } from "./phone-bar"
 import { PortfolioGreeting, PortfolioHero } from "./portfolio-hero"
 import { PortfolioRail } from "./portfolio-rail"
-import { BorrowTab } from "./tabs/borrow-tab"
+import { BorrowTab, borrowTabTotals } from "./tabs/borrow-tab"
 import { depositMarketId, EarnTab, openDeposits } from "./tabs/earn-tab"
 import { LoopTab } from "./tabs/loop-tab"
 import { WalletTab } from "./tabs/wallet-tab"
@@ -57,7 +57,7 @@ export function Portfolio2Client() {
   const { walletId } = useAvanaIdentity()
   const sandbox = useIsSandbox()
   const pageDrawn = useAfterFirstFrame()
-  const { lend, borrow, loops, wallet, unpledged, heroFigures: figures, figuresPending, figuresSettled } =
+  const { lend, borrow, loops, wallet, unpledged, figures: liveFigures, heroFigures: figures, figuresPending, figuresSettled } =
     usePortfolioFigures(walletId)
 
   const { history, pending: historyPending } = usePortfolioHistory(
@@ -126,7 +126,13 @@ export function Portfolio2Client() {
               ) : tab === "lend" ? (
                 <EarnTab lend={lend} depositable={wallet.tokens} />
               ) : tab === "borrow" ? (
-                <BorrowTab groups={borrow.groups} loaded={borrow.loaded || !walletId} unpledged={unpledged.pools} />
+                <BorrowTab
+                  groups={borrow.groups}
+                  loaded={borrow.loaded || !walletId}
+                  unpledged={unpledged.pools}
+                  loopDebtUsd={Math.max(0, liveFigures.borrowedUsd - borrowTabTotals(borrow.groups).borrowedUsd)}
+                  onOpenLoops={() => handleTab("loop")}
+                />
               ) : (
                 <LoopTab loops={loops} />
               )}
