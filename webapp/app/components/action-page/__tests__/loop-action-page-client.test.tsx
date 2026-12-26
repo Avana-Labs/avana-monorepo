@@ -264,7 +264,7 @@ function executedAs(intent: LoopIntent): LoopTransactionResult {
   }
 }
 
-describe("Loop quotes answer the inputs on screen (stale-quote P0)", () => {
+describe("Loop quotes answer the inputs on screen (no stale quotes)", () => {
   it("Deleverage: a changed amount keeps Review disabled until its own quote lands, and signs that quote", async () => {
     const quotes = controlledQuotes()
     const execute = vi.fn(async (intent: LoopIntent) => executedAs(intent))

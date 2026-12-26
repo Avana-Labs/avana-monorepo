@@ -1,5 +1,5 @@
 /**
- * Sandbox: each Ethereum pool pair's 30-day swap-fee APR, at DefiLlama-like levels for 1 December 2026.
+ * Sandbox: each Ethereum pool pair's 30-day swap-fee APR, at DefiLlama-like levels.
  *
  * One figure per pair, read by the Sandbox Loop markets (the pool's average; a Stable or Smart Loop's Avana band earns
  * `LOOP_BAND_FEE_MULTIPLIER` times it) and by the Sandbox Borrow pool rows of the same pair on Ethereum: its Uniswap

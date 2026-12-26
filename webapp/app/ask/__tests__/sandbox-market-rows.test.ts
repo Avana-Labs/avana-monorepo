@@ -70,7 +70,7 @@ describe("the Sandbox markets Ask AI is sent", () => {
   it("sends the USDC Earn row at the APY the Earn page shows ('I don't have the USDC supply APY')", async () => {
     const rows = await sandboxMarketRows("What is the USDC supply APY on Earn?")
     const earn = rows.find((row) => row.kind === "earn" && row.name === "USDC")
-    // The Earn list row's own APY (3.63% on 23 Dec), the figure the Earn page shows.
+    // The Earn list row's own APY (3.63%), the figure the Earn page shows.
     const { resolveSnapshotQuery } = await import("@sandbox/app/lib/sandbox-data/snapshot-resolver")
     const list = (await resolveSnapshotQuery("markets:listMarketSnapshots")) as Array<{ scope: string; slug: string; supplyApyPct: number; riskPremiumApyPct?: number }>
     const usdc = list.find((row) => row.scope === "lend" && row.slug === "usdc")!
@@ -90,7 +90,7 @@ describe("the Sandbox markets Ask AI is sent", () => {
     const rows = await sandboxMarketRows("Which Loop market has the highest net APY, at what leverage, and what does it cost to borrow?")
     const loops = rows.filter((row) => row.kind === "loop")
     expect(loops).toHaveLength(20)
-    // The Loop list's own figures, its best first (ETH / USDT 83.10% at 2.55× on 23 Dec).
+    // The Loop list's own figures, its best first (ETH / USDT 83.10% at 2.55×).
     const { resolveSnapshotQuery } = await import("@sandbox/app/lib/sandbox-data/snapshot-resolver")
     const { sandboxLoopMarkets } = await import("@/app/lib/sandbox-mode/loop-markets")
     const best = sandboxLoopMarkets(await resolveSnapshotQuery("markets:listMultiplyMarketSnapshots")).sort((a, b) => b.netApyAtMax - a.netApyAtMax)[0]!

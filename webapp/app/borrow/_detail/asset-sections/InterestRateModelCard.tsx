@@ -53,7 +53,7 @@ export function interestRateModelFromAssetDetail(detail: AssetDetail): Omit<Prop
     : readQuickStatPercent(detail.quickStats, "utilization", detail.row.utilization)
   const borrowAprPct = detail.interestRateModel
     ? detail.interestRateModel.borrowAprPct
-    : // The "borrowApy" stat is an APY since 23 Dec; this card wants the linear rate, which the row carries.
+    : // The "borrowApy" stat is an APY; this card wants the linear rate, which the row carries.
       detail.row.borrowApr
 
   const fromSeriesBorrowed = seriesEndValue(detail.supplyBorrow.borrowed)

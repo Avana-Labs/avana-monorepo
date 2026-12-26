@@ -15,6 +15,7 @@ import {
 import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { frontendFeeAmount, frontendFeeRules } from "@/app/lib/fees/front-end-fee"
 import { walletCallMode, type CallMode } from "@/app/lib/routers/atomic-batch"
+import type { SendFollow } from "@/app/lib/routers/held-send"
 import { umbrellaClaimPermit } from "@/app/lib/routers/permits"
 import { buildPull, hasTokenPermit, planPullSteps, queuedApprove, signTokenPermit, type TokenPermit } from "@/app/lib/routers/pull"
 import { ROUTERS_UNAVAILABLE, routerAddresses } from "@/app/lib/routers/router-addresses"
@@ -374,10 +375,12 @@ export async function sendUmbrellaAction(
   amount: bigint,
   onHash: (hash: Hex, step: string) => void,
   priceUsd8 = 0n,
+  follow: SendFollow = {},
 ): Promise<{ hash: Hex; executedAmount?: bigint }> {
   const client = readClient(config.chainId)
   const { connectedBorrowWallet, viemRouterChain } = await import("@/app/lib/borrow-system/chain-execution-viem")
-  const wallet = await connectedBorrowWallet(config.chainId, { calls: "action" })
+  // Its sends are tied to the page that follows them.
+  const wallet = await connectedBorrowWallet(config.chainId, { calls: "action", follower: follow.follower })
   if (!wallet || !isAddressEqual(wallet.account, account)) throw new UmbrellaWalletUnavailable()
   const chain = viemRouterChain(client as unknown as PublicClient)
 

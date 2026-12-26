@@ -60,6 +60,21 @@ describe("sendRouterCall", () => {
     expect(sent.hash).toBe(faster)
   })
 
+  it("reads a batch the wallet reports failed with no transaction as failed, never as an unreturned one", async () => {
+    const { chain, wallet } = fixtures(null)
+    const batched = {
+      ...wallet,
+      batch: {
+        mode: "atomic" as const,
+        queued: [{ to: TO, data: "0x01" as const }],
+        after: [],
+        sendCalls: vi.fn(async () => "batch-1"),
+        waitForCalls: vi.fn(async () => ({ status: "reverted" as const, hashes: [] })),
+      },
+    } as unknown as RouterWallet
+    await expect(sendRouterCall({ chain, wallet: batched, call: { to: TO, data: "0x1234" } })).rejects.toThrow("The transaction failed.")
+  })
+
   it("leaves the gas to the wallet when the node cannot estimate", async () => {
     const { chain, wallet, sendTransaction } = fixtures(null)
     await sendRouterCall({ chain, wallet, call: { to: TO, data: "0x1234" } })

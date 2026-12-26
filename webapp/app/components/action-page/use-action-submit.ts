@@ -4,12 +4,13 @@ import { useCallback, useRef, useState, type Dispatch, type SetStateAction } fro
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 import type { ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { isStillPending } from "@/app/lib/routers/send-messages"
+import { isSendCancelled, isStillPending } from "@/app/lib/routers/send-messages"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
 import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wallet-steps"
 
+/** A rejection in the wallet, or a cancel sent from it: both read as cancelled, never as an error. */
 export function isWalletCancel(error: unknown): boolean {
-  if (isUserRejection(error)) return true
+  if (isUserRejection(error) || isSendCancelled(error)) return true
   const message = error instanceof Error ? error.message : typeof error === "string" ? error : ""
   return /you rejected the transaction|user rejected|user denied|rejected the request/i.test(message)
 }

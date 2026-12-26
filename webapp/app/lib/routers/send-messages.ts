@@ -5,6 +5,8 @@
 export const APPROVAL_REVERTED = "The approval reverted."
 export const TRANSACTION_REVERTED = "The transaction reverted."
 export const NO_TRANSACTION_RETURNED = "The wallet did not return the transaction."
+/** A batch the wallet reports failed with no transaction of it on the chain. */
+export const TRANSACTION_FAILED = "The transaction failed."
 export const PLEDGE_REVERTED = "The pledge reverted."
 /** A send the chain has not settled after a long wait: it can still land, so it is never called failed. */
 export const STILL_PENDING = "Still pending. Check Activity for the result."
@@ -19,6 +21,7 @@ const SEND_MESSAGES: ReadonlySet<string> = new Set([
   APPROVAL_REVERTED,
   TRANSACTION_REVERTED,
   NO_TRANSACTION_RETURNED,
+  TRANSACTION_FAILED,
   PLEDGE_REVERTED,
   STILL_PENDING,
   STILL_PENDING_UNTRACKED,
@@ -34,6 +37,11 @@ export class StillPendingError extends Error {
     super(hash ? STILL_PENDING : STILL_PENDING_UNTRACKED)
     this.name = "StillPendingError"
   }
+}
+
+/** Whether an error is a cancel in the wallet (a send's own, also rethrown as an Error). */
+export function isSendCancelled(error: unknown): boolean {
+  return error instanceof SendCancelledError || (error instanceof Error ? error.message : error) === SEND_CANCELLED
 }
 
 /** The send was cancelled or replaced in the wallet: the transaction that landed is not this one. */

@@ -491,7 +491,7 @@ export function LendActionPageClient({
         needsAllowance: kind === "deposit",
         onStage: setStage,
         timeoutMs: 0,
-        execute: async () => session.executeTransaction(preview.intent),
+        execute: async (follow) => session.executeTransaction(preview.intent, follow),
       })
 
       if (result.receipt.status !== "success") throw new Error(result.receipt.error ?? t("Transaction failed"))

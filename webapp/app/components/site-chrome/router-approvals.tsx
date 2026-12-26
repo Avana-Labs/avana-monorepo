@@ -51,7 +51,8 @@ export function RouterApprovals({ wallet }: { wallet: Address }) {
         import("@/app/lib/chain/public-client"),
         import("@/app/lib/borrow-system/chain-execution-viem"),
       ])
-      const signer = await connectedBorrowWallet(row.chainId)
+      // A revoke from this list is never an action page's send.
+      const signer = await connectedBorrowWallet(row.chainId, { follower: null })
       if (signer?.account.toLowerCase() !== wallet.toLowerCase()) throw new Error(t("Connect this wallet on this network."))
       const client = chainPublicClient(row.chainId)
       if (!client) throw new Error(t("This network is not available."))

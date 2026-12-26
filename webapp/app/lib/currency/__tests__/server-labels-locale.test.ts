@@ -117,7 +117,7 @@ describe("figures that were written in English whatever the language", () => {
   })
 })
 
-// In French: the chart's month labels stayed "Dec 2026".
+// In French: the chart's month labels stayed in English.
 describe("dates in the viewer's language", () => {
   it("re-labels a chart feed the server built in English", () => {
     const days = Array.from({ length: 40 }, (_, index) => {

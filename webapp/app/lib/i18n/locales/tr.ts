@@ -2626,7 +2626,7 @@ const dict: TranslationDictionary = {
   "How far the price must move for the feed to update before its heartbeat.": "Beslemenin güncelleme aralığından önce güncellenmesi için fiyatın ne kadar hareket etmesi gerektiği.",
   "The number of decimals in the feed's answer.": "Beslemenin yanıtındaki ondalık basamak sayısı.",
   "When the feed last published a price.": "Beslemenin en son fiyat yayımladığı zaman.",
-  // P33: For you cards.
+  // For you cards.
   "Earn {apy} on {symbol}": "{symbol} ile {apy} kazanın",
   "Borrow {symbol} at {rate}": "{rate} ile {symbol} borç alın",
   "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",

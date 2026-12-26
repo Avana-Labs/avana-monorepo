@@ -53,7 +53,7 @@ import { formatQuoteAmount, formatTokenAmount, fixedDigits } from "@/app/lib/for
 import { usePreloadActionStages } from "@/app/lib/action-system/preload-action-stages"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wallet-steps"
-import { isStillPending } from "@/app/lib/routers/send-messages"
+import { isSendCancelled, isStillPending } from "@/app/lib/routers/send-messages"
 
 
 
@@ -405,14 +405,14 @@ export function HomeSwapAction({
         // A CoW order is followed until it is filled, which can take longer than the default ceiling.
         timeoutMs: 0,
         onStage: setStage,
-        execute: async () => {
+        execute: async (follow) => {
           if (approvalRequired) {
             const approval = await swap.approve(inputAsset.id, validation.amount)
             if (approval.status !== "approval_confirmed") {
               throw new Error(approval.failureReason ?? t("Approval failed."))
             }
           }
-          const transaction = await swap.executeSwap(quote)
+          const transaction = await swap.executeSwap(quote, follow)
           return {
             transaction,
             receipt: {
@@ -453,7 +453,7 @@ export function HomeSwapAction({
       setStage("success")
     } catch (error) {
       const message = error instanceof Error ? error.message : ""
-      if (/user rejected|user denied|rejected the request|cancelled in wallet/i.test(message)) reportWalletCancelled(true)
+      if (/user rejected|user denied|rejected the request|cancelled in wallet/i.test(message) || isSendCancelled(error)) reportWalletCancelled(true)
       else reportActionFailure(actionErrorMessage(error, t("Swap failed.")), { pending: isStillPending(error) })
       setStage("review")
     } finally {

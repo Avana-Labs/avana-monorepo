@@ -702,7 +702,7 @@ export function LoopActionPageClient({
         needsAllowance: false,
         timeoutMs: 0,
         onStage: setStage,
-        execute: () => {
+        execute: (follow) => {
           // Right before signing, the inputs must still be the ones this quote answers; if not, back to review.
           const changed: LoopTransactionResult = {
             id: quote.intent.id,
@@ -714,7 +714,7 @@ export function LoopActionPageClient({
           }
           const sent =
             requestedKeyRef.current === executedKey
-              ? session.executeTransaction(quote.intent, reviewed, quote)
+              ? session.executeTransaction(quote.intent, reviewed, quote, follow)
               : Promise.resolve(changed)
           return sent.then((receipt) => ({
             ...receipt,

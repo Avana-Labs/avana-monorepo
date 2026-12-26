@@ -184,6 +184,20 @@ describe("rebalancePools", () => {
     expect(lane.sent.mock.invocationCallOrder[0]!).toBeLessThan(wallets.broadcast.mock.invocationCallOrder[0]!)
   })
 
+  it("keeps the lane and its record when the broadcast or the receipt read fails after the lane recorded it", async () => {
+    for (const fail of ["broadcast", "receipt"] as const) {
+      const { options, wallets } = chain()
+      wallets[fail].mockRejectedValue(new Error("HTTP request failed. Status: 429") as never)
+      const lane = { hold: vi.fn(async () => undefined), sent: vi.fn(async (_tx: { hash: string; nonce: number }) => undefined), release: vi.fn(async () => undefined) }
+      const report = await rebalancePools(options, settings({ dryRun: false, lane }))
+      expect(report.pools.map((pool) => pool.status)).toEqual(["failed", "not-reached"])
+      expect(report.pools[0]).toMatchObject({ txHash: "0x01" })
+      // No second hold (which clears the lane's record) and no release.
+      expect(lane.hold).toHaveBeenCalledTimes(2)
+      expect(lane.release).not.toHaveBeenCalled()
+    }
+  })
+
   it("sends no swap the lane did not record", async () => {
     const { options, wallets } = chain()
     const lane = { hold: vi.fn(async () => undefined), sent: vi.fn(async () => Promise.reject(new Error("the lane was taken"))), release: vi.fn(async () => undefined) }

@@ -65,7 +65,7 @@ describe("Sandbox check-ins", () => {
     expect((await fires()).map((row) => row.title)).toEqual(["ETH price below $3000"])
   })
 
-  it("fires a health check-in on a loop's health at today's price (#73: lowest 1.81, set below 1.9, never fired)", async () => {
+  it("fires a health check-in on a loop's health at today's price (lowest 1.81, set below 1.9)", async () => {
     vi.spyOn(Date, "now").mockImplementation(() => NOW)
     const market = getMultiplyMarketById("crv-crvusd")!
     const priceUsd = market.collateralAsset.priceUsd

@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react"
 import { currentNetworkMode } from "@/app/lib/network-mode/client"
 import { networkModeFor } from "@/app/lib/network-mode/modes"
-import { heldSendOfFollower, heldSendOn, heldSendVersion, subscribeHeldSend, type HeldSend, type SendViewer } from "./held-send"
+import { anySendOn, heldSendOfFollower, heldSendOn, heldSendVersion, subscribeHeldSend, type HeldSend, type SendViewer } from "./held-send"
 
 let account: string | undefined
 let watching = false
@@ -26,7 +26,7 @@ function watchAccount() {
       watch(wagmiConfig, { onChange: (next) => set(next.address) })
     })
     .catch(() => {
-      // No wallet runtime: sends lock their page for any wallet.
+      // No wallet runtime: no wallet is known, so nothing locks.
     })
 }
 
@@ -55,7 +55,7 @@ export function useHeldSendHere(following = false): HeldSend | null {
   const hydrated = useSyncExternalStore(subscribeAccount, () => true, () => false)
   if (!hydrated) return null
   const page = window.location.pathname
-  if (!heldSendOn(page) && !(following && heldSendOfFollower())) return null
+  if (!anySendOn(page, following)) return null
   watchAccount()
   const viewer: SendViewer = { account, chainId: viewerChainId() }
   const here = heldSendOn(page, viewer)

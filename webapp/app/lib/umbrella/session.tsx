@@ -162,7 +162,7 @@ function useUmbrellaSession(deployments: UmbrellaDeployment[]) {
         const chain = await import("./chain")
         // Past the long wait the send is held: still pending, the button locked, the wait going on until it lands.
         const { hash, executedAmount } = await followSendShowing(
-          () =>
+          (follower) =>
             chain.sendUmbrellaAction(
               entry.deployments[0],
               account,
@@ -179,6 +179,7 @@ function useUmbrellaSession(deployments: UmbrellaDeployment[]) {
                 }
               },
               BigInt(entry.market?.priceUsd8 ?? 0),
+              { follower },
             ),
           (isHeld) => {
             const { pending: _held, ...rest } = status

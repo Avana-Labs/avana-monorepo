@@ -43,7 +43,7 @@ describe("useMultiplySession", () => {
     expect(result.current.transactionHistory.length).toBeGreaterThan(0)
   })
 
-  it("derives multiplierAfter from the transaction's position, not its tx id (issue #142)", () => {
+  it("derives multiplierAfter from the transaction's position, not its tx id", () => {
     const walletId = "demo-wallet"
     const sessionSeed = buildMultiplySessionSeed(walletId)
     const { result } = renderHook(() => useMultiplySession({ walletId, sessionSeed, persistState: false }))

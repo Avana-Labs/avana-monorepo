@@ -38,7 +38,7 @@
   /*
    * The desktop footer is a fixed 32px bar (site-chrome/desktop-footer.tsx). A control brought into view by the
    * keyboard or by scrollIntoView stopped at the window's edge, under that bar, where a click hit the footer (a
-   * review's confirm button, U5). The page now stops 16px above the bar.
+   * review's confirm button). The page now stops 16px above the bar.
    */
   @media (min-width: 1024px) {
     html {
@@ -801,7 +801,7 @@ button,
   }
 }
 
-/* The wallet panels' phone sheet (header-panel.tsx, C46): up from the bottom like the phone menu's sheets. */
+/* The wallet panels' phone sheet (header-panel.tsx): up from the bottom like the phone menu's sheets. */
 @keyframes header-sheet-up {
   from {
     transform: translateY(100%);
@@ -1817,7 +1817,7 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
   /* Diatype, the app's only font: inherit it from the page, never a stand-in family. */
   font-family: inherit;
   font-size: 0.75rem;
-  /* F1: the semibold tier of the Diatype weight axis (520), not a weight outside the tiers. */
+  /* The semibold tier of the Diatype weight axis (520), not a weight outside the tiers. */
   font-weight: 480;
   line-height: 1;
   letter-spacing: 0.04em;

@@ -1,14 +1,14 @@
 import { act, renderHook } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { describe, expect, it, vi } from "vitest"
-import { beginSend, endSend, holdSend, type SendTicket } from "@/app/lib/routers/held-send"
+import { beginSend, endSend, holdSend, tieSend, type SendFollow, type SendTicket } from "@/app/lib/routers/held-send"
 import type { UmbrellaDeployment } from "../deployment"
 
 const WALLET = "0x00000000000000000000000000000000000000aa"
 const HASH = `0x${"ab".repeat(32)}` as const
 const at = (n: number) => `0x${n.toString(16).padStart(40, "0")}` as `0x${string}`
 
-const send = vi.hoisted(() => ({ land: () => {}, calls: 0 }))
+const send = vi.hoisted(() => ({ land: () => {}, calls: 0, follow: {} as { follower?: { id: number } } }))
 vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweToken: () => ({ wallet: WALLET }) }))
 vi.mock("@/app/lib/web3/wallet-gate", () => ({ useWalletGate: () => ({ connect: () => undefined }), useWarmActionWallet: () => undefined }))
 vi.mock("@/app/lib/routers/wallet-steps", () => ({ subscribeChainProgress: () => () => undefined }))
@@ -16,8 +16,17 @@ vi.mock("@/app/lib/intents/record-intent", () => ({ recordSubmittedIntent: async
 vi.mock("../chain", () => ({
   readUmbrellaMarketGroup: () => new Promise(() => undefined),
   readUmbrellaPosition: () => new Promise(() => undefined),
-  sendUmbrellaAction: (_d: unknown, _a: unknown, _action: unknown, _amount: unknown, onSubmitted: (hash: string, step: string) => void) => {
+  sendUmbrellaAction: (
+    _d: unknown,
+    _a: unknown,
+    _action: unknown,
+    _amount: unknown,
+    onSubmitted: (hash: string, step: string) => void,
+    _price: unknown,
+    follow: SendFollow,
+  ) => {
     send.calls += 1
+    send.follow = follow
     onSubmitted(HASH, "Stake")
     return new Promise((resolve) => (send.land = () => resolve({ hash: HASH })))
   },
@@ -53,6 +62,9 @@ describe("an Umbrella send still pending after the long wait", () => {
     })
     let ticket: SendTicket | undefined
     act(() => {
+      // The wallet the action sends with ties its send to the page's follower.
+      expect(send.follow.follower).toBeDefined()
+      tieSend({ hash: HASH }, send.follow.follower!)
       ticket = beginSend({ hash: HASH, chainId: 11155111, account: WALLET })
       expect(holdSend(ticket)).toBe(true)
     })

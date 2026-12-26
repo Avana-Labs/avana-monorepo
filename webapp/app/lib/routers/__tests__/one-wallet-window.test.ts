@@ -7,7 +7,6 @@ import {
   markBatchRefused,
   setCallModeProbe,
   supportsAtomicBatch,
-  warnsOnMultiCallBatch,
   type CallMode,
 } from "@/app/lib/routers/atomic-batch"
 import {
@@ -355,20 +354,13 @@ describe("which wallets batch", () => {
     expect(isBatchUnsupported(new Error("x"))).toBe(false)
   })
 
-  it("sends Uniswap Extension a batch only for a Universal Router swap, which it shows without its multi-call warning", () => {
+  it("batches for every wallet that reports atomic support, Uniswap Extension like any other", () => {
     const atomic = { atomic: { status: "supported" } }
-    const uniswap = { id: "org.uniswap.app", name: "Uniswap Extension" }
-    const metamask = { id: "io.metamask", name: "MetaMask" }
-    expect(warnsOnMultiCallBatch(uniswap)).toBe(true)
-    expect(warnsOnMultiCallBatch(metamask)).toBe(false)
-    expect(callModeOf({ capabilities: atomic, connector: uniswap, kind: "action" })).toBe("sequential")
-    expect(callModeOf({ capabilities: atomic, connector: uniswap, kind: "swap" })).toBe("atomic")
-    expect(callModeOf({ capabilities: atomic, connector: metamask, kind: "action" })).toBe("atomic")
-    // A wallet that cannot batch signs its setup, as before; Uniswap Extension sends it as calls, one at a time.
-    expect(callModeOf({ capabilities: { atomic: { status: "unsupported" } }, connector: metamask, kind: "action" })).toBeNull()
-    expect(callModeOf({ capabilities: null, connector: { id: "io.rabby", name: "Rabby Wallet" }, kind: "action" })).toBeNull()
-    expect(callModeOf({ capabilities: null, connector: uniswap, kind: "action" })).toBe("sequential")
-    expect(callModeOf({ capabilities: null, connector: uniswap, kind: "swap" })).toBe("sequential")
+    expect(callModeOf({ capabilities: atomic })).toBe("atomic")
+    expect(callModeOf({ capabilities: { atomic: { status: "ready" } } })).toBe("atomic")
+    // A wallet that cannot batch signs its setup, as before.
+    expect(callModeOf({ capabilities: { atomic: { status: "unsupported" } } })).toBeNull()
+    expect(callModeOf({ capabilities: null })).toBeNull()
   })
 })
 

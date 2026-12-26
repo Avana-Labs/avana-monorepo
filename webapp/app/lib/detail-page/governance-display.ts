@@ -69,7 +69,7 @@ export function ownChanges<T extends { parameter: string }>(changelog: readonly 
   return changelog.filter((entry) => !COLLATERAL_ONLY_PARAMETER.test(entry.parameter.trim()))
 }
 
-/** One row per change: two bands' reserves of one token state the same change twice ("Max LTV — → 85%, 3 Dec"). */
+/** One row per change: two bands' reserves of one token state the same change twice ("Max LTV — → 85%, <date>"). */
 export function uniqueChanges<T extends { parameter: string; previous: string; current: string; date: string }>(changelog: readonly T[]): T[] {
   const seen = new Set<string>()
   return changelog.filter((entry) => {

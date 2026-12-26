@@ -32,7 +32,7 @@ export const STATUS_LINES = {
   insufficient: "Insufficient {symbol}",
   // An Earn withdrawal over what is deposited, and an amount under a cent.
   exceedsDeposit: "Exceeds deposit",
-  // One wording on every action (P11: "Below minimum", "Too small" and "Unavailable" for the same dust amount).
+  // One wording on every action (not "Below minimum", "Too small" and "Unavailable" for the same dust amount).
   amountBelowMinimum: "Amount too small",
   unpledgedLp: "Unpledged LP · {value}",
   sameToken: "Same token",

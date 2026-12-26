@@ -290,7 +290,7 @@ export async function lpRows(rpc: Rpc, m: LpManifest): Promise<LpRow[]> {
     .sort((a, b) => order(a) - order(b))
 }
 
-/** The pair each line of a grant made before 21 Dec 2026 preferred, for its retry. */
+/** The pair each line of an older grant preferred, for its retry. */
 const OLD_LINE_PAIRS: Readonly<Record<string, string>> = { Loop: "USDC/USDT", "Uniswap v4": "DAI/USDC", "Uniswap v3": "USDC/WETH", "Uniswap v2": "USDC/WETH", Slipstream: "USDC/USDT" }
 
 /**

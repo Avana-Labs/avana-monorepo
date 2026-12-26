@@ -1,5 +1,5 @@
 
-/** Reference point of the synthetic chain: block 25,000,000 at 1 Jan 2026 00:00 UTC. */
+/** Reference point of the synthetic chain: block 25,000,000 at REFERENCE_TIME_MS (UTC midnight). */
 const REFERENCE_BLOCK = 25_000_000
 const REFERENCE_TIME_MS = Date.UTC(2026, 0, 1)
 /** Mainnet slot time. */

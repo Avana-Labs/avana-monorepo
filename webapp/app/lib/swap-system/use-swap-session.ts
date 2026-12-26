@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react"
 import { isAddress, type Address } from "viem"
 import { rememberIntentToken } from "@/app/lib/activity/intent-token-hints"
 import { connectedBorrowWallet } from "@/app/lib/borrow-system/chain-execution-viem"
+import type { SendFollow } from "@/app/lib/routers/held-send"
 import { formatActivityTokenAmount } from "@/app/lib/currency/format"
 import { TRANSACTIONS_UNAVAILABLE } from "@/app/lib/borrow-system/production-transaction-adapter"
 import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
@@ -173,10 +174,13 @@ export function useSwapSession({ walletId, guest = false }: { walletId: string; 
     [cow, uniswap],
   )
   const executeSwap = useCallback(
-    async (quote: SwapQuote, _options?: SwapExecutionOptions): Promise<SwapTransactionRecord> => {
+    async (quote: SwapQuote, options?: SwapExecutionOptions & SendFollow): Promise<SwapTransactionRecord> => {
+      // The page that follows the swap gets its sends tied to it.
+      const follower = options?.follower
       let record: SwapTransactionRecord
-      if (uniswap) record = await sendUniswapSwap(uniswap.execution, quote, walletId)
-      else if (cow?.execution) record = await sendSwap(cow.execution, quote, walletId)
+      if (uniswap)
+        record = await sendUniswapSwap({ ...uniswap.execution, wallet: () => connectedBorrowWallet(SWAP_CHAIN_ID, { calls: "swap", follower }) }, quote, walletId)
+      else if (cow?.execution) record = await sendSwap({ ...cow.execution, wallet: () => connectedBorrowWallet(SWAP_CHAIN_ID, { follower }) }, quote, walletId)
       else throw new Error(TRANSACTIONS_UNAVAILABLE)
       setState((current) => ({ ...current, transactions: [record, ...current.transactions] }))
       if (record.swapTransactionHash) {

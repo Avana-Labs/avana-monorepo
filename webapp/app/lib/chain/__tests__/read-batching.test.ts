@@ -44,7 +44,7 @@ function fakeRelay() {
 
 /**
  * A page's wallet reads as the hooks start them: 30 token balances from three hooks a few milliseconds apart, then the
- * ETH balance, the block number and the gas price (33 reads, the count measured on a Portfolio load on 17 Dec).
+ * ETH balance, the block number and the gas price (33 reads, the count measured on a Portfolio load).
  */
 async function pageReads(client: ReturnType<typeof createPublicClient>) {
   const token = (index: number) => `0x${(index + 1).toString(16).padStart(40, "0")}` as const

@@ -22,7 +22,13 @@ export type SendViewer = { account?: string | null; chainId?: number | null }
 /** What a send's wait holds on to: `followed` when an action page follows it. */
 export type SendTicket = { key: string; followed: boolean }
 
-type Follower = { id: number; page?: string; waiting: number }
+/** The page's follow of one action, handed to its work: the action's wallet ties its sends to it. */
+export type SendFollower = { readonly id: number }
+
+/** What an action's work passes down to the wallet it sends with: its follower, when a page follows it. */
+export type SendFollow = { follower?: SendFollower }
+
+type Follower = { id: number; page?: string }
 
 const STORAGE_KEY = "avana.sends-in-flight"
 /** How often a stored send of another tab or an earlier load is looked up on the chain. */
@@ -37,6 +43,8 @@ const followers: Follower[] = []
 const live = new Map<string, HeldSend & { follower: number }>()
 let stored: HeldSend[] | null = null
 const quietSince = new Map<string, number>()
+/** Sends tied to a follower by the wallet that sent them, by hash or batch id; null: never followed. */
+const ties = new Map<string, number | null>()
 const listeners = new Set<() => void>()
 
 function publish() {
@@ -80,16 +88,16 @@ function unstore(key: string) {
 }
 
 /** Runs an action's sends with the page following them: past the long wait they are held instead of thrown. */
-export async function followSend<T>(work: () => Promise<T>): Promise<T> {
+export async function followSend<T>(work: (follower: SendFollower) => Promise<T>): Promise<T> {
   return followAs(work, () => {})
 }
 
-async function followAs<T>(work: () => Promise<T>, onChange: (follower: number) => void): Promise<T> {
-  const follower: Follower = { id: nextId++, waiting: 0, ...(currentPage() ? { page: currentPage() } : {}) }
+async function followAs<T>(work: (follower: SendFollower) => Promise<T>, onChange: (follower: number) => void): Promise<T> {
+  const follower: Follower = { id: nextId++, ...(currentPage() ? { page: currentPage() } : {}) }
   followers.push(follower)
   onChange(follower.id)
   try {
-    return await work()
+    return await work({ id: follower.id })
   } finally {
     followers.splice(followers.indexOf(follower), 1)
     let changed = false
@@ -104,7 +112,7 @@ async function followAs<T>(work: () => Promise<T>, onChange: (follower: number) 
 }
 
 /** `followSend`, telling `onHeld` when one of its own sends is held (true, with it) and when it goes on (false). */
-export async function followSendShowing<T>(work: () => Promise<T>, onHeld: (isHeld: boolean, send?: HeldSend) => void): Promise<T> {
+export async function followSendShowing<T>(work: (follower: SendFollower) => Promise<T>, onHeld: (isHeld: boolean, send?: HeldSend) => void): Promise<T> {
   let mine = 0
   let shown = false
   const unsubscribe = subscribeHeldSend(() => {
@@ -120,15 +128,24 @@ export async function followSendShowing<T>(work: () => Promise<T>, onHeld: (isHe
   }
 }
 
+const sendId = (send: Pick<HeldSend, "hash" | "batchId">) => (send.batchId ? `batch:${send.batchId}` : `tx:${send.hash?.toLowerCase()}`)
+
+/** The wallet that sent it ties a send to its follower (null: never followed), before its wait starts. */
+export function tieSend(send: Pick<HeldSend, "hash" | "batchId">, follower: SendFollower | null) {
+  ties.set(sendId(send), follower?.id ?? null)
+}
+
 /**
- * A send's wait starts. It belongs to the newest follower with no send of its own waiting (one follower sends one
- * transaction at a time), so a send started while no page follows it is never held, whatever starts later.
+ * A send's wait starts. It belongs to the follower its wallet tied it to, while that follower still runs; a send no
+ * wallet tied is never held, whatever else a page follows.
  */
 export function beginSend(send: Omit<HeldSend, "key" | "page" | "held">): SendTicket {
-  const key = `${send.batchId ? `batch:${send.batchId}` : `tx:${send.hash?.toLowerCase()}`}:${nextId++}`
-  const follower = followers.findLast((one) => one.waiting === 0)
+  const id = sendId(send)
+  const key = `${id}:${nextId++}`
+  const tie = ties.get(id)
+  ties.delete(id)
+  const follower = tie == null ? undefined : followers.find((one) => one.id === tie)
   if (!follower) return { key, followed: false }
-  follower.waiting += 1
   const entry = { ...send, key, follower: follower.id, ...(follower.page ? { page: follower.page } : {}) }
   live.set(key, entry)
   if (entry.page) store(entry)
@@ -165,8 +182,6 @@ export function endSend(ticket: SendTicket) {
   if (!entry) return
   live.delete(ticket.key)
   unstore(ticket.key)
-  const follower = followers.find((one) => one.id === entry.follower)
-  if (follower) follower.waiting = Math.max(0, follower.waiting - 1)
   publish()
 }
 
@@ -180,9 +195,18 @@ export function heldSend(): HeldSend | null {
   return [...live.values()].findLast((one) => one.held) ?? null
 }
 
+/** Only a viewer whose wallet is known, and is the send's: with no wallet connected or before it loads, nothing locks. */
 const seenBy = (send: HeldSend, viewer: SendViewer) =>
+  Boolean(viewer.account) &&
   (send.chainId == null || viewer.chainId == null || send.chainId === viewer.chainId) &&
-  (!send.account || !viewer.account || same(send.account, viewer.account))
+  (!send.account || same(send.account, viewer.account ?? undefined))
+
+/** Whether any send, of any wallet, could lock `page` (or a held send of this tab's follows on): the viewer is read only then. */
+export function anySendOn(page: string | undefined, following = false): boolean {
+  if (following && [...live.values()].some((one) => one.held)) return true
+  if (!page) return false
+  return [...live.values()].some((one) => one.page === page) || readStored().some((one) => one.page === page && !live.has(one.key))
+}
 
 /**
  * The send that locks `page` for `viewer`: one of this tab's, or one stored by another tab or an earlier load that the
@@ -284,6 +308,7 @@ export function resetHeldSends() {
   followers.length = 0
   live.clear()
   quietSince.clear()
+  ties.clear()
   writeStored([])
   stored = null
   publish()

@@ -2634,7 +2634,7 @@ const dict: TranslationDictionary = {
   "How far the price must move for the feed to update before its heartbeat.": "Hoeveel de prijs moet bewegen voordat de feed vóór zijn heartbeat-interval bijwerkt.",
   "The number of decimals in the feed's answer.": "Het aantal decimalen in het antwoord van de feed.",
   "When the feed last published a price.": "Wanneer de feed voor het laatst een prijs publiceerde.",
-  // P33: For you cards.
+  // For you cards.
   "Earn {apy} on {symbol}": "Verdien {apy} op {symbol}",
   "Borrow {symbol} at {rate}": "Leen {symbol} tegen {rate}",
   "Loop {pair} · {apy} APY": "Loop {pair} · {apy} rendement",

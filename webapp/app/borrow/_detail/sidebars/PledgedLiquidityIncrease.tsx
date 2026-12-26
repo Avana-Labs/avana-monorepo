@@ -8,7 +8,7 @@ import { aaveAdapterAbi, avanaBorrowRouterAbi } from "@avana/protocol/abis"
 import { encodeAddLiquidity } from "@avana/protocol/calldata"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { adapterFor, chainBorrowRefs, requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
-import { connectedBorrowWallet, viemRouterChain } from "@/app/lib/borrow-system/chain-execution-viem"
+import { connectedBorrowWallet, tiedWallet, viemRouterChain } from "@/app/lib/borrow-system/chain-execution-viem"
 import { lpValueFee } from "@/app/lib/borrow-system/current-actions"
 import { frontendFeeRules } from "@/app/lib/fees/front-end-fee"
 import { formatTokenAmount } from "@/app/lib/format"
@@ -18,7 +18,7 @@ import { ROUTERS_UNAVAILABLE, routerAddresses } from "@/app/lib/routers/router-a
 import { sendRouterCall } from "@/app/lib/routers/send"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
 import { reportActionFailure, reportWalletCancelled, type WalletStep } from "@/app/lib/routers/wallet-steps"
-import { isStillPending } from "@/app/lib/routers/send-messages"
+import { isSendCancelled, isStillPending } from "@/app/lib/routers/send-messages"
 import { followSendShowing } from "@/app/lib/routers/held-send"
 import type { UserCollateralPosition } from "@/app/lib/borrow-system/model"
 import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
@@ -384,10 +384,12 @@ export function PledgedLiquidityIncrease({
       const deadline = (await chain.latestBlockTimestamp()) + actionDeadlineSeconds()
       // Still pending after the long wait: Review with Confirm locked until it lands, so it is never sent twice.
       const sent = await followSendShowing(
-        async () => {
+        async (follower) => {
+          // Its sends are this page's, whatever else is in flight.
+          const wallet = tiedWallet(signer, follower)
           const pull = await buildPull({
             chain,
-            wallet: signer,
+            wallet,
             spender: routers.borrowRouter,
             permit2: routers.permit2,
             legs: [
@@ -405,7 +407,7 @@ export function PledgedLiquidityIncrease({
           // "Submitted" only once the wallet has signed and the chain has the transaction.
           return sendRouterCall({
             chain,
-            wallet: signer,
+            wallet,
             call: { to: routers.borrowRouter, data },
             onSubmitted: (submitted) => {
               setHash(submitted)
@@ -421,7 +423,7 @@ export function PledgedLiquidityIncrease({
       requestBorrowPositionsRefresh()
     } catch (error) {
       // Every failure reads the same: the review again, and the failure notice under its buttons.
-      if (isUserRejection(error)) reportWalletCancelled(true)
+      if (isUserRejection(error) || isSendCancelled(error)) reportWalletCancelled(true)
       else
         reportActionFailure(increaseFailure(error, t("The increase could not be completed. Check the network and try again.")), {
           pending: isStillPending(error),

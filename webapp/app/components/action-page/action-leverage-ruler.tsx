@@ -248,7 +248,7 @@ export function ActionLeverageRuler({
         style={{ gridTemplateColumns: `repeat(${labels.length}, minmax(0, 1fr))` }}
         data-testid="action-leverage-ticks"
       >
-        {/* Each mark's label sets the value to it (B13: 0/25/50/75/100% on Remove were not clickable). The mark the
+        {/* Each mark's label sets the value to it (0/25/50/75/100% on Remove too). The mark the
             thumb sits on keeps its place but hides: the thumb already reads "0%", so it never shows twice. */}
         {labels.map((tick, index) =>
           tick === 0 && valueSuffix === "%" ? (

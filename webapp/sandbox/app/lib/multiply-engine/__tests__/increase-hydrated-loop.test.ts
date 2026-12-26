@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { applyMultiplyAction } from "@sandbox/app/lib/multiply-engine"
 import { makeExampleMultiplySystemState } from "./fixtures"
 
-// Prod 2026-09-23: opening 1 AAVE at 1.5x on AAVE/GHO, where the wallet already had a $83,333 2x
+// On prod: opening 1 AAVE at 1.5x on AAVE/GHO, where the wallet already had a $83,333 2x
 // loop hydrated from Convex (keyed by its Convex id), replaced that loop with a $207 position.
 describe("applyMultiplyAction on a market with a hydrated loop", () => {
   it("adds to the existing loop instead of replacing it", () => {

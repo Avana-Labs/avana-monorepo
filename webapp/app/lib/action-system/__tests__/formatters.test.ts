@@ -14,7 +14,7 @@ describe("action formatters", () => {
     expect(formatActionUsd(999_995_000, { compact: true })).toBe("$1.00B")
   })
 
-  it("fee summary is the action's front-end fee, 10 bps by default (#30, #F1, Q-409)", () => {
+  it("fee summary is the action's front-end fee, 10 bps by default", () => {
     expect(formatActionFeeSummary("borrow", 1000)).toBe("~ $1.00")
     expect(formatActionFeeSummary("supply", 100)).toBe("~ $0.10")
     expect(formatActionFeeSummary("supply", 0)).toBe("~ $0.00")

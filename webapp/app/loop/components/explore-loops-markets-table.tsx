@@ -347,7 +347,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
             <colgroup>
               <col className={LOOP_INDEX_COL} />
               {/* From lg the row ends on its Loop button, the figures have even gaps and Collateral takes
-                  the rest (LOOP_COLUMN_CLASS, F17). Phones drop the Debt and Leverage columns: the debt token
+                  the rest (LOOP_COLUMN_CLASS). Phones drop the Debt and Leverage columns: the debt token
                   moves under the pair name and the leverage under the Net APY, whose column is sized to its
                   "Net APY · Leverage" header. */}
               <col className={LOOP_COLUMN_CLASS.collateral} />

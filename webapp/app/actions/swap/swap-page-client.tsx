@@ -67,7 +67,7 @@ import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { ArrowDownLong } from "@/app/components/icons"
 import { flippedSwapAmount } from "@/app/lib/swap-system/flip"
 import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wallet-steps"
-import { isStillPending } from "@/app/lib/routers/send-messages"
+import { isSendCancelled, isStillPending } from "@/app/lib/routers/send-messages"
 
 
 
@@ -386,14 +386,14 @@ export function SwapPageClient({
         // A CoW order is followed until it is filled, which can take longer than the default ceiling.
         timeoutMs: 0,
         onStage: setStage,
-        execute: async () => {
+        execute: async (follow) => {
           if (approvalRequired) {
             const approval = await swap.approve(inputAsset.id, validation.amount)
             if (approval.status !== "approval_confirmed") {
               throw new Error(approval.failureReason ?? t("Approval failed."))
             }
           }
-          const transaction = await swap.executeSwap(executionQuote)
+          const transaction = await swap.executeSwap(executionQuote, follow)
           return {
             transaction,
             receipt: {
@@ -432,7 +432,7 @@ export function SwapPageClient({
       setStage("success")
     } catch (error) {
       const message = error instanceof Error ? error.message : ""
-      if (/user rejected|user denied|rejected the request|cancelled in wallet/i.test(message)) reportWalletCancelled(true)
+      if (/user rejected|user denied|rejected the request|cancelled in wallet/i.test(message) || isSendCancelled(error)) reportWalletCancelled(true)
       else reportActionFailure(error instanceof Error ? error.message : t("Swap failed."), { pending: isStillPending(error) })
       setStage("review")
     } finally {

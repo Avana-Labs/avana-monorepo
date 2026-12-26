@@ -2,7 +2,7 @@ import type { Hex, Log } from "viem"
 import { isBatchUnsupported, markBatchRefused } from "./atomic-batch"
 import type { CallQueue, QueuedCall, RouterCall, RouterChain, RouterWallet } from "./pull"
 import { revertReason } from "./revert-reason"
-import { APPROVAL_REVERTED, NO_TRANSACTION_RETURNED, StillPendingError, TRANSACTION_REVERTED } from "./send-messages"
+import { APPROVAL_REVERTED, NO_TRANSACTION_RETURNED, StillPendingError, TRANSACTION_FAILED, TRANSACTION_REVERTED } from "./send-messages"
 import { reportWalletReplan, reportWalletStep, TRANSACTION_STEP, type WalletStep } from "./wallet-steps"
 
 /** The chain refused the router call in simulation, before the wallet was asked to send it: its message says why. */
@@ -119,7 +119,7 @@ async function sendBatch(args: SendArgs, batch: CallQueue, queued: QueuedCall[],
   })
   // With EIP-7702 the batch is one transaction; otherwise the router call's own one, after the setup calls.
   const hash = landed.hashes.length === 1 ? landed.hashes[0] : (landed.hashes[queued.length] ?? landed.hashes.at(-1))
-  if (!hash) throw new Error(NO_TRANSACTION_RETURNED)
+  if (!hash) throw new Error(landed.status === "success" ? NO_TRANSACTION_RETURNED : TRANSACTION_FAILED)
   submitted(hash)
   const receipt = await chain.waitForReceipt(hash)
   if (receipt.hash) submitted(receipt.hash)

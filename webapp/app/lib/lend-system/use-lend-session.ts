@@ -15,6 +15,7 @@ import { ProductionLendTransactionAdapter } from "./production-transaction-adapt
 import { executeLendOnChain, previewLendOnChain } from "./chain-execution"
 import { lendHubAssets } from "./chain-lend-refs"
 import { connectedBorrowWallet, viemBorrowChain } from "@/app/lib/borrow-system/chain-execution-viem"
+import type { SendFollow } from "@/app/lib/routers/held-send"
 import { walletCallMode } from "@/app/lib/routers/atomic-batch"
 import { requestLendPositionsRefresh } from "./use-chain-lend-positions"
 import { emptyLendSystemState, mergeConvexLendSnapshots, type LendConvexSnapshot } from "./market-hydration"
@@ -59,7 +60,8 @@ export function useLendSession({
     }
     return new ProductionLendTransactionAdapter({
       previewTransaction: (intent) => previewLendOnChain(deps, intent),
-      executeTransaction: (intent) => executeLendOnChain(deps, intent),
+      executeTransaction: (intent, follow) =>
+        executeLendOnChain({ ...deps, wallet: (chainId: number) => connectedBorrowWallet(chainId, { calls: "action", follower: follow?.follower }) }, intent),
     })
   }, [injectedTransactionAdapter])
   const readAdapter = useMemo(
@@ -94,10 +96,10 @@ export function useLendSession({
     [transactionAdapter],
   )
   const executeTransaction = useCallback(
-    async (intent: LendTransactionIntent): Promise<LendActionResult> => {
+    async (intent: LendTransactionIntent, follow?: SendFollow): Promise<LendActionResult> => {
       setIsPending(true)
       try {
-        return await transactionAdapter.executeTransaction(intent)
+        return await transactionAdapter.executeTransaction(intent, follow)
       } finally {
         setIsPending(false)
       }

@@ -9,7 +9,7 @@ import {
 
 const DAY_MS = 86_400_000
 
-/** `count` daily points ending on 21 Dec 2026, as services/convex serves them. */
+/** `count` daily points ending on `end`, as services/convex serves them. */
 function dailySeries(count: number, value: (index: number) => number) {
   const end = Date.UTC(2026, 11, 21)
   return Array.from({ length: count }, (_, index) => ({

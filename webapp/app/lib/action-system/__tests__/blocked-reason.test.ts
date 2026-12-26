@@ -8,7 +8,7 @@ describe("humanizeBlockedReason", () => {
   })
 })
 
-// Prod 2026-09-23: a failed borrow showed "[CONVEX M(wallet/profiles:update)]
+// On prod: a failed borrow showed "[CONVEX M(wallet/profiles:update)]
 // [Request ID: 14e5d54127067663] Server Error Called by client" on the action page.
 describe("actionErrorMessage", () => {
   it("never shows the raw Convex failure string", () => {

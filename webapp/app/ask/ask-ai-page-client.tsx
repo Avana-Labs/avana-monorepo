@@ -330,7 +330,7 @@ function withoutEmptyColumns<R extends { cells: string[] }>(columns: string[], r
   return [columns.filter((_, index) => kept[index]), rows.map((row) => ({ ...row, cells: row.cells.filter((_, index) => kept[index]) }))]
 }
 
-/** Two decimals in the viewer's digits and currency, as the market lists ("$32.00K → $29.90K" read alike, L7): to the cent under $10,000, compact from there. */
+/** Two decimals in the viewer's digits and currency, as the market lists ("$32.00K → $29.90K" read alike): to the cent under $10,000, compact from there. */
 const formatCompactUsd = (value: unknown, _oneDecimal = false): string | null => {
   if (typeof value !== "number" || !Number.isFinite(value)) return null
   if (Math.abs(value) < 10_000) return formatActionUsd(value, { exact: true })

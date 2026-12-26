@@ -127,7 +127,7 @@ function AvanaQuestCard({
         >
           {t(quest.title)}
         </h3>
-        {/* Two lines at most (never three), and an earned quest's hint faded as designed (revert T13). */}
+        {/* Two lines at most (never three), and an earned quest's hint faded as designed. */}
         <p
           className={
             compact

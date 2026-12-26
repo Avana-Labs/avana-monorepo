@@ -43,7 +43,7 @@ export function useDigestFormatters() {
   const { exact } = useCurrency()
   const hide = !(useOptionalDisplayPreferences()?.showDollarAmounts ?? true)
   const language = useOptionalLocaleDisplayPreferences()?.language ?? "EN"
-  // The wallet's own Settings level, for a position the digest names no level for (XM6: never a fixed 2.00).
+  // The wallet's own Settings level, for a position the digest names no level for (never a fixed 2.00).
   const alertBelow = useAppSettings().alerts.healthFactorBelow
   return useMemo(() => {
     const relative = new Intl.RelativeTimeFormat(LANGUAGE_HTML_LANG[language] ?? "en", { numeric: "auto" })

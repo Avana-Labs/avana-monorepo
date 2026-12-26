@@ -20,6 +20,7 @@ import { ProductionTransactionAdapter } from "@/app/lib/borrow-system/production
 import { executeBorrowOnChain, pledgePositionKey } from "@/app/lib/borrow-system/chain-execution"
 import { previewBorrowOnChain } from "@/app/lib/borrow-system/chain-preview"
 import { connectedBorrowWallet, viemBorrowChain } from "@/app/lib/borrow-system/chain-execution-viem"
+import type { SendFollow } from "@/app/lib/routers/held-send"
 import { walletCallMode } from "@/app/lib/routers/atomic-batch"
 import { chainBorrowRefs, pledgeableLps, rememberConfirmedPledge, requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
 import { ProductionBorrowReadAdapter } from "@/app/lib/borrow-system/production-read-adapter"
@@ -118,13 +119,13 @@ export function useBorrowSession({
           ),
         pledgePositionKey: (action) =>
           pledgePositionKey(chainBorrowRefs(action.walletId), pledgeableLps(action.walletId), action.marketId, action.amountUsd6),
-        executeTransaction: (intent) =>
+        executeTransaction: (intent, follow) =>
           executeBorrowOnChain(
             {
               refs: chainBorrowRefs,
               lps: pledgeableLps,
               chain: viemBorrowChain,
-              wallet: (chainId) => connectedBorrowWallet(chainId, { calls: "action" }),
+              wallet: (chainId) => connectedBorrowWallet(chainId, { calls: "action", follower: follow?.follower }),
               state: () => stateRef.current,
               onConfirmed: (pledgedMarket, wallet) => {
                 if (pledgedMarket && wallet) rememberConfirmedPledge(wallet, pledgedMarket)
@@ -146,10 +147,10 @@ export function useBorrowSession({
     [transactionAdapter],
   )
   const executeTransaction = useCallback(
-    async (intent: TransactionIntent): Promise<ActionResult> => {
+    async (intent: TransactionIntent, follow?: SendFollow): Promise<ActionResult> => {
       setIsPending(true)
       try {
-        return await transactionAdapter.executeTransaction(intent)
+        return await transactionAdapter.executeTransaction(intent, follow)
       } finally {
         setIsPending(false)
       }

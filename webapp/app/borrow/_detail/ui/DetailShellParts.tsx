@@ -99,7 +99,7 @@ export function HeroContractLinePlaceholder({ product }: { product: DetailProduc
   const mode = useNetworkMode()
   return (
     <div className={IDENTITY_ROW_CLASS} data-testid="detail-contract-line-skeleton">
-      {/* A phone's Loop row starts with its title's "Borrow GHO" (HeroTitlePhoneTag, C25). */}
+      {/* A phone's Loop row starts with its title's "Borrow GHO" (HeroTitlePhoneTag). */}
       {product === "loop" ? (
         <span className={HERO_TITLE_PHONE_TAG_CLASS}>
           <Skeleton className="h-3 w-[72px] rounded-xs" />
@@ -385,7 +385,7 @@ export function DetailAboutPlaceholder({
               />
             </div>
           ))}
-          {/* A phone folds the text after four lines behind its own Show more line (AboutCard, C28). */}
+          {/* A phone folds the text after four lines behind its own Show more line (AboutCard). */}
           <div className="mt-1 flex h-[1.6em] items-center sm:hidden">
             <Skeleton className="h-[0.75em] w-20 rounded-xs" />
           </div>

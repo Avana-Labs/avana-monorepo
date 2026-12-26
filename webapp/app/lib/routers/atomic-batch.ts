@@ -4,12 +4,11 @@ import type { Address } from "viem"
  * One wallet window per action. A wallet that sends atomic batches (EIP-5792 `wallet_sendCalls`, `atomic` capability
  * "supported" or "ready") gets the action's setup calls and the router call in one batch: the Spoke's
  * `setUserPositionManager` instead of its EIP-712 approval, an exact `approve` of the router instead of a permit, the
- * LP NFT's `approve` of the LPVault instead of its permit. Uniswap Extension, which warns on a batch of anything but a
- * swap and on signatures it cannot scan, gets the same calls one after another. Any other wallet signs its setup as
- * before (a Permit2 or EIP-2612 signature, the Spoke's and the NFT manager's permits).
+ * LP NFT's `approve` of the LPVault instead of its permit; every such wallet alike, Uniswap Extension too. Any other
+ * wallet signs its setup as before (a Permit2 or EIP-2612 signature, the Spoke's and the NFT manager's permits).
  *
  * - `atomic`: one `wallet_sendCalls` with `forceAtomic`;
- * - `sequential`: each call its own transaction, in order (no signature screen);
+ * - `sequential`: each call its own transaction, in order, once a wallet turned the batch down;
  * - null: no call queue, setup signed.
  */
 export type CallMode = "atomic" | "sequential"
@@ -33,25 +32,9 @@ export function isBatchUnsupported(error: unknown): boolean {
   return false
 }
 
-/**
- * Uniswap Extension shows "this request contains multiple transactions and could transfer assets" on every
- * `wallet_sendCalls` with more than one call, unless exactly one call is a Universal Router swap. Its other batches go
- * one call at a time instead.
- */
-export function warnsOnMultiCallBatch(connector: { id?: string; name?: string } | null | undefined): boolean {
-  if (!connector) return false
-  return connector.id === "org.uniswap.app" || /uniswap/i.test(connector.name ?? "")
-}
-
-/** The call mode of a wallet from its capabilities and connector, for one kind of batch; null when it signs its setup. */
-export function callModeOf(args: {
-  capabilities: { atomic?: { status?: string } | undefined } | null | undefined
-  connector: { id?: string; name?: string } | null | undefined
-  kind: BatchKind
-}): CallMode | null {
-  const warns = warnsOnMultiCallBatch(args.connector)
-  if (supportsAtomicBatch(args.capabilities) && !(args.kind === "action" && warns)) return "atomic"
-  return warns ? "sequential" : null
+/** The call mode of a wallet from its capabilities, whatever the wallet or the kind of batch; null when it signs its setup. */
+export function callModeOf(args: { capabilities: { atomic?: { status?: string } | undefined } | null | undefined }): CallMode | null {
+  return supportsAtomicBatch(args.capabilities) ? "atomic" : null
 }
 
 type Probe = (chainId: number, kind: BatchKind) => Promise<CallMode | null>
@@ -157,7 +140,7 @@ export async function cachedCapabilities(
   return capabilities
 }
 
-async function connectedWalletCallMode(chainId: number, kind: BatchKind): Promise<CallMode | null> {
+async function connectedWalletCallMode(chainId: number): Promise<CallMode | null> {
   const [{ getAccount, getCapabilities }, { wagmiConfig }] = await Promise.all([import("wagmi/actions"), import("@/app/lib/web3/web3-provider")])
   const account = getAccount(wagmiConfig)
   if (account.status !== "connected" || !account.address) return null
@@ -165,7 +148,7 @@ async function connectedWalletCallMode(chainId: number, kind: BatchKind): Promis
   const capabilities = await cachedCapabilities({ connectorId: account.connector?.id ?? "", account: address, chainId }, () =>
     getCapabilities(wagmiConfig, { account: address, chainId: chainId as never }),
   )
-  return callModeOf({ capabilities, connector: account.connector ?? null, kind })
+  return callModeOf({ capabilities })
 }
 
 let probe: Probe = connectedWalletCallMode

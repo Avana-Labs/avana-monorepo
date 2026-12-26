@@ -3,6 +3,7 @@ import type { AssetDetail, PoolDetail } from "@/app/lib/borrow-detail"
 import type { BorrowPageData } from "@/app/lib/data/providers/borrow"
 import type { PortfolioBorrowTabData } from "@/app/lib/data/providers/portfolio"
 import type { WalletStep } from "@/app/lib/routers/wallet-steps"
+import type { SendFollow } from "@/app/lib/routers/held-send"
 import type { TokenFigure } from "@/app/lib/action-system/wallet-flow"
 
 export type TransactionActionType = "deposit" | "borrow" | "repay" | "withdraw" | "liquidate" | "claim"
@@ -114,5 +115,6 @@ export type TransactionAdapter = {
   mode: "production"
   createIntent(action: BorrowAction): TransactionIntent
   previewTransaction(intent: TransactionIntent): Promise<TransactionPreview>
-  executeTransaction(intent: TransactionIntent): Promise<ActionResult>
+  /** `follow` ties its sends to the page that follows them. */
+  executeTransaction(intent: TransactionIntent, follow?: SendFollow): Promise<ActionResult>
 }

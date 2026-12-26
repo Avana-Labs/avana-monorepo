@@ -2634,7 +2634,7 @@ const dict: TranslationDictionary = {
   "How far the price must move for the feed to update before its heartbeat.": "На сколько должна измениться цена, чтобы фид обновился раньше интервала обновления.",
   "The number of decimals in the feed's answer.": "Число знаков после запятой в ответе фида.",
   "When the feed last published a price.": "Когда фид в последний раз опубликовал цену.",
-  // P33: For you cards.
+  // For you cards.
   "Earn {apy} on {symbol}": "Доход {apy} на {symbol}",
   "Borrow {symbol} at {rate}": "Займ {symbol} под {rate}",
   "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",

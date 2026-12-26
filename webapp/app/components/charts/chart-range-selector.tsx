@@ -74,7 +74,7 @@ export function ChartRangeSelector({
   if (!compactOnPhone && !menu) return tabs
   return (
     <>
-      {/* The pill at the tabs' size opens the app's own dropdown (C47: the native picker did not match the UI). */}
+      {/* The pill at the tabs' size opens the app's own dropdown (the native picker did not match the UI). */}
       <span className={cn("inline-flex flex-none", !menu && "[@container(min-width:480px)]:hidden", className)}>
         <PickerMenu
           options={ranges.map((range) => ({ id: range, label: formatRangeLabel(range, t) }))}

@@ -41,8 +41,8 @@ export function UmbrellaCooldown({ onAction }: { onAction: (id: string, action: 
           return (
             <li key={entry.id}>
               {/*
-                M25: the reserve's column is at least as wide as its name and status, so the status is never cut at
-                1280 and 1440, where an equal third was too narrow; the other columns share what remains. U1: the row
+                The reserve's column is at least as wide as its name and status, so the status is never cut at
+                1280 and 1440, where an equal third was too narrow; the other columns share what remains. The row
                 is on Portfolio 2's scale, 13px text over 12px captions by a 32px icon, with an h-8 13px button.
               */}
               <div className="grid gap-4 rounded-radius-md bg-card px-4 py-3 sm:grid-cols-[minmax(max-content,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-center sm:gap-6">

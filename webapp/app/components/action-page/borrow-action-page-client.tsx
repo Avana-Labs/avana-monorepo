@@ -368,10 +368,6 @@ export function BorrowActionPageClient({
   const deferredPercent = useDeferredValue(percent)
   const [previewResult, setPreviewResult] = useState<{ key: string; value: ActionPreviewUi | null } | null>(null)
   const [reviewPreviewUi, setReviewPreviewUi] = useState<ActionPreviewUi | null>(null)
-  // A borrow past the safe maximum is signed only once this box is ticked at Review.
-  const [riskAccepted, setRiskAccepted] = useState(false)
-  const riskAcceptedRef = useRef(false)
-  riskAcceptedRef.current = riskAccepted
   const [claimPositionId, setClaimPositionId] = useState(initialPositionId ?? "")
   const [removePositionId, setRemovePositionId] = useState(initialPositionId ?? "")
   const removePosition = useMemo(() => {
@@ -1424,14 +1420,12 @@ export function BorrowActionPageClient({
     }
     if (stage === "configure") {
       if (!previewUi?.allowed) return
-      setRiskAccepted(false)
       setReviewPreviewUi(previewUi)
       setStage("review")
       return
     }
     if (stage !== "review" && stage !== "error") return // allow in-place retry from error
     if (!submittedPreviewUi?.allowed) return
-    if (submittedPreviewUi.riskAcknowledgement && !riskAcceptedRef.current) return
     if (await blockWrongNetwork(networkGuardRef.current)) return
 
     await submit(async () => {
@@ -1575,11 +1569,8 @@ export function BorrowActionPageClient({
       }
 
       // A price that moved since Review can take the amount past the safe maximum, or past what the account can take.
-      if (kind === "borrow" && executionPreviewUi) {
-        if (!executionPreviewUi.allowed) throw new Error(executionPreviewUi.blockedReason ?? "Action unavailable")
-        if (executionPreviewUi.riskAcknowledgement && !riskAcceptedRef.current) {
-          throw new Error("Accept the liquidation risk at Review to continue.")
-        }
+      if (kind === "borrow" && executionPreviewUi && !executionPreviewUi.allowed) {
+        throw new Error(executionPreviewUi.blockedReason ?? "Action unavailable")
       }
 
       // The card lists the prompts this send plans (a batch turned down since Review is planned again).
@@ -1592,16 +1583,17 @@ export function BorrowActionPageClient({
         needsAllowance: false,
         onStage: setStage,
         timeoutMs: 0,
-        execute: async () => {
+        execute: async (follow) => {
           const pledgeUsd6 = pledgeFor(activeMarketId).pledgeLpUsd6
           if (kind === "borrow" && pledgeUsd6 && preview.intent.simulated) {
             const pledged = await session.executeTransaction(
               session.createIntent({ type: "supplyCollateral", walletId, marketId: activeMarketId, amountUsd6: pledgeUsd6 }),
+              follow,
             )
             if (pledged.receipt.status !== "success") return pledged
             const { pledgeLpUsd6: _pledged, ...borrowAction } = preview.intent.payload as Extract<BorrowAction, { type: "borrow" }>
             try {
-              return await session.executeTransaction(session.createIntent(borrowAction))
+              return await session.executeTransaction(session.createIntent(borrowAction), follow)
             } catch (error) {
               // The pledge is saved; a borrow that could not be saved says so on screen, never only in the console.
               setPledgeLp(null)
@@ -1613,7 +1605,7 @@ export function BorrowActionPageClient({
               throw error
             }
           }
-          return session.executeTransaction(preview.intent)
+          return session.executeTransaction(preview.intent, follow)
         },
       })
 
@@ -2106,11 +2098,6 @@ export function BorrowActionPageClient({
           onSecondary={handleBack}
           primaryPending={isPending}
           blockedReason={networkGuard.blockedReason}
-          confirmationGate={
-            reviewPreviewUi.riskAcknowledgement
-              ? { label: reviewPreviewUi.riskAcknowledgement, checked: riskAccepted, onCheckedChange: setRiskAccepted }
-              : undefined
-          }
           networkCost={networkCost}
           contextCard={collateralContextBar}
         />

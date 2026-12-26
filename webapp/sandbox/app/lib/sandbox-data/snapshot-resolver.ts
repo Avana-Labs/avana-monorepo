@@ -514,7 +514,7 @@ async function sandboxHubAllocation(slug: unknown) {
   }
   if (rows.length === 0) {
     // A Hub no Spoke asset row draws still lends (BAL, TSLA). No Borrow Spoke lists the asset, so its borrowed is not
-    // named after one ("borrowed through Balancer Weighted", whose Borrow page offers no BAL: E5): it reads
+    // named after one ("borrowed through Balancer Weighted", whose Borrow page offers no BAL): it reads
     // as the Hub's other Spokes, off the Borrow list.
     const hubFigures = ledger.hubs.get(slug)
     const line = hubFigures ? standaloneSpokeLine(hubFigures) : null

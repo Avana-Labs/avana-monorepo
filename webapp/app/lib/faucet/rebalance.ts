@@ -333,14 +333,19 @@ async function send(rpc: Rpc, wallets: FaucetWallets, calls: readonly Call[], se
   const gas = (estimate * 12n) / 10n > TX_GAS_CAP ? TX_GAS_CAP : (estimate * 12n) / 10n
   const { hash, raw } = await wallets.sign(0, { calls, nonce: latest, gas })
   if (settings.lane) await settings.lane.sent({ hash, nonce: latest }).catch((error: unknown) => Promise.reject(new LaneBusy(messageOf(error))))
-  await wallets.broadcast(raw)
   const now = settings.now ?? Date.now
   const sleep = settings.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
   const until = now() + settings.receiptWaitMs
-  for (;;) {
-    const status = await wallets.receipt(hash)
-    if (status !== null || now() >= until) return { hash, status }
-    await sleep(3_000)
+  try {
+    await wallets.broadcast(raw)
+    for (;;) {
+      const status = await wallets.receipt(hash)
+      if (status !== null || now() >= until) return { hash, status }
+      await sleep(3_000)
+    }
+  } catch (error) {
+    // Recorded on the lane with no receipt read: it may be in flight, so the lane keeps its record.
+    throw new SentUnsettled(hash, messageOf(error))
   }
 }
 
@@ -476,9 +481,14 @@ export async function rebalancePools(options: ChainGrantOptions, settings: Rebal
           stopped = "the last swap is not in a block yet: run again in a minute"
         }
       } catch (error) {
-        reports.push({ ...head, status: "failed", reason: messageOf(error) })
+        reports.push({ ...head, status: "failed", reason: messageOf(error), ...(error instanceof SentUnsettled ? { txHash: error.hash } : {}) })
         // Without the lane no more sends: a grant may be on the faucet wallet's nonce.
         if (error instanceof LaneBusy) stopped = error.message
+        // A send the lane recorded but no receipt settled: the lane is kept, so its record is never cleared.
+        if (error instanceof SentUnsettled) {
+          inFlight = true
+          stopped = "the last swap may still be in flight: run again in a minute"
+        }
       }
     }
   } finally {
@@ -489,3 +499,13 @@ export async function rebalancePools(options: ChainGrantOptions, settings: Rebal
 
 /** The faucet wallet's lane could not be held: a grant may be on its nonce. */
 class LaneBusy extends Error {}
+
+/** A send recorded on the lane whose broadcast or receipt read failed: it may still land. */
+class SentUnsettled extends Error {
+  constructor(
+    readonly hash: Hex,
+    message: string,
+  ) {
+    super(message)
+  }
+}

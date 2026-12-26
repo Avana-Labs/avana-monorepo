@@ -101,8 +101,6 @@ export type ActionPreviewUi = {
   validationErrors: string[]
   warnings: string[]
   walletSteps?: WalletStep[]
-  /** A risk the user must accept at Review before signing (a borrow past the safe maximum): the checkbox's label. */
-  riskAcknowledgement?: string
 }
 
 export type ActionSuccessUi = {
