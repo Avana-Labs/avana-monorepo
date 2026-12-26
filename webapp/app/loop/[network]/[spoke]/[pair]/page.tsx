@@ -47,7 +47,7 @@ export default async function LoopMarketDetailPage(props: PageProps) {
   await connection()
   const market = await marketOfPage(props)
   if (!market.found) {
-    if (market.otherNetwork) return <NotFoundContent otherNetwork={market.otherNetwork} />
+    if (market.otherNetwork) return <NotFoundContent otherNetwork={market.otherNetwork} product="loop" />
     notFound()
   }
 

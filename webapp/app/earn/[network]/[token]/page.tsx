@@ -45,7 +45,7 @@ export default async function LendMarketDetailPage({ params }: PageProps) {
   await connection()
   const market = await marketOfPage(params)
   if (!market.found) {
-    if (market.otherNetwork) return <NotFoundContent otherNetwork={market.otherNetwork} />
+    if (market.otherNetwork) return <NotFoundContent otherNetwork={market.otherNetwork} product="earn" />
     notFound()
   }
   const marketId = market.id
