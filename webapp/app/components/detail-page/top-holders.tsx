@@ -83,11 +83,11 @@ export const TOP_HOLDERS_COLUMNS = {
 } as const
 
 export const TOP_HOLDERS_TOKEN_COLUMNS = {
-  holder: TOP_HOLDERS_COLUMNS.holder,
-  share: { col: "w-[22%] sm:max-md:w-[26%] lg:max-xl:w-[26%]", hide: "max-sm:hidden" },
-  amount: { col: "w-[25%] sm:max-md:w-[29%] lg:max-xl:w-[29%]", hide: "max-sm:hidden" },
+  holder: { col: "w-[16%] max-sm:w-auto sm:max-md:w-[22%] lg:max-xl:w-[22%]", hide: "" },
+  share: { col: "w-[25%] sm:max-md:w-[26%] lg:max-xl:w-[26%]", hide: "max-sm:hidden" },
+  amount: { col: "w-[22%] sm:max-md:w-[29%] lg:max-xl:w-[29%]", hide: "max-sm:hidden" },
   value: { col: "w-[13%] sm:max-md:w-[15%] lg:max-xl:w-[15%]", hide: "max-sm:hidden" },
-  activity: { col: "w-[14%]", hide: TOP_HOLDERS_COLUMNS.activity.hide },
+  activity: { col: "w-[16%]", hide: TOP_HOLDERS_COLUMNS.activity.hide },
 } as const
 
 const PHONE_FIGURE_COL = "w-[48%] sm:hidden"

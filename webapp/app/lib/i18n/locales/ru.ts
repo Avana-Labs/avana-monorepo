@@ -2230,7 +2230,7 @@ const dict: TranslationDictionary = {
   "Aave governance": "Управление Aave",
   "Holder": "Держатель",
   "Immutable contract · token feeds by Aave governance": "Неизменяемый контракт · фиды токенов от управления Aave",
-  "Latest activity": "Последняя активность",
+  "Latest activity": "Активность",
   "No positions in this market yet.": "На этом рынке пока нет позиций.",
   "Oracle configuration": "Настройки оракула",
   "Details of the price feed powering this reserve.": "Сведения о ценовом фиде, на котором работает этот резерв.",
