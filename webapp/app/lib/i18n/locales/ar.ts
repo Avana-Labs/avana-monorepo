@@ -399,7 +399,7 @@ const dict: TranslationDictionary = {
   Resources: "الموارد",
   Docs: "الوثائق",
   English: "الإنجليزية",
-  USD: "دولار أمريكي",
+  USD: "USD",
   "Open resources and support": "فتح الموارد والدعم",
   "Resources and support": "الموارد والدعم",
   "Toggle dollar amounts": "إظهار أو إخفاء المبالغ",
