@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { LoaderCircle, Mic, MicOff, Square } from "lucide-react"
 import { api } from "@/convex/_generated/api"
 import { yesNoAnyLanguage as readYesNo } from "@/convex/lib/askAI/yesNo"
@@ -47,6 +47,8 @@ const MAX_SHORT_SESSIONS = 5
 export const ANSWER_SETTLE_MS = 700
 /** The longest a stop or a send waits for the server's transcript before keeping the browser's words. */
 export const POLISH_TIMEOUT_MS = 6000
+/** A phrase shorter than this waits for the next one before the server writes it: a lone word is easy to mishear. */
+const MIN_PART_MS = 1500
 /** The samples the waveform keeps, enough to fill the widest box: it moves right to left, newest on the right. */
 export const WAVE_SAMPLES = 128
 
@@ -54,19 +56,78 @@ export function isVoiceConfirm(text: string): boolean {
   return yesNoAnswer(text) === "confirm"
 }
 
+/** A yes waits this long for its card to show (the reply's words come first, then the card); after that it is a message. */
+export const QUEUED_ANSWER_MS = 8000
+
+type QueuedAnswer = { key: string; answer: "confirm" | "cancel"; at: number; taken: (yes: boolean) => void }
+// The newest waiting card, read from the chat's own messages (`messageId:index`), so a yes finds it before its card shows.
+let knownPendingCard: string | null = null
+let queuedAnswer: QueuedAnswer | null = null
+const pendingListeners = new Set<() => void>()
+
+export function setKnownPendingCard(key: string | null) {
+  if (key === knownPendingCard) return
+  knownPendingCard = key
+  if (queuedAnswer && queuedAnswer.key !== key) dropQueuedAnswer()
+  for (const listener of pendingListeners) listener()
+}
+const subscribePending = (listener: () => void) => {
+  pendingListeners.add(listener)
+  return () => void pendingListeners.delete(listener)
+}
+export function useKnownPendingCard(): string | null {
+  return useSyncExternalStore(subscribePending, () => knownPendingCard, () => null)
+}
+
+function dropQueuedAnswer() {
+  const queued = queuedAnswer
+  queuedAnswer = null
+  queued?.taken(false)
+}
+
+/** A yes or no that waits for the card it answers; the card takes it as it shows. */
+export function queueProposalAnswer(key: string, answer: "confirm" | "cancel"): Promise<boolean> {
+  dropQueuedAnswer()
+  return new Promise<boolean>((resolve) => {
+    const queued: QueuedAnswer = { key, answer, at: Date.now(), taken: resolve }
+    queuedAnswer = queued
+    setTimeout(() => {
+      if (queuedAnswer === queued) dropQueuedAnswer()
+    }, QUEUED_ANSWER_MS)
+  })
+}
+
+/** The answer waiting for this card, once: taking it settles the wait. */
+export function takeQueuedAnswer(key: string | null): "confirm" | "cancel" | null {
+  const queued = queuedAnswer
+  if (!queued || !key || queued.key !== key || Date.now() - queued.at > QUEUED_ANSWER_MS) return null
+  queuedAnswer = null
+  queued.taken(true)
+  return queued.answer
+}
+
+export function hasPendingProposal(): boolean {
+  if (typeof window === "undefined") return false
+  return Boolean((window as unknown as Record<string, unknown>)[ASK_AI_PENDING_PROPOSAL]) || knownPendingCard !== null
+}
+
+/** Whether the last answer reached a card: at once for a card on screen, or once the waiting card shows (false when none takes it). */
+let lastAnswerTaken: Promise<boolean> = Promise.resolve(false)
+export const proposalAnswerTaken = () => lastAnswerTaken
+
 /**
  * A spoken or typed reply to the pending action card: "yes" runs it (the card submits and opens the one wallet
  * prompt; Sandbox runs straight through), "no" or "cancel" drops it. Returns what it did, or null when no card is
  * pending or the text is a new question.
  */
-export function hasPendingProposal(): boolean {
-  return typeof window !== "undefined" && Boolean((window as unknown as Record<string, unknown>)[ASK_AI_PENDING_PROPOSAL])
-}
-
 export function answerPendingProposal(text: string): "confirm" | "cancel" | null {
   if (!hasPendingProposal()) return null
   const answer = yesNoAnswer(text)
-  if (answer) window.dispatchEvent(new Event(answer === "confirm" ? ASK_AI_VOICE_CONFIRM_EVENT : ASK_AI_VOICE_CANCEL_EVENT))
+  if (!answer) return null
+  const shown = Boolean((window as unknown as Record<string, unknown>)[ASK_AI_PENDING_PROPOSAL])
+  // The card is not on screen yet (its reply is still being written): the answer waits for it.
+  lastAnswerTaken = knownPendingCard ? queueProposalAnswer(knownPendingCard, answer) : Promise.resolve(shown)
+  if (shown) window.dispatchEvent(new Event(answer === "confirm" ? ASK_AI_VOICE_CONFIRM_EVENT : ASK_AI_VOICE_CANCEL_EVENT))
   return answer
 }
 
@@ -170,6 +231,29 @@ export function voiceErrorOf(code: string | undefined): VoiceError | null {
   return "failed"
 }
 
+/**
+ * Words put in at the caret, never over the person's own: a space on each side where the text needs one. Returns the
+ * new text and where the caret goes (just after the words).
+ */
+export function insertAtCaret(value: string, caret: number, words: string): { text: string; caret: number } {
+  const spoken = words.trim()
+  const at = Math.max(0, Math.min(caret, value.length))
+  if (!spoken) return { text: value, caret: at }
+  const before = value.slice(0, at)
+  const after = value.slice(at)
+  const lead = before && !/\s$/.test(before) ? " " : ""
+  const trail = after && !/^[\s.,!?;:]/.test(after) ? " " : ""
+  const head = `${before}${lead}${spoken}`
+  return { text: `${head}${trail}${after}`, caret: head.length }
+}
+
+/** The words of `spoken` after its first `count`. */
+export function wordsAfter(spoken: string, count: number): string {
+  return spoken.split(/\s+/).filter(Boolean).slice(count).join(" ")
+}
+
+const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length
+
 export type VoiceInput = {
   supported: boolean
   recording: boolean
@@ -177,33 +261,40 @@ export type VoiceInput = {
   finishing: boolean
   error: VoiceError | null
   wave: number[]
+  /** The words heard but not written yet: shown grey, and replaced by the server's words for each phrase. */
+  preview: string
   /** `quiet`: opened by the app to hear a yes or no, so silence is not an error. */
   start: (options?: { quiet?: boolean }) => Promise<void>
   /**
-   * Stops and keeps the words; resolves with the input's text once the last words are in. `now`: the person pressed
-   * Stop or Send, so the words already on screen are kept at once, without waiting for the server's transcript.
+   * Stops and keeps the words; resolves with the input's text once the last words are in (at most POLISH_TIMEOUT_MS,
+   * after which the browser's words for what is left stand in).
    */
   stop: (options?: { now?: boolean }) => Promise<string>
-  /** Stops listening and leaves the input alone: the user started typing, and typing wins over dictation. */
+  /** Stops listening and leaves the input alone. */
   takeOver: () => void
 }
 
 /**
- * Voice dictation into Ask AI's input. Words are written into the input as they are spoken (browser speech
- * recognition); where the browser has none, the recording is transcribed on the server when it stops. A spoken
- * "yes" while an action card shows confirms that card instead.
+ * Voice dictation into Ask AI's input. The browser's live words are a grey preview only; each phrase is written by
+ * the server's speech model and put in at the caret, so the person can click, type, move the caret or add an image
+ * while it listens. Where the server cannot be reached the browser's words are written instead, and where the browser
+ * has no speech service the recording alone is written. A spoken "yes" while an action card shows confirms that card.
  */
 export function useVoiceInput({
   value,
   onChange,
+  inputRef,
 }: {
   value: string
   onChange: (text: string) => void
+  /** The input the words go in: they go where its caret is. */
+  inputRef?: RefObject<HTMLTextAreaElement | null>
 }): VoiceInput {
   const [recording, setRecording] = useState(false)
   const [finishing, setFinishing] = useState(false)
   const [error, setError] = useState<VoiceError | null>(null)
   const [wave, setWave] = useState<number[]>([])
+  const [preview, setPreview] = useState("")
   const [capable, setCapable] = useState(false)
   const { askAiVoice } = useAppSettings()
   const supported = capable && askAiVoice
@@ -211,10 +302,22 @@ export function useVoiceInput({
   valueRef.current = value
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
+  const inputRefRef = useRef(inputRef)
+  inputRefRef.current = inputRef
+  const caretAfterWrite = useRef<number | null>(null)
   const session = useRef<{ stop: (now?: boolean) => Promise<string>; takeOver: () => void } | null>(null)
   // The browser is asking for the mic: a second tap must not open another one.
   const opening = useRef(false)
   const mounted = useRef(true)
+
+  // The caret goes after the words just written, where the next ones will go.
+  useLayoutEffect(() => {
+    const at = caretAfterWrite.current
+    const el = inputRefRef.current?.current
+    caretAfterWrite.current = null
+    if (at === null || !el || el.value !== value) return
+    el.setSelectionRange(at, at)
+  }, [value])
 
   useEffect(() => {
     mounted.current = true
@@ -264,26 +367,51 @@ export function useVoiceInput({
       mic.getTracks().forEach((track) => track.stop())
       return
     }
-    const base = valueRef.current
-    const write = (text: string) => {
-      valueRef.current = text
-      onChangeRef.current(text)
+    /** Words written while the page was away: the next page picks them up (live.end). */
+    let away = ""
+    /** At the caret: in the middle when the person put the caret there, at the end otherwise. */
+    const insert = (words: string) => {
+      if (!words.trim()) return
+      if (!mounted.current) {
+        away = joinText(away, words.trim())
+        return
+      }
+      const current = valueRef.current
+      const el = inputRefRef.current?.current
+      // Words written a moment ago and not on screen yet: the next go right after them.
+      const caret = caretAfterWrite.current ?? (el && el.value === current ? (el.selectionEnd ?? current.length) : current.length)
+      const next = insertAtCaret(current, caret, words)
+      valueRef.current = next.text
+      caretAfterWrite.current = next.caret
+      onChangeRef.current(next.text)
     }
     /** A yes or no acts only in front of the person: said in another tab or on another page, it is just words. */
     const inView = () => mounted.current && document.visibilityState !== "hidden"
     const answersCard = (text: string) => inView() && hasPendingProposal() && Boolean(yesNoAnswer(text))
     let done: (text: string) => void = () => {}
     const ended = new Promise<string>((resolve) => (done = resolve))
-    /** `kept`: the words stay (Stop, Send, silence). `dropped`: the box is left as it is (typing took over). */
+    /** `kept`: the words stay (Stop, Send, silence). `dropped`: the box is left as it is. */
     let over: "kept" | "dropped" | null = null
     let settled = false
+    /** Everything the browser heard this time (merged across its sessions). */
     let spoken = ""
+    /** How many of those words are written, or waiting for the server in a part. */
+    let assigned = 0
+    /** The browser's words of each part the server is writing, in order. */
+    const inFlight = new Map<number, string>()
+    let wroteAny = false
     let failed: VoiceError | null = null
     let lastHeard = Date.now()
     let answerTimer: ReturnType<typeof setTimeout> | undefined
     let reopenTimer: ReturnType<typeof setTimeout> | undefined
     let tape: Tape | null = null
     let recognition: Recognition | null = null
+
+    const unwritten = () => wordsAfter(spoken, assigned)
+    const showPreview = () => {
+      const text = [...inFlight.values(), unwritten()].filter(Boolean).join(" ")
+      if (mounted.current) setPreview(text)
+    }
 
     const Speech = speechServiceDown ? null : speechRecognition()
     const stopLevel = listenLevel(mic, (level) => {
@@ -310,45 +438,41 @@ export function useVoiceInput({
       closeMic()
       setRecording(false)
       setFinishing(false)
+      if (mounted.current) setPreview("")
       session.current = null
       done(text)
     }
-    /** The final words in the box, or the pending card's answer. */
-    const finish = (text: string) => {
-      if (over === "dropped") return release(valueRef.current)
-      if (!text) {
-        if (!quiet || (failed && failed !== "silent")) setError(failed ?? "silent")
-        return release(valueRef.current)
-      }
-      if (inView() && answerPendingProposal(text)) {
-        write(base)
-        return release("")
-      }
-      const full = joinText(base, text)
-      write(full)
-      release(full)
+    /** The whole reply was a yes or no to the pending card: it answers the card, and the box is left as it was. */
+    const answerCard = (text: string) => {
+      tape?.drop()
+      if (!answerPendingProposal(text)) return false
+      // No card took it (it never showed): the words come back to the box instead of being lost.
+      void proposalAnswerTaken().then((taken) => {
+        if (!taken) insert(text)
+      })
+      release("")
+      return true
     }
-    /** Everything has stopped listening: the recording's words, from the server, or the browser's own. */
+    /** Everything has stopped listening: what is still unwritten goes in, from the server or the browser. */
     const settle = async () => {
-      if (!tape || answersCard(spoken)) {
-        tape?.drop()
-        return finish(spoken)
-      }
-      const shown = valueRef.current
-      const last = tape.stop()
-      closeMic()
-      const written = await (Speech
-        ? Promise.race([last, new Promise<null>((resolve) => setTimeout(() => resolve(null), POLISH_TIMEOUT_MS))])
-        : last)
       if (over === "dropped") return release(valueRef.current)
-      // Edited while the server was listening: the person's own text stays.
-      if (valueRef.current !== shown) return release(valueRef.current)
-      if (written?.failed && !Speech) setError("failed")
-      // A part the server could not write leaves a hole: the browser's words have all of it.
-      const whole = written && !written.failed ? written.text : ""
-      const text = whole || spoken || written?.text || ""
-      if (!text && written?.failed) failed = "failed"
-      finish(text)
+      const said = spoken
+      // Nothing written yet and the whole of it a yes or no: it answers the card.
+      if (!wroteAny && said && answersCard(said) && answerCard(said)) return
+      if (tape) {
+        const last = tape.stop()
+        closeMic()
+        // With live words from the browser a late part has a stand-in; without, the server's is the only one.
+        const result = await (Speech ? Promise.race([last, new Promise<null>((resolve) => setTimeout(() => resolve(null), POLISH_TIMEOUT_MS))]) : last)
+        if (result?.failed && !Speech && !wroteAny) failed = "failed"
+      }
+      // Parts the server did not write in time: the browser's words for them stand in, in order.
+      const rest = [...inFlight.values(), unwritten()].filter(Boolean).join(" ")
+      inFlight.clear()
+      assigned = wordCount(spoken)
+      if (rest) insert(rest)
+      if (!wroteAny && !rest && (!quiet || (failed && failed !== "silent"))) setError(failed ?? "silent")
+      release(valueRef.current)
     }
     const stopListening = () => {
       const engine = recognition
@@ -359,31 +483,19 @@ export function useVoiceInput({
     }
     const live: LiveVoice = {
       end: () => {
-        const words = spoken
+        const words = joinText(away, [...inFlight.values(), unwritten()].filter(Boolean).join(" "))
         session.current?.takeOver()
         return words
       },
     }
     session.current = {
-      stop: (now = false) => {
+      stop: () => {
         if (!over) {
           over = "kept"
           clearTimeout(answerTimer)
           clearTimeout(reopenTimer)
-          // Pressed by the person while the browser shows their words: those words go at once. Waiting up to
-          // POLISH_TIMEOUT_MS for the server's version held Send and Stop on a spinner. With no browser words
-          // (the server writes everything), the last part is only on the tape, so that path still waits.
-          if (now && recognition && spoken) {
-            const engine = recognition
-            recognition = null
-            engine.onend = null
-            ;(engine.abort ?? engine.stop).call(engine)
-            tape?.drop()
-            finish(spoken)
-          } else {
-            setFinishing(true)
-            stopListening()
-          }
+          setFinishing(true)
+          stopListening()
         }
         return ended
       },
@@ -400,24 +512,39 @@ export function useVoiceInput({
       },
     }
     setWave([])
+    setPreview("")
     setRecording(true)
     setLiveVoice(live)
     // Unplugged while recording: it stops as if Stop was pressed, and the words so far stay.
     mic.getTracks().forEach((track) => track.addEventListener?.("ended", () => void session.current?.stop()))
 
-    // The browser's words are a live preview only: it mishears names and drops words. The recording is what gets
-    // written, by the server's speech model.
+    // The browser's words are a live preview only: it mishears names and drops words. Each phrase of the recording
+    // is written by the server's speech model.
     if (typeof MediaRecorder !== "undefined" && (!Speech || (!quiet && askAIBackendClient()))) {
       try {
         tape = recordTape(mic, {
           transcribe: serverTranscript,
           measured: stopLevel !== null,
-          onText: (text) => {
-            // With no live words from the browser, each part shows as it is written.
-            if (recognition || over) return
-            spoken = text
-            lastHeard = Date.now()
-            write(joinText(base, text))
+          softCuts: !Speech,
+          // The browser's words so far belong to the part that just ended.
+          onCut: (part) => {
+            const words = unwritten()
+            assigned = wordCount(spoken)
+            if (words) inFlight.set(part, words)
+            showPreview()
+          },
+          onPart: (part, text) => {
+            const heard = inFlight.get(part) ?? ""
+            inFlight.delete(part)
+            if (settled || over === "dropped") return
+            // The server could not write it, or heard nothing where the browser heard words: the browser's words go in.
+            const words = text || heard
+            if (words) {
+              wroteAny = true
+              lastHeard = Date.now()
+              insert(words)
+            }
+            showPreview()
           },
         })
       } catch {
@@ -427,7 +554,8 @@ export function useVoiceInput({
     if (!Speech) {
       if (!tape) {
         failed = "failed"
-        finish("")
+        over = "kept"
+        void settle()
       }
       return
     }
@@ -447,14 +575,28 @@ export function useVoiceInput({
       shortSessions = 0
       tape?.heard()
       const final = Boolean(event.results[event.results.length - 1]?.isFinal)
-      // A spoken yes or no to the pending card acts on its own (no Stop, no Send) once nothing more is said.
       clearTimeout(answerTimer)
-      if (final && answersCard(spoken)) {
+      // A spoken yes or no to the pending card acts on its own (no Stop, no Send) once nothing more is said.
+      if (final && !wroteAny && inFlight.size === 0 && answersCard(spoken)) {
+        showPreview()
         answerTimer = setTimeout(() => void session.current?.stop(), ANSWER_SETTLE_MS)
         return
       }
+      // A phrase ended: the server writes it while the next one is recorded. Opened for a yes, or with no server,
+      // the browser's own words go in.
+      if (final && !quiet) {
+        if (tape) tape.cut(MIN_PART_MS)
+        else {
+          const words = unwritten()
+          assigned = wordCount(spoken)
+          if (words) {
+            wroteAny = true
+            insert(words)
+          }
+        }
+      }
       // Never sent by itself: a pause cut people off mid-sentence. Send is always the user's.
-      write(joinText(base, spoken))
+      showPreview()
     }
     engine.onerror = (event) => {
       failed = voiceErrorOf(event?.error)
@@ -468,7 +610,7 @@ export function useVoiceInput({
       lastHeard = Date.now()
       if (tape) return
       over = "kept"
-      finish(spoken)
+      void settle()
     }
     const open = () => {
       if (over) return
@@ -485,7 +627,7 @@ export function useVoiceInput({
       // Opened to hear a yes or no: one session, and silence is no answer.
       if (quiet) {
         over = "kept"
-        return finish(spoken)
+        return void settle()
       }
       // The browser closed its session in a pause, not the person: keep the words and keep listening.
       if (failed && failed !== "silent") return withoutEngine()
@@ -504,7 +646,7 @@ export function useVoiceInput({
     [],
   )
   const takeOver = useCallback(() => session.current?.takeOver(), [])
-  return { supported, recording, finishing, error, wave, start, stop, takeOver }
+  return { supported, recording, finishing, error, wave, preview, start, stop, takeOver }
 }
 
 /**
@@ -564,10 +706,23 @@ export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {
   const bars = [...Array<number>(Math.max(0, WAVE_SAMPLES - voice.wave.length)).fill(0), ...voice.wave.slice(-WAVE_SAMPLES)]
   return (
     <>
+      {voice.preview ? (
+        // The words as the browser hears them, newest on the right: grey until the server writes them into the box.
+        <span
+          aria-live="polite"
+          data-testid="ask-ai-voice-preview"
+          className="flex min-w-0 flex-1 justify-end overflow-hidden whitespace-nowrap ps-1 text-[14px] leading-5 text-muted-foreground"
+        >
+          <span>{voice.preview}</span>
+        </span>
+      ) : null}
       <div
         aria-hidden
         data-testid="ask-ai-voice-wave"
-        className="flex h-8 min-w-0 flex-1 items-center justify-end gap-1 overflow-hidden px-1 text-muted-foreground"
+        className={cn(
+          "flex h-8 items-center justify-end gap-1 overflow-hidden px-1 text-muted-foreground",
+          voice.preview ? "w-16 shrink-0" : "min-w-0 flex-1",
+        )}
       >
         {bars.map((level, i) => (
           <span

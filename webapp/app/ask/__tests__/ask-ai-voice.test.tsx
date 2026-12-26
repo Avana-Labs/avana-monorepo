@@ -11,15 +11,16 @@ vi.mock("../ask-ai-convex-boundary", () => ({
 }))
 vi.mock("@/convex/_generated/api", () => ({ api: { askAIVoice: { transcribe: "transcribe" } } }))
 
-import { useState } from "react"
-import { ASK_AI_PENDING_PROPOSAL, AskAIVoiceBar, AskAIVoiceButton, useVoiceInput } from "../components/ask-ai-voice"
+import { useRef, useState } from "react"
+import { ASK_AI_PENDING_PROPOSAL, AskAIVoiceBar, AskAIVoiceButton, insertAtCaret, useVoiceInput } from "../components/ask-ai-voice"
 
 function Harness({ initial = "", onSend = vi.fn() }: { initial?: string; onSend?: (t: string) => void }) {
   const [value, setValue] = useState(initial)
-  const voice = useVoiceInput({ value, onChange: setValue })
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const voice = useVoiceInput({ value, onChange: setValue, inputRef })
   return (
     <div>
-      <textarea data-testid="input" value={value} readOnly />
+      <textarea data-testid="input" ref={inputRef} value={value} onChange={(event) => setValue(event.currentTarget.value)} />
       {voice.recording ? (
         <>
           <AskAIVoiceBar voice={voice} />
@@ -52,6 +53,26 @@ class FakeRecognition {
 const track = { stop: vi.fn() }
 const fakeStream = { getTracks: () => [track] } as unknown as MediaStream
 
+/** A recorder whose parts end at once, each with a little audio. */
+class FakeMediaRecorder {
+  static made = 0
+  state = "inactive"
+  mimeType = "audio/webm"
+  ondataavailable: ((event: { data: Blob }) => void) | null = null
+  onstop: (() => void) | null = null
+  constructor() {
+    FakeMediaRecorder.made++
+  }
+  start() {
+    this.state = "recording"
+  }
+  stop() {
+    this.state = "inactive"
+    this.ondataavailable?.({ data: new Blob(["sound"], { type: "audio/webm" }) })
+    this.onstop?.()
+  }
+}
+
 function result(text: string, isFinal: boolean) {
   return Object.assign([{ transcript: text }], { isFinal })
 }
@@ -74,6 +95,77 @@ afterEach(() => {
 })
 
 describe("Ask AI voice", () => {
+  const input = () => screen.getByTestId("input") as HTMLTextAreaElement
+  const flush = async () => {
+    for (let i = 0; i < 5; i++) await act(async () => void (await Promise.resolve()))
+  }
+
+  it("puts words at the caret, with a space where the text needs one", () => {
+    expect(insertAtCaret("borrow  GHO", 7, "20")).toEqual({ text: "borrow 20 GHO", caret: 9 })
+    expect(insertAtCaret("borrow GHO", 6, "20")).toEqual({ text: "borrow 20 GHO", caret: 9 })
+    expect(insertAtCaret("deposit", 7, "5 USDC")).toEqual({ text: "deposit 5 USDC", caret: 14 })
+    expect(insertAtCaret("", 0, "yes")).toEqual({ text: "yes", caret: 3 })
+    expect(insertAtCaret("ok.", 2, "then")).toEqual({ text: "ok then.", caret: 7 })
+  })
+
+  it("keeps listening while the person types and moves the caret, and the next words go at the caret", async () => {
+    render(<Harness />)
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+    act(() => FakeRecognition.last.onresult?.({ results: [result("borrow", true)] }))
+    expect(input().value).toBe("borrow")
+    act(() => fireEvent.change(input(), { target: { value: "borrow GHO" } }))
+    input().setSelectionRange(6, 6)
+    act(() => FakeRecognition.last.onresult?.({ results: [result("borrow", true), result("20", true)] }))
+    expect(input().value).toBe("borrow 20 GHO")
+    expect(screen.getByTestId("ask-ai-voice-stop")).toBeTruthy()
+    // The caret back at the end: dictation goes on there.
+    input().setSelectionRange(input().value.length, input().value.length)
+    act(() => FakeRecognition.last.onresult?.({ results: [result("borrow", true), result("20", true), result("please", true)] }))
+    expect(input().value).toBe("borrow 20 GHO please")
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-voice-stop")))
+    expect(input().value).toBe("borrow 20 GHO please")
+  })
+
+  it("writes each phrase with the server's words; the browser's are only the grey preview", async () => {
+    vi.useFakeTimers()
+    try {
+      Object.assign(window, { MediaRecorder: FakeMediaRecorder })
+      backend.on = true
+      backend.action.mockResolvedValue({ text: "Deposit 1 GHO in Aave." })
+      render(<Harness />)
+      await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+      await act(async () => void vi.advanceTimersByTime(2000))
+      act(() => FakeRecognition.last.onresult?.({ results: [result("deposit one go in have", false)] }))
+      expect(screen.getByTestId("ask-ai-voice-preview").textContent).toBe("deposit one go in have")
+      expect(input().value).toBe("")
+      act(() => FakeRecognition.last.onresult?.({ results: [result("deposit one go in have", true)] }))
+      await flush()
+      expect(backend.action).toHaveBeenCalledTimes(1)
+      expect(input().value).toBe("Deposit 1 GHO in Aave.")
+      expect(screen.queryByTestId("ask-ai-voice-preview")).toBeNull()
+      // Still listening after the phrase is written.
+      expect(screen.getByTestId("ask-ai-voice-stop")).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("a phrase the server cannot write keeps the browser's words", async () => {
+    vi.useFakeTimers()
+    try {
+      Object.assign(window, { MediaRecorder: FakeMediaRecorder })
+      backend.on = true
+      backend.action.mockResolvedValue({ error: "Could not hear that. Try again." })
+      render(<Harness />)
+      await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+      await act(async () => void vi.advanceTimersByTime(2000))
+      act(() => FakeRecognition.last.onresult?.({ results: [result("repay my GHO", true)] }))
+      await flush()
+      expect(input().value).toBe("repay my GHO")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 
   it("a yes said while another tab is in front answers no card", async () => {
     const w = window as unknown as Record<string, unknown>

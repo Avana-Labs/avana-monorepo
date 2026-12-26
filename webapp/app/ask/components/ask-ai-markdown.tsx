@@ -7,6 +7,7 @@ import remarkGfm from "remark-gfm"
 import { safeAskAIUrl } from "@/convex/lib/askAI/sources"
 import { AskAIFitTable } from "./ask-ai-fit-table"
 import { currentHref } from "@/app/lib/stored-links"
+import { readActionAddress } from "@/app/lib/action-system/action-words"
 
 const REMARK_PLUGINS = [remarkGfm]
 
@@ -52,6 +53,8 @@ export function appMarketLink(href: unknown): string | undefined {
   // An answer sometimes writes a host in front of the path it was given: the page is the app's own either way.
   const path = href.replace(/^https?:\/\/(?:[a-z0-9-]+\.)*avana\.[a-z]{2,10}(?=\/)/i, "")
   if (!/^\/(?:earn|borrow|loop)\/[A-Za-z0-9.\-/]+(?:\?borrow=[A-Za-z0-9.-]+)?$/.test(path) || path.includes("..")) return undefined
+  // An action's address opens only from the app's own buttons, never from an answer.
+  if (readActionAddress(path.toLowerCase())) return undefined
   return currentHref(path)
 }
 

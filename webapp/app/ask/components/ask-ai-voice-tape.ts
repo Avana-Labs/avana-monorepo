@@ -47,18 +47,35 @@ export function listenLevel(mic: MediaStream, onLevel: (level: number) => void):
 export type Tape = {
   level: (level: number) => void
   heard: () => void
+  /** Ends the part being recorded now (a phrase just ended), so its words are written while the next is recorded. Null when it is shorter than `minMs`. */
+  cut: (minMs?: number) => number | null
   stop: () => Promise<{ text: string; failed: boolean }>
   /** Ends the recording and forgets it. */
   drop: () => void
 }
+
+/** Without the browser's words, a part also ends at the first short pause after this long, so text comes in as people speak. */
+const SOFT_PART_MS = 6000
+const SOFT_PAUSE_MS = 700
 
 export function recordTape(
   mic: MediaStream,
   {
     transcribe,
     measured,
-    onText,
-  }: { transcribe: (part: Blob) => Promise<string | null>; measured: boolean; onText: (text: string) => void },
+    softCuts = false,
+    onCut,
+    onPart,
+  }: {
+    transcribe: (part: Blob) => Promise<string | null>
+    measured: boolean
+    /** Parts also end at short pauses (no live words from the browser to wait for). */
+    softCuts?: boolean
+    /** A part just ended (before it is written): its number. */
+    onCut?: (part: number) => void
+    /** A part's words, in order: null when the server could not write it, "" when it heard nothing. */
+    onPart: (part: number, text: string | null) => void
+  },
 ): Tape {
   let text = ""
   let failed = false
@@ -67,6 +84,8 @@ export function recordTape(
   let spoke = false
   let sampled = false
   let began = Date.now()
+  let quietSince: number | null = null
+  let index = -1
   let parts: Promise<void> = Promise.resolve()
   let recorder!: MediaRecorder
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -74,9 +93,11 @@ export function recordTape(
   const over = new Promise<void>((resolve) => (ended = resolve))
   const begin = () => {
     const part = new MediaRecorder(mic)
+    const number = ++index
     const chunks: Blob[] = []
     spoke = !measured
     sampled = false
+    quietSince = null
     began = Date.now()
     part.ondataavailable = (event) => chunks.push(event.data)
     part.onstop = () => {
@@ -96,33 +117,44 @@ export function recordTape(
           const heard = await words
           if (heard === null) failed = true
           text = [text, heard ?? ""].filter(Boolean).join(" ")
-          if (!last && !dropped && text) onText(text)
+          if (!dropped) onPart(number, heard)
         })
+      } else if (!dropped) {
+        parts = parts.then(() => onPart(number, ""))
       }
       if (last || dropped) ended()
     }
     part.start()
     recorder = part
-    timer = setTimeout(cut, PART_MAX_MS)
+    timer = setTimeout(() => cutNow(), PART_MAX_MS)
   }
-  const cut = () => {
+  const cutNow = (minMs = 0): number | null => {
+    if (recorder.state !== "recording" || Date.now() - began < minMs) return null
     clearTimeout(timer)
-    if (recorder.state === "recording") recorder.stop()
+    const number = index
+    onCut?.(number)
+    recorder.stop()
+    return number
   }
   begin()
   return {
     level: (level) => {
       sampled = true
       if (level >= SILENCE / 2) spoke = true
-      if (level < SILENCE && Date.now() - began >= PART_MS) cut()
+      if (level >= SILENCE) quietSince = null
+      else quietSince ??= Date.now()
+      const long = Date.now() - began
+      if (level < SILENCE && long >= PART_MS) cutNow()
+      else if (softCuts && spoke && long >= SOFT_PART_MS && quietSince !== null && Date.now() - quietSince >= SOFT_PAUSE_MS) cutNow()
     },
     heard: () => {
       spoke = true
     },
+    cut: (minMs) => cutNow(minMs),
     stop: async () => {
       closing = true
       if (recorder.state === "recording") {
-        cut()
+        cutNow()
         await over
       }
       await parts
@@ -130,7 +162,7 @@ export function recordTape(
     },
     drop: () => {
       dropped = true
-      cut()
+      cutNow()
     },
   }
 }

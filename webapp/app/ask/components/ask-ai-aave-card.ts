@@ -190,7 +190,6 @@ export function buildAaveCard(
       kind: "portfolio",
       title: "Aave claimable rewards",
       metrics: [],
-      badges: rewards.slice(0, 6).map((row) => `${ownTokens(row.amount)} ${row.symbol} claimable`),
       columns: ["Reward", "Amount", "Value", "Chain"],
       rows: rewards.slice(0, 30).map((row, index) => ({
         id: String(index),

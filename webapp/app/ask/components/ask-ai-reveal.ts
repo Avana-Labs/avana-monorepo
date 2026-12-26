@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState } from "react"
 
-/** The reveal drains what has arrived in about this long, so it keeps pace with the model without bursts. */
-const CATCH_UP_SECONDS = 0.3
-/** Once the reply is whole, what is left of it plays out in this long: nothing more is coming to keep pace with. */
-const FINISH_SECONDS = 0.3
-const MIN_CHARS_PER_SECOND = 60
-const MAX_CHARS_PER_SECOND = 1_200
+/** While the reply is written, the words shown trail what has arrived by about this long. */
+const LAG_SECONDS = 0.6
+/** How fast the pace follows a change in how much is waiting: no burst when a saved chunk lands. */
+const EASE_SECONDS = 0.35
+/** Once the reply is whole, the rest keeps the pace it had and speeds up only as far as it must to end within this long. */
+const FINISH_SECONDS = 2.5
+const MIN_CHARS_PER_SECOND = 40
+const MAX_CHARS_PER_SECOND = 1_500
 /** A run this long with no space (a language written without them, a long address) is shown as it comes. */
 const LONGEST_WORD = 24
 
@@ -18,10 +20,38 @@ function wordEdge(text: string, at: number): number {
   return end <= LONGEST_WORD ? 0 : end
 }
 
-/** A reply as it is played out: the server saves it in chunks several times a second, and this shows it word by word on the screen's own frames, faster when more is waiting and never in blocks. */
-export function useRevealedText(text: string, streaming: boolean): [visible: string, playing: boolean] {
-  const [shown, setShown] = useState(streaming ? 0 : text.length)
+export type RevealPace = { cursor: number; rate: number; finishBy: number | null }
+
+/** One frame of the reveal: `seconds` since the last frame, `now` in seconds. The pace eases toward what is waiting and never drops to a flush when the reply ends. */
+export function revealStep(pace: RevealPace, length: number, writing: boolean, seconds: number, now: number): RevealPace {
+  const left = Math.max(0, length - pace.cursor)
+  if (left === 0) return { ...pace, finishBy: writing ? null : pace.finishBy }
+  let rate = pace.rate
+  let finishBy = pace.finishBy
+  if (writing) {
+    const wanted = Math.min(MAX_CHARS_PER_SECOND, Math.max(MIN_CHARS_PER_SECOND, left / LAG_SECONDS))
+    rate += (wanted - rate) * (1 - Math.exp(-seconds / EASE_SECONDS))
+    finishBy = null
+  } else {
+    finishBy ??= now + Math.min(FINISH_SECONDS, left / Math.max(rate, MIN_CHARS_PER_SECOND))
+    rate = Math.max(rate, MIN_CHARS_PER_SECOND, left / Math.max(finishBy - now, seconds, 1 / 60))
+  }
+  return { cursor: Math.min(length, pace.cursor + rate * seconds), rate, finishBy }
+}
+
+/** Where a reply's reveal stood, so a reply that mounts again (its list re-keyed as the answer is saved) carries on from there instead of showing the rest at once. */
+const progress = new Map<string, { shown: number; at: number }>()
+const PROGRESS_FRESH_MS = 5_000
+
+/** A reply as it is played out: the server saves it in chunks several times a second, and this shows it word by word on the screen's own frames, at a pace that follows what has arrived and stays even to the last word. */
+export function useRevealedText(text: string, streaming: boolean, revealKey?: string): [visible: string, playing: boolean] {
+  const [shown, setShown] = useState(() => {
+    const saved = revealKey ? progress.get(revealKey) : undefined
+    if (saved && Date.now() - saved.at < PROGRESS_FRESH_MS) return Math.min(saved.shown, text.length)
+    return streaming ? 0 : text.length
+  })
   const cursor = useRef(shown)
+  const pace = useRef<RevealPace>({ cursor: shown, rate: MIN_CHARS_PER_SECOND, finishBy: null })
   const latest = useRef(text)
   latest.current = text
   const writing = useRef(streaming)
@@ -29,22 +59,23 @@ export function useRevealedText(text: string, streaming: boolean): [visible: str
   const playing = shown < text.length
 
   useEffect(() => {
+    if (!revealKey) return
+    if (playing) progress.set(revealKey, { shown, at: Date.now() })
+    else progress.delete(revealKey)
+  }, [playing, revealKey, shown])
+
+  useEffect(() => {
     if (!playing) return
     const still = () => document.hidden || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
     let frame = 0
     let last = performance.now()
-    let wholeAt: number | null = null
     const step = (now: number) => {
       const full = latest.current
       const seconds = Math.min(now - last, 100) / 1_000
       last = now
-      wholeAt = writing.current ? null : (wholeAt ?? now - seconds * 1_000)
-      const left = full.length - cursor.current
-      const rate =
-        wholeAt === null
-          ? Math.min(MAX_CHARS_PER_SECOND, Math.max(MIN_CHARS_PER_SECOND, left / CATCH_UP_SECONDS))
-          : Math.max(MIN_CHARS_PER_SECOND, left / Math.max(seconds, FINISH_SECONDS - (now - seconds * 1_000 - wholeAt) / 1_000))
-      cursor.current = still() ? full.length : Math.min(full.length, cursor.current + rate * seconds)
+      const from = { ...pace.current, cursor: cursor.current }
+      pace.current = still() ? { ...from, cursor: full.length } : revealStep(from, full.length, writing.current, seconds, now / 1_000)
+      cursor.current = pace.current.cursor
       const edge = cursor.current >= full.length ? full.length : wordEdge(full, cursor.current)
       setShown((was) => Math.max(was, edge))
       frame = requestAnimationFrame(step)

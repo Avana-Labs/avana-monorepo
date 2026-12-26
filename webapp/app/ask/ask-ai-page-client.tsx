@@ -6,12 +6,14 @@ import {
   AskAIProposalPanelCloseContext,
   AskAIProposalPanelContext,
   asProposal,
+  pendingCardOf,
   type AskAIProposal,
   type AskAIProposalOutcome,
 } from "./components/ask-ai-action-proposal"
 import { AskAISidePanel } from "./components/ask-ai-side-panel"
+import { chatContextUsage } from "./components/ask-ai-environment-store"
 import { writeChatAddress } from "./chat-history"
-import { answerPendingProposal } from "./components/ask-ai-voice"
+import { answerPendingProposal, proposalAnswerTaken, queueProposalAnswer, setKnownPendingCard } from "./components/ask-ai-voice"
 import { useClaimGuestThreads } from "@/app/ask/claim-guest-threads"
 import { getAppSettings } from "@/app/lib/settings/app-settings"
 import { trackEvent } from "@/app/lib/analytics/track-event"
@@ -82,7 +84,7 @@ import {
 } from "./sandbox-portfolio-snapshot"
 import { chainMarketRows, sandboxEarnMarkets, sandboxMarketRows, withoutRowLinks, type SandboxMarketRow } from "./sandbox-market-rows"
 import { applySandboxCheckinChanges, sandboxCheckinRows } from "./ask-ai-sandbox-checkins"
-import { borrowApyPct, formatLtvPct, riskPremiumRangeLabel } from "@/app/lib/borrow-market-rows"
+import { borrowApyPct, formatMaxLtvPct, riskPremiumRangeLabel } from "@/app/lib/borrow-market-rows"
 import { marketHref as marketPageHref } from "@/app/lib/market-address/book"
 
 type EnqueueTurnArgs = FunctionArgs<typeof api.askAI.enqueueTurn>
@@ -724,8 +726,8 @@ export function buildFinancialCard(
               pctApy(m.netApyPct ?? m.apyPct, "") ?? NOT_APPLICABLE,
               leverageOf(m) ?? NOT_APPLICABLE,
               withPremium(pctApy(m.borrowApyPct, ""), m.riskPremiumPct) ?? NOT_APPLICABLE,
-              // The Loop page's Max LTV, as it writes it (73.5%).
-              typeof m.maxLtvPct === "number" && Number.isFinite(m.maxLtvPct) ? formatLtvPct(m.maxLtvPct) : NOT_APPLICABLE,
+              // The Loop page's Max LTV, from the market's collateral factor as the Loop list derives it.
+              typeof m.maxLtvPct === "number" && Number.isFinite(m.maxLtvPct) ? formatMaxLtvPct(m.maxLtvPct) : NOT_APPLICABLE,
               // The Loop page's section ("Stable Loops") where the row names it, as the list groups them.
               String(m.category ?? m.venueLabel ?? m.hubLabel ?? "Avana"),
             ],
@@ -1335,7 +1337,8 @@ export function AskAIPageClient({
   const sendPrompt = useCallback(
     async (prompt: string, images: readonly AskAISentImage[] = []) => {
       if (!prompt && images.length === 0) return
-      if (images.length === 0 && answerPendingProposal(prompt)) return
+      // A yes or no for the waiting card runs it, or drops it; one no card takes goes on as a message.
+      if (images.length === 0 && answerPendingProposal(prompt) && (await proposalAnswerTaken())) return
       const clientRequestId = crypto.randomUUID()
       const startedAt = Date.now()
       // Over the server's limit: the composer keeps such a message; any other way in is told here, not by the server.
@@ -1665,6 +1668,21 @@ export function AskAIPageClient({
     return [...persistedMessages, ...transient]
   }, [inLine, pendingTurn, shownMessages])
 
+  // The waiting card, from the messages themselves: a yes said while its reply is still being written finds it.
+  const streamedHereRef = useRef(new Set<string>())
+  const ranOnYesRef = useRef(new Set<string>())
+  useEffect(() => {
+    for (const message of messages) if (message.role === "assistant" && message.status?.type === "running") streamedHereRef.current.add(message.id)
+    const pending = pendingCardOf(messages, Date.now())
+    setKnownPendingCard(pending?.key ?? null)
+    // A yes that reached the server came back with its card marked confirmed: it runs here, once, on the page that sent it.
+    if (pending?.confirmed && streamedHereRef.current.has(pending.messageId) && !ranOnYesRef.current.has(pending.key)) {
+      ranOnYesRef.current.add(pending.key)
+      void queueProposalAnswer(pending.key, "confirm")
+    }
+  }, [messages])
+  useEffect(() => () => setKnownPendingCard(null), [])
+
   const runtime = useExternalStoreRuntime({
     messages,
     isRunning: Boolean(pendingTurn && !pendingTurn.error),
@@ -1825,13 +1843,9 @@ export function AskAIPageClient({
             (Boolean(activeThreadId) && threadPageStatus === "LoadingFirstPage") ||
             (Boolean(resolvedActiveThreadId) && messagePageStatus === "LoadingFirstPage")
           }
-          usage={
-            richPartsByMessage.get(
-              messageResults.findLast(
-                (message) => message.role === "assistant" && Boolean(richPartsByMessage.get(message.id)?.usage),
-              )?.id ?? "",
-            )?.usage
-          }
+          usage={chatContextUsage(
+            messageResults.map((message) => (message.role === "assistant" ? richPartsByMessage.get(message.id)?.usage : undefined)),
+          )}
           model={
             richPartsByMessage.get(
               messageResults.findLast(

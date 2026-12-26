@@ -25,15 +25,18 @@ const ctx = buildPositionContext(base, 1_700_000_100_000)
 const opts = { queryText: "am I safe?", provenance: "connected_wallet" }
 
 describe("AskAiRunCards", () => {
-  it("renders a risk run with native cards, the health factor, and defensive actions", () => {
-    render(<AskAiRunCards run={buildRiskRun(ctx, opts)} />)
+  it("renders a risk run as plain tables: the health factor, the buffer and defensive actions", () => {
+    const { container } = render(<AskAiRunCards run={buildRiskRun(ctx, opts)} />)
     expect(screen.getByTestId("ask-ai-run-cards")).toHaveAttribute("data-mode", "risk")
-    expect(screen.getByText("Position risk")).toBeInTheDocument()
+    expect(screen.getByRole("columnheader", { name: "Position risk" })).toBeInTheDocument()
+    expect(screen.getByRole("row", { name: /Health factor\s*1\.30/ })).toBeInTheDocument()
     expect(screen.getByText("Liquidation buffer")).toBeInTheDocument()
-    expect(screen.getByText("Collateral breakdown")).toBeInTheDocument()
-    expect(screen.getByTestId("action-health-factor-card")).toBeInTheDocument() // native HF bar
-    expect(screen.getByText("Suggested actions")).toBeInTheDocument()
+    expect(screen.getByRole("columnheader", { name: "Collateral breakdown" })).toBeInTheDocument()
+    expect(screen.getByRole("columnheader", { name: "Suggested actions" })).toBeInTheDocument()
     expect(screen.getByText(/Repay \$/)).toBeInTheDocument()
+    // No card chrome around a table: no box, no shadow, no tile grid.
+    expect(container.querySelector(".rounded-2xl, .shadow-elev-1, .grid, [class*='border-border/50 rounded']")).toBeNull()
+    for (const table of screen.getAllByTestId("ask-ai-fit-table")) expect(table.className).not.toMatch(/\bborder\b|rounded/)
   })
 
   it("renders a returns run with net carry and ranked comparable LPs", () => {
@@ -52,7 +55,8 @@ describe("AskAiRunCards", () => {
 
   it("renders stress tiles and flags liquidation on the deepest shock", () => {
     render(<AskAiRunCards run={buildStressRun(ctx, opts)} />)
-    expect(screen.getByText("Price-shock scenarios")).toBeInTheDocument()
+    expect(screen.getByRole("columnheader", { name: "Price-shock scenarios" })).toBeInTheDocument()
+    expect(screen.getAllByTestId("ask-ai-stress-row").length).toBeGreaterThan(1)
     expect(screen.getAllByText(/Liquidated/).length).toBeGreaterThan(0)
   })
 

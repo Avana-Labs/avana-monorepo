@@ -23,7 +23,13 @@ describe("Ask AI financial result card", () => {
     expect(screen.getByRole("region", { name: "Borrow simulation" })).toBeInTheDocument()
     expect(screen.getByText("35.00%")).toBeInTheDocument()
     expect(screen.getByText(/45.00%/)).toBeInTheDocument()
-    expect(screen.getByText("Fresh")).toBeInTheDocument()
+    expect(screen.getByRole("columnheader", { name: "Borrow simulation" })).toBeInTheDocument()
+    expect(screen.getByRole("columnheader", { name: "Now" })).toBeInTheDocument()
+    expect(screen.getByRole("columnheader", { name: "After" })).toBeInTheDocument()
+    expect(screen.getByRole("row", { name: /Health factor\s*1\.86\s*1\.44/ })).toBeInTheDocument()
+    // Fresh data needs no tag, and the figures sit in the reply with no box around them.
+    expect(screen.queryByText("Fresh")).not.toBeInTheDocument()
+    expect(screen.getByRole("region", { name: "Borrow simulation" }).className).not.toMatch(/\bborder\b|rounded|shadow/)
   })
 
   it("surfaces stale structured data", () => {

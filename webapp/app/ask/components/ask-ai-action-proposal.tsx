@@ -21,6 +21,8 @@ import {
   ASK_AI_PROPOSAL_PENDING_EVENT,
   ASK_AI_VOICE_CANCEL_EVENT,
   ASK_AI_VOICE_CONFIRM_EVENT,
+  takeQueuedAnswer,
+  useKnownPendingCard,
 } from "./ask-ai-voice"
 import { LazyActionPageClient, LazySwapPageClient, LazyUmbrellaStakeCard, preloadAskAIActionForms } from "./ask-ai-lazy"
 import { cn } from "@/lib/utils"
@@ -44,7 +46,16 @@ export type AskAIProposal = (
       label?: string
     }
   | { proposed: true; type: "swap"; from: string; to: string; amount?: string }
-) & { saved?: AskAISavedCard }
+) & {
+  saved?: AskAISavedCard
+  /** Shown again because a yes for it reached the server: the page that sent that yes runs it at once. */
+  confirmed?: boolean
+}
+
+/** A saved card's own name in the chat (`messageId:index`): which card a yes is for. */
+export function proposalKey(proposal: Pick<AskAIProposal, "saved">): string | null {
+  return proposal.saved ? `${proposal.saved.messageId}:${proposal.saved.index}` : null
+}
 
 /** Saves what became of a saved answer's card. A "running" claim the server refuses (`ok: false`) means the card already ran (here or on another device) or is running: it is not run again. */
 export async function saveProposalOutcome(
@@ -75,6 +86,40 @@ export function asProposal(payload: unknown): AskAIProposal | null {
   if (p.type === "swap" && typeof p.from === "string" && typeof p.to === "string") return p as AskAIProposal
   if (p.type === "action" && typeof p.product === "string" && typeof p.kind === "string") return p as AskAIProposal
   return null
+}
+
+/** A card older than this no longer answers a yes: the request it came from is stale. */
+export const PENDING_CARD_MS = 15 * 60 * 1000
+
+type ChatMessageLike = {
+  id: string
+  role: string
+  createdAt?: Date
+  status?: { type: string }
+  content: readonly unknown[]
+}
+
+/**
+ * The card a yes runs, read from the chat's messages, not from the page: the last answer's last action card while it
+ * still waits. Known as soon as the answer arrives, before its words reach the card and it shows.
+ */
+export function pendingCardOf(messages: readonly ChatMessageLike[], now: number): { key: string; messageId: string; confirmed: boolean } | null {
+  const last = messages.at(-1)
+  if (!last || last.role !== "assistant" || last.status?.type === "incomplete") return null
+  const created = last.createdAt?.getTime()
+  if (created === undefined || !Number.isFinite(created) || now - created >= PENDING_CARD_MS) return null
+  const part = [...last.content]
+    .reverse()
+    .find((entry): entry is { data: unknown } => {
+      const p = entry as { type?: unknown; name?: unknown } | null
+      return p?.type === "data" && p.name === "action-proposal"
+    })
+  const proposal = part ? asProposal(part.data) : null
+  const key = proposal ? proposalKey(proposal) : null
+  const status = proposal?.saved?.outcome?.status
+  if (!proposal || !key || status === "done" || status === "cancelled" || status === "replaced" || status === "running") return null
+  if (proposal.type === "action" && proposal.product === "umbrella" && !umbrellaCardAvailable()) return null
+  return { key, messageId: last.id, confirmed: proposal.confirmed === true }
 }
 
 export const AskAIProposalPanelContext = createContext<((proposal: AskAIProposal) => void) | null>(null)
@@ -298,19 +343,21 @@ export function AskAIActionProposal({
     setOpen(true)
   }
   const closePanel = useContext(AskAIProposalPanelCloseContext)
+  const cardKey = proposalKey(proposal)
+  // The chat's own messages name the waiting card; without them (a card shown on its own), the last one on the page is.
+  const pendingKey = useKnownPendingCard()
+  const active = pendingKey ? pendingKey === cardKey : live
   useEffect(() => {
-    if (answered || linkOnly || !live || done || dropped || replaced) return
+    if (answered || linkOnly || !active || done || dropped || replaced) return
     const w = window as unknown as Record<string, unknown>
     const isNewest = () => {
+      if (pendingKey) return pendingKey === cardKey && document.contains(anchorRef.current)
       const cards = document.querySelectorAll("[data-ask-ai-proposal-anchor]")
       return cards[cards.length - 1] === anchorRef.current
     }
-    if (isNewest()) {
-      w[ASK_AI_PENDING_PROPOSAL] = true
-      window.dispatchEvent(new Event(ASK_AI_PROPOSAL_PENDING_EVENT))
-    }
     const onConfirm = () => {
       if (!isNewest()) return
+      takeQueuedAnswer(cardKey)
       setAnswered(true)
       setBlockedBy(null)
       delete w[ASK_AI_PENDING_PROPOSAL]
@@ -333,6 +380,7 @@ export function AskAIActionProposal({
     }
     const onCancel = () => {
       if (!isNewest()) return
+      takeQueuedAnswer(cardKey)
       setAnswered(true)
       setReopened(false)
       setDroppedHere(true)
@@ -345,12 +393,20 @@ export function AskAIActionProposal({
     }
     window.addEventListener(ASK_AI_VOICE_CONFIRM_EVENT, onConfirm)
     window.addEventListener(ASK_AI_VOICE_CANCEL_EVENT, onCancel)
+    if (isNewest()) {
+      w[ASK_AI_PENDING_PROPOSAL] = true
+      // A yes said while the reply was still being written waited for this card: it runs now.
+      const waiting = takeQueuedAnswer(cardKey)
+      if (waiting === "confirm") onConfirm()
+      else if (waiting === "cancel") onCancel()
+      else window.dispatchEvent(new Event(ASK_AI_PROPOSAL_PENDING_EVENT))
+    }
     return () => {
       window.removeEventListener(ASK_AI_VOICE_CONFIRM_EVENT, onConfirm)
       window.removeEventListener(ASK_AI_VOICE_CANCEL_EVENT, onCancel)
       if (isNewest() || !document.contains(anchorRef.current)) delete w[ASK_AI_PENDING_PROPOSAL]
     }
-  }, [answered, proposal, inline, live, done, dropped, replaced])
+  }, [answered, proposal, inline, active, pendingKey, cardKey, done, dropped, replaced])
 
   const cancelled = (dropped || droppedHere) && !done
   const buttonClass = cn(
