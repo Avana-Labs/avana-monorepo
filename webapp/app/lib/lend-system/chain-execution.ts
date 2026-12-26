@@ -7,7 +7,8 @@ import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/
 import { actionDeadlineSeconds, type BorrowChain, type BorrowWallet } from "@/app/lib/borrow-system/chain-execution"
 import { planSpokeManagerApproval, spokeManagerApproval } from "@/app/lib/routers/permits"
 import { buildPull, planPullSteps } from "@/app/lib/routers/pull"
-import { TRANSACTION_STEP, type WalletStep } from "@/app/lib/routers/wallet-steps"
+import type { CallMode } from "@/app/lib/routers/atomic-batch"
+import { TRANSACTION_STEP, walletWindows, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import { ROUTERS_UNAVAILABLE, routerAddresses, type RouterAddresses } from "@/app/lib/routers/router-addresses"
 import { RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
 import type { LendHubAssetRef } from "@/app/lib/lend-system/chain-lend-refs"
@@ -35,6 +36,8 @@ export type LendExecutionDeps = {
   recordIntent?: IntentRecorder
   /** The Permit2 nonce of a signature (random by default). */
   permit2Nonce?: () => bigint
+  /** How the connected wallet takes an action's calls (`walletCallMode`), for the review; signatures when not given. */
+  callMode?(chainId: number): Promise<CallMode | null>
 }
 
 /** One Lend action as the action router call that sends it: the Spoke reserve, the amount sent and the fee's basis. */
@@ -141,7 +144,8 @@ export async function planLendWalletSteps(
     const routers = (deps.routers ?? routerAddresses)(asset.chainId)
     if (!routers) return null
     const { plan, fee } = await planLendCall(deps, chain, asset, account, actionType, requested)
-    const manager = await planSpokeManagerApproval({ chain, owner: account, spoke: plan.spoke, router: routers.actionRouter })
+    const calls = (await deps.callMode?.(asset.chainId)) ?? null
+    const manager = await planSpokeManagerApproval({ chain, owner: account, spoke: plan.spoke, router: routers.actionRouter, calls })
     const underlying = asset.underlying as Address
     const pull =
       plan.feeAction === "supply"
@@ -156,9 +160,10 @@ export async function planLendWalletSteps(
               { token: underlying, amount: fee },
             ],
             ...(symbol ? { symbolOf: () => symbol } : {}),
+            calls,
           })
         : []
-    return [...manager, ...pull, TRANSACTION_STEP]
+    return walletWindows([...manager, ...pull, TRANSACTION_STEP], calls)
   } catch {
     return null
   }
@@ -287,6 +292,7 @@ function result(
  * the asset) inside the call (contracts/design/routers.md): the supply, to the asset's one open lend reserve, pulls the
  * amount and the fee with one signature (Permit2 or EIP-2612); the withdrawal pays the fee from the assets withdrawn.
  * The first action on a Spoke also carries the wallet's signed approval of the router as its position manager there.
+ * A wallet with a call queue signs nothing: `setUserPositionManager` and an exact approval go out with the call.
  * Claim is not sent from here. Resolves with a failed result (never throws) for anything the chain or the wallet refuses.
  */
 export async function executeLendOnChain(deps: LendExecutionDeps, intent: LendTransactionIntent): Promise<LendActionResult> {

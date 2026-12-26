@@ -143,7 +143,7 @@ export function useSwapSession({ walletId, guest = false }: { walletId: string; 
       chain,
       provider,
       config,
-      wallet: () => connectedBorrowWallet(SWAP_CHAIN_ID),
+      wallet: () => connectedBorrowWallet(SWAP_CHAIN_ID, { calls: "swap" }),
     }
     return { provider, execution }
   }, [contracts, providerId, routers])

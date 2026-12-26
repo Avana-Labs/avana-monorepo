@@ -53,11 +53,12 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
   const adapter = useMemo<LoopSessionAdapter>(() => {
     if (injected) return injected
     const load = async () => {
-      const [chain, viem] = await Promise.all([import("./chain"), import("./chain-viem")])
+      const [chain, viem, { walletCallMode }] = await Promise.all([import("./chain"), import("./chain-viem"), import("@/app/lib/routers/atomic-batch")])
       const deps: LoopExecutionDeps = {
         refs: chainBorrowRefs,
         chain: viem.viemLoopChain,
         wallet: viem.connectedLoopWallet,
+        callMode: walletCallMode,
         market: (slug) => marketsRef.current.find((market) => market.id === slug) ?? null,
         onConfirmed: requestBorrowPositionsRefresh,
         lps: pledgeableLps,

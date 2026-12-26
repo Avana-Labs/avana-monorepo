@@ -1,3 +1,4 @@
+import type { CallMode } from "@/app/lib/routers/atomic-batch"
 import { isAddress, type Address } from "viem"
 import type { ChainBorrowRefs, PledgeableLp } from "@/app/lib/borrow-system/chain-refs"
 import type {
@@ -27,6 +28,8 @@ export type BorrowPreviewDeps = {
   state(): BorrowSystemState
   /** The chain's routers, for the wallet prompts; defaults to the manifest's. */
   routers?(chainId: number): RouterAddresses | null
+  /** How the connected wallet takes an action's calls (`walletCallMode`); signatures when not given. */
+  callMode?(chainId: number): Promise<CallMode | null>
 }
 
 /** Health factors below these are shown as danger and warning (WAD). */
@@ -129,6 +132,7 @@ async function previewWalletSteps(
       call: plan.call,
       ...(deps.routers ? { routers: deps.routers } : {}),
       symbolOf,
+      calls: (await deps.callMode?.(plan.chainId)) ?? null,
     })
   } catch {
     return null

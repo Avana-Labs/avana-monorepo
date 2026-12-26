@@ -20,6 +20,7 @@ import { ProductionTransactionAdapter } from "@/app/lib/borrow-system/production
 import { executeBorrowOnChain, pledgePositionKey } from "@/app/lib/borrow-system/chain-execution"
 import { previewBorrowOnChain } from "@/app/lib/borrow-system/chain-preview"
 import { connectedBorrowWallet, viemBorrowChain } from "@/app/lib/borrow-system/chain-execution-viem"
+import { walletCallMode } from "@/app/lib/routers/atomic-batch"
 import { chainBorrowRefs, pledgeableLps, rememberConfirmedPledge, requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
 import { ProductionBorrowReadAdapter } from "@/app/lib/borrow-system/production-read-adapter"
 import {
@@ -112,7 +113,7 @@ export function useBorrowSession({
       new ProductionTransactionAdapter({
         previewTransaction: (intent) =>
           previewBorrowOnChain(
-            { refs: chainBorrowRefs, lps: pledgeableLps, chain: viemBorrowChain, state: () => stateRef.current },
+            { refs: chainBorrowRefs, lps: pledgeableLps, chain: viemBorrowChain, state: () => stateRef.current, callMode: walletCallMode },
             intent,
           ),
         pledgePositionKey: (action) =>
@@ -123,7 +124,7 @@ export function useBorrowSession({
               refs: chainBorrowRefs,
               lps: pledgeableLps,
               chain: viemBorrowChain,
-              wallet: connectedBorrowWallet,
+              wallet: (chainId) => connectedBorrowWallet(chainId, { calls: "action" }),
               state: () => stateRef.current,
               onConfirmed: (pledgedMarket, wallet) => {
                 if (pledgedMarket && wallet) rememberConfirmedPledge(wallet, pledgedMarket)

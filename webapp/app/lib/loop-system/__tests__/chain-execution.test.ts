@@ -5,6 +5,7 @@ import { LOOP_EXECUTOR_ABI } from "@/app/lib/loop-system/abi"
 import {
   executeLoopReviewed,
   loopPositionId,
+  planLoopWalletSteps,
   loopRouterCall,
   parseLoopReceiptTotals,
   readV4Slot0,
@@ -13,6 +14,7 @@ import {
   type LoopRouting,
 } from "@/app/lib/loop-system/chain"
 import type { LoopIntent, LoopReviewedCall } from "@/app/lib/loop-system/contracts"
+import { BATCHED_STEP } from "@/app/lib/routers/wallet-steps"
 
 const WALLET = getAddress("0x00000000000000000000000000000000000000aa")
 const ADAPTER = getAddress("0x00000000000000000000000000000000000000ad")
@@ -295,7 +297,7 @@ describe("executeLoopReviewed with an NFT still in the wallet (B1q)", () => {
     call: { kind: "pledge" as const, positionKey: KEY, npm: NPM, tokenId: 42n, lpVault: VAULT, feeReserveId: 0n, fee: 0n, feeToken: USDC },
   }
 
-  // Never a wallet batch. The pledge is its own transaction, then the loop: no wallet warning.
+  // A wallet without a call queue: the pledge is its own transaction, then the loop.
   it("sends the pledge, then the loop, each as one plain transaction", async () => {
     const { d, sendTransaction } = deps()
     const base = d.chain(1)!
@@ -317,5 +319,96 @@ describe("executeLoopReviewed with an NFT still in the wallet (B1q)", () => {
       .filter((c) => c.to === ROUTER)
       .map((c) => decodeFunctionData({ abi: avanaBorrowRouterAbi, data: c.data }).functionName)
     expect(names).toEqual(["pledge", "loop"])
+  })
+})
+
+describe("a Loop open from a wallet with a call queue", () => {
+  const NPM = getAddress("0x00000000000000000000000000000000000000e1")
+  const VAULT = getAddress("0x00000000000000000000000000000000000000e2")
+  const pledge = {
+    adapter: ADAPTER,
+    lp: { chainId: 1, marketId: "7", integrationId: 1, positionKey: KEY, npm: NPM, tokenId: 42n, lpVault: VAULT, valueUsd6: 1_000_000_000n },
+    call: { kind: "pledge" as const, positionKey: KEY, npm: NPM, tokenId: 42n, lpVault: VAULT, feeReserveId: 0n, fee: 3n, feeToken: USDC },
+  }
+  const opened: LoopReviewedCall = { ...reviewed, pledge, fee: { action: "loop", token: USDC, amount: 2n, usd: 0 } }
+  const approveAbi = [{ type: "function", name: "approve", stateMutability: "nonpayable", inputs: [{ type: "address" }, { type: "uint256" }], outputs: [] }] as const
+
+  function setup(mode: "atomic" | "sequential") {
+    const { d, sent, signed } = deps()
+    const batches: { to: Address; data: Hex }[][] = []
+    const asked: unknown[] = []
+    const chain: LoopChain = {
+      ...d.chain(1)!,
+      simulateCalls: vi.fn(async () => ({ ok: true as const, data: "0x" as Hex })),
+      readContract: vi.fn(async ({ functionName }: { functionName: string }) => {
+        if (functionName === "allowance") return 0n
+        if (functionName === "targetKind") return 0
+        if (functionName === "getApproved") return getAddress("0x0000000000000000000000000000000000000000")
+        if (functionName === "isApprovedForAll") return false
+        throw new Error(`unexpected read ${functionName}`)
+      }) as never,
+    }
+    const single = d.wallet
+    const wallet: LoopExecutionDeps["wallet"] = async (chainId, options) => {
+      asked.push(options)
+      const base = (await single(chainId))!
+      if (!options?.calls) return base
+      return {
+        ...base,
+        batch:
+          mode === "atomic"
+            ? {
+                mode,
+                queued: [],
+                after: [],
+                sendCalls: async (calls) => (batches.push([...calls]), "batch-1"),
+                waitForCalls: async () => ({ status: "success" as const, hashes: ["0xhash" as Hex] }),
+              }
+            : { mode, queued: [], after: [] },
+      }
+    }
+    return { d: { ...d, chain: () => chain, wallet }, sent, signed, batches, asked }
+  }
+  const routerNames = (calls: { to: Address; data: Hex }[]) =>
+    calls.filter((c) => c.to === ROUTER).map((c) => decodeFunctionData({ abi: avanaBorrowRouterAbi, data: c.data }).functionName)
+
+  it("sends the NFT approval, one exact approval of both fees, the pledge and the loop in one batch, no signature", async () => {
+    const s = setup("atomic")
+    const result = await executeLoopReviewed(s.d, intent, opened)
+    expect(result.status).toBe("success")
+    expect(s.signed).toEqual([])
+    expect(s.sent).toEqual([])
+    expect(s.batches).toHaveLength(1)
+    expect(s.batches[0]!.map((c) => c.to)).toEqual([NPM, USDC, ROUTER, ROUTER])
+    expect(routerNames(s.batches[0]!)).toEqual(["pledge", "loop"])
+    expect(decodeFunctionData({ abi: approveAbi, data: s.batches[0]![1]!.data }).args).toEqual([ROUTER, 5n])
+  })
+
+  it("without atomic batches, sends the same calls one by one with no signature", async () => {
+    const s = setup("sequential")
+    const result = await executeLoopReviewed(s.d, intent, opened)
+    expect(result.status).toBe("success")
+    expect(s.signed).toEqual([])
+    expect(s.sent.map((c) => c.to)).toEqual([NPM, USDC, ROUTER, ROUTER])
+    expect(routerNames(s.sent)).toEqual(["pledge", "loop"])
+  })
+
+  it("plans a Loop open as one window for an atomic wallet, and its calls one by one for another", async () => {
+    const s = setup("atomic")
+    const plan = (mode: "atomic" | "sequential") => planLoopWalletSteps({ ...s.d, callMode: async () => mode }, WALLET, opened)
+    expect(await plan("atomic")).toEqual([BATCHED_STEP])
+    expect(await plan("sequential")).toEqual([
+      { kind: "approve", token: NPM, purpose: "nft" },
+      { kind: "approve", token: USDC },
+      { kind: "transaction" },
+      { kind: "transaction" },
+    ])
+  })
+
+  it("leaves an increase on a pledged position as it was: no call queue asked for", async () => {
+    const s = setup("atomic")
+    await executeLoopReviewed(s.d, intent, reviewed)
+    expect(s.asked).toEqual([undefined])
+    expect(s.batches).toEqual([])
   })
 })

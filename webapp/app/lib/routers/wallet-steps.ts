@@ -1,17 +1,19 @@
 import type { Address } from "viem"
+import type { CallMode } from "./atomic-batch"
 
 /**
  * The wallet prompts of one router action, in the order the wallet shows them (`planRouterPull` predicts them before
  * the review; the senders report each one as it happens):
  *
- * - `reset`: `approve(Permit2, 0)` of a token that refuses to change a non-zero allowance (USDT), one-time;
+ * - `reset`: `approve(spender, 0)` of a token that refuses to change a non-zero allowance (USDT);
  * - `approve`: `approve(Permit2, max)`, one-time per token (`oneTime`); without `oneTime`, an approval of this action
- *   only (an LP NFT for the LPVault, a stake token for the router);
+ *   only (an exact router approval, an LP NFT for the LPVault, the Spoke's position manager with `purpose`);
  * - `permit`: a token's EIP-2612 permit for the router (a signature, no gas);
  * - `signature`: the Permit2 batch signature of the pull, or what `purpose` names (no gas);
  * - `transaction`: the router call itself, always last and always one.
  *
- * Never a wallet batch (`wallet_sendCalls`): every batch made wallets warn.
+ * A wallet that sends atomic batches (atomic-batch.ts) asks once for all of it: `walletWindows` folds the list into
+ * one `transaction` step, marked `batched`.
  */
 export type WalletStepKind = "reset" | "approve" | "permit" | "signature" | "transaction"
 
@@ -23,6 +25,8 @@ export type WalletStep = {
   oneTime?: boolean
   /** What a signature or approval grants when it is not the token transfer. */
   purpose?: "manager" | "nft"
+  /** The one window of an atomic batch: the setup and the router call together. */
+  batched?: boolean
 }
 
 export type WalletStepPhase = "waiting" | "done"
@@ -30,6 +34,18 @@ export type WalletStepEvent = { kind: WalletStepKind; token?: Address; phase: Wa
 export type WalletStepStatus = "pending" | WalletStepPhase
 
 export const TRANSACTION_STEP: WalletStep = { kind: "transaction" }
+
+export const BATCHED_STEP: WalletStep = { kind: "transaction", batched: true }
+
+/** Whether a plan asks for anything besides the router transaction. */
+export function hasExtraWalletSteps(steps: readonly WalletStep[] | null | undefined): boolean {
+  return Boolean(steps && steps.some((step) => step.kind !== "transaction"))
+}
+
+/** The windows of a plan: one batched step for an atomic wallet with any setup, else the plan as it is. */
+export function walletWindows(steps: readonly WalletStep[], mode: CallMode | null | undefined): WalletStep[] {
+  return mode === "atomic" && hasExtraWalletSteps(steps) ? [BATCHED_STEP] : [...steps]
+}
 
 
 let events: readonly WalletStepEvent[] = []

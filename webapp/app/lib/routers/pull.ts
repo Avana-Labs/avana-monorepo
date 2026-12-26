@@ -10,8 +10,9 @@ import {
   type Log,
   type TypedDataDomain,
 } from "viem"
+import type { CallMode } from "./atomic-batch"
 import { invalidateRouterApprovals } from "./router-approvals-cache"
-import { reportWalletStep, TRANSACTION_STEP, type WalletStep } from "./wallet-steps"
+import { reportWalletStep, TRANSACTION_STEP, walletWindows, type WalletStep } from "./wallet-steps"
 
 /**
  * How a router call takes the wallet's tokens (`IAvanaRouter.Pull`, contracts/design/routers.md): one Permit2
@@ -29,8 +30,9 @@ import { reportWalletStep, TRANSACTION_STEP, type WalletStep } from "./wallet-st
  * With Settings → One approval per token on, a short token is instead approved to the router for exactly this
  * call's total: one transaction, no signature. Only Permit2 is ever approved for the maximum, never the router.
  *
- * No action is ever sent as a wallet batch (`wallet_sendCalls`): every batch made wallets warn "multiple transactions
- * … could transfer assets", so each action is its signatures plus one transaction.
+ * A wallet with a call queue (`RouterWallet.batch`, atomic-batch.ts) signs nothing: each short token's
+ * `approve(router, …)` for exactly its total (a reset first for a non-zero allowance) is queued and goes out with the
+ * router call, in one `wallet_sendCalls` batch or one after another.
  */
 
 export type PullLeg = { token: Address; amount: bigint }
@@ -87,12 +89,28 @@ export type RouterChain = RouterReads & {
   waitForReceipt(hash: Hex): Promise<{ status: "success" | "reverted"; logs: readonly Log[]; blockNumber?: bigint }>
 }
 
+/** An action's setup calls, sent with its router call (atomic-batch.ts). */
+export type CallQueue = {
+  /** "atomic": one `wallet_sendCalls`; "sequential": each call its own transaction. */
+  mode: CallMode
+  /** Setup calls, in order, sent before the router call. */
+  queued: RouterCall[]
+  /** Calls sent right after the router call (the position manager's revocation). */
+  after: RouterCall[]
+  /** Sends `calls` as one atomic batch, one wallet window; resolves with the batch id. */
+  sendCalls?(calls: readonly RouterCall[]): Promise<string>
+  /** Waits for the batch: its status and the hashes of its transactions, in order. */
+  waitForCalls?(id: string): Promise<{ status: "success" | "reverted"; hashes: Hex[] }>
+}
+
 /** The connected wallet on the call's chain. */
 export type RouterWallet = {
   account: Address
   chainId: number
   sendTransaction(call: RouterCall): Promise<Hex>
   signTypedData(request: TypedDataRequest): Promise<Hex>
+  /** Present when setup goes out as calls with the router call instead of signatures. */
+  batch?: CallQueue
 }
 
 /** `token.approve(spender, amount)` as a call. */
@@ -268,6 +286,8 @@ async function decidePull(args: {
   legs: readonly PullLeg[]
   /** Settings → One approval per token; read from the settings when not given. */
   oneApprovalPerToken?: boolean
+  /** Setup goes out as calls (a call queue): exact router approvals, never a signature. */
+  calls?: boolean
 }): Promise<PullDecision> {
   const { chain, owner, spender, permit2 } = args
   const legs = args.legs.filter((leg) => leg.amount > 0n)
@@ -286,7 +306,7 @@ async function decidePull(args: {
   if (short.length === 0) return { kind: "none" }
   // Exact approvals only: a max approval is a standing risk wallets flag. The old One-approval-per-token setting now
   // means "approve the router exactly" (no Permit2 signature), never an unlimited amount.
-  const oneApproval = args.oneApprovalPerToken ?? getAppSettings().oneApprovalPerToken
+  const oneApproval = args.calls || (args.oneApprovalPerToken ?? getAppSettings().oneApprovalPerToken)
   if (oneApproval) {
     // Tokens such as USDT refuse to change a non-zero allowance.
     return {
@@ -339,11 +359,19 @@ export async function buildPull(args: {
     permit2,
     legs: args.legs,
     oneApprovalPerToken: args.oneApprovalPerToken,
+    calls: wallet.batch !== undefined,
   })
   if (decision.kind === "none") return NO_PULL
   if (decision.kind === "router-approvals") {
     // The router call spends these allowances and may approve new ones: Settings' kept list reads the chain again.
     invalidateRouterApprovals(wallet.account, wallet.chainId)
+    if (wallet.batch) {
+      for (const { token, reset, amount } of decision.approvals) {
+        if (reset) wallet.batch.queued.push(approveCall(token, spender, 0n))
+        wallet.batch.queued.push(approveCall(token, spender, amount))
+      }
+      return NO_PULL
+    }
     for (const { token, reset, amount } of decision.approvals) {
       if (reset) await approve(chain, wallet, token, spender, 0n, "reset", args.onApproval)
       await approve(chain, wallet, token, spender, amount, "approve", args.onApproval)
@@ -392,8 +420,10 @@ export async function planPullSteps(args: {
   legs: readonly PullLeg[]
   symbolOf?: (token: Address) => string | undefined
   oneApprovalPerToken?: boolean
+  /** The wallet's call mode: setup as calls, never a signature. */
+  calls?: CallMode | null
 }): Promise<WalletStep[]> {
-  const decision = await decidePull(args)
+  const decision = await decidePull({ ...args, calls: Boolean(args.calls) })
   const named = (token: Address) => {
     const symbol = args.symbolOf?.(token)
     return symbol ? { token, symbol } : { token }
@@ -402,9 +432,10 @@ export async function planPullSteps(args: {
   if (decision.kind === "permits") return decision.short.map((t) => ({ kind: "permit", ...named(t.token) }))
   const steps: WalletStep[] = []
   if (decision.kind === "router-approvals") {
+    // An exact approval of this action only, every time: never `oneTime`.
     for (const { token, reset } of decision.approvals) {
-      if (reset) steps.push({ kind: "reset", ...named(token), oneTime: true })
-      steps.push({ kind: "approve", ...named(token), oneTime: true })
+      if (reset) steps.push({ kind: "reset", ...named(token) })
+      steps.push({ kind: "approve", ...named(token) })
     }
     return steps
   }
@@ -418,5 +449,5 @@ export async function planPullSteps(args: {
 
 /** Every wallet prompt of a router call whose only extra prompts are its pull's: `planPullSteps`, then the call. */
 export async function planRouterPull(args: Parameters<typeof planPullSteps>[0]): Promise<WalletStep[]> {
-  return [...(await planPullSteps(args)), TRANSACTION_STEP]
+  return walletWindows([...(await planPullSteps(args)), TRANSACTION_STEP], args.calls)
 }

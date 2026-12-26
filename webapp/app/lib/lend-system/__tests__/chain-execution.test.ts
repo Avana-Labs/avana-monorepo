@@ -188,3 +188,58 @@ describe("executeLendOnChain through the action router", () => {
     expect([shown.before.currentApy, shown.after.currentApy]).toEqual([0.0242, 0.0242])
   })
 })
+
+describe("executeLendOnChain from a wallet with a call queue", () => {
+  function queued(deps: ReturnType<typeof harness>["deps"], mode: "atomic" | "sequential") {
+    const batches: { to: Address; data: Hex }[][] = []
+    const wallet = async () => {
+      const single = await deps.wallet()
+      return {
+        ...single,
+        batch:
+          mode === "atomic"
+            ? {
+                mode,
+                queued: [],
+                after: [],
+                sendCalls: async (calls: readonly { to: Address; data: Hex }[]) => (batches.push([...calls]), "batch-1"),
+                waitForCalls: async () => ({ status: "success" as const, hashes: [HASH as Hex] }),
+              }
+            : { mode, queued: [], after: [] },
+      } satisfies BorrowWallet
+    }
+    return { deps: { ...deps, wallet }, batches }
+  }
+  const deposit = intent({ payload: { type: "deposit", walletId: WALLET, marketId: "ethereum-usdc", depositAmount: 1_000 } })
+
+  it("sends a first deposit on a Spoke as one batch: manager, exact approval, supply, revocation; no signature", async () => {
+    const h = harness({}, { managerApproved: false })
+    h.deps.hubAssets = () => [{ ...asset, lendReserves: [asset.lendReserves[0]!] }]
+    const { deps, batches } = queued(h.deps, "atomic")
+    const r = await executeLendOnChain(deps, deposit)
+    expect(r.receipt.status).toBe("success")
+    expect(h.signed).toEqual([])
+    expect(h.sent).toEqual([])
+    expect(batches).toHaveLength(1)
+    expect(batches[0]!.map((c) => c.to)).toEqual([SPOKE_A, USDC, ACTION_ROUTER, SPOKE_A])
+    const supply = decodeFunctionData({ abi: avanaActionRouterAbi, data: batches[0]![2]!.data })
+    expect((supply.args[4] as { signature: Hex }).signature).toBe("0x")
+  })
+
+  it("withdraws in one window with no signature, the manager set and revoked in the same batch", async () => {
+    const h = harness({ [SPOKE_A]: 300_000_000n, [SPOKE_B]: 500_000_000n }, { managerApproved: false })
+    const { deps, batches } = queued(h.deps, "atomic")
+    await executeLendOnChain(deps, withdrawIntent(400))
+    expect(h.signed).toEqual([])
+    expect(batches[0]!.map((c) => c.to)).toEqual([SPOKE_B, ACTION_ROUTER, SPOKE_B])
+  })
+
+  it("without atomic batches, sends the same calls one by one and keeps the manager for later actions", async () => {
+    const h = harness({}, { managerApproved: false })
+    h.deps.hubAssets = () => [{ ...asset, lendReserves: [asset.lendReserves[0]!] }]
+    const { deps } = queued(h.deps, "sequential")
+    await executeLendOnChain(deps, deposit)
+    expect(h.signed).toEqual([])
+    expect(h.sent.map((c) => c.to)).toEqual([SPOKE_A, USDC, ACTION_ROUTER])
+  })
+})

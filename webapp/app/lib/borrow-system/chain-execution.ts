@@ -5,7 +5,8 @@ import type { FeeRules } from "@/app/lib/fees/front-end-fee"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
 import { NO_NFT_PERMIT, lpVaultNftPermit, planLpVaultNftPermit } from "@/app/lib/routers/permits"
 import { buildPull, planPullSteps, type RouterChain, type RouterReads, type RouterWallet } from "@/app/lib/routers/pull"
-import { TRANSACTION_STEP, type WalletStep } from "@/app/lib/routers/wallet-steps"
+import type { CallMode } from "@/app/lib/routers/atomic-batch"
+import { TRANSACTION_STEP, walletWindows, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import { ROUTERS_UNAVAILABLE, routerAddresses, type RouterAddresses } from "@/app/lib/routers/router-addresses"
 import { RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
 import type { ChainBorrowRefs, ChainMarketRef, PledgeableLp } from "@/app/lib/borrow-system/chain-refs"
@@ -157,13 +158,15 @@ export async function planBorrowWalletSteps(args: {
   call: BorrowRouterCall
   routers?: (chainId: number) => RouterAddresses | null
   symbolOf?: (token: Address) => string | undefined
+  /** The wallet's call mode (atomic-batch.ts): setup as calls, never a signature. */
+  calls?: CallMode | null
 }): Promise<WalletStep[] | null> {
-  const { chain, owner, chainId, call } = args
+  const { chain, owner, chainId, call, calls } = args
   const routers = (args.routers ?? routerAddresses)(chainId)
   if (!routers) return null
   const nft =
     call.kind === "pledge"
-      ? await planLpVaultNftPermit({ chain, owner, chainId, router: routers.borrowRouter, npm: call.npm, tokenId: call.tokenId, lpVault: call.lpVault })
+      ? await planLpVaultNftPermit({ chain, owner, chainId, router: routers.borrowRouter, npm: call.npm, tokenId: call.tokenId, lpVault: call.lpVault, calls })
       : []
   const pull = await planPullSteps({
     chain,
@@ -173,15 +176,18 @@ export async function planBorrowWalletSteps(args: {
     permit2: routers.permit2,
     legs: borrowRouterLegs(call),
     ...(args.symbolOf ? { symbolOf: args.symbolOf } : {}),
+    calls,
   })
-  return [...nft, ...pull, TRANSACTION_STEP]
+  return walletWindows([...nft, ...pull, TRANSACTION_STEP], calls)
 }
 
 /**
  * Sends a pledge, a borrow, a repay, a collateral withdrawal or an LP fee claim as one call to the `AvanaBorrowRouter`,
- * the front-end fee inside it (contracts/design/routers.md): at most one signature (the fee's or the repay's token
- * pull by Permit2 or EIP-2612, and for a pledge the NFT permit for the LPVault) and one transaction, simulated before
- * the wallet sends it. Resolves with a failed result (never throws) for anything the chain or the wallet refuses.
+ * the front-end fee inside it (contracts/design/routers.md), simulated before the wallet sends it. A wallet with a call
+ * queue signs nothing: the NFT's approval of the LPVault and exact token approvals of the router go out with the call,
+ * in one atomic batch (one window) or one after another. Otherwise at most one signature (the fee's or the repay's
+ * token pull by Permit2 or EIP-2612, and for a pledge the NFT permit for the LPVault) and one transaction. Resolves
+ * with a failed result (never throws) for anything the chain or the wallet refuses.
  */
 export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: TransactionIntent): Promise<ActionResult> {
   const refs = deps.refs(intent.walletId)
@@ -205,7 +211,8 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
 
     const deadline = (await chain.latestBlockTimestamp()) + actionDeadlineSeconds()
     if (plan.pledge) {
-      // The deployed BorrowRouter has no call that pledges and borrows at once, and a wallet batch of the two made every wallet warn, so this is two transactions until the router gains `pledgeAndBorrow`.
+      // The deployed BorrowRouter has no call that pledges and borrows at once: an atomic wallet sends the pledge in the
+      // batch with the borrow (one window); any other wallet sends it as its own transaction first.
       const pledgeCall = plan.pledge
       const pledgeNft = await lpVaultNftPermit({
         chain,
@@ -228,8 +235,11 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
         onApproval: record("approve"),
       })
       const pledgeTx = { to: routers.borrowRouter, data: encodeBorrowRouterCall(plan.adapter as Address, pledgeCall, pledgePull, pledgeNft) }
-      const pledged = await sendRouterCall({ chain, wallet, call: pledgeTx, onSubmitted: record("pledge") })
-      if (pledged.status !== "success") return result(deps, intent, "failed", pledged.hash, { chainId, error: "The pledge reverted." })
+      if (wallet.batch?.mode === "atomic") wallet.batch.queued.push(pledgeTx)
+      else {
+        const pledged = await sendRouterCall({ chain, wallet, call: pledgeTx, onSubmitted: record("pledge") })
+        if (pledged.status !== "success") return result(deps, intent, "failed", pledged.hash, { chainId, error: "The pledge reverted." })
+      }
     }
     const call = plan.call
     const nft =

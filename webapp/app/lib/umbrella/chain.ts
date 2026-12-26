@@ -14,11 +14,12 @@ import {
 } from "viem"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { frontendFeeAmount, frontendFeeRules } from "@/app/lib/fees/front-end-fee"
+import { walletCallMode, type CallMode } from "@/app/lib/routers/atomic-batch"
 import { umbrellaClaimPermit } from "@/app/lib/routers/permits"
-import { buildPull, hasTokenPermit, planPullSteps, signTokenPermit, type TokenPermit } from "@/app/lib/routers/pull"
+import { approveCall, buildPull, hasTokenPermit, planPullSteps, signTokenPermit, type TokenPermit } from "@/app/lib/routers/pull"
 import { ROUTERS_UNAVAILABLE, routerAddresses } from "@/app/lib/routers/router-addresses"
 import { sendRouterCall } from "@/app/lib/routers/send"
-import { reportWalletStep, TRANSACTION_STEP, type WalletStep } from "@/app/lib/routers/wallet-steps"
+import { reportWalletStep, TRANSACTION_STEP, walletWindows, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import type { UmbrellaDeployment } from "./deployment"
 import type { UmbrellaAction } from "./fees"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
@@ -354,7 +355,7 @@ class UmbrellaWalletUnavailable extends Error {
  * (contracts/design/routers.md), in the hub asset unless a reward pays in another token:
  *
  * - stake: the hub asset supplied to the TokenizationSpoke and staked, the amount and the fee pulled with one signature
- *   (Permit2 or EIP-2612; none with an allowance);
+ *   (Permit2 or EIP-2612; none with an allowance), or for a wallet with a call queue an exact approval sent with the call;
  * - stakeSupply: every TokenizationSpoke share in the wallet staked (`fromShares`), the fee in the hub asset;
  * - unstake: the stake token redeemed into the hub asset, with the stake token's EIP-2612 permit for the router, the fee
  *   from the proceeds;
@@ -375,7 +376,7 @@ export async function sendUmbrellaAction(
 ) {
   const client = readClient(config.chainId)
   const { connectedBorrowWallet, viemRouterChain } = await import("@/app/lib/borrow-system/chain-execution-viem")
-  const wallet = await connectedBorrowWallet(config.chainId)
+  const wallet = await connectedBorrowWallet(config.chainId, { calls: "action" })
   if (!wallet || !isAddressEqual(wallet.account, account)) throw new UmbrellaWalletUnavailable()
   const chain = viemRouterChain(client as unknown as PublicClient)
 
@@ -443,7 +444,9 @@ export async function sendUmbrellaAction(
         args: [account, router],
       })
       let permit: TokenPermit = NO_TOKEN_PERMIT
-      if (allowance < plan.stakeShares) {
+      // A wallet with a call queue approves the router for exactly these shares, with the call: no permit signature.
+      if (allowance < plan.stakeShares && wallet.batch) wallet.batch.queued.push(approveCall(config.stakeToken, router, plan.stakeShares))
+      else if (allowance < plan.stakeShares) {
         reportWalletStep({ kind: "permit", token: config.stakeToken, phase: "waiting" })
         const signed = await signTokenPermit(chain, wallet, config.stakeToken, router, plan.stakeShares, deadline)
         if (signed) {
@@ -505,9 +508,12 @@ export async function planUmbrellaWalletSteps(
   amount: bigint,
   symbol: string,
   priceUsd8 = 0n,
+  /** The wallet's call mode; the connected wallet's when not given. */
+  mode?: CallMode | null,
 ): Promise<WalletStep[] | null> {
   if (action !== "stake" && action !== "stakeSupply" && action !== "unstake") return null
   try {
+    const calls = mode !== undefined ? mode : await walletCallMode(config.chainId)
     const client = readClient(config.chainId)
     const routers = routerAddresses(config.chainId)
     if (!routers) return null
@@ -529,14 +535,15 @@ export async function planUmbrellaWalletSteps(
           { token: config.asset, amount: fee },
         ],
         symbolOf: (token) => (isAddressEqual(token, config.asset) ? symbol : undefined),
+        calls,
       })
-      return [...pull, TRANSACTION_STEP]
+      return walletWindows([...pull, TRANSACTION_STEP], calls)
     }
     if (plan.kind !== "unstake") return null
     const allowance = await client.readContract({ address: config.stakeToken, abi: erc20Abi, functionName: "allowance", args: [account, router] })
     if (allowance >= plan.stakeShares) return [TRANSACTION_STEP]
-    const permit = await hasTokenPermit(chain, config.stakeToken, account, config.chainId)
-    return [{ kind: permit ? "permit" : "approve", token: config.stakeToken }, TRANSACTION_STEP]
+    const permit = !calls && (await hasTokenPermit(chain, config.stakeToken, account, config.chainId))
+    return walletWindows([{ kind: permit ? "permit" : "approve", token: config.stakeToken }, TRANSACTION_STEP], calls)
   } catch {
     return null
   }

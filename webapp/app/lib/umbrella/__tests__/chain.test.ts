@@ -3,7 +3,14 @@ import { avanaActionRouterAbi } from "@avana/protocol/abis"
 import { decodeFunctionData, getAddress, parseAbi, type Address, type Hex } from "viem"
 import type { UmbrellaDeployment } from "../deployment"
 import { setRouterAddresses } from "@/app/lib/routers/router-addresses"
-const mock = vi.hoisted(() => ({ read: vi.fn(), send: vi.fn(), sign: vi.fn(), simulate: vi.fn() }))
+const mock = vi.hoisted(() => ({
+  read: vi.fn(),
+  send: vi.fn(),
+  sign: vi.fn(),
+  simulate: vi.fn(),
+  atomic: false,
+  batches: [] as { to: string; data: string }[][],
+}))
 vi.mock("@/app/lib/chain/public-client", () => ({
   chainPublicClient: () => ({ readContract: mock.read }),
 }))
@@ -13,6 +20,17 @@ vi.mock("@/app/lib/borrow-system/chain-execution-viem", () => ({
     chainId: 31337,
     sendTransaction: mock.send,
     signTypedData: mock.sign,
+    ...(mock.atomic
+      ? {
+          batch: {
+            mode: "atomic",
+            queued: [],
+            after: [],
+            sendCalls: async (calls: { to: string; data: string }[]) => (mock.batches.push([...calls]), "batch-1"),
+            waitForCalls: async () => ({ status: "success", hashes: [`0x${"e".repeat(64)}`] }),
+          },
+        }
+      : {}),
   }),
   viemRouterChain: () => ({
     readContract: mock.read,
@@ -236,6 +254,26 @@ describe("Umbrella actions through the action router", () => {
     expect(call.functionName).toBe("claimRewards")
     expect(call.args[0]).toBe(first.stakeToken)
     expect(call.args[3]).toEqual([3_000_000n, 9n])
+  })
+
+  it("stakes and unstakes in one window from an atomic wallet: an exact approval and the router call, no signature", async () => {
+    mock.atomic = true
+    mock.batches = []
+    try {
+      await sendUmbrellaAction(first, account, "stake", 1_000_000_000n, () => {}, 100_000_000n)
+      await sendUmbrellaAction(first, account, "unstake", 2_000_000_000n, () => {})
+    } finally {
+      mock.atomic = false
+    }
+    expect(signed).toEqual([])
+    expect(sent).toEqual([])
+    expect(mock.batches.map((calls) => calls.map((c) => c.to))).toEqual([
+      [first.asset, ROUTER],
+      [first.stakeToken, ROUTER],
+    ])
+    const approve = parseAbi(["function approve(address spender, uint256 amount)"])
+    expect(decodeFunctionData({ abi: approve, data: mock.batches[0]![0]!.data as Hex }).args).toEqual([getAddress(ROUTER), 1_001_000_000n])
+    expect(decodeFunctionData({ abi: approve, data: mock.batches[1]![0]!.data as Hex }).args).toEqual([getAddress(ROUTER), 375_000_000n])
   })
 
   it("sends nothing when the router call does not simulate", async () => {

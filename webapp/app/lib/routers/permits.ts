@@ -7,13 +7,15 @@ import {
   type RouterReads,
   type RouterWallet,
 } from "./pull"
+import type { CallMode } from "./atomic-batch"
 import { reportWalletStep, type WalletStep } from "./wallet-steps"
 
 /**
  * The signatures a router call carries besides its token pull, each in the EIP-712 domain of the contract that checks
  * it (contracts/design/routers.md, decision 4 and 8): the position manager's NFT permit for a pledge, the Aave V4
  * Spoke's position-manager approval for Lend, and the Umbrella RewardsController's claim permit. Each is asked for only
- * when the wallet has not already given what it grants.
+ * when the wallet has not already given what it grants. A wallet with a call queue (`RouterWallet.batch`) signs none
+ * of the first two: the same grant is a plain call queued with the router call.
  */
 
 /** `IAvanaBorrowRouter.NftPermit`; `manager` zero means none (the LPVault is approved). */
@@ -82,7 +84,7 @@ async function nftPermitRoute(args: NftPermitArgs) {
  * The NFT permit of a pledge: none when the LPVault may already move the NFT; else the manager's `permit` for the
  * LPVault, signed in the manager's own domain (Uniswap v3 and Slipstream with the position's nonce, Uniswap v4 with an
  * unordered nonce). A manager the router does not list, or whose domain cannot be read, is approved for the LPVault
- * once by transaction instead.
+ * once by transaction instead. A wallet with a call queue queues that approval instead of any signature.
  */
 export async function lpVaultNftPermit(args: {
   chain: RouterReads & Pick<RouterChain, "waitForReceipt">
@@ -97,6 +99,10 @@ export async function lpVaultNftPermit(args: {
   const { chain, wallet, npm, tokenId, lpVault, deadline } = args
   const route = await nftPermitRoute({ ...args, owner: wallet.account, chainId: wallet.chainId })
   if (route.kind === "none") return NO_NFT_PERMIT
+  if (wallet.batch) {
+    wallet.batch.queued.push({ to: npm, data: encodeFunctionData({ abi: NFT_ABI, functionName: "approve", args: [lpVault, tokenId] }) })
+    return NO_NFT_PERMIT
+  }
   if (route.kind === "approve") {
     reportWalletStep({ kind: "approve", token: npm, phase: "waiting" })
     const hash = await wallet.sendTransaction({
@@ -122,10 +128,10 @@ export async function lpVaultNftPermit(args: {
 }
 
 /** The wallet prompt `lpVaultNftPermit` would ask for, from the same reads: none, the NFT permit, or its approval. */
-export async function planLpVaultNftPermit(args: NftPermitArgs): Promise<WalletStep[]> {
+export async function planLpVaultNftPermit(args: NftPermitArgs & { calls?: CallMode | null }): Promise<WalletStep[]> {
   const route = await nftPermitRoute(args)
   if (route.kind === "none") return []
-  return route.kind === "approve" ? [{ kind: "approve", token: args.npm, purpose: "nft" }] : [{ kind: "signature", purpose: "nft" }]
+  return route.kind === "approve" || args.calls ? [{ kind: "approve", token: args.npm, purpose: "nft" }] : [{ kind: "signature", purpose: "nft" }]
 }
 
 async function isSpokeManager(chain: RouterReads, owner: Address, spoke: Address, router: Address) {
@@ -137,14 +143,27 @@ async function isSpokeManager(chain: RouterReads, owner: Address, spoke: Address
   })) as boolean
 }
 
-/** The wallet prompt `spokeManagerApproval` would ask for: its signature, or none when the Spoke lists the router. */
-export async function planSpokeManagerApproval(args: { chain: RouterReads; owner: Address; spoke: Address; router: Address }): Promise<WalletStep[]> {
-  return (await isSpokeManager(args.chain, args.owner, args.spoke, args.router)) ? [] : [{ kind: "signature", purpose: "manager" }]
+/**
+ * The wallet prompt `spokeManagerApproval` would ask for: its signature (its `setUserPositionManager` call for a wallet
+ * with a call mode), or none when the Spoke lists the router.
+ */
+export async function planSpokeManagerApproval(args: {
+  chain: RouterReads
+  owner: Address
+  spoke: Address
+  router: Address
+  calls?: CallMode | null
+}): Promise<WalletStep[]> {
+  if (await isSpokeManager(args.chain, args.owner, args.spoke, args.router)) return []
+  return [{ kind: args.calls ? "approve" : "signature", purpose: "manager" }]
 }
 
 /**
  * The wallet's approval of the action router as its position manager on a Lend Spoke (`setUserPositionManagersWithSig`,
- * Aave V4's keyed nonce 0), or none when the Spoke already lists the router for the wallet.
+ * Aave V4's keyed nonce 0), or none when the Spoke already lists the router for the wallet. A wallet with a call queue
+ * signs nothing: it calls `setUserPositionManager(router, true)` itself just before the router call. In an atomic batch
+ * `(router, false)` follows right after the router call, so the router keeps no standing permission; one by one, the
+ * approval stays, as the signed one does, so later actions skip it.
  */
 export async function spokeManagerApproval(args: {
   chain: RouterReads
@@ -155,6 +174,15 @@ export async function spokeManagerApproval(args: {
 }): Promise<ManagerApproval> {
   const { chain, wallet, spoke, router, deadline } = args
   if (await isSpokeManager(chain, wallet.account, spoke, router)) return NO_MANAGER_APPROVAL
+  if (wallet.batch) {
+    const manager = (approve: boolean) => ({
+      to: spoke,
+      data: encodeFunctionData({ abi: SPOKE_MANAGER_ABI, functionName: "setUserPositionManager", args: [router, approve] }),
+    })
+    wallet.batch.queued.push(manager(true))
+    if (wallet.batch.mode === "atomic") wallet.batch.after.push(manager(false))
+    return NO_MANAGER_APPROVAL
+  }
   const [nonce, domain] = await Promise.all([
     chain.readContract({ address: spoke, abi: SPOKE_MANAGER_ABI, functionName: "nonces", args: [wallet.account, 0n] }) as Promise<bigint>,
     eip712DomainOf(chain, spoke, wallet.chainId),

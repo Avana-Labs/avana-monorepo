@@ -36,8 +36,9 @@ import {
  *    transaction, never again for that token on that chain), and the router's Permit2 allowance is signed for this
  *    swap's amount (a `PermitSingle`, sent as the call's first command) unless what is left of it covers the amount.
  *    Native ETH is the call's value.
- *    A wallet that sends atomic batches instead gets the Permit2 approval and the router's Permit2 allowance
- *    (`Permit2.approve`, no signature) in the same batch as the call: one wallet prompt.
+ *    A wallet that sends atomic batches instead transfers exactly the input to the router in the same batch as the
+ *    call (ETH sold as WETH is wrapped there first), and the router pays from its own balance: no approval, no
+ *    signature, one wallet window. The batch holds one Universal Router swap, which wallets show as a swap.
  * 2. The call swaps along the quoted route (V4_SWAP, or V3_SWAP_EXACT_IN), takes Avana's front-end fee as a portion of
  *    the output, and gives the wallet the rest, at least the minimum the review showed; less than that reverts.
  */
@@ -48,6 +49,7 @@ export const PERMIT2_ALLOWANCE_ABI = parseAbi([
 ])
 
 const TRANSFER_EVENT_ABI = parseAbi(["event Transfer(address indexed from, address indexed to, uint256 value)"])
+const ERC20_TRANSFER_ABI = parseAbi(["function transfer(address to, uint256 amount) returns (bool)"])
 
 export type UniswapExecutionDeps = {
   chainId: number
@@ -228,12 +230,23 @@ export async function sendUniswapSwap(
   try {
     const router = deps.config.universalRouter
     const deadline = (await deps.chain.latestBlockTimestamp()) + BigInt(deps.deadlineSeconds ?? deadlineSeconds())
-    // ETH sold as WETH: wrap the amount first, as its own transaction.
-    if (order.wrap) {
-      const hash = await wallet.sendTransaction({ to: order.sell.address, data: WETH_DEPOSIT_DATA, value: order.amountIn })
+    // Only inside one atomic batch: the transfer and the swap land together or not at all.
+    const batch = wallet.batch?.mode === "atomic" ? wallet.batch : null
+    const prepaid = batch !== null && !order.sell.isNative
+    const wrapCall = { to: order.sell.address, data: WETH_DEPOSIT_DATA, value: order.amountIn }
+    if (order.wrap && batch) batch.queued.push(wrapCall)
+    else if (order.wrap) {
+      // ETH sold as WETH: wrap the amount first, as its own transaction.
+      const hash = await wallet.sendTransaction(wrapCall)
       if ((await deps.chain.waitForReceipt(hash)).status !== "success") throw new TransactionRevertedError()
     }
-    const permit = order.sell.isNative
+    if (prepaid && batch) {
+      batch.queued.push({
+        to: order.sell.address,
+        data: encodeFunctionData({ abi: ERC20_TRANSFER_ABI, functionName: "transfer", args: [router, order.amountIn] }),
+      })
+    }
+    const permit = order.sell.isNative || prepaid
       ? null
       : await permitForSwap({
           chain: deps.chain,
@@ -250,7 +263,7 @@ export async function sendUniswapSwap(
         })
     const call = {
       to: router,
-      data: encodeUniversalRouterExecute(uniswapSwapCommands(order, permit), deadline),
+      data: encodeUniversalRouterExecute(uniswapSwapCommands(order, permit, prepaid), deadline),
       ...(order.sell.isNative ? { value: order.amountIn } : {}),
     }
     const onSent = (hash: Hex) => {
