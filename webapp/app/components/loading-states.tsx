@@ -42,6 +42,7 @@ import { poolLearnLinks, tokenLearnLinks, type LearnLink } from "@/app/lib/detai
 import { isTestnetMode } from "@/app/lib/detail-page/dex-links"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+import { readActionAddress } from "@/app/lib/action-system/action-words"
 
 type BlockProps = {
   children: ReactNode
@@ -452,6 +453,8 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
 
 export function RouteContentSkeleton() {
   const pathname = usePathname() ?? ""
+  // An action at its readable address (/earn/usdc/deposit) is no market page.
+  if (readActionAddress(pathname)) return null
   if (/^\/borrow\/[^/]+\/collateral\/[^/]+\/[^/]+/.test(pathname)) return <DetailPageSkeleton product="pool" />
   if (/^\/borrow\/[^/]+\/borrowable\/[^/]+\/[^/]+/.test(pathname)) return <DetailPageSkeleton product="asset" />
   if (/^\/earn\/[^/]+\/[^/]+/.test(pathname)) return <DetailPageSkeleton product="lend" />

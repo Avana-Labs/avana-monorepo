@@ -93,6 +93,12 @@ describe("Portfolio 2 hero", () => {
     return render(<DisplayPreferencesProvider>{aside}</DisplayPreferencesProvider>)
   }
 
+  it("shows the known net value while only the chart's history loads", () => {
+    renderHero(EMPTY, {}, { historyPending: true })
+    expect(chart.props?.loading).toBe(true)
+    expect(chart.props?.valuePending).toBe(false)
+  })
+
   it("shows the health factor while something is owed", () => {
     const view = renderSummary({ lowestHealthFactor: 1.95 })
     expect(view.getByTestId("portfolio2-hero-summary")).toHaveTextContent("Health1.95")

@@ -103,7 +103,7 @@ export function Portfolio2Client() {
       */}
       {/* The greeting has the first line to itself, to the page's right edge; the net value, the chart and the rail all
           start on the next one. */}
-      <PortfolioGreeting pending={figuresPending || historyPending} className="mb-6 md:mb-10" />
+      <PortfolioGreeting className="mb-6 md:mb-10" />
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_268px] lg:grid-rows-[auto_1fr] lg:gap-x-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-x-12">
         <div className="min-w-0 space-y-14 lg:col-start-1 lg:row-start-1">
           <PortfolioHero figures={figures} history={history} historyPending={historyPending} figuresPending={figuresPending} />

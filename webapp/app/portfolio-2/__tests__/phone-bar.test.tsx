@@ -1,13 +1,22 @@
 import { cleanup, } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 import { portfolioPhoneBar, type PhoneBarInput, type PortfolioTabId } from "../phone-bar-model"
+import { actionLinkState, resetActionLinksForTests } from "@/app/lib/action-system/action-links"
 
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  resetActionLinksForTests()
+})
 
 const NOTHING: PhoneBarInput = { accounts: [], pledgeable: [], loops: [], loopable: [], deposits: [], depositable: [] }
 const bar = (tab: PortfolioTabId, input: Partial<PhoneBarInput>) => portfolioPhoneBar(tab, { ...NOTHING, ...input })
 const labels = (model: ReturnType<typeof bar>) => [model.main.label, ...model.more.map((action) => action.label)]
-const query = (href: string) => new URLSearchParams(href.split("?")[1] ?? "")
+/** What an action link opens with: its address's query and the ids the link keeps out of it. */
+const query = (href: string) => {
+  const params = new URLSearchParams(href.split("?")[1] ?? "")
+  for (const [key, value] of Object.entries(actionLinkState(href) ?? {})) if (value) params.set(key, value)
+  return params
+}
 
 // One bar pinned at the bottom, the tab's main action and Manage. "Loop | Manage" and
 // "Borrow | Manage" were repeated under every position.
@@ -16,7 +25,8 @@ describe("the Portfolio's phone bar, by tab", () => {
     expect(labels(bar("borrow", {}))).toEqual(["Borrow"])
     const withLp = bar("borrow", { pledgeable: ["p1"] })
     expect(labels(withLp)).toEqual(["Borrow", "Pledge"])
-    expect(withLp.more[0]!.href).toContain("/actions/pledge?market=p1")
+    expect(withLp.more[0]!.href).toBe("/borrow/pledge")
+    expect(query(withLp.more[0]!.href).get("market")).toBe("p1")
   })
 
   it("Borrow: no Repay without debt; with one account every action opens on it and comes back to the tab", () => {
@@ -28,7 +38,8 @@ describe("the Portfolio's phone bar, by tab", () => {
     }
     const owing = bar("borrow", { accounts: [{ marketId: "a", debt: { marketId: "a", debtId: "a:debt" } }] })
     expect(labels(owing)).toEqual(["Borrow", "Repay", "Pledge", "Remove", "Collect"])
-    expect(owing.more[0]!.href).toContain("/actions/repay?market=a&debt=a%3Adebt")
+    expect(owing.more[0]!.href).toBe("/borrow/repay")
+    expect(query(owing.more[0]!.href).get("debt")).toBe("a:debt")
   })
 
   it("Borrow: with several accounts the action page picks, so no market is named", () => {
@@ -47,7 +58,8 @@ describe("the Portfolio's phone bar, by tab", () => {
     expect(labels(bar("loop", {}))).toEqual(["Loop"])
     const fresh = bar("loop", { loopable: ["m1"] })
     expect(labels(fresh)).toEqual(["Loop"])
-    expect(fresh.main.href).toContain("/actions/loop?market=m1")
+    expect(fresh.main.href).toBe("/loop/open")
+    expect(query(fresh.main.href).get("market")).toBe("m1")
     const one = bar("loop", { loops: [{ marketId: "m1", positionId: "l1" }], loopable: ["m2", "m3"] })
     expect(labels(one)).toEqual(["Loop", "Deleverage", "Close"])
     for (const action of [one.main, ...one.more]) {
@@ -62,7 +74,8 @@ describe("the Portfolio's phone bar, by tab", () => {
     expect(labels(bar("lend", { depositable: ["usdc", "gho"] }))).toEqual(["Deposit"])
     const one = bar("lend", { deposits: ["usdc"] })
     expect(labels(one)).toEqual(["Deposit", "Withdraw"])
-    expect(one.more[0]!.href).toContain("/actions/withdraw?market=usdc")
+    expect(one.more[0]!.href).toBe("/earn/usdc/withdraw")
+    expect(query(one.more[0]!.href).get("market")).toBe("usdc")
     expect(query(bar("lend", { deposits: ["usdc", "gho"] }).more[0]!.href).get("market")).toBeNull()
   })
 

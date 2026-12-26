@@ -158,6 +158,8 @@ function IdleWalletControl({ size }: { size: WalletControlSize }) {
   const { cta } = walletButtonClasses(size)
 
   if (!mounted) {
+    // The server already knows the signed-in wallet: its pill paints from the first frame, never "Get Started" first.
+    if (token?.wallet) return <AccountTrigger size={size} address={token.wallet} aria-haspopup="dialog" />
     return (
       <span className={buttonVariants({ ...WALLET_CTA_BUTTON, className: cta })} aria-hidden>
         <WalletCtaText size={size} connecting={false} />

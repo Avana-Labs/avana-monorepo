@@ -37,6 +37,8 @@ import {
 } from "./hot-markets-model"
 import { useUmbrellaMarkets } from "./use-umbrella-markets"
 import { useFastQuery } from "@/app/lib/convex/use-fast-query"
+import { safeReadParsed, safeSetItem } from "@/app/lib/safe-local-storage"
+import { useHasMounted } from "@/app/lib/ui/use-has-mounted"
 
 type SparklineRow = { slug: string; points: number[] }
 
@@ -174,7 +176,37 @@ export function useHotMarkets(
   // The rows wait for their first trends too, so a level placeholder line never turns into the real one.
   const trendsShown = useRef(false)
   if (!loading && !seriesLoading) trendsShown.current = true
-  return { markets, loading: loading || (seriesLoading && !trendsShown.current) }
+  return useKeptHotMarkets(sandbox ? "sandbox" : "chain", productsKey, limit, {
+    markets,
+    loading: loading || (seriesLoading && !trendsShown.current),
+  })
+}
+
+const hotMarketsKey = (network: string, products: string, limit: number) => `avana:hot-markets:v1:${network}:${products}:${limit}`
+
+/** The list this device last showed paints at once after a refresh (after hydration, so the server's frame still matches); the live list then replaces it. */
+function useKeptHotMarkets(network: string, products: string, limit: number, live: HotMarketsState): HotMarketsState {
+  const mode = useNetworkMode()
+  const mounted = useHasMounted()
+  const key = mode ? hotMarketsKey(`${network}:${mode}`, products, limit) : null
+  const copy = useMemo(
+    () =>
+      mounted && key
+        ? safeReadParsed<HotMarket[] | null>(
+            key,
+            (raw) => {
+              const rows: unknown = JSON.parse(raw)
+              return Array.isArray(rows) && rows.length > 0 ? (rows as HotMarket[]) : null
+            },
+            () => null,
+          )
+        : null,
+    [key, mounted],
+  )
+  useEffect(() => {
+    if (key && !live.loading && live.markets.length > 0) safeSetItem(key, JSON.stringify(live.markets))
+  }, [key, live.loading, live.markets])
+  return live.loading && copy ? { markets: copy, loading: false } : live
 }
 
 const NO_SERIES = new Map<string, number[]>()

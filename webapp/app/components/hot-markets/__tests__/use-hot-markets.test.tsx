@@ -163,3 +163,30 @@ describe("useHotMarkets in Sandbox", () => {
     expect(chain.result.current.loading).toBe(true)
   })
 })
+
+describe("useHotMarkets after a refresh", () => {
+  afterEach(() => window.localStorage.clear())
+
+  it("shows the list this device last showed while the sources load again", async () => {
+    state.mode = "sandbox"
+    state.sessions = sandboxSessions(true)
+    const first = renderHook(() => useHotMarkets(["lend"]))
+    await act(async () => {})
+    await act(async () => {})
+    const shown = first.result.current.markets.map((entry) => entry.id)
+    expect(shown.length).toBeGreaterThan(0)
+    first.unmount()
+
+    state.sessions = sandboxSessions(false)
+    const again = renderHook(() => useHotMarkets(["lend"]))
+    expect(again.result.current.loading).toBe(false)
+    expect(again.result.current.markets.map((entry) => entry.id)).toEqual(shown)
+  })
+
+  it("waits on a first visit", () => {
+    state.mode = "sandbox"
+    state.sessions = sandboxSessions(false)
+    const { result } = renderHook(() => useHotMarkets(["lend"]))
+    expect(result.current.loading).toBe(true)
+  })
+})

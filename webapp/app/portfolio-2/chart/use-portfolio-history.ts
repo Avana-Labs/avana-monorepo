@@ -9,6 +9,8 @@ import {
   useLoopSessionContextOptional,
 } from "@/app/lib/avana-session/avana-sessions-context"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
+import { readDeviceCopy, saveDeviceCopy } from "@/app/lib/chain/device-copy"
+import { useHasMounted } from "@/app/lib/ui/use-has-mounted"
 import { useSandboxPage } from "@/app/lib/network-mode/client"
 import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import type { ComboSeries } from "./combo-chart-model"
@@ -211,8 +213,26 @@ function useChainHistory(
   figuresSettled: boolean,
 ): PortfolioHistory {
   const borrow = useBorrowHistory(walletId, label)
-  if (!hasConvexClient) return { history: { ...EMPTY_HISTORY, borrowed: borrow.borrowed }, pending: borrow.loading }
-  return useSnapshotHistory(walletId, figures, label, borrow, figuresSettled)
+  // `hasConvexClient` is a build-time constant, so every render takes the same branch.
+  const borrowOnly = useMemo(() => ({ ...EMPTY_HISTORY, borrowed: borrow.borrowed }), [borrow.borrowed])
+  const live = hasConvexClient
+    ? useSnapshotHistory(walletId, figures, label, borrow, figuresSettled)
+    : { history: borrowOnly, pending: borrow.loading }
+  return useKeptHistory(walletId, live)
+}
+
+const HISTORY_COPY = "portfolio-history"
+
+/** The chart this device last drew paints at once after a refresh (after hydration, so the server's frame still matches), then the live read replaces it. */
+export function useKeptHistory(walletId: string, live: PortfolioHistory): PortfolioHistory {
+  const hydrated = useHasMounted()
+  const wallet = isAddress(walletId) ? walletId.toLowerCase() : null
+  const copy = useMemo(() => (hydrated && wallet ? readDeviceCopy<PortfolioSeries>(HISTORY_COPY, wallet) : null), [hydrated, wallet])
+  useEffect(() => {
+    if (wallet && !live.pending) saveDeviceCopy(HISTORY_COPY, wallet, live.history)
+  }, [live.history, live.pending, wallet])
+  if (!live.pending || !copy) return live
+  return { history: copy, pending: false }
 }
 
 function useSnapshotHistory(
@@ -222,7 +242,7 @@ function useSnapshotHistory(
   borrow: { borrowed: ComboSeries["borrowed"]; loading: boolean },
   figuresSettled: boolean,
 ): PortfolioHistory {
-  const { isAuthenticated } = useConvexAuth()
+  const { isAuthenticated, isLoading: authLoading } = useConvexAuth()
   const wallet = isAddress(walletId) ? walletId.toLowerCase() : null
   const rows = useQuery(api.wallet.snapshots.list, wallet && isAuthenticated ? { wallet, days: SNAPSHOT_DAYS } : "skip") as
     | SnapshotRow[]
@@ -237,7 +257,8 @@ function useSnapshotHistory(
 
   const [nowMs] = useState(() => Date.now())
   const history = useMemo(() => snapshotHistory(rows ?? [], borrow.borrowed, nowMs, label), [borrow.borrowed, label, nowMs, rows])
-  return { history, pending: borrow.loading || (Boolean(wallet) && isAuthenticated && rows === undefined) }
+  // Still signing in to Convex counts as loading: an empty chart then is not the wallet's history.
+  return { history, pending: borrow.loading || (Boolean(wallet) && (authLoading || (isAuthenticated && rows === undefined))) }
 }
 
 function recordedPoint(wallet: string): FigurePoint | null {

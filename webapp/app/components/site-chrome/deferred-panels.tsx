@@ -11,7 +11,7 @@ import { useAppSettings } from "@/app/lib/settings/app-settings"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { useActiveChainKey } from "@/app/lib/web3/active-chain"
 import { IconTrigger } from "./chrome-triggers"
-import { UnreadNotificationsSource, useUnreadNotifications } from "./unread-notifications"
+import { UnreadNotificationsSource, markNotificationsSeen, useUnreadNotifications } from "./unread-notifications"
 import { useDeferredPanel } from "./use-deferred-panel"
 
 const nothing = () => null
@@ -82,6 +82,11 @@ export function NotificationsButton() {
   const { t } = useTranslation()
   const unread = useUnreadNotifications()
   const panel = useDeferredPanel(Notifications)
+  const open = panel.control.open
+  // An open panel shows every item, so they are read: the dot goes at once, and for items that arrive while it is open.
+  useEffect(() => {
+    if (open && unread > 0) markNotificationsSeen()
+  }, [open, unread])
   return (
     <>
       <UnreadNotificationsSource />

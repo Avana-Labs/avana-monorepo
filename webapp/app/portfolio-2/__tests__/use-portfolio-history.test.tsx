@@ -164,3 +164,24 @@ describe("usePortfolioHistory in Sandbox", () => {
     expect(view.result.current.history.netValue.at(-1)!.value).toBeCloseTo(1_010, 6)
   })
 })
+
+describe("usePortfolioHistory after a refresh", () => {
+  it("draws the chart this device last drew while the history loads again", () => {
+    const day = Date.UTC(2026, 11, 1)
+    state.rows = [{ day, netValueUsd: 900, suppliedUsd: 300, borrowedUsd: 50, lowestHealthFactor: 2 }]
+    const first = renderHook(() => usePortfolioHistory(WALLET, figures, label))
+    expect(first.result.current.pending).toBe(false)
+    first.unmount()
+
+    state.rows = undefined
+    const { result } = renderHook(() => usePortfolioHistory(WALLET, figures, label))
+    expect(result.current.pending).toBe(false)
+    expect(result.current.history.netValue.map((point) => point.value)).toContain(900)
+  })
+
+  it("still waits on a first visit", () => {
+    state.rows = undefined
+    const { result } = renderHook(() => usePortfolioHistory(WALLET, figures, label))
+    expect(result.current.pending).toBe(true)
+  })
+})

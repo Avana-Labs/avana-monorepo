@@ -1,6 +1,7 @@
 "use client"
 
 import { memo, useMemo } from "react"
+import Link from "next/link"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { TokenIcon } from "@/app/components/token-icon"
 import {
@@ -131,6 +132,8 @@ export function WalletTab({
     stakes.rows.map((stake) => umbrellaStakeWalletRow({ ...stake, id: sandbox ? stake.id : `umbrella-stake:${stake.id}` }).assetId),
   )
   const tokens = rows.filter((row) => !row.isLpToken && !isStakeRow(row) && !stakeIds.has(row.assetId.toLowerCase()))
+  // Net value counts the Umbrella stake: the tab names it beside Tokens and Pools; its rows stay on the Umbrella page.
+  const staked = stakes.rows.some((stake) => stake.amount > 0)
   const pools = rows.filter((row) => row.isLpToken)
   const bands = useBandMarkets(pools.length > 0)
   const onboarding = useConvexWalletOnboardingSummary(live)
@@ -208,6 +211,19 @@ export function WalletTab({
           />
         )}
       </section>
+
+      {staked ? (
+        <section data-testid="portfolio2-wallet-umbrella">
+          <ListHeading
+            title={t("Umbrella")}
+            note={
+              <Link href="/umbrella" className="transition-colors hover:text-foreground">
+                {`${t("Staked")} · ${noteFigure(m(summary(stakes.totalUsd)))}`}
+              </Link>
+            }
+          />
+        </section>
+      ) : null}
     </section>
   )
 }

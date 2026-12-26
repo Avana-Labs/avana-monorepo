@@ -115,7 +115,7 @@ describe("Rewards in Sandbox", () => {
     renderPage()
     expect(screen.getAllByText("1,287 AVA").length).toBeGreaterThan(0)
     const claim = screen.getAllByText("Redeem AVA").map((node) => node.closest("a"))
-    expect(claim.some((link) => link?.getAttribute("href")?.startsWith("/actions/redeem"))).toBe(true)
+    expect(claim.some((link) => link?.getAttribute("href")?.startsWith("/rewards/redeem"))).toBe(true)
     // Season 1 progress: the quests the wallet's history completed read Earned.
     expect(screen.getAllByText("Earned").length).toBeGreaterThanOrEqual(3)
   })

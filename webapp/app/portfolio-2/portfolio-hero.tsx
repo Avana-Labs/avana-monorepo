@@ -1,6 +1,7 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { safeReadParsed, safeSetItem } from "@/app/lib/safe-local-storage"
 import { useConvexAuth } from "convex/react"
 import { formatChartValue } from "@/app/components/charts/format"
 import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
@@ -54,6 +55,8 @@ function useDisplayName(): DisplayName {
   return useDisplayNameWithConvex()
 }
 
+const nameKey = (wallet: string) => `avana:profile-name:v1:${wallet.toLowerCase()}`
+
 function useDisplayNameWithConvex(): DisplayName {
   const { isAuthenticated, isLoading } = useConvexAuth()
   const { walletId } = useAvanaIdentity()
@@ -62,7 +65,30 @@ function useDisplayNameWithConvex(): DisplayName {
     | { preferences?: { name?: string } }
     | null
     | undefined
-  return { name: profile?.preferences?.name ?? null, loading: isLoading || (asked && profile === undefined) }
+  const loaded = asked && profile !== undefined
+  const name = profile?.preferences?.name ?? null
+  // The name this device last read paints at once after a refresh; the live read then replaces it.
+  const hydrated = useHydrated()
+  const kept = useMemo(
+    () =>
+      hydrated && walletId
+        ? safeReadParsed<{ name: string | null } | null>(
+            nameKey(walletId),
+            (raw) => {
+              const value: unknown = JSON.parse(raw)
+              return { name: typeof value === "string" && value ? value : null }
+            },
+            () => null,
+          )
+        : null,
+    [hydrated, walletId],
+  )
+  useEffect(() => {
+    if (loaded && walletId) safeSetItem(nameKey(walletId), JSON.stringify(name))
+  }, [loaded, name, walletId])
+  if (loaded) return { name, loading: false }
+  if (kept) return { name: kept.name, loading: false }
+  return { name: null, loading: isLoading || asked }
 }
 
 /** The combined chart's lines; the health factor draws only where there is one (with debt). */
@@ -162,12 +188,12 @@ export function PortfolioHero({
           // A loading frame until the history is in, never a flat line at today's figure; calm skeleton bars, not the detail pages' wave.
           loading={pending}
           loadingLook="skeleton"
-          valuePending={pending}
+          valuePending={figuresPending}
           hideValue={!showDollarAmounts}
           gradientId="portfolio2HeroFill"
           balanceVariant="stat"
           height={PORTFOLIO_HERO_CHART_HEIGHT}
-          aside={<PortfolioHeroSummary figures={figures} hovered={hoverSummary} hidden={!showDollarAmounts} pending={pending} />}
+          aside={<PortfolioHeroSummary figures={figures} hovered={hoverSummary} hidden={!showDollarAmounts} pending={figuresPending} />}
           asideLabel={t("Net value")}
           showAxes={false}
           renderPlot={({ range, height, onScrub }) => {
