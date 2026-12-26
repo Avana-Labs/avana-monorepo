@@ -34,6 +34,7 @@ import { shownPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
 import { useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
 import { feeUsdLabel } from "@/app/lib/action-system/wallet-flow"
+import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import {
   HIGH_PRICE_IMPACT_PCT,
   impactPctLabel,
@@ -469,6 +470,9 @@ export function HomeSwapAction() {
       ? `1 ${inputAsset.symbol} = ${formatQuoteAmount(steadyOutput / quoteAmount)} ${outputAsset.symbol}`
       : null
   const outputAmount = steady.outputAmount ?? oracleEstimate
+  // With no quote yet (a guest), the fee is the front-end rate on the amount at its price.
+  const estimatedFeeUsd = quote ? quote.feeAmount * inputPriceUsd : ((quoteAmount ?? 0) * inputPriceUsd * frontendFeeBps("swap")) / 10_000
+  const fallbackFeeLabel = Number.isFinite(estimatedFeeUsd) ? feeUsdLabel(estimatedFeeUsd) : null
 
   const restriction =
     !guest &&
@@ -654,7 +658,7 @@ export function HomeSwapAction() {
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
               <ActionCostLine
                 conversion={fallbackConversion}
-                fee={quote ? feeUsdLabel(quote.feeAmount * inputPriceUsd) : null}
+                fee={fallbackFeeLabel}
                 cost={gasCostLabel}
               />
             </div>
