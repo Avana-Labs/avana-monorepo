@@ -3,7 +3,7 @@
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { LoaderCircle, Mic, MicOff, Square } from "lucide-react"
 import { api } from "@/convex/_generated/api"
-import { yesNoAnyLanguage as readYesNo } from "@/convex/lib/askAI/yesNo"
+import { yesNoAnyLanguage as readYesNo, type CardAction } from "@/convex/lib/askAI/yesNo"
 import { askAIBackendClient, askAIDetachedAction } from "../ask-ai-convex-boundary"
 import { liveVoice, setLiveVoice, type LiveVoice } from "../voice-live"
 import { listenLevel, recordTape, SILENCE, type Tape } from "./ask-ai-voice-tape"
@@ -30,8 +30,8 @@ export function speechLocale(htmlLang: string | undefined | null) {
  * "confirm", "cancel" or null for a spoken or typed reply, in the app language, English or the chat's own (lib/askAI/yesNo.ts, shared
  * with the backend). Null is a new message for the model.
  */
-export function yesNoAnswer(text: string, htmlLang?: string | null): "confirm" | "cancel" | null {
-  return readYesNo(text, htmlLang ?? (typeof document !== "undefined" ? document.documentElement.lang : "en"))
+export function yesNoAnswer(text: string, htmlLang?: string | null, card?: CardAction | null): "confirm" | "cancel" | null {
+  return readYesNo(text, htmlLang ?? (typeof document !== "undefined" ? document.documentElement.lang : "en"), card)
 }
 /** Fired when the user says or types "no" or "cancel" while an action card is pending: the card is dropped. */
 export const ASK_AI_VOICE_CANCEL_EVENT = "avana:ask-ai-voice-cancel"
@@ -46,7 +46,9 @@ const MAX_SHORT_SESSIONS = 5
 /** A spoken yes or no acts this long after it settles: "yes… but wait" settled at "yes", and the card ran. */
 export const ANSWER_SETTLE_MS = 700
 /** The longest a stop or a send waits for the server's transcript before keeping the browser's words. */
-export const POLISH_TIMEOUT_MS = 6000
+export const POLISH_TIMEOUT_MS = 1500
+/** Without the browser's words the server's are the only ones: a stop waits this long at most, and later words still go in the box. */
+export const SERVER_ONLY_TIMEOUT_MS = 6000
 /** A phrase shorter than this waits for the next one before the server writes it: a lone word is easy to mishear. */
 const MIN_PART_MS = 1500
 /** The samples the waveform keeps, enough to fill the widest box: it moves right to left, newest on the right. */
@@ -62,13 +64,17 @@ export const QUEUED_ANSWER_MS = 8000
 type QueuedAnswer = { key: string; answer: "confirm" | "cancel"; at: number; taken: (yes: boolean) => void }
 // The newest waiting card, read from the chat's own messages (`messageId:index`), so a yes finds it before its card shows.
 let knownPendingCard: string | null = null
+let knownPendingAction: CardAction | null = null
 let queuedAnswer: QueuedAnswer | null = null
 const pendingListeners = new Set<() => void>()
 
-export function setKnownPendingCard(key: string | null) {
+/** `action`: the card's own action (cardActionOf), so "go ahead and repay" never runs a Borrow card. */
+export function setKnownPendingCard(key: string | null, action: CardAction | null = null) {
+  knownPendingAction = key ? action : null
   if (key === knownPendingCard) return
   knownPendingCard = key
   if (queuedAnswer && queuedAnswer.key !== key) dropQueuedAnswer()
+  for (const confirmed of confirmedHere) if (confirmed !== key) confirmedHere.delete(confirmed)
   for (const listener of pendingListeners) listener()
 }
 const subscribePending = (listener: () => void) => {
@@ -85,6 +91,12 @@ function dropQueuedAnswer() {
   queued?.taken(false)
 }
 
+/** Cards a yes sent from this page confirmed on the server: each runs once, whenever it shows (after its reply's reveal). */
+const confirmedHere = new Set<string>()
+export function runWhenShown(key: string) {
+  confirmedHere.add(key)
+}
+
 /** A yes or no that waits for the card it answers; the card takes it as it shows. */
 export function queueProposalAnswer(key: string, answer: "confirm" | "cancel"): Promise<boolean> {
   dropQueuedAnswer()
@@ -99,6 +111,15 @@ export function queueProposalAnswer(key: string, answer: "confirm" | "cancel"): 
 
 /** The answer waiting for this card, once: taking it settles the wait. */
 export function takeQueuedAnswer(key: string | null): "confirm" | "cancel" | null {
+  if (key && confirmedHere.delete(key)) {
+    // A second yes for it meanwhile is the same yes: the card runs once.
+    const queued = queuedAnswer
+    if (queued?.key === key) {
+      queuedAnswer = null
+      queued.taken(true)
+    }
+    return "confirm"
+  }
   const queued = queuedAnswer
   if (!queued || !key || queued.key !== key || Date.now() - queued.at > QUEUED_ANSWER_MS) return null
   queuedAnswer = null
@@ -111,9 +132,19 @@ export function hasPendingProposal(): boolean {
   return Boolean((window as unknown as Record<string, unknown>)[ASK_AI_PENDING_PROPOSAL]) || knownPendingCard !== null
 }
 
+/** The waiting card's action: from the chat's messages, else from the card on screen (its flag holds the action). */
+export function pendingCardAction(): CardAction | null {
+  if (knownPendingCard) return knownPendingAction
+  const flag = typeof window === "undefined" ? null : (window as unknown as Record<string, unknown>)[ASK_AI_PENDING_PROPOSAL]
+  return typeof flag === "string" ? flag : null
+}
+
 /** Whether the last answer reached a card: at once for a card on screen, or once the waiting card shows (false when none takes it). */
 let lastAnswerTaken: Promise<boolean> = Promise.resolve(false)
 export const proposalAnswerTaken = () => lastAnswerTaken
+/** The last answer waits for a card that is not on screen yet. */
+let lastAnswerWaits = false
+export const proposalAnswerWaits = () => lastAnswerWaits
 
 /**
  * A spoken or typed reply to the pending action card: "yes" runs it (the card submits and opens the one wallet
@@ -122,11 +153,12 @@ export const proposalAnswerTaken = () => lastAnswerTaken
  */
 export function answerPendingProposal(text: string): "confirm" | "cancel" | null {
   if (!hasPendingProposal()) return null
-  const answer = yesNoAnswer(text)
+  const answer = yesNoAnswer(text, undefined, pendingCardAction())
   if (!answer) return null
   const shown = Boolean((window as unknown as Record<string, unknown>)[ASK_AI_PENDING_PROPOSAL])
   // The card is not on screen yet (its reply is still being written): the answer waits for it.
   lastAnswerTaken = knownPendingCard ? queueProposalAnswer(knownPendingCard, answer) : Promise.resolve(shown)
+  lastAnswerWaits = Boolean(knownPendingCard) && !shown
   if (shown) window.dispatchEvent(new Event(answer === "confirm" ? ASK_AI_VOICE_CONFIRM_EVENT : ASK_AI_VOICE_CANCEL_EVENT))
   return answer
 }
@@ -205,12 +237,18 @@ export function transcriptOf(results: ArrayLike<RecognitionResult>): string {
   return avanaWords(Array.from(results).reduce((text, r) => mergeSpoken(text, r[0]?.transcript ?? ""), ""))
 }
 
+/** One dictation's id: its phrases count as one recording for the server's bot guard. */
+function dictationId(): string {
+  const random = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+  return random.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64)
+}
+
 /** Speech to text on the server, which is given Avana's words (Aave, GHO, Umbrella). Null on any failure. */
-async function serverTranscript(blob: Blob): Promise<string | null> {
+async function serverTranscript(blob: Blob, session: string): Promise<string | null> {
   // Ask AI's own backend: in Sandbox the page client is the tab's simulated engine, which has no transcription. And a
   // call of its own: a part said on another page must still be written, with Ask AI's connection signed out there.
   try {
-    const result = await askAIDetachedAction(api.askAIVoice.transcribe, { audioBase64: await toBase64(blob), mimeType: blob.type })
+    const result = await askAIDetachedAction(api.askAIVoice.transcribe, { audioBase64: await toBase64(blob), mimeType: blob.type, session })
     // A server refusal (signed out, too long, not set up) is a failure, not silence.
     return result && "text" in result ? result.text.trim() : null
   } catch {
@@ -266,8 +304,9 @@ export type VoiceInput = {
   /** `quiet`: opened by the app to hear a yes or no, so silence is not an error. */
   start: (options?: { quiet?: boolean }) => Promise<void>
   /**
-   * Stops and keeps the words; resolves with the input's text once the last words are in (at most POLISH_TIMEOUT_MS,
-   * after which the browser's words for what is left stand in).
+   * Stops and keeps the words; resolves with the input's text once the last words are in: at most POLISH_TIMEOUT_MS,
+   * after which the browser's words for what is left stand in, or SERVER_ONLY_TIMEOUT_MS without the browser's words,
+   * whose late words then still go in the box.
    */
   stop: (options?: { now?: boolean }) => Promise<string>
   /** Stops listening and leaves the input alone. */
@@ -387,7 +426,7 @@ export function useVoiceInput({
     }
     /** A yes or no acts only in front of the person: said in another tab or on another page, it is just words. */
     const inView = () => mounted.current && document.visibilityState !== "hidden"
-    const answersCard = (text: string) => inView() && hasPendingProposal() && Boolean(yesNoAnswer(text))
+    const answersCard = (text: string) => inView() && hasPendingProposal() && Boolean(yesNoAnswer(text, undefined, pendingCardAction()))
     let done: (text: string) => void = () => {}
     const ended = new Promise<string>((resolve) => (done = resolve))
     /** `kept`: the words stay (Stop, Send, silence). `dropped`: the box is left as it is. */
@@ -457,13 +496,17 @@ export function useVoiceInput({
     const settle = async () => {
       if (over === "dropped") return release(valueRef.current)
       const said = spoken
+      let late = false
       // Nothing written yet and the whole of it a yes or no: it answers the card.
       if (!wroteAny && said && answersCard(said) && answerCard(said)) return
       if (tape) {
         const last = tape.stop()
         closeMic()
         // With live words from the browser a late part has a stand-in; without, the server's is the only one.
-        const result = await (Speech ? Promise.race([last, new Promise<null>((resolve) => setTimeout(() => resolve(null), POLISH_TIMEOUT_MS))]) : last)
+        const result = await Promise.race([last, new Promise<null>((resolve) => setTimeout(() => resolve(null), Speech ? POLISH_TIMEOUT_MS : SERVER_ONLY_TIMEOUT_MS))])
+        // The server's words of the last part answered the card meanwhile.
+        if (settled) return
+        late = result === null && !Speech
         if (result?.failed && !Speech && !wroteAny) failed = "failed"
       }
       // Parts the server did not write in time: the browser's words for them stand in, in order.
@@ -471,7 +514,7 @@ export function useVoiceInput({
       inFlight.clear()
       assigned = wordCount(spoken)
       if (rest) insert(rest)
-      if (!wroteAny && !rest && (!quiet || (failed && failed !== "silent"))) setError(failed ?? "silent")
+      if (!wroteAny && !rest && !late && (!quiet || (failed && failed !== "silent"))) setError(failed ?? "silent")
       release(valueRef.current)
     }
     const stopListening = () => {
@@ -521,13 +564,18 @@ export function useVoiceInput({
     // The browser's words are a live preview only: it mishears names and drops words. Each phrase of the recording
     // is written by the server's speech model.
     if (typeof MediaRecorder !== "undefined" && (!Speech || (!quiet && askAIBackendClient()))) {
+      const dictation = dictationId()
+      /** When each part ended: a yes in it acts only if nothing was said after it. */
+      const cutAt = new Map<number, number>()
       try {
         tape = recordTape(mic, {
-          transcribe: serverTranscript,
+          transcribe: (part) => serverTranscript(part, dictation),
           measured: stopLevel !== null,
           softCuts: !Speech,
+          eager: () => !wroteAny && inFlight.size === 0 && inView() && hasPendingProposal(),
           // The browser's words so far belong to the part that just ended.
           onCut: (part) => {
+            cutAt.set(part, Date.now())
             const words = unwritten()
             assigned = wordCount(spoken)
             if (words) inFlight.set(part, words)
@@ -535,8 +583,14 @@ export function useVoiceInput({
           },
           onPart: (part, text) => {
             const heard = inFlight.get(part) ?? ""
+            const ended = cutAt.get(part) ?? 0
             inFlight.delete(part)
-            if (settled || over === "dropped") return
+            cutAt.delete(part)
+            if (over === "dropped") return
+            // Written after the stop gave up waiting, with no browser words standing in: they still go in the box.
+            if (settled) return void (!Speech && text && insert(text))
+            // The server's words alone are a yes or no to the card (the browser may have none): it answers the card.
+            if (text && !wroteAny && inFlight.size === 0 && (over || lastHeard <= ended) && answersCard(text) && answerCard(text)) return
             // The server could not write it, or heard nothing where the browser heard words: the browser's words go in.
             const words = text || heard
             if (words) {
@@ -708,8 +762,9 @@ export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {
     <>
       {voice.preview ? (
         // The words as the browser hears them, newest on the right: grey until the server writes them into the box.
+        // Hidden from screen readers: it changes with every word; the box gets the written words.
         <span
-          aria-live="polite"
+          aria-hidden
           data-testid="ask-ai-voice-preview"
           className="flex min-w-0 flex-1 justify-end overflow-hidden whitespace-nowrap ps-1 text-[14px] leading-5 text-muted-foreground"
         >

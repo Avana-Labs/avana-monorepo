@@ -54,7 +54,11 @@ const COPY = {
   source: "Source",
   feeWindow: "fee window",
   asOf: "as of",
+  status: "Status",
 } as const
+
+/** The cards' labels, each translated in every locale. */
+export const RUN_CARD_LABELS: readonly string[] = Object.values(COPY)
 
 function toneFromRisk(level: RiskLevel): ActionMetricTone {
   return level === "critical" ? "danger" : level === "elevated" ? "warning" : "default"
@@ -214,7 +218,7 @@ function Widget({ widget, ...fmt }: { widget: AskAiWidget } & Fmt) {
       return (
         <AskAIFigureTable
           title={t(COPY.priceShockScenarios)}
-          columns={[t(COPY.healthFactor), ""]}
+          columns={[t(COPY.healthFactor), t(COPY.status)]}
           contentKey={JSON.stringify(["stress", widget.presets])}
           rows={widget.presets.map((preset) => {
             const state = preset.liquidated ? "bad" : preset.healthFactor != null && preset.healthFactor < 1.5 ? "warn" : "ok"

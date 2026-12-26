@@ -12,7 +12,7 @@ vi.mock("../ask-ai-convex-boundary", () => ({
 vi.mock("@/convex/_generated/api", () => ({ api: { askAIVoice: { transcribe: "transcribe" } } }))
 
 import { useRef, useState } from "react"
-import { ASK_AI_PENDING_PROPOSAL, AskAIVoiceBar, AskAIVoiceButton, insertAtCaret, useVoiceInput } from "../components/ask-ai-voice"
+import { ASK_AI_PENDING_PROPOSAL, ASK_AI_VOICE_CONFIRM_EVENT, AskAIVoiceBar, AskAIVoiceButton, insertAtCaret, useVoiceInput } from "../components/ask-ai-voice"
 
 function Harness({ initial = "", onSend = vi.fn() }: { initial?: string; onSend?: (t: string) => void }) {
   const [value, setValue] = useState(initial)
@@ -137,6 +137,9 @@ describe("Ask AI voice", () => {
       await act(async () => void vi.advanceTimersByTime(2000))
       act(() => FakeRecognition.last.onresult?.({ results: [result("deposit one go in have", false)] }))
       expect(screen.getByTestId("ask-ai-voice-preview").textContent).toBe("deposit one go in have")
+      // Not read out word by word.
+      expect(screen.getByTestId("ask-ai-voice-preview").getAttribute("aria-hidden")).toBe("true")
+      expect(screen.getByTestId("ask-ai-voice-preview").getAttribute("aria-live")).toBeNull()
       expect(input().value).toBe("")
       act(() => FakeRecognition.last.onresult?.({ results: [result("deposit one go in have", true)] }))
       await flush()
@@ -162,6 +165,86 @@ describe("Ask AI voice", () => {
       act(() => FakeRecognition.last.onresult?.({ results: [result("repay my GHO", true)] }))
       await flush()
       expect(input().value).toBe("repay my GHO")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("without the browser's speech service, a spoken yes the server writes answers the card", async () => {
+    vi.useFakeTimers()
+    const w = window as unknown as Record<string, unknown>
+    delete w.webkitSpeechRecognition
+    let level = 200
+    class LevelCtx {
+      createAnalyser = () => ({ fftSize: 0, getByteTimeDomainData: (d: Uint8Array) => d.fill(level) })
+      createMediaStreamSource = () => ({ connect: () => {} })
+      close = () => Promise.resolve()
+    }
+    Object.assign(window, { AudioContext: LevelCtx, MediaRecorder: FakeMediaRecorder })
+    w[ASK_AI_PENDING_PROPOSAL] = "borrow:borrow"
+    const confirmed = vi.fn()
+    window.addEventListener(ASK_AI_VOICE_CONFIRM_EVENT, confirmed)
+    try {
+      backend.on = true
+      backend.action.mockResolvedValue({ text: "Yes." })
+      render(<Harness />)
+      await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+      await act(async () => void vi.advanceTimersByTime(1200))
+      level = 128
+      await act(async () => void vi.advanceTimersByTime(1500))
+      await flush()
+      expect(backend.action).toHaveBeenCalledTimes(1)
+      expect(confirmed).toHaveBeenCalledTimes(1)
+      expect(input().value).toBe("")
+      expect(screen.queryByTestId("ask-ai-voice-stop")).toBeNull()
+    } finally {
+      window.removeEventListener(ASK_AI_VOICE_CONFIRM_EVENT, confirmed)
+      delete w[ASK_AI_PENDING_PROPOSAL]
+      w.webkitSpeechRecognition = FakeRecognition
+      vi.useRealTimers()
+    }
+  })
+
+  it("each phrase of one dictation carries the same session, so the guard counts one recording", async () => {
+    vi.useFakeTimers()
+    try {
+      Object.assign(window, { MediaRecorder: FakeMediaRecorder })
+      backend.on = true
+      backend.action.mockResolvedValue({ text: "Deposit 1 GHO." })
+      render(<Harness />)
+      await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+      await act(async () => void vi.advanceTimersByTime(2000))
+      act(() => FakeRecognition.last.onresult?.({ results: [result("deposit one go", true)] }))
+      await flush()
+      await act(async () => void vi.advanceTimersByTime(2000))
+      act(() => FakeRecognition.last.onresult?.({ results: [result("deposit one go", true), result("in earn", true)] }))
+      await flush()
+      const sessions = backend.action.mock.calls.map((call) => (call[1] as { session?: string }).session)
+      expect(sessions).toHaveLength(2)
+      expect(sessions[0]).toMatch(/^[A-Za-z0-9_-]{8,64}$/)
+      expect(sessions[1]).toBe(sessions[0])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("Send while the server is still writing waits about 1.5 s, then sends the browser's words", async () => {
+    vi.useFakeTimers()
+    try {
+      Object.assign(window, { MediaRecorder: FakeMediaRecorder })
+      backend.on = true
+      backend.action.mockReturnValue(new Promise(() => {}))
+      const onSend = vi.fn()
+      render(<Harness onSend={onSend} />)
+      await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+      await act(async () => void vi.advanceTimersByTime(2000))
+      act(() => FakeRecognition.last.onresult?.({ results: [result("repay my GHO", false)] }))
+      await act(async () => fireEvent.click(screen.getByTestId("send")))
+      await act(async () => void vi.advanceTimersByTime(1000))
+      expect(onSend).not.toHaveBeenCalled()
+      await act(async () => void vi.advanceTimersByTime(600))
+      await flush()
+      expect(onSend).toHaveBeenCalledWith("repay my GHO")
     } finally {
       vi.useRealTimers()
     }

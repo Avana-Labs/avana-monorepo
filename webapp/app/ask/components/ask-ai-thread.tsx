@@ -152,12 +152,17 @@ function ThinkingIndicatorLive({ label = "Thinking…", since }: { label?: strin
 const ON_HOVER_CLASS =
   "opacity-0 transition-opacity duration-150 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100 [@media(hover:none)]:opacity-100"
 
+/** A question's time: on hover or focus with a mouse; on a touch screen when the question is tapped (`shown`). */
+const USER_TIME_CLASS = "opacity-0 transition-opacity duration-150 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100"
+
 function DirectMessageTimestamp({
   createdAt,
   align = "left",
+  shown = false,
 }: {
   createdAt?: Date
   align?: "left" | "right" | "inline"
+  shown?: boolean
 }) {
   if (!(createdAt instanceof Date) || Number.isNaN(createdAt.getTime())) return null
   return (
@@ -166,7 +171,7 @@ function DirectMessageTimestamp({
       className={cn(
         "px-2 py-1.5 text-xs leading-none text-muted-foreground",
         align === "right"
-          ? cn("pointer-events-none absolute end-0 top-full whitespace-nowrap [@media(hover:none)]:hidden", ON_HOVER_CLASS)
+          ? cn("pointer-events-none absolute end-0 top-full whitespace-nowrap", USER_TIME_CLASS, shown && "opacity-100")
           : align === "left"
             ? "self-start"
             : "self-center",
@@ -253,8 +258,15 @@ export function DirectUserMessage({ message }: { message: ThreadMessage }) {
   const images = userMessageImages(message)
   const files = userMessageFiles(message)
   const viewer = useImageViewer()
+  const [timeShown, setTimeShown] = useState(false)
   return (
-    <div className="group/msg relative mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col items-end gap-2 px-2 text-[15px] leading-6 tracking-normal md:text-[16px] md:leading-[26px]">
+    <div
+      className="group/msg relative mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col items-end gap-2 px-2 text-[15px] leading-6 tracking-normal md:text-[16px] md:leading-[26px]"
+      data-time-shown={timeShown || undefined}
+      onPointerUp={(event) => {
+        if (event.pointerType === "touch") setTimeShown((shown) => !shown)
+      }}
+    >
       {files.length ? (
         <div className="flex max-w-[92%] flex-wrap justify-end gap-2 md:max-w-[85%]" data-testid="ask-ai-user-files">
           {files.map((file, index) => (
@@ -303,7 +315,7 @@ export function DirectUserMessage({ message }: { message: ThreadMessage }) {
           {body ? <UserBubbleText text={body} /> : null}
         </div>
       ) : null}
-      <DirectMessageTimestamp createdAt={message.createdAt} align="right" />
+      <DirectMessageTimestamp createdAt={message.createdAt} align="right" shown={timeShown} />
     </div>
   )
 }

@@ -12,9 +12,11 @@ import { SheetContent } from "@/components/ui/sheet"
 import { ActionInSheetContext } from "@/app/components/action-page/action-page-shell"
 import { primaryCtaClass } from "@/app/components/action-page/action-cta"
 import { useTransactAccessCta } from "@/app/lib/transact-access"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { parseUmbrellaAsset, umbrellaProposalHref, umbrellaProposalTarget } from "@/app/lib/umbrella/tab-param"
 import { umbrellaCardAvailable } from "@/app/umbrella/umbrella-card-available"
 import { api } from "@/convex/_generated/api"
+import { cardActionOf } from "@/convex/lib/askAI/yesNo"
 import { askAIBackendClient } from "../ask-ai-convex-boundary"
 import {
   ASK_AI_PENDING_PROPOSAL,
@@ -50,6 +52,8 @@ export type AskAIProposal = (
   saved?: AskAISavedCard
   /** Shown again because a yes for it reached the server: the page that sent that yes runs it at once. */
   confirmed?: boolean
+  /** The network it was made on: a yes on the other network never runs it. */
+  network?: "sandbox" | "sepolia"
 }
 
 /** A saved card's own name in the chat (`messageId:index`): which card a yes is for. */
@@ -103,7 +107,11 @@ type ChatMessageLike = {
  * The card a yes runs, read from the chat's messages, not from the page: the last answer's last action card while it
  * still waits. Known as soon as the answer arrives, before its words reach the card and it shows.
  */
-export function pendingCardOf(messages: readonly ChatMessageLike[], now: number): { key: string; messageId: string; confirmed: boolean } | null {
+export function pendingCardOf(
+  messages: readonly ChatMessageLike[],
+  now: number,
+  network?: "sandbox" | "sepolia",
+): { key: string; messageId: string; confirmed: boolean; action: string | null } | null {
   const last = messages.at(-1)
   if (!last || last.role !== "assistant" || last.status?.type === "incomplete") return null
   const created = last.createdAt?.getTime()
@@ -118,8 +126,16 @@ export function pendingCardOf(messages: readonly ChatMessageLike[], now: number)
   const key = proposal ? proposalKey(proposal) : null
   const status = proposal?.saved?.outcome?.status
   if (!proposal || !key || status === "done" || status === "cancelled" || status === "replaced" || status === "running") return null
+  if (network && proposal.network && proposal.network !== network) return null
   if (proposal.type === "action" && proposal.product === "umbrella" && !umbrellaCardAvailable()) return null
-  return { key, messageId: last.id, confirmed: proposal.confirmed === true }
+  return { key, messageId: last.id, confirmed: proposal.confirmed === true, action: cardActionOf(proposal) }
+}
+
+/** The question an answer replies to was sent from this page. */
+export function askedHere(messages: readonly { id: string; role: string }[], answerId: string, sentHere: ReadonlySet<string>): boolean {
+  const at = messages.findIndex((message) => message.id === answerId)
+  const asked = at > 0 ? messages.slice(0, at).findLast((message) => message.role === "user") : undefined
+  return Boolean(asked && sentHere.has(asked.id))
 }
 
 export const AskAIProposalPanelContext = createContext<((proposal: AskAIProposal) => void) | null>(null)
@@ -346,7 +362,9 @@ export function AskAIActionProposal({
   const cardKey = proposalKey(proposal)
   // The chat's own messages name the waiting card; without them (a card shown on its own), the last one on the page is.
   const pendingKey = useKnownPendingCard()
-  const active = pendingKey ? pendingKey === cardKey : live
+  const network = useIsSandbox() ? "sandbox" : "sepolia"
+  const elsewhere = Boolean(proposal.network && proposal.network !== network)
+  const active = !elsewhere && (pendingKey ? pendingKey === cardKey : live)
   useEffect(() => {
     if (answered || linkOnly || !active || done || dropped || replaced) return
     const w = window as unknown as Record<string, unknown>
@@ -394,7 +412,8 @@ export function AskAIActionProposal({
     window.addEventListener(ASK_AI_VOICE_CONFIRM_EVENT, onConfirm)
     window.addEventListener(ASK_AI_VOICE_CANCEL_EVENT, onCancel)
     if (isNewest()) {
-      w[ASK_AI_PENDING_PROPOSAL] = true
+      // The card's action: a yes that names another action is no yes for it.
+      w[ASK_AI_PENDING_PROPOSAL] = cardActionOf(proposal) ?? true
       // A yes said while the reply was still being written waited for this card: it runs now.
       const waiting = takeQueuedAnswer(cardKey)
       if (waiting === "confirm") onConfirm()

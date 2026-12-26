@@ -57,6 +57,8 @@ export type Tape = {
 /** Without the browser's words, a part also ends at the first short pause after this long, so text comes in as people speak. */
 const SOFT_PART_MS = 6000
 const SOFT_PAUSE_MS = 700
+/** While a short answer is awaited (`eager`), a part ends at the first short pause after this long. */
+const EAGER_PART_MS = 1000
 
 export function recordTape(
   mic: MediaStream,
@@ -64,6 +66,7 @@ export function recordTape(
     transcribe,
     measured,
     softCuts = false,
+    eager,
     onCut,
     onPart,
   }: {
@@ -71,6 +74,8 @@ export function recordTape(
     measured: boolean
     /** Parts also end at short pauses (no live words from the browser to wait for). */
     softCuts?: boolean
+    /** With soft cuts: true while a yes or no is awaited, so a short answer is written at once. */
+    eager?: () => boolean
     /** A part just ended (before it is written): its number. */
     onCut?: (part: number) => void
     /** A part's words, in order: null when the server could not write it, "" when it heard nothing. */
@@ -145,7 +150,7 @@ export function recordTape(
       else quietSince ??= Date.now()
       const long = Date.now() - began
       if (level < SILENCE && long >= PART_MS) cutNow()
-      else if (softCuts && spoke && long >= SOFT_PART_MS && quietSince !== null && Date.now() - quietSince >= SOFT_PAUSE_MS) cutNow()
+      else if (softCuts && spoke && quietSince !== null && Date.now() - quietSince >= SOFT_PAUSE_MS && long >= (eager?.() ? EAGER_PART_MS : SOFT_PART_MS)) cutNow()
     },
     heard: () => {
       spoke = true

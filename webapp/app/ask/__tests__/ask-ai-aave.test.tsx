@@ -62,7 +62,11 @@ describe("Aave rich results", () => {
     const card = buildAaveCard("aave_rewards", payload)!
     render(<AskAIFinancialResultCard result={card} />)
     expect(screen.getByRole("row", { name: /GHO\s*12\.50/ })).toBeInTheDocument()
-    expect(screen.queryByText(/claimable/)).not.toBeInTheDocument()
+    expect(screen.getByTestId("ask-ai-result-title").textContent).toBe("Aave claimable rewards")
+    // Beyond the title, the raw payload never shows.
+    expect(
+      screen.queryByText(/claimable/, { ignore: 'script, style, [data-testid="ask-ai-result-title"]' }),
+    ).not.toBeInTheDocument()
     expect(JSON.stringify(card)).not.toContain("0x")
   })
 

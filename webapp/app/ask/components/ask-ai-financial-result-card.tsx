@@ -137,6 +137,11 @@ export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialRes
             values: changes ? [metric.value, metric.after ?? "—"] : [metric.value],
           }))}
         />
+      ) : table ? (
+        // No figures to head: the title is its own line above the rows.
+        <p className="-mb-2 font-medium text-foreground" data-testid="ask-ai-result-title">
+          {title}
+        </p>
       ) : null}
       {table ? <ResultTable columns={table.columns} rows={table.rows} /> : null}
       {notes.length ? (

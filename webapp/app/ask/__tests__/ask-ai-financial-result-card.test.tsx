@@ -32,6 +32,22 @@ describe("Ask AI financial result card", () => {
     expect(screen.getByRole("region", { name: "Borrow simulation" }).className).not.toMatch(/\bborder\b|rounded|shadow/)
   })
 
+  it("rows with no figures keep their title, as a line above them", () => {
+    render(
+      <AskAIFinancialResultCard
+        result={{
+          kind: "market",
+          title: "Borrow markets",
+          freshness: "fresh",
+          metrics: [],
+          columns: ["Market", "Borrow APY"],
+          rows: [{ id: "gho-usdc", cells: ["GHO / USDC", "4.20%"] }],
+        }}
+      />,
+    )
+    expect(screen.getByTestId("ask-ai-result-title").textContent).toBe("Borrow markets")
+  })
+
   it("surfaces stale structured data", () => {
     render(
       <AskAIFinancialResultCard

@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 import { buildPositionContext, type PositionSnapshotInput } from "@/convex/lib/askAI/positionContext"
 import { buildReturnsRun, buildRiskRun, buildStressRun } from "@/convex/lib/askAI/modeRun"
-import { AskAiRunCards } from "../components/ask-ai-run-cards"
+import { AskAiRunCards, RUN_CARD_LABELS } from "../components/ask-ai-run-cards"
 
 afterEach(cleanup)
 
@@ -58,6 +58,14 @@ describe("AskAiRunCards", () => {
     expect(screen.getByRole("columnheader", { name: "Price-shock scenarios" })).toBeInTheDocument()
     expect(screen.getAllByTestId("ask-ai-stress-row").length).toBeGreaterThan(1)
     expect(screen.getAllByText(/Liquidated/).length).toBeGreaterThan(0)
+    // Every column is named.
+    expect(screen.getByRole("columnheader", { name: "Status" })).toBeInTheDocument()
+    for (const header of screen.getAllByRole("columnheader")) expect(header.textContent?.trim()).not.toBe("")
+  })
+
+  it.each(["ar", "de", "es", "fr", "hi", "id", "ja", "ko", "nl", "pt", "ru", "tr", "zh"])("every label is translated in %s", async (lang) => {
+    const { default: dict } = (await import(`@/app/lib/i18n/locales/${lang}.ts`)) as { default: Record<string, string | undefined> }
+    expect(RUN_CARD_LABELS.filter((label) => !dict[label])).toEqual([])
   })
 
   it("omits fee and carry cards when their inputs are unavailable", () => {

@@ -1,6 +1,6 @@
 import { earnApyFigures } from "@/app/lib/lend-system/earn-apy"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
-import { borrowApyFigures, borrowSpokeName, formatBorrowPairLabel } from "@/app/lib/borrow-market-rows"
+import { borrowApyFigures, borrowSpokeName, formatBorrowPairLabel, maxLtvPctFromCollateralFactor, shownMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { loopBorrowApyParts } from "@/app/lib/loop-system/detail"
 import { loopOpeningLeverage } from "@/app/lib/loop-system/leverage-limits"
 import { emptyBorrowSystemState, mergeConvexMarketSnapshots, type ConvexMarketSnapshot } from "@/app/lib/borrow-system/market-hydration"
@@ -132,7 +132,7 @@ function collateralRowsFor(prompt: string, list: readonly ListRow[], words: Read
         ...optional({
           borrowApyPct: num(rate.baseApyPct),
           riskPremiumPct: premium >= 0.005 ? premium : undefined,
-          maxLtvPct: num(pool.maxLtvPct),
+          maxLtvPct: pageMaxLtvPct(pool.maxLtvPct, pool.liquidationThresholdPct),
           liquidationThresholdPct: num(pool.liquidationThresholdPct ?? pool.maxLtvPct),
           pledgedUsd: num(pool.tvlUsd),
         }),
@@ -148,6 +148,19 @@ function shownDebtFigures(row: ListRow): Pick<ListRow, "suppliedUsd" | "availabl
   return { suppliedUsd: shown.suppliedUsd, availableUsd: shown.availableUsd, utilizationPct: shown.utilizationPct }
 }
 
+/** A Loop row's Max LTV as its page derives it, and its "Liquidation at" (one decimal); the factor stands in for a missing threshold. */
+function loopRiskFigures(market: Pick<LoopMarket, "collateralFactor" | "liquidationThreshold">) {
+  const factor = num(market.collateralFactor) !== undefined && market.collateralFactor > 0 ? market.collateralFactor * 100 : undefined
+  const threshold = num(market.liquidationThreshold) !== undefined && market.liquidationThreshold! > 0 ? market.liquidationThreshold! * 100 : factor
+  return { maxLtvPct: pageMaxLtvPct(factor, threshold), liquidationThresholdPct: threshold !== undefined ? Math.round(threshold * 10) / 10 : undefined }
+}
+
+/** Max LTV (%) as the Borrow and Loop pages show it, from the collateral factor and liquidation threshold (%): never the raw factor. */
+export function pageMaxLtvPct(collateralFactorPct: number | undefined, liquidationThresholdPct?: number): number | undefined {
+  const factor = num(collateralFactorPct)
+  return factor !== undefined && factor > 0 ? shownMaxLtvPct(maxLtvPctFromCollateralFactor(factor, num(liquidationThresholdPct) ?? factor)) : undefined
+}
+
 /** A collateral market's pair, as the Borrow list names it ("cbBTC / WETH", ETH as WETH, never "cbBTC/WETH LP"). */
 const collateralName = (row: ListRow) => formatBorrowPairLabel({ name: (row.name ?? row.symbol ?? "").replace(/\s+LPs?$/i, "").trim() })
 
@@ -156,14 +169,14 @@ const plainToken = (token: string) => token.toLowerCase().replace(/^w(eth|btc)$/
 const COLLATERAL_WORDS =
   /\b(?:lps?|collateral\w*|pledg\w*|ltv)\b|(?<!\p{L})(?:garant\p{L}*|colat\p{L}*|collat\p{L}*|sicherheit\p{L}*|onderpand|teminat\p{L}*|jaminan|agunan|залог\p{L}*|ضمان\p{L}*|जमानत)(?!\p{L})|抵押|担保|擔保|담보/iu
 
-/** The LPs each Spoke accepts, with their Max LTV as the Borrow list writes it ("WETH / cbBTC (Max LTV 77.5%)"). */
+/** The LPs each Spoke accepts, with their Max LTV as the Borrow list writes it ("WETH / cbBTC (Max LTV 70%)"). */
 function collateralsBySpoke(list: readonly ListRow[]): Map<string, string[]> {
   const spokes = new Map<string, Set<string>>()
   for (const row of list) {
     if (row.scope !== "pool" || !row.spokeId || !(row.name ?? row.symbol)) continue
-    const ltv = num(row.maxLtvPct)
+    const ltv = pageMaxLtvPct(row.maxLtvPct, row.liquidationThresholdPct)
     const names = spokes.get(row.spokeId) ?? new Set<string>()
-    names.add(text(`${collateralName(row)}${ltv ? ` (Max LTV ${Math.round(ltv * 10) / 10}%)` : ""}`))
+    names.add(text(`${collateralName(row)}${ltv ? ` (Max LTV ${ltv}%)` : ""}`))
     spokes.set(row.spokeId, names)
   }
   return new Map([...spokes].map(([id, names]) => [id, [...names].slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)]))
@@ -260,10 +273,8 @@ export function sandboxMarketRowsFor(
         availableUsd: num(market.availableLiquidityUsd),
         utilizationPct: num(market.utilizationPct),
         maxLeverage: num(market.maxLeverage),
-        // The Loop page's Max LTV (its collateral factor, one decimal as formatLtvPct writes it): "its Max LTV isn't provided".
-        maxLtvPct: num(market.collateralFactor) !== undefined && market.collateralFactor > 0 ? Math.round(market.collateralFactor * 1000) / 10 : undefined,
-        liquidationThresholdPct:
-          num(market.liquidationThreshold) !== undefined && market.liquidationThreshold! > 0 ? Math.round(market.liquidationThreshold! * 1000) / 10 : undefined,
+        // The Loop page's Max LTV and "Liquidation at": "its Max LTV isn't provided".
+        ...loopRiskFigures(market),
       }),
     })
   }

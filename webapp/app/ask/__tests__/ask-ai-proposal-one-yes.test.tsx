@@ -40,9 +40,17 @@ function FakeCard() {
 }
 vi.mock("@/app/components/action-page/action-page-client", () => ({ ActionPageClient: () => <FakeCard /> }))
 
-import { AskAIActionProposal, pendingCardOf, type AskAIProposal } from "../components/ask-ai-action-proposal"
+import { askedHere, AskAIActionProposal, pendingCardOf, type AskAIProposal } from "../components/ask-ai-action-proposal"
 import { preloadAskAIActionForms } from "../components/ask-ai-lazy"
-import { answerPendingProposal, ASK_AI_PENDING_PROPOSAL, proposalAnswerTaken, QUEUED_ANSWER_MS, setKnownPendingCard } from "../components/ask-ai-voice"
+import {
+  answerPendingProposal,
+  ASK_AI_PENDING_PROPOSAL,
+  proposalAnswerTaken,
+  proposalAnswerWaits,
+  QUEUED_ANSWER_MS,
+  runWhenShown,
+  setKnownPendingCard,
+} from "../components/ask-ai-voice"
 
 await preloadAskAIActionForms()
 
@@ -82,7 +90,7 @@ describe("the card a yes runs comes from the chat's messages", () => {
   const now = Date.now()
 
   it("is the last answer's waiting card", () => {
-    expect(pendingCardOf([answer("m1", borrow("m1"))], now)).toEqual({ key: "m1:0", messageId: "m1", confirmed: false })
+    expect(pendingCardOf([answer("m1", borrow("m1"))], now)).toEqual({ key: "m1:0", messageId: "m1", confirmed: false, action: "borrow:borrow" })
   })
 
   it("is none once it ran, was dropped or shown again further down, or is old", () => {
@@ -96,6 +104,11 @@ describe("the card a yes runs comes from the chat's messages", () => {
     expect(pendingCardOf([answer("m1", borrow("m1")), { id: "u2", role: "user", content: [] }], now)).toBeNull()
   })
 
+  it("is none when it was made on the other network", () => {
+    expect(pendingCardOf([answer("m1", { ...borrow("m1"), network: "sepolia" })], now, "sandbox")).toBeNull()
+    expect(pendingCardOf([answer("m1", { ...borrow("m1"), network: "sandbox" })], now, "sandbox")).toMatchObject({ key: "m1:0" })
+  })
+
   it("knows a card shown again on a yes that reached the server", () => {
     expect(pendingCardOf([answer("m2", { ...borrow("m2"), confirmed: true })], now)).toMatchObject({ key: "m2:0", confirmed: true })
   })
@@ -103,7 +116,7 @@ describe("the card a yes runs comes from the chat's messages", () => {
 
 describe("one yes runs the card", () => {
   it("a yes typed while the reply is still being written waits for its card, then runs it once", async () => {
-    setKnownPendingCard("m1:0")
+    setKnownPendingCard("m1:0", "borrow:borrow")
     let taken: boolean | undefined
     act(() => void expect(answerPendingProposal("yes you can borrow")).toBe("confirm"))
     void proposalAnswerTaken().then((value) => (taken = value))
@@ -134,6 +147,69 @@ describe("one yes runs the card", () => {
     expect(walletPrompt).toHaveBeenCalledTimes(1)
     expect(within(screen.getByTestId("first")).getByTestId("action-processing-stage")).toBeTruthy()
     expect(within(screen.getByTestId("second")).queryByTestId("action-processing-stage")).toBeNull()
+  })
+
+  it("a yes naming another action never runs the card", async () => {
+    setKnownPendingCard("m1:0", "borrow:borrow")
+    expect(answerPendingProposal("go ahead and repay")).toBeNull()
+    setKnownPendingCard(null)
+    render(<AskAIActionProposal proposal={borrow("m1")} />)
+    await flush()
+    expect(answerPendingProposal("go ahead and repay")).toBeNull()
+    for (let i = 0; i < 4; i++) await act(async () => void vi.advanceTimersByTime(250))
+    expect(walletPrompt).not.toHaveBeenCalled()
+    act(() => void expect(answerPendingProposal("go ahead and borrow")).toBe("confirm"))
+    await flush()
+    for (let i = 0; i < 4; i++) await act(async () => void vi.advanceTimersByTime(250))
+    expect(walletPrompt).toHaveBeenCalledTimes(1)
+  })
+
+  it("a card the server confirmed runs once when it shows, however long its reply's reveal took", async () => {
+    setKnownPendingCard("m2:0", "borrow:borrow")
+    runWhenShown("m2:0")
+    // A second yes typed meanwhile is the same yes.
+    let taken: boolean | undefined
+    act(() => void answerPendingProposal("yes"))
+    void proposalAnswerTaken().then((value) => (taken = value))
+    await act(async () => void vi.advanceTimersByTime(QUEUED_ANSWER_MS - 100))
+    render(<AskAIActionProposal proposal={{ ...borrow("m2"), confirmed: true }} />)
+    await flush()
+    for (let i = 0; i < 4; i++) await act(async () => void vi.advanceTimersByTime(250))
+    expect(walletPrompt).toHaveBeenCalledTimes(1)
+    expect(taken).toBe(true)
+  })
+
+  it("a card the server confirmed waits for its reveal past the yes's own wait", async () => {
+    setKnownPendingCard("m2:0", "borrow:borrow")
+    runWhenShown("m2:0")
+    await act(async () => void vi.advanceTimersByTime(QUEUED_ANSWER_MS * 3))
+    render(<AskAIActionProposal proposal={{ ...borrow("m2"), confirmed: true }} />)
+    await flush()
+    for (let i = 0; i < 4; i++) await act(async () => void vi.advanceTimersByTime(250))
+    expect(walletPrompt).toHaveBeenCalledTimes(1)
+  })
+
+  it("only the page that sent the yes runs the confirmed card", () => {
+    const thread = [{ id: "u1", role: "user" }, { id: "m1", role: "assistant" }, { id: "u2", role: "user" }, { id: "m2", role: "assistant" }]
+    expect(askedHere(thread, "m2", new Set(["u2"]))).toBe(true)
+    // Another tab saw the same answer stream, but did not send its question.
+    expect(askedHere(thread, "m2", new Set(["u1"]))).toBe(false)
+    expect(askedHere(thread, "m2", new Set())).toBe(false)
+  })
+
+  it("a yes waiting for a card that is not on screen yet says so, so its bubble shows at once", () => {
+    setKnownPendingCard("m1:0", "borrow:borrow")
+    answerPendingProposal("yes")
+    expect(proposalAnswerWaits()).toBe(true)
+  })
+
+  it("a card made on the other network never takes a yes", async () => {
+    // No network provider here: the page is on Ethereum Sepolia.
+    render(<AskAIActionProposal proposal={{ ...borrow("m1"), network: "sandbox" }} />)
+    await flush()
+    expect(answerPendingProposal("yes")).toBeNull()
+    for (let i = 0; i < 4; i++) await act(async () => void vi.advanceTimersByTime(250))
+    expect(walletPrompt).not.toHaveBeenCalled()
   })
 
   it("a yes no card takes goes on as a message", async () => {
