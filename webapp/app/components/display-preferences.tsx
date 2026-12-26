@@ -1,6 +1,7 @@
 "use client"
 
 import { DirectionProvider } from "@radix-ui/react-direction"
+import { useRouter } from "next/navigation"
 import type { ReactNode } from "react"
 import * as ReactRuntime from "react"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
@@ -112,6 +113,8 @@ export function DisplayPreferencesProvider({
   const needsLiveFx = currency !== "USD"
   const [ratesVersion, setRatesVersion] = useState(0)
   const [hydrated, setHydrated] = useState(false)
+  const router = useRouter()
+  const writtenLanguage = useRef<string | null>(null)
   const currencyRef = useRef<CurrencyCode>("USD")
 
   useEffect(() => {
@@ -195,7 +198,10 @@ export function DisplayPreferencesProvider({
 
     window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language)
     writeLanguageCookie(language)
-  }, [hydrated, language])
+    // Server-rendered titles and cached pages were made in the old language.
+    if (writtenLanguage.current !== null && writtenLanguage.current !== language) router.refresh()
+    writtenLanguage.current = language
+  }, [hydrated, language, router])
 
   // Keep the document language attribute in sync so the browser (and assistive tech) treat the page as the selected locale. LTR locales keep `dir="ltr"` explicitly so a stale RTL bit from a language swap doesn't linger.
   useEffect(() => {
