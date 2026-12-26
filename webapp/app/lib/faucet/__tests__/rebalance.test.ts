@@ -30,7 +30,12 @@ const ABI = parseAbi([
   "function approve(address spender, uint256 amount) returns (bool)",
 ])
 
-function chain({ feedAgeS = 100n, usdc = 1_000n * 10n ** 6n, allowance = 0n } = {}) {
+function chain({
+  feedAgeS = 100n,
+  usdc = 1_000n * 10n ** 6n,
+  allowance = 0n,
+  reserves = {} as Record<string, readonly [bigint, bigint]>,
+} = {}) {
   const answer = (functionName: string, result: unknown) => encodeFunctionResult({ abi: ABI, functionName, result } as never)
   const rpc: Rpc = {
     request: async ({ method, params }) => {
@@ -48,7 +53,7 @@ function chain({ feedAgeS = 100n, usdc = 1_000n * 10n ** 6n, allowance = 0n } = 
           return answer("token1", USDC)
         // 100 WETH against 180,000 USDC: $1,800 a WETH, the feed says $2,000.
         case "getReserves":
-          return answer("getReserves", [100n * 10n ** 18n, 180_000n * 10n ** 6n, 0])
+          return answer("getReserves", [...(reserves[target] ?? [100n * 10n ** 18n, 180_000n * 10n ** 6n]), 0])
         case "decimals":
           return answer("decimals", target === WETH ? 18 : target === USDC ? 6 : 8)
         case "latestRoundData":
@@ -129,6 +134,19 @@ describe("rebalancePools", () => {
     ])
   })
 
+  it("does not simulate a pool on stock only an earlier planned swap buys, and says so", async () => {
+    // The first pair trades WETH 10 % under the feed (USDC buys WETH), the second 5 % over (WETH is sold back).
+    const { options, wallets } = chain({ reserves: { [PAIRS[1]!]: [100n * 10n ** 18n, 210_000n * 10n ** 6n] } })
+    const report = await rebalancePools(options, settings())
+    expect(report.pools.map((pool) => [pool.market, pool.status, pool.swap?.sell])).toEqual([
+      ["uni-v2-WETH-USDC-0", "planned", "USDC"],
+      ["uni-v2-WETH-USDC-1", "planned", "WETH"],
+    ])
+    expect(report.pools[1]!.reason).toMatch(/earlier swap/)
+    // The faucet wallet holds no WETH yet: only the first pool's batch could be simulated.
+    expect(wallets.estimate).toHaveBeenCalledTimes(1)
+  })
+
   it("approves the exact amount it sells, never without limit", async () => {
     const { options, estimates } = chain({ allowance: 10n })
     await rebalancePools(options, settings({ only: ["uni-v2-WETH-USDC-0"] }))
@@ -152,6 +170,15 @@ describe("rebalancePools", () => {
     expect(lane.hold).toHaveBeenCalledTimes(3)
     expect(lane.release).toHaveBeenCalledTimes(1)
     expect(wallets.broadcast).toHaveBeenCalledTimes(2)
+  })
+
+  it("keeps the lane while its swap is not in a block yet, so no grant takes the nonce", async () => {
+    const { options, wallets } = chain()
+    wallets.receipt.mockResolvedValue(null as never)
+    const lane = { hold: vi.fn(async () => undefined), release: vi.fn(async () => undefined) }
+    const report = await rebalancePools(options, settings({ dryRun: false, lane }))
+    expect(report.pools.map((pool) => pool.status)).toEqual(["failed", "not-reached"])
+    expect(lane.release).not.toHaveBeenCalled()
   })
 
   it("sends nothing while a grant holds the lane", async () => {

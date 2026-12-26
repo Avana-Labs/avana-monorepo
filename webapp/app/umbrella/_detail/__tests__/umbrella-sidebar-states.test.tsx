@@ -10,6 +10,7 @@ import {
 } from "@/app/lib/umbrella/session"
 import { WrongNetworkStateProvider } from "@/app/lib/web3/wrong-network-context"
 import { UmbrellaSidebar, umbrellaSwapHref } from "../UmbrellaSidebar"
+import { STILL_PENDING } from "@/app/lib/routers/send-messages"
 
 vi.mock("../UmbrellaCoverage", () => ({ UmbrellaRiskMetrics: () => null }))
 
@@ -128,6 +129,13 @@ describe("Umbrella action card states", () => {
       expect(mainButton()).toHaveTextContent("Enter amount")
     },
   )
+
+  it("says a stake still unsettled after the whole wait is pending, never that it went wrong", () => {
+    const transaction = { wallet: WALLET, marketId: "umbrella-gho", action: "stake", amount: units(1), phase: "error", error: STILL_PENDING }
+    renderSidebar(session([entry()], { transaction } as unknown as Partial<UmbrellaSession>))
+    expect(screen.getByText("Still pending")).toBeInTheDocument()
+    expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument()
+  })
 
   it("keeps Wait for cooldown for a stake that is still cooling", () => {
     renderSidebar(

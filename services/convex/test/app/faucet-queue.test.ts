@@ -145,6 +145,26 @@ describe("faucetQueue", () => {
     expect(await leased(q, 1, 2)).toEqual([]);
   });
 
+  test("a hold takes the lane without a job and never a stopped worker's transactions", async () => {
+    const q = setup();
+    await q.join();
+    const hold = (worker: number) => {
+      vi.setSystemTime(Date.now() + 1);
+      return q.t.mutation(api.faucetQueue.lease, { secret, chainId, lane: 0, leaseId: id(worker), take: 1, hold: true });
+    };
+    expect(await hold(9)).toEqual({ state: "leased", jobs: [] });
+    expect(await q.lease(0, 1)).toEqual({ state: "busy" });
+    await q.release(0, 9);
+    // The gas job was never taken: the next worker gets it.
+    const [gas] = await leased(q, 0, 1);
+    expect(gas).toMatchObject({ wallet: WALLET, stage: 0 });
+    await q.sent(0, 1, { hash: hash(1), nonce: 0, jobs: [{ id: gas!.id, steps: [{ step: "gas", detail: "sent" }] }] });
+    vi.setSystemTime(Date.now() + LEASE_MS + 1);
+    // The stopped worker's transaction waits for a worker, not for the hold.
+    expect(await hold(9)).toEqual({ state: "busy" });
+    expect(await q.lease(0, 2)).toMatchObject({ state: "resume", txs: [{ hash: hash(1) }] });
+  });
+
   test("first shares go before anyone's rest", async () => {
     const q = setup();
     await grant(q, ["Loop LP"]);

@@ -19,7 +19,9 @@ vi.mock("wagmi/actions", () => ({
 }))
 vi.mock("@/app/lib/web3/web3-provider", () => ({ wagmiConfig: {} }))
 
-import { connectedBorrowWallet, pendingHashOf, viemRouterChain, viemRouterWallet } from "../chain-execution-viem"
+import { BATCH_WAIT_MS, connectedBorrowWallet, pendingHashOf, viemRouterChain, viemRouterWallet } from "../chain-execution-viem"
+import { STILL_PENDING, StillPendingError } from "@/app/lib/routers/send-messages"
+import { reportChainProgress, resetChainProgress } from "@/app/lib/routers/wallet-steps"
 
 const address = "0x0000000000000000000000000000000000000001"
 
@@ -73,7 +75,7 @@ describe("pendingHashOf", () => {
   })
 })
 
-// A send waits for the wallet's own pending transactions, so its simulation runs on the state they leave (check 112).
+// A send waits for the wallet's own pending transactions, so its simulation runs on the state they leave.
 describe("viemRouterChain settlePending", () => {
   const account = "0x00000000000000000000000000000000000000AA" as const
 
@@ -111,6 +113,26 @@ describe("a sent batch", () => {
     const landed = await viemRouterWallet(client, 11155111, "atomic").batch!.waitForCalls!("b")
     expect(landed).toEqual({ status: "success", hashes: [`0x${"ab".repeat(32)}`] })
     expect(waitForCallsStatus).toHaveBeenCalledTimes(2)
+  })
+
+  it("says still pending, never failed, once the whole wait has passed", async () => {
+    vi.useFakeTimers()
+    try {
+      const waitForCallsStatus = vi.fn(async ({ timeout }: { timeout: number }) => {
+        vi.advanceTimersByTime(timeout)
+        throw Object.assign(new Error("Timed out"), { name: "WaitForCallsStatusTimeoutError" })
+      })
+      const client = { account: { address }, chain: { id: 11155111 }, waitForCallsStatus } as never
+      // The hash the pending view found goes with it, so Activity follows the batch.
+      reportChainProgress({ hash: `0x${"cd".repeat(32)}`, chainId: 11155111 })
+      const error = await viemRouterWallet(client, 11155111, "atomic").batch!.waitForCalls!("b").catch((e: unknown) => e)
+      expect(error).toBeInstanceOf(StillPendingError)
+      expect(error).toMatchObject({ message: STILL_PENDING, hash: `0x${"cd".repeat(32)}` })
+      expect(waitForCallsStatus.mock.calls.reduce((sum, [args]) => sum + args.timeout, 0)).toBe(BATCH_WAIT_MS)
+      resetChainProgress()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("still fails on any other error", async () => {

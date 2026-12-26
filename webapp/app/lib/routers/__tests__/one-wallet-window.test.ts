@@ -360,7 +360,7 @@ describe("which wallets batch", () => {
 })
 
 describe("a batch the wallet turns down, and one-by-one sends", () => {
-  it("leaves the manager's revocation out and keeps the calls under the one planned window", async () => {
+  it("leaves the manager's revocation out and lists the calls that now go one by one", async () => {
     const s = setup("atomic", { [GHO]: { router: 0n } })
     await spokeManagerApproval({ chain: s.chain, wallet: s.wallet, spoke: SPOKE, router: ROUTER, deadline: 1n })
     await buildPull({ chain: s.chain, wallet: s.wallet, spender: ROUTER, permit2: PERMIT2, legs: [{ token: GHO, amount: 100n }], deadline: 1n })
@@ -368,11 +368,13 @@ describe("a batch the wallet turns down, and one-by-one sends", () => {
     vi.mocked(s.batch.sendCalls!).mockRejectedValueOnce(Object.assign(new Error("unsupported"), { code: 5700 }))
     const sent = await sendRouterCall({ chain: s.chain, wallet: s.wallet, call: ROUTER_CALL })
     expect(sent.status).toBe("success")
-    // No window the review did not list: the approval stays, as a signed one does.
+    // The approval stays, as a signed one does.
     expect(s.transactions.map((c) => c.to)).toEqual([SPOKE, GHO, ROUTER])
     expect(manager(s.transactions[0]!)).toEqual([ROUTER, true])
-    expect(walletStepProgress().map((event) => `${event.kind}:${event.phase}`)).toEqual(["transaction:waiting", "transaction:done"])
-    expect(walletStepStatuses([BATCHED_STEP], walletStepProgress())).toEqual(["done"])
+    const log = walletStepProgress()
+    const replan = log.find((event) => event.replan)?.replan
+    expect(replan?.map((step) => step.kind)).toEqual(["approve", "approve", "transaction"])
+    expect(walletStepStatuses([...replan!], log)).toEqual(["done", "done", "done"])
   })
 
   it("plans and sends without a batch once a wallet turned one down", async () => {
@@ -382,6 +384,54 @@ describe("a batch the wallet turns down, and one-by-one sends", () => {
     markBatchRefused(OWNER, 11155111)
     expect(supportsAtomicBatch(await cachedCapabilities(key, ask))).toBe(false)
     expect(ask).toHaveBeenCalledTimes(1)
+  })
+
+  it("asks again after a locked wallet or a turned-down request, never caching it as no batches", async () => {
+    const ask = vi
+      .fn<() => Promise<unknown>>()
+      .mockRejectedValueOnce(Object.assign(new Error("User rejected the request."), { code: 4001 }))
+      .mockRejectedValueOnce(Object.assign(new Error("Request timed out"), { code: -32603 }))
+      .mockResolvedValue({ atomic: { status: "supported" } })
+    const key = { connectorId: "io.example", account: OWNER, chainId: 11155111 }
+    expect(await cachedCapabilities(key, ask)).toBeNull()
+    expect(await cachedCapabilities(key, ask)).toBeNull()
+    expect(supportsAtomicBatch(await cachedCapabilities(key, ask))).toBe(true)
+    expect(supportsAtomicBatch(await cachedCapabilities(key, ask))).toBe(true)
+    expect(ask).toHaveBeenCalledTimes(3)
+  })
+
+  it("caches a wallet whose method is missing by its code", async () => {
+    const ask = vi.fn(async () => {
+      throw Object.assign(new Error("x"), { code: -32601 })
+    })
+    const key = { connectorId: "io.example", account: OWNER, chainId: 5 }
+    expect(await cachedCapabilities(key, ask)).toBeNull()
+    expect(await cachedCapabilities(key, ask)).toBeNull()
+    expect(ask).toHaveBeenCalledTimes(1)
+  })
+
+  it("remembers a refused batch across a reload of the tab", async () => {
+    const store = new Map<string, string>()
+    vi.stubGlobal("window", {
+      sessionStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => void store.set(k, v),
+        removeItem: (k: string) => void store.delete(k),
+      },
+    })
+    try {
+      markBatchRefused(OWNER, 11155111)
+      vi.resetModules()
+      const fresh = await import("@/app/lib/routers/atomic-batch")
+      const ask = vi.fn(async () => ({ atomic: { status: "supported" } }))
+      const key = { connectorId: "io.example", account: OWNER, chainId: 11155111 }
+      expect(fresh.supportsAtomicBatch(await fresh.cachedCapabilities(key, ask))).toBe(false)
+      expect(ask).not.toHaveBeenCalled()
+      expect(fresh.supportsAtomicBatch(await fresh.cachedCapabilities({ ...key, chainId: 1 }, ask))).toBe(true)
+    } finally {
+      setCallModeProbe(undefined)
+      vi.unstubAllGlobals()
+    }
   })
 
   it("asks a wallet without EIP-5792 for its capabilities once per session", async () => {

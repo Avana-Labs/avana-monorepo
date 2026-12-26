@@ -85,7 +85,7 @@ export type RouterChain = RouterReads & {
   }): Promise<{ ok: true; data: Hex; gasUsed?: bigint; gasUsedByCall?: bigint[] } | { ok: false; error: unknown } | null>
   /**
    * Waits, for a bounded time, until `account` has no transaction of its own left to be mined. A call simulated while
-   * one is pending is simulated on the state before it, and can revert on the state after it (check 112).
+   * one is pending is simulated on the state before it, and can revert on the state after it.
    */
   settlePending?(account: Address): Promise<void>
   /** `eth_estimateGas` from `account`; null when the node cannot estimate. */

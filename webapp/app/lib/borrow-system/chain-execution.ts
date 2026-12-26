@@ -10,6 +10,7 @@ import { TRANSACTION_STEP, walletWindows, type WalletStep } from "@/app/lib/rout
 import { ROUTERS_UNAVAILABLE, routerAddresses, type RouterAddresses } from "@/app/lib/routers/router-addresses"
 import { RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
 import { executedTokenAmount } from "@/app/lib/routers/token-transfers"
+import { PLEDGE_REVERTED, sendMessageOf } from "@/app/lib/routers/send-messages"
 import type { ChainBorrowRefs, ChainMarketRef, PledgeableLp } from "@/app/lib/borrow-system/chain-refs"
 import type { ActionResult, TransactionActionType, TransactionIntent, TransactionPreview } from "@/app/lib/borrow-system/contracts"
 import type { BorrowSystemState } from "@/app/lib/borrow-system/model"
@@ -277,7 +278,7 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
       if (wallet.batch?.mode === "atomic") wallet.batch.queued.push({ ...pledgeTx, step: { kind: "transaction", purpose: "pledge" } })
       else {
         const pledged = await sendRouterCall({ chain, wallet, call: pledgeTx, onSubmitted: record("pledge") })
-        if (pledged.status !== "success") return result(deps, intent, "failed", pledged.hash, { chainId, error: "The pledge reverted." })
+        if (pledged.status !== "success") return result(deps, intent, "failed", pledged.hash, { chainId, error: PLEDGE_REVERTED })
       }
     }
     const call = plan.call
@@ -324,7 +325,9 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
     if (isUserRejection(error))
       return result(deps, intent, "failed", "", { ...(chainId ? { chainId } : {}), error: "You rejected the transaction." })
     const message =
-      error instanceof CurrentActionError || error instanceof RouterCallRejectedError ? error.message : "The transaction failed."
+      error instanceof CurrentActionError || error instanceof RouterCallRejectedError
+        ? error.message
+        : (sendMessageOf(error) ?? "The transaction failed.")
     return result(deps, intent, "failed", "", { ...(chainId ? { chainId } : {}), error: message })
   }
 }

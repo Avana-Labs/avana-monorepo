@@ -125,8 +125,21 @@ export function sandboxLoopParameters(snapshot: readonly SandboxParameter[] | nu
   const ids = new Set(fromSnapshot.map((parameter) => parameter.id))
   return [...fromSnapshot, ...catalog.filter((entry) => !ids.has(entry.id))]
     .filter((parameter) => reported(parameter.value))
-    .map((parameter) => (parameter.id === "collateralFactor" ? { ...parameter, label: "Max LTV", value: loopMaxLtv(market) } : parameter))
+    .map((parameter) =>
+      parameter.id === "collateralFactor"
+        ? { ...parameter, label: "Max LTV", value: loopMaxLtv(market) }
+        : parameter.id === "liquidationThreshold"
+          ? { ...parameter, label: LIQUIDATION_AT }
+          : parameter,
+    )
 }
+
+/** The liquidation threshold under the one name the risk metrics use too. */
+const LIQUIDATION_AT = "Liquidation at"
+const THRESHOLD_NAME = "Liquidation threshold"
+
+/** A changelog entry's parameter under the page's name for it. */
+const pageName = (name: string) => (name.trim().toLowerCase() === THRESHOLD_NAME.toLowerCase() ? LIQUIDATION_AT : name)
 
 /** The max liquidation bonus (0..1) the parameters list: the top of the "2.50% – 5.00%" range. */
 export function maxLiquidationBonus(parameters: readonly SandboxParameter[], market: LoopMarket): number {
@@ -175,20 +188,29 @@ export function sandboxLoopChangelog(
   const entries = changelog ?? []
   // Governance sets the collateral factor itself, not the Max LTV the parameters derive from it.
   const factor = { id: "collateralFactor", label: "Collateral factor", value: pct(market.collateralFactor) }
-  const governed = parameters.map((parameter) => (parameter.id === "collateralFactor" ? { ...parameter, ...factor } : parameter))
-  if (entries.length === 0) return catalogChangelog(governed, market)
+  const governed = parameters.map((parameter) =>
+    parameter.id === "collateralFactor"
+      ? { ...parameter, ...factor }
+      : parameter.id === "liquidationThreshold"
+        ? { ...parameter, label: THRESHOLD_NAME }
+        : parameter,
+  )
+  const named = (list: SandboxChangelog): SandboxChangelog => list.map((entry) => ({ ...entry, parameter: pageName(entry.parameter) }))
+  if (entries.length === 0) return named(catalogChangelog(governed, market))
   const aligned = new Set(["collateralFactor", "liquidationThreshold"])
   const byLabel = new Map(
     governed.filter((parameter) => aligned.has(parameter.id)).map((p) => [p.label.toLowerCase(), p.value] as const),
   )
   const seen = new Set<string>()
-  return entries.map((entry) => {
-    const key = entry.parameter.toLowerCase()
-    const current = byLabel.get(key)
-    if (current === undefined || seen.has(key)) return entry
-    seen.add(key)
-    return { ...entry, current }
-  })
+  return named(
+    entries.map((entry) => {
+      const key = entry.parameter.toLowerCase()
+      const current = byLabel.get(key)
+      if (current === undefined || seen.has(key)) return entry
+      seen.add(key)
+      return { ...entry, current }
+    }),
+  )
 }
 
 /** The risk card: the snapshot's assessment (a summary of the market's catalog values when the snapshot has none) with the Loop row's max leverage, collateral factor and threshold, and the Risk Module rows of the market's snapshot figures, its capacity used read against the parameters' Deposit capacity. */

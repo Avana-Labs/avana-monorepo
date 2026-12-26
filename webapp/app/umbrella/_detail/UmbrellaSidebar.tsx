@@ -32,6 +32,7 @@ import { UMBRELLA_FEE_ACTIONS, type UmbrellaAction } from "@/app/lib/umbrella/fe
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { isSandboxPage } from "@/app/lib/network-mode/client"
 import { CANCELLED_REASON, resetWalletStepProgress, type WalletStep } from "@/app/lib/routers/wallet-steps"
+import { STILL_PENDING } from "@/app/lib/routers/send-messages"
 import { SWAP_ASSETS } from "@/app/lib/swap-system/catalog"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
@@ -595,13 +596,15 @@ export function UmbrellaSidebar({
         animateDetails={false}
         allowAssetSwitchWhenReadOnly
         outcome={
-          currentTransaction?.error
-            ? {
-                tone: "error",
-                title: "Something went wrong",
-                message: isWalletCancel(currentTransaction.error) ? CANCELLED_REASON : currentTransaction.error,
-              }
-            : null
+          currentTransaction?.error === STILL_PENDING
+            ? { tone: "pending", title: "Still pending", message: STILL_PENDING }
+            : currentTransaction?.error
+              ? {
+                  tone: "error",
+                  title: "Something went wrong",
+                  message: isWalletCancel(currentTransaction.error) ? CANCELLED_REASON : currentTransaction.error,
+                }
+              : null
         }
       />
     ),

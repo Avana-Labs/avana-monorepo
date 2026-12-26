@@ -62,7 +62,8 @@ export interface StockReport {
 export interface FaucetQueue {
   join(chainId: number, request: { chain: ChainKey; wallet: Address; lanes: number; gas: boolean; network?: string; lines?: readonly string[] }): Promise<JoinResult>
   view(chainId: number, wallet: Address): Promise<QueueView>
-  lease(chainId: number, lane: number, leaseId: string, take: number): Promise<LeaseResult>
+  /** `hold`: the lane only, no job and never a lapsed lease's transactions (a pool rebalance). */
+  lease(chainId: number, lane: number, leaseId: string, take: number, options?: { hold?: boolean }): Promise<LeaseResult>
   sent(chainId: number, lane: number, leaseId: string, tx: { hash: string; nonce: number; jobs: readonly QueuePart[] }): Promise<{ readonly ok: boolean }>
   settle(chainId: number, lane: number, leaseId: string, hash: string): Promise<{ readonly ok: boolean }>
   release(chainId: number, lane: number, leaseId: string, how: { failed: readonly QueuePart[]; tried: boolean; keep: boolean }): Promise<{ readonly ok: boolean }>
@@ -80,7 +81,8 @@ export function convexFaucetQueue(client: ConvexHttpClient, secret: string): Fau
     join: (chainId, { lines, network, ...rest }) =>
       client.mutation(queue.join, { secret, chainId, ...rest, ...(network ? { network } : {}), ...(lines ? { lines: [...lines] } : {}) }, { skipQueue: true }),
     view: (chainId, wallet) => client.query(queue.view, { secret, chainId, wallet }),
-    lease: (chainId, lane, leaseId, take) => client.mutation(queue.lease, { secret, chainId, lane, leaseId, take }, { skipQueue: true }),
+    lease: (chainId, lane, leaseId, take, options) =>
+      client.mutation(queue.lease, { secret, chainId, lane, leaseId, take, ...(options?.hold ? { hold: true } : {}) }, { skipQueue: true }),
     sent: (chainId, lane, leaseId, tx) => client.mutation(queue.sent, { secret, chainId, lane, leaseId, hash: tx.hash, nonce: tx.nonce, jobs: partsOf(tx.jobs) }, { skipQueue: true }),
     settle: (chainId, lane, leaseId, hash) => client.mutation(queue.settle, { secret, chainId, lane, leaseId, hash }, { skipQueue: true }),
     release: (chainId, lane, leaseId, how) =>

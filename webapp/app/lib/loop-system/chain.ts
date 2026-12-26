@@ -25,6 +25,7 @@ import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/
 import { buildPull, NO_PULL, planPullSteps, planRouterPull, type RouterChain, type RouterPull, type RouterWallet } from "@/app/lib/routers/pull"
 import { TRANSACTION_STEP, walletWindows, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import { tokensReceived } from "@/app/lib/routers/token-transfers"
+import { PLEDGE_REVERTED, sendMessageOf } from "@/app/lib/routers/send-messages"
 import type { TokenFigure } from "@/app/lib/action-system/wallet-flow"
 import { ROUTERS_UNAVAILABLE, routerAddresses, type RouterAddresses } from "@/app/lib/routers/router-addresses"
 import { feeNeededMessage, walletBalance } from "@/app/lib/routers/fee-balance"
@@ -1488,7 +1489,7 @@ export async function executeLoopReviewed(
       else {
         const pledged = await sendRouterCall({ chain, wallet, call: pledgeTx, onSubmitted: record("pledge") })
         if (pledged.status !== "success") {
-          return result(deps, intent, "failed", pledged.hash, { chainId: reviewed.chainId, error: "The pledge reverted." })
+          return result(deps, intent, "failed", pledged.hash, { chainId: reviewed.chainId, error: PLEDGE_REVERTED })
         }
       }
     }
@@ -1530,7 +1531,7 @@ export async function executeLoopReviewed(
     }
     if (isUserRejection(error))
       return result(deps, intent, "failed", "", { chainId: reviewed.chainId, error: "You rejected the transaction." })
-    return result(deps, intent, "failed", "", { chainId: reviewed.chainId, error: "The transaction failed." })
+    return result(deps, intent, "failed", "", { chainId: reviewed.chainId, error: sendMessageOf(error) ?? "The transaction failed." })
   }
 }
 

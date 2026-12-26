@@ -24,8 +24,11 @@ export type WalletStep = {
   symbol?: string
   /** Token setup the wallet gives once (Permit2 approvals): later actions skip it. */
   oneTime?: boolean
-  /** What a signature or approval grants when it is not the token transfer; what a transaction before the last does. */
-  purpose?: "manager" | "nft" | "pledge" | "wrap"
+  /**
+   * What a signature or approval grants when it is not the token transfer; what a transaction before the last does
+   * (`transfer`: a swap's input sent to the router inside its batch).
+   */
+  purpose?: "manager" | "nft" | "pledge" | "wrap" | "transfer"
   /** The one window of an atomic batch: the setup and the router call together. */
   batched?: boolean
   /** The steps a batched window holds, in order, the router call last. */
@@ -33,7 +36,14 @@ export type WalletStep = {
 }
 
 export type WalletStepPhase = "waiting" | "done"
-export type WalletStepEvent = { kind: WalletStepKind; token?: Address; purpose?: WalletStep["purpose"]; phase: WalletStepPhase }
+export type WalletStepEvent = {
+  kind: WalletStepKind
+  token?: Address
+  purpose?: WalletStep["purpose"]
+  phase: WalletStepPhase
+  /** The prompts still to come, in place of the planned ones not done yet (a batch the wallet turned down). */
+  replan?: readonly WalletStep[]
+}
 export type WalletStepStatus = "pending" | WalletStepPhase
 
 export const TRANSACTION_STEP: WalletStep = { kind: "transaction" }
@@ -140,6 +150,11 @@ export function reportWalletStep(event: WalletStepEvent) {
   publish([...events, event])
 }
 
+/** The wallet turned the planned batch down: `steps` are the prompts that now come instead, in order. */
+export function reportWalletReplan(steps: readonly WalletStep[]) {
+  publish([...events, { kind: "transaction", phase: "waiting", replan: [...steps] }])
+}
+
 export function walletStepProgress(): readonly WalletStepEvent[] {
   return events
 }
@@ -161,6 +176,7 @@ export function eventMatchesStep(step: WalletStep, event: WalletStepEvent): bool
 export function walletStepStatuses(steps: readonly WalletStep[], log: readonly WalletStepEvent[]): WalletStepStatus[] {
   const statuses: WalletStepStatus[] = steps.map(() => "pending")
   for (const event of log) {
+    if (event.replan) continue
     const index = steps.findIndex(
       (step, i) => eventMatchesStep(step, event) && (event.phase === "waiting" ? statuses[i] === "pending" : statuses[i] !== "done"),
     )

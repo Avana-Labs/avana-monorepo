@@ -473,6 +473,8 @@ export function mapBorrowSupplyPreviewToActionUi(
     collateralSymbol: string
     borrowSymbol: string
     collateralFactorPct: number
+    /** The market's liquidation threshold: Max LTV keeps the safe margin under it, as the tables do. */
+    liquidationThresholdPct?: number
     riskPremiumPct?: number | null
     availableUsd: readonly [number, number]
     borrowableAssetsLabel: string
@@ -519,7 +521,7 @@ export function mapBorrowSupplyPreviewToActionUi(
     amountUsdLabel: formatActionUsd(pledgeUsd, { exact: true }),
     // "Max LTV" as the tables show it: the safe borrow limit; the collateral factor is "Liquidation at".
     rateLabel: "Max LTV",
-    rateValue: formatMaxLtvPct(options.collateralFactorPct),
+    rateValue: formatMaxLtvPct(options.collateralFactorPct, options.liquidationThresholdPct),
     marketLabel: "Market",
     marketValue: options.marketLabel,
     balanceLabel: maxPledgeUsd > 0 ? "Wallet balance" : "Borrow power",

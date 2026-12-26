@@ -396,6 +396,8 @@ export async function rebalancePools(options: ChainGrantOptions, settings: Rebal
   const planned = new Map<string, bigint>()
   const lane = !settings.dryRun && pending.length > 0 ? settings.lane : undefined
   let held = false
+  // A swap sent and not yet in a block keeps the lane: its lease runs out on its own, so no grant takes the nonce.
+  let inFlight = false
   if (lane) {
     try {
       await lane.hold()
@@ -414,8 +416,11 @@ export async function rebalancePools(options: ChainGrantOptions, settings: Rebal
       }
       try {
         const stock = new Map<string, bigint>()
+        const onChain = new Map<string, bigint>()
         for (const token of [state.token0, state.token1]) {
-          const held = (await tokenBalance(rpc, token.address, wallet)) + (planned.get(token.address) ?? 0n)
+          const balance = await tokenBalance(rpc, token.address, wallet)
+          const held = balance + (planned.get(token.address) ?? 0n)
+          onChain.set(token.address, balance)
           stock.set(token.address, held > 0n ? held : 0n)
         }
         const plan = planSwap(state, target, (token) => stock.get(token.address) ?? 0n, Math.max(0, Math.min(settings.maxUsdPerPool, settings.maxUsdTotal - spentUsd)))
@@ -436,12 +441,14 @@ export async function rebalancePools(options: ChainGrantOptions, settings: Rebal
         }
         const calls = await swapCalls(rpc, m, state, plan, wallet, minimum, deadline)
         if (settings.dryRun) {
-          // The batch is simulated as the faucet wallet would send it: a swap that would revert says so now.
-          await wallets.estimate(0, calls)
+          // The batch is simulated as the faucet wallet would send it: a swap that would revert says so now. One that
+          // sells what an earlier planned swap buys cannot be: the chain does not hold that stock yet.
+          const ahead = plan.swap.amountIn > (onChain.get(plan.sell.address) ?? 0n)
+          if (!ahead) await wallets.estimate(0, calls)
           spentUsd += plan.usd
           planned.set(plan.sell.address, (planned.get(plan.sell.address) ?? 0n) - plan.swap.amountIn)
           planned.set(plan.buy.address, (planned.get(plan.buy.address) ?? 0n) + plan.swap.amountOut)
-          reports.push({ ...head, status: "planned", swap })
+          reports.push({ ...head, status: "planned", swap, ...(ahead ? { reason: `sells ${plan.sell.symbol} an earlier swap buys: not simulated` } : {}) })
           continue
         }
         // The lane's lease runs out on its own: it is taken again before every send.
@@ -458,7 +465,10 @@ export async function rebalancePools(options: ChainGrantOptions, settings: Rebal
           ...(sent.status === "reverted" ? { reason: "the swap reverted" } : sent.status === null ? { reason: "sent, not in a block yet" } : {}),
         })
         // One transaction in flight at a time: a swap still waiting for its block ends the run.
-        if (sent.status === null) stopped = "the last swap is not in a block yet: run again in a minute"
+        if (sent.status === null) {
+          inFlight = true
+          stopped = "the last swap is not in a block yet: run again in a minute"
+        }
       } catch (error) {
         reports.push({ ...head, status: "failed", reason: messageOf(error) })
         // Without the lane no more sends: a grant may be on the faucet wallet's nonce.
@@ -466,7 +476,7 @@ export async function rebalancePools(options: ChainGrantOptions, settings: Rebal
       }
     }
   } finally {
-    if (lane && held) await lane.release().catch(() => undefined)
+    if (lane && held && !inFlight) await lane.release().catch(() => undefined)
   }
   return { chainId: options.chainId, wallet, dryRun: settings.dryRun, toleranceBps: settings.toleranceBps, pools: reports }
 }

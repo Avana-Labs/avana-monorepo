@@ -2,6 +2,7 @@ import type { Account, Chain, PublicClient, Transport, WalletClient } from "viem
 import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { walletCallMode, type BatchKind, type CallMode } from "@/app/lib/routers/atomic-batch"
 import type { CallQueue, RouterChain, RouterWallet } from "@/app/lib/routers/pull"
+import { StillPendingError } from "@/app/lib/routers/send-messages"
 import { chainProgress, reportChainProgress, trackWalletRequest } from "@/app/lib/routers/wallet-steps"
 
 /** How long a send waits for the wallet's own pending transactions, and how often it looks (Sepolia blocks are 12 s). */
@@ -112,9 +113,14 @@ function showPendingHash(chainId: number, account: string) {
 /** How long one look at a sent batch's status lasts before the next (Sepolia blocks are 12 s). */
 const BATCH_TIMEOUT_MS = 300_000
 
+/** How long the card follows a sent batch in all; after that it says the batch is still pending, never failed. */
+export const BATCH_WAIT_MS = 900_000
+
 /** A call queue over a viem wallet client: `wallet_sendCalls` with `forceAtomic`, followed with `wallet_getCallsStatus`. */
 function viemCallQueue(client: WalletClient<Transport, Chain, Account>, mode: CallMode): CallQueue {
   if (mode === "sequential") return { mode, queued: [], after: [] }
+  // The hash on the pending view before this batch was sent: a later one is the batch's.
+  let shownBefore: string | undefined
   return {
     mode,
     queued: [],
@@ -128,14 +134,23 @@ function viemCallQueue(client: WalletClient<Transport, Chain, Account>, mode: Ca
           calls: calls.map(({ to, data, value }) => ({ to, data, ...(value ? { value } : {}) })),
         }),
       )
+      shownBefore = chainProgress().hash
       reportChainProgress({ sentAt: Date.now(), chainId: client.chain.id })
       showPendingHash(client.chain.id, client.account.address)
       return id
     },
     async waitForCalls(id) {
+      const until = Date.now() + BATCH_WAIT_MS
       for (;;) {
+        const left = until - Date.now()
+        if (left <= 0) {
+          // The hash the pending view found, or the chain's pending block's: Activity follows it from there.
+          const shown = chainProgress().hash
+          const hash = shown && shown !== shownBefore ? shown : await pendingHashOf(chainPublicClient(client.chain.id), client.account.address)
+          throw new StillPendingError((hash ?? undefined) as `0x${string}` | undefined)
+        }
         try {
-          const { status, receipts } = await client.waitForCallsStatus({ id, timeout: BATCH_TIMEOUT_MS })
+          const { status, receipts } = await client.waitForCallsStatus({ id, timeout: Math.min(BATCH_TIMEOUT_MS, left) })
           const last = receipts?.at(-1)
           if (last) reportChainProgress({ hash: last.transactionHash, block: last.blockNumber, chainId: client.chain.id })
           return { status: status === "success" ? "success" : "reverted", hashes: (receipts ?? []).map((r) => r.transactionHash) }

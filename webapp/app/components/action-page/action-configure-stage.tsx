@@ -53,7 +53,7 @@ type ActionConfigureStageProps = {
   receiveWeth?: boolean
   onReceiveWethChange?: (value: boolean) => void
   isPending?: boolean
-  outcome?: { tone: "error" | "success"; title: string; message: string } | null
+  outcome?: { tone: "error" | "success" | "pending"; title: string; message: string } | null
   assetOptions?: ActionAssetOption[]
   selectedAssetId?: string
   onAssetSelect?: (id: string) => void

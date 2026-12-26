@@ -42,6 +42,18 @@ describe("Sandbox Loop detail data", () => {
     }
   })
 
+  it("names the liquidation threshold \"Liquidation at\" in the parameters and the changelog, as the risk metrics do", async () => {
+    const parameters = sandboxLoopParameters((await read("multiply/riskParameters:getRiskParameters")).parameters, market)
+    expect(parameters.find((p) => p.id === "liquidationThreshold")?.label).toBe("Liquidation at")
+    expect(parameters.some((p) => p.label === "Liquidation threshold")).toBe(false)
+    const content = await read("multiply/content:getContent")
+    for (const changelog of [sandboxLoopChangelog(content.changelog, parameters, market), sandboxLoopChangelog([], parameters, market)]) {
+      expect(changelog.some((entry) => entry.parameter === "Liquidation threshold")).toBe(false)
+      const newest = changelog.find((entry) => entry.parameter === "Liquidation at")
+      expect(newest?.current).toBe(`${(market.liquidationThreshold! * 100).toFixed(2)}%`)
+    }
+  })
+
   it("gives the risk card the Loop row's figures and the Risk Module rows", async () => {
     const parameters = sandboxLoopParameters((await read("multiply/riskParameters:getRiskParameters")).parameters, market)
     const snapshot = await resolveSnapshotQuery("markets:getMarketSnapshot", { scope: "multiply", slug: SLUG })

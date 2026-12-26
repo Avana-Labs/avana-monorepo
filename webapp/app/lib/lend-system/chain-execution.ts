@@ -12,6 +12,7 @@ import { TRANSACTION_STEP, walletWindows, type WalletStep } from "@/app/lib/rout
 import { ROUTERS_UNAVAILABLE, routerAddresses, type RouterAddresses } from "@/app/lib/routers/router-addresses"
 import { RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
 import { executedTokenAmount } from "@/app/lib/routers/token-transfers"
+import { sendMessageOf } from "@/app/lib/routers/send-messages"
 import type { LendHubAssetRef } from "@/app/lib/lend-system/chain-lend-refs"
 import type { LendActionResult, LendTransactionIntent, LendTransactionPreview } from "@/app/lib/lend-system/contracts"
 import type { LendSystemState } from "@/app/lib/lend-system/model"
@@ -367,7 +368,8 @@ export async function executeLendOnChain(deps: LendExecutionDeps, intent: LendTr
     return result(deps, intent, "success", sent.hash, undefined, true, executed === null ? undefined : Number(formatUnits(executed, asset.decimals)))
   } catch (error) {
     if (isUserRejection(error)) return result(deps, intent, "failed", "", "You rejected the transaction.")
-    const message = error instanceof ActionError || error instanceof RouterCallRejectedError ? error.message : "The transaction failed."
+    const message =
+      error instanceof ActionError || error instanceof RouterCallRejectedError ? error.message : (sendMessageOf(error) ?? "The transaction failed.")
     return result(deps, intent, "failed", "", message)
   }
 }

@@ -129,4 +129,25 @@ describe("processingSteps", () => {
     expect(sent).toEqual([{ kind: "transaction", state: "confirming", hash: TX_HASH }])
     expect(processingSteps({ planned, log, hashes: [APPROVE_HASH, TX_HASH], mined: TX_HASH })[0]!.state).toBe("done")
   })
+
+  it("lists the prompts that replace a batch the wallet turned down, in order, named as planned", () => {
+    const planned: WalletStep[] = [
+      { kind: "transaction", batched: true, setup: [{ kind: "approve", token: GHO, symbol: "GHO" }, { kind: "transaction" }] },
+    ]
+    const log: WalletStepEvent[] = [
+      { kind: "transaction", phase: "waiting" },
+      { kind: "transaction", phase: "waiting", replan: [{ kind: "approve", token: GHO }, { kind: "transaction" }] },
+      { kind: "approve", token: GHO, phase: "waiting" },
+    ]
+    const steps = processingSteps({ planned, log, hashes: [] })
+    expect(steps.map((step) => [step.kind, step.symbol, step.extra])).toEqual([
+      ["approve", "GHO", undefined],
+      ["transaction", undefined, undefined],
+    ])
+    expect(states(steps)).toEqual(["wallet", "waiting"])
+    log.push({ kind: "approve", token: GHO, phase: "done" }, { kind: "transaction", phase: "waiting" })
+    const sent = processingSteps({ planned, log, hashes: [APPROVE_HASH, TX_HASH] })
+    expect(sent.map((step) => step.hash)).toEqual([APPROVE_HASH, TX_HASH])
+    expect(states(sent)).toEqual(["done", "confirming"])
+  })
 })

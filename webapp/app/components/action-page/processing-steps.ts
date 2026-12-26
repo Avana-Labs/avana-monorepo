@@ -41,10 +41,23 @@ export function processingSteps({
 }): ProcessingStep[] {
   const base: WalletStep[] = planned?.length ? [...planned] : []
   if (!base.some((step) => step.kind === "transaction")) base.push({ kind: "transaction" })
-  const rows: Row[] = base.map((step) => ({ step, extra: false, status: "pending", started: -1 }))
+  let rows: Row[] = base.map((step) => ({ step, extra: false, status: "pending", started: -1 }))
 
   let order = 0
   for (const event of log) {
+    if (event.replan) {
+      // The planned rows not done give way to the prompts that come instead, named as the plan named their tokens.
+      const named = rows.flatMap((row) => [row.step, ...(row.step.setup ?? [])]).filter((step) => step.token && step.symbol)
+      const symbolOf = (token: Address) => named.find((one) => one.token!.toLowerCase() === token.toLowerCase())?.symbol
+      rows = [
+        ...rows.filter((row) => row.status === "done"),
+        ...event.replan.map((step): Row => {
+          const symbol = step.symbol ?? (step.token ? symbolOf(step.token) : undefined)
+          return { step: symbol ? { ...step, symbol } : step, extra: false, status: "pending", started: -1 }
+        }),
+      ]
+      continue
+    }
     const open = (row: Row) => (event.phase === "waiting" ? row.status === "pending" : row.status !== "done")
     const reported: WalletStep = { kind: event.kind, ...(event.token ? { token: event.token } : {}), ...(event.purpose ? { purpose: event.purpose } : {}) }
     let index = rows.findIndex((row) => eventMatchesStep(row.step, event) && open(row))

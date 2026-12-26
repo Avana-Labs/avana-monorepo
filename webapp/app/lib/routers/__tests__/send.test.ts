@@ -25,7 +25,7 @@ describe("sendRouterCall", () => {
     expect(sendTransaction).toHaveBeenCalledWith({ to: TO, data: "0x1234", gas: 250_000n })
   })
 
-  it("waits for the wallet's pending transactions, then simulates, then asks the wallet (check 112)", async () => {
+  it("waits for the wallet's pending transactions, then simulates, then asks the wallet", async () => {
     const { chain, wallet, sendTransaction } = fixtures(null)
     const order: string[] = []
     let settle!: () => void

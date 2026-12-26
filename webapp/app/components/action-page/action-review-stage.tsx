@@ -2,6 +2,7 @@
 
 import { type ReactNode, useEffect, useRef, useSyncExternalStore } from "react"
 import { actionFailure, reportActionFailure, subscribeActionFailure } from "@/app/lib/routers/wallet-steps"
+import { STILL_PENDING } from "@/app/lib/routers/send-messages"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { resolveActionAmountCardProps } from "@/app/lib/action-system/action-amount-display"
 import { ActionOutcomeBanner, ActionRiskBanner } from "@/app/components/action-page/action-banners"
@@ -233,7 +234,11 @@ export function ActionReviewStage({
       {/* The one failure notice, under the buttons: a cancel in the wallet, a revert or an error, amounts kept. */}
       {failure ? (
         <div role="alert" data-testid="action-failure-notice" ref={(node) => node?.scrollIntoView?.({ block: "nearest" })}>
-          <ActionOutcomeBanner tone="error" title="Something went wrong" message={failure} />
+          {failure === STILL_PENDING ? (
+            <ActionOutcomeBanner tone="pending" title="Still pending" message={failure} />
+          ) : (
+            <ActionOutcomeBanner tone="error" title="Something went wrong" message={failure} />
+          )}
         </div>
       ) : null}
     </div>

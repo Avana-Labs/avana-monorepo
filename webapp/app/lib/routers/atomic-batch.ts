@@ -66,9 +66,55 @@ const refused = new Set<string>()
 
 const accountChain = (account: string, chainId: number) => `:${account.toLowerCase()}:${chainId}`
 
+/** Where a refusal outlives a reload in the tab, for an hour: a wallet may learn batches later. */
+const REFUSED_KEY = "avana:batch-refused"
+const REFUSED_FOR_MS = 60 * 60 * 1000
+
+function keptRefusals(): Record<string, number> {
+  try {
+    const value: unknown = JSON.parse(window.sessionStorage.getItem(REFUSED_KEY) ?? "{}")
+    if (!value || typeof value !== "object") return {}
+    const now = Date.now()
+    return Object.fromEntries(
+      Object.entries(value).filter((entry): entry is [string, number] => typeof entry[1] === "number" && now - entry[1] < REFUSED_FOR_MS),
+    )
+  } catch {
+    return {}
+  }
+}
+
+function wasRefused(tail: string): boolean {
+  if (refused.has(tail)) return true
+  if (typeof window === "undefined" || !(tail in keptRefusals())) return false
+  refused.add(tail)
+  return true
+}
+
 /** A wallet turned a batch down as unsupported: its later actions on that chain are planned and sent without one. */
 export function markBatchRefused(account: string, chainId: number) {
-  refused.add(accountChain(account, chainId))
+  const tail = accountChain(account, chainId)
+  refused.add(tail)
+  if (typeof window === "undefined") return
+  try {
+    window.sessionStorage.setItem(REFUSED_KEY, JSON.stringify({ ...keptRefusals(), [tail]: Date.now() }))
+  } catch {
+    // Storage full or blocked: the refusal holds for this page.
+  }
+}
+
+/** JSON-RPC and EIP-1193 codes for a method the wallet does not have. */
+const METHOD_MISSING_CODES = new Set([4200, -32601, -32004])
+
+/**
+ * Whether a failed `wallet_getCapabilities` means the wallet has no such method (so no batches), not a wallet that is
+ * locked, still starting or turned the request down, which is asked again on the next action.
+ */
+export function isMethodMissing(error: unknown): boolean {
+  for (let e = error as { code?: unknown; message?: unknown; cause?: unknown } | undefined, depth = 0; e && depth < 8; e = e.cause as typeof e, depth++) {
+    if (typeof e.code === "number" && METHOD_MISSING_CODES.has(e.code)) return true
+    if (typeof e.message === "string" && /not supported|unsupported|not implemented|method not found|does not exist/i.test(e.message)) return true
+  }
+  return false
 }
 
 /** The capabilities `connectedWalletCallMode` reads, through the session's cache. */
@@ -77,15 +123,16 @@ export async function cachedCapabilities(
   ask: () => Promise<unknown>,
 ): Promise<Capabilities> {
   const tail = accountChain(key.account, key.chainId)
-  if (refused.has(tail)) return { atomic: { status: "unsupported" } }
+  if (wasRefused(tail)) return { atomic: { status: "unsupported" } }
   const id = `${key.connectorId}${tail}`
   const kept = cached.get(id)
   if (kept !== undefined) return kept
   let capabilities: Capabilities
   try {
     capabilities = ((await ask()) ?? null) as Capabilities
-  } catch {
-    // A wallet without EIP-5792 (or a refused request): no batches, and not asked again this session.
+  } catch (error) {
+    // A wallet without EIP-5792: no batches, and not asked again this session. Any other failure: no batch this time.
+    if (!isMethodMissing(error)) return null
     capabilities = null
   }
   cached.set(id, capabilities)
@@ -118,4 +165,5 @@ export function setCallModeProbe(next: Probe | undefined) {
   probe = next ?? connectedWalletCallMode
   cached.clear()
   refused.clear()
+  if (typeof window !== "undefined") window.sessionStorage.removeItem(REFUSED_KEY)
 }

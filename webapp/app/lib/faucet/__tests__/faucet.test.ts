@@ -32,12 +32,17 @@ afterEach(() => {
 
 describe("Faucet", () => {
   it("holds the faucet wallet's lane for a pool rebalance, so no grant sends on its nonce meanwhile", async () => {
-    const { faucet, queue } = setup()
+    const { faucet, queue, chain } = setup()
     const GRANT_LEASE = "00000000-0000-4000-8000-000000000001"
+    await queue.join(CHAIN_ID, { chain: "ethereum", wallet: WALLET, lanes: 1, gas: true })
     const lane = faucet.rebalanceLane("ethereum")!
     await lane.hold()
-    expect((await queue.lease(CHAIN_ID, 0, GRANT_LEASE, 1)).state).not.toBe("leased")
+    expect((await queue.lease(CHAIN_ID, 0, GRANT_LEASE, 1)).state).toBe("busy")
+    expect(chain.ethOf(WALLET)).toBe(0n)
+    // The grant waiting on the lane was never taken by the hold, and goes out once the run lets go.
     await lane.release()
+    await faucet.idle()
+    expect(chain.ethOf(WALLET)).toBe(EACH)
     expect((await queue.lease(CHAIN_ID, 0, GRANT_LEASE, 1)).state).toBe("leased")
     await expect(lane.hold()).rejects.toThrow(/grant is being sent/)
   })

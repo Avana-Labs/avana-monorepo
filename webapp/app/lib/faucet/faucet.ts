@@ -100,13 +100,19 @@ export class Faucet {
     const options = this.options[chain]
     if (!options) return null
     const leaseId = this.id()
+    const release = () => this.queue.release(options.chainId, 0, leaseId, { failed: [], tried: false, keep: false })
     return {
+      // The lane alone: the grants queued on it stay queued and go out after the run.
       hold: async () => {
-        const lease = await this.queue.lease(options.chainId, 0, leaseId, 1)
-        if (lease.state !== "leased") throw new Error("a grant is being sent from the faucet wallet: run again in a minute")
+        const lease = await this.queue.lease(options.chainId, 0, leaseId, 1, { hold: true })
+        if (lease.state === "leased") return
+        if (lease.state !== "busy") await release().catch(() => undefined)
+        throw new Error("a grant is being sent from the faucet wallet: run again in a minute")
       },
+      // The grants that waited for the run go out now.
       release: async () => {
-        await this.queue.release(options.chainId, 0, leaseId, { failed: [], tried: false, keep: false })
+        await release()
+        void this.workers.get(chain)?.drive(0, this.now() + this.workMs)
       },
     }
   }

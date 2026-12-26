@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto"
-import { connection } from "next/server"
+import { after, connection } from "next/server"
 import { REBALANCE_DEFAULTS, rebalancePools } from "@/app/lib/faucet/rebalance"
 import { faucetFromEnv } from "@/app/lib/faucet/server"
 
@@ -44,6 +44,8 @@ export async function POST(request: Request) {
 
   const dryRun = body.dryRun !== false
   const lane = dryRun ? null : faucet?.rebalanceLane("ethereum")
+  // The grants that waited for the run are sent after it, on this server.
+  if (lane && faucet) after(() => faucet.idle())
   try {
     const report = await rebalancePools(options, {
       ...REBALANCE_DEFAULTS,

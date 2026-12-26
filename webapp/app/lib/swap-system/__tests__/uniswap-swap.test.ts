@@ -9,6 +9,10 @@ import {
   type Log,
 } from "viem"
 import { describe, expect, it, vi } from "vitest"
+import { resetWalletStepProgress, walletStepProgress } from "@/app/lib/routers/wallet-steps"
+import { STILL_PENDING, StillPendingError } from "@/app/lib/routers/send-messages"
+import { mapSwapTransactionHistoryToActivityRows } from "@/app/dashboard/swap-activity"
+import { ACTION_GAS_UNITS, BATCH_OVERHEAD_GAS_UNITS, actionGasUnits, approvalGasUnits } from "@/app/lib/action-system/network-cost"
 import { swapProviderFor } from "@/app/lib/swap-system/providers"
 import {
   QUOTER_V2_ABI,
@@ -344,6 +348,40 @@ describe("sending a Uniswap swap", () => {
 })
 
 describe("a Uniswap swap from a wallet that sends atomic batches", () => {
+  it("stays pending, never failed, when its batch is unsettled after the whole wait, and records its hash", async () => {
+    const provider = createUniswapSwapProvider(config(), quoters({ v4: 99_900_000_000_000_000_000n, v3: null }))
+    const quote = await provider.quote(request)
+    const { chain, wallet } = sending(99_800_000_000_000_000_000n)
+    const HASH = `0x${"ef".repeat(32)}` as Hex
+    const batching = {
+      ...wallet,
+      batch: {
+        mode: "atomic" as const,
+        queued: [],
+        after: [],
+        sendCalls: vi.fn(async () => "batch-1"),
+        waitForCalls: vi.fn(async () => Promise.reject(new StillPendingError(HASH))),
+      },
+    }
+    const recordIntent = vi.fn(async () => undefined)
+    const record = await sendUniswapSwap(
+      {
+        chainId: SEPOLIA,
+        chain: { ...chain, simulateCalls: vi.fn(async () => ({ ok: true as const, data: "0x" as Hex })) },
+        wallet: async () => batching,
+        provider,
+        config: { universalRouter: UR, permit2: PERMIT2 },
+        deadlineSeconds: 900,
+        recordIntent,
+      },
+      { ...quote, expiresAt: Number.MAX_SAFE_INTEGER },
+      WALLET,
+    )
+    expect(record).toMatchObject({ status: "swap_pending", swapTransactionHash: HASH, failureReason: STILL_PENDING })
+    expect(recordIntent).toHaveBeenCalledWith(expect.objectContaining({ txHash: HASH, kind: "swap" }))
+    expect(mapSwapTransactionHistoryToActivityRows([record])[0]?.status).toBe("pending")
+  })
+
   it("is one batch: the exact input transferred to the router, then the swap paid from it, with no approval or signature", async () => {
     const provider = createUniswapSwapProvider(config(), quoters({ v4: 99_900_000_000_000_000_000n, v3: null }))
     const quote = await provider.quote(request)
@@ -386,6 +424,27 @@ describe("a Uniswap swap from a wallet that sends atomic batches", () => {
   })
 })
 
+describe("wrapping ETH before a swap", () => {
+  it("reads the wrap done only once its block says it landed", async () => {
+    const WETH: Address = "0x00000000000000000000000000000000000000e7"
+    const tokens: Record<string, UniswapToken> = { ...TOKENS, weth: { symbol: "WETH", address: WETH, decimals: 18, isNative: false } }
+    const pools: UniswapPool[] = [{ venue: "uniswap-v3", token0: WETH, token1: USDC, fee: 500 }]
+    const provider = createUniswapSwapProvider(config({ pools, token: (id) => tokens[id] ?? null }), quoters({ v4: null, v3: 1_500_000n }), () => 1_000)
+    const quote = await provider.quote({ ...request, inputAssetId: "eth", outputAssetId: "usdc", inputAmount: 0.001 })
+    const { chain, wallet } = sending(1_500_000n)
+    chain.waitForReceipt.mockResolvedValueOnce({ status: "reverted" as never, logs: [] })
+    resetWalletStepProgress()
+    const record = await sendUniswapSwap(
+      { chainId: SEPOLIA, chain, wallet: async () => wallet, provider, config: { universalRouter: UR, permit2: PERMIT2 }, deadlineSeconds: 900, recordIntent: vi.fn(async () => undefined) },
+      { ...quote, expiresAt: Number.MAX_SAFE_INTEGER },
+      WALLET,
+    )
+    expect(record.status).toBe("failed")
+    expect(walletStepProgress().filter((event) => event.purpose === "wrap").map((event) => event.phase)).toEqual(["waiting"])
+    resetWalletStepProgress()
+  })
+})
+
 describe("a batch the wallet turns down", () => {
   it("never sends the transfer to the router on its own: the swap goes the Permit2 way instead", async () => {
     const provider = createUniswapSwapProvider(config(), quoters({ v4: 99_900_000_000_000_000_000n, v3: null }))
@@ -424,6 +483,11 @@ describe("a batch the wallet turns down", () => {
     expect(decodeFunctionData({ abi: UNIVERSAL_ROUTER_ABI, data: sent[1]!.data }).args[0]).toBe("0x0a10")
     expect(wallet.signTypedData).toHaveBeenCalledTimes(1)
     expect(refusing.batch.queued).toEqual([])
+    // The card is told the prompts of the Permit2 way before they come.
+    const replan = walletStepProgress().find((event) => event.replan)?.replan
+    expect(replan?.map((step) => step.kind)).toEqual(["approve", "signature", "transaction"])
+    expect(replan?.[0]).toMatchObject({ token: USDC, symbol: "USDC" })
+    resetWalletStepProgress()
   })
 })
 
@@ -438,10 +502,23 @@ describe("the swap's planned wallet prompts", () => {
     planUniswapSwapSteps({ chain, account: WALLET, order: { ...order, ...extra }, permit2: PERMIT2, router: UR, symbol: "USDC", mode })
 
   it("is one window for a batching wallet, the wrap folded in", async () => {
-    expect(await plan(reads(0n, 0n), "atomic")).toEqual([{ kind: "transaction" }])
+    const batched = await plan(reads(0n, 0n), "atomic")
+    expect(batched).toHaveLength(1)
+    expect(batched[0]).toMatchObject({ kind: "transaction", batched: true })
     const wrapped = await plan(reads(0n, 0n), "atomic", { wrap: true })
     expect(wrapped).toHaveLength(1)
     expect(wrapped[0]).toMatchObject({ kind: "transaction", batched: true })
+  })
+
+  it("costs a batched swap with its transfer to the router and the batch's own gas", async () => {
+    const batched = await plan(reads(0n, 0n), "atomic")
+    expect(actionGasUnits("swap", { walletSteps: batched })).toBe(
+      ACTION_GAS_UNITS.swap + approvalGasUnits("swap") + BATCH_OVERHEAD_GAS_UNITS,
+    )
+    const wrapped = await plan(reads(0n, 0n), "atomic", { wrap: true })
+    expect(actionGasUnits("swap", { walletSteps: wrapped })).toBe(
+      ACTION_GAS_UNITS.swap + 2 * approvalGasUnits("swap") + BATCH_OVERHEAD_GAS_UNITS,
+    )
   })
 
   it("lists the wrap, Permit2's approval, the signature and the swap for a wallet that signs", async () => {

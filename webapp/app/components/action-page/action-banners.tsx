@@ -49,7 +49,7 @@ export function ActionOutcomeBanner({
   title,
   message,
 }: {
-  tone: "error" | "success"
+  tone: "error" | "success" | "pending"
   title: string
   message: string
 }) {
@@ -61,9 +61,12 @@ export function ActionOutcomeBanner({
         "flex gap-3 rounded-radius-xl border px-4 py-3",
         tone === "error" && "border-danger/30 bg-danger/10",
         tone === "success" && "border-success/30 bg-success/10",
+        tone === "pending" && "border-border bg-muted/40",
       )}
     >
-      <AlertTriangle className={cn("mt-0.5 size-4 shrink-0", tone === "error" ? "text-danger" : "text-success")} />
+      <AlertTriangle
+        className={cn("mt-0.5 size-4 shrink-0", tone === "error" ? "text-danger" : tone === "success" ? "text-success" : "text-muted-foreground")}
+      />
       <div>
         <div className="text-[15px] font-semibold">{t(title)}</div>
         <div className="mt-1 text-[13px] text-muted-foreground">{t(message)}</div>

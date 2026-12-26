@@ -3,8 +3,9 @@ import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/
 import type { CallMode } from "@/app/lib/routers/atomic-batch"
 import { approveCall, ERC20_PERMIT_ABI, type CallQueue, type RouterReads } from "@/app/lib/routers/pull"
 import { AtomicBatchRefusedError, RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
-import { reportWalletStep, TRANSACTION_STEP, walletWindows, type WalletStep } from "@/app/lib/routers/wallet-steps"
+import { reportWalletReplan, reportWalletStep, TRANSACTION_STEP, walletWindows, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
+import { STILL_PENDING, sendMessageOf } from "@/app/lib/routers/send-messages"
 import { deadlineSeconds } from "@/app/lib/settings/app-settings"
 import type { UniswapOrderQuote, UniswapSwapConfig, UniswapSwapProvider, UniswapToken } from "./providers/uniswap"
 import {
@@ -211,8 +212,9 @@ export async function planUniswapSwapSteps(args: {
 }): Promise<WalletStep[]> {
   const { chain, account, order, permit2, router, mode } = args
   const wrap: WalletStep[] = order.wrap ? [{ kind: "transaction", purpose: "wrap" }] : []
-  // A batching wallet transfers the input to the router with the swap: no approval, no signature.
-  if (order.sell.isNative || mode === "atomic") return walletWindows([...wrap, TRANSACTION_STEP], mode)
+  if (order.sell.isNative) return walletWindows([...wrap, TRANSACTION_STEP], mode)
+  // A batching wallet transfers the input to the router with the swap, in one window: no approval, no signature.
+  if (mode === "atomic") return walletWindows([...wrap, { kind: "transaction", purpose: "transfer" }, TRANSACTION_STEP], mode)
   const token = order.sell.address
   const named = { token, ...(args.symbol ? { symbol: args.symbol } : {}) }
   const steps: WalletStep[] = [...wrap]
@@ -295,8 +297,8 @@ export async function sendUniswapSwap(
         // ETH sold as WETH: wrap the amount first, as its own transaction.
         reportWalletStep({ kind: "transaction", purpose: "wrap", phase: "waiting" })
         const hash = await wallet.sendTransaction(wrapCall)
-        reportWalletStep({ kind: "transaction", purpose: "wrap", phase: "done" })
         if ((await deps.chain.waitForReceipt(hash)).status !== "success") throw new TransactionRevertedError()
+        reportWalletStep({ kind: "transaction", purpose: "wrap", phase: "done" })
       }
       if (prepaid && batch) {
         // Only inside one atomic batch: the transfer and the swap land together or not at all.
@@ -327,7 +329,7 @@ export async function sendUniswapSwap(
         ...(order.sell.isNative ? { value: order.amountIn } : {}),
       }
       // The send waits for the wallet's pending transactions and simulates the swap right before the wallet is asked,
-      // so one that would revert on the new state is never sent (check 112).
+      // so one that would revert on the new state is never sent.
       return sendRouterCall({ chain: deps.chain, wallet, call, onSubmitted: onSent })
     }
     let receipt: Awaited<ReturnType<typeof sendRouterCall>>
@@ -337,6 +339,17 @@ export async function sendUniswapSwap(
     } catch (error) {
       // Turned down before anything was sent: the Permit2 way instead, the input never left in the router.
       if (!(error instanceof AtomicBatchRefusedError)) throw error
+      // The card lists the prompts of the Permit2 way in place of the one window it planned.
+      const fallback = await planUniswapSwapSteps({
+        chain: deps.chain,
+        account: wallet.account,
+        order,
+        permit2: deps.config.permit2,
+        router,
+        symbol: order.sell.symbol,
+        mode: null,
+      }).catch(() => null)
+      if (fallback) reportWalletReplan(fallback)
       receipt = await send(null)
     }
     if (receipt.status !== "success") throw new TransactionRevertedError()
@@ -351,6 +364,8 @@ export async function sendUniswapSwap(
     if (error instanceof TransactionRevertedError) return record("failed", { ...hashes, failureReason: "Swap transaction reverted." })
     // The chain's own reason, in the user's words ("The price moved too far for this size…"): nothing was sent.
     if (error instanceof RouterCallRejectedError) return record("failed", { ...hashes, failureReason: error.message })
+    // Sent and not settled yet: the swap stays pending, never failed.
+    if (sendMessageOf(error) === STILL_PENDING) return record("swap_pending", { ...hashes, failureReason: STILL_PENDING })
     return record("failed", { ...hashes, failureReason: "Swap failed." })
   }
 }

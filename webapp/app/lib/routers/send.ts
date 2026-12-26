@@ -2,8 +2,8 @@ import type { Hex, Log } from "viem"
 import { isBatchUnsupported, markBatchRefused } from "./atomic-batch"
 import type { CallQueue, QueuedCall, RouterCall, RouterChain, RouterWallet } from "./pull"
 import { revertReason } from "./revert-reason"
-import { APPROVAL_REVERTED, NO_TRANSACTION_RETURNED, TRANSACTION_REVERTED } from "./send-messages"
-import { reportWalletStep } from "./wallet-steps"
+import { APPROVAL_REVERTED, NO_TRANSACTION_RETURNED, StillPendingError, TRANSACTION_REVERTED } from "./send-messages"
+import { reportWalletReplan, reportWalletStep, TRANSACTION_STEP, type WalletStep } from "./wallet-steps"
 
 /** The chain refused the router call in simulation, before the wallet was asked to send it: its message says why. */
 export class RouterCallRejectedError extends Error {
@@ -64,7 +64,7 @@ export async function sendRouterCall(args: SendArgs): Promise<SentRouterCall> {
   if (!batch || queued.length + after.length === 0) return sendSingle(args)
   if (batch.mode === "atomic" && batch.sendCalls && batch.waitForCalls) return sendBatch(args, batch, queued, after)
   if (queued.some((call) => call.atomicOnly)) throw new AtomicBatchRefusedError()
-  return sendOneByOne(args, queued, false)
+  return sendOneByOne(args, queued)
 }
 
 async function sendSingle(args: SendArgs, reportWaiting = true): Promise<SentRouterCall> {
@@ -98,12 +98,17 @@ async function sendBatch(args: SendArgs, batch: CallQueue, queued: QueuedCall[],
     if (!isBatchUnsupported(error)) throw error
     markBatchRefused(wallet.account, wallet.chainId)
     if (queued.some((one) => one.atomicOnly)) throw new AtomicBatchRefusedError(error)
-    // The review planned one window: the calls that now go one by one stay under it. The revocation after the call is
-    // left out, as on every one-by-one send: the approval stays, as a signed one does.
-    return sendOneByOne(args, queued, true)
+    // The card lists the calls that now go one by one. The revocation after the call is left out, as on every
+    // one-by-one send: the approval stays, as a signed one does.
+    reportWalletReplan([...queued.map((one): WalletStep => one.step ?? { kind: "approve" }), TRANSACTION_STEP])
+    return sendOneByOne(args, queued)
   }
   reportWalletStep({ kind: "transaction", phase: "done" })
-  const landed = await batch.waitForCalls!(id)
+  const landed = await batch.waitForCalls!(id).catch((error: unknown) => {
+    // Still in flight: its hash is recorded as sent, so Activity shows it pending and follows it to its block.
+    if (error instanceof StillPendingError && error.hash) args.onSubmitted?.(error.hash)
+    throw error
+  })
   // With EIP-7702 the batch is one transaction; otherwise the router call's own one, after the setup calls.
   const hash = landed.hashes.length === 1 ? landed.hashes[0] : (landed.hashes[queued.length] ?? landed.hashes.at(-1))
   if (!hash) throw new Error(NO_TRANSACTION_RETURNED)
@@ -115,9 +120,9 @@ async function sendBatch(args: SendArgs, batch: CallQueue, queued: QueuedCall[],
 
 /**
  * Each setup call as its own transaction, then the router call: no signature on the way. Each call reports the step
- * the review planned for it; `folded` (a batch the wallet turned down) reports them all as the one batched step.
+ * the review planned for it.
  */
-async function sendOneByOne(args: SendArgs, queued: QueuedCall[], folded: boolean): Promise<SentRouterCall> {
+async function sendOneByOne(args: SendArgs, queued: QueuedCall[]): Promise<SentRouterCall> {
   const { chain, wallet, call } = args
   // Nothing is approved for a call that would revert after it.
   const simulated = (await chain.simulateCalls?.({ account: wallet.account, calls: [...queued.map(plain), call] })) ?? null
@@ -126,12 +131,12 @@ async function sendOneByOne(args: SendArgs, queued: QueuedCall[], folded: boolea
     const step: NonNullable<QueuedCall["step"]> = setup.step ?? { kind: "approve" }
     const { kind, token, purpose } = step
     const event = { kind, ...(token ? { token } : {}), ...(purpose ? { purpose } : {}) }
-    if (!folded) reportWalletStep({ ...event, phase: "waiting" })
+    reportWalletStep({ ...event, phase: "waiting" })
     const hash = await wallet.sendTransaction(plain(setup))
     if ((await chain.waitForReceipt(hash)).status !== "success") {
       throw new Error(kind === "transaction" ? TRANSACTION_REVERTED : APPROVAL_REVERTED)
     }
-    if (!folded) reportWalletStep({ ...event, phase: "done" })
+    reportWalletStep({ ...event, phase: "done" })
   }
-  return sendSingle(args, !folded)
+  return sendSingle(args)
 }

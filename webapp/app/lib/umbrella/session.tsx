@@ -7,6 +7,7 @@ import { useWalletGate, useWarmActionWallet } from "@/app/lib/web3/wallet-gate"
 import type { UmbrellaDeployment } from "./deployment"
 import type { readUmbrellaMarket, readUmbrellaPosition, UmbrellaAction } from "./chain"
 import { subscribeChainProgress } from "@/app/lib/routers/wallet-steps"
+import { STILL_PENDING, sendMessageOf } from "@/app/lib/routers/send-messages"
 import { readDeviceCopy, saveDeviceCopy } from "@/app/lib/chain/device-copy"
 
 const UMBRELLA_COPY = "umbrella-page"
@@ -178,9 +179,11 @@ function useUmbrellaSession(deployments: UmbrellaDeployment[]) {
       } catch (error) {
         if (error instanceof Error && error.name === "UmbrellaWalletUnavailable") walletGate.connect()
         const message =
-          error instanceof Error && error.name === "WaitForTransactionReceiptTimeoutError"
-            ? "Receipt unavailable. Check the transaction hash before retrying."
-            : "The wallet declined the request or the transaction failed."
+          sendMessageOf(error) === STILL_PENDING
+            ? STILL_PENDING
+            : error instanceof Error && error.name === "WaitForTransactionReceiptTimeoutError"
+              ? "Receipt unavailable. Check the transaction hash before retrying."
+              : "The wallet declined the request or the transaction failed."
         setTransaction({ ...status, phase: "error", error: message })
         return false
       } finally {
