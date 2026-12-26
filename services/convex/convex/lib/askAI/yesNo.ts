@@ -277,6 +277,10 @@ for (const [base, { not, act, drop, whole = [] }] of Object.entries(REFUSALS)) {
   phrases.neither = [...(phrases.neither ?? []), ...each(drop)]
 }
 PHRASES.zh!.no.push("算了吧")
+// "Yes, you can borrow", "go ahead and borrow": a yes that names the card's own action.
+PHRASES.en!.yes.push(
+  ...EN_ACTIONS.flatMap((action) => [`yes ${action}`, `yes you can ${action}`, `you can ${action}`, `you may ${action}`, `go ahead and ${action}`, `ok ${action}`, `okay ${action}`, `sure ${action}`]),
+)
 // "I won't cancel", where the refusal comes last.
 PHRASES.ja!.neither!.push("キャンセルしない", "キャンセルしません", "やめない", "やめません", "止めない", "中止しない", "中止しません")
 PHRASES.ko!.neither!.push("취소 안 할래", "취소 안 할래요", "취소 안 할게", "취소 안 할게요", "취소하지 않을래", "취소하지 않을래요", "취소하지 않을게요", "취소하지 않겠습니다")

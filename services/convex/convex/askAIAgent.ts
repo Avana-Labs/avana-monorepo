@@ -85,7 +85,7 @@ import {
   stressPositionTool,
   createAskAITurnTools,
 } from "./askAIAgentTools"
-import { asksSomething, cardAsRun, cardInWords, cardOutcomesNote, CARD_REPLY_MS, portfolioCardFor } from "./lib/askAI/cardPolicy"
+import { asksSomething, cardAsRun, cardInWords, cardOutcomesNote, CARD_REPLY_MS, confirmedAgain, portfolioCardFor } from "./lib/askAI/cardPolicy"
 import { yesNoAnyLanguage } from "./lib/askAI/yesNo"
 
 // Re-exported for existing importers (tests); the source of truth now lives in agent-instructions.ts.
@@ -981,16 +981,24 @@ const turnRun = {
         const settles = showAgain ? "replaced" : cardReply === "cancel" && lastCard.status !== "done" && lastCard.status !== "running" ? "cancelled" : null
         if (settles && lastCard.messageId !== undefined && lastCard.index !== undefined)
           await ctx.runMutation(internal.askAITools.settleCardForTurn, { turnId: turn.turnId, messageId: lastCard.messageId, index: lastCard.index, status: settles })
+        const needsAmount = cardNeedsAmount(lastCard.payload as Parameters<typeof cardNeedsAmount>[0])
+        // The same card again, marked so the page that sent this yes runs it at once: one yes, never a second.
+        const again = showAgain && facts ? confirmedAgain(lastCard.payload, { needsAmount, blocked: facts.blockers.length > 0, canSign: sandboxTurn || connected }) : lastCard.payload
+        const runsNow = again.confirmed === true
         prefetched = {
           toolName: lastCard.kind === "swap" ? "propose_swap" : "propose_action",
           ...(showAgain ? { financialKind: lastCard.kind } : {}),
-          payload: showAgain ? lastCard.payload : null,
+          payload: showAgain ? again : null,
           modelContext: { card: cardAsRun(lastCard), status: lastCard.status, ...(facts ? cardFacts(facts) : {}) },
           guidance: facts
-            ? [
-                "Their yes reached no waiting card, so nothing has run and nothing was sent. The same card is shown again below. Say in one short sentence that it has not run yet and what it does.",
-                actionCardGuidance(facts, sandboxTurn, cardNeedsAmount(lastCard.payload as Parameters<typeof cardNeedsAmount>[0]) && { unclear: false }, connected),
-              ].join(" ")
+            ? runsNow
+              ? sandboxTurn
+                ? "Their yes runs this action now, below: nothing has run yet. Say in one short sentence what it does. Never ask for another yes, never say to press anything, and never mention a wallet."
+                : "Their yes runs this action now: their wallet opens below to sign it, and nothing has run yet. Say in one short sentence what it does and that their wallet opens to sign it. Never ask for another yes and never say to press anything."
+              : [
+                  "Nothing has run and nothing was sent yet. Say in one short sentence what it does.",
+                  actionCardGuidance(facts, sandboxTurn, needsAmount && { unclear: false }, connected),
+                ].join(" ")
             : settled,
         }
       } else if (route.tools.includes("price_chart")) {
@@ -1555,6 +1563,11 @@ const turnRun = {
       }
       observedUsage = usage
       const steps = await result.steps
+      // The chat's context meter reads the last model call (what it was sent and wrote), never the sum of every step's.
+      const lastStepUsage = steps.at(-1)?.usage
+      let contextUsage = lastStepUsage
+        ? { inputTokens: lastStepUsage.inputTokens ?? 0, outputTokens: lastStepUsage.outputTokens ?? 0, totalTokens: lastStepUsage.totalTokens ?? 0 }
+        : { ...usage }
       const tools = [
         ...new Set([
           ...(prefetched ? [prefetched.toolName] : []),
@@ -1707,6 +1720,7 @@ const turnRun = {
           abortSignal: stopped.signal,
           providerOptions: { openai: { ...askAIRequestPolicy(process.env, "fast"), ...askAIPromptCache("one call") } },
         })
+        contextUsage = { inputTokens: retried.usage.inputTokens ?? 0, outputTokens: retried.usage.outputTokens ?? 0, totalTokens: retried.usage.totalTokens ?? 0 }
         usage.inputTokens += retried.usage.inputTokens ?? 0
         usage.outputTokens += retried.usage.outputTokens ?? 0
         usage.totalTokens += retried.usage.totalTokens ?? 0
@@ -1743,7 +1757,7 @@ const turnRun = {
         usage,
         richParts: {
           sources,
-          usage,
+          usage: contextUsage,
           ...(financialResults.length > 0 ? { financialResults } : {}),
           ...(retrievalChunks.length > 0 ? { retrievalChunks } : {}),
           ...(visual ? { visual } : {}),

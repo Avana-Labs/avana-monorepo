@@ -22,7 +22,7 @@ describe("Ask AI Agent configuration", () => {
   })
 
   test("only proposes actions for the wallet to confirm and does not promise forecasts", () => {
-    expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("confirms in their wallet")
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("opens their wallet to sign it")
     expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("never write calldata")
     expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("uncertain scenarios")
   })

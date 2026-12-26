@@ -73,7 +73,7 @@ describe("an action request gets one or two everyday sentences, never a paragrap
     expect(guidance).toMatch(/repeat none of them in a sentence/)
     for (const row of ["Total debt: about $1,200.00 of USDT", "Newly borrowed: about $500.00", "Avana fee: about $0.50 (0.10% of the debt it adds)"]) expect(guidance).toContain(row)
     expect(guidance).toContain("health factor: from 1.3 to about 1.9")
-    expect(guidance).toMatch(/their wallet then asks them to confirm/)
+    expect(guidance).toMatch(/opens their wallet to sign it, as one step/)
     expect(guidance).toMatch(/no follow-up line/)
   })
 
@@ -193,11 +193,11 @@ describe("a chain card for a visitor with no wallet", () => {
     const guidance = actionCardGuidance(facts, false, undefined, false)
     expect(guidance).toBe(CONNECT_FIRST_GUIDANCE)
     expect(guidance).toMatch(/connect a wallet first/)
-    expect(guidance).not.toMatch(/their wallet then asks them to confirm/)
+    expect(guidance).not.toMatch(/opens their wallet to sign it/)
   })
 
   it("keeps the Sandbox's own words, where no wallet is needed", () => {
-    expect(actionCardGuidance(facts, true, undefined, false)).toMatch(/a yes from them goes ahead, worded differently/)
+    expect(actionCardGuidance(facts, true, undefined, false)).toMatch(/a yes \(or the button below\) runs it, worded differently/)
   })
 
   it("marks the model's own proposal for a visitor, and only for a visitor on a chain", () => {

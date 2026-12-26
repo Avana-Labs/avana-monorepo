@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-import { owedInToken, pairSymbols, snapshotPriceUsd, type SandboxSnapshot } from "./sandboxSnapshot"
+import { borrowAccountToken, borrowableAtHealthFactor, owedInToken, pairSymbols, SAFE_BORROW_HEALTH_FACTOR, snapshotPriceUsd, type SandboxSnapshot } from "./sandboxSnapshot"
 import { withPlainAmounts } from "./amounts"
 import { ASK_AI_PRICE_SYMBOLS, namesAaveProtocol } from "./symbols"
 import { DEFAULT_FEE_RULES, LP_VALUE_ACTIONS, quoteFee, type FeeAction, type FeeRules } from "../fees"
@@ -256,9 +256,22 @@ function readActionAsk(prompt: string): ActionAsk | null {
   const repay = new RegExp(`^(?:repay|pay (?:back|off|down)|clear|settle)\\s+(?:${AMOUNT}\\s+)?(?:of\\s+)?(?:my\\s+|the\\s+)?(?:${TOKEN})?`, "i").exec(text)
   if (repay && (/^repay\b/i.test(text) || /\b(?:debt|loan|borrow\w*)\b/i.test(text)))
     return { type: "action", product: "borrow", kind: "repay", named: tokensNamed(text), ...symbolOf(text), ...amountOf(repay[1]) }
+  // "Use my USDC / USDT LP and borrow GHO": the borrow, against what they named.
+  const using = /^(?:go ahead (?:with|and use)|use|using|with|take)\s+(?:my\s+)?(.{1,48}?)[\s,]+(?:and|to|then)\s+(?:then\s+)?(borrow\b.*)$/i.exec(text)
+  if (using && !howTo) {
+    const ask = readActionAsk(using[2]!)
+    if (ask?.type === "action" && ask.product === "borrow" && ask.kind === "borrow") {
+      const lp = pairWritten(using[1]!)
+      const hints = tokensNamed(using[1]!).filter((symbol) => symbol !== ask.symbol)
+      return { ...ask, named: [...new Set([...ask.named, ...hints])], ...(lp ? { lp } : {}) }
+    }
+  }
   const borrow = new RegExp(`^(?:borrow|draw|take out (?:a )?loan of)\\s+(?:another\\s+|more\\s+|some\\s+)?(?:${AMOUNT}\\s+)?(?:of\\s+|more\\s+)?${TOKEN}\\b`, "i").exec(text)
   if (borrow && !howTo && isToken(borrow[2]))
     return { type: "action", product: "borrow", kind: "borrow", symbol: borrow[2]!, named: tokensNamed(text), ...amountOf(borrow[1]) }
+  // "Borrow more", "borrow some more against my GHO / USDC loan": more of what the loan already owes.
+  const more = /^(?:borrow|draw)\s+(?:some\s+|a\s+(?:bit|little)\s+)?more(?:\s+(?:against|on|from|with|using)\s+(?:my\s+)?(.{1,48}))?$/i.exec(text)
+  if (more && !howTo) return { type: "action", product: "borrow", kind: "borrow", named: tokensNamed(more[1] ?? "") }
 
   const deposit = new RegExp(`^(?:deposit|supply|lend(?:\\s+out)?|put|add|park)\\s+(?:${AMOUNT}\\s+)?(?:(?:of|de)\\s+)?(?:my\\s+)?${TOKEN}\\b`, "i").exec(text)
   if (deposit && !howTo && isToken(deposit[2]) && (/^(?:deposit|supply|lend)\b/i.test(text) || /\b(?:earn|lend|lending|savings?)\b/i.test(text)))
@@ -516,6 +529,17 @@ export function discussedLp(ask: ActionAsk, snapshot: SandboxSnapshot | null, te
   return null
 }
 
+/** A borrow with no amount: the most that keeps the health factor at 1.5, in the token, which they can change on the card. */
+function safeBorrow(roomUsd: number | null, token: string | undefined, snapshot: SandboxSnapshot): { amount?: string; shown: Record<string, unknown> } | null {
+  if (roomUsd === null || !token) return null
+  const price = priceOf(token, snapshot)
+  if (!price) return null
+  if (!(roomUsd >= 0.01)) return { shown: { amountLeftEmpty: `no more can be borrowed while the health factor stays at or above ${SAFE_BORROW_HEALTH_FACTOR}` } }
+  const units = roomUsd / price
+  const amount = units >= 1 ? String(Math.floor(units * 100) / 100) : decimals(units)
+  return amount ? { amount, shown: { amountChosen: `they named no amount: the most that keeps the health factor at ${SAFE_BORROW_HEALTH_FACTOR}; say so, and that they can change it on the card` } } : null
+}
+
 function resolveCard(ask: ActionAsk, snapshot: SandboxSnapshot | null): ResolvedAction {
   if (ask.type === "swap") {
     if (ask.from === ask.to) return { kind: "none", missing: "two different tokens", shown: {} }
@@ -575,22 +599,31 @@ function resolveCard(ask: ActionAsk, snapshot: SandboxSnapshot | null): Resolved
             missing: `a Borrow account that lends ${ask.symbol.toUpperCase()}`,
             shown: { borrowAccounts: pledged.map((row) => ({ pair: row.pair, ...(row.lends ? { lends: row.lends } : {}) })) },
           }
-        if (account)
+        if (account) {
+          const token = borrowAccountToken(account, ask.symbol)
+          const safe = ask.amount || ask.share ? null : safeBorrow(borrowableAtHealthFactor(account, snapshot), token, snapshot)
+          const amount = ask.amount ?? safe?.amount
           return {
             kind: "card",
-            proposal: card({ product: "borrow", kind: "borrow", marketId: account.marketId, assetId: ask.symbol, amount: ask.amount, label: account.pair }),
-            shown: { cardShown: "Borrow", token: ask.symbol?.toUpperCase(), amount: ask.amount, against: account.pair, availableToBorrowUsd: account.availableUsd, ...choicesOf(ask.pick ? [] : accounts.map((row) => row.pair)) },
+            proposal: card({ product: "borrow", kind: "borrow", marketId: account.marketId, assetId: token, amount, label: account.pair }),
+            shown: { cardShown: "Borrow", token: token?.toUpperCase(), amount, ...(safe ? safe.shown : {}), against: account.pair, availableToBorrowUsd: account.availableUsd, ...choicesOf(ask.pick ? [] : accounts.map((row) => row.pair)) },
             ...choicesOf(ask.pick ? [] : accounts.map((row) => row.pair)),
           }
+        }
         const lps = pickedFirst([...walletLps].sort((a, b) => b.valueUsd - a.valueUsd), (row) => row.pair, ask.pick)
         const lp = lps[0]
-        if (lp)
+        if (lp) {
+          // canBorrowUsd is the most at the app's safe maximum (health factor 1.10): the same LP at 1.5.
+          const room = lp.canBorrowUsd && lp.canBorrowUsd > 0 ? Math.floor(((lp.canBorrowUsd * 1.1) / SAFE_BORROW_HEALTH_FACTOR) * 100) / 100 : null
+          const safe = ask.amount || ask.share ? null : safeBorrow(room, ask.symbol, snapshot)
+          const amount = ask.amount ?? safe?.amount
           return {
             kind: "card",
-            proposal: card({ product: "borrow", kind: "borrow", marketId: lp.marketId, assetId: ask.symbol, amount: ask.amount, label: lp.pair }),
-            shown: { cardShown: "Borrow", token: ask.symbol?.toUpperCase(), amount: ask.amount, pledgesLp: lp.pair, lpValueUsd: lp.valueUsd, canBorrowIfPledgedUsd: lp.canBorrowUsd, ...choicesOf(ask.pick ? [] : lps.map((row) => row.pair)) },
+            proposal: card({ product: "borrow", kind: "borrow", marketId: lp.marketId, assetId: ask.symbol, amount, label: lp.pair }),
+            shown: { cardShown: "Borrow", token: ask.symbol?.toUpperCase(), amount, ...(safe ? safe.shown : {}), pledgesLp: lp.pair, lpValueUsd: lp.valueUsd, canBorrowIfPledgedUsd: lp.canBorrowUsd, ...choicesOf(ask.pick ? [] : lps.map((row) => row.pair)) },
             ...choicesOf(ask.pick ? [] : lps.map((row) => row.pair)),
           }
+        }
         return { kind: "none", missing: "collateral to borrow against (an LP to pledge)", shown: { borrowAccounts: 0, unpledgedLps: 0 } }
       }
       if (!snapshot || unread(snapshot, "borrow")) return { kind: "model" }
@@ -982,8 +1015,8 @@ export function actionCardGuidance(facts: ActionCardFacts, sandbox: boolean, wai
     facts.blockers.length
       ? `It cannot run yet (${facts.blockers.join("; ")}): say so plainly, with these figures, and what fixes it. Never say that a yes runs it.`
       : sandbox
-        ? "Close with a few words of your own, in their language, that a yes from them goes ahead, worded differently from your earlier replies in this chat. The Sandbox has no wallet: never mention one, and never call any of it simulated."
-        : "Close with a few words of your own, in their language, that a yes from them goes ahead and their wallet then asks them to confirm, worded differently from your earlier replies in this chat. Say nothing else about confirming.",
+        ? "Close with a few words of your own, in their language, that a yes (or the button below) runs it, worded differently from your earlier replies in this chat. The Sandbox has no wallet: never mention one, and never call any of it simulated."
+        : "Close with a few words of your own, in their language, that a yes (or the button below) opens their wallet to sign it, as one step, worded differently from your earlier replies in this chat. Never make it two steps (never \"say yes, then confirm in your wallet\"), and say nothing else about confirming.",
     "Add nothing after that line, and no follow-up line.",
   ]
     .filter(Boolean)

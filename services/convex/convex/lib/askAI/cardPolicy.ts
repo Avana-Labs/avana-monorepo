@@ -73,7 +73,9 @@ export function cardsOfParts(parts: unknown, createdAt: number, now: number): Re
         // A run that never came back within its hold did not finish: the card is waiting again.
         return outcome?.status === "running" && now - outcome.at < PROPOSAL_RUN_HOLD_MS ? "running" : "waiting"
       }
-      return [{ kind: entry.kind as RecentCard["kind"], payload: entry.payload as Record<string, unknown>, status: status(), ageMs: Math.max(0, now - createdAt), index, ...(outcome?.status === "done" && outcome.label ? { ran: outcome.label } : {}), ...(outcome?.status === "done" && outcome.fee ? { fee: outcome.fee } : {}) }]
+      // "confirmed" belongs to the one copy that ran on a yes: a card built from it again waits for its own.
+      const { confirmed: _confirmed, ...payload } = entry.payload as Record<string, unknown>
+      return [{ kind: entry.kind as RecentCard["kind"], payload, status: status(), ageMs: Math.max(0, now - createdAt), index, ...(outcome?.status === "done" && outcome.label ? { ran: outcome.label } : {}), ...(outcome?.status === "done" && outcome.fee ? { fee: outcome.fee } : {}) }]
     })
 }
 
@@ -84,6 +86,18 @@ export function asksSomething(reply: string): boolean {
 
 /** A yes this long after a card is still about it; later it is a new subject. */
 export const CARD_REPLY_MS = 30 * 60 * 1000
+
+/**
+ * A yes that reached the server while its card still waits: the same card comes back marked `confirmed`, and the page
+ * that sent the yes runs it at once, so one yes is always enough. A card that cannot run as it stands (no amount, a
+ * blocker, no wallet) comes back waiting instead.
+ */
+export function confirmedAgain(
+  payload: Record<string, unknown>,
+  { needsAmount, blocked, canSign }: { needsAmount: boolean; blocked: boolean; canSign: boolean },
+): Record<string, unknown> {
+  return needsAmount || blocked || !canSign ? payload : { ...payload, confirmed: true }
+}
 
 export function cardInWords({ payload }: Pick<RecentCard, "payload">): string {
   const text = (key: string) => (typeof payload[key] === "string" ? (payload[key] as string).slice(0, 60) : "")
