@@ -14,7 +14,7 @@ import { frontendFeeRules } from "@/app/lib/fees/front-end-fee"
 import { formatTokenAmount } from "@/app/lib/format"
 import { walletCallMode } from "@/app/lib/routers/atomic-batch"
 import { buildPull, planRouterPull } from "@/app/lib/routers/pull"
-import { ROUTERS_UNAVAILABLE, routerAddresses } from "@/app/lib/routers/router-addresses"
+import { routerAddresses, routersMissing } from "@/app/lib/routers/router-addresses"
 import { sendRouterCall } from "@/app/lib/routers/send"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
 import { reportActionFailure, reportWalletCancelled, type WalletStep } from "@/app/lib/routers/wallet-steps"
@@ -376,7 +376,7 @@ export function PledgedLiquidityIncrease({
       }
       const routers = routerAddresses(quote.chainId)
       const client = chainPublicClient(quote.chainId)
-      if (!routers || !client) throw new Error(t(ROUTERS_UNAVAILABLE))
+      if (!routers || !client) throw new Error(t(routersMissing()))
       // Setup as calls with the router call, as every action sends it: one window for a wallet that batches.
       const signer = await connectedBorrowWallet(quote.chainId, { calls: "action" })
       if (signer?.account.toLowerCase() !== wallet.toLowerCase()) throw new Error(t("Connect this wallet on the position's network."))

@@ -169,6 +169,30 @@ describe("askAI.claimGuestThreads", () => {
     expect((await asA.query(api.askAI.quota, {})).used).toBe(3)
   })
 
+  test("the sign-in route counts a guest's messages on the wallet's day, with no claim from the page, and never twice", async () => {
+    vi.stubEnv("CONVEX_RATE_LIMIT_SECRET", "sign-in-secret")
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const t = harness()
+    const guest = t.withIdentity({ subject: GUEST })
+    const thread = await guest.mutation(api.askAI.create, {})
+    for (const [index, prompt] of ["What is a Loop?", "What is Earn?"].entries())
+      await guest.mutation(api.askAI.enqueueTurn, { threadId: thread.threadId, prompt, clientRequestId: `guest-sign-in-${index}` })
+    const asA = t.withIdentity({ subject: A })
+    expect(await t.mutation(api.askAI.carryGuestMessagesAtSignIn, { secret: "sign-in-secret", guestSubject: GUEST, wallet: A.toUpperCase().replace("0X", "0x") })).toEqual({ carried: 2 })
+    expect((await asA.query(api.askAI.quota, {})).used).toBe(2)
+    expect(await t.mutation(api.askAI.carryGuestMessagesAtSignIn, { secret: "sign-in-secret", guestSubject: GUEST, wallet: A })).toEqual({ carried: 0 })
+    // A claim from the page after it counts none of them again.
+    vi.stubEnv("ASK_AI_CLAIM_SECRET", SECRET)
+    const expiresAt = Date.now() + 5 * 60 * 1000
+    await asA.mutation(api.askAI.claimGuestThreads, { guestSubject: GUEST, expiresAt, proof: await hmacHex(SECRET, `${GUEST}.${A}.${expiresAt}`) })
+    expect((await asA.query(api.askAI.quota, {})).used).toBe(2)
+    await expect(t.mutation(api.askAI.carryGuestMessagesAtSignIn, { secret: "wrong", guestSubject: GUEST, wallet: A })).rejects.toThrow(/UNAUTHORIZED/)
+    await expect(t.mutation(api.askAI.carryGuestMessagesAtSignIn, { secret: "sign-in-secret", guestSubject: B, wallet: A })).rejects.toThrow(/ASK_AI_CLAIM_INVALID/)
+  })
+
   test("rejects a bad proof, an expired or far-future proof, a non-guest subject, a guest caller and a missing secret", async () => {
     const t = harness()
     const threadId = await guestHistory(t)

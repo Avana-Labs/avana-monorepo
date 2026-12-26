@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { ASK_AI_GUEST_COOKIE, readAskGuestId, readClientIp, recordGuestOrigin } from "../route-utils"
+import { ASK_AI_GUEST_COOKIE, carryGuestMessagesToWallet, readAskGuestId, readClientIp, recordGuestOrigin } from "../route-utils"
 
 const mutation = vi.fn()
 vi.mock("convex/browser", () => ({
@@ -155,5 +155,33 @@ describe("Ask AI client IP", () => {
       "198.51.100.9",
     )
     expect(readClientIp(new Request("https://example.com"))).toBe("unknown")
+  })
+})
+
+describe("a guest's messages at sign-in", () => {
+  const keys = ["NEXT_PUBLIC_CONVEX_URL", "CONVEX_RATE_LIMIT_SECRET"] as const
+  let saved: Record<string, string | undefined> = {}
+  beforeEach(() => {
+    saved = Object.fromEntries(keys.map((key) => [key, process.env[key]]))
+    mutation.mockReset()
+    process.env.NEXT_PUBLIC_CONVEX_URL = "https://staging.convex.cloud"
+    process.env.CONVEX_RATE_LIMIT_SECRET = "test-secret"
+  })
+  afterEach(() => {
+    for (const key of keys) {
+      if (saved[key] === undefined) delete process.env[key]
+      else process.env[key] = saved[key]
+    }
+  })
+
+  it("count on the wallet's day, sent by the server with its secret", async () => {
+    mutation.mockResolvedValue({ carried: 3 })
+    await carryGuestMessagesToWallet("123e4567-e89b-42d3-a456-426614174000", "0xabc")
+    expect(mutation).toHaveBeenCalledWith(expect.anything(), { secret: "test-secret", guestSubject: "ask-guest:123e4567-e89b-42d3-a456-426614174000", wallet: "0xabc" })
+  })
+
+  it("never fail a sign-in when the backend is down", async () => {
+    mutation.mockRejectedValue(new Error("Convex down"))
+    await expect(carryGuestMessagesToWallet("123e4567-e89b-42d3-a456-426614174000", "0xabc")).resolves.toBeUndefined()
   })
 })

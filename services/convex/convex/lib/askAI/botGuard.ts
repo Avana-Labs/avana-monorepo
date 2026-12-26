@@ -118,13 +118,33 @@ function dictationOf(kept: Doc<"askAIBotGuard">["recent"], session: string, now:
  * Voice has no cap; a sender whose recordings arrive faster than a person speaks gets the same pause as bot-speed
  * messages. The phrases of one dictation (`session`) are one recording; the speech-time rule still counts all of them.
  */
-export async function recordAskAIVoice(ctx: MutationCtx, subject: string, seconds?: number, now = Date.now(), session?: string): Promise<boolean> {
+export async function recordAskAIVoice(
+  ctx: MutationCtx,
+  subject: string,
+  seconds?: number,
+  now = Date.now(),
+  session?: string,
+  estimate?: { id: string; seconds: number },
+): Promise<boolean> {
   if (await askAIPausedUntil(ctx, subject, now)) return false
   const key = `v:${subject}`
   const row = await guardRow(ctx, key)
   const kept = (row?.recent ?? []).filter((event) => event.at > now - GUARD.voiceWindowMs)
   const dictation = session && VOICE_SESSION.test(session) ? dictationOf(kept, session, now) : undefined
-  const recent = [...kept, seconds === undefined ? { at: now, ...(dictation ? { text: dictation } : {}) } : { at: now, seconds }].slice(-MAX_VOICE_RECENT)
+  const estimateText = estimate && VOICE_SESSION.test(estimate.id) ? `e:${estimate.id}` : undefined
+  // A recording's speech counts from the moment it is sent (an estimate from its size), so recordings sent all at once cannot pass before any is counted; its heard length replaces the estimate after.
+  const estimated = seconds !== undefined && estimateText ? kept.findIndex((event) => event.text === estimateText) : -1
+  const recent = (
+    estimated >= 0
+      ? kept.map((event, index) => (index === estimated ? { ...event, seconds } : event))
+      : seconds === undefined
+        ? [
+            ...kept,
+            { at: now, ...(dictation ? { text: dictation } : {}) },
+            ...(estimateText && estimate!.seconds > 0 ? [{ at: now, seconds: estimate!.seconds, text: estimateText }] : []),
+          ]
+        : [...kept, { at: now, seconds }]
+  ).slice(-MAX_VOICE_RECENT)
   const sent = new Set(
     recent.flatMap((event, index) => (event.seconds === undefined && event.at > now - GUARD.burstWindowMs ? [event.text ?? `#${index}`] : [])),
   ).size

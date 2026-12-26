@@ -43,7 +43,7 @@ import { preloadAskAIAnswerParts } from "./components/ask-ai-lazy"
 import { currentNetworkMode, useIsSandbox } from "@/app/lib/network-mode/client"
 import { networkModeFor } from "@/app/lib/network-mode/modes"
 import {
-  ASK_AI_SUGGESTIONS,
+  askAISuggestionsFor,
   AskAIThread,
   type AskAIFileChip,
   type FriendlyAskAIError,
@@ -1725,7 +1725,7 @@ export function AskAIPageClient({
     onReload: retryPending,
     onCancel: stopAnswer,
     queue: queueAdapter,
-    suggestions: ASK_AI_SUGGESTIONS.map((suggestion) => ({ prompt: suggestion.prompt })),
+    suggestions: askAISuggestionsFor(guest).map((suggestion) => ({ prompt: suggestion.prompt })),
   })
 
   const copyText = (text: string, said: string) => {

@@ -1,13 +1,18 @@
 import crypto from "node:crypto"
 import { mintAskGuestJwt, resolveIssuer } from "@/app/lib/siwe/jwt"
 import { rejectBots } from "../../_lib/bot-check"
-import { ASK_AI_GUEST_COOKIE, readAskGuestId, readClientIp, recordGuestOrigin, signGuestId } from "./route-utils"
+import { ASK_AI_GUEST_COOKIE, readAskGuestId, readClientIp, recordGuestOrigin, signedInWallet, signGuestId } from "./route-utils"
 
-/** A guest Ask AI session. BotID screens bots; nothing else refuses one (no per-IP limit). */
+/** A guest Ask AI session. BotID screens bots (a new guest is refused while BotID cannot answer); a signed-in wallet asks as itself, never as a guest. No per-IP limit. */
 export async function POST(request: Request) {
-  const bot = await rejectBots("/api/ask-ai/session")
-  if (bot) return bot
   const existingGuestId = readAskGuestId(request.headers.get("cookie"))
+  const bot = await rejectBots("/api/ask-ai/session", { failClosed: !existingGuestId })
+  if (bot) return bot
+  if (await signedInWallet(request.headers.get("cookie")))
+    return Response.json(
+      { code: "signed_in", error: "Signed in with a wallet: Ask AI uses that." },
+      { status: 409, headers: { "Cache-Control": "no-store, private" } },
+    )
   const guestId = existingGuestId ?? crypto.randomUUID()
   if (!existingGuestId)
     await recordGuestOrigin(readClientIp(request), `ask-guest:${guestId}`, {

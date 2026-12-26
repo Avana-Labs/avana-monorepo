@@ -15,3 +15,12 @@ export const ASK_AI_SUGGESTIONS: readonly AskAISuggestion[] = [
   { icon: TrendingUp, label: "Charts", prompt: "Chart ETH, 30 days" },
   { icon: Shield, label: "Stress test", prompt: "What if ETH falls 20%?" },
 ]
+
+// A visitor on a real network with no wallet signed in: only starters that answer without one.
+export const ASK_AI_GUEST_SUGGESTIONS: readonly AskAISuggestion[] = [
+  { icon: Globe, label: "Markets", prompt: "Find GHO markets" },
+  { icon: CircleDollarSign, label: "Earn", prompt: "Best place to earn on USDC" },
+  { icon: TrendingUp, label: "Charts", prompt: "Chart ETH, 30 days" },
+]
+
+export const askAISuggestionsFor = (guest: boolean): readonly AskAISuggestion[] => (guest ? ASK_AI_GUEST_SUGGESTIONS : ASK_AI_SUGGESTIONS)

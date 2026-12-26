@@ -17,12 +17,13 @@ vi.mock("../request-guards", () => ({
 }))
 vi.mock("@/app/lib/siwe/verify-message", () => ({ checkSiweMessage: vi.fn() }))
 vi.mock("@/app/lib/siwe/jwt", () => ({ mintSiweSession: vi.fn(), mintAskGuestJwt: vi.fn(), resolveIssuer: vi.fn() }))
+const readActiveSiweSession = vi.fn(async (_cookie: string | undefined): Promise<{ wallet: string } | null> => null)
 vi.mock("@/app/lib/siwe/session-store", () => ({
   allowsStorelessSession: vi.fn(),
   consumeSiweNonce: vi.fn(),
   openSiweSession: vi.fn(),
   sessionIdOf: vi.fn(),
-  readActiveSiweSession: vi.fn(async () => null),
+  readActiveSiweSession,
 }))
 vi.mock("@/app/lib/siwe/signature", () => ({ verifySiweSignature: vi.fn() }))
 vi.mock("@/app/lib/web3/target-chain", () => ({ APP_CHAIN_IDS: [11155111] }))
@@ -43,7 +44,7 @@ const ROUTES = [
   { path: "/api/faucet/grant", POST: faucet.POST, file: "faucet/grant/route.ts" },
 ] as const
 
-const keys = ["VERCEL", "NODE_ENV", "NEXT_PUBLIC_CONVEX_URL", "CONVEX_RATE_LIMIT_SECRET"] as const
+const keys = ["VERCEL", "NODE_ENV", "NEXT_PUBLIC_CONVEX_URL", "CONVEX_RATE_LIMIT_SECRET", "ASK_AI_GUEST_SECRET"] as const
 let saved: Record<string, string | undefined> = {}
 
 describe("BotID on the guarded routes", () => {
@@ -67,7 +68,7 @@ describe("BotID on the guarded routes", () => {
     for (const route of ROUTES) {
       const source = readFileSync(join(__dirname, "../..", route.file), "utf8")
       // The POST handler asks BotID with its own path, so the list and the server checks cannot drift apart.
-      expect(source).toContain(`rejectBots("${route.path}")`)
+      expect(source).toMatch(new RegExp(`rejectBots\\("${route.path}"[,)]`))
     }
   })
 
@@ -95,5 +96,43 @@ describe("BotID on the guarded routes", () => {
   it("lets the request through when BotID cannot be reached", async () => {
     checkBotId.mockRejectedValue(new Error("VERCEL_OIDC_TOKEN is not set"))
     await expect(rejectBots("/api/faucet/grant")).resolves.toBeNull()
+  })
+
+  describe("a guest Ask AI session", () => {
+    const GUEST = "123e4567-e89b-42d3-a456-426614174000"
+    const withCookie = (cookie: string) =>
+      new Request("https://app.avana.cc/api/ask-ai/session", { method: "POST", headers: { cookie } })
+    beforeEach(() => {
+      delete process.env.ASK_AI_GUEST_SECRET
+      delete process.env.CONVEX_RATE_LIMIT_SECRET
+      readActiveSiweSession.mockResolvedValue(null)
+    })
+
+    it("is refused with a retry when BotID cannot answer and it would be a new guest", async () => {
+      checkBotId.mockRejectedValue(new Error("BotID is down"))
+      const response = await session.POST(post("/api/ask-ai/session"))
+      expect(response.status).toBe(503)
+      expect(await response.json()).toMatchObject({ code: "bot_check_unavailable", error: "Ask AI is temporarily unavailable. Try again in a moment." })
+    })
+
+    it("an existing guest still gets its token when BotID cannot answer: no new day is minted", async () => {
+      checkBotId.mockRejectedValue(new Error("BotID is down"))
+      const response = await session.POST(withCookie(`avana_ask_guest=${GUEST}`))
+      expect(response.status).not.toBe(503)
+      expect(response.status).not.toBe(403)
+    })
+
+    it("is never minted while a wallet is signed in", async () => {
+      readActiveSiweSession.mockResolvedValue({ wallet: "0x00000000000000000000000000000000000000a1" })
+      const response = await session.POST(withCookie("avana_siwe=session-token"))
+      expect(response.status).toBe(409)
+      expect(await response.json()).toMatchObject({ code: "signed_in" })
+      expect(readActiveSiweSession).toHaveBeenCalledWith("session-token")
+    })
+
+    it("a sign-in cookie that is no longer live leaves the guest session as it was", async () => {
+      const response = await session.POST(withCookie("avana_siwe=expired-token"))
+      expect(response.status).not.toBe(409)
+    })
   })
 })

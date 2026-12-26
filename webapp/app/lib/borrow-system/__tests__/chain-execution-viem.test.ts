@@ -21,7 +21,7 @@ vi.mock("@/app/lib/web3/web3-provider", () => ({ wagmiConfig: {} }))
 const publicClient = vi.hoisted(() => ({ current: null as unknown }))
 vi.mock("@/app/lib/chain/public-client", () => ({ chainPublicClient: () => publicClient.current }))
 
-import { MethodNotFoundRpcError, TransactionNotFoundError, TransactionReceiptNotFoundError } from "viem"
+import { HttpRequestError, MethodNotFoundRpcError, TransactionNotFoundError, TransactionReceiptNotFoundError } from "viem"
 import { SEND_WAIT_MS, connectedBorrowWallet, pendingHashOf, tiedWallet, viemRouterChain, viemRouterWallet } from "../chain-execution-viem"
 import { followSend, heldSend, resetHeldSends, tieSend } from "@/app/lib/routers/held-send"
 import { SEND_CANCELLED, SEND_NOT_FOUND, STILL_PENDING, STILL_PENDING_UNTRACKED, StillPendingError } from "@/app/lib/routers/send-messages"
@@ -103,6 +103,24 @@ describe("viemRouterChain settlePending", () => {
   it("does not block a send on a node that cannot count pending transactions", async () => {
     const getTransactionCount = vi.fn(async () => Promise.reject(new Error("unsupported")))
     await expect(viemRouterChain({ getTransactionCount } as never).settlePending!(account)).resolves.toBeUndefined()
+  })
+})
+
+describe("viemRouterChain simulateCalls", () => {
+  const calls = [{ to: address, data: "0x01" }] as const
+  it("a node without eth_simulateV1 leaves the check to the wallet", async () => {
+    const simulateCalls = vi.fn(async () => {
+      throw new MethodNotFoundRpcError(new Error("the method eth_simulateV1 does not exist"))
+    })
+    await expect(viemRouterChain({ simulateCalls } as never).simulateCalls!({ account: address, calls })).resolves.toBeNull()
+  })
+
+  it("a node that did not answer is a refusal that says the network is busy", async () => {
+    const simulateCalls = vi.fn(async () => {
+      throw new HttpRequestError({ url: "https://rpc.example", status: 429 })
+    })
+    const simulated = await viemRouterChain({ simulateCalls } as never).simulateCalls!({ account: address, calls })
+    expect(simulated).toMatchObject({ ok: false })
   })
 })
 

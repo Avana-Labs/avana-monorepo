@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 import { describe, expect, it } from "vitest"
-import { actionAskFromPrompt } from "../../convex/lib/askAI/actionIntent"
-import { withPlainAmounts } from "../../convex/lib/askAI/amounts"
+import { actionAskFromPrompt, actionCardFacts, resolveActionAsk } from "../../convex/lib/askAI/actionIntent"
+import { withPlainAmounts, writtenOut } from "../../convex/lib/askAI/amounts"
+import type { SandboxSnapshot } from "../../convex/lib/askAI/sandboxSnapshot"
 import { borrowAsk, loopAmountUnread, loopAmountUsd } from "../../convex/lib/askAI/pledge"
 
 const amountOf = (prompt: string) => (actionAskFromPrompt(prompt) as { amount?: string } | null)?.amount
@@ -70,5 +71,81 @@ describe("an amount is read as its writer meant it", () => {
   it("leaves names, versions, pairs and plain figures alone", () => {
     for (const text of ["Uniswap v3 on 80/20 AURA/WETH", "health factor 1.85", "send to 0x4a3f", "24 Dec 2026", "at 2x", "12.5%"])
       expect(withPlainAmounts(text).text).toBe(text)
+  })
+})
+
+describe("exponent form is the number itself, never wei", () => {
+  it.each([
+    ["borrow 1e18 gho", "1000000000000000000"],
+    ["Deposit 2e3 USDC", "2000"],
+    ["Deposit 2.5E3 USDC", "2500"],
+    ["Deposit 1e+6 USDC", "1000000"],
+    ["Swap 1e-3 ETH to USDC", "0.001"],
+    ["Deposit 1e30 USDC", "1000000000000000000000000000000"],
+  ])("%s → %s", (prompt, amount) => expect(amountOf(prompt)).toBe(amount))
+
+  it("writes large and tiny figures out in full", () => {
+    expect(writtenOut(1e21)).toBe("1000000000000000000000")
+    expect(writtenOut(1e-7)).toBe("0.0000001")
+    expect(writtenOut(1500)).toBe("1500")
+  })
+
+  it("leaves words and addresses with an e between digits alone", () => {
+    for (const text of ["send to 0x1e18ab", "pool 3e8f", "v1e2"]) expect(withPlainAmounts(text).text).toBe(text)
+  })
+
+  it("a negative amount is never read as a positive one", () => {
+    expect(amountOf("deposit -5 usdc")).toBeUndefined()
+    expect(amountOf("Deposita -5 USDC en Earn")).toBeUndefined()
+  })
+
+  const loan = {
+    venue: "Uniswap v4 Stable",
+    marketId: "uni-v4-gho-usdc",
+    pair: "GHO / USDC",
+    collateralUsd: 1_000,
+    debtUsd: 400,
+    availableUsd: 300,
+    healthFactor: 1.7,
+    lends: ["GHO", "USDC"],
+    debts: [{ symbol: "GHO", assetId: "gho", usd: 400 }],
+  }
+  const snapshot = {
+    asOf: 1_766_000_000_000,
+    netValueUsd: 600,
+    walletUsd: 100,
+    suppliedUsd: 50,
+    borrowedUsd: 400,
+    availableToBorrowUsd: 300,
+    wallet: [{ symbol: "USDC", amount: 100, valueUsd: 100 }],
+    lend: [{ symbol: "USDC", amount: 50, valueUsd: 50 }],
+    loops: [],
+    borrow: [loan],
+    prices: [{ symbol: "GHO", priceUsd: 1 }, { symbol: "USDC", priceUsd: 1 }],
+  } as unknown as SandboxSnapshot
+
+  it("borrow 1e18 GHO is held at the account's Max, with the reason", () => {
+    const resolved = resolveActionAsk(actionAskFromPrompt("borrow 1e18 gho")!, snapshot)
+    expect(resolved.kind === "card" && resolved.proposal.amount).toBe("300")
+    expect(resolved.kind === "card" && resolved.shown.amountCappedAtMax).toMatch(/1000000000000000000/)
+  })
+
+  it("a deposit or withdraw past what they hold keeps its figure and says why it cannot run", () => {
+    const deposit = resolveActionAsk(actionAskFromPrompt("deposit 1e18 usdc")!, snapshot)
+    if (deposit.kind !== "card") throw new Error("no card")
+    expect(actionCardFacts(deposit.proposal, snapshot).blockers).toEqual(["Insufficient USDC: the wallet holds 100 USDC, the card asks 1000000000000000000"])
+    const withdraw = resolveActionAsk(actionAskFromPrompt("withdraw 500 usdc")!, snapshot)
+    if (withdraw.kind !== "card") throw new Error("no card")
+    expect(actionCardFacts(withdraw.proposal, snapshot).blockers).toEqual(["More than is there: they have 50 USDC in Earn, the card asks 500"])
+  })
+
+  it("an amount they hold runs as it is", () => {
+    const deposit = resolveActionAsk(actionAskFromPrompt("deposit 80 usdc")!, snapshot)
+    if (deposit.kind !== "card") throw new Error("no card")
+    expect(deposit.proposal.amount).toBe("80")
+    expect(actionCardFacts(deposit.proposal, snapshot).blockers).toEqual([])
+    const withdraw = resolveActionAsk(actionAskFromPrompt("withdraw 50 usdc")!, snapshot)
+    if (withdraw.kind !== "card") throw new Error("no card")
+    expect(actionCardFacts(withdraw.proposal, snapshot).blockers).toEqual([])
   })
 })

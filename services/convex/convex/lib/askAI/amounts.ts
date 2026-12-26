@@ -95,14 +95,41 @@ function figureOf(raw: string, comma: boolean, dollars: boolean): number | null 
   return dollars || parts[1]!.endsWith("0") ? null : Number(raw)
 }
 
-const plain = (value: number) => (Number.isFinite(value) ? String(Number(value.toFixed(12))) : "")
+/** A number written out in full, never in exponent form ("1e+21", "1e-7"). */
+export function writtenOut(value: number): string {
+  if (!Number.isFinite(value)) return ""
+  const rounded = Number(value.toFixed(12))
+  if (Math.abs(rounded) >= 1e21) return BigInt(Math.round(rounded)).toString()
+  if (rounded !== 0 && Math.abs(rounded) < 1e-6) return rounded.toFixed(12).replace(/0+$/, "")
+  return String(rounded)
+}
+const plain = writtenOut
+
+/** "1e18", "2.5E3", "1e-6": exponent form is the number itself (1e18 is 10^18 tokens), written out in full. */
+function withoutExponents(text: string): string {
+  return text.replace(/(?<![\p{L}\d.,])(\d+(?:\.\d+)?)[eE]([+-]?\d{1,3})(?![\p{L}\d])/gu, (match, mantissa: string, power: string) => {
+    const exponent = Number(power)
+    if (Math.abs(exponent) > 308) return match
+    const [whole, fraction = ""] = mantissa.split(".")
+    const digits = whole! + fraction
+    const point = whole!.length + exponent
+    const written =
+      point <= 0
+        ? `0.${"0".repeat(-point)}${digits}`
+        : point >= digits.length
+          ? digits + "0".repeat(point - digits.length)
+          : `${digits.slice(0, point)}.${digits.slice(point)}`
+    const trimmed = written.includes(".") ? written.replace(/0+$/, "").replace(/\.$/, "") : written
+    return trimmed.replace(/^0+(?=\d)/, "")
+  })
+}
 
 /** The text with every figure written plainly, and whether one was left out because it can be read two ways. */
 export function withPlainAmounts(prompt: string): { text: string; unclear: boolean } {
   let unclear = false
   const comma = writesDecimalComma(prompt)
   const dollarsOnly = ANY_DOLLAR_TOKEN.test(prompt) && !OTHER_TOKEN.test(prompt)
-  const source = plainDigits(prompt)
+  const source = withoutExponents(plainDigits(prompt))
     .replace(HAN_FIGURE, hanDigits)
     .replace(new RegExp(`${NOT_IN_WORD}])\\.(?=\\d)`, "gu"), "0.")
     .replace(/(\d[km]?)(?=(?:usdc|usdt|gho|dai|usds|eurc|usde|usdg|w?eth|w?btc|cbbtc|cbeth|reth|w?steth|weeth|aave|link|crvusd|frxusd|rlusd)(?![\p{L}\d]))/giu, "$1 ")
@@ -119,6 +146,8 @@ export function withPlainAmounts(prompt: string): { text: string; unclear: boole
     const after = source.slice(offset + match.length)
     if (han) return `${dollar}${plain(hanFigure(value, han))}${/^[a-z]/i.test(after) ? " " : ""}`
     if (/^\/\d/.test(after)) return match
+    // A long run of plain digits is already written out: kept as it is, past what a float holds exactly.
+    if (/^\d{16,}$/.test(raw)) return `${dollar}${raw.replace(/^0+(?=\d)/, "")}`
     return `${dollar}${plain(value)}`
   })
   const foreign = comma || /[\u0400-\u04ff\u0600-\u06ff\u0900-\u097f]/.test(prompt)

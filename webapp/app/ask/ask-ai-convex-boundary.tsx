@@ -101,6 +101,8 @@ export function AskAIConvexBoundary({ children }: { children: ReactNode }) {
     }, GUEST_SESSION_WAIT_MS)
     void fetch("/api/ask-ai/session", { method: "POST", signal: controller.signal })
       .then(async (response) => {
+        // Signed in on the server, not yet on this page: Ask goes on with the wallet once the page has it.
+        if (response.status === 409) return
         if (response.status === 503) {
           const body = (await response.json().catch(() => null)) as { code?: string } | null
           setError(body?.code === "not_configured" ? "not_configured" : "unavailable")

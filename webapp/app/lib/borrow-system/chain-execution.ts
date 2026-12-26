@@ -7,7 +7,7 @@ import { NO_NFT_PERMIT, lpVaultNftPermit, planLpVaultNftPermit } from "@/app/lib
 import { buildPull, planPullSteps, type RouterChain, type RouterReads, type RouterWallet } from "@/app/lib/routers/pull"
 import type { CallMode } from "@/app/lib/routers/atomic-batch"
 import { TRANSACTION_STEP, walletWindows, type WalletStep } from "@/app/lib/routers/wallet-steps"
-import { ROUTERS_UNAVAILABLE, routerAddresses, type RouterAddresses } from "@/app/lib/routers/router-addresses"
+import { ROUTERS_UNAVAILABLE, routerAddresses, routersMissing, type RouterAddresses } from "@/app/lib/routers/router-addresses"
 import { RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
 import { executedTokenAmount } from "@/app/lib/routers/token-transfers"
 import { PLEDGE_REVERTED, sendMessageOf } from "@/app/lib/routers/send-messages"
@@ -238,7 +238,7 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
     const plan = await planCurrentBorrowAction(deps, intent, refs)
     chainId = plan.chainId
     const routers = (deps.routers ?? routerAddresses)(plan.chainId)
-    if (!routers) throw new CurrentActionError(ROUTERS_UNAVAILABLE)
+    if (!routers) throw new CurrentActionError(routersMissing())
     const wallet = await deps.wallet(plan.chainId)
     if (!wallet || wallet.account.toLowerCase() !== intent.walletId.toLowerCase()) {
       throw new CurrentActionError("Connect the selected wallet on this network.")

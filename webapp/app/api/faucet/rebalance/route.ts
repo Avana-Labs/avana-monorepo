@@ -5,7 +5,7 @@ import { faucetFromEnv } from "@/app/lib/faucet/server"
 
 /**
  * Brings the faucet chain's pools back to the price feeds with swaps from the faucet wallet (app/lib/faucet/rebalance).
- * Owner only: `Authorization: Bearer <CONVEX_FAUCET_SECRET>`. A dry run unless the body says `"dryRun": false`.
+ * Owner only: `Authorization: Bearer <FAUCET_REBALANCE_SECRET>` (its own secret; `CONVEX_FAUCET_SECRET` until that one is set). A dry run unless the body says `"dryRun": false`.
  * Body (all optional): dryRun, toleranceBps (10–500), maxUsdPerPool (1–100000), maxUsdTotal (1–500000), only (market names or pool ids).
  */
 
@@ -27,7 +27,7 @@ function bounded(value: unknown, low: number, high: number, fallback: number): n
 export async function POST(request: Request) {
   await connection()
   const startedAt = Date.now()
-  const secret = process.env.CONVEX_FAUCET_SECRET ?? ""
+  const secret = process.env.FAUCET_REBALANCE_SECRET || process.env.CONVEX_FAUCET_SECRET || ""
   if (secret.length < 32) return json({ error: "not configured" }, 503)
   if (!timingSafeEqual(digest(request.headers.get("authorization") ?? ""), digest(`Bearer ${secret}`))) {
     return json({ error: "unauthorized" }, 401)

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 "use node"
+import crypto from "node:crypto"
 import { v } from "convex/values"
 import { internal } from "./_generated/api"
 import { action } from "./_generated/server"
@@ -20,6 +21,12 @@ export function spokenSeconds(usage: unknown): number {
   return Number.isFinite(seconds) && seconds > 0 ? seconds : 0
 }
 
+/** Speech in a recording, from its size alone: at 128 kbit/s, more than browsers record speech at, so it never counts more than was said. */
+export function estimatedSeconds(base64Length: number): number {
+  const bytes = (Math.max(0, base64Length) * 3) / 4
+  return Math.floor(bytes / 16_000)
+}
+
 export const transcribe = action({
   // `session`: one dictation's id, the same for each of its phrases (they count as one recording).
   args: { audioBase64: v.string(), mimeType: v.string(), session: v.optional(v.string()) },
@@ -32,8 +39,9 @@ export const transcribe = action({
     // No daily or app-wide voice cap: only the 50 messages a day limit Ask AI.
     const key = process.env.OPENAI_API_KEY
     if (!key) return { error: "Voice is not set up on this server." }
-    // Bot-speed recordings pause Ask AI (lib/askAI/botGuard.ts), as bot-speed messages do.
-    if (!(await ctx.runMutation(internal.askAI.recordVoice, session ? { session } : {})).ok) return { error: ASK_AI_PAUSED_MESSAGE }
+    // Bot-speed recordings pause Ask AI (lib/askAI/botGuard.ts), as bot-speed messages do. Its speech counts now, from its size, and is corrected once heard.
+    const estimate = { id: crypto.randomUUID().replace(/-/g, ""), seconds: estimatedSeconds(audioBase64.length) }
+    if (!(await ctx.runMutation(internal.askAI.recordVoice, { ...(session ? { session } : {}), estimate })).ok) return { error: ASK_AI_PAUSED_MESSAGE }
     const form = new FormData()
     const ext = mimeType.includes("mp4") ? "mp4" : mimeType.includes("ogg") ? "ogg" : "webm"
     form.append("file", new Blob([Buffer.from(audioBase64, "base64")], { type: mimeType }), `speech.${ext}`)
@@ -47,7 +55,7 @@ export const transcribe = action({
     if (!response.ok) return { error: "Could not hear that. Try again." }
     const body = (await response.json()) as { text?: unknown; usage?: unknown }
     const seconds = spokenSeconds(body.usage)
-    if (seconds) await ctx.runMutation(internal.askAI.recordVoice, { seconds })
+    if (seconds) await ctx.runMutation(internal.askAI.recordVoice, { seconds, estimate })
     const text = typeof body.text === "string" ? body.text.trim() : ""
     return { text: text.includes("Words that may come up") ? "" : text }
   },

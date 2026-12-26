@@ -102,9 +102,12 @@ export function uniswapSwapConfig(
   }
 }
 
-/** A front-end fee rate the router can take: whole basis points under 100 %. */
-function feeBpsOf(value: number): number {
-  return Number.isFinite(value) ? Math.max(0, Math.min(9_999, Math.floor(value))) : 0
+/** The most a front-end fee may be: the routers' MAX_FEE_BPS (AvanaRouterBase.sol), 0.25 %. */
+export const MAX_FEE_BPS = 25
+
+/** A front-end fee rate the router can take: whole basis points, at most MAX_FEE_BPS. */
+export function feeBpsOf(value: number): number {
+  return Number.isFinite(value) ? Math.max(0, Math.min(MAX_FEE_BPS, Math.floor(value))) : 0
 }
 
 export function useSwapSession({ walletId, guest = false }: { walletId: string; guest?: boolean }) {

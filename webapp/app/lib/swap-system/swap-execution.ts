@@ -14,7 +14,7 @@ import { isQuoteUsable, type SwapQuote, type SwapTransactionRecord, type SwapTra
  * 1. The quote is bound to the connected wallet: a quote made for another owner (a guest's) is quoted again for it.
  * 2. An ERC-20 input needs the CoW VaultRelayer's allowance. When it falls short, a wallet that signs EIP-712 and a token
  *    with EIP-2612 give it by a `permit` the order runs as a pre-hook (appData `metadata.hooks.pre`, quoted again with the
- *    hook); otherwise the wallet approves the VaultRelayer once, for an unlimited amount.
+ *    hook); otherwise the wallet approves the VaultRelayer for exactly the amount sold (`approveExact`), never unlimited.
  * 3. The order is placed: signed with EIP-712 (`eth_signTypedData_v4`) and posted to the order book; from a
  *    smart-contract wallet posted as PRESIGN, then `setPreSignature(uid, true)` on GPv2Settlement; for native ETH,
  *    EthFlow's `createOrder` with the amount as value. Never a wallet batch.
