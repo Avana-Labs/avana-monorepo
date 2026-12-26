@@ -59,9 +59,9 @@ describe("DisplayPreferencesProvider cross-tab sync", () => {
       expect(screen.getByTestId("language")).toHaveTextContent("ES")
       expect(screen.getByTestId("currency")).toHaveTextContent("EUR")
       expect(screen.getByTestId("amounts")).toHaveTextContent("false")
+      expect(document.documentElement.lang).toBe("es")
     })
 
-    expect(document.documentElement.lang).toBe("es")
     expect(getActiveLocale()).toBe("es")
     expect(getActiveCurrency().currency).toBe("EUR")
   })
