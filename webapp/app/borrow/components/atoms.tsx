@@ -58,7 +58,7 @@ export function TokenBubble({
           height={px}
           className={cn("h-full w-full object-contain", isStockIcon && "scale-[0.91]")}
           decoding="sync"
-          fetchPriority={eager ? "high" : undefined}
+          fetchPriority={eager ? "high" : "low"}
           onError={() => setImgFailed(true)}
         />
       ) : (
