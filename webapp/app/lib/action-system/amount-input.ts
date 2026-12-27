@@ -154,6 +154,8 @@ export function readGroupedDecimalInput(
   previous: string,
   locale: string = getActiveLocale(),
   selection?: AmountFieldSelection | null,
+  /** A comma already typed into this amount marked thousands, so the next one does too. */
+  commaGrouped = false,
 ): string {
   next = normalizeTypedDigits(next)
   const { decimal } = localeSeparators(locale)
@@ -204,7 +206,7 @@ export function readGroupedDecimalInput(
     middle = [...inserted].filter(isDigit).join("")
   } else if (inserted.length === 1) {
     // "1,000" typed in English is a thousand; the field writes the mark itself. "0,5" keeps its decimal.
-    middle = inserted === "," && /^[1-9]\d{0,2}$/.test(keptBefore) && commaOnlyGroups(locale) ? "" : DECIMAL
+    middle = inserted === "," && (commaGrouped ? /^[1-9]\d*$/ : /^[1-9]\d{0,2}$/).test(keptBefore) && commaOnlyGroups(locale) ? "" : DECIMAL
   } else {
     middle = sanitizeDecimalInput(inserted, locale).replace(".", DECIMAL)
   }

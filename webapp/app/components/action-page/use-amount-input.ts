@@ -48,6 +48,8 @@ export function useAmountInput(
     return () => input.removeEventListener("beforeinput", remember)
   })
 
+  const commaGrouped = useRef(false)
+
   return (event: ChangeEvent<HTMLInputElement>) => {
     const { value, selectionStart } = event.target
     caret.current = amountCaretOf(value, selectionStart ?? value.length)
@@ -56,7 +58,12 @@ export function useAmountInput(
     const inserted = selection ? value.slice(selection.start, value.length - (display.length - selection.end)) : ""
     if (/^e$/i.test(inserted) && /\d$/.test(value.slice(0, selection!.start))) exponentAfter.current = display
     else if (exponentAfter.current !== display || !/^[\d+-]$/.test(inserted)) exponentAfter.current = null
-    if (exponentAfter.current === null) onTyped(readGroupedDecimalInput(value, display, undefined, selection))
+    if (exponentAfter.current === null) {
+      const plain = readGroupedDecimalInput(value, display, undefined, selection, commaGrouped.current)
+      if (!plain) commaGrouped.current = false
+      else if (inserted === "," && !plain.includes(".")) commaGrouped.current = true
+      onTyped(plain)
+    }
     // An edit that changes nothing (a letter, a digit past the token's decimals) gets its text back with no new render: the caret goes back too.
     queueMicrotask(placeCaret)
   }
