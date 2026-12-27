@@ -8,16 +8,10 @@ import { buildCollateralBands, type CollateralMarketDoc } from "@/app/lib/detail
 import { reportServerFetchFailure } from "@/app/lib/detail-page/report-server-fetch-failure"
 import { loopMarketsFromRows, parseLoopMarketSlug, type LoopBorrowData } from "./data"
 import { buildLoopMarketDetail, type LoopMarketDetail } from "./detail"
-import type { LoopRateHistory } from "@/convex/lib/loop"
-import {
-  buildLoopPageData,
-  EMPTY_LOOP_PAGE,
-  loopQuoteBand,
-  loopRateHistoryKey,
-  selectLoopFeatured,
-} from "./read-model"
+import { buildLoopPageData, EMPTY_LOOP_PAGE } from "./read-model"
 import type { LoopMarket, LoopPageData } from "./types"
 import { isSandboxRequest } from "@/app/lib/network-mode/server"
+import { fixtureLine } from "@/app/lib/market-fixtures"
 
 async function fetchSandboxLoopMarkets(): Promise<LoopMarket[]> {
   const [{ sandboxServerQuery }, { sandboxLoopMarkets }] = await Promise.all([
@@ -48,37 +42,18 @@ export async function fetchLoopPage(): Promise<LoopPageData> {
     const [rows, borrow] = await Promise.all([client.query(api.loop.markets, {}), fetchBorrowPage().catch(() => null)])
     const markets = loopMarketsFromRows(rows, borrowFigures(borrow))
     const now = Math.floor(Date.now() / 1000)
-    return withoutSeededLines(buildLoopPageData(markets, await fetchFeaturedRates(client, markets), now))
+    return withStandInLines(buildLoopPageData(markets, new Map(), now), now)
   } catch (error) {
     reportServerFetchFailure("fetchLoopPage", error, { product: "loop", query: "loop.markets" })
     return EMPTY_LOOP_PAGE
   }
 }
 
-/** A card draws its market's own stored rate history; a market with none draws no line. */
-function withoutSeededLines(page: LoopPageData): LoopPageData {
+/** The Featured cards draw stand-in lines ending at each card's figure. */
+function withStandInLines(page: LoopPageData, now: number): LoopPageData {
   return {
     ...page,
-    featured: page.featured.map((card) => (card.series.seeded ? { ...card, series: { values: [], timestamps: [], seeded: true } } : card)),
-  }
-}
-
-async function fetchFeaturedRates(
-  client: NonNullable<ReturnType<typeof publicConvexClient>>,
-  markets: readonly LoopMarket[],
-): Promise<Map<string, LoopRateHistory["points"]>> {
-  const keys = selectLoopFeatured(markets).flatMap((market) => {
-    if (market.fixture) return []
-    const band = loopQuoteBand(market)
-    return band ? [{ slug: band.slug, reserveId: market.debt.reserveId }] : []
-  })
-  if (keys.length === 0) return new Map()
-  try {
-    const history = await client.query(api.loop.rateHistory, { markets: keys })
-    return new Map(history.map((entry) => [loopRateHistoryKey(entry.slug, entry.reserveId), entry.points] as const))
-  } catch (error) {
-    reportServerFetchFailure("fetchLoopFeaturedRates", error, { product: "loop", query: "loop.rateHistory" })
-    return new Map()
+    featured: page.featured.map((card, shape) => ({ ...card, series: fixtureLine(card.marketId, card.netApyPct, now, { smooth: false, shape }) })),
   }
 }
 

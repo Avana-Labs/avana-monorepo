@@ -46,7 +46,7 @@ function ConnectedWalletSlot({ size }: { size: WalletControlSize }) {
     />
   ) : (
     <span className={buttonVariants({ ...WALLET_CTA_BUTTON, className: cta })} aria-hidden>
-      <WalletCtaText size={size} connecting={false} />
+      <WalletCtaText size={size} />
     </span>
   )
   return (
@@ -162,7 +162,7 @@ function IdleWalletControl({ size }: { size: WalletControlSize }) {
     if (token?.wallet) return <AccountTrigger size={size} address={token.wallet} aria-haspopup="dialog" />
     return (
       <span className={buttonVariants({ ...WALLET_CTA_BUTTON, className: cta })} aria-hidden>
-        <WalletCtaText size={size} connecting={false} />
+        <WalletCtaText size={size} />
       </span>
     )
   }
@@ -192,7 +192,7 @@ function IdleWalletControl({ size }: { size: WalletControlSize }) {
       className={cta}
       aria-label={t(WALLET_CTA_LABEL[size])}
     >
-      <WalletCtaText size={size} connecting={false} />
+      <WalletCtaText size={size} />
     </Button>
   )
 }

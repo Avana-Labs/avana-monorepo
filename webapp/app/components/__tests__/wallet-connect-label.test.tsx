@@ -41,10 +41,10 @@ describe("wallet connect button label", () => {
     expect(button).not.toHaveAttribute("aria-busy")
   })
 
-  it("reads Connecting… once a picked wallet is connecting", async () => {
+  it("keeps its words while wagmi says connecting, as after a closed WalletConnect window", async () => {
     Object.assign(state, { status: "connecting", modalOpen: true })
     const { ConnectedWalletControl } = await import("../wallet-control-connected")
     render(<ConnectedWalletControl size="desktop" />)
-    expect(screen.getByRole("button")).toHaveAttribute("aria-label", "Connecting…")
+    expect(screen.getByRole("button")).toHaveAttribute("aria-label", "Get Started")
   })
 })

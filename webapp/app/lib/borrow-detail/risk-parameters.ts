@@ -199,7 +199,13 @@ export function normalizeGovernanceParameters(
   const fromGovernance =
     about.governanceParameters?.changelog
       .filter((entry) => !isIrmLabel(entry.parameter))
-      .map((entry) => ({ ...entry, parameter: pledgeName(changelogParameterName(entry.parameter, naming), set) })) ?? []
+      .map((entry) => {
+        const parameter = pledgeName(changelogParameterName(entry.parameter, naming), set)
+        // A chain listing records its ltv, the collateral factor, as "Max LTV": show the borrow limit the page shows.
+        const listed = parameter === MAX_LTV_LABEL && !naming.collateralFactorApart
+        const shown = (value: string) => maxLtvParameterValue(value) ?? value
+        return listed ? { ...entry, parameter, previous: shown(entry.previous), current: shown(entry.current) } : { ...entry, parameter }
+      }) ?? []
 
   const fromHistory = about.history.map((entry, index) => ({
     id: `${entry.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${index}`,
