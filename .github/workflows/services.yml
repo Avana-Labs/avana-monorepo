@@ -1,8 +1,8 @@
 name: services
 
 # The off-chain TypeScript packages and the web app. services/common, services/indexer, services/keeper,
-# packages/protocol, packages/export, packages/rpc and webapp/. Every pull request that changes one of them, the
-# workspace manifests, contracts/deployments/ or this file runs the affected package checks. A change under webapp/
+# packages/protocol, packages/export, packages/rpc and webapp/. Every pull request runs this, so services-gate can be a required check;
+# only the affected packages' jobs do work. A change under webapp/
 # or services/convex also runs the web app's lint, typecheck, unit tests and production build.
 # The packages form one npm workspace (a push to main does not rerun this workflow). The changes job runs one job per
 # affected package, plus every package that links it. A change to the workspace manifests, .nvmrc,
@@ -18,20 +18,6 @@ name: services
 
 on:
   pull_request:
-    paths:
-      - "services/**"
-      - "webapp/**"
-      - "packages/liquidator/**"
-      - "packages/protocol/**"
-      - "packages/export/**"
-      - "packages/rpc/**"
-      - "contracts/deployments/**"
-      - "package.json"
-      - "package-lock.json"
-      - ".nvmrc"
-      - ".github/workflows/services.yml"
-      - ".github/scripts/check-npm-overrides.mjs"
-      - ".dockerignore"
   workflow_dispatch:
 
 concurrency:

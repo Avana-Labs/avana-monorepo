@@ -1,7 +1,7 @@
 name: contracts
 
 # Foundry workspace in contracts/. CI runs three suites (decided 2026-11-17 to cut Actions minutes):
-# - fast (every pull request that touches contracts/, and `suite: fast` by hand): the `changes` job sorts the pull
+# - fast (every pull request, where only a contracts change makes jobs due, and `suite: fast` by hand): the `changes` job sorts the pull
 #   request's files. A change to Solidity, foundry.toml, the dependencies, test/ or snapshots/ runs format, lint and
 #   build, the ci test profile in 3 shards at a short depth (fuzz 1,000 runs, invariants 64 runs at depth 64), gas
 #   snapshots and the generated-ABI check. A change to Solidity scripts only (script/**/*.sol) runs the build alone. A
@@ -34,15 +34,6 @@ on:
   pull_request:
     # `labeled` and `unlabeled` rerun the checks when the `hotfix` label is added or removed.
     types: [opened, synchronize, reopened, labeled, unlabeled]
-    paths:
-      - "contracts/**"
-      - "packages/liquidator/src/**"
-      - "packages/liquidator/test/**"
-      - "packages/liquidator/foundry.toml"
-      - "docs/audit/**/*.sol"
-      - "packages/protocol/src/abis/**"
-      - "packages/protocol/scripts/generate-abis.mjs"
-      - ".github/workflows/contracts.yml"
   workflow_dispatch:
     inputs:
       suite:
@@ -134,7 +125,9 @@ jobs:
               # The bot's TypeScript runs in services.yml; its Solidity here, against contracts/src.
               packages/liquidator/src/*|packages/liquidator/test/*|packages/liquidator/foundry.toml) kind=liquidator ;;
               packages/liquidator/*) kind=none ;;
-              *) kind=tests ;;
+              contracts/*|docs/audit/*.sol|packages/protocol/src/abis/*|packages/protocol/scripts/generate-abis.mjs|.github/workflows/contracts.yml) kind=tests ;;
+              # Everything else is not the contracts': the workflow runs on every pull request for the gate.
+              *) kind=none ;;
             esac
             echo "$kind $f"
             case "$kind" in tests) tests=true; build=true; liquidator=true ;; build) build=true ;; liquidator) liquidator=true ;; esac
@@ -1251,7 +1244,7 @@ jobs:
     # coverage and the fast security tier in the full and long suites; the long checks in the long suite; `hotfix-plan` on a pull request labelled `hotfix`. A job that is not due is
     # skipped by design and listed as not due; a due job that was skipped, failed or was cancelled fails the gate. A
     # due long check that did not run (the fork job's `ran` output false: a missing secret, an unpinned block, every
-    # fork test skipped) fails the gate, as a failed one does. No branch rule requires this check.
+    # fork test skipped) fails the gate, as a failed one does. main requires this check.
     name: gate
     if: always()
     needs: [changes, scripts, liquidator, build, plan, test, hotfix-plan, hotfix, gas, abis, invariant, fork, differential, smtchecker, coverage, fast-security]
