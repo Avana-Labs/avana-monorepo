@@ -70,8 +70,10 @@ describe("a market card beside a table the reply wrote", () => {
   const rows = [{ cells: ["WETH / USDT"] }, { cells: ["WETH / GHO"] }]
   const table = (names: string[]) => `Best is WETH.\n\n| Loop market | Net APY |\n|---|---|\n${names.map((name) => `| ${name} | 1% |`).join("\n")}\n`
   it("takes the table's place only when it lists every market the table names", () => {
-    expect(coversTables(table(["[WETH / USDT](/loop/a)", "WETH / GHO"]), rows)).toBe(true)
-    expect(coversTables(table(["WETH / USDT", "CRV / crvUSD"]), rows)).toBe(false)
-    expect(coversTables("No table here.", rows)).toBe(false)
+    expect(coversTables(table(["[WETH / USDT](/loop/a)", "WETH / GHO"]), rows, 4)).toBe(true)
+    expect(coversTables(table(["WETH / USDT", "CRV / crvUSD"]), rows, 4)).toBe(false)
+    expect(coversTables("No table here.", rows, 4)).toBe(false)
+    // A table with a column the card lacks stays.
+    expect(coversTables(table(["WETH / GHO"]), rows, 1)).toBe(false)
   })
 })

@@ -1,6 +1,6 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import Link from "next/link"
 import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
 import { ArrowUpRight } from "@/app/components/icons"
@@ -91,6 +91,7 @@ export function AskCardRow({
   onSelect?: () => void
   testId?: string
 }) {
+  const [open, setOpen] = useState(false)
   const body = (
     <>
       <AskCardIcons symbols={icons} />
@@ -100,13 +101,13 @@ export function AskCardRow({
             {title}
           </span>
           {tag ? (
-            <span className="hidden shrink-0 rounded-full bg-field-bottom px-2 py-0.5 text-[10px] font-medium leading-4 text-muted-foreground sm:inline-flex">
+            <span className="shrink-0 rounded-full bg-field-bottom px-2 py-0.5 text-[10px] font-medium leading-4 text-muted-foreground">
               {tag}
             </span>
           ) : null}
         </span>
         {subtitle ? (
-          <span className="block truncate text-[12px] leading-5 text-muted-foreground" title={subtitle}>
+          <span className={cn("block text-[12px] leading-5 text-muted-foreground", !open && "truncate")} title={subtitle}>
             {subtitle}
           </span>
         ) : null}
@@ -138,6 +139,13 @@ export function AskCardRow({
       <Link href={href} className={live} data-testid={testId}>
         {body}
       </Link>
+    )
+  // A row that opens nothing opens its own second line: a touch screen has no tooltip for what was cut.
+  if (subtitle)
+    return (
+      <button type="button" className={live} aria-expanded={open} onClick={() => setOpen(!open)} data-testid={testId}>
+        {body}
+      </button>
     )
   return (
     <div className={base} data-testid={testId}>

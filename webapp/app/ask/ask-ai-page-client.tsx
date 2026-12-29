@@ -301,11 +301,13 @@ const TOKEN_FAMILIES = [
 ]
 const tokenWords = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter((word) => /[a-z]/.test(word))
 
-/** Whether every market named in the first column of the reply's tables is one of the card's rows. */
-export function coversTables(text: string, rows: ReadonlyArray<{ cells: string[] }>): boolean {
+/** Whether every market the reply's tables name is one of the card's rows, with no more columns than the card has. */
+export function coversTables(text: string, rows: ReadonlyArray<{ cells: string[] }>, columns: number): boolean {
   const key = (value: string) => value.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").split("·")[0]!.replace(/[*`\s]/g, "").toLowerCase()
   const have = new Set(rows.map((row) => key(row.cells[0] ?? "")))
-  const named = (text.match(MARKDOWN_TABLE) ?? []).flatMap((block) =>
+  const tables = text.match(MARKDOWN_TABLE) ?? []
+  if (tables.some((block) => block.split("\n")[0]!.split("|").length - 2 > columns)) return false
+  const named = tables.flatMap((block) =>
     block
       .trim()
       .split("\n")
@@ -1033,7 +1035,7 @@ export function persistedAssistantParts(
         ? { ...built, rows: rowsTheQuestionNeeds(built.columns, built.rows, question, text) }
         : built
     // A market card takes the place of the table the reply wrote when it lists every market that table names.
-    const replaces = wroteOwnTable && entry.kind === "market" && Boolean(card?.rows?.length) && coversTables(text, card!.rows!)
+    const replaces = wroteOwnTable && entry.kind === "market" && Boolean(card?.rows?.length) && coversTables(text, card!.rows!, card!.columns!.length)
     if (card?.rows?.length && wroteOwnTable && !replaces) continue
     if (card && replaces) parts.push({ type: "data", name: "financial-result", data: { ...card, replacesTable: true } })
     else if (card) parts.push({ type: "data", name: "financial-result", data: card })
