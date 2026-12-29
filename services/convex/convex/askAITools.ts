@@ -20,7 +20,7 @@ import {
   sandboxPortfolio,
   sandboxPositionRisk,
   sandboxSimulationUnavailable,
-  sandboxStress,
+  sandboxStressWithSteps,
   withoutChainMarkets,
   positionsLoadingAnswer,
   positionsStillLoading,
@@ -215,7 +215,7 @@ export const stressPosition = query({ args: stressPositionArgs, handler: (ctx) =
 export const stressPositionForTurn = internalQuery({
   args: { turnId: v.id("askAITurns"), ...stressPositionArgs },
   handler: (ctx, { turnId, assetPriceChanges }) =>
-    walletReadForTurn(ctx, turnId, (snapshot) => sandboxStress(snapshot, assetPriceChanges)),
+    walletReadForTurn(ctx, turnId, (snapshot) => sandboxStressWithSteps(snapshot, assetPriceChanges)),
 })
 
 export async function readAskAIMarketSnapshots(

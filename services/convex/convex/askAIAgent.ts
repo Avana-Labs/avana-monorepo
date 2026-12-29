@@ -60,6 +60,7 @@ import { projectionDaysFromPrompt } from "./lib/askAI/projectionWindow"
 import {
   MARKET_ROWS_MAX,
   POSITIONS_LOADING_MESSAGE,
+  withoutStressSteps,
   shocksFromPrompt,
   standingInstructions,
   userTimeNote,
@@ -1259,12 +1260,12 @@ const turnRun = {
             toolName: resolved.proposal.type === "swap" ? "propose_swap" : "propose_action",
             financialKind: resolved.proposal.type === "swap" ? "swap" : "action",
             // Never runs by itself: the card waits for the asker's "yes".
-            payload: resolved.proposal,
-            modelContext: { ...resolved.shown, ...(!cardNeedsAmount(resolved.proposal) ? cardFacts(facts) : facts.blockers.length ? { blockers: facts.blockers } : {}) },
+            payload: resolved.choices ? { ...resolved.proposal, choices: resolved.choices } : resolved.proposal,
+            modelContext: { ...resolved.shown, choices: undefined, ...(!cardNeedsAmount(resolved.proposal) ? cardFacts(facts) : facts.blockers.length ? { blockers: facts.blockers } : {}) },
             guidance: [
-              "This data is what they asked for, ready to go but not run. In one or two short sentences tell them what it would do: the action, the token and amount, and the position, market or pool.",
+              "This data is what they asked for, ready to go but not run. In one short sentence tell them what it would do: the action, the token and amount, and the position, market or pool.",
               resolved.choices
-                ? `More than one of their positions fits (choices): ask which one they mean, naming each choice, and say you went with ${resolved.choices[0]} for now and that they can switch it below.`
+                ? `More than one of their positions fits and ${resolved.choices[0]} is used: add only a few words that they can pick another below. Never list the others and never ask which one in a long sentence.`
                 : "",
               actionCardGuidance(facts, sandboxTurn, cardNeedsAmount(resolved.proposal) && { unclear: withPlainAmounts(asked).unclear }, connected),
             ]
@@ -1375,7 +1376,7 @@ const turnRun = {
               toolName: "stress_position",
               financialKind: "stress_position",
               payload: stressed,
-              modelContext: stressed,
+              modelContext: withoutStressSteps(stressed),
               dataProvenance: undefined,
               guidance:
                 "stress.liquidationOrder lists the positions with debt, the nearest to liquidation first: the first one there is the one liquidated first. Give the lowest health factor before and after the move. The position closest to liquidation today is stress.closestToLiquidationNow (name it, with its health factor before and after; when exposed is false the move does not touch it); stress.closestToLiquidationAfter is the lowest once the move is applied. Never call another position the closest.",

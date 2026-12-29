@@ -73,7 +73,7 @@ describe("an action request gets one or two everyday sentences, never a paragrap
     expect(guidance).toMatch(/repeat none of them in a sentence/)
     for (const row of ["Total debt: about $1,200.00 of USDT", "Newly borrowed: about $500.00", "Avana fee: about $0.50 (0.10% of the debt it adds)"]) expect(guidance).toContain(row)
     expect(guidance).toContain("health factor: from 1.3 to about 1.9")
-    expect(guidance).toMatch(/opens their wallet to sign it, as one step/)
+    expect(guidance).toMatch(/never tell them to tap it, to say yes or to confirm/)
     expect(guidance).toMatch(/no follow-up line/)
   })
 
@@ -87,7 +87,7 @@ describe("an action request gets one or two everyday sentences, never a paragrap
 
   it("gives the model no stock lines to repeat", () => {
     for (const sandbox of [true, false]) expect(actionCardGuidance({ blockers: [] }, sandbox)).not.toMatch(/Once it looks right|card below|Figure \| Value/)
-    expect(actionCardGuidance({ blockers: [] }, true)).toMatch(/words of your own/)
+    expect(actionCardGuidance({ blockers: [] }, true)).toMatch(/never tell them to tap it, to say yes or to confirm/)
     for (const sandbox of [true, false]) expect(actionCardGuidance({ blockers: [] }, sandbox)).not.toMatch(/such as|Say yes and/)
     expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/Never sound like a form or a status message/)
     expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/say "in your Sandbox" in passing; never again in that chat, and never a disclaimer sentence/)
@@ -95,7 +95,7 @@ describe("an action request gets one or two everyday sentences, never a paragrap
     expect(SANDBOX_DATA_NOTE).toMatch(/never tell the user these figures are simulated, practice or not real money/)
     expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/never write a "Source:" line and never name the doc/)
     expect(ASK_AI_AGENT_INSTRUCTIONS).not.toMatch(/cite a returned source/)
-    expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/ask it as a short question that names the choices/)
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/ask it as a short question naming at most three choices/)
     expect(CHECKIN_NOTE).toMatch(/Nothing about where the alert shows/)
   })
 
@@ -197,7 +197,7 @@ describe("a chain card for a visitor with no wallet", () => {
   })
 
   it("keeps the Sandbox's own words, where no wallet is needed", () => {
-    expect(actionCardGuidance(facts, true, undefined, false)).toMatch(/a yes \(or the button below\) runs it, worded differently/)
+    expect(actionCardGuidance(facts, true, undefined, false)).toMatch(/never tell them to tap it, to say yes or to confirm/)
   })
 
   it("marks the model's own proposal for a visitor, and only for a visitor on a chain", () => {

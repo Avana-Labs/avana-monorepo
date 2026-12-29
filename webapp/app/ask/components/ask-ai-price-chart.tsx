@@ -8,7 +8,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { formatChartAxis, formatChartValue } from "@/app/components/charts/format"
 import { HERO_CHART_FILL_OPACITY, HERO_CHART_TONES } from "@/app/components/charts/hero-chart-style"
 import { TokenIcon } from "@/app/components/token-icon"
-import { SectionCard } from "@/app/borrow/_detail/ui"
+import { AskCard } from "./ask-ai-card"
 import { linePath, scaleX, scaleY, valueOnLine, type PlotBox } from "@/app/portfolio-2/chart/combo-chart-model"
 import type { ChartPoint } from "@/app/components/charts/types"
 
@@ -194,16 +194,16 @@ export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
   const readoutTime = hoverTime == null ? null : formatDate(new Date(hoverTime), HOVER_FORMAT[widget.range] ?? DATE_FORMAT["30D"])
 
   return (
-    <SectionCard
+    <AskCard
+      label={title}
       title={title}
-      chrome="plain"
-      rightSlot={
+      aside={
         <span className="rounded-full border border-border px-2 py-0.5 text-[12px] font-medium tabular-nums text-muted-foreground">
           {widget.range}
         </span>
       }
     >
-      <div data-testid="ask-ai-price-chart" data-range={widget.range} className="flex flex-col gap-3">
+      <div data-testid="ask-ai-price-chart" data-range={widget.range} className="flex flex-col gap-3 px-2 py-1">
         {/* The readout: each asset's price and change, at the hovered time while the pointer is on the chart. */}
         <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
           {series.map((entry, index) => {
@@ -391,6 +391,6 @@ export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
           <span>{t("Data: CoinGecko").replace("CoinGecko", chartSources(series))}</span>
         </div>
       </div>
-    </SectionCard>
+    </AskCard>
   )
 }

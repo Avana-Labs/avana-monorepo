@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest"
 import { earnApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { maxLtvPctFromCollateralFactor, shownMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { sandboxMarketRows, sandboxMarketRowsFor } from "../sandbox-market-rows"
-import { buildFinancialCard, marketIcons } from "../ask-ai-page-client"
+import { buildFinancialCard } from "../ask-ai-page-client"
+import { marketIcons } from "../components/ask-ai-card"
 import { SANDBOX_SNAPSHOT_LIMITS, assertSandboxSnapshotBounds, pageMarketsAnswer, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
 
 const LIST = [

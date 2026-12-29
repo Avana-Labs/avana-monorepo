@@ -140,8 +140,9 @@ describe("AskAIPageClient rich parts", () => {
   it("shows a compact product table when asked to see the portfolio", () => {
     renderPortfolioAnswer("Show me my portfolio")
     expect(screen.getByRole("region", { name: "Your Avana portfolio" })).toBeInTheDocument()
-    // The headline figures, then the products, each a plain table.
-    expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["Your Avana portfolio", "", "Product", "Value"])
+    // The headline figures, then a row for each product.
+    expect(screen.getAllByTestId("ask-ai-stat").length).toBeGreaterThan(0)
+    expect(screen.getAllByTestId("ask-ai-result-row").length).toBeGreaterThan(0)
     expect(screen.getByText("$300,152.89")).toBeInTheDocument()
   })
 
@@ -228,9 +229,10 @@ describe("AskAIPageClient rich parts", () => {
     ])
 
     render(<AskAIPageClient />)
-    expect(screen.getByRole("columnheader", { name: "Market" })).toBeInTheDocument()
-    expect(screen.getByText("7.56% APY")).toBeInTheDocument()
-    expect(screen.getByText("$101.01M")).toBeInTheDocument()
+    const row = screen.getByTestId("ask-ai-result-row")
+    expect(row).toHaveTextContent("AAVE")
+    expect(row).toHaveTextContent("7.56% APY")
+    expect(row).toHaveTextContent("TVL $101.01M")
     // The lone token-price row is dropped once a richer market row exists.
     expect(screen.queryByText("$123.38")).not.toBeInTheDocument()
   })

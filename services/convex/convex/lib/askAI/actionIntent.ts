@@ -1040,10 +1040,8 @@ export function actionCardGuidance(facts: ActionCardFacts, sandbox: boolean, wai
     figures,
     facts.blockers.length
       ? `It cannot run yet (${facts.blockers.join("; ")}): say so plainly, with these figures, and what fixes it. Never say that a yes runs it.`
-      : sandbox
-        ? "Close with a few words of your own, in their language, that a yes (or the button below) runs it, worded differently from your earlier replies in this chat. The Sandbox has no wallet: never mention one, and never call any of it simulated."
-        : "Close with a few words of your own, in their language, that a yes (or the button below) opens their wallet to sign it, as one step, worded differently from your earlier replies in this chat. Never make it two steps (never \"say yes, then confirm in your wallet\"), and say nothing else about confirming.",
-    "Add nothing after that line, and no follow-up line.",
+      : `The button below says what runs it: never tell them to tap it, to say yes or to confirm.${sandbox ? " Never mention a wallet, and never call any of it simulated." : ""}`,
+    "Add no follow-up line.",
   ]
     .filter(Boolean)
     .join(" ")

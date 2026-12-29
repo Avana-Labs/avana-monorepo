@@ -11,6 +11,8 @@ import {
   type AskAIProposal,
   type AskAIProposalOutcome,
 } from "./components/ask-ai-action-proposal"
+import { marketIcons } from "./components/ask-ai-card"
+import { MARKDOWN_TABLE } from "./components/ask-ai-markdown-table"
 import { AskAISidePanel } from "./components/ask-ai-side-panel"
 import { chatContextUsage } from "./components/ask-ai-environment-store"
 import { writeChatAddress } from "./chat-history"
@@ -299,6 +301,20 @@ const TOKEN_FAMILIES = [
 ]
 const tokenWords = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter((word) => /[a-z]/.test(word))
 
+/** Whether every market named in the first column of the reply's tables is one of the card's rows. */
+export function coversTables(text: string, rows: ReadonlyArray<{ cells: string[] }>): boolean {
+  const key = (value: string) => value.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").split("·")[0]!.replace(/[*`\s]/g, "").toLowerCase()
+  const have = new Set(rows.map((row) => key(row.cells[0] ?? "")))
+  const named = (text.match(MARKDOWN_TABLE) ?? []).flatMap((block) =>
+    block
+      .trim()
+      .split("\n")
+      .slice(2)
+      .map((line) => key(line.split("|")[1] ?? "")),
+  )
+  return named.length > 0 && named.every((name) => have.has(name))
+}
+
 export function rowsTheQuestionNeeds<R extends { cells: string[] }>(columns: readonly string[], rows: R[], question?: string, answer?: string): R[] {
   if (rows.length < 2) return rows
   const venue = columns.findIndex((column) => /^venue$/i.test(column))
@@ -357,16 +373,6 @@ export function formatUsdPair(before: unknown, after: unknown): [string | null, 
 function stressPairOf(where: string): string {
   const parts = where.split("·")
   return parts.find((part) => part.includes("/")) ?? parts[0] ?? ""
-}
-
-export function marketIcons(label: string): string[] {
-  return label
-    .split("·")[0]!
-    .replace(/^\s*\d{1,2}\s*\/\s*\d{1,2}\s+/, "")
-    .split(/[/-]/)
-    .map((part) => part.trim().split(/\s+/)[0] ?? "")
-    .filter((symbol) => /^[A-Za-z][A-Za-z0-9.]{1,11}$/.test(symbol))
-    .slice(0, 2)
 }
 
 function marketHref(market: Record<string, unknown>): string | undefined {
@@ -599,35 +605,48 @@ export function buildFinancialCard(
       // The wallet's own positions with the scenario applied (askAI sandboxStress): health factor before → after.
       const stress = asObject(p.stress)
       if (Array.isArray(stress.positions)) {
-        const shocks = (Array.isArray(stress.shocks) ? stress.shocks : []).map(asObject)
-        const scenario = shocks
-          .map((shock) => `${String(shock.symbol)} ${Number(shock.changePct) > 0 ? "+" : ""}${Number(shock.changePct)}%`)
-          .join(", ")
-        const positions = stress.positions.map(asObject)
-        const moved = positions.filter((row) => row.exposed === true)
-        const rows = (moved.length ? moved : positions).map((row, index) => ({
-          id: `stress-${index}`,
-          icons: marketIcons(stressPairOf(String(row.where ?? ""))),
-          cells: [
-            String(row.where ?? "Position"),
-            // A position with no debt has no health factor to move: "∞ → ∞" read as a figure.
-            row.healthFactorBefore == null && row.healthFactorAfter == null
-              ? "No debt"
-              : `${healthFactor(row.healthFactorBefore) ?? "∞"} → ${healthFactor(row.healthFactorAfter) ?? "∞"}`,
-            formatUsdPair(row.collateralUsd, row.collateralAfterUsd)
-              .map((figure) => maskAmount(figure, hideAmounts) ?? "$0.00")
-              .join(" → "),
-            row.liquidated === true
-              ? "Liquidated"
-              : typeof row.liquidationFallPct === "number"
-                ? `${String(row.liquidationFallOf ?? "")} −${row.liquidationFallPct}%`
-                : "Safe",
-          ],
-        }))
-        return table("position_risk", scenario ? `Stress test · ${scenario}` : "Stress test", ["Position", "Health factor", "Collateral", "Liquidation at"], rows, [
-          metricOf("Lowest health factor", healthFactor(stress.lowestHealthFactorBefore ?? null), healthFactor(stress.lowestHealthFactorAfter ?? null)),
-          metricOf("Positions that move", `${moved.length} of ${positions.length}`),
-        ].filter((metric): metric is AskAIMetric => metric !== null))
+        const scenarioOf = (source: Record<string, unknown>) =>
+          (Array.isArray(source.shocks) ? source.shocks : [])
+            .map(asObject)
+            .map((shock) => `${String(shock.symbol)} ${Number(shock.changePct) > 0 ? "+" : ""}${Number(shock.changePct)}%`)
+            .join(", ")
+        const finite = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null)
+        const shownFor = (source: Record<string, unknown>) => {
+          const positions = (Array.isArray(source.positions) ? source.positions : []).map(asObject)
+          const moved = positions.filter((row) => row.exposed === true)
+          const rows = (moved.length ? moved : positions).map((row, index) => ({
+            id: `stress-${index}`,
+            icons: marketIcons(stressPairOf(String(row.where ?? ""))),
+            health: [finite(row.healthFactorBefore), finite(row.healthFactorAfter)] as [number | null, number | null],
+            cells: [
+              String(row.where ?? "Position"),
+              // A position with no debt has no health factor to move: "∞ → ∞" read as a figure.
+              row.healthFactorBefore == null && row.healthFactorAfter == null
+                ? "No debt"
+                : `${healthFactor(row.healthFactorBefore) ?? "∞"} → ${healthFactor(row.healthFactorAfter) ?? "∞"}`,
+              formatUsdPair(row.collateralUsd, row.collateralAfterUsd)
+                .map((figure) => maskAmount(figure, hideAmounts) ?? "$0.00")
+                .join(" → "),
+              row.liquidated === true
+                ? "Liquidated"
+                : typeof row.liquidationFallPct === "number"
+                  ? `${String(row.liquidationFallOf ?? "")} −${row.liquidationFallPct}%`
+                  : "Safe",
+            ],
+          }))
+          const metrics = [
+            metricOf("Lowest health factor", healthFactor(source.lowestHealthFactorBefore ?? null), healthFactor(source.lowestHealthFactorAfter ?? null)),
+            metricOf("Positions that move", `${moved.length} of ${positions.length}`),
+          ].filter((metric): metric is AskAIMetric => metric !== null)
+          return { rows, metrics }
+        }
+        const scenario = scenarioOf(stress)
+        const { rows, metrics } = shownFor(stress)
+        const card = table("position_risk", scenario ? `Stress test · ${scenario}` : "Stress test", ["Position", "Health factor", "Collateral", "Liquidation at"], rows, metrics)
+        const steps = (Array.isArray(stress.steps) ? stress.steps : [])
+          .map(asObject)
+          .map((step) => ({ pct: Number(step.pct), label: scenarioOf(step), ...shownFor(step) }))
+        return card && steps.length > 1 ? { ...card, steps } : card
       }
       const s = asObject(p.simulation)
       const cur = asObject(s.current)
@@ -705,7 +724,15 @@ export function buildFinancialCard(
         typeof m.targetLeverage === "number" && Number.isFinite(m.targetLeverage) ? formatMultiple(m.targetLeverage) : null
       const marketRowBase = (m: Record<string, unknown>, index: number) => {
         const label = String(m.symbol ?? m.name ?? m.slug ?? "Market")
-        return { id: `market-mkt-${index}`, icons: marketIcons(label), href: marketHref(m), label }
+        const slug = typeof m.slug === "string" && /^[a-z0-9:_-]+$/i.test(m.slug) ? m.slug : null
+        const action = !slug
+          ? undefined
+          : isEarnRow(m)
+            ? ({ product: "lend", kind: "deposit", marketId: slug } as const)
+            : isLoopRow(m)
+              ? ({ product: "loop", kind: "loop", marketId: slug } as const)
+              : undefined
+        return { id: `market-mkt-${index}`, icons: marketIcons(label), href: marketHref(m), label, ...(action ? { action } : {}) }
       }
       if (marketRows.length > 0 && !otherRows && marketRows.every(isEarnRow)) {
         const earnRows = marketRows
@@ -1005,8 +1032,11 @@ export function persistedAssistantParts(
       built && entry.kind === "market" && built.columns && built.rows
         ? { ...built, rows: rowsTheQuestionNeeds(built.columns, built.rows, question, text) }
         : built
-    if (card?.rows?.length && wroteOwnTable) continue
-    if (card) parts.push({ type: "data", name: "financial-result", data: card })
+    // A market card takes the place of the table the reply wrote when it lists every market that table names.
+    const replaces = wroteOwnTable && entry.kind === "market" && Boolean(card?.rows?.length) && coversTables(text, card!.rows!)
+    if (card?.rows?.length && wroteOwnTable && !replaces) continue
+    if (card && replaces) parts.push({ type: "data", name: "financial-result", data: { ...card, replacesTable: true } })
+    else if (card) parts.push({ type: "data", name: "financial-result", data: card })
   }
   // Deterministic mode-run cards render only when the flag is on, so a stray persisted run can never surface in the default experience.
   if (rich?.modeRun && askAiModeRunsEnabled() && shouldBuildModeRunForTurn(rich.modeRun.queryText))

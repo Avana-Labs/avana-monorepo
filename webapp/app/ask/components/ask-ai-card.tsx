@@ -1,0 +1,165 @@
+"use client"
+
+import type { ReactNode } from "react"
+import Link from "next/link"
+import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
+import { ArrowUpRight } from "@/app/components/icons"
+import { cn } from "@/lib/utils"
+
+/** The token symbols a market's name leads with ("WETH / USDT · Uniswap v2" → WETH, USDT). */
+export function marketIcons(label: string): string[] {
+  return label
+    .split("·")[0]!
+    .replace(/^\s*\d{1,2}\s*\/\s*\d{1,2}\s+/, "")
+    .split(/[/-]/)
+    .map((part) => part.trim().split(/\s+/)[0] ?? "")
+    .filter((symbol) => /^[A-Za-z][A-Za-z0-9.]{1,11}$/.test(symbol))
+    .slice(0, 2)
+}
+
+/** Every card in a reply: the search pop-up's frame, heading and rows. */
+export function AskCard({
+  title,
+  aside,
+  footer,
+  children,
+  label,
+  testId,
+  className,
+}: {
+  title?: ReactNode
+  aside?: ReactNode
+  footer?: ReactNode
+  children: ReactNode
+  label?: string
+  testId?: string
+  className?: string
+}) {
+  return (
+    <section
+      aria-label={label}
+      data-testid={testId}
+      className={cn("w-full min-w-0 overflow-hidden rounded-radius-xl border border-border bg-background", className)}
+    >
+      {title || aside ? (
+        <div className="flex items-center gap-2 px-4 pb-1 pt-3 text-[13px] font-medium leading-5 text-muted-foreground">
+          <h3 className="min-w-0 truncate" data-testid="ask-ai-result-title">
+            {title}
+          </h3>
+          {aside ? <span className="ms-auto shrink-0">{aside}</span> : null}
+        </div>
+      ) : null}
+      <div className="p-2">{children}</div>
+      {footer ? <div className="border-t border-border px-4 py-2 text-[12px] leading-5 text-muted-foreground">{footer}</div> : null}
+    </section>
+  )
+}
+
+export function AskCardIcons({ symbols }: { symbols?: string[] }) {
+  const [first, second] = symbols ?? []
+  if (!first) return null
+  return (
+    <span className="flex w-[46px] shrink-0 items-center">
+      {second ? (
+        <ActionTokenPairIcon collateralSymbol={first} borrowSymbol={second} size="sm" />
+      ) : (
+        <ActionTokenIcon symbol={first} size="sm" />
+      )}
+    </span>
+  )
+}
+
+/** One row as search draws it: icons, a name with its tag, a quiet second line, the figure on the right. */
+export function AskCardRow({
+  icons,
+  title,
+  tag,
+  subtitle,
+  metric,
+  note,
+  href,
+  onSelect,
+  testId,
+}: {
+  icons?: string[]
+  title: string
+  tag?: string
+  subtitle?: string
+  metric?: ReactNode
+  note?: ReactNode
+  href?: string
+  onSelect?: () => void
+  testId?: string
+}) {
+  const body = (
+    <>
+      <AskCardIcons symbols={icons} />
+      <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="min-w-0 truncate text-[14px] font-medium leading-5 text-foreground" title={title}>
+            {title}
+          </span>
+          {tag ? (
+            <span className="hidden shrink-0 rounded-full bg-field-bottom px-2 py-0.5 text-[10px] font-medium leading-4 text-muted-foreground sm:inline-flex">
+              {tag}
+            </span>
+          ) : null}
+        </span>
+        {subtitle ? (
+          <span className="block truncate text-[12px] leading-5 text-muted-foreground" title={subtitle}>
+            {subtitle}
+          </span>
+        ) : null}
+      </span>
+      {metric ? (
+        <span className="flex shrink-0 flex-col items-end text-[13px] font-medium leading-5 tabular-nums text-foreground">
+          {metric}
+          {note}
+        </span>
+      ) : null}
+      {href || onSelect ? (
+        <ArrowUpRight
+          aria-hidden
+          className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+        />
+      ) : null}
+    </>
+  )
+  const base = "group flex w-full min-w-0 items-center gap-3 rounded-radius-md px-2 py-2 text-left"
+  const live = cn(base, "transition-colors hover:bg-field-bottom")
+  if (onSelect)
+    return (
+      <button type="button" className={live} onClick={onSelect} data-testid={testId}>
+        {body}
+      </button>
+    )
+  if (href)
+    return (
+      <Link href={href} className={live} data-testid={testId}>
+        {body}
+      </Link>
+    )
+  return (
+    <div className={base} data-testid={testId}>
+      {body}
+    </div>
+  )
+}
+
+/** Health factor on a thin track from 1 (liquidation) to 3: where it was, faint, and where it goes. */
+export function HealthMeter({ before, after }: { before: number | null; after: number | null }) {
+  if (after === null) return null
+  const share = (value: number) => `${Math.round(Math.min(1, Math.max(0.03, (value - 1) / 2)) * 100)}%`
+  return (
+    <span aria-hidden className="relative mt-1 block h-1 w-20 overflow-hidden rounded-full bg-field-bottom" data-testid="ask-ai-health-meter">
+      {before !== null ? <span className="absolute inset-y-0 start-0 rounded-full bg-muted-foreground/25" style={{ width: share(before) }} /> : null}
+      <span
+        className={cn(
+          "absolute inset-y-0 start-0 rounded-full transition-[width] duration-200",
+          after < 1 ? "bg-destructive" : after < 1.5 ? "bg-warning" : "bg-success",
+        )}
+        style={{ width: share(after) }}
+      />
+    </span>
+  )
+}

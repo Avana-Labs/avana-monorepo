@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 import { AskAIFinancialResultCard } from "../components/ask-ai-financial-result-card"
 
@@ -23,13 +23,13 @@ describe("Ask AI financial result card", () => {
     expect(screen.getByRole("region", { name: "Borrow simulation" })).toBeInTheDocument()
     expect(screen.getByText("35.00%")).toBeInTheDocument()
     expect(screen.getByText(/45.00%/)).toBeInTheDocument()
-    expect(screen.getByRole("columnheader", { name: "Borrow simulation" })).toBeInTheDocument()
-    expect(screen.getByRole("columnheader", { name: "Now" })).toBeInTheDocument()
-    expect(screen.getByRole("columnheader", { name: "After" })).toBeInTheDocument()
-    expect(screen.getByRole("row", { name: /Health factor\s*1\.86\s*1\.44/ })).toBeInTheDocument()
-    // Fresh data needs no tag, and the figures sit in the reply with no box around them.
+    expect(screen.getAllByTestId("ask-ai-stat").map((stat) => stat.textContent)).toEqual([
+      "LTV35.00% → 45.00%",
+      "Health factor1.86 → 1.44",
+    ])
+    expect(screen.getByTestId("ask-ai-health-meter")).toBeInTheDocument()
+    // Fresh data needs no tag.
     expect(screen.queryByText("Fresh")).not.toBeInTheDocument()
-    expect(screen.getByRole("region", { name: "Borrow simulation" }).className).not.toMatch(/\bborder\b|rounded|shadow/)
   })
 
   it("rows with no figures keep their title, as a line above them", () => {
@@ -46,6 +46,32 @@ describe("Ask AI financial result card", () => {
       />,
     )
     expect(screen.getByTestId("ask-ai-result-title").textContent).toBe("Borrow markets")
+  })
+
+  it("opens at the price move asked about and swaps figures as the slider moves", () => {
+    const step = (pct: number, hf: string) => ({
+      pct,
+      label: `ETH -${pct}%`,
+      metrics: [],
+      rows: [{ id: "a", cells: ["WETH / GHO", hf], health: [2.4, Number(hf)] as [number, number] }],
+    })
+    render(
+      <AskAIFinancialResultCard
+        result={{
+          kind: "position_risk",
+          title: "Stress test · ETH -30%",
+          metrics: [],
+          columns: ["Position", "Health factor"],
+          rows: step(30, "1.70").rows,
+          steps: [step(10, "2.20"), step(30, "1.70"), step(60, "0.97")],
+        }}
+      />,
+    )
+    const slider = screen.getByTestId("ask-ai-price-slider")
+    expect(slider).toHaveValue("1")
+    fireEvent.change(slider, { target: { value: "2" } })
+    expect(screen.getByTestId("ask-ai-result-row")).toHaveTextContent("0.97")
+    expect(screen.getByTestId("ask-ai-result-title")).toHaveTextContent("ETH -60%")
   })
 
   it("surfaces stale structured data", () => {

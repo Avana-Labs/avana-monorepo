@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
-import { buildFinancialCard, isUnrelatedLoopCard, rowsTheQuestionNeeds } from "../ask-ai-page-client"
+import { buildFinancialCard, coversTables, isUnrelatedLoopCard, rowsTheQuestionNeeds } from "../ask-ai-page-client"
 import { sandboxMarketRowsFor } from "../sandbox-market-rows"
 import { AskAIFinancialResultCard } from "../components/ask-ai-financial-result-card"
 
@@ -63,5 +63,15 @@ describe("a card beside the answer it belongs to", () => {
     const columns = ["Market", "Net APY"]
     expect(rowsTheQuestionNeeds(columns, loop.rows, "WETH loop rate?", "It is 9.1%.").map((r) => r.id)).toEqual(["b"])
     expect(rowsTheQuestionNeeds(columns, loop.rows, "List WETH loops", "The best is 9.1%.")).toHaveLength(2)
+  })
+})
+
+describe("a market card beside a table the reply wrote", () => {
+  const rows = [{ cells: ["WETH / USDT"] }, { cells: ["WETH / GHO"] }]
+  const table = (names: string[]) => `Best is WETH.\n\n| Loop market | Net APY |\n|---|---|\n${names.map((name) => `| ${name} | 1% |`).join("\n")}\n`
+  it("takes the table's place only when it lists every market the table names", () => {
+    expect(coversTables(table(["[WETH / USDT](/loop/a)", "WETH / GHO"]), rows)).toBe(true)
+    expect(coversTables(table(["WETH / USDT", "CRV / crvUSD"]), rows)).toBe(false)
+    expect(coversTables("No table here.", rows)).toBe(false)
   })
 })

@@ -1,13 +1,26 @@
 "use client"
 
-import Link from "next/link"
-import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
-import { cn } from "@/lib/utils"
+import { useContext, useState } from "react"
 import { formatDate } from "@/app/lib/format"
 import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
+import { cn } from "@/lib/utils"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { AskAIFigureTable, AskAIFitTable } from "./ask-ai-fit-table"
+import { AskCard, AskCardRow, HealthMeter } from "./ask-ai-card"
+import { AskAIProposalPanelContext } from "./ask-ai-action-proposal"
 import { currentHref } from "@/app/lib/stored-links"
+
+export type AskAIResultRow = {
+  id: string
+  cells: string[]
+  icons?: string[]
+  href?: string
+  tag?: string
+  premiums?: Record<number, number>
+  /** Health factor before and after a scenario; null where there is no debt. */
+  health?: [number | null, number | null]
+  /** The action card a tap on the row opens. */
+  action?: { product: "lend" | "loop"; kind: "deposit" | "loop"; marketId: string }
+}
 
 export type AskAIFinancialResult = {
   kind: "portfolio" | "borrow_capacity" | "position_risk" | "market" | "pool"
@@ -17,143 +30,147 @@ export type AskAIFinancialResult = {
   metrics: Array<{ label: string; value: string; after?: string }>
   badges?: string[]
   columns?: string[]
-  rows?: Array<{ id: string; cells: string[]; icons?: string[]; href?: string; tag?: string; premiums?: Record<number, number> }>
+  rows?: AskAIResultRow[]
+  /** The same card at other sizes of the price move asked about, smallest first. */
+  steps?: Array<{ pct: number; label: string; metrics: AskAIFinancialResult["metrics"]; rows: AskAIResultRow[] }>
 }
 
 export const ASK_AI_AMOUNT_MASK = "••••"
 
-const RATE_COLUMN = /rate|apy|apr/i
+/** The figure a row leads with on its right. */
+const LEAD_COLUMN = /^(net apy|deposit apy|rate|apy|price|value|health factor)$/i
 
-type ResultRow = NonNullable<AskAIFinancialResult["rows"]>[number]
-
-function RowName({ row, label = row.cells[0], sub }: { row: ResultRow; label?: string; sub?: string }) {
-  const [first, second] = row.icons ?? []
-  const name = (
-    <span className="flex min-w-0 items-center gap-2.5">
-      {first && second ? (
-        <ActionTokenPairIcon collateralSymbol={first} borrowSymbol={second} size="sm" />
-      ) : first ? (
-        <ActionTokenIcon symbol={first} size="sm" />
-      ) : null}
-      {/* One line, cut with an ellipsis: a long name never stacks (the full name is the tooltip). A venue goes on a
-          second line of its own, so rows that share a name still tell apart on a phone (two lines at most). */}
-      {sub ? (
-        <span className="flex min-w-0 flex-col">
-          <span className="min-w-0 truncate font-medium text-foreground" title={label}>
-            {label}
-          </span>
-          <span className="min-w-0 truncate text-xs text-muted-foreground" title={sub}>
-            {sub}
-          </span>
-        </span>
-      ) : (
-        <span className="min-w-0 truncate font-medium text-foreground" title={label}>
-          {label}
-        </span>
-      )}
-      {row.tag ? (
-        <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] leading-none text-muted-foreground">{row.tag}</span>
-      ) : null}
-    </span>
-  )
-  if (!row.href) return name
-  return (
-    <Link href={currentHref(row.href)} className="flex min-w-0 after:absolute after:inset-0 hover:underline" data-testid="ask-ai-result-row-link">
-      {name}
-    </Link>
-  )
+export function leadColumnOf(columns: readonly string[]): number {
+  const named = columns.findIndex((column, index) => index > 0 && LEAD_COLUMN.test(column))
+  return named === -1 ? 1 : named
 }
 
-/** "Value" leads the one-figure table when the card has it (a holdings list); otherwise its first figure. */
-function defaultFigureOf(columns: string[]): number {
-  const value = columns.slice(1).findIndex((column) => /^value$/i.test(column))
-  return value === -1 ? 0 : value
-}
+const HEALTH_COLUMN = /^health factor$/i
 
-function ResultTable({ columns, rows }: { columns: string[]; rows: ResultRow[] }) {
+function ResultRows({ columns, rows }: { columns: string[]; rows: AskAIResultRow[] }) {
   const { t } = useTranslation()
+  const openProposal = useContext(AskAIProposalPanelContext)
   const figureText = (cell: string) =>
     cell.replace(/ at ([\d.,]+\s?[x×])$/, (_, leverage: string) => ` ${t("at {leverage}").replace("{leverage}", leverage)}`)
-  const venue = columns.findIndex((column) => /^venue$/i.test(column))
-  const names = rows.map((row) => row.cells[0])
-  const venueInName = venue > 0 && names.some((name, index) => names.indexOf(name) !== index)
+  const lead = leadColumnOf(columns)
+  const venue = columns.findIndex((column) => /^(venue|category|type)$/i.test(column))
   return (
-    <AskAIFitTable
-      variant="prose"
-      rightFigures={columns.slice(1).flatMap((_, index) => (rows.every((row) => !row.cells[index + 1] || row.cells[index + 1] === "—" || /\d/.test(row.cells[index + 1]!)) ? [index] : []))}
-      columns={columns}
-      contentKey={JSON.stringify([columns, rows.map((row) => [row.cells, row.tag ?? "", row.premiums ?? {}])])}
-      defaultFigure={defaultFigureOf(columns)}
-      oneFigureHidden={venueInName ? [venue - 1] : undefined}
-      rows={rows.map((row) => ({
-        id: row.id,
-        testId: "ask-ai-result-row",
-        className: cn(row.href && "relative transition-colors hover:bg-muted/40"),
-        name: <RowName row={row} />,
-        oneFigureName: venueInName && row.cells[venue] ? <RowName row={row} sub={row.cells[venue]} /> : undefined,
-        figures: row.cells.slice(1).map((cell, index) => {
-          if (!RATE_COLUMN.test(columns[index + 1] ?? "") || cell === "—") return figureText(cell)
-          const premium = riskPremiumLabel(row.premiums?.[index + 1])
-          return (
-            <>
-              <span className="font-medium text-foreground">{figureText(cell)}</span>
-              {premium ? (
-                <span className="block text-[12px] leading-4 tabular-nums text-success" data-testid="risk-premium-label">
+    <div className="flex flex-col gap-0.5">
+      {rows.map((row) => {
+        // "WETH / USDT · Uniswap v2": the pair names the row and the rest joins its second line.
+        const [name = "", ...rest] = (row.cells[0] ?? "").split(" · ")
+        const quiet = columns.flatMap((column, index) => {
+          const cell = row.cells[index]
+          if (index === 0 || index === lead || !cell || cell === "—") return []
+          return [index === venue ? cell : `${t(column)} ${figureText(cell)}`]
+        })
+        const premium = riskPremiumLabel(row.premiums?.[lead])
+        const health = HEALTH_COLUMN.test(columns[lead] ?? "") ? row.health : undefined
+        const action = openProposal ? row.action : undefined
+        return (
+          <AskCardRow
+            key={row.id}
+            testId="ask-ai-result-row"
+            icons={row.icons}
+            title={name}
+            tag={row.tag}
+            subtitle={[...rest, ...quiet].join(" / ")}
+            metric={figureText(row.cells[lead] ?? "")}
+            note={
+              health ? (
+                <HealthMeter before={health[0]} after={health[1]} />
+              ) : premium ? (
+                <span className="text-[11px] leading-4 text-success" data-testid="risk-premium-label">
                   {premium}
                 </span>
-              ) : null}
-            </>
-          )
-        }),
-      }))}
-    />
+              ) : null
+            }
+            onSelect={action ? () => openProposal?.({ proposed: true, type: "action", ...action }) : undefined}
+            href={row.href ? currentHref(row.href) : undefined}
+          />
+        )
+      })}
+    </div>
   )
 }
 
 export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialResult }) {
   const { t } = useTranslation()
+  const [picked, setPicked] = useState<number | null>(null)
   const label = (text: string) => {
     const [head = "", ...rest] = text.split(" · ")
     return [t(head), ...rest].join(" · ")
   }
   const title = label(result.title)
-  const changes = result.metrics.some((metric) => metric.after)
-  const table = result.columns?.length && result.rows?.length ? { columns: result.columns, rows: result.rows } : null
+  const steps = result.steps
+  // The slider opens on the move the question asked about: the step whose label is the card's own.
+  const asked = steps ? Math.max(0, steps.findIndex((step) => result.title.endsWith(step.label))) : 0
+  const step = steps?.[picked ?? asked]
+  const metrics = step?.metrics ?? result.metrics
+  const rows = step?.rows ?? result.rows
+  const table = result.columns?.length && rows?.length ? { columns: result.columns, rows } : null
   const notes = [
     ...(result.badges ?? []),
     ...(result.asOf ? [t("As of {date}").replace("{date}", formatDate(new Date(result.asOf), { dateStyle: "medium", timeStyle: "short" }))] : []),
     ...(result.freshness === "stale" ? [t("Stale")] : result.freshness === "unavailable" ? [t("Unavailable")] : []),
   ]
   return (
-    <section aria-label={title} className="flex w-full min-w-0 flex-col gap-4 text-sm" data-testid="ask-ai-financial-result">
-      {result.metrics.length ? (
-        <AskAIFigureTable
-          title={title}
-          columns={changes ? [t("Now"), t("After")] : [""]}
-          contentKey={JSON.stringify([title, result.metrics])}
-          rows={result.metrics.map((metric) => ({
-            id: metric.label,
-            label: label(metric.label),
-            values: changes ? [metric.value, metric.after ?? "—"] : [metric.value],
-          }))}
+    <AskCard
+      label={title}
+      testId="ask-ai-financial-result"
+      title={step ? `${t(result.title.split(" · ")[0]!)} · ${step.label}` : title}
+      aside={table ? <span className="text-[12px]">{t(table.columns[leadColumnOf(table.columns)] ?? "")}</span> : null}
+      footer={
+        notes.length
+          ? notes.map((note, index) => (
+              <span key={`${index}-${note}`}>
+                {index > 0 ? " · " : null}
+                <span>{note}</span>
+              </span>
+            ))
+          : null
+      }
+    >
+      {steps && steps.length > 1 ? (
+        <input
+          type="range"
+          min={0}
+          max={steps.length - 1}
+          step={1}
+          value={picked ?? asked}
+          onChange={(event) => setPicked(Number(event.target.value))}
+          aria-label={t("Price change")}
+          aria-valuetext={step?.label}
+          className="mb-2 block h-6 w-full cursor-pointer px-2 accent-brand"
+          data-testid="ask-ai-price-slider"
         />
-      ) : table ? (
-        // No figures to head: the title is its own line above the rows.
-        <p className="-mb-2 font-medium text-foreground" data-testid="ask-ai-result-title">
-          {title}
-        </p>
       ) : null}
-      {table ? <ResultTable columns={table.columns} rows={table.rows} /> : null}
-      {notes.length ? (
-        <p className="-mt-2 text-xs text-muted-foreground">
-          {notes.map((note, index) => (
-            <span key={`${index}-${note}`}>
-              {index > 0 ? " · " : null}
-              <span>{note}</span>
-            </span>
+      {metrics.length ? (
+        <dl className={cn("grid grid-cols-2 gap-x-4 gap-y-3 px-2 py-1 sm:grid-cols-3", table && "mb-2 border-b border-border pb-3")}>
+          {metrics.map((metric) => (
+            <div key={metric.label} className="min-w-0" data-testid="ask-ai-stat">
+              <dt className="truncate text-[12px] leading-5 text-muted-foreground" title={label(metric.label)}>
+                {label(metric.label)}
+              </dt>
+              <dd className="text-[15px] font-medium leading-6 tabular-nums text-foreground">
+                {metric.after != null ? (
+                  <>
+                    <span className="text-muted-foreground">{metric.value}</span>
+                    <span aria-hidden className="text-muted-foreground"> → </span>
+                    {metric.after}
+                  </>
+                ) : (
+                  metric.value
+                )}
+                {HEALTH_COLUMN.test(metric.label) && Number.isFinite(Number(metric.after)) && metric.after != null ? (
+                  <HealthMeter before={Number(metric.value) || null} after={Number(metric.after)} />
+                ) : null}
+              </dd>
+            </div>
           ))}
-        </p>
+        </dl>
       ) : null}
-    </section>
+      {table ? <ResultRows columns={table.columns} rows={table.rows} /> : null}
+    </AskCard>
   )
 }

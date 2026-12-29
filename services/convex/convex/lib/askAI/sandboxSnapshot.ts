@@ -1233,6 +1233,30 @@ export function sandboxStress(snapshot: SandboxSnapshot, changes: ReadonlyArray<
   }
 }
 
+const STEP_SIZES_PCT = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]
+
+/** The stress test with its other sizes: the same move scaled from small to large, for the card's slider. */
+export function sandboxStressWithSteps(snapshot: SandboxSnapshot, changes: ReadonlyArray<{ symbol: string; change: number }>) {
+  const read = sandboxStress(snapshot, changes)
+  const asked = Math.abs(changes[0]?.change ?? 0) * 100
+  if (!(asked > 0) || !read.stress.positions.some((position) => position.exposed)) return read
+  const sizes = [...new Set([...STEP_SIZES_PCT, Math.round(asked * 100) / 100])].sort((a, b) => a - b)
+  const steps = sizes.map((pct) => {
+    const scaled = changes.map(({ symbol, change }) => ({ symbol, change: Math.max(-0.95, Math.min(0.95, (change * pct) / asked)) }))
+    const { shocks, positions, lowestHealthFactorBefore, lowestHealthFactorAfter } = sandboxStress(snapshot, scaled).stress
+    return { pct, shocks, positions, lowestHealthFactorBefore, lowestHealthFactorAfter }
+  })
+  return { ...read, stress: { ...read.stress, steps } }
+}
+
+/** What the model reads of a stress test: the asked move alone, without the slider's other sizes. */
+export function withoutStressSteps<T>(payload: T): T {
+  const stress = (payload as { stress?: { steps?: unknown } } | null)?.stress
+  if (!stress?.steps) return payload
+  const { steps: _steps, ...rest } = stress
+  return { ...(payload as object), stress: rest } as T
+}
+
 const COIN_NAMES: Readonly<Record<string, string>> = {
   bitcoin: "BTC", bitcoins: "BTC", ether: "ETH", ethers: "ETH", ethereum: "ETH", tether: "USDT", chainlink: "LINK", uniswap: "UNI", curve: "CRV", arbitrum: "ARB", optimism: "OP", lido: "LDO", balancer: "BAL", gnosis: "GNO", solana: "SOL",
 }

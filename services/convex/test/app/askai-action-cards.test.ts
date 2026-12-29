@@ -136,16 +136,16 @@ describe("the reply states the Avana fee, an LP pledged whole, and what blocks t
 
   it("the Sandbox never says a wallet confirms; a real network does", () => {
     const facts = { blockers: [] }
-    expect(actionCardGuidance(facts, true)).toMatch(/a yes \(or the button below\) runs it, worded differently/)
+    expect(actionCardGuidance(facts, true)).toMatch(/never tell them to tap it, to say yes or to confirm/)
     expect(actionCardGuidance(facts, true)).not.toMatch(/their wallet/)
-    expect(actionCardGuidance(facts, true)).toMatch(/never mention one/)
-    expect(actionCardGuidance(facts, false)).toMatch(/opens their wallet to sign it, as one step/)
+    expect(actionCardGuidance(facts, true)).toMatch(/Never mention a wallet/)
+    expect(actionCardGuidance(facts, false)).toMatch(/never tell them to tap it, to say yes or to confirm/)
   })
 
-  it("one yes: the reply never asks for a yes and then a wallet confirmation as two steps", () => {
+  it("the reply leaves running it to the button: no yes, no tap, no wallet step", () => {
     const guidance = actionCardGuidance({ blockers: [] }, false)
-    expect(guidance).toMatch(/Never make it two steps/)
-    expect(guidance).not.toMatch(/then asks them to confirm/)
+    expect(guidance).toMatch(/never tell them to tap it, to say yes or to confirm/)
+    expect(guidance).not.toMatch(/a yes \(or the button below\)|opens their wallet/)
   })
 
   it("a cooldown pays no fee", () => {
