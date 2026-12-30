@@ -26,9 +26,17 @@ describe("network mode bootstrap", () => {
     reload.mockReset()
     Object.defineProperty(window, "location", {
       configurable: true,
-      value: { ...window.location, replace, reload, href: "http://localhost/dashboard" },
+      value: { ...window.location, replace, reload, href: "http://localhost/dashboard", pathname: "/dashboard", search: "", hash: "" },
     })
   })
+
+  function arriveWith(search: string) {
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...window.location, replace, reload, href: `http://localhost/${search}`, pathname: "/", search, hash: "" },
+    })
+    return vi.spyOn(window.history, "replaceState").mockImplementation(() => {})
+  }
 
   afterEach(() => {
     vi.unstubAllEnvs()
@@ -59,5 +67,36 @@ describe("network mode bootstrap", () => {
     run("sandbox")
     expect(sessionStorage.getItem(NETWORK_MODE_STORAGE_KEY)).toBe("sandbox")
     expect(replace).not.toHaveBeenCalled()
+  })
+
+  // The website's Use Avana menu links each network: the link picks this tab's network once, then leaves the address.
+  it("opens the network a link names, and drops it from the address", () => {
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "11155111")
+    const replaceState = arriveWith("?network=ethereum-sepolia")
+    run("sandbox")
+    expect(sessionStorage.getItem(NETWORK_MODE_STORAGE_KEY)).toBe("ethereum-sepolia")
+    expect(localStorage.getItem(LAST_CHAIN_MODE_STORAGE_KEY)).toBe("ethereum-sepolia")
+    expect(replaceState).toHaveBeenCalledWith(null, "", "/")
+    expect(replace).toHaveBeenCalled()
+    replaceState.mockRestore()
+  })
+
+  it("a Sandbox link opens Sandbox even after a chain was remembered", () => {
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "11155111")
+    sessionStorage.setItem(NETWORK_MODE_STORAGE_KEY, "ethereum-sepolia")
+    const replaceState = arriveWith("?network=sandbox")
+    run("sandbox")
+    expect(sessionStorage.getItem(NETWORK_MODE_STORAGE_KEY)).toBe("sandbox")
+    expect(replace).not.toHaveBeenCalled()
+    replaceState.mockRestore()
+  })
+
+  it("ignores a linked network this build does not deploy, and still drops it", () => {
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "31337")
+    const replaceState = arriveWith("?network=ethereum-sepolia")
+    run("sandbox")
+    expect(sessionStorage.getItem(NETWORK_MODE_STORAGE_KEY)).toBe("sandbox")
+    expect(replaceState).toHaveBeenCalledWith(null, "", "/")
+    replaceState.mockRestore()
   })
 })
