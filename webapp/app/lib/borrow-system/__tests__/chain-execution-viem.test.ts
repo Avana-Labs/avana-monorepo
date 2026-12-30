@@ -20,6 +20,8 @@ vi.mock("wagmi/actions", () => ({
 vi.mock("@/app/lib/web3/web3-provider", () => ({ wagmiConfig: {} }))
 const publicClient = vi.hoisted(() => ({ current: null as unknown }))
 vi.mock("@/app/lib/chain/public-client", () => ({ chainPublicClient: () => publicClient.current }))
+const recordReplacedIntent = vi.hoisted(() => vi.fn(async () => undefined))
+vi.mock("@/app/lib/intents/record-intent", () => ({ recordReplacedIntent }))
 
 import { HttpRequestError, MethodNotFoundRpcError, TransactionNotFoundError, TransactionReceiptNotFoundError } from "viem"
 import { SEND_WAIT_MS, connectedBorrowWallet, pendingHashOf, tiedWallet, viemRouterChain, viemRouterWallet } from "../chain-execution-viem"
@@ -330,6 +332,26 @@ describe("a sent transaction the wallet changed", () => {
   it("lands as the sped-up transaction, with its new hash", async () => {
     const chain = viemRouterChain({ chain: { id: 11155111 }, waitForTransactionReceipt: landedAs("repriced", faster) } as never)
     await expect(chain.waitForReceipt(hash)).resolves.toMatchObject({ status: "success", hash: faster })
+  })
+
+  // Activity followed the first hash: left alone it read Pending for an hour, then failed.
+  it("tells Activity the first hash of a sped-up transaction will never land, and which hash replaced it", async () => {
+    const chain = viemRouterChain({ chain: { id: 11155111 }, waitForTransactionReceipt: landedAs("repriced", faster) } as never)
+    await chain.waitForReceipt(hash)
+    await vi.waitFor(() => expect(recordReplacedIntent).toHaveBeenCalledWith({ chainId: 11155111, txHash: hash, by: faster }))
+  })
+
+  it("tells Activity a cancelled transaction will never land, with nothing in its place", async () => {
+    const chain = viemRouterChain({ chain: { id: 11155111 }, waitForTransactionReceipt: landedAs("cancelled", faster) } as never)
+    await expect(chain.waitForReceipt(hash)).rejects.toThrow(SEND_CANCELLED)
+    await vi.waitFor(() => expect(recordReplacedIntent).toHaveBeenCalledWith({ chainId: 11155111, txHash: hash }))
+  })
+
+  it("tells Activity nothing for a transaction that landed under its own hash", async () => {
+    const chain = viemRouterChain({ chain: { id: 11155111 }, waitForTransactionReceipt: landedAs(null, hash) } as never)
+    await chain.waitForReceipt(hash)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(recordReplacedIntent).not.toHaveBeenCalled()
   })
 })
 
