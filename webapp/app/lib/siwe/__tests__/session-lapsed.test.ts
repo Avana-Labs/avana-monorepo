@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest"
 import {
   clearSiweToken,
@@ -64,5 +65,28 @@ describe("a sign-in that ends on the server", () => {
     await fetchSiweAccessToken(true)
     expect(getSiweSession()).toEqual({ wallet: WALLET })
     expect(siweSessionLapsed()).toBe(false)
+  })
+
+  it("is marked on a reload after it expired between visits, and not after a sign-out", async () => {
+    // A fresh page load is a fresh store; the browser's storage carries over.
+    const reload = async () => {
+      vi.resetModules()
+      return import("@/app/lib/siwe/auth-store")
+    }
+    setSiweSession(WALLET)
+    let store = await reload()
+    store.hydrateSiweSession(null)
+    expect(store.siweSessionLapsed()).toBe(true)
+    store.setSiweSession(WALLET)
+    expect(store.siweSessionLapsed()).toBe(false)
+    store.clearSiweToken()
+    store = await reload()
+    store.hydrateSiweSession(null)
+    expect(store.siweSessionLapsed()).toBe(false)
+    store.setSiweSession(WALLET)
+    store.parkSiweSession()
+    store = await reload()
+    store.hydrateSiweSession(null)
+    expect(store.siweSessionLapsed()).toBe(false)
   })
 })

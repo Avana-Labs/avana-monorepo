@@ -25,6 +25,27 @@ function emit() {
   for (const listener of listeners) listener()
 }
 
+/** Set while this browser holds a sign-in, so a reload after the session expired still asks for a new sign-in. Cleared by a sign-out or disconnect. */
+const HELD_KEY = "avana.siwe.held"
+
+function markHeld(held: boolean) {
+  if (typeof window === "undefined") return
+  try {
+    if (held) window.localStorage.setItem(HELD_KEY, "1")
+    else window.localStorage.removeItem(HELD_KEY)
+  } catch {
+    // Storage blocked: a reload after an expiry opens as the guest.
+  }
+}
+
+function wasHeld(): boolean {
+  try {
+    return window.localStorage.getItem(HELD_KEY) === "1"
+  } catch {
+    return false
+  }
+}
+
 function setLapsed(next: boolean) {
   if (lapsed === next) return
   lapsed = next
@@ -33,7 +54,10 @@ function setLapsed(next: boolean) {
 
 function applySession(session: SiweSession | null) {
   const normalized = session ? { wallet: session.wallet.toLowerCase() } : null
-  if (normalized) setLapsed(false)
+  if (normalized) {
+    setLapsed(false)
+    markHeld(true)
+  }
   if (current?.wallet === normalized?.wallet) return
   current = normalized
   if (!normalized || accessToken?.wallet !== normalized.wallet) accessToken = null
@@ -89,6 +113,9 @@ if (typeof window !== "undefined") {
 
 export function hydrateSiweSession(session: SiweSession | null) {
   if (session) applySession(session)
+  // The server found no session, but this browser held one that was never signed out: it expired between visits.
+  // Set before the first read, during render, so no listener is told.
+  else if (!current && !lapsed && !shouldUseOpenGateSession() && wasHeld()) lapsed = true
 }
 
 export function getSiweSession(): SiweSession | null {
@@ -126,6 +153,7 @@ export function clearSiweToken() {
   accessToken = null
   refreshPromise = null
   setLapsed(false)
+  markHeld(false)
   unpark()
   applySession(null)
   broadcastSession(null)
@@ -176,6 +204,7 @@ export function parkSiweSession(): void {
   accessToken = null
   refreshPromise = null
   setLapsed(false)
+  markHeld(false)
   applySession(null)
   broadcastSession(null)
 }
