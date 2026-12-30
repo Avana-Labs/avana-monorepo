@@ -13,7 +13,7 @@ export type LoopQuoteRequest = {
   slippageBps?: number
 }
 
-/** The quote the action page's inputs ask for, or null while they ask for none. Loop on an existing position waits for the ruler and Deleverage for the debt to repay: opening the page never shows a ready-made action. */
+/** The quote the action page's inputs ask for, or null while they ask for none. A first loop (`openingNew`: a new position, or an LP held at 1x) is quoted as the page opens; Loop on a looped position waits for the ruler and Deleverage for the debt to repay. */
 export function loopQuoteRequest(input: {
   kind: LoopActionType
   market: { id: string } | null

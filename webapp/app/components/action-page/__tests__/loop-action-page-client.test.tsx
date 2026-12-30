@@ -33,6 +33,7 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
 vi.mock("@/app/components/action-page/action-flow-header", () => ({ ActionFlowHeader: () => null, ActionFlowSteps: () => null }))
 
 import { LoopActionPageClient, loopReviewLeadRows } from "@/app/components/action-page/loop-action-page-client"
+import { loopOpeningLeverage } from "@/app/lib/loop-system/leverage-limits"
 import { resetAppSettingsForTests, setAppSettings } from "@/app/lib/settings/app-settings"
 
 const token = (symbol: string, address: string) => ({
@@ -336,6 +337,39 @@ describe("Loop quotes answer the inputs on screen (no stale quotes)", () => {
 
 // Loop's Review showed the Collateral alone. It names the Debt, in its token as the form's Debt field
 // reads it, and the Leverage the quote runs at, above the health factor.
+describe("Loop on an LP held at 1x", () => {
+  const unlooped: LoopPosition = { ...position, debtValueUsd: 0, leverage: 1, healthFactor: null, debtReserveIds: [] }
+  const at85: LoopMarket = { ...market, collateralFactor: 0.85, targetLeverage: 5 }
+  const primary = () => screen.getByTestId("action-footer-primary")
+
+  it("opens at the market's opening leverage, quoted, with Review ready", async () => {
+    const quotes = controlledQuotes()
+    state.session = { ...sessionWith([unlooped]), markets: [at85] }
+    render(<LoopActionPageClient kind="loop" initialMarketId={market.id} />)
+
+    const opening = loopOpeningLeverage(at85)
+    expect(opening).toBe(2.17)
+    expect(screen.getByTestId("action-leverage-thumb").textContent).toBe("2.17×")
+    expect(primary()).not.toHaveTextContent("Adjust leverage")
+
+    const first = await quotes.next()
+    expect(first.intent).toMatchObject({ actionType: "loop", positionId: unlooped.id, targetLeverage: opening })
+    await act(async () => first.resolve(quoteFor(first.intent, unlooped)))
+    await waitFor(() => expect(primary()).toHaveAttribute("data-look", "ready"))
+    fireEvent.click(primary())
+    expect(await screen.findByTestId("action-review-stage")).toBeInTheDocument()
+  })
+
+  it("opens an embedded card at the leverage it was asked for", async () => {
+    const quotes = controlledQuotes()
+    state.session = { ...sessionWith([unlooped]), markets: [at85] }
+    render(<LoopActionPageClient kind="loop" embedded initialMarketId={market.id} initialLeverage="1.8" />)
+
+    expect(screen.getByTestId("action-leverage-thumb").textContent).toBe("1.80×")
+    expect((await quotes.next()).intent.targetLeverage).toBe(1.8)
+  })
+})
+
 describe("Loop Review states the debt and the leverage", () => {
   it("lists them in its one summary, under the health factor", async () => {
     const quotes = controlledQuotes()

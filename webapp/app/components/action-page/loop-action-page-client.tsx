@@ -58,7 +58,7 @@ import {
 import { estimateLoopPreview } from "@/app/lib/action-system/loop-estimate"
 import { formatActionAmount, formatActionHealthFactor, formatActionPercent, formatActionUsd } from "@/app/lib/action-system/formatters"
 import { buildLoopOverCapPreviewUi } from "@/app/lib/loop-system/collateral-limits"
-import { loopQuoteKey, loopQuoteRequest } from "@/app/lib/loop-system/quote-request"
+import { LOOP_LEVERAGE_EPSILON, loopQuoteKey, loopQuoteRequest } from "@/app/lib/loop-system/quote-request"
 import { useAppSettings } from "@/app/lib/settings/app-settings"
 import { LoopDebtAssetSelector, LoopPriceDifferenceNotice } from "@/app/components/action-page/loop-action-controls"
 import { translateLoopMessage } from "@/app/lib/loop-system/messages"
@@ -346,6 +346,9 @@ export function LoopActionPageClient({
     sandbox && kind === "loop" && market && !walletPositions.some((entry) => entry.marketSlug === market.poolSlug),
   )
   const adding = Boolean(sandbox && kind === "loop" && market && realPosition && !openingNew)
+  // An LP held at 1x has no loop yet: the page opens on it as on a new loop, at the market's opening leverage and quoted.
+  const firstLeverage = kind === "loop" && realPosition != null && realPosition.leverage <= 1 + LOOP_LEVERAGE_EPSILON
+  const opensQuoted = openingNew || firstLeverage
   const { reason: frozenReason, pending: frozenPending } = useFrozenMarket(
     "loop",
     kind,
@@ -402,7 +405,7 @@ export function LoopActionPageClient({
   const [priceAck, setPriceAck] = useState(false)
   const defaultLoopLeverage = useMemo(() => {
     if (kind !== "loop") return ""
-    const leverageBase = openingNew ? null : adding ? realPosition : position
+    const leverageBase = opensQuoted ? null : adding ? realPosition : position
     // A new loop opens at `loopOpeningLeverage`. The max stays the slider's end.
     const safeDefault = leverageBase
       ? leverageBase.leverage
@@ -410,7 +413,7 @@ export function LoopActionPageClient({
         ? loopOpeningLeverage(market)
         : 1.1
     return String(Number(Math.max(leverageMin, Math.min(loopLeverageMax, safeDefault)).toFixed(2)))
-  }, [adding, kind, leverageMin, loopLeverageMax, market, openingNew, position?.leverage, realPosition?.leverage])
+  }, [adding, kind, leverageMin, loopLeverageMax, market, opensQuoted, position?.leverage, realPosition?.leverage])
 
   const [stage, setStage] = useActionStage<ActionStage>(() =>
     !embedded && !initialMarketId && !initialPositionId ? "select" : "configure",
@@ -446,8 +449,8 @@ export function LoopActionPageClient({
   const cashflow = useLoopPositionCashflow(market, adding ? realPosition : position)
   // A quote is reviewed and signed only while it answers them: a changed amount or target keeps Review disabled until its own quote lands (a stale quote once repaid 10x the typed debt).
   const requested = useMemo(
-    () => loopQuoteRequest({ kind, market, position, leverage, hasUserInput, openingNew, slippageBps }),
-    [hasUserInput, kind, leverage, market, openingNew, position, slippageBps],
+    () => loopQuoteRequest({ kind, market, position, leverage, hasUserInput, openingNew: opensQuoted, slippageBps }),
+    [hasUserInput, kind, leverage, market, opensQuoted, position, slippageBps],
   )
   const requestedKey = requested ? loopQuoteKey(requested) : null
   const quoteCurrent = quoted != null && quoted.key === requestedKey
@@ -614,7 +617,7 @@ export function LoopActionPageClient({
       position,
       leverage: deferredLeverage,
       hasUserInput,
-      openingNew,
+      openingNew: opensQuoted,
       slippageBps,
     })
     if (!request) {
@@ -645,7 +648,7 @@ export function LoopActionPageClient({
     hasUserInput,
     kind,
     market,
-    openingNew,
+    opensQuoted,
     position,
     quoteNonce,
     slippageBps,
@@ -1125,7 +1128,7 @@ export function LoopActionPageClient({
               ? formatActionAmount(chainRepayUsd / debtPriceUsd, market.debt.symbol)
               : formatActionUsd(chainRepayUsd, { exact: true }),
           )
-  const loopNeutral = kind === "loop" && !openingNew && !hasUserInput
+  const loopNeutral = kind === "loop" && !opensQuoted && !hasUserInput
   const debtCard = market ? (
     <LoopDebtCard
       debtSymbol={market.debt.symbol}
@@ -1180,7 +1183,7 @@ export function LoopActionPageClient({
       ? undefined
       : position != null
         ? // Loop on an existing position: the CTA asks for a leverage change until the ruler moves. Once it has, and on
-          kind === "loop" && !hasUserInput
+          loopNeutral
           ? t("Adjust leverage")
           : requested && !previewUi && kind !== "deleverage" && !(adding && addUsd != null)
             ? kind === "close"
