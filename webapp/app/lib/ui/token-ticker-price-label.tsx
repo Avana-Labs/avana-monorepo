@@ -1,6 +1,7 @@
 "use client"
 
 import { cn } from "@/lib/utils"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
@@ -26,7 +27,10 @@ export function HoverFlip({
   const line = LINE[wrap ? "wrap" : "cut"]
   return (
     <>
-      <span className={cn("block [@media(hover:hover)_and_(min-width:768px)]:hidden", line)}>{touch}</span>
+      {/* The figure line is never cut: too long for its column ("$12,345,678.90 Draw cap"), it fits itself as FitFigure does. */}
+      <span className="block min-w-0 [@media(hover:hover)_and_(min-width:768px)]:hidden">
+        <FitFigure value={touch} />
+      </span>
       <span className="hidden min-w-0 [perspective:240px] [@media(hover:hover)_and_(min-width:768px)]:grid">
         <span
           className={cn(
@@ -44,7 +48,7 @@ export function HoverFlip({
             "origin-bottom opacity-0 [transform:translateY(50%)_rotateX(-90deg)] group-hover:opacity-100 group-hover:[transform:none] group-focus-within:opacity-100 group-focus-within:[transform:none]",
           )}
         >
-          {back}
+          <FitFigure value={back} />
         </span>
       </span>
     </>
