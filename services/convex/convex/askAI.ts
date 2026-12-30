@@ -639,7 +639,13 @@ export const answerTextForSpeech = internalQuery({
   args: { threadId: v.string(), messageId: v.string() },
   handler: async (ctx, { threadId, messageId }): Promise<string | null> => {
     if (!(await openChatIsReadable(ctx, threadId).catch(() => false))) return null
-    const [message] = await ctx.runQuery(components.agent.messages.getMessagesByIds, { messageIds: [messageId] }).catch(() => [null])
+    // An answer that used tools shows under its first message, whose words are in its last one.
+    const parts = await ctx.db
+      .query("askAIMessageParts")
+      .withIndex("by_message", (q) => q.eq("messageId", messageId))
+      .unique()
+    const wordsId = parts?.threadId === threadId && parts.answerMessageId ? parts.answerMessageId : messageId
+    const [message] = await ctx.runQuery(components.agent.messages.getMessagesByIds, { messageIds: [wordsId] }).catch(() => [null])
     if (!message || message.threadId !== threadId || message.message?.role !== "assistant") return null
     return typeof message.text === "string" && message.text.trim() ? message.text : null
   },
@@ -1254,6 +1260,8 @@ export const completeGeneratedTurn = internalMutation({
   args: {
     turnId: v.id("askAITurns"),
     assistantMessageId: v.string(),
+    /** The answer's first message: the chat shows an answer of several steps under it, so its cards and context go there. */
+    partsMessageId: v.optional(v.string()),
     budgetReservationId: v.optional(v.id("askAIBudgetReservations")),
     attempt: v.optional(v.number()),
     model: v.string(),
@@ -1338,7 +1346,7 @@ export const completeGeneratedTurn = internalMutation({
       }),
     ),
   },
-  handler: async (ctx, { turnId, assistantMessageId, budgetReservationId, attempt, model, usage, richParts }) => {
+  handler: async (ctx, { turnId, assistantMessageId, partsMessageId, budgetReservationId, attempt, model, usage, richParts }) => {
     const turn = await ctx.db.get(turnId)
     if (!turn) throw new Error("Ask AI turn not found")
     const thread = await ctx.db
@@ -1352,14 +1360,16 @@ export const completeGeneratedTurn = internalMutation({
         await ctx.runMutation(components.agent.messages.deleteByIds, { messageIds: [assistantMessageId] })
       return
     }
+    const partsId = partsMessageId ?? assistantMessageId
     const existingParts = await ctx.db
       .query("askAIMessageParts")
-      .withIndex("by_message", (q) => q.eq("messageId", assistantMessageId))
+      .withIndex("by_message", (q) => q.eq("messageId", partsId))
       .unique()
     if (richParts && !existingParts)
       await ctx.db.insert("askAIMessageParts", {
         threadId: turn.threadId,
-        messageId: assistantMessageId,
+        messageId: partsId,
+        ...(partsId !== assistantMessageId ? { answerMessageId: assistantMessageId } : {}),
         parts: { ...richParts, model },
         createdAt: Date.now(),
       })

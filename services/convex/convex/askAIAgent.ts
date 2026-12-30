@@ -1669,6 +1669,8 @@ const turnRun = {
       if (stopped.signal.aborted) return null
       const assistantMessage = result.savedMessages?.findLast((message) => message.message?.role === "assistant")
       if (!assistantMessage) throw new Error("Ask AI did not persist an assistant response")
+      // The chat shows every step of the answer under its first message (the agent's UI messages), so its cards go there.
+      const firstAnswerMessage = result.savedMessages?.find((message) => message.message?.role === "assistant") ?? assistantMessage
       const providerUsage = await result.usage
       const usage = {
         inputTokens: providerUsage.inputTokens ?? 0,
@@ -1852,6 +1854,7 @@ const turnRun = {
       await ctx.runMutation(internal.askAI.completeGeneratedTurn, {
         turnId: turn.turnId,
         assistantMessageId: answerMessageId,
+        ...(firstAnswerMessage._id !== answerMessageId ? { partsMessageId: firstAnswerMessage._id } : {}),
         budgetReservationId: turn.budgetReservationId,
         attempt: turn.attempt,
         model: turnModel,

@@ -249,6 +249,40 @@ describe("Ask AI generated-turn lifecycle", () => {
     })
   })
 
+  test("an answer of several steps keeps its parts under its first message, where the chat shows it", async () => {
+    const t = askAITest()
+    const owner = t.withIdentity({ subject: "ask-guest:steps" })
+    const thread = await owner.mutation(api.askAI.create, {})
+    const turn = await owner.mutation(api.askAI.enqueueTurn, {
+      threadId: thread.threadId,
+      prompt: "Alert me when ETH is below $1,400",
+      clientRequestId: "steps-parts",
+    })
+    await t.mutation(internal.askAI.claimQueuedTurn, { turnId: turn.turnId })
+
+    await t.mutation(internal.askAI.completeGeneratedTurn, {
+      turnId: turn.turnId,
+      assistantMessageId: "message:last-step",
+      partsMessageId: "message:first-step",
+      model: "gpt-6-luna",
+      usage: { inputTokens: 9000, outputTokens: 1024, totalTokens: 10024 },
+      richParts: { sources: [], usage: { inputTokens: 9000, outputTokens: 1024, totalTokens: 10024 } },
+    })
+
+    const byMessage = (messageId: string) =>
+      t.run((ctx) =>
+        ctx.db
+          .query("askAIMessageParts")
+          .withIndex("by_message", (q) => q.eq("messageId", messageId))
+          .unique(),
+      )
+    expect(await byMessage("message:last-step")).toBeNull()
+    expect(await byMessage("message:first-step")).toMatchObject({
+      answerMessageId: "message:last-step",
+      parts: { usage: { totalTokens: 10024 }, model: "gpt-6-luna" },
+    })
+  })
+
   test("reports provider token usage from durable records", async () => {
     const t = askAITest()
     const ownerSubject = "ask-guest:usage-owner"

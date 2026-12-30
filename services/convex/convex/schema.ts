@@ -1267,6 +1267,8 @@ export default defineSchema({
   askAIMessageParts: defineTable({
     threadId: v.string(),
     messageId: v.string(),
+    /** The answer's last message, where its words are, when it is not `messageId` (an answer that used tools). */
+    answerMessageId: v.optional(v.string()),
     parts: v.any(),
     createdAt: v.number(),
   })
