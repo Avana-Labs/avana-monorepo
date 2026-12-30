@@ -1017,7 +1017,6 @@ export function Composer({
               attachments.add(files)
             }}
             aria-label={t("Ask Avana a question")}
-            aria-expanded={mentionAt !== null}
             aria-autocomplete="list"
             onBlur={() => setMentionAt(null)}
             placeholder={
