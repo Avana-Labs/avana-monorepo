@@ -1,7 +1,6 @@
 "use client"
 
 import { memo, useMemo } from "react"
-import Link from "next/link"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { TokenIcon } from "@/app/components/token-icon"
 import {
@@ -68,6 +67,7 @@ import {
   walletPoolFacts,
   walletTabFigures,
 } from "./wallet-tab-model"
+import { swapHref } from "@/app/lib/action-system/swap-address"
 
 const RETURN_HREF = "/portfolio?tab=wallet"
 const MASK = "••••"
@@ -133,8 +133,6 @@ export function WalletTab({
     stakes.rows.map((stake) => umbrellaStakeWalletRow({ ...stake, id: sandbox ? stake.id : `umbrella-stake:${stake.id}` }).assetId),
   )
   const tokens = rows.filter((row) => !row.isLpToken && !isStakeRow(row) && !stakeIds.has(row.assetId.toLowerCase()))
-  // Net value counts the Umbrella stake: the tab names it beside Tokens and Pools; its rows stay on the Umbrella page.
-  const staked = stakes.rows.some((stake) => stake.amount > 0)
   const pools = rows.filter((row) => row.isLpToken)
   const bands = useBandMarkets(pools.length > 0)
   const onboarding = useConvexWalletOnboardingSummary(live)
@@ -212,19 +210,6 @@ export function WalletTab({
           />
         )}
       </section>
-
-      {staked ? (
-        <section data-testid="portfolio2-wallet-umbrella">
-          <ListHeading
-            title={t("Umbrella")}
-            note={
-              <Link href="/umbrella" className="transition-colors hover:text-foreground">
-                {`${t("Staked")} · ${noteFigure(m(summary(stakes.totalUsd)))}`}
-              </Link>
-            }
-          />
-        </section>
-      ) : null}
     </section>
   )
 }
@@ -236,7 +221,7 @@ function isStakeRow(row: DashboardWalletBalanceRow) {
 function tokenRowAction(row: DashboardWalletBalanceRow, t: (key: string) => string) {
   const stake = isStakeRow(row)
   return {
-    href: stake ? umbrellaTabPath("unstake", row.symbol) : `/actions/swap?from=${encodeURIComponent(row.assetId)}`,
+    href: stake ? umbrellaTabPath("unstake", row.symbol) : swapHref({ from: row.assetId }),
     label: stake ? t("Unstake") : t("Swap"),
     icon: stake ? "unstake" : "swap",
   }

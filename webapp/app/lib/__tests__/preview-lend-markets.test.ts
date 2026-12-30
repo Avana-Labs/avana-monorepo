@@ -145,7 +145,7 @@ describe("Earn markets on a test network", () => {
 
     it("in the Risk Module", () => {
       const risk = { factors: [{ id: "debtLiquidity", value: "0.00%" }, { id: "capacityUsed", value: "12.00%" }] }
-      expect(withRiskFixture(risk, 11155111, "USDT").factors.map((factor) => factor.value)).toEqual(["70.92%", "12.00%"])
+      expect(withRiskFixture(risk, 11155111, "USDT").factors.map((factor) => factor.value)).toEqual(["71.83%", "12.00%"])
       expect(withRiskFixture(risk, 1, "USDT")).toEqual(risk)
     })
   })

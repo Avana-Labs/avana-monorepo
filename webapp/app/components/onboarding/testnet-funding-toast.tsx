@@ -20,7 +20,7 @@ import { DrawnCheck } from "@/app/components/motion/drawn-check"
 /** How long the "funds are in your wallet" and "no faucet" notes stay before they close themselves. */
 export const FUNDING_NOTE_MS = 8_000
 
-/** The grant's line: sending, landed, failed with Retry, or no faucet on this network. */
+/** The grant's line: sending, landed, failed with Retry, or no faucet on this network. Missing LPs alone never show: they are asked for again in the background. */
 function FundingStatusLine({ funding }: { funding: Exclude<TestnetFunding, { status: "idle" }> }) {
   const { t } = useTranslation()
   const greeting = useLpGreeting()
@@ -32,9 +32,7 @@ function FundingStatusLine({ funding }: { funding: Exclude<TestnetFunding, { sta
       : funding.status === "funded"
         ? t("Your test funds are in your wallet.")
         : funding.status === "failed"
-          ? funding.partial
-            ? t("Some of your test funds did not arrive.")
-            : t("Test funds could not be sent.")
+          ? t("Test funds could not be sent.")
           : t("This network has no faucet yet.")
   return (
     <>
@@ -78,8 +76,10 @@ export function TestnetFundingNotice() {
     return () => window.clearTimeout(timer)
   }, [funding.status])
 
-  const shows = useTakeNoticePlace(funding.status !== "idle" && mode !== "sandbox" && !onboarding, NOTICE_RANK.testFunds)
-  if (!shows || funding.status === "idle") return null
+  // Only LPs or stakes missing: the wallet can already act, and they are asked for again in the background.
+  const quiet = (funding.status === "funding" || funding.status === "failed") && Boolean(funding.partial)
+  const shows = useTakeNoticePlace(funding.status !== "idle" && !quiet && mode !== "sandbox" && !onboarding, NOTICE_RANK.testFunds)
+  if (!shows || funding.status === "idle" || quiet) return null
   return (
     <NoticeStrip testId="testnet-funding-notice" onDismiss={funding.status === "funding" ? undefined : dismissTestnetFunding}>
       <FundingStatusLine funding={funding} />

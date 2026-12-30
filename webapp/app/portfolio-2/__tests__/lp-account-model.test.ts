@@ -103,9 +103,9 @@ describe("yearlyCashflow", () => {
 
 describe("loopKindKey", () => {
   it("names a loop by its market's kind", () => {
-    expect(loopKindKey({ category: "stable" })).toBe("Stable loop")
-    expect(loopKindKey({ category: "blue-chip" })).toBe("Blue-chip loop")
-    expect(loopKindKey({ category: "smart" })).toBe("Smart loop")
-    expect(loopKindKey({ category: undefined })).toBe("Loop")
+    expect(loopKindKey({ category: "stable" })).toBe("Stable Leverage")
+    expect(loopKindKey({ category: "blue-chip" })).toBe("Blue-chip Leverage")
+    expect(loopKindKey({ category: "smart" })).toBe("Smart Leverage")
+    expect(loopKindKey({ category: undefined })).toBe("Leverage")
   })
 })

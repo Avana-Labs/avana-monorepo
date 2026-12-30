@@ -87,7 +87,7 @@ export const BORROW_POOL_KIND_CONFIG: TransactionKindConfig = {
 export const LOOP_KIND_CONFIG: TransactionKindConfig = {
   labels: {
     ...BORROW_POOL_KIND_CONFIG.labels,
-    loop: "Loop",
+    loop: "Leverage",
     deleverage: "Deleverage",
     close: "Close",
   },
@@ -99,7 +99,7 @@ export const LOOP_KIND_CONFIG: TransactionKindConfig = {
   },
   describeFor: (row, { collateralSymbol }) => {
     if (row.tokenSymbol && row.tokenAmountLabel) return `${row.tokenAmountLabel} ${row.tokenSymbol}`
-    return `${collateralSymbol} loop`
+    return `${collateralSymbol} leverage`
   },
 }
 
@@ -124,7 +124,7 @@ export const PORTFOLIO_ACTIVITY_KIND_CONFIG: TransactionKindConfig = {
     rebalance: "Rebalance",
     interest: "Interest",
     liquidation: "Liquidation",
-    loop: "Loop",
+    loop: "Leverage",
     deleverage: "Deleverage",
     redeem: "Redeem",
     grant: "Grant",

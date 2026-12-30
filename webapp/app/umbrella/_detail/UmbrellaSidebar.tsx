@@ -47,6 +47,7 @@ import {
 } from "@/app/lib/umbrella/session"
 import { cooldownPlan, cooldownStartedPreview, cooldownView } from "./cooldown"
 import { duration, formatCompactUsd, formatPct, formatUsd, tokenAmount } from "./format"
+import { swapHref } from "@/app/lib/action-system/swap-address"
 
 const tabs = [
   { id: "stake", label: "Stake" },
@@ -138,8 +139,7 @@ export function umbrellaRiskRows(t: (key: string) => string, entry: UmbrellaEntr
 
 export function umbrellaSwapHref(symbol: string) {
   const asset = SWAP_ASSETS.find((item) => item.symbol === symbol)
-  const params = new URLSearchParams(asset ? { to: asset.id, return: "/umbrella" } : { return: "/umbrella" })
-  return `/actions/swap?${params}`
+  return swapHref(asset ? { to: asset.id, return: "/umbrella" } : { return: "/umbrella" })
 }
 
 /** The sandbox's inline four-tab action rail using the deployed V4 contracts. */

@@ -84,7 +84,7 @@ const LABEL: Readonly<Record<string, string>> = {
   repay: "Repay",
   claim: "Collect fees",
   swap: "Swap",
-  loop: "Loop",
+  loop: "Leverage",
   deleverage: "Deleverage",
   close: "Close",
   closeAccount: "Close",

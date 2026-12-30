@@ -1,7 +1,6 @@
 import { connection } from "next/server"
 import type { Metadata } from "next"
 import { localizedTitle } from "@/app/lib/i18n/server-title"
-import { notFound } from "next/navigation"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { applyLendPreloadedOverlays, getLendMarketDetailFromConvex } from "@/app/lib/lend-detail/convex-detail"
 import { loadMarketHeroHistory } from "@/app/lib/detail-page/market-hero-history"
@@ -46,7 +45,9 @@ export default async function LendMarketDetailPage({ params }: PageProps) {
   const market = await marketOfPage(params)
   if (!market.found) {
     if (market.otherNetwork) return <NotFoundContent otherNetwork={market.otherNetwork} product="earn" />
-    notFound()
+    // Rendered, not thrown: the page runs after its loading frame has streamed, where a thrown notFound() fails that
+    // boundary (React #419 in the console). The same 404 page shows.
+    return <NotFoundContent />
   }
   const marketId = market.id
 
@@ -55,7 +56,7 @@ export default async function LendMarketDetailPage({ params }: PageProps) {
     loadMarketHeroHistory("lend", marketId),
     preloadDetailQuickStats("lend", marketId),
   ])
-  if (!detailRaw) notFound()
+  if (!detailRaw) return <NotFoundContent />
   const detail = applyLendPreloadedOverlays(detailRaw, {
     quickStats: readPreloadedQuickStats(quickStatsPreload),
     baselinePriceSymbol: detailRaw.hero.symbol,

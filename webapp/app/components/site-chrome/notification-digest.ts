@@ -163,9 +163,9 @@ export function itemCopy(item: DigestItem, t: T, f: Formatters): ItemCopy {
       }
     case "loop-fit":
       return {
-        title: fill(t("Loop {subject} up to {rate}"), { subject: item.subject, rate: pct(item.ratePct ?? 0) }),
-        body: t("You already hold the collateral for this loop."),
-        button: t("View loop"),
+        title: fill(t("Leverage {subject} up to {rate}"), { subject: item.subject, rate: pct(item.ratePct ?? 0) }),
+        body: t("You already hold the collateral for this market."),
+        button: t("View market"),
         tone: "neutral",
       }
     case "rate-move":

@@ -18,10 +18,12 @@ import { bidiFigure } from "@/app/lib/currency/locale-digits"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { resolveRequestedLendMarketId } from "@/app/lib/lend-system/market-ids"
 import { requestLendPositionsRefresh } from "@/app/lib/lend-system/use-chain-lend-positions"
-import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
+import { useNetworkModeUndeployed, useSandboxPage } from "@/app/lib/network-mode/client"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { ListHeading, TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
 import type { DepositableToken } from "../use-depositable-tokens"
+import { usePricesLive } from "../use-live-prices"
+import { useSteadyFigures } from "../use-steady-figures"
 import { AccountAction, AccountFigure, AccountTable, AccountTableRow, type AccountTableColumn } from "./account-table"
 import { ListTabLoading } from "./tab-loading"
 
@@ -53,7 +55,15 @@ export function usePortfolioLendData() {
     () => repriceLendInvestments(live ?? EMPTY_LEND_TAB, priceFor),
     [live, priceFor],
   )
-  return { data, loaded: Boolean(live), lendSession, walletId }
+  // The tab shows the deposits at the live prices only, as the hero's Deposited does: priced from the server's seed
+  // first, Total deposited read $300,000.00, then $299,962.36 once the prices answered.
+  const pricesLive = usePricesLive()
+  const read = Boolean(live) && lendSession.positionsLoaded && pricesLive
+  // A Sandbox reload paints the tab's last deposits (its tab copy, as the hero's) while the Sandbox engine starts.
+  const sandbox = useSandboxPage()
+  const copy = useSteadyFigures(sandbox && walletId ? `sandbox-earn:${walletId}` : null, data, read, { session: true })
+  const tabData = read ? data : sandbox && walletId ? copy : null
+  return { data, loaded: Boolean(live), lendSession, walletId, tabData, tabReady: tabData !== null }
 }
 
 type LendInvestment = PortfolioLendTabData["investments"][number]
@@ -83,12 +93,14 @@ export function EarnTab({
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact, summary } = useCurrency()
-  const { data, loaded, lendSession, walletId } = lend
+  const { lendSession, walletId } = lend
+  const data = lend.tabData ?? lend.data
+  const ready = lend.tabReady
   const metrics = buildLendBalanceMetrics(data)
   const undeployed = useNetworkModeUndeployed()
   const m = (value: string) => (showDollarAmounts ? value : MASK)
 
-  if (walletId && (!lendSession.positionsLoaded || !loaded) && !undeployed)
+  if (walletId && !ready && !undeployed)
     return (
       <ListTabLoading
         stats={["Total deposited", "Net APY", "Interest earned", "Next 30 days"]}

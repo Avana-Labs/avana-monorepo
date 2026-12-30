@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({
 import { installMarketAddresses } from "@/app/lib/market-address/book"
 import { LoopSidebarShell, rememberLoopShellShape } from "../SidebarShell"
 
-const ETH_USDT = "/loop/sandbox/uniswap-v4-loop-blue-chip/eth-usdt"
+const ETH_USDT = "/leverage/sandbox/uniswap-v4-loop-blue-chip/eth-usdt"
 
 beforeEach(() => {
   window.sessionStorage.clear()
@@ -24,7 +24,7 @@ describe("the Loop page's waiting form", () => {
   it.each([
     [`${ETH_USDT}?borrow=usdt`, "ETH / USDT", "USDT"],
     [`${ETH_USDT}?borrow=eth&tab=close`, "ETH / USDT", "ETH"],
-    ["/loop/sepolia/uniswap-v4-loop-stable/gho-usdc-0.05?borrow=gho", "GHO / USDC", "GHO"],
+    ["/leverage/sepolia/uniswap-v4-loop-stable/gho-usdc-0.05?borrow=gho", "GHO / USDC", "GHO"],
   ])("%s opens with its pair and debt token", (href, pair, debt) => {
     address.href = href
     render(<LoopSidebarShell />)

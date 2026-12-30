@@ -162,7 +162,7 @@ export const DETAIL_MOBILE_BARS = {
     more: [{ kind: "repay", label: "Repay" }],
   },
   loop: {
-    main: { kind: "loop", label: "Loop" },
+    main: { kind: "loop", label: "Leverage" },
     more: [
       { kind: "deleverage", label: "Deleverage" },
       { kind: "close", label: "Close" },

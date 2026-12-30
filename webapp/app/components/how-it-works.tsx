@@ -19,9 +19,9 @@ type HowItWorksContent = {
 
 const HOW_IT_WORKS: Record<HowItWorksTopic, HowItWorksContent> = {
   loop: {
-    title: "How Loop works",
+    title: "How Leverage works",
     intro:
-      "Loop levers a pledged Uniswap v4 LP position in one transaction: it borrows against the position, swaps part of the loan into the pool's other token, and adds both back to the same NFT — repeating up to eight times.",
+      "Leverage levers a pledged Uniswap v4 LP position in one transaction: it borrows against the position, swaps part of the loan into the pool's other token, and adds both back to the same NFT — repeating up to eight times.",
     sections: [
       {
         heading: "Leverage, in one action",
@@ -29,11 +29,11 @@ const HOW_IT_WORKS: Record<HowItWorksTopic, HowItWorksContent> = {
       },
       {
         heading: "What you earn and pay",
-        body: "Your recurring return is the pool's swap fees on the larger position minus the borrow interest on the debt. Donations to the pool are one-off and never counted in the APY. The loop's own swaps pay the pool fee once, as an execution cost.",
+        body: "Your recurring return is the pool's swap fees on the larger position minus the borrow interest on the debt. Donations to the pool are one-off and never counted in the APY. The position's own swaps pay the pool fee once, as an execution cost.",
       },
       {
         heading: "Liquidation risk",
-        body: "Leverage tightens the buffer above the liquidation point: smaller moves affect your health factor more. You can deleverage or close the loop in one transaction at any time.",
+        body: "Leverage tightens the buffer above the liquidation point: smaller moves affect your health factor more. You can deleverage or close the position in one transaction at any time.",
       },
     ],
   },

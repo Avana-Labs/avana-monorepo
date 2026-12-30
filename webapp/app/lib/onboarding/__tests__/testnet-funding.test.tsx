@@ -161,6 +161,17 @@ describe("the grant's lines", () => {
     expect(grantLines().map((l) => l.phase)).toEqual(["confirmed", "confirmed", "confirmed", "confirmed"])
   })
 
+  // A repeat grant lists only what it sent again: an LP alone missing still leaves the wallet able to act.
+  it("calls LPs or stakes alone missing partial, and keeps that for the next page's quiet asks", async () => {
+    const request = faucet(200, { steps: [{ step: "gas", detail: "held", kept: true }, { step: V2, detail: "Network is busy", failed: true }, { step: "stake GHO", detail: "Network is busy", failed: true }] })
+    expect(await settled(() => fundTestnetWallet(WALLET, request))).toEqual({ status: "failed", wallet: KEY, lines: [V2, "stake GHO"], partial: true })
+    expect(saved()).toEqual({ wallet: KEY, status: "failed", partial: true })
+    // Gas or a token missing is not partial: the wallet cannot act yet.
+    resetTestnetFundingForTests()
+    const noToken = faucet(200, { steps: [{ step: "gas", detail: "sent" }, { step: "token USDC", detail: "Faucet is out of stock", failed: true }] })
+    expect(await settled(() => fundTestnetWallet(WALLET, noToken))).toEqual({ status: "failed", wallet: KEY, lines: ["token USDC"] })
+  })
+
   it("stops asking for a wallet once another one's grant took its place", async () => {
     vi.useFakeTimers()
     const failing = faucet(500, {})

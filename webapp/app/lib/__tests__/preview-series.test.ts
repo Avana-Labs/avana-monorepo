@@ -89,7 +89,7 @@ describe("one Net APY for a Loop market", () => {
       assets: [{ symbol: "USDC", borrowApr: 5.61, availableUsd: 1e6, utilization: 66 }],
     }))
     const hot = loopMarketsFromRows(rows)
-    installMarketAddresses(listed.map((market) => ({ kind: "loop" as const, id: market.id, path: `/loop/sepolia/test/${market.id}` })))
+    installMarketAddresses(listed.map((market) => ({ kind: "loop" as const, id: market.id, path: `/leverage/sepolia/test/${market.id}` })))
     const page = buildLoopPageData(listed)
     for (const market of listed) {
       const pct = market.netApyAtMax * 100

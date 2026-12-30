@@ -4,7 +4,7 @@ import type { TranslationDictionary } from "../types"
 const CODES = ["ar", "de", "es", "fr", "hi", "id", "ja", "ko", "nl", "pt", "ru", "tr", "zh"] as const
 
 const KEYS = [
-  "My loop is pending",
+  "My Leverage position is pending",
   "I can't close or deleverage",
   "Why did my health factor drop?",
   "I can't withdraw",

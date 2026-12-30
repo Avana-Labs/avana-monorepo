@@ -202,6 +202,9 @@ export class Faucet {
     const waiting = view.jobs.flatMap((job) => job.lines ?? shares.first)
     const record = recordOf(key, view.record)
     const steps = [...record.steps.filter((s) => !waiting.includes(s.step)), ...waiting.map((step) => ({ step, detail: GRANT_REASONS.time, failed: true as const }))]
+    // One line, no alarm: the app asks for the missing lines again in the background.
+    const missing = steps.filter((s) => s.failed && isGrantLine(s.step)).map((s) => s.step)
+    if (missing.length > 0) this.log(`faucet: ${key} ${address} still missing ${missing.length} (${missing.join(", ")}); the app asks again`)
     return { ok: true, record: { ...record, steps }, existing: before.granted }
   }
 

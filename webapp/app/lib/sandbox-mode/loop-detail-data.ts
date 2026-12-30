@@ -151,9 +151,16 @@ export function maxLiquidationBonus(parameters: readonly SandboxParameter[], mar
 
 const CHANGELOG_DATES = ["2026-11-12", "2026-09-24", "2026-08-06", "2026-06-18", "2026-04-30"]
 
+/** The Max LTV a collateral factor (percent) gives at the market's liquidation threshold, as the parameters show it. */
+const maxLtvAt = (market: LoopMarket, factorPct: number) =>
+  formatMaxLtvPct(Math.max(0, factorPct), market.liquidationThreshold != null ? market.liquidationThreshold * 100 : undefined)
+
+/** The Max LTV before the last review: the factor two points lower, as the catalog steps it. */
+const previousMaxLtv = (market: LoopMarket) => maxLtvAt(market, market.collateralFactor * 100 - 2)
+
 function catalogChangelog(parameters: readonly SandboxParameter[], market: LoopMarket): SandboxChangelog {
   const steps: Record<string, (value: string) => string> = {
-    collateralFactor: (value) => pct(Math.max(0, parseFloat(value) / 100 - 0.02)),
+    collateralFactor: () => previousMaxLtv(market),
     liquidationThreshold: (value) => pct(Math.max(0, parseFloat(value) / 100 - 0.02)),
     depositCapacity: (value) => compactUsd((parseUsd(value) ?? 0) * 0.8),
     borrowCapacity: (value) => compactUsd((parseUsd(value) ?? 0) * 0.75),
@@ -186,11 +193,10 @@ export function sandboxLoopChangelog(
   market: LoopMarket,
 ): SandboxChangelog {
   const entries = changelog ?? []
-  // Governance sets the collateral factor itself, not the Max LTV the parameters derive from it.
-  const factor = { id: "collateralFactor", label: "Collateral factor", value: pct(market.collateralFactor) }
+  // The factor's changes read as the Max LTV the parameters show (72%), never the raw factor (73.00%) beside it.
   const governed = parameters.map((parameter) =>
     parameter.id === "collateralFactor"
-      ? { ...parameter, ...factor }
+      ? { ...parameter, label: MAX_LTV, value: loopMaxLtv(market) }
       : parameter.id === "liquidationThreshold"
         ? { ...parameter, label: THRESHOLD_NAME }
         : parameter,
@@ -201,17 +207,24 @@ export function sandboxLoopChangelog(
   const byLabel = new Map(
     governed.filter((parameter) => aligned.has(parameter.id)).map((p) => [p.label.toLowerCase(), p.value] as const),
   )
+  const asMaxLtv = (value: string) => (/^\s*\d+(?:\.\d+)?\s*%\s*$/.test(value) ? maxLtvAt(market, parseFloat(value)) : value)
   const seen = new Set<string>()
   return named(
-    entries.map((entry) => {
+    entries.map((raw) => {
+      const factor = FACTOR_NAMES.has(raw.parameter.trim().toLowerCase())
+      const entry = factor ? { ...raw, parameter: MAX_LTV, previous: asMaxLtv(raw.previous), current: asMaxLtv(raw.current) } : raw
       const key = entry.parameter.toLowerCase()
       const current = byLabel.get(key)
       if (current === undefined || seen.has(key)) return entry
       seen.add(key)
-      return { ...entry, current }
+      // Two factors under the threshold's limit give one Max LTV: the change reads as the catalog's step.
+      return { ...entry, current, ...(factor && entry.previous === current ? { previous: previousMaxLtv(market) } : {}) }
     }),
   )
 }
+
+const MAX_LTV = "Max LTV"
+const FACTOR_NAMES: ReadonlySet<string> = new Set(["collateral factor", "max ltv"])
 
 /** The risk card: the snapshot's assessment (a summary of the market's catalog values when the snapshot has none) with the Loop row's max leverage, collateral factor and threshold, and the Risk Module rows of the market's snapshot figures, its capacity used read against the parameters' Deposit capacity. */
 export function sandboxLoopRisk(

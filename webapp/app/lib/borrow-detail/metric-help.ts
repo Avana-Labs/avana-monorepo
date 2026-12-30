@@ -25,6 +25,8 @@ const METRIC_HELP_BY_LABEL: Readonly<Record<string, string>> = {
   price: "Current oracle price used to value this market's asset.",
   "available liquidity": "Amount of supplied liquidity that can currently be withdrawn or borrowed.",
   "supply apy": "Annualized yield paid to suppliers from borrower interest.",
+  "deposit apy":
+    "Annual percentage yield you earn by depositing this asset. The green figure under it is the risk premium, paid on top.",
   "rewards apy": "Additional annualized incentive yield paid on top of base supply interest.",
   "borrow apy": "Annualized rate paid by borrowers before rewards or position-specific effects.",
   "reserve factor": "Share of borrower interest directed to the protocol reserve instead of suppliers.",

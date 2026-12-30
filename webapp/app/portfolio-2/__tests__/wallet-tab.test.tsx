@@ -180,7 +180,7 @@ describe("Portfolio 2 WalletTab", () => {
     expect(within(row).getByText("$700.00")).toBeTruthy()
     expect(within(row).getByText("In range")).toBeTruthy()
     const pledge = within(row).getByRole("link", { name: "Pledge" }).getAttribute("href")!
-    expect(pledge).toBe("/borrow/weth-usdc-test/pledge")
+    expect(pledge).toBe("/borrow/sandbox/collateral/test-full/weth-usdc?action=pledge")
     expect(actionLinkState(pledge)).toEqual({ market: "weth-usdc-full", return: "/portfolio?tab=wallet" })
     // The pledged LP belongs to the Borrow tab.
     expect(screen.queryByText("$900.00")).toBeNull()
@@ -209,6 +209,19 @@ describe("Portfolio 2 WalletTab", () => {
     renderTab()
     expect(screen.queryByText("In range")).toBeNull()
     expect(screen.queryByText("Out of range")).toBeNull()
+  })
+
+  it("reads a v3/v4 position's status from its own ticks, over a band without a pool tick", () => {
+    const custom = band({ slug: "weth-usdc-custom", marketId: "2", kind: "custom-range", bandLower: 100, bandUpper: 200 })
+    state.balances = [lp({ id: "lp-custom", sourcePositionId: "weth-usdc-custom", assetId: "weth-usdc-custom", inRange: false })]
+    state.bands = [custom]
+    renderTab()
+    expect(within(rowWith("WETH / USDC")).getByText("Out of range")).toBeTruthy()
+    cleanup()
+
+    state.balances = [lp({ id: "lp-custom", sourcePositionId: "weth-usdc-custom", assetId: "weth-usdc-custom", inRange: true })]
+    renderTab()
+    expect(within(rowWith("WETH / USDC")).getByText("In range")).toBeTruthy()
   })
 })
 

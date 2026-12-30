@@ -1,6 +1,7 @@
 "use client"
 
 import { forwardRef, type ButtonHTMLAttributes } from "react"
+import { getAddress, isAddress } from "viem"
 import { ChevronDown } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
@@ -20,13 +21,16 @@ export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>
 ) {
   const { t } = useTranslation()
   const classes = walletButtonClasses(size)
+  // In its checksum case on the server and in the browser alike: the server's signed-in wallet is lowercase and the
+  // wallet's own is checksummed, so the pill read "0x10…de1", then "0x10…De1".
+  const shown = isAddress(address, { strict: false }) ? getAddress(address) : address
   // The short address (0x5F19…dc4F), never the USD total, so it always fits.
-  const text = label ?? (address.length > 10 ? `${address.slice(0, 4)}…${address.slice(-3)}` : address)
+  const text = label ?? (shown.length > 10 ? `${shown.slice(0, 4)}…${shown.slice(-3)}` : shown)
   return (
     <button
       ref={ref}
       type="button"
-      title={title ?? address}
+      title={title ?? shown}
       aria-label={`${t("Account")}: ${label ?? truncateAddress(address)}`}
       className={cn(chip ? classes.chip : classes.pill, className)}
       {...props}

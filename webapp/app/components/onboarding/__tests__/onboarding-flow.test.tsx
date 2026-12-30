@@ -415,7 +415,8 @@ describe("testnet onboarding when some LPs do not arrive", () => {
       expect(title()).toHaveTextContent("Sending USDC…")
       await act(async () => vi.advanceTimersByTimeAsync(RETRY_WAITS_MS.reduce((sum, wait) => sum + wait, 0)))
       expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument()
-      expect(screen.getByText("Some of your test funds did not arrive.")).toBeInTheDocument()
+      expect(screen.getByText("Test funds could not be sent.")).toBeInTheDocument()
+      expect(screen.queryByText("Some of your test funds did not arrive.")).toBeNull()
       expect(screen.getByText("Faucet is out of stock")).toBeInTheDocument()
       expect(claim).not.toHaveBeenCalled()
     } finally {

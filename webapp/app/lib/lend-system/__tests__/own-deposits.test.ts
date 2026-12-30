@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { LendPageData } from "@/app/lib/data/providers/lend/types"
 import type { LendMarketDetail } from "@/app/lib/lend-detail/types"
-import { withOwnDepositDetail, withOwnDeposits } from "../own-deposits"
+import { withOwnDepositDetail, withOwnDeposits, withShownAvailableDetail } from "../own-deposits"
 
 const row = {
   symbol: "USDC",
@@ -96,5 +96,31 @@ describe("a market's Earn page with the visitor's own Sandbox deposit", () => {
     expect(shown.utilizationPct).toBeCloseTo(utilization, 9)
     expect(shown.supplyBorrow.utilization.points.at(-1)!.v).toBeCloseTo(utilization, 9)
     expect(shown.supplyBorrow.utilization.points[0]!.v).toBe(80)
+  })
+})
+
+// Sepolia cbBTC: the Earn row read $384.45K (tokens × the live price) and its page $385.51K (the snapshot's dollars).
+describe("a market page's Available Liquidity", () => {
+  const detail = {
+    id: "cbbtc",
+    quickStats: [{ id: "available", label: "Available Liquidity", value: "$385.51K" }],
+    row: {
+      marketId: "cbbtc",
+      assetPriceUsd: 49_012.6,
+      availableLiquidity: 385_510 / 49_012.6,
+      availableLiquidityUsd: 385_510,
+    },
+  } as unknown as LendMarketDetail
+
+  it("is the row's tokens at the price the page shows, as the Earn row reprices it", () => {
+    const shown = withShownAvailableDetail(detail, 48_877.85)
+    const usd = (385_510 / 49_012.6) * 48_877.85
+    expect(shown.row.availableLiquidityUsd).toBeCloseTo(usd, 6)
+    expect(shown.quickStats[0]!.value).toBe("$384.45K")
+  })
+
+  it("keeps the stated dollars of a market whose totals are in dollars", () => {
+    const sandbox = { ...detail, row: { ...detail.row, usdTotals: true } } as unknown as LendMarketDetail
+    expect(withShownAvailableDetail(sandbox, 48_877.85).quickStats[0]!.value).toBe("$385.51K")
   })
 })

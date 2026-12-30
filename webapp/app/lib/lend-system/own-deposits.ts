@@ -6,7 +6,7 @@ import type { LendMarketDetail } from "@/app/lib/lend-detail/types"
 import { formatPercent } from "@/app/lib/format"
 import { alignRiskPremiumYield, alignRiskSupplyApyMetric, withBaseDepositApy } from "@/app/lib/lend-detail/detail-base"
 import { earnMarketApyFigures } from "./earn-apy"
-import { formatTokenQuantity } from "./read-model"
+import { formatTokenQuantity, shownAvailableUsd } from "./read-model"
 
 /** `amountUsd` states a deposit in dollars where its tokens are not read yet; the row's own price turns it into tokens. */
 export type OwnDeposit = { marketId: string; amount: number; amountUsd?: number }
@@ -117,6 +117,17 @@ function withLatest(series: Series, value: number): Series {
 
 
 const finite = (value: number | null | undefined): value is number => typeof value === "number" && Number.isFinite(value)
+
+/** Available Liquidity at the price the page shows, as the Earn row reprices it, so the two never differ. */
+export function withShownAvailableDetail(detail: LendMarketDetail, priceUsd: number | undefined): LendMarketDetail {
+  const availableUsd = shownAvailableUsd(detail.row, priceUsd)
+  if (!finite(availableUsd)) return detail
+  return {
+    ...detail,
+    row: { ...detail.row, availableLiquidityUsd: availableUsd },
+    quickStats: detail.quickStats.map((stat) => (stat.id === "available" ? { ...stat, value: formatCompactUsd(availableUsd) } : stat)),
+  }
+}
 
 export function withOwnDepositDetail(detail: LendMarketDetail, amount: number, priceUsd: number | undefined): LendMarketDetail {
   const row = detail.row

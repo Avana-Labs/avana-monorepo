@@ -6,6 +6,7 @@ import { TokenIcon } from "@/app/components/token-icon"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { AssetPairIcons } from "@/app/components/asset-cell"
 import { buildLoopAvailableMarketRows } from "@/app/dashboard/_rewards-components/account-sections-shared"
+import { LiveAccruingUsd } from "@/app/dashboard/live-accrual"
 import { buildDashboardLoopRows } from "@/app/dashboard/dashboard-loop-tab"
 import {
   loopPositionActionHref,
@@ -36,6 +37,7 @@ import { groupLoopsBySpoke, loopEquityUsd, loopsNetApyPct } from "../loop-groups
 import { ListHeading, TAB_STATS_GRID_CLASS, TabStat, noteFigure } from "../list-primitives"
 import { loopKindKey, lpAccountFigures, usageLevel, yearlyCashflow } from "../lp-account-model"
 import { marketPlacement } from "../use-portfolio-borrow"
+import { useSteadyFigures } from "../use-steady-figures"
 import { EmptyList } from "./earn-tab"
 import { AccountAction } from "./account-table"
 import {
@@ -93,8 +95,28 @@ export function usePortfolioLoops() {
   )
   const loading =
     Boolean(walletId) && (!session.marketsLoaded || (session.markets.length > 0 && !session.positionsLoaded))
-  return { rows, groups, available, loading }
+  // A Sandbox reload paints the tab's last loops (its tab copy, as the hero's) while the Sandbox engine starts. A
+  // position's liquidity is a bigint, kept as text.
+  const sandbox = useSandboxPage()
+  const read = useMemo(() => ({ rows: rows.map(rowForCopy), available }), [available, rows])
+  const copy = useSteadyFigures(sandbox && walletId ? `sandbox-loops:${walletId}` : null, read, !loading, { session: true })
+  const kept = loading && sandbox && walletId ? copy : null
+  const tab = useMemo(() => {
+    if (!kept) return { rows, groups, available, loading }
+    const keptRows = kept.rows.map(rowFromCopy)
+    return {
+      rows: keptRows,
+      groups: groupLoopsBySpoke(keptRows, (slug) => marketPlacement(borrow.state, slug)),
+      available: kept.available,
+      loading: false,
+    }
+  }, [available, borrow.state, groups, kept, loading, rows])
+  return { rows, groups, available, loading, tab }
 }
+
+type LoopRowCopy = Omit<DashboardLoopRow, "position"> & { position: Omit<DashboardLoopRow["position"], "liquidity"> & { liquidity: string } }
+const rowForCopy = (row: DashboardLoopRow): LoopRowCopy => ({ ...row, position: { ...row.position, liquidity: row.position.liquidity.toString() } })
+const rowFromCopy = (row: LoopRowCopy): DashboardLoopRow => ({ ...row, position: { ...row.position, liquidity: BigInt(row.position.liquidity) } })
 
 /** My loops' value columns (lp-row-final): Collateral over the loop's debt, Net APY over its leverage, and its health over its band, so the tab's Lowest health factor can be traced to its row (as the phone's cards show it). */
 function loopColumns(t: (key: string) => string): LpTableColumn[] {
@@ -126,7 +148,7 @@ export function loopTabTotals(rows: readonly DashboardLoopRow[]) {
   }
 }
 
-export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops> }) {
+export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>["tab"] }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact, summary } = useCurrency()
@@ -138,7 +160,7 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
     return (
       <ListTabLoading
         stats={LOOP_TAB_STATS}
-        heading="My loops"
+        heading="My Leverage"
         lpColumns={loopColumns(t)}
         onRetry={requestBorrowPositionsRefresh}
       />
@@ -169,15 +191,15 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
       <div className="space-y-16 max-md:space-y-10">
         {rows.length === 0 ? (
           <section>
-            <ListHeading title={t("My loops")} />
-            <EmptyList text={t("No open loops.")} />
+            <ListHeading title={t("My Leverage")} />
+            <EmptyList text={t("No Leverage positions.")} />
           </section>
         ) : (
           loopKindGroups(rows).map((group) => (
             <section key={group.category} data-testid={`portfolio2-loop-group-${group.category}`}>
               <ListHeading
                 title={t(group.title)}
-                note={`${group.rows.length === 1 ? t("1 loop") : t("{count} loops").replace("{count}", String(group.rows.length))} · ${t("Equity")} ${noteFigure(m(summary(group.equityUsd)))}`}
+                note={`${group.rows.length === 1 ? t("1 position") : t("{count} positions").replace("{count}", String(group.rows.length))} · ${t("Equity")} ${noteFigure(m(summary(group.equityUsd)))}`}
               />
               {phone ? (
                 <ul className="divide-y divide-border">
@@ -198,7 +220,7 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
 
         {loops.available.length > 0 ? (
           <section>
-            <ListHeading title={t("Available to loop")} note={t("Markets your wallet can open")} />
+            <ListHeading title={t("Available to leverage")} note={t("Markets your wallet can open")} />
             {phone ? (
               <PhoneList assetLabel={t("Market")} figureLabel={t("Net APY")}>
                 {loops.available.map((row) => {
@@ -208,7 +230,7 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
                       key={row.market.id}
                       testId="portfolio2-loop-available"
                       href={actionPagePath("loop", "loop", { market: row.market.id, return: RETURN_HREF })}
-                      linkLabel={`${t("Loop")} ${row.market.pairLabel}`}
+                      linkLabel={`${t("Leverage")} ${row.market.pairLabel}`}
                       icon={<LoopPairIcon market={row.market} />}
                       title={row.market.pairLabel}
                       venue={loopVenue(row.market)}
@@ -226,7 +248,7 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
             <LpTable
               columns={availableColumns(t)}
               assetLabel={t("Market")}
-              actionLabel={t("Loop")}
+              actionLabel={t("Leverage")}
               actionPx={LP_ACTION_PX.chip}
             >
               {loops.available.map((row) => {
@@ -238,7 +260,7 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
                     key={row.market.id}
                     testId="portfolio2-loop-available"
                     href={href}
-                    linkLabel={`${t("Loop")} ${row.market.pairLabel}`}
+                    linkLabel={`${t("Leverage")} ${row.market.pairLabel}`}
                     asset={
                       <LpAssetCell
                         icon={<LoopPairIcon market={row.market} />}
@@ -263,7 +285,7 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
                         }
                       />,
                     ]}
-                    action={<AccountAction href={href} icon="loop" label={t("Loop")} primary />}
+                    action={<AccountAction href={href} icon="loop" label={t("Leverage")} primary />}
                   />
                 )
               })}
@@ -277,16 +299,16 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
 }
 
 const LOOP_KIND_GROUPS = [
-  { category: "stable", title: "Stable Loops" },
-  { category: "blue-chip", title: "Blue-chip Loops" },
-  { category: "smart", title: "Smart Loops" },
+  { category: "stable", title: "Stable Leverage" },
+  { category: "blue-chip", title: "Blue-chip Leverage" },
+  { category: "smart", title: "Smart Leverage" },
 ] as const
 
 export function loopKindGroups(rows: readonly DashboardLoopRow[]) {
   const known = new Set<string>(LOOP_KIND_GROUPS.map((group) => group.category))
   const groups = [
     ...LOOP_KIND_GROUPS.map((group) => ({ ...group, rows: rows.filter((row) => row.market.category === group.category) })),
-    { category: "other", title: "My loops", rows: rows.filter((row) => !known.has(String(row.market.category))) },
+    { category: "other", title: "My Leverage", rows: rows.filter((row) => !known.has(String(row.market.category))) },
   ]
   return groups
     .filter((group) => group.rows.length > 0)
@@ -356,6 +378,14 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
   const pair = market.pairLabel
   const health = position.healthFactor ?? Number.POSITIVE_INFINITY
   const healthBand = healthFactorBand(health)
+  // The debt ticks up with its interest, as Borrow's debt does (the same live figure).
+  const debtPerYearUsd = position.debtValueUsd > 0 ? position.debtValueUsd * Math.max(0, market.debt.borrowApy) : 0
+  const liveDebt = showDollarAmounts && debtPerYearUsd > 0
+  const debtFigure = (fit: boolean) =>
+    liveDebt ? (
+      <LiveAccruingUsd baseUsd={position.debtValueUsd} ratePerYearUsd={debtPerYearUsd} fractionDigits={2} fit={fit} />
+    ) : null
+  const [debtBefore, debtAfter = ""] = t("Debt {amount}").split("{amount}")
   if (phone) {
     return (
       <PhonePositionCard
@@ -366,7 +396,7 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
         healthFactor={position.healthFactor}
         figures={[
           { label: t("Collateral"), value: m(exact(position.collateralValueUsd)) },
-          { label: t("Debt"), value: m(exact(position.debtValueUsd)) },
+          { label: t("Debt"), value: debtFigure(true) ?? m(exact(position.debtValueUsd)) },
           { label: t("Net APY"), value: signedPct(row.netApyPct), toneClassName: netClass(row.netApyPct) },
         ]}
         usage={figures}
@@ -379,7 +409,7 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
     <AccountAction
       href={loopPositionActionHref(row, "loop", RETURN_HREF)}
       icon="loop"
-      label={t("Loop")}
+      label={t("Leverage")}
       primary
       menuLabel={t("Manage {name}").replace("{name}", pair)}
       menu={[
@@ -405,7 +435,17 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
           key="collateral"
           label={t("Collateral")}
           value={m(exact(position.collateralValueUsd))}
-          caption={t("Debt {amount}").replace("{amount}", m(summary(position.debtValueUsd)))}
+          caption={
+            liveDebt ? (
+              <>
+                {debtBefore}
+                {debtFigure(false)}
+                {debtAfter}
+              </>
+            ) : (
+              t("Debt {amount}").replace("{amount}", m(summary(position.debtValueUsd)))
+            )
+          }
         />,
         <LpFigure
           key="net"
@@ -430,7 +470,7 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
               <LpHealthCell healthFactor={position.healthFactor} />
               <LpCardCell label={t("Leverage")}>{formatMultiple(position.leverage)}</LpCardCell>
               <LpCardCell label={t("Used")}>
-                <span>{m(summary(position.debtValueUsd))}</span>
+                <span>{debtFigure(false) ?? m(summary(position.debtValueUsd))}</span>
                 {figures.usedPct != null ? (
                   <UsageTag pct={shortPct(figures.usedPct)} level={usageLevel(figures.usedPct)} />
                 ) : null}

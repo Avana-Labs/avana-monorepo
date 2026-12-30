@@ -85,7 +85,7 @@ type MarketHeroChartProps = {
    */
   showAxes?: boolean
   /**
-   * A panel for a left column (Portfolio's hero as Aave Pro's home): the balance and this panel sit on the left,
+   * A panel for a left column (Portfolio's hero): the balance and this panel sit on the left,
    * the chart on the right under its range menu, stacked on a phone. The balance keeps following the hover.
    */
   aside?: ReactNode

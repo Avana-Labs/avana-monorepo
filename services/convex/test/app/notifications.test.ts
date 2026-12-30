@@ -123,12 +123,11 @@ describe("notification text in the reader's language", () => {
     expect(intentNotice({ ...at, kind: "something-new" }, "indexed")?.body).toBe("Transaction: confirmed on chain.")
   })
 
-  test("every sentence and action the backend writes is a key every language has, but Loop", () => {
+  test("every sentence and action the backend writes is a key every language has", () => {
     for (const key of [...NOTIFICATION_TITLES, ...NOTIFICATION_BODIES, ...Object.values(NOTIFICATION_OUTCOMES), ...NOTIFICATION_FIGURE_KEYS]) {
       expect([key, Object.keys(NOTIFICATION_TRANSLATIONS[key] ?? {}).length]).toEqual([key, 13])
     }
-    // "Loop" is the product's name in every language, so no dictionary lists it.
-    expect(NOTIFICATION_ACTIONS.filter((action) => Object.keys(NOTIFICATION_TRANSLATIONS[action] ?? {}).length < 13)).toEqual(["Loop"])
+    expect(NOTIFICATION_ACTIONS.filter((action) => Object.keys(NOTIFICATION_TRANSLATIONS[action] ?? {}).length < 13)).toEqual([])
   })
 
   test("the push says a notification in the wallet's language, an older row's English too, and figures as written", () => {
@@ -145,9 +144,11 @@ describe("notification text in the reader's language", () => {
     const es = notificationInLanguage({ title: "Transaction failed", body: "Collateral withdrawal reverted on chain. No funds moved except the gas fee." }, "es")
     expect(es.body).toBe(NOTIFICATION_TRANSLATIONS["{action}: reverted on chain. No funds moved except the gas fee."]!.ES!.replace("{action}", NOTIFICATION_TRANSLATIONS.Remove!.ES!))
     expect(es.body).not.toMatch(/Remove|reverted/)
+    // A row saved while the product was named Loop reads under its name today, Leverage.
     expect(notificationInLanguage({ title: "Loop confirmed", body: "Loop: confirmed on chain." }, "DE").body).toBe(
-      NOTIFICATION_TRANSLATIONS["{action}: confirmed on chain."]!.DE!.replace("{action}", "Loop"),
+      NOTIFICATION_TRANSLATIONS["{action}: confirmed on chain."]!.DE!.replace("{action}", NOTIFICATION_TRANSLATIONS.Leverage!.DE!),
     )
+    expect(notificationInLanguage({ title: "Transaction confirmed", body: "Leverage: confirmed on chain." }, undefined).body).toBe("Leverage: confirmed on chain.")
     // Sentences with figures translate around them, a rate alert in the app's "deposit rate" words.
     const fr = (key: string) => NOTIFICATION_TRANSLATIONS[key]!.FR!
     expect(notificationInLanguage({ title: "USDC supply rate rose", body: "USDC supply rate rose from 1.62% to 3.00%." }, "FR")).toEqual({

@@ -88,7 +88,7 @@ export function HeroBalanceDisplay({
   valueMorph?: boolean
   valuePending?: boolean
   deltaPending?: boolean
-  /** The part after the decimal point in gray, as Aave Pro writes its net worth. */
+  /** The part after the decimal point in gray. */
   mutedCents?: boolean
 }) {
   return (

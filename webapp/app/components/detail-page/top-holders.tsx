@@ -68,8 +68,8 @@ const COPY: Record<TopHoldersVariant, { title: string; share: string; amount: st
     amount: "Collateral value",
   },
   loopers: {
-    title: "Top Loopers",
-    pager: "Top Loopers pagination",
+    title: "Top Leverage Users",
+    pager: "Top Leverage Users pagination",
     share: "Share of deposits",
     amount: "Position size",
   },

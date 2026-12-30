@@ -58,11 +58,11 @@ async function sandboxLoopPool(market: LoopMarket): Promise<{ pool: PoolDetail; 
   const row: BorrowPoolRow = {
     id: slug,
     name: market.pairLabel,
-    venue: "Sandbox Loop",
+    venue: "Sandbox Leverage",
     feeTier: "",
     tvlUsd: market.tvlUsd,
     spoke: slug,
-    spokeLabel: "Sandbox Loop",
+    spokeLabel: "Sandbox Leverage",
     dexId: "sandbox",
     dexLabel: "Sandbox",
     chain: "Sandbox",

@@ -45,6 +45,7 @@ import { useNetworkMode } from "@/app/lib/network-mode/client"
 import type { SearchIndex, SearchPoolRow } from "@/app/lib/search/search-index-server"
 import { marketHref } from "@/app/lib/market-address/book"
 import { RECENT_KEY, readRecentIds, rememberRecent } from "@/app/lib/search/recent-markets"
+import { SWAP_HREF } from "@/app/lib/action-system/swap-address"
 
 type SearchTab = "all" | "pools" | "borrow" | "lend" | "loops"
 
@@ -63,10 +64,10 @@ type SearchResult = {
 
 export const SEARCH_PAGES: ReadonlyArray<{ id: string; name: string; href: string; keywords?: readonly string[] }> = [
   { id: "trade", name: "Trade", href: "/", keywords: ["home"] },
-  { id: "swap", name: "Swap", href: "/actions/swap", keywords: ["exchange"] },
+  { id: "swap", name: "Swap", href: SWAP_HREF, keywords: ["exchange"] },
   { id: "earn", name: "Earn", href: "/earn", keywords: ["lend", "deposit"] },
   { id: "borrow", name: "Borrow", href: "/borrow" },
-  { id: "loop", name: "Loop", href: "/loop", keywords: ["leverage"] },
+  { id: "loop", name: "Leverage", href: "/leverage", keywords: ["leverage"] },
   { id: "portfolio", name: "Portfolio", href: "/portfolio", keywords: ["dashboard"] },
   { id: "rewards", name: "Rewards", href: "/rewards", keywords: ["ava", "points"] },
   { id: "umbrella", name: "Umbrella", href: "/umbrella", keywords: ["stake", "safety"] },
@@ -99,7 +100,7 @@ const TABS: Array<{ id: SearchTab; label: string }> = [
   { id: "pools", label: "Pools" },
   { id: "borrow", label: "Borrow" },
   { id: "lend", label: "Earn" },
-  { id: "loops", label: "Loop" },
+  { id: "loops", label: "Leverage" },
 ]
 
 function SearchResultImage({ src }: { src: string }) {
@@ -165,7 +166,7 @@ function getSearchResults(
   const venueBySpoke = new Map(
     hydratedPools.map((pool) => [String(pool.spoke).toLowerCase(), pool.spokeName || pool.spokeLabel || pool.venue]),
   )
-  // Named as Borrow names the Spoke ("Uniswap v4 Dynamic Blue-chip", never the listing's "Loop" beside it).
+  // Named as Borrow names the Spoke ("Uniswap v4 Dynamic Blue-chip", never the listing's "Leverage" beside it).
   const spokeName = (asset: BorrowableAsset) =>
     borrowSpokeName(heroVenueLabel(asset.contextLabel, venueBySpoke.get(asset.spokeId.toLowerCase())) ?? "")
   const borrowResults = searchBorrowAssets(hydratedAssets).map((asset) => ({
@@ -203,7 +204,7 @@ function getSearchResults(
     subtitle: [`${t("Debt")} ${market.debt.symbol}`, `${t("Leverage")} ${formatMultiple(loopQuotedLeverage(market))}`].join(
       " / ",
     ),
-    eyebrow: "Loop",
+    eyebrow: "Leverage",
     metric: `${formatApy(market.netApyAtMax * 100)} ${t("Net APY")}`,
     href: marketHref("loop", market.id),
     keywords: `${market.id} ${market.pairLabel} ${market.token0.symbol} ${market.token1.symbol} ${market.debt.symbol} loop leverage multiply`,
@@ -324,7 +325,7 @@ const SECTION_TITLES: Record<SearchResult["tab"], string> = {
   pools: "Pools to use as collateral",
   borrow: "Assets to borrow",
   lend: "Assets to deposit",
-  loops: "Loop",
+  loops: "Leverage",
 }
 
 function SectionIcon({ tab }: { tab: SearchResult["tab"] }) {

@@ -96,11 +96,11 @@ export const CATEGORY_CHIPS: Record<"lend" | "borrow" | "loop", CategoryChip[]> 
   ],
   loop: [
     { id: "all", label: "All" },
-    { id: "btc", label: "BTC Loops" },
-    { id: "eth", label: "ETH Loops" },
-    { id: "forex", label: "Forex Loops" },
-    { id: "utility", label: "Utility Loops" },
-    { id: "smart", label: "Smart Loops" },
+    { id: "btc", label: "BTC Leverage" },
+    { id: "eth", label: "ETH Leverage" },
+    { id: "forex", label: "Forex Leverage" },
+    { id: "utility", label: "Utility Leverage" },
+    { id: "smart", label: "Smart Leverage" },
   ],
 }
 

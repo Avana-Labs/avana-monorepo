@@ -27,30 +27,30 @@ afterEach(() => cleanup())
 
 describe("NotificationsPanel", () => {
 
-  it("Things to watch lists every position not under its alert, lowest health first, with its bar, then the loop offer", () => {
+  it("Things to watch lists every position not under its alert, lowest health first, with its bar, then the Leverage offer", () => {
     digest = {
       name: null,
       brief: { ...BRIEF, earnedUsd: null, best: null },
       needs: [{ id: "rewards-ready", kind: "rewards-ready", urgency: 35, subject: "", href: "/rewards", at: 1 }],
       watch: [
-        { id: "loop-fit:usdc-gho", kind: "loop-fit", urgency: 40, subject: "USDC/GHO", href: "/loop/usdc-gho", at: 1, ratePct: 11.05 },
-        { id: "position:loop:eth", kind: "position", urgency: 45, subject: "ETH/GHO", href: "/loop/eth", at: 1, healthFactor: 2.43, alertBelow: 2, positionKey: "loop:eth" },
-        { id: "position:loop:wbtc", kind: "position", urgency: 50, subject: "WBTC/USDT", href: "/loop/wbtc", at: 1, healthFactor: 2.34, alertBelow: 2, positionKey: "loop:wbtc" },
-        { id: "position:loop:usdc", kind: "position", urgency: 20, subject: "USDC/USDT", href: "/loop/usdc", at: 1, healthFactor: 2.76, alertBelow: 2, positionKey: "loop:usdc" },
+        { id: "loop-fit:usdc-gho", kind: "loop-fit", urgency: 40, subject: "USDC/GHO", href: "/leverage/usdc-gho", at: 1, ratePct: 11.05 },
+        { id: "position:loop:eth", kind: "position", urgency: 45, subject: "ETH/GHO", href: "/leverage/eth", at: 1, healthFactor: 2.43, alertBelow: 2, positionKey: "loop:eth" },
+        { id: "position:loop:wbtc", kind: "position", urgency: 50, subject: "WBTC/USDT", href: "/leverage/wbtc", at: 1, healthFactor: 2.34, alertBelow: 2, positionKey: "loop:wbtc" },
+        { id: "position:loop:usdc", kind: "position", urgency: 20, subject: "USDC/USDT", href: "/leverage/usdc", at: 1, healthFactor: 2.76, alertBelow: 2, positionKey: "loop:usdc" },
       ],
       critical: null,
     }
     render(<NotificationsPanel onClose={() => {}} />)
     expect(within(screen.getByTestId("notifications-needs")).getByRole("link", { name: "Redeem AVA" }).getAttribute("href")).toBe("/rewards")
     const rows = within(screen.getByTestId("notifications-watch")).getAllByRole("listitem")
-    expect(rows.map((row) => row.querySelector("p")?.textContent)).toEqual(["WBTC / USDT", "ETH / GHO", "USDC / USDT", "Loop USDC/GHO up to 11.05%"])
+    expect(rows.map((row) => row.querySelector("p")?.textContent)).toEqual(["WBTC / USDT", "ETH / GHO", "USDC / USDT", "Leverage USDC/GHO up to 11.05%"])
     expect(within(rows[0]!).getByText("Health 2.34")).toBeTruthy()
-    expect(within(rows[0]!).getByRole("link", { name: "View position" }).getAttribute("href")).toBe("/loop/wbtc")
+    expect(within(rows[0]!).getByRole("link", { name: "View position" }).getAttribute("href")).toBe("/leverage/wbtc")
     expect(within(rows[0]!).getByRole("img", { name: "Health 2.34" })).toBeTruthy()
     expect(within(rows[0]!).getByText("Liquidation 1.00")).toBeTruthy()
     expect(within(rows[0]!).getByText("Your alert 2.00")).toBeTruthy()
-    expect(within(rows[3]!).getByText("You already hold the collateral for this loop.")).toBeTruthy()
-    expect(within(rows[3]!).getByRole("link", { name: "View loop" }).getAttribute("href")).toBe("/loop/usdc-gho")
+    expect(within(rows[3]!).getByText("You already hold the collateral for this market.")).toBeTruthy()
+    expect(within(rows[3]!).getByRole("link", { name: "View market" }).getAttribute("href")).toBe("/leverage/usdc-gho")
     fireEvent.click(within(rows[0]!).getByRole("button", { name: "Alert me below" }))
     expect(within(rows[0]!).getAllByRole("radio")).toHaveLength(4)
   })
@@ -73,8 +73,8 @@ describe("summaryLine", () => {
       name: null,
       brief: { ...BRIEF, earnedUsd: 34.29 },
       needs: [
-        { id: "health-low:loop:uni", kind: "health-low", urgency: 70, subject: "UNI/USDC", href: "/loop/uni", at: 1, healthFactor: 1.95, alertBelow: 2, positionKey: "loop:uni" },
-        { id: "health-low:loop:crv", kind: "health-low", urgency: 72, subject: "CRV/crvUSD", href: "/loop/crv", at: 1, healthFactor: 1.8, alertBelow: 2, positionKey: "loop:crv" },
+        { id: "health-low:loop:uni", kind: "health-low", urgency: 70, subject: "UNI/USDC", href: "/leverage/uni", at: 1, healthFactor: 1.95, alertBelow: 2, positionKey: "loop:uni" },
+        { id: "health-low:loop:crv", kind: "health-low", urgency: 72, subject: "CRV/crvUSD", href: "/leverage/crv", at: 1, healthFactor: 1.8, alertBelow: 2, positionKey: "loop:crv" },
       ],
       watch: [],
       critical: null,

@@ -23,7 +23,9 @@ export async function loadServerTokenPrices(): Promise<Record<string, number>> {
   let pending = pendingPriceSeed.get(scopeKey)
   if (!pending) {
     pending = readServerTokenPrices(scopeKey, () =>
-      scopeKey === "sandbox" ? readSandboxTokenPrices(() => fetchTokenPrices(client)) : fetchTokenPrices(client),
+      scopeKey === "sandbox"
+        ? readSandboxTokenPrices(() => fetchTokenPrices(client))
+        : fetchTokenPrices(client).then(withStockPrices),
     ).finally(() => {
       pendingPriceSeed.delete(scopeKey)
     })
@@ -42,11 +44,11 @@ async function readSandboxTokenPrices(snapshot: () => Promise<Record<string, num
     reportServerFetchFailure("readSandboxTokenPrices", error)
   }
   prices ??= await snapshot()
-  return withSandboxStockPrices(prices)
+  return withStockPrices(prices)
 }
 
-/** Tokenized stocks (GOOGL, AAPL, SPCX…) have no oracle quote: the client overlays live ones later, so the server seed takes the registry baseline the Sandbox engine values them at. */
-async function withSandboxStockPrices(prices: Record<string, number> | null): Promise<Record<string, number> | null> {
+/** Tokenized stocks (GOOGL, AAPL, SPCX…) have no oracle quote on either network (Sepolia's swap lists AAPL and NVDA): their live quote, else the registry baseline the Sandbox engine values them at. */
+async function withStockPrices(prices: Record<string, number> | null): Promise<Record<string, number> | null> {
   const { registryBaselinePrices, registryStockPriceIds } = await import("@sandbox/app/lib/tokens/registry")
   const out: Record<string, number> = { ...(prices ?? {}) }
   let live: Record<string, number> = {}
@@ -58,7 +60,7 @@ async function withSandboxStockPrices(prices: Record<string, number> | null): Pr
       new Promise<Record<string, number>>((resolve) => setTimeout(() => resolve({}), 1_500)),
     ])
   } catch (error) {
-    reportServerFetchFailure("withSandboxStockPrices", error)
+    reportServerFetchFailure("withStockPrices", error)
   }
   for (const [symbol, ticker] of Object.entries(registryStockPriceIds())) {
     const price = live[ticker.toUpperCase()]

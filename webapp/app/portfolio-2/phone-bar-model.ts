@@ -1,4 +1,5 @@
 import { actionPagePath } from "@/app/lib/action-system/contracts"
+import { SWAP_HREF } from "@/app/lib/action-system/swap-address"
 
 export type PortfolioTabId = "wallet" | "lend" | "borrow" | "loop"
 
@@ -70,7 +71,7 @@ function loopBar(input: PhoneBarInput): PhoneBarModel {
   return {
     main: {
       key: "loop",
-      label: "Loop",
+      label: "Leverage",
       href: actionPagePath("loop", "loop", { ...(fresh ? { market: fresh } : position), return: back }),
     },
     more,
@@ -103,7 +104,7 @@ function earnBar(input: PhoneBarInput): PhoneBarModel {
 function walletBar(input: PhoneBarInput): PhoneBarModel {
   const token = only(input.depositable)
   return {
-    main: { key: "swap", label: "Swap", href: "/actions/swap" },
+    main: { key: "swap", label: "Swap", href: SWAP_HREF },
     more:
       input.depositable.length === 0
         ? []

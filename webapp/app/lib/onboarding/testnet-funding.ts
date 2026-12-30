@@ -1,16 +1,16 @@
 import { useSyncExternalStore } from "react"
 import { refreshBorrowAccountsAfterFunding } from "@/app/lib/borrow-system/chain-refs"
-import { isGrantLine, plainGrantReason } from "./grant-lines"
+import { grantLineRow, isGrantLine, plainGrantReason } from "./grant-lines"
 
 /** The grant runs in the background while the app opens, so its state lives here, outside the onboarding page that starts it; the site chrome shows it (`TestnetFundingToast`). */
 
 export type TestnetFunding =
   | { status: "idle" }
-  /** `partial`: the gas and tokens are in, and the lines that did not arrive are being asked for again. */
+  /** `partial`: the gas and tokens are in, and the lines that did not arrive are being asked for again, quietly. */
   | { status: "funding"; wallet: string; partial?: true }
   | { status: "funded"; wallet: string }
   | { status: "unavailable"; wallet: string }
-  /** `lines`: the grant's lines that did not arrive; Retry re-runs them alone. */
+  /** `lines`: the grant's lines that did not arrive; Retry re-runs them alone. `partial`: only positions are missing, which the next page load asks for again in the background (never a strip about them). */
   | { status: "failed"; wallet: string; lines?: readonly string[]; partial?: true; reason?: string; signIn?: true }
 
 export const TESTNET_FUNDING_STORAGE_KEY = "avana.testnet-funding"
@@ -28,7 +28,7 @@ function persist(next: TestnetFunding) {
     if (next.status === "funding" || next.status === "failed") {
       window.localStorage.setItem(
         TESTNET_FUNDING_STORAGE_KEY,
-        JSON.stringify({ wallet: next.wallet, status: next.status }),
+        JSON.stringify({ wallet: next.wallet, status: next.status, ...(next.partial ? { partial: true } : {}) }),
       )
     } else {
       window.localStorage.removeItem(TESTNET_FUNDING_STORAGE_KEY)
@@ -102,7 +102,9 @@ function missingLines(steps: unknown): { lines: string[]; partial?: true } | nul
   const lines = failedGrantLines(steps)
   if (lines.length === 0) return null
   const token = (steps as { step?: unknown }[]).some((s) => typeof s?.step === "string" && s.step.startsWith("token ") && !lines.includes(s.step))
-  return { lines, ...(token && !lines.includes("gas") ? { partial: true as const } : {}) }
+  // Only LPs or stakes missing: the wallet can already act, so they are asked for again in the background.
+  const positionsOnly = lines.every((line) => grantLineRow(line) === "positions")
+  return { lines, ...((token || positionsOnly) && !lines.includes("gas") ? { partial: true as const } : {}) }
 }
 
 export function failedGrantLines(steps: unknown): string[] {
@@ -143,15 +145,16 @@ const BUSY_WAIT_MS = 5_000
 /** The waits before a grant that stopped short is asked again: at once, then further and further apart (missing LPs are retried in the background, never a page about them). */
 export const RETRY_WAITS_MS: readonly number[] = [0, 10_000, 20_000, 40_000, 60_000, 60_000, 60_000, 60_000]
 
-/** A second call for the same wallet while one runs returns that one; a call after a failure asks again (the faucet retries only what failed). */
+/** A second call for the same wallet while one runs returns that one; a call after a failure asks again (the faucet retries only what failed). `partial`: only positions are missing, so the asks run quietly from the start. */
 export function fundTestnetWallet(
   wallet: string,
   request: typeof fetch = fetch,
   chains: readonly string[] = TESTNET_GRANT_CHAINS,
+  partial = false,
 ): Promise<TestnetFunding> {
   const key = wallet.toLowerCase()
   if (inFlight && inFlight.wallet === key) return inFlight.done
-  setState({ status: "funding", wallet: key })
+  setState({ status: "funding", wallet: key, ...(partial ? { partial: true as const } : {}) })
   startLines(key)
   const entry: { wallet: string; done: Promise<TestnetFunding> } = { wallet: key, done: Promise.resolve(IDLE) }
   const ask = async (): Promise<TestnetFunding> => {
@@ -321,7 +324,7 @@ export function resumeTestnetFunding(
   chains: readonly string[] = TESTNET_GRANT_CHAINS,
 ) {
   if (state.status !== "idle") return
-  let saved: { wallet?: unknown; status?: unknown } | null
+  let saved: { wallet?: unknown; status?: unknown; partial?: unknown } | null
   try {
     saved = JSON.parse(window.localStorage.getItem(TESTNET_FUNDING_STORAGE_KEY) ?? "null")
   } catch {
@@ -329,7 +332,7 @@ export function resumeTestnetFunding(
   }
   const key = wallet.toLowerCase()
   if (!saved || saved.wallet !== key) return
-  if (saved.status === "funding" || saved.status === "failed") void fundTestnetWallet(key, request, chains)
+  if (saved.status === "funding" || saved.status === "failed") void fundTestnetWallet(key, request, chains, saved.partial === true)
 }
 
 export function resetTestnetFundingForTests() {

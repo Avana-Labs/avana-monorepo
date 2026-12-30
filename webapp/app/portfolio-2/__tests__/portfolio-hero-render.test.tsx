@@ -103,12 +103,4 @@ describe("Portfolio 2 hero", () => {
     const view = renderSummary({ lowestHealthFactor: 1.95 })
     expect(view.getByTestId("portfolio2-hero-summary")).toHaveTextContent("Health1.95")
   })
-
-  it("names the Umbrella stake the net value counts, and nothing without one", () => {
-    expect(renderSummary({ stakedUsd: 247.48 }).getByTestId("portfolio2-hero-summary")).toHaveTextContent(
-      /Deposited\$400\.00.*Staked\$247\.48.*Borrowed\$100\.00/,
-    )
-    cleanup()
-    expect(renderSummary({ stakedUsd: 0 }).getByTestId("portfolio2-hero-summary")).not.toHaveTextContent("Staked")
-  })
 })

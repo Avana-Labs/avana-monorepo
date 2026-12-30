@@ -46,7 +46,7 @@ export function grantLineLabel(line: string, t: (key: string) => string): GrantL
   const pool = /^Loop (.+) LP$/.exec(line)?.[1]
   const pair = pool ? poolIdSymbols(pool) : null
   if (pair) return { name: `${pair[0]} / ${pair[1]} LP`, venue: "Uniswap v4 Loop", symbols: pair }
-  if (line === "Loop LP" || pool) return { name: t("Loop LP"), venue: "Uniswap v4", symbols: ["UNI"] }
+  if (line === "Loop LP" || pool) return { name: t("Leverage LP"), venue: "Uniswap v4", symbols: ["UNI"] }
   if (line.startsWith("Market ")) return { name: t("LP position"), symbols: ["UNI"] }
   if (line.endsWith(" LP")) return { name: t("LP position"), venue: line.slice(0, -" LP".length), symbols: ["UNI"] }
   return { name: line, symbols: [] }

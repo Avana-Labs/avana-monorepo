@@ -32,7 +32,7 @@ const inputs = (positions: Array<{ key: string; below: number }> | undefined) =>
   loops: [],
   positions: [
     { key: "market:wbtc-usdc", subject: "WBTC/USDC", href: "/borrow/collateral/wbtc-usdc", healthFactor: 1.4, at: NOW },
-    { key: "loop:eth-gho", subject: "ETH/GHO", href: "/loop/markets/eth-gho", healthFactor: 1.6, at: NOW },
+    { key: "loop:eth-gho", subject: "ETH/GHO", href: "/leverage/markets/eth-gho", healthFactor: 1.6, at: NOW },
   ],
   tranches: [],
   transactions: [],
@@ -90,7 +90,7 @@ describe("a fresh wallet names one alert level: Summary, rows, Settings and the 
     ...inputs(undefined),
     alerts,
     positions: [
-      { key: "loop:crv-crvusd", subject: "CRV/crvUSD", href: "/loop/markets/crv-crvusd", healthFactor: 1.8, at: NOW },
+      { key: "loop:crv-crvusd", subject: "CRV/crvUSD", href: "/leverage/markets/crv-crvusd", healthFactor: 1.8, at: NOW },
       { key: "market:wbtc-usdc", subject: "WBTC/USDC", href: "/borrow/collateral/wbtc-usdc", healthFactor: 2.4, at: NOW },
     ],
   })

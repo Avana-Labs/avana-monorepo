@@ -113,11 +113,7 @@ function LiveDebtUsd({ debtUsd, perYearUsd }: { debtUsd: number; perYearUsd: num
 
 function DebtToday({ perYearUsd, accruedUsd }: { perYearUsd: number; accruedUsd: number }) {
   const { t } = useTranslation()
-  return (
-    <span className="whitespace-nowrap">
-      <LiveOwedTodayUsd ratePerYearUsd={perYearUsd} totalUsd={accruedUsd} /> {t("today")}
-    </span>
-  )
+  return <LiveOwedTodayUsd ratePerYearUsd={perYearUsd} totalUsd={accruedUsd} suffix={t("today")} />
 }
 
 function BorrowTabStats({ groups, className }: { groups: readonly BorrowSpokeGroup[]; className?: string }) {
@@ -178,12 +174,12 @@ export function BorrowTab({
         {/* The header's Borrowed counts loop debt too: say where it is, so "No debt" here never reads as none. */}
         {loopDebtUsd >= 0.005 ? (
           <p className="text-[13px] leading-5 text-muted-foreground" data-testid="portfolio2-borrow-loop-debt">
-            {t("Debt inside a loop is repaid from Loop.")}
+            {t("Debt inside a Leverage position is repaid from Leverage.")}
             {onOpenLoops ? (
               <>
                 {" "}
                 <button type="button" onClick={onOpenLoops} className="text-foreground underline-offset-2 hover:underline">
-                  {t("Go to Loop")}
+                  {t("Go to Leverage")}
                 </button>
               </>
             ) : null}

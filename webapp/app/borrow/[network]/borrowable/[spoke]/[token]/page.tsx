@@ -1,5 +1,4 @@
 import { connection } from "next/server"
-import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { localizedTitle } from "@/app/lib/i18n/server-title"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
@@ -45,7 +44,9 @@ export default async function BorrowAssetPage({ params }: PageProps) {
   const market = await marketOfPage(params)
   if (!market.found) {
     if (market.otherNetwork) return <NotFoundContent otherNetwork={market.otherNetwork} product="borrow" />
-    notFound()
+    // Rendered, not thrown: the page runs after its loading frame has streamed, where a thrown notFound() fails that
+    // boundary (React #419 in the console). The same 404 page shows.
+    return <NotFoundContent />
   }
   const canonicalSlug = market.id
   const [detailRawConvex, feeds, quickStatsPreload] = await Promise.all([
@@ -53,7 +54,7 @@ export default async function BorrowAssetPage({ params }: PageProps) {
     loadMarketHeroHistory("asset", canonicalSlug),
     preloadDetailQuickStats("asset", canonicalSlug),
   ])
-  if (!detailRawConvex) notFound()
+  if (!detailRawConvex) return <NotFoundContent />
   const detailBase = detailRawConvex
   const detail = applyAssetPreloadedOverlays(detailBase, {
     quickStats: readPreloadedQuickStats(quickStatsPreload),

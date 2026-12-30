@@ -25,6 +25,8 @@ import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { SWAP_ASSETS } from "@/app/lib/swap-system/catalog"
 import { readDeviceCopy, WALLET_LP_COPY } from "@/app/lib/chain/device-copy"
 import { useHasMounted } from "@/app/lib/ui/use-has-mounted"
+import { useSteadyFigures } from "@/app/portfolio-2/use-steady-figures"
+import { swapHref } from "@/app/lib/action-system/swap-address"
 
 export type DetailWalletTokenBalance = { amount: number; usd: number | undefined }
 
@@ -64,11 +66,21 @@ export function useDetailWalletBalances(): DetailWalletBalances {
   const connected = useWalletConnected()
 
   const sandboxRows = useSandboxTokenRows(connected ? walletId : null)
+  const sandbox = useSandboxPage()
 
   const lendState = lend?.state
+  const accounts = borrow?.state.accounts
+  // The Sandbox's LPs are read with its borrow session (it has no separate LP read).
+  const lpRead = sandbox ? borrow?.positionsLoaded !== false : borrow?.lpBalancesLoaded !== false
+  const lendRead = lend?.positionsLoaded !== false
+  const liveTokens = walletId ? lendState?.walletBalances?.[walletId] : undefined
+  const liveLp = walletId ? accounts?.[walletId]?.walletLpBalancesUsd6 : undefined
+  const tabCopy = useSandboxBalancesCopy(sandbox && connected ? walletId : null, lendRead && lpRead, liveTokens, liveLp)
+  const tokenBalances = !lendRead && tabCopy ? tabCopy.tokens : liveTokens
+
   const token = useCallback(
     (symbol: string): DetailWalletTokenBalance => {
-      const balances = walletId ? lendState?.walletBalances[walletId] : undefined
+      const balances = tokenBalances
       let amount = 0
       const key = symbol.toLowerCase()
       const price = priceFor(symbol)
@@ -88,18 +100,20 @@ export function useDetailWalletBalances(): DetailWalletBalances {
       }
       return { amount, usd: price === undefined ? undefined : amount * price }
     },
-    [lendState, priceFor, sandboxRows, walletId],
+    [lendState, priceFor, sandboxRows, tokenBalances],
   )
 
-  const accounts = borrow?.state.accounts
   // Until the wallet's LPs are read, the values this device last read stand in (after hydration, so the server's frame still matches).
   const mounted = useHasMounted()
-  const lpRead = borrow?.lpBalancesLoaded !== false
   const lpCopy = useMemo(
-    () => (mounted && connected && walletId && !lpRead ? readDeviceCopy<Record<string, bigint>>(WALLET_LP_COPY, walletId) : null),
-    [connected, lpRead, mounted, walletId],
+    () =>
+      mounted && connected && walletId && !lpRead && !sandbox
+        ? readDeviceCopy<Record<string, bigint>>(WALLET_LP_COPY, walletId)
+        : null,
+    [connected, lpRead, mounted, sandbox, walletId],
   )
-  const lpBalances = lpCopy ?? (walletId ? accounts?.[walletId]?.walletLpBalancesUsd6 : undefined)
+  const tabLp = !lpRead && tabCopy ? tabCopy.lp : null
+  const lpBalances = lpCopy ?? tabLp ?? liveLp
   const lpUsd = useCallback(
     (marketIds: string | readonly string[]) => {
       const balances = lpBalances
@@ -155,10 +169,35 @@ export function useDetailWalletBalances(): DetailWalletBalances {
   )
 
   // A balance already known (this device's last read, painted while the chain is read again) shows in place of a skeleton.
-  const tokensKnown = Object.keys((walletId ? lendState?.walletBalances?.[walletId] : undefined) ?? {}).length > 0
+  const tokensKnown = Object.keys(tokenBalances ?? {}).length > 0
   const loading = connected && lend !== null && !lend.positionsLoaded && !tokensKnown
-  const lpLoading = connected && borrow !== null && !lpRead && !lpCopy
+  const lpLoading = connected && borrow !== null && !lpRead && !lpCopy && !tabLp
   return { connected, loading, lpLoading, token, lpUsd, lpMarketIn, hasDeposit, pledgedIn, debtIn }
+}
+
+type SandboxBalancesCopy = { tokens: Record<string, number>; lp: Record<string, string> }
+
+/** The Sandbox tab's last wallet balances (the Portfolio hero's tab copy): a reload paints them while the Sandbox engine starts, never a skeleton or "—". */
+function useSandboxBalancesCopy(
+  walletId: string | null,
+  read: boolean,
+  tokens: Record<string, number> | undefined,
+  lp: Record<string, bigint> | undefined,
+): { tokens: Record<string, number>; lp: Record<string, bigint> } | null {
+  const live = useMemo<SandboxBalancesCopy>(
+    () => ({ tokens: tokens ?? {}, lp: Object.fromEntries(Object.entries(lp ?? {}).map(([id, usd6]) => [id, String(usd6)])) }),
+    [lp, tokens],
+  )
+  const steady = useSteadyFigures(walletId ? `sandbox-wallet:${walletId}` : null, live, read, { session: true })
+  return useMemo(() => {
+    if (!walletId || read || !steady) return null
+    try {
+      const lpUsd6 = Object.fromEntries(Object.entries(steady.lp ?? {}).map(([id, usd6]) => [id, BigInt(usd6)]))
+      return { tokens: steady.tokens ?? {}, lp: lpUsd6 }
+    } catch {
+      return null
+    }
+  }, [read, steady, walletId])
 }
 
 const HIDDEN_BALANCE = "••••"
@@ -240,14 +279,14 @@ export function TableWalletBalanceCell({
   )
 }
 
-type MenuReturn = "/earn" | "/borrow" | "/loop"
+type MenuReturn = "/earn" | "/borrow" | "/leverage"
 
 export function swapFromHref(symbol: string, returnHref: MenuReturn): string | null {
   const wanted = symbol.toLowerCase()
   const asset = SWAP_ASSETS.find(
     (item) => item.isSwapEnabled && !item.isLpToken && (item.symbol.toLowerCase() === wanted || item.id === wanted),
   )
-  return asset ? `/actions/swap?${new URLSearchParams({ from: asset.id, return: returnHref }).toString()}` : null
+  return asset ? swapHref({ from: asset.id, return: returnHref }) : null
 }
 
 export function repayDebtHref(debt: { marketId: string; debtId: string }, returnHref: MenuReturn): string {

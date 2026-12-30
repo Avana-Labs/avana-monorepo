@@ -71,14 +71,19 @@ export function translateNotificationText(text: string, t: (key: string) => stri
       return t("Transaction confirmed")
     case "Transaction failed":
       return t("Transaction failed")
+    // A notification saved before Loop was named Leverage keeps its old title.
     case "Loop opened":
-      return t("Loop opened")
+    case "Leverage opened":
+      return t("Leverage opened")
     case "Loop increased":
-      return t("Loop increased")
+    case "Leverage increased":
+      return t("Leverage increased")
     case "Loop deleveraged":
-      return t("Loop deleveraged")
+    case "Leverage reduced":
+      return t("Leverage reduced")
     case "Loop closed":
-      return t("Loop closed")
+    case "Leverage closed":
+      return t("Leverage closed")
     case "Swap filled":
       return t("Swap filled")
     case "Stake confirmed":
@@ -99,7 +104,8 @@ export function translateNotificationText(text: string, t: (key: string) => stri
       return t("Rewards ready to redeem")
     case "From your Lend, Borrow and Loop activity":
     case "From your Earn, Borrow and Loop activity":
-      return t("From your Earn, Borrow and Loop activity")
+    case "From your Earn, Borrow and Leverage activity":
+      return t("From your Earn, Borrow and Leverage activity")
     default:
       return text
   }

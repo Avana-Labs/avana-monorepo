@@ -13,18 +13,37 @@ import {
 import type { UmbrellaAction } from "@/app/lib/umbrella/chain"
 import { SANDBOX_WALLET_ADDRESS } from "./identity"
 import { DECIMALS, entryOf } from "./umbrella-entry"
+import { useSteadyFigures } from "@/app/portfolio-2/use-steady-figures"
+
+const UMBRELLA_COPY = "sandbox-umbrella"
+type UmbrellaCopy = { markets: Record<string, any>; positions: Record<string, any>; walletBalances: Record<string, number>; marketOrder?: string[] }
 
 export function SandboxUmbrellaProvider({ children }: { children: ReactNode }) {
   const sandbox = useSandboxSessions()
   const umbrella = (sandbox as any)?.umbrella
   const [transaction, setTransaction] = useState<UmbrellaTransaction>()
+  const hydrated = Boolean(umbrella?.isHydrated)
+  // A reload paints the page's last reserves and stake (its tab copy, as the Portfolio hero's) while the Sandbox
+  // engine starts; actions wait for the engine (`live`).
+  const read = useMemo<UmbrellaCopy>(
+    () => ({
+      markets: umbrella?.markets ?? {},
+      positions: umbrella?.positions ?? {},
+      walletBalances: umbrella?.walletBalances ?? {},
+      ...(umbrella?.marketOrder ? { marketOrder: umbrella.marketOrder } : {}),
+    }),
+    [umbrella?.marketOrder, umbrella?.markets, umbrella?.positions, umbrella?.walletBalances],
+  )
+  const copy = useSteadyFigures(UMBRELLA_COPY, read, hydrated && Object.keys(read.markets).length > 0, { session: true })
+  const kept = !hydrated && copy && Object.keys(copy.markets).length > 0 ? copy : null
+  const shown = useMemo(() => (kept ? { ...kept, isHydrated: true } : umbrella), [kept, umbrella])
 
   const entries = useMemo(() => {
-    if (!umbrella?.markets) return []
+    if (!shown?.markets) return []
     const now = BigInt(Math.floor(Date.now() / 1000))
-    const order: string[] = umbrella.marketOrder ?? Object.keys(umbrella.markets)
-    return order.filter((id) => umbrella.markets[id]).map((id, index) => entryOf(umbrella, id, index, now))
-  }, [umbrella])
+    const order: string[] = shown.marketOrder ?? Object.keys(shown.markets)
+    return order.filter((id) => shown.markets[id]).map((id, index) => entryOf(shown, id, index, now))
+  }, [shown])
 
   const act = useCallback(
     async (entry: UmbrellaEntry, action: UmbrellaAction, amount = 0n) => {
@@ -66,7 +85,8 @@ export function SandboxUmbrellaProvider({ children }: { children: ReactNode }) {
     () =>
       ({
         account: SANDBOX_WALLET_ADDRESS,
-        loaded: Boolean(umbrella?.isHydrated),
+        loaded: hydrated || kept !== null,
+        live: hydrated,
         act,
         refresh: async () => undefined,
         connect: () => undefined,
@@ -75,7 +95,7 @@ export function SandboxUmbrellaProvider({ children }: { children: ReactNode }) {
         transaction,
         busy: transaction?.phase === "wallet" || transaction?.phase === "pending",
       }) as unknown as UmbrellaSession,
-    [act, entries, transaction, umbrella?.isHydrated],
+    [act, entries, hydrated, kept, transaction],
   )
 
   return <UmbrellaContext.Provider value={value}>{children}</UmbrellaContext.Provider>

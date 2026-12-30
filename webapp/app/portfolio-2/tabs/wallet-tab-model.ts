@@ -102,7 +102,8 @@ export function walletPoolFacts(
     marketName: row.unsupportedLp ? null : markets?.[marketId]?.display?.name?.trim() || null,
     feeTier: row.unsupportedLp ? null : markets?.[marketId]?.display?.feeTier?.trim() || null,
     range: doc ? bandRangeOf(marketId, bands) : null,
-    inRange: band?.priceInside ?? null,
+    // The held positions' own ticks first (a v3/v4 NFT's range is its own), else the band's.
+    inRange: row.unsupportedLp ? null : (row.inRange ?? band?.priceInside ?? null),
     // The listed band's own LTV and collateral factor, where liquidation starts; the balance row's factor without one.
     ltvPct: doc && doc.ltvBps > 0 ? doc.ltvBps / 100 : row.ltvPct != null && Number.isFinite(row.ltvPct) ? row.ltvPct : null,
     liquidationThresholdPct: doc && doc.collateralFactorBps > 0 ? doc.collateralFactorBps / 100 : null,

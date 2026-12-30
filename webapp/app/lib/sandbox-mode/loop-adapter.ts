@@ -303,7 +303,7 @@ export function useSandboxLoopAdapter(
   const pricesKey = JSON.stringify((prices ?? []).map((row) => [row.symbol, row.priceUsd]))
   const budgetKey = multiply ? JSON.stringify(multiply.state.walletBalancesUsd?.[SANDBOX_WALLET] ?? {}) : ""
   // The engine opens on an empty wallet and fills it a moment later: until then "no loops" and "no funds" are not
-  // known, and the forms read "Open a loop" and "Swap for ETH" for a wallet that holds both. The session says when
+  // known, and the forms read "Open a position" and "Swap for ETH" for a wallet that holds both. The session says when
   // the saved wallet has arrived (`isHydrated` stays false until Convex hands it over, 1.5-2 s on a cold load); a
   // wallet still empty a short wait after that is taken at its word.
   const budgetFilled = budgetKey.length > 2

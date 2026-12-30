@@ -57,8 +57,17 @@ export function Portfolio2Client() {
   const { walletId } = useAvanaIdentity()
   const sandbox = useIsSandbox()
   const pageDrawn = useAfterFirstFrame()
-  const { lend, borrow, loops, wallet, unpledged, figures: liveFigures, heroFigures: figures, figuresPending, figuresSettled } =
-    usePortfolioFigures(walletId)
+  const {
+    lend,
+    borrow,
+    loops,
+    wallet,
+    unpledged,
+    figures: liveFigures,
+    heroFigures: figures,
+    figuresPending,
+    figuresSettled,
+  } = usePortfolioFigures(walletId)
 
   const { history, pending: historyPending } = usePortfolioHistory(
     walletId,
@@ -87,7 +96,7 @@ export function Portfolio2Client() {
     { id: "wallet", label: t("Wallet") },
     { id: "lend", label: t("Earn") },
     { id: "borrow", label: t("Borrow") },
-    { id: "loop", label: t("Loop") },
+    { id: "loop", label: t("Leverage") },
   ]
 
   return (
@@ -127,14 +136,14 @@ export function Portfolio2Client() {
                 <EarnTab lend={lend} depositable={wallet.tokens} />
               ) : tab === "borrow" ? (
                 <BorrowTab
-                  groups={borrow.groups}
-                  loaded={borrow.loaded || !walletId}
+                  groups={borrow.tabGroups}
+                  loaded={borrow.tabLoaded || !walletId}
                   unpledged={unpledged.pools}
-                  loopDebtUsd={Math.max(0, liveFigures.borrowedUsd - borrowTabTotals(borrow.groups).borrowedUsd)}
+                  loopDebtUsd={Math.max(0, (borrow.loaded ? liveFigures : figures).borrowedUsd - borrowTabTotals(borrow.tabGroups).borrowedUsd)}
                   onOpenLoops={() => handleTab("loop")}
                 />
               ) : (
-                <LoopTab loops={loops} />
+                <LoopTab loops={loops.tab} />
               )}
             </div>
           </section>

@@ -49,7 +49,7 @@ describe("groupLoopsBySpoke", () => {
   it("weights net APY by equity and names the loop kind", () => {
     expect(loopsNetApyPct([loop("a", "p", 2, 200, 100, 10), loop("b", "p", 2, 400, 100, 20)])).toBeCloseTo(17.5)
     expect(loopsNetApyPct([])).toBeNull()
-    expect(loopKindLabel({ category: "stable" })).toBe("Stable Loop")
-    expect(loopKindLabel({ category: null })).toBe("Loop")
+    expect(loopKindLabel({ category: "stable" })).toBe("Stable Leverage")
+    expect(loopKindLabel({ category: null })).toBe("Leverage")
   })
 })

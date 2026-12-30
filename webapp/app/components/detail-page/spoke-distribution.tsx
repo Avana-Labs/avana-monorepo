@@ -141,7 +141,7 @@ export function SpokeDistributionSection({
                           {name}
                         </Link>
                       ) : row.loop ? (
-                        <Link href="/loop" className={NAME_LINK} title={name}>
+                        <Link href="/leverage" className={NAME_LINK} title={name}>
                           {name}
                         </Link>
                       ) : (

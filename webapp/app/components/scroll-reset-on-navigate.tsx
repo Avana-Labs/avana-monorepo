@@ -2,9 +2,12 @@
 
 import { useEffect, useRef } from "react"
 import { usePathname } from "next/navigation"
+import { useOnActionPage } from "@/app/lib/action-system/use-on-action-page"
 
 export function ScrollResetOnNavigate() {
   const pathname = usePathname()
+  // A market page and an action on it share a pathname.
+  const actionPage = useOnActionPage()
   const isPopRef = useRef(false)
 
   useEffect(() => {
@@ -23,7 +26,7 @@ export function ScrollResetOnNavigate() {
     // An anchored (#hash) navigation should scroll to its target, not the top.
     if (window.location.hash) return
     window.scrollTo(0, 0)
-  }, [pathname])
+  }, [pathname, actionPage])
 
   return null
 }

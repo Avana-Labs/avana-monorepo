@@ -16,7 +16,7 @@ export function loopEquityUsd(row: Pick<DashboardLoopRow, "position">) {
 
 export function loopKindLabel(market: Pick<LoopMarket, "category">) {
   const title = LOOP_CATEGORIES.find((entry) => entry.id === market.category)?.title
-  return title ? title.replace(/s$/, "") : "Loop"
+  return title ? title.replace(/s$/, "") : "Leverage"
 }
 
 const LOOP_POOL_DEX = "Uniswap v4"
@@ -28,7 +28,7 @@ function chainHubLabel(chainId: number): string {
 
 /** Never empty, so the group's header always has a name and a logo. */
 function loopPlacement(market: DashboardLoopRow["market"]): MarketPlacement {
-  const venue = market.poolMarketLabel?.trim() || market.poolVenue?.trim() || `${LOOP_POOL_DEX} Loops`
+  const venue = market.poolMarketLabel?.trim() || market.poolVenue?.trim() || `${LOOP_POOL_DEX} Leverage`
   return {
     spokeId: `hub:${market.hubId ?? market.chainId}`,
     venue,

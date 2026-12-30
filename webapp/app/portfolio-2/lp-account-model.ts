@@ -100,8 +100,8 @@ export function yearlyCashflow({
 }
 
 export function loopKindKey(market: Pick<LoopMarket, "category">): string {
-  if (market.category === "stable") return "Stable loop"
-  if (market.category === "blue-chip") return "Blue-chip loop"
-  if (market.category === "smart") return "Smart loop"
-  return "Loop"
+  if (market.category === "stable") return "Stable Leverage"
+  if (market.category === "blue-chip") return "Blue-chip Leverage"
+  if (market.category === "smart") return "Smart Leverage"
+  return "Leverage"
 }

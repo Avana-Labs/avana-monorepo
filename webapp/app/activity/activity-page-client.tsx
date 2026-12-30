@@ -139,7 +139,7 @@ export function ActivityPageClient() {
     { id: "swap", label: t("Swap") },
     { id: "lend", label: t("Earn") },
     { id: "borrow", label: t("Borrow") },
-    { id: "loop", label: t("Loop") },
+    { id: "loop", label: t("Leverage") },
     { id: "umbrella", label: t("Umbrella") },
     { id: "rewards", label: t("Rewards") },
   ]

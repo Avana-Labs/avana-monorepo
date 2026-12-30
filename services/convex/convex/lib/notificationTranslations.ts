@@ -572,7 +572,20 @@ export const NOTIFICATION_TRANSLATIONS: Readonly<Record<string, Readonly<Partial
     PT: "Trocar",
     RU: "Своп",
   },
-  "Loop": {
+  "Leverage": {
+    ZH: "杠杆",
+    ES: "Apalancamiento",
+    AR: "الرافعة",
+    DE: "Hebel",
+    HI: "लेवरेज",
+    TR: "Kaldıraç",
+    NL: "Hefboom",
+    FR: "Levier",
+    ID: "Leverage",
+    JA: "レバレッジ",
+    KO: "레버리지",
+    PT: "Alavancagem",
+    RU: "Плечо",
   },
   "Stake": {
     ZH: "质押",

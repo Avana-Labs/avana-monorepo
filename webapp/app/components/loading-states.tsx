@@ -42,7 +42,7 @@ import { poolLearnLinks, tokenLearnLinks, type LearnLink } from "@/app/lib/detai
 import { isTestnetMode } from "@/app/lib/detail-page/dex-links"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
-import { readActionAddress } from "@/app/lib/action-system/action-words"
+import { useOnActionPage } from "@/app/lib/action-system/use-on-action-page"
 
 type BlockProps = {
   children: ReactNode
@@ -233,7 +233,7 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
   },
   loop: {
     testId: "loop-market-detail-skeleton",
-    crumb: "Loop",
+    crumb: "Leverage",
     rootClassName: "bg-background",
     paired: true,
     titleRow: "tight",
@@ -453,13 +453,14 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
 
 export function RouteContentSkeleton() {
   const pathname = usePathname() ?? ""
-  // An action at its readable address (/earn/usdc/deposit) is no market page.
-  if (readActionAddress(pathname)) return null
+  // An action at its market page's address (`?action=deposit`) is no market page.
+  const actionPage = useOnActionPage()
+  if (actionPage) return null
   if (/^\/borrow\/[^/]+\/collateral\/[^/]+\/[^/]+/.test(pathname)) return <DetailPageSkeleton product="pool" />
   if (/^\/borrow\/[^/]+\/borrowable\/[^/]+\/[^/]+/.test(pathname)) return <DetailPageSkeleton product="asset" />
   if (/^\/earn\/[^/]+\/[^/]+/.test(pathname)) return <DetailPageSkeleton product="lend" />
-  if (/^\/loop\/[^/]+\/[^/]+\/[^/]+/.test(pathname)) return <DetailPageSkeleton product="loop" />
-  if (["/portfolio", "/dashboard"].some((route) => pathname === route || pathname.startsWith(`${route}/`))) {
+  if (/^\/leverage\/[^/]+\/[^/]+\/[^/]+/.test(pathname)) return <DetailPageSkeleton product="loop" />
+  if (pathname === "/portfolio" || pathname.startsWith("/portfolio/")) {
     // Must match the Portfolio route's own wrapper (app/portfolio/page.tsx) so the route skeleton and the real content paint at the identical position.
     return (
       <Page mainClassName="px-3 py-6 sm:px-4 md:py-10">

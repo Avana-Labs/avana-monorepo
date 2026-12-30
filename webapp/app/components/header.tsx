@@ -17,7 +17,7 @@ import { DesktopHeader } from "./site-chrome/desktop-header"
 import { LazyHeaderMore } from "./lazy-header-more"
 import { useRememberMarketVisits } from "@/app/lib/search/recent-markets"
 
-/** The phone header's round buttons (header B after pro.aave.com): each icon in a 36px circle with the hairline border, black in light mode and white in dark, like the Connect pill beside them. */
+/** The phone header's round buttons: each icon in a 36px circle with the hairline border, black in light mode and white in dark, like the Connect pill beside them. */
 const ROUND_ICON =
   "inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-foreground [&>button]:size-full [&>button]:rounded-full [&_svg]:size-[18px] [&>button:hover]:bg-hover"
 
@@ -32,7 +32,7 @@ export function Header({ desktopOnly = false }: { desktopOnly?: boolean } = {}) 
   const [showDivider, setShowDivider] = useState(false)
   const headerRef = useRef<HTMLElement | null>(null)
   const renderMobileBrand = () => <MobileHeaderBrand />
-  // Ask AI, "⋯" (network, theme, Settings), the wallet, Search, then the menu at the far end, as pro.aave.com orders its phone header. Below 360px Ask AI gives way (the menu lists it), so the row never wraps.
+  // Ask AI, "⋯" (network, theme, Settings), the wallet, Search, then the menu at the far end. Below 360px Ask AI gives way (the menu lists it), so the row never wraps.
   const renderMobileActions = () => (
     <>
       <span className={cn(ROUND_ICON, "max-[359px]:hidden")}>

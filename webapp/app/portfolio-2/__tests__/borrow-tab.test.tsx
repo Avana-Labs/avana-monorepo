@@ -143,6 +143,20 @@ describe("Portfolio 2 Borrow tab", () => {
     }
   })
 
+  it("shows no today line under a debt just borrowed, before it has accrued half a cent", () => {
+    const fresh = { ...debt("c", 18_240, 8_900, 1.74), accruedInterestUsd: 0 }
+    const groups = groupBorrowAccountsBySpoke([supply("c", 18_240, 1.74, 8_900)], [fresh], (id) => placements[id])
+    render(
+      <DisplayPreferencesProvider>
+        <BorrowTab groups={groups} loaded />
+      </DisplayPreferencesProvider>,
+    )
+    const row = screen.getAllByTestId("portfolio2-account-row")[0]!
+    expect(within(row).getByText("$8,900.00")).toBeTruthy()
+    expect(within(row).queryByText(/today$/)).toBeNull()
+    expect(row.textContent).not.toContain("+$0.00")
+  })
+
   it("greys an account's quoted borrow APY and drops the interest from its sentence when it owes nothing", () => {
     const groups = groupBorrowAccountsBySpoke([supply("c", 18_240, Infinity, 0)], [], (id) => placements[id])
     groups[0]!.accounts[0]!.quoteBorrowAprPct = 4.85
@@ -201,8 +215,8 @@ describe("Borrow tab beside loop debt", () => {
       </DisplayPreferencesProvider>,
     )
     const note = screen.getByTestId("portfolio2-borrow-loop-debt")
-    expect(note).toHaveTextContent("Debt inside a loop is repaid from Loop.")
-    fireEvent.click(within(note).getByRole("button", { name: "Go to Loop" }))
+    expect(note).toHaveTextContent("Debt inside a Leverage position is repaid from Leverage.")
+    fireEvent.click(within(note).getByRole("button", { name: "Go to Leverage" }))
     expect(onOpenLoops).toHaveBeenCalledOnce()
   })
 

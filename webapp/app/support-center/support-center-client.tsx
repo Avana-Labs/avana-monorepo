@@ -44,7 +44,7 @@ function getSupportCategories(t: Translate): SupportCategory[] {
           articles: [
             {
               title: t("Protocol overview"),
-              body: t("Avana is built on Aave V4's Hub and Spokes: deposit to earn, borrow against LP positions, loop and swap in one app."),
+              body: t("Avana is built on Aave V4's Hub and Spokes: deposit to earn, borrow against LP positions, leverage and swap in one app."),
             },
             {
               title: t("Why it exists"),
@@ -258,15 +258,15 @@ function getSupportCategories(t: Translate): SupportCategory[] {
     },
     {
       value: "loop",
-      label: t("Loop"),
+      label: t("Leverage"),
       topics: [
         {
           value: "how-loop-works",
-          label: t("How does Loop work?"),
+          label: t("How does Leverage work?"),
           articles: [
             {
               title: t("Leverage"),
-              body: t("Loop borrows against your position and adds the loan back to it in one transaction, up to the market's leverage."),
+              body: t("Leverage borrows against your position and adds the loan back to it in one transaction, up to the market's leverage."),
             },
             {
               title: t("Net APY"),
@@ -276,11 +276,11 @@ function getSupportCategories(t: Translate): SupportCategory[] {
         },
         {
           value: "loop-pending",
-          label: t("My loop is pending"),
+          label: t("My Leverage position is pending"),
           articles: [
             {
               title: t("Pending transaction"),
-              body: t("A loop is pending until the network confirms it. Its receipt updates once it lands."),
+              body: t("A Leverage position is pending until the network confirms it. Its receipt updates once it lands."),
             },
             {
               title: t("Still pending"),
@@ -293,7 +293,7 @@ function getSupportCategories(t: Translate): SupportCategory[] {
           label: t("I can't close or deleverage"),
           articles: [
             {
-              title: t("Close loop"),
+              title: t("Close position"),
               body: t("Closing swaps collateral back to repay the debt in one transaction, so the pool needs the liquidity for that swap."),
             },
             {
@@ -623,7 +623,7 @@ export function SupportCenterClient() {
                   <p className="mt-2 text-[15px] leading-6 text-muted-foreground">
                     {t("Thanks — we’ve logged your message about")}{" "}
                     <span className="font-medium text-foreground">{selectedTopic?.label}</span>{" "}
-                    {t("and the Avana team will follow up. You can submit another request any time.")}
+                    {t("and the Avana team will read it. You can submit another request any time.")}
                   </p>
                   <Button
                     type="button"

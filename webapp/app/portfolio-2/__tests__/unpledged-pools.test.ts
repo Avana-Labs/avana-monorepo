@@ -20,6 +20,12 @@ describe("what an unpledged LP could borrow", () => {
     expect(pledgeBorrowUsd(state, "0x1", "missing", 1_000)).toBeNull()
   })
 
+  it("never reads above the shown Max LTV × the value", () => {
+    // 0.92 / 1.10 = 83.6%, shown as 83%: 83% × $10,316.21, not 83.6%.
+    const odd = { accounts: {}, markets: { c: market(0.84, 0.92) } } as unknown as BorrowSystemState
+    expect(pledgeBorrowUsd(odd, "0x1", "c", 10_316.21)).toBeCloseTo(0.83 * 10_316.21, 6)
+  })
+
   it("lists only LPs a market accepts and prices, the largest room first", () => {
     const rows = [
       lp("b", 1_000),
