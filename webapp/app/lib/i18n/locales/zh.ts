@@ -3532,6 +3532,8 @@ const dict: TranslationDictionary = {
   "Estimate at oracle prices": "按预言机价格估算",
   "Avana can't be reached right now. Try again in a moment.": "暂时无法连接 Avana，请稍后再试。",
   "The network is busy right now, so nothing was sent. Try again in a moment.": "网络当前繁忙，因此未发送任何内容。请稍后再试。",
+  "all of your position": "您的全部仓位",
+  "{pct}% of your position": "您仓位的 {pct}%",
 }
 
 export default dict

@@ -12,7 +12,7 @@ import {
   borrowRiskZone,
   liquidationValueUsd,
 } from "@/app/lib/borrow-system/borrow-limits"
-import { walletFlowUi, type TokenFigure } from "@/app/lib/action-system/wallet-flow"
+import { netReceived, walletFlowUi, type TokenFigure } from "@/app/lib/action-system/wallet-flow"
 import {
   formatActionApproxUsd,
   formatActionAmount,
@@ -599,6 +599,12 @@ export function mapBorrowRemovePreviewToActionUi(
   const removeUsd = preview.allowed ? simulatedRemoveUsd : Math.max(0, options.removeUsd)
   const healthBefore = hfToNumber(preview.before.healthFactorWad)
   const healthAfter = hfToNumber(preview.after.healthFactorWad)
+  const feeFlow = preview.fees ? { fees: preview.fees } : lpValueFeeFlow("withdrawCollateral", removeUsd, options.lpFeeHoldings)
+  // A part removal pays out the pool tokens the simulation read; the whole position comes back as its LP.
+  const paidOut = options.percent < 100 && preview.allowed ? (preview.receives ?? []) : []
+  const receiveTokens = netReceived(paidOut, "fees" in feeFlow ? feeFlow.fees : [])
+    .filter((figure) => figure.symbol)
+    .map(({ symbol, amount }) => ({ symbol, amount }))
 
   return {
     quoteId: preview.intent.id,
@@ -606,8 +612,10 @@ export function mapBorrowRemovePreviewToActionUi(
     // The amount in dollars on the button ("Remove $499.97"); the slider already says the percentage.
     amountLabel: formatActionUsd(removeUsd, { exact: true }),
     amountValue: String(options.percent),
-    // The figure is a percentage of the position, so its pill reads "%" (it read "49 LP"); the Collateral card above names the pair.
-    amountUnitLabel: "%",
+    receiveCard: {
+      tokens: receiveTokens,
+      sharePct: Number.isFinite(options.percent) ? Math.min(100, Math.max(0, options.percent)) : 100,
+    },
     assetLabel: options.poolLabel ?? "LP",
     assetSymbol: options.collateralSymbol ?? "LP",
     amountUsd: removeUsd,
@@ -640,7 +648,7 @@ export function mapBorrowRemovePreviewToActionUi(
       ...(options.percent >= 100 || !preview.receives
         ? { lpReceived: options.poolLabel ?? "LP", lpReceivedUsd: removeUsd }
         : { receives: preview.receives }),
-      ...(preview.fees ? { fees: preview.fees } : lpValueFeeFlow("withdrawCollateral", removeUsd, options.lpFeeHoldings)),
+      ...feeFlow,
     }),
     risk: riskFromPreview(preview, hfToNumber(preview.after.healthFactorWad)),
     blockedReason: preview.allowed

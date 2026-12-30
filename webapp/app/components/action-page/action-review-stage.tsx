@@ -8,6 +8,7 @@ import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/c
 import { resolveActionAmountCardProps } from "@/app/lib/action-system/action-amount-display"
 import { ActionOutcomeBanner, ActionRiskBanner } from "@/app/components/action-page/action-banners"
 import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
+import { ActionReceiveCard } from "@/app/components/action-page/action-receive-card"
 import { SwapStyleFieldStack } from "@/app/components/action-page/swap-style-field"
 import {
   ActionInfoRow,
@@ -146,7 +147,15 @@ export function ActionReviewStage({
       }
     />
   )
-  const amountCards = isClaimReview && contextCard ? null : buy ? (
+  const receiveCard = preview.receiveCard
+  const amountCards = isClaimReview && contextCard ? null : receiveCard ? (
+    <ActionReceiveCard
+      tokens={receiveCard.tokens}
+      sharePct={receiveCard.sharePct}
+      usdLabel={preview.amountUsd != null && Number.isFinite(preview.amountUsd) ? preview.amountUsdLabel : undefined}
+      tone={amountVariant === "inset" ? "inset" : "raised"}
+    />
+  ) : buy ? (
     <SwapStyleFieldStack>
       {sellCard}
       <div data-testid="action-review-buy">
@@ -189,7 +198,8 @@ export function ActionReviewStage({
         rows={[
           ...(leadRows ?? []),
           ...(!isClaimReview
-            ? actionSummaryRows(previewRows)
+            ? // The receive box above is the "You receive" line.
+              actionSummaryRows(previewRows).filter((row) => !(receiveCard && row.id === "wallet-receives"))
             : contextCard
               ? claimSummaryRows({ ...summaryPreview, marketValue: "" })
               : // The amount's card above already states the total.

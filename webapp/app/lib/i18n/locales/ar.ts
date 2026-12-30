@@ -3520,6 +3520,8 @@ const dict: TranslationDictionary = {
   "Avana can't be reached right now. Try again in a moment.": "تعذّر الوصول إلى Avana الآن. حاول مرة أخرى بعد قليل.",
   "Block": "الكتلة",
   "The network is busy right now, so nothing was sent. Try again in a moment.": "الشبكة مشغولة الآن، لذلك لم يُرسَل شيء. حاول مرة أخرى بعد قليل.",
+  "all of your position": "كامل مركزك",
+  "{pct}% of your position": "{pct}% من مركزك",
 }
 
 export default dict

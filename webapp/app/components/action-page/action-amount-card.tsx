@@ -610,6 +610,31 @@ export function ActionAmountCard({
   )
 }
 
+/** A read-only line of a review box: the amount, fitted to the row on one line, and its token's pill (never a picker). */
+export function ActionTokenAmountRow({ amount, symbol, className }: { amount: string; symbol: string; className?: string }) {
+  const fit = useFitAmountFontSize(amount)
+  return (
+    <div className={cn("flex items-center justify-between gap-3", className)} data-testid="action-token-amount-row">
+      <div ref={fit.containerRef} className="relative flex min-h-10 min-w-0 flex-1 items-center overflow-hidden">
+        <div
+          title={amount}
+          style={{ fontSize: `${fit.fontPx}px` }}
+          className="truncate font-normal leading-none tracking-[-0.04em] text-foreground"
+        >
+          {amount}
+        </div>
+        <span ref={fit.mirrorRef} aria-hidden className={AMOUNT_MIRROR_CLASS} style={{ fontSize: `${MAX_AMOUNT_FONT_PX}px` }}>
+          {amount}
+        </span>
+      </div>
+      <div className={cn(ASSET_PILL_CLASS, "shrink-0 cursor-default")}>
+        <ActionTokenIcon symbol={symbol} size="pill" />
+        <span className="truncate">{symbol}</span>
+      </div>
+    </div>
+  )
+}
+
 export function ActionFooter({
   primaryLabel,
   primaryLabelSymbol,

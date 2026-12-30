@@ -72,6 +72,14 @@ const shownDecimals = (figure: string) => figure.split(" ")[0]?.split(/[.,]/)[1]
 
 const NOTHING = 1e-6
 
+/** What arrives of each token once a fee in that token is taken, as the "You receive" row nets it. */
+export function netReceived(receives: readonly TokenFigure[], fees: readonly TokenFigure[] = []): TokenFigure[] {
+  const taken = bySymbol(fees).filter((fee) => fee.amount > 0)
+  return bySymbol([...receives, ...taken.map((fee) => ({ ...fee, amount: -fee.amount, usd: -fee.usd }))]).filter(
+    (figure) => Number.isFinite(figure.amount) && figure.amount > NOTHING,
+  )
+}
+
 export function walletFlowUi(
   flow: WalletFlow,
 ): Pick<ActionPreviewUi, "walletSends" | "walletReceives" | "platformFeeLabel" | "platformFeeUsd" | "platformFeeTokens"> {

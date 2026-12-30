@@ -69,6 +69,8 @@ export type ActionPreviewUi = {
   borrowSymbol?: string
   amountUsd?: number
   amountUsdLabel: string
+  /** Remove's review box: the pool tokens a part removal pays out (none when unknown) and the share of the position. */
+  receiveCard?: { tokens: Array<{ symbol: string; amount: number }>; sharePct: number }
   rateLabel: string
   rateValue: string
   marketLabel: string

@@ -3544,6 +3544,8 @@ const dict: TranslationDictionary = {
   "Avana can't be reached right now. Try again in a moment.": "अभी Avana तक नहीं पहुँचा जा सकता। थोड़ी देर में फिर कोशिश करें।",
   "Block": "ब्लॉक",
   "The network is busy right now, so nothing was sent. Try again in a moment.": "नेटवर्क अभी व्यस्त है, इसलिए कुछ भी नहीं भेजा गया। थोड़ी देर में फिर कोशिश करें।",
+  "all of your position": "आपकी पूरी पोज़िशन",
+  "{pct}% of your position": "आपकी पोज़िशन का {pct}%",
 }
 
 export default dict

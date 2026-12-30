@@ -3575,6 +3575,8 @@ const dict: TranslationDictionary = {
   "Estimate at oracle prices": "Estimativa a preços do oráculo",
   "Avana can't be reached right now. Try again in a moment.": "Não foi possível acessar a Avana agora. Tente novamente em instantes.",
   "The network is busy right now, so nothing was sent. Try again in a moment.": "A rede está congestionada agora, então nada foi enviado. Tente novamente em instantes.",
+  "all of your position": "toda a sua posição",
+  "{pct}% of your position": "{pct}% da sua posição",
 }
 
 export default dict

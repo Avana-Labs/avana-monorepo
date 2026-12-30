@@ -3548,6 +3548,8 @@ const dict: TranslationDictionary = {
   "Estimate at oracle prices": "オラクル価格での見積もり",
   "Avana can't be reached right now. Try again in a moment.": "現在 Avana に接続できません。しばらくしてからもう一度お試しください。",
   "The network is busy right now, so nothing was sent. Try again in a moment.": "現在ネットワークが混雑しているため、何も送信されませんでした。しばらくしてからもう一度お試しください。",
+  "all of your position": "ポジションの全額",
+  "{pct}% of your position": "ポジションの{pct}%",
 }
 
 export default dict

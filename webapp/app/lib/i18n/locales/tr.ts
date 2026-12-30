@@ -3551,6 +3551,8 @@ const dict: TranslationDictionary = {
   "Avana can't be reached right now. Try again in a moment.": "Avana'ya şu anda ulaşılamıyor. Birazdan tekrar deneyin.",
   "Block": "Blok",
   "The network is busy right now, so nothing was sent. Try again in a moment.": "Ağ şu anda yoğun, bu yüzden hiçbir şey gönderilmedi. Birazdan tekrar deneyin.",
+  "all of your position": "pozisyonunuzun tamamı",
+  "{pct}% of your position": "pozisyonunuzdan %{pct}",
 }
 
 export default dict

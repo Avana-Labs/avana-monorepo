@@ -3557,6 +3557,8 @@ const dict: TranslationDictionary = {
   "Avana can't be reached right now. Try again in a moment.": "Avana сейчас недоступна. Попробуйте ещё раз через минуту.",
   "Block": "Блок",
   "The network is busy right now, so nothing was sent. Try again in a moment.": "Сеть сейчас перегружена, поэтому ничего не отправлено. Попробуйте ещё раз через минуту.",
+  "all of your position": "вся ваша позиция",
+  "{pct}% of your position": "{pct}% вашей позиции",
 }
 
 export default dict

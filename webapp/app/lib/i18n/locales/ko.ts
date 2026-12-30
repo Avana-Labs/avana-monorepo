@@ -3514,6 +3514,8 @@ const dict: TranslationDictionary = {
   "Avana can't be reached right now. Try again in a moment.": "지금은 Avana에 연결할 수 없어요. 잠시 후 다시 시도하세요.",
   "Block": "블록",
   "The network is busy right now, so nothing was sent. Try again in a moment.": "지금은 네트워크가 혼잡해 아무것도 전송되지 않았어요. 잠시 후 다시 시도하세요.",
+  "all of your position": "포지션 전체",
+  "{pct}% of your position": "포지션의 {pct}%",
 }
 
 export default dict
