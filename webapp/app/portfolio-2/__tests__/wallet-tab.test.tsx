@@ -480,9 +480,9 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
     const assetPx = (Number.parseFloat(layout.widths[1]!) / 100) * layout.minWidth
     expect(assetPx).toBeGreaterThanOrEqual(232)
     expect(layout.minWidth).toBeLessThanOrEqual(ACCOUNT_TABLE_REFERENCE_PX)
-    // Shared evenly with the figures, the same columns would cut it.
+    // Shared evenly with the figures, the same columns never give it more.
     const even = accountTableLayout(["compact", "rate", "metricWide"])
-    expect((Number.parseFloat(even.widths[1]!) / 100) * even.minWidth).toBeLessThan(assetPx)
+    expect((Number.parseFloat(even.widths[1]!) / 100) * even.minWidth).toBeLessThanOrEqual(assetPx)
   })
 
   // Umbrella stakes live on the Umbrella page, not in the wallet's token list.

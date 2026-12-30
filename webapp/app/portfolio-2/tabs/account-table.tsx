@@ -86,13 +86,13 @@ export function narrowTableClass(columnCount: number, phoneIndex: number) {
 /** Portfolio 2's main column at the page's full width (1120 - 340 rail - 48 gap): every table's columns are sized to fit it whole, from xl. */
 export const ACCOUNT_TABLE_REFERENCE_PX = 732
 
-/** One row button and its 20px end: "Withdraw", the widest (about 98px), fits whole; the spare goes to the names. */
-export const ACCOUNT_ACTION_PX = 120
+/** One row button and its 20px end: "Withdraw", the widest (96px with its icon), fits whole down to 1024, where the table is 700px; the spare goes to the names. */
+export const ACCOUNT_ACTION_PX = 122
 
 /** The Asset column's content, padding included: the icon and the longest token names whole ("Coinbase Staked ETH", "BlazeStake Staked SOL"). */
 const ASSET_CONTENT_PX = 232
 /** A metric holds a token amount at full size ("52.22K frxUSD"), a rate a balance ("25,000.00", so it reads at the size of a "5.00" beside it); a longer figure ("12,345,678.90") fits itself to its column. */
-export const VALUE_CONTENT_PX: Partial<Record<TableColumnKind, number>> = { compact: 76, rate: 104, metric: 132, metricWide: 146 }
+export const VALUE_CONTENT_PX: Partial<Record<TableColumnKind, number>> = { compact: 80, rate: 104, metric: 130, metricWide: 146 }
 
 /** A Portfolio table's columns at the reference width: the # (from xl), the Asset column, the value columns and the row button's column. The table never scrolls (narrowTableClass), so `minWidth` is the reference width. */
 export function accountTableLayout(
@@ -148,7 +148,11 @@ export function useAccountCellClass(): (index: number) => string {
 
 export const ASSET_CELL_PADDING_CLASS = cn(TABLE_CELL_PADDING_CLASS, "max-sm:ps-2")
 
-export const ACTION_CELL_PADDING_CLASS = cn(TABLE_CELL_PADDING_TRAILING_CLASS, "ps-0")
+// From 1024 to 1279, where the table is 700px, a 16px end gives "Withdraw" its whole word; the header keeps the same end.
+const ACTION_END_NARROW = "lg:max-xl:pe-4"
+// There a figure column's sides are 12px, not 16px, so a change line ("▲ +$286.16 · 5.50%") keeps its full size; its header matches.
+const FIGURE_SIDES_NARROW = "lg:max-xl:px-3"
+export const ACTION_CELL_PADDING_CLASS = cn(TABLE_CELL_PADDING_TRAILING_CLASS, "ps-0", ACTION_END_NARROW)
 
 /** Its columns fit the page's main column whole, so it never scrolls inside itself. */
 export function AccountTable({
@@ -200,7 +204,7 @@ export function AccountTable({
           {columns.map((column, index) => (
             <th
               key={column.id}
-              className={cn(TABLE_HEADER_CELL_CLASS, "px-4", columnHeaderClass(columns.length, index, phoneIndex))}
+              className={cn(TABLE_HEADER_CELL_CLASS, "px-4", FIGURE_SIDES_NARROW, columnHeaderClass(columns.length, index, phoneIndex))}
             >
               {index === phoneIndex ? (
                 <PhoneFigureMenu
@@ -215,7 +219,7 @@ export function AccountTable({
               )}
             </th>
           ))}
-          <th className={cn(TABLE_HEADER_CELL_CLASS, "ps-0 pe-5 text-end", FULL_TABLE_ONLY)}>
+          <th className={cn(TABLE_HEADER_CELL_CLASS, "ps-0 pe-5 text-end", ACTION_END_NARROW, FULL_TABLE_ONLY)}>
             <span className="sr-only">{actionLabel ?? t("Quick actions")}</span>
           </th>
         </tr>
@@ -365,7 +369,7 @@ export function AccountTableRow({
       {cells.map((cell, cellIndex) => (
         <td
           key={cellIndex}
-          className={cn(TABLE_CELL_PADDING_CLASS, TABLE_ROW_HOVER_BG, columnCellClass(cellIndex, phoneIndex))}
+          className={cn(TABLE_CELL_PADDING_CLASS, FIGURE_SIDES_NARROW, TABLE_ROW_HOVER_BG, columnCellClass(cellIndex, phoneIndex))}
         >
           {cell}
         </td>

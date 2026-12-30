@@ -180,7 +180,8 @@ const PoolRow = memo(function PoolRow({
           value={ltv}
           caption={premiumLabel ? <span className="text-success">{m(premiumLabel)}</span> : undefined}
         />,
-        <LpFigure key="value" label={t("Value")} value={value} caption={status} />,
+        // The change line fits itself, compact at full size ("▲ +$1.23M · 1.20%"), so it is never drawn smaller.
+        <LpFigure key="value" label={t("Value")} value={value} caption={status} captionFits={typeof status !== "string"} />,
       ]}
       action={<AccountAction href={href} icon="pledge" label={t("Pledge")} primary />}
     />

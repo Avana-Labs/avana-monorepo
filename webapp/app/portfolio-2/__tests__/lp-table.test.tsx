@@ -138,7 +138,7 @@ describe("Portfolio account table widths at 1280 and up", () => {
     // "Coinbase Staked ETH" (145px at 15px) beside its 32px icon, a 12px gap and 32px of padding.
     expect(px(earn, 1)).toBeGreaterThanOrEqual(221)
     // "52.22K frxUSD" (98px) and its 32px of padding.
-    expect(px(earn, 2)).toBeGreaterThanOrEqual(131)
+    expect(px(earn, 2)).toBeGreaterThanOrEqual(130)
   })
 
   it("gives the Tokens table's Balance room for 25,000.00 at full size", () => {
@@ -150,14 +150,15 @@ describe("Portfolio account table widths at 1280 and up", () => {
 })
 
 describe("a wallet row's value over its change", () => {
-  it("holds an 8-figure value and change line whole: drawn smaller, never cut", () => {
+  it("holds an 8-figure value and change line at full size: compact where too long, never cut", () => {
     // 12,345,678.90 USDC bought at $0.90: a $1,234,567.89 gain.
     const row = { assetId: "usdc", symbol: "USDC", amount: 12_345_678.9, valueUsd: 12_345_678.9 } as DashboardWalletBalanceRow
     const exact = (usd: number) => `$${usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
     render(<ValueWithPnl row={row} priceUsdAtClaim={0.9} exact={exact} showBalance />)
     expect(screen.getByText("$12,345,678.90").getAttribute("data-full")).toBe("$12,345,678.90")
     const change = screen.getByText(/▲/)
-    expect(change.closest("[data-fit-line]")).toBeTruthy()
+    expect(change.getAttribute("data-full")).toBe("▲ +$1,234,567.89 · 11.11%")
+    expect(change.closest("[data-fit-line]")).toBeNull()
     expect(change.className).not.toContain("truncate")
   })
 })
