@@ -1061,23 +1061,6 @@ export default defineSchema({
   }).index("by_wallet", ["wallet"]),
 
   /** Shared per-key rate-limit buckets for the Next API route guards (SIWE nonce/verify/ dev-token). */
-  incentives: defineTable({
-    chainId: v.number(),
-    scope: v.union(v.literal("lend"), v.literal("asset"), v.literal("pool")),
-    slug: v.string(),
-    aprPct: v.number(),
-    rewardTokens: v.array(v.string()),
-    opportunities: v.number(),
-    updatedAt: v.number(),
-  }).index("by_page", ["chainId", "scope", "slug"]),
-
-  incentiveRuns: defineTable({
-    chainId: v.number(),
-    lastRunAt: v.number(),
-    lastOkAt: v.union(v.number(), v.null()),
-    error: v.optional(v.string()),
-  }).index("by_chain", ["chainId"]),
-
   /** Hourly market risk scores (riskScores.ts); the model version names the formula that produced them. */
   riskScores: defineTable({
     chainId: v.number(),

@@ -16,7 +16,6 @@ export interface ChainSchedule {
   readonly sampleSeconds: number;
   readonly pullSeconds: number;
   readonly intentSeconds: number;
-  readonly merklCron: string;
 }
 
 export function cronChainIds(env: Readonly<Record<string, string | undefined>>): number[] {
@@ -38,8 +37,7 @@ export function cronChainIds(env: Readonly<Record<string, string | undefined>>):
 export function chainSchedule(chainId: number): ChainSchedule {
   const block = BLOCK_SECONDS[chainId];
   if (block === undefined) throw new Error(`no schedule for chain ${chainId}`);
-  const slow = block >= 12;
-  return { chainId, sampleSeconds: SAMPLE_SECONDS, pullSeconds: PULL_SECONDS, intentSeconds: 12, merklCron: slow ? "17 * * * *" : "47 * * * *" };
+  return { chainId, sampleSeconds: SAMPLE_SECONDS, pullSeconds: PULL_SECONDS, intentSeconds: 12 };
 }
 
 export function cronChains(env: Readonly<Record<string, string | undefined>>): ChainSchedule[] {

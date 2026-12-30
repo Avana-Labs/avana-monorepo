@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // Schedules: current values every 5 minutes and the export pull every 3 per chain, and the 30-day log retention daily; expired
-// SIWE sessions daily; the previous UTC day's liquidation and revenue rollups at 00:30; Merkl incentives and market
+// SIWE sessions daily; the previous UTC day's liquidation and revenue rollups at 00:30; market
 // risk scores hourly; every 5 minutes a check that each chain with open transaction intents has its tracker running
 // (the tracker itself runs about once a block only while intents are open, intents.ts). Chains are those with a
 // `deployments` row; a chain without one is skipped. The app features add: off-protocol token prices every 10 minutes
@@ -19,10 +19,9 @@ import { cronChains } from "./lib/cronChains";
 const crons = cronJobs();
 const chains = cronChains(process.env);
 
-for (const { chainId, sampleSeconds, pullSeconds, merklCron } of chains) {
+for (const { chainId, sampleSeconds, pullSeconds } of chains) {
   crons.interval(`sample current values ${chainId}`, { seconds: sampleSeconds }, internal.ingest.sampler.refresh, { chainId });
   crons.interval(`pull export ${chainId}`, { seconds: pullSeconds }, internal.ingest.pull.pull, { chainId });
-  crons.cron(`refresh merkl incentives ${chainId}`, merklCron, internal.incentives.refresh, { chainId });
 }
 if (chains.length > 0) {
   crons.interval("run Ask AI check-ins", { minutes: 10 }, internal.askAICheckins.run, {});
