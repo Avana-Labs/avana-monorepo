@@ -76,7 +76,7 @@ import { cn } from "@/lib/utils"
 import { AskAIStarterRows } from "./ask-ai-starter-rows"
 import { ASK_AI_ANSWER_ATTR, ASK_AI_QUOTE_EVENT, AskAIQuoteBlock, AskAIQuoteButton, formatAskAIQuotes, splitAskAIQuotes } from "./ask-ai-quote"
 import { AskAISidebarGlyph } from "./ask-ai-rail"
-import { MARKDOWN_TABLE } from "./ask-ai-markdown-table"
+import { WRITTEN_TABLE, cardMayTakeTable } from "./ask-ai-markdown-table"
 import { AskAIEnter, askAIPartKeys } from "./ask-ai-enter"
 import { AskCardIcons, marketIcons } from "./ask-ai-card"
 import { AskAIFinancialResultCard, type AskAIFinancialResult } from "./ask-ai-financial-result-card"
@@ -581,14 +581,23 @@ function DirectAssistantMessage({
     (part) => part.type === "data" && part.name === "financial-result" && (part.data as { replacesTable?: boolean }).replacesTable,
   )
   const unsaved = status?.type === "running" || (message.metadata?.custom as { saving?: boolean } | undefined)?.saving === true
-  // A table fills in row by row as it is written (ask-ai-reveal.ts settleMarkdown draws its whole rows); a card that
-  // takes its place once the answer is saved replaces it then.
-  const tables = tableReplaced ? MARKDOWN_TABLE : null
+  // A table fills in row by row as it is written (ask-ai-reveal.ts settleMarkdown draws its whole rows). One a card
+  // may take the place of once the answer is saved (its rows lead with markets, or it lists proposals) waits until
+  // then, so it is never drawn and then swapped for the card.
+  const dropTable = tableReplaced
+    ? () => ""
+    : unsaved
+      ? (block: string) => (cardMayTakeTable(block, (name) => marketIcons(name).length > 0) ? "" : block)
+      : null
   // Cards arrive gently only in a reply this page saw written; history shows as it is.
   const [entering] = useState(unsaved)
   const renderableContent = (
-    tables
-      ? content.map((part) => (part.type === "text" ? { ...part, text: part.text.replace(tables, "").trim() } : part))
+    dropTable
+      ? content.map((part) => {
+          if (part.type !== "text") return part
+          const text = part.text.replace(WRITTEN_TABLE, dropTable)
+          return text === part.text ? part : { ...part, text: text.trim() }
+        })
       : content
   ).filter(isRenderableAssistantPart)
   // Cards and tables under the reply wait for its words to reach them.

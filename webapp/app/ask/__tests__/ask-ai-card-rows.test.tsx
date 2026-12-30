@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from "vitest"
 import { buildFinancialCard, coversProposals, coversTables, isUnrelatedLoopCard, persistedAssistantParts, rowsTheQuestionNeeds } from "../ask-ai-page-client"
 import { sandboxMarketRowsFor } from "../sandbox-market-rows"
 import { AskAIFinancialResultCard } from "../components/ask-ai-financial-result-card"
-import { AskCard, AskCardRow } from "../components/ask-ai-card"
+import { AskCard, AskCardRow, marketIcons } from "../components/ask-ai-card"
+import { WRITTEN_TABLE, cardMayTakeTable } from "../components/ask-ai-markdown-table"
 
 afterEach(cleanup)
 
@@ -110,5 +111,19 @@ describe("the governance card beside a table the reply wrote", () => {
     expect(coversProposals(reply, [{ id: "565" }, { id: "564" }], 6)).toBe(true)
     expect(coversProposals(reply, [{ id: "565" }], 6)).toBe(false)
     expect(coversProposals("No table here.", [{ id: "565" }], 6)).toBe(false)
+  })
+})
+
+describe("a table still being written", () => {
+  const waiting = (text: string) => text.replace(WRITTEN_TABLE, (block) => (cardMayTakeTable(block, (name) => marketIcons(name).length > 0) ? "" : block))
+
+  it("waits when its rows lead with markets, its half-written row too", () => {
+    expect(waiting("Here.\n\n| Market | APY |\n|---|---|\n| USDC | 2% |\n| US")).toBe("Here.\n\n")
+    expect(waiting("Here.\n\n| # | Title |\n|---|---|\n| 565 | Raise caps |\n")).toBe("Here.\n\n")
+  })
+
+  it("fills in row by row when no card takes its place", () => {
+    const hubs = "Hubs.\n\n| Hub | Chain |\n|---|---|\n| Core | Ethereum |\n| Co"
+    expect(waiting(hubs)).toBe(hubs)
   })
 })
