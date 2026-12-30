@@ -347,7 +347,7 @@ export function useVoiceInput({
   const inputRefRef = useRef(inputRef)
   inputRefRef.current = inputRef
   const caretAfterWrite = useRef<number | null>(null)
-  const session = useRef<{ stop: (now?: boolean) => Promise<string>; takeOver: () => void } | null>(null)
+  const session = useRef<{ stop: (now?: boolean) => Promise<string>; takeOver: () => void; back: () => void } | null>(null)
   /** The last dictation: once its words were sent, nothing it hears later goes in the box. */
   const lastDictation = useRef<{ sent: boolean } | null>(null)
   // The browser is asking for the mic: a second tap must not open another one.
@@ -372,6 +372,8 @@ export function useVoiceInput({
       const words = left.end()
       if (words) onChangeRef.current(joinText(valueRef.current, words))
     }
+    // The app keeps a page it left and shows it again: the words said meanwhile come back into the box.
+    else session.current?.back()
     // Leaving the page does not stop the mic: the person looks something up and comes back to the words.
     return () => {
       mounted.current = false
@@ -541,6 +543,17 @@ export function useVoiceInput({
       // What still shows in the box stays there as the person's own words.
       shown = null
       session.current = null
+      // Stopped while the person is on another page: the words said there wait for the box.
+      if (!mounted.current && away) {
+        const words = away
+        away = ""
+        setLiveVoice({
+          end: () => {
+            setLiveVoice(null)
+            return words
+          },
+        })
+      }
       done(text)
     }
     /** The whole reply was a yes or no to the pending card: it answers the card, and the box is left as it was. */
@@ -605,6 +618,13 @@ export function useVoiceInput({
           stopListening()
         }
         return ended
+      },
+      back: () => {
+        if (!mounted.current) return
+        const words = away
+        away = ""
+        if (words) insert(words)
+        showHeard()
       },
       takeOver: () => {
         over = "dropped"
