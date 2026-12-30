@@ -103,7 +103,7 @@ const DETAIL_FLOWS: readonly DetailFlow[] = [
     shellTestId: "borrow-asset-detail-skeleton",
     reveal: /^Borrowable/,
   },
-  { name: "Loop", list: "/loop", detailPrefix: "/loop/sandbox/", shellTestId: "loop-market-detail-skeleton" },
+  { name: "Leverage", list: "/leverage", detailPrefix: "/leverage/sandbox/", shellTestId: "loop-market-detail-skeleton" },
 ]
 
 const ASK_BOXES: readonly BoxSpec[] = [

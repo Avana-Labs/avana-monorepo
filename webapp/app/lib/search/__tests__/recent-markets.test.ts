@@ -32,11 +32,11 @@ describe("a market page joins search's Recent list under its result id", () => {
       ),
     )
     expect(recentIdAt("/earn/sepolia/usdc", "")).toBe("lend-sepolia-ethereum-usdc")
-    expect(recentIdAt("/loop/sepolia/uniswap-v4-loop-stable/gho-usdc", "?tab=risk&borrow=usdc")).toBe("loop-sepolia-market-7-1--usdc")
+    expect(recentIdAt("/leverage/sepolia/uniswap-v4-loop-stable/gho-usdc", "?tab=risk&borrow=usdc")).toBe("loop-sepolia-market-7-1--usdc")
   })
 
   it("for no other page", () => {
-    for (const path of ["/", "/earn", "/borrow", "/loop", "/portfolio", "/earn/sandbox/not-a-token", "/actions/loop"]) {
+    for (const path of ["/", "/earn", "/borrow", "/leverage", "/portfolio", "/earn/sandbox/not-a-token", "/actions/loop"]) {
       expect(recentIdAt(path, "")).toBeNull()
     }
   })

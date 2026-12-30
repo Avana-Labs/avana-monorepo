@@ -40,7 +40,7 @@ export function LoopAnalyticsStack({
         }}
       />
       <DetailFaqSection
-        title={t("Loop FAQs")}
+        title={t("Leverage FAQs")}
         items={loopFaqs(detail.market, t).map((faq) => ({ question: faq.question, answer: <p>{faq.answer}</p> }))}
       />
       <DetailPageNotice product="loop" />

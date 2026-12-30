@@ -41,7 +41,7 @@ async function detailPaths(): Promise<string[]> {
   for (const market of loop?.markets ?? []) paths.add(marketHref("loop", market.id))
 
   // A market the address book does not know links its list page, which the route list already has.
-  const list = [...paths].filter((path) => /^\/(earn|borrow|loop)\/[^/]+\/./.test(path))
+  const list = [...paths].filter((path) => /^\/(earn|borrow|leverage)\/[^/]+\/./.test(path))
   if (lend && borrow && loop && list.length > 0) detailPathsCache.set(mode, { at: Date.now(), paths: list })
   return list
 }

@@ -1,7 +1,6 @@
 import { connection } from "next/server"
 import type { Metadata } from "next"
 import { localizedTitle } from "@/app/lib/i18n/server-title"
-import { notFound } from "next/navigation"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { fetchLoopMarketDetail } from "@/app/lib/loop-system/data-server"
 import type { LoopMarketDetail } from "@/app/lib/loop-system/detail"
@@ -22,7 +21,7 @@ type PageProps = {
 function loopPageTitle(detail: LoopMarketDetail) {
   return translateLoopMarketTitle((key) => key, detail.market.pairLabel, detail.market.debt.symbol)
 }
-const FALLBACK_DESCRIPTION = "Explore Loop market details, leverage, swap fees and borrow rates on Avana."
+const FALLBACK_DESCRIPTION = "Explore Leverage market details, leverage, swap fees and borrow rates on Avana."
 
 async function marketOfPage({ params, searchParams }: PageProps) {
   const [{ network, spoke, pair }, { borrow }] = await Promise.all([params, searchParams])
@@ -35,11 +34,11 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   const detail = market.found ? await fetchLoopMarketDetail(market.id).catch(() => null) : null
   if (!detail) return { title: await localizedTitle("Page not found"), description: FALLBACK_DESCRIPTION }
   return buildSeoMetadata({
-    title: `${loopPageTitle(detail)} · Loop`,
+    title: `${loopPageTitle(detail)} · Leverage`,
     description: loopAboutDescription(detail.market),
     path: market.path,
     index: true,
-    keywords: [detail.market.pairLabel, detail.market.debt.symbol, "leveraged LP", "loop market", "Uniswap v4"],
+    keywords: [detail.market.pairLabel, detail.market.debt.symbol, "leveraged LP", "leverage market", "Uniswap v4"],
   })
 }
 
@@ -48,11 +47,13 @@ export default async function LoopMarketDetailPage(props: PageProps) {
   const market = await marketOfPage(props)
   if (!market.found) {
     if (market.otherNetwork) return <NotFoundContent otherNetwork={market.otherNetwork} product="loop" />
-    notFound()
+    // Rendered, not thrown: the page runs after its loading frame has streamed, where a thrown notFound() fails that
+    // boundary (React #419 in the console). The same 404 page shows.
+    return <NotFoundContent />
   }
 
   const detail = await fetchLoopMarketDetail(market.id)
-  if (!detail) notFound()
+  if (!detail) return <NotFoundContent />
   const canonicalUrl = `${SITE_URL}${market.path}`
   return (
     <PageTransition>
@@ -60,13 +61,13 @@ export default async function LoopMarketDetailPage(props: PageProps) {
         <SchemaMarkup
           data={[
             buildWebPageSchema({
-              name: `${loopPageTitle(detail)} · Avana Loop`,
+              name: `${loopPageTitle(detail)} · Avana Leverage`,
               description: loopAboutDescription(detail.market),
               url: canonicalUrl,
             }),
             buildBreadcrumbSchema([
               { name: "Home", url: SITE_URL },
-              { name: "Loop", url: `${SITE_URL}/loop` },
+              { name: "Leverage", url: `${SITE_URL}/leverage` },
               { name: loopPageTitle(detail), url: canonicalUrl },
             ]),
             buildFaqSchema(loopFaqs(detail.market)),

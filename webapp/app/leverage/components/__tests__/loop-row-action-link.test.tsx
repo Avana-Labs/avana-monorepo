@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 const router = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
-  usePathname: () => "/loop",
+  usePathname: () => "/leverage",
   useRouter: () => ({ push: router.push, replace: vi.fn(), prefetch: vi.fn() }),
 }))
 vi.mock("next/link", () => ({
@@ -50,7 +50,7 @@ const marketOf = (url: string, action: string) => {
 function rowActionMarkets(rows: LoopMarketRow[]): { loop: string[]; deleverage: string[]; close: string[] } {
   router.push.mockClear()
   const { container } = render(<ExploreLoopsMarketsTable rows={rows} pageSize={rows.length} />)
-  const buttons = screen.getAllByRole("button", { name: "Loop" })
+  const buttons = screen.getAllByRole("button", { name: "Leverage" })
   expect(buttons).toHaveLength(rows.length)
   for (const button of buttons) fireEvent.click(button)
   const menu = (label: string, action: string) =>
@@ -111,8 +111,8 @@ describe("each Loop list row's action opens a loop market the app knows", () => 
       collateralFactor: 0.8,
     }))
     expect(listRows.map((row) => row.href)).toEqual([
-      "/loop/sepolia/uniswap-v4-loop-stable/gho-usdc?borrow=usdc",
-      "/loop/sepolia/uniswap-v4-loop-blue-chip/weth-usdt?borrow=usdt",
+      "/leverage/sepolia/uniswap-v4-loop-stable/gho-usdc?borrow=usdc",
+      "/leverage/sepolia/uniswap-v4-loop-blue-chip/weth-usdt?borrow=usdt",
     ])
     expectEveryActionOpens(listRows, loops.map((loop) => loop.id))
   })

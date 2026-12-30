@@ -8,7 +8,7 @@ const LATENCY_MS = 100
 /** Click to content on CI's slow two-core machine; a person's computer is several times faster. */
 const BUDGET_MS = 600
 const base = process.argv[2] ?? `http://localhost:${PORT}`
-const PAGES = ["/earn", "/borrow", "/loop", "/portfolio", "/rewards", "/umbrella", "/ask", "/"]
+const PAGES = ["/earn", "/borrow", "/leverage", "/portfolio", "/rewards", "/umbrella", "/ask", "/"]
 
 const server = process.argv[2]
   ? null
@@ -78,7 +78,7 @@ for (const [name, viewport] of [["desktop", { width: 1440, height: 900 }]]) {
       await page.waitForTimeout(1_200)
     }
   }
-  for (const [list, prefix] of [["/borrow", "/borrow/sandbox/collateral/"], ["/earn", "/earn/sandbox/"], ["/loop", "/loop/sandbox/"]]) {
+  for (const [list, prefix] of [["/borrow", "/borrow/sandbox/collateral/"], ["/earn", "/earn/sandbox/"], ["/leverage", "/leverage/sandbox/"]]) {
     await open(page, `header a[href="${list}"]`)
     await page.waitForTimeout(1_500)
     const link = `main a[href^="${prefix}"]`

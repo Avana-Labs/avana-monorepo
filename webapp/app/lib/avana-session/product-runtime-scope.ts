@@ -52,7 +52,7 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     }
   }
 
-  if (pathPrefix(pathname, "/loop") || action === "loop") {
+  if (pathPrefix(pathname, "/leverage") || action === "loop") {
     return {
       ...IDLE,
       walletSession: true,
@@ -85,7 +85,7 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     }
   }
 
-  if (pathPrefix(pathname, "/portfolio") || pathPrefix(pathname, "/dashboard")) {
+  if (pathPrefix(pathname, "/portfolio")) {
     // Consolidated portfolio surface: hydrate the Borrow/Lend sessions plus the rewards remote.
     return {
       ...IDLE,

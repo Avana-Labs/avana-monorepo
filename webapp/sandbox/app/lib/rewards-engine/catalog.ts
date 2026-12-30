@@ -118,7 +118,7 @@ export function buildDefaultRewardsCatalog(now = Date.now()): RewardTask[] {
       category: "new_user",
       tag: "borrow",
       title: "Repay a sandbox loan",
-      description: "Repay any borrow position you opened — a healthy loop in the demo world.",
+      description: "Repay any borrow position you opened — a healthy position in the demo world.",
       rewardAmount: 25,
       rewardSymbol: "AVA",
       actionLabel: "Repay on Borrow",
@@ -239,9 +239,9 @@ export function buildDefaultRewardsCatalog(now = Date.now()): RewardTask[] {
 export const REWARD_TASK_DEEP_LINKS: Record<string, string> = {
   "first-lend-deposit": "/earn",
   "first-borrow": "/borrow",
-  "first-multiply": "/loop",
+  "first-multiply": "/leverage",
   "first-repay": "/borrow",
-  "first-deleverage": "/loop",
+  "first-deleverage": "/leverage",
   "supply-5k-lend": "/earn",
 }
 

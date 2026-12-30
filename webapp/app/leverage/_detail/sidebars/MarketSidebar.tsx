@@ -30,7 +30,7 @@ const LOOP_TAB_IDS: readonly SidebarTab[] = LOOP_TAB_ITEMS.map((item) => item.id
 export function MarketSidebar({ detail, className, hideActions = false }: Props) {
   const { t } = useTranslation()
   return (
-    <aside className={cn(SIDEBAR_CLASS, className)} aria-label={`${t("Loop")} ${detail.hero.name}`}>
+    <aside className={cn(SIDEBAR_CLASS, className)} aria-label={`${t("Leverage")} ${detail.hero.name}`}>
       {hideActions ? null : <MarketActionRail detail={detail} className={RAIL_TOP} embedActions />}
     </aside>
   )
@@ -48,7 +48,7 @@ function MarketActionRail({ detail, className, embedActions = false }: Props & {
       items={LOOP_TAB_ITEMS}
       tab={tab}
       onTabChange={setTab}
-      ariaLabel="Loop actions"
+      ariaLabel="Leverage actions"
       className={className}
     >
       {(["loop", "deleverage", "close"] as const).map((kind) =>

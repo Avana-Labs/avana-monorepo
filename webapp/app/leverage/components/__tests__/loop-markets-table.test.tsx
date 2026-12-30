@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 const router = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
-  usePathname: () => "/loop",
+  usePathname: () => "/leverage",
   useRouter: () => ({ push: router.push, replace: vi.fn(), prefetch: vi.fn() }),
 }))
 vi.mock("next/link", () => ({
@@ -30,7 +30,7 @@ import { marketHref } from "@/app/lib/market-address/book"
 import { actionLinkState } from "@/app/lib/action-system/action-links"
 
 const row = (overrides: Partial<LoopMarketRow> = {}): LoopMarketRow => ({
-  href: "/loop/markets/usdc-usdt",
+  href: "/leverage/markets/usdc-usdt",
   category: "stable",
   swapFeeApr: "4.10%",
   protocol: "USDC / USDT",
@@ -83,26 +83,38 @@ describe("Loop markets table columns and row action", () => {
     const cell = container.querySelector("tbody tr")!.lastElementChild!
     expect(cell.getAttribute("class")).toContain("lg:table-cell")
     const button = cell.querySelector("button")!
-    expect(button.textContent).toBe("Loop")
+    expect(button.textContent).toBe("Leverage")
     for (const name of TABLE_ACTION_BUTTON.split(" ")) expect(button.getAttribute("class")).toContain(name)
-    // The list tables' row button: the loop icon (hidden from assistive tech) in front of the label "Loop".
-    expect(screen.getByRole("button", { name: "Loop" })).toBe(button)
+    // The list tables' row button: the loop icon (hidden from assistive tech) in front of the label "Leverage".
+    expect(screen.getByRole("button", { name: "Leverage" })).toBe(button)
     const content = button.firstElementChild
-    expect(content?.lastElementChild?.textContent).toBe("Loop")
+    expect(content?.lastElementChild?.textContent).toBe("Leverage")
     const icon = content?.firstElementChild
     expect(icon?.tagName.toLowerCase()).toBe("svg")
     expect(icon?.outerHTML).toBe(
       render(<ActionIcon label="loop" className="size-3.5 shrink-0" />).container.innerHTML,
     )
     fireEvent.click(button)
-    expect(router.push).toHaveBeenCalledWith("/loop/usdc-usdt/open")
-    expect(actionLinkState("/loop/usdc-usdt/open")?.market).toBe("usdc-usdt--usdt")
+    expect(router.push).toHaveBeenCalledWith("/leverage/sandbox/uniswap-v4-loop-stable/usdc-usdt?borrow=usdt&action=open")
+    expect(actionLinkState("/leverage/sandbox/uniswap-v4-loop-stable/usdc-usdt?borrow=usdt&action=open")?.market).toBe("usdc-usdt--usdt")
   })
 
   it("reads the market's id from its page link", () => {
     expect(loopMarketIdOf(marketHref("loop", "eth-usdt--usdt"))).toBe("eth-usdt--usdt")
-    expect(loopMarketIdOf("/loop/markets/eth-usdt--usdt")).toBe("eth-usdt--usdt")
-    expect(loopMarketIdOf("/loop/markets/a%3Ab--c")).toBe("a:b--c")
+    expect(loopMarketIdOf("/leverage/markets/eth-usdt--usdt")).toBe("eth-usdt--usdt")
+    expect(loopMarketIdOf("/leverage/markets/a%3Ab--c")).toBe("a:b--c")
+  })
+})
+
+// At 768-1023 the Borrowable column cut "Wrapped BTC" to "Wrapped …": there it names the ticker instead.
+describe("Loop table Borrowable name", () => {
+  it("shows the ticker below lg and the full name from lg", () => {
+    const { container } = render(<ExploreLoopsMarketsTable rows={[row({ asset: "WBTC" })]} pageSize={12} />)
+    const name = container.querySelector("tbody tr td:nth-child(3) a")!
+    const ticker = [...name.querySelectorAll("span.lg\\:hidden")].map((node) => node.textContent)
+    const full = [...name.querySelectorAll("span.lg\\:inline")].map((node) => node.textContent)
+    expect(ticker[0]).toBe("WBTC")
+    expect(full[0]).toBe("Wrapped BTC")
   })
 })
 

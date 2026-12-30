@@ -40,7 +40,7 @@ export const config = {
     },
     // The pages whose address holds a visitor's own words: "/earn/sandbox/x.txt" is a page, not a file.
     {
-      source: "/(actions|activity|ask|borrow|earn|loop|share|umbrella)/(.*)",
+      source: "/(actions|activity|ask|borrow|earn|leverage|share|umbrella)/(.*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
       ],

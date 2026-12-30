@@ -1,5 +1,5 @@
 /**
- * Curated token price curves — smooth trend + natural micro-moves (Tokens-style).
+ * Curated token price curves — smooth trend + natural micro-moves.
  */
 
 import { canonicalPriceUsd } from "@sandbox/app/lib/prices/canonical"

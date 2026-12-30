@@ -36,7 +36,7 @@ function kindAt(pathname: string): MarketAddressKind | null {
   if (parts[1] === "earn" && parts.length === 4) return "earn"
   if (parts[1] === "borrow" && parts[3] === "borrowable") return "asset"
   if (parts[1] === "borrow" && parts[3] === "collateral") return "pool"
-  if (parts[1] === "loop" && parts.length === 5) return "loop"
+  if (parts[1] === "leverage" && parts.length === 5) return "loop"
   return null
 }
 

@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test"
 import { deployedMarkets, marketPath } from "./helpers/market-routes"
 
-// An action page's link, at its readable address (/earn/usdc/deposit) or an old one (/actions/deposit).
-const ACTION_LINKS = 'a[href*="/pledge"], a[href*="/borrow/"][href$="/borrow"], a[href$="/repay"], a[href$="/remove"], a[href$="/collect"], a[href$="/deposit"], a[href$="/withdraw"], a[href^="/actions/"]'
+// An action page's link: at its market page's address (`?action=deposit`), a short one (/earn/deposit) or an old one (/actions/deposit).
+const ACTION_LINKS = 'a[href*="action="], a[href*="/pledge"], a[href*="/borrow/"][href$="/borrow"], a[href$="/repay"], a[href$="/remove"], a[href$="/collect"], a[href$="/deposit"], a[href$="/withdraw"], a[href^="/actions/"]'
 
 test("desktop guests configure market actions inside the sidebar", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })

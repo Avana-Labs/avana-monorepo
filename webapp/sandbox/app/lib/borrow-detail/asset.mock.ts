@@ -602,7 +602,7 @@ function buildAssetAbout(
 ): AboutCard {
   const about = fixture?.about ?? {
     description:
-      `${asset.name} (${asset.symbol}) is a core borrowable market in ${asset.spokeLabel} and a building block for directional hedges and LP carry loops within that spoke. ` +
+      `${asset.name} (${asset.symbol}) is a core borrowable market in ${asset.spokeLabel} and a building block for directional hedges and LP carry leverage within that spoke. ` +
       `${asset.subtitle} The borrow APY is influenced by utilization, reserve settings, and demand inside ${asset.spokeLabel}, so the page focuses on the live rate, the supply/borrow mix, and the latest risk posture.`,
     stats: [],
     history: [

@@ -1,7 +1,7 @@
 // Avana notifications service worker: shows a Web Push notification and opens its page on click.
 // Pushes carry only a title, a body and an app path; nothing else runs here.
 
-// A page's address before it moved (a receipt to /activity, Swap to /actions/swap): a
+// A page's address before it moved (a receipt to /activity, Swap to /actions/swap, Loop to /leverage): a
 // notification already shown, or sent by a backend not yet updated, still names it (the app reads its saved links the
 // same way, app/lib/stored-links.ts). A market's old address holds an id this worker cannot turn into today's, so it
 // opens the market's list.
@@ -11,7 +11,8 @@ const currentHref = (href) =>
     .replace(/^\/swap(?=[/?#]|$)/, "/actions/swap")
     .replace(/^\/(?:earn\/assets|lend\/markets|hub\/assets)(?:[/?#].*)?$/, "/earn")
     .replace(/^\/borrow\/(?:assets|collateral|markets)(?:[/?#].*)?$/, "/borrow")
-    .replace(/^\/loop\/markets(?:[/?#].*)?$/, "/loop")
+    .replace(/^\/loop\/markets(?:[/?#].*)?$/, "/leverage")
+    .replace(/^\/loop(?=[/?#]|$)/, "/leverage")
 
 /** A page of this app, never another site ("//host" is one); anything else opens the Portfolio. */
 const appHref = (href) => (typeof href === "string" && /^\/(?![/\\])/.test(href) ? currentHref(href) : "/portfolio")

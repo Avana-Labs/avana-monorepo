@@ -5,7 +5,7 @@ import type { LoopFeaturedMarket } from "@/app/lib/loop-system/types"
 
 const card = (marketId: string, seeded: boolean, values: number[]): LoopFeaturedMarket => ({
   marketId,
-  href: `/loop/markets/${marketId}`,
+  href: `/leverage/markets/${marketId}`,
   category: "stable",
   pairLabel: "USDC / USDT",
   token0Symbol: "USDC",
@@ -28,7 +28,7 @@ describe("Loop Featured carousel", () => {
     )
     expect(cards.map((node) => node.textContent).join(" ")).toContain("31.50%")
     expect(cards.filter((node) => node.textContent?.includes("Net APY"))).toHaveLength(2)
-    expect(cards.map((node) => node.getAttribute("href"))).toEqual(["/loop/markets/a", "/loop/markets/b"])
+    expect(cards.map((node) => node.getAttribute("href"))).toEqual(["/leverage/markets/a", "/leverage/markets/b"])
     // The seeded card is marked and draws a flat line through the middle.
     expect(cards[1]!.getAttribute("data-series-seeded")).toBe("true")
     expect(cards[0]!.getAttribute("data-series-seeded")).toBeNull()

@@ -4,7 +4,7 @@
 //   Earn          /earn/<network>/<token>
 //   Borrow token  /borrow/<network>/borrowable/<spoke>/<token>
 //   Borrow pool   /borrow/<network>/collateral/<spoke>/<pair>
-//   Loop          /loop/<network>/<spoke>/<pair>?borrow=<debt>
+//   Leverage      /leverage/<network>/<spoke>/<pair>?borrow=<debt>
 // <network> is the chain's slug ("sepolia") or "sandbox"; <spoke> the Spoke's name as the product shows it, without a
 // trailing "LPs"; <pair> the pool's token symbols joined by "-".
 
@@ -49,7 +49,7 @@ export const marketPath = {
   asset: (network: string, spoke: string, token: string) => `/borrow/${network}/borrowable/${spoke}/${tokenSegment(token)}`,
   pool: (network: string, spoke: string, pair: string) => `/borrow/${network}/collateral/${spoke}/${pair}`,
   /** Without the debt: a Loop pool's page for one debt token adds `?borrow=<debt>` (`loopPathWithDebt`). */
-  loop: (network: string, spoke: string, pair: string) => `/loop/${network}/${spoke}/${pair}`,
+  loop: (network: string, spoke: string, pair: string) => `/leverage/${network}/${spoke}/${pair}`,
 };
 
 export function loopPathWithDebt(loopPath: string, debtSymbol: string): string {

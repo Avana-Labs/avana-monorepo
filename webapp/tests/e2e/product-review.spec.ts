@@ -129,7 +129,7 @@ for (const width of [390, 1280]) {
     for (const [label, id] of [
       ["Earn", "lend"],
       ["Borrow", "borrow"],
-      ["Loop", "loop"],
+      ["Leverage", "loop"],
       ["Wallet", "wallet"],
     ] as const) {
       const tab = page.getByRole("tab", { name: new RegExp(`^${label}\\b`) })

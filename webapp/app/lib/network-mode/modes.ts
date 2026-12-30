@@ -130,8 +130,8 @@ const MODE_SCOPED_ROUTES = [
   "/borrow/sepolia/",
   "/earn/sandbox/",
   "/earn/sepolia/",
-  "/loop/sandbox/",
-  "/loop/sepolia/",
+  "/leverage/sandbox/",
+  "/leverage/sepolia/",
   "/activity/",
 ]
 
@@ -144,6 +144,6 @@ export function networkSwitchDestination(pathname: string, target: NetworkModeId
   const action = actionOfHref(pathname)
   if (action) return resolveActionCloseHref(action.product)
   if (!MODE_SCOPED_ROUTES.some((route) => pathname.startsWith(route))) return pathname
-  const product = pathname.match(/^\/(earn|borrow|loop)\//)?.[1]
+  const product = pathname.match(/^\/(earn|borrow|leverage)\//)?.[1]
   return product ? `/${product}` : "/portfolio"
 }

@@ -71,11 +71,11 @@ type Translate = (key: string) => string
 function loopCategoryLabel(t: Translate, category: LoopCategory) {
   switch (category) {
     case "stable":
-      return t("Stable Loops")
+      return t("Stable Leverage")
     case "blue-chip":
-      return t("Blue-chip Loops")
+      return t("Blue-chip Leverage")
     default:
-      return t("Smart Loops")
+      return t("Smart Leverage")
   }
 }
 
@@ -144,7 +144,7 @@ export function loopColumnVars(connected: boolean): Record<LoopFigure, CSSProper
 const LOOP_COLUMN_VARS = { connected: loopColumnVars(true), guest: loopColumnVars(false) }
 
 /**
- * The loop market a row's page link names: the market at its readable address (`/loop/<network>/<spoke>/<pair>?borrow=<debt>`),
+ * The loop market a row's page link names: the market at its readable address (`/leverage/<network>/<spoke>/<pair>?borrow=<debt>`),
  * else the id the link ends on.
  */
 export function loopMarketIdOf(href: string): string {
@@ -193,7 +193,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
   const [phoneFigure, setPhoneFigure] = React.useState<LoopPhoneFigure>("apy")
   const phoneFigures = [
     { id: "apy", label: t("Net APY") },
-    { id: "leverage", label: t("Leverage") },
+    { id: "leverage", label: t("Max leverage") },
     { id: "utilization", label: t("Utilization") },
   ] as const
   const query = search.trim().toLowerCase()
@@ -329,7 +329,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
           </div>
         ) : sortedRows.length === 0 ? (
           <div className="flex flex-col items-center gap-3 py-16 text-[14px] text-muted-foreground">
-            {t("No loops match these filters.")}
+            {t("No markets match these filters.")}
             <button
               type="button"
               className="rounded-full border border-border px-3 py-1 text-foreground"
@@ -392,7 +392,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
                 </th>
                 {connected && shownFrom(tier, "lg") ? <th className="hidden px-3 lg:table-cell">{t("Your deposit")}</th> : null}
                 {shownFrom(tier, "sm") ? header("asset", t("Borrowable"), "hidden sm:table-cell") : null}
-                {shownFrom(tier, "sm") ? header("leverage", t("Leverage"), "hidden text-end sm:table-cell lg:text-start") : null}
+                {shownFrom(tier, "sm") ? header("leverage", t("Max leverage"), "hidden text-end sm:table-cell lg:text-start") : null}
                 {/* Phones: a menu picking the one figure every row shows; Net APY first. */}
                 <th
                   className="px-3 text-end lg:text-start max-md:rounded-e-lg max-sm:overflow-hidden max-sm:px-2"
@@ -541,12 +541,25 @@ const LoopTableRow = React.memo(function LoopTableRow({
         <AssetCell
           className="w-full overflow-hidden"
           icon={<TokenIcon symbol={row.asset} size="md" eager={index < 4} />}
-          name={<span className="block truncate">{debtName}</span>}
+          // Below lg the narrow column cut long names ("Wrapped …"): it names the ticker, with the price under it.
+          name={
+            <span className="block truncate">
+              <span className="lg:hidden">{formatTokenDisplaySymbol(row.asset)}</span>
+              <span className="hidden lg:inline">{debtName}</span>
+            </span>
+          }
           caption={
-            <TokenTickerPriceLabel
-              symbol={row.asset}
-              noTicker={nameRepeatsTicker(debtName, formatTokenDisplaySymbol(row.asset))}
-            />
+            <>
+              <span className="block truncate lg:hidden">
+                <TokenTickerPriceLabel symbol={row.asset} noTicker />
+              </span>
+              <span className="hidden truncate lg:block">
+                <TokenTickerPriceLabel
+                  symbol={row.asset}
+                  noTicker={nameRepeatsTicker(debtName, formatTokenDisplaySymbol(row.asset))}
+                />
+              </span>
+            </>
           }
         />,
         "min-w-0 overflow-hidden",
@@ -603,7 +616,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
               router.push(actionPagePath("loop", "loop", { market: loopRowMarketId(row) }))
             }}
           >
-            <RowActionContent label={t("Loop")} action="loop" />
+            <RowActionContent label={t("Leverage")} action="loop" />
           </Button>
           <RowMoreMenu
             label={t("More actions")}
@@ -624,7 +637,7 @@ function useLoopPositionItems(row: LoopRow): RowMoreItem[] {
   const looped = positions?.find(
     (position) => position.marketSlug === row.poolSlug && !position.unpledged && position.debtValueUsd > 0,
   )
-  const params = { market: loopRowMarketId(row), ...(looped ? { position: looped.id } : {}), return: "/loop" }
+  const params = { market: loopRowMarketId(row), ...(looped ? { position: looped.id } : {}), return: "/leverage" }
   return [
     { label: t("Deleverage"), icon: "deleverage", href: actionPagePath("loop", "deleverage", params) },
     { label: t("Close"), icon: "close", href: actionPagePath("loop", "close", params) },

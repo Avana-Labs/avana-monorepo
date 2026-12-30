@@ -6,7 +6,7 @@ import { whenPageIdle } from "@/app/components/deferred-render"
 import { canLoadSpeculatively } from "@/app/lib/performance/speculative-loading"
 import { useOptionalRouter } from "@/app/lib/navigation/use-optional-router"
 
-export const WARM_PAGES = ["/", "/borrow", "/earn", "/loop", "/portfolio", "/umbrella", "/rewards", "/ask"] as const
+export const WARM_PAGES = ["/", "/borrow", "/earn", "/leverage", "/portfolio", "/umbrella", "/rewards", "/ask"] as const
 
 /** At the latest this long (ms) after the page loads, on a page that never goes idle. */
 const WARMUP_TIMEOUT_MS = 2_000

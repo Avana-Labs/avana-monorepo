@@ -8,5 +8,5 @@ export default function LoopError({ error, reset }: { error: Error; reset: () =>
     if (process.env.NODE_ENV !== "production") console.error(error)
   }, [error])
 
-  return <RouteErrorFallback onRetry={reset} error={error} homeHref="/loop" homeLabel="Back to loop" />
+  return <RouteErrorFallback onRetry={reset} error={error} homeHref="/leverage" homeLabel="Back to Leverage" />
 }

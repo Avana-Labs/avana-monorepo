@@ -20,7 +20,7 @@ import {
   detailAnalyticsSectionClass,
   detailAnalyticsStackClass,
 } from "@/app/components/detail-page-primitives"
-import { MarketHero, MarketHeroIdentity, MarketHeroLinks, MarketSidebar } from "@/app/loop/_detail"
+import { MarketHero, MarketHeroIdentity, MarketHeroLinks, MarketSidebar } from "@/app/leverage/_detail"
 import { DetailSidebarSession } from "@/app/components/action-page/detail-sidebar-session"
 import { useExactCompact } from "@/app/lib/currency/use-exact-compact"
 import { buildLoopKeyStatistics, type LoopMarketDetail } from "@/app/lib/loop-system/detail"
@@ -33,6 +33,7 @@ import { useActiveChainExplorerBase } from "@/app/lib/activity/receipt-links"
 import { explorerAddressUrl } from "@/app/lib/detail-page/oracle-view"
 import type { AboutCard } from "@/app/lib/borrow-detail/types"
 import { marketHref } from "@/app/lib/market-address/book"
+import { normalizeBorrowTokenSymbol } from "@/app/lib/borrow-market-rows"
 
 const RiskSection = dynamic(
   () => import("@/app/borrow/_detail/pool-sections/RiskSection").then((mod) => mod.RiskSection),
@@ -115,11 +116,14 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
   const seedRows = React.useMemo(() => detail.transactions.map(mapLoopTxRow), [detail.transactions])
   const ownMarketId = session?.positions.find((position) => position.marketSlug === detail.market.poolSlug)?.marketId
   const ownSlug = detail.bands.find((band) => band.marketId === ownMarketId)?.slug
+  // The pair as the Loop list and the title name it ("WETH / USDT", never "ETH / USDT").
+  const token0Symbol = normalizeBorrowTokenSymbol(detail.market.token0.symbol)
+  const token1Symbol = normalizeBorrowTokenSymbol(detail.market.token1.symbol)
 
   return (
     <DetailPageFrame
-      crumbLabel={t("Loop")}
-      crumbHref="/loop"
+      crumbLabel={t("Leverage")}
+      crumbHref="/leverage"
       name={translateLoopMarketTitle(t, detail.market.pairLabel, detail.market.debt.symbol)}
       identity={<MarketHeroIdentity detail={detail} className="pb-0" />}
       crumbLinks={<MarketHeroLinks detail={detail} />}
@@ -147,7 +151,7 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
           debt: detail.market.debt.symbol,
         }}
         // The app's price for each token and the market's own chain, as the Borrow pages pass them: one ETH price and one feed (Chainlink ETH / USD) for the same asset.
-        afterParameters={<DetailOracle scope="loop" slug={detail.market.poolSlug} symbol={detail.market.token0.symbol} pairSymbol={detail.market.token1.symbol} priceUsd={null} chain={chainName(detail.market.chainId) ?? detail.pool?.hero.chain} loanSymbol={detail.market.debt.symbol} />}
+        afterParameters={<DetailOracle scope="loop" slug={detail.market.poolSlug} symbol={token0Symbol} pairSymbol={token1Symbol} priceUsd={null} chain={chainName(detail.market.chainId) ?? detail.pool?.hero.chain} loanSymbol={detail.market.debt.symbol} />}
         about={about}
         aboutLinks={{ xUrl: detail.pool?.hero.xUrl }}
         aboutTitle={t("About {name}").replace("{name}", detail.hero.name)}
@@ -180,8 +184,8 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
             ) : null}
             <CollateralBandsSection
               bands={detail.bands}
-              token0Symbol={detail.market.token0.symbol}
-              token1Symbol={detail.market.token1.symbol}
+              token0Symbol={token0Symbol}
+              token1Symbol={token1Symbol}
               ownSlug={ownSlug}
               // Key Statistics cover every band (Total Deposits $7.42M); this section shows one ($4.6M), so it says so, as on the Borrow pool page. Every band carries the market's own Max LTV (73%).
               keyStatisticsAddBands
@@ -195,7 +199,7 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
         className="pt-0"
       />
 
-      <section aria-label={t("Loop market analytics")} className={detailAnalyticsSectionClass}>
+      <section aria-label={t("Leverage market analytics")} className={detailAnalyticsSectionClass}>
         <DeferredDetailContent className={detailAnalyticsStackClass}>
           <LoopAnalyticsStack detail={detail} seedRows={seedRows} sessionRows={sessionRows} />
         </DeferredDetailContent>

@@ -93,7 +93,7 @@ export const INTENT_ACTIONS: Readonly<Record<string, string>> = {
   claimFees: "Collect fees",
   approve: "Approve",
   swap: "Swap",
-  loop: "Loop",
+  loop: "Leverage",
   close: "Close",
   stake: "Stake",
   unstake: "Unstake",
@@ -124,7 +124,7 @@ const LEGACY_ACTIONS: Readonly<Record<string, string>> = {
   "Fee claim": "Collect fees",
   Approval: "Approve",
   Swap: "Swap",
-  Loop: "Loop",
+  Loop: "Leverage",
   "Loop close": "Close",
   Stake: "Stake",
   Unstake: "Unstake",
@@ -159,7 +159,9 @@ export function notificationPhrase(text: string): NotificationPhrase | null {
   }
   for (const [pattern, key] of OUTCOMES) {
     const action = pattern.exec(text)?.[1];
+    // An action saved under an older name (Loop) reads as today's (Leverage).
     if (action && ACTIONS.has(action)) return { key, action };
+    if (action && LEGACY_ACTIONS[action] && ACTIONS.has(LEGACY_ACTIONS[action])) return { key, action: LEGACY_ACTIONS[action] };
   }
   for (const [pattern, key] of LEGACY_OUTCOMES) {
     const action = LEGACY_ACTIONS[pattern.exec(text)?.[1] ?? ""];
