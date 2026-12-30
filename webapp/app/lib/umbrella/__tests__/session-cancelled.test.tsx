@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react"
 import type { ReactNode } from "react"
+import { UserRejectedRequestError } from "viem"
 import { describe, expect, it, vi } from "vitest"
 import { SEND_CANCELLED, SendCancelledError } from "@/app/lib/routers/send-messages"
 import type { UmbrellaDeployment } from "../deployment"
@@ -36,5 +37,18 @@ describe("an Umbrella send turned down in the wallet", () => {
       expect(await result.current.act(result.current.entries[0]!, "stake", 1n)).toBe(false)
     })
     expect(result.current.transaction).toMatchObject({ phase: "error", error: expected })
+  })
+
+  // A claim asks for the RewardsController's claim signature before its transaction: turning either down is a cancel.
+  it.each([
+    ["the claim signature", new UserRejectedRequestError(new Error("User rejected the request."))],
+    ["the claim transaction", Object.assign(new Error("User denied transaction signature."), { code: 4001 })],
+  ])("records a claim whose %s was turned down as cancelled", async (_name, error) => {
+    send.error = error
+    const { result } = renderHook(() => useUmbrella(), { wrapper })
+    await act(async () => {
+      expect(await result.current.act(result.current.entries[0]!, "claim")).toBe(false)
+    })
+    expect(result.current.transaction).toMatchObject({ action: "claim", phase: "error", error: SEND_CANCELLED })
   })
 })
