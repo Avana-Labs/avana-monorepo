@@ -316,6 +316,30 @@ describe("Ask AI voice", () => {
     }
   })
 
+  it("the browser's speech failing as it opens: the recording goes on and Stop waits for the server's words", async () => {
+    vi.useFakeTimers()
+    try {
+      Object.assign(window, { MediaRecorder: FakeMediaRecorder })
+      backend.on = true
+      backend.action.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve({ text: "Show my Umbrella stake." }), 2500)))
+      render(<Harness />)
+      await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+      act(() => {
+        FakeRecognition.last.onerror?.({ error: "not-allowed" })
+        FakeRecognition.last.onend?.()
+      })
+      await act(async () => void vi.advanceTimersByTime(3000))
+      expect(screen.getByTestId("ask-ai-voice-stop")).toBeTruthy()
+      await act(async () => fireEvent.click(screen.getByTestId("ask-ai-voice-stop")))
+      await act(async () => void vi.advanceTimersByTime(3000))
+      await flush()
+      expect(input().value).toBe("Show my Umbrella stake.")
+      expect(screen.getByTestId("ask-ai-mic").getAttribute("data-voice-error")).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("a yes said while another tab is in front answers no card", async () => {
     const w = window as unknown as Record<string, unknown>
     w[ASK_AI_PENDING_PROPOSAL] = true

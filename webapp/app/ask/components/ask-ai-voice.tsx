@@ -492,6 +492,8 @@ export function useVoiceInput({
     let assigned = 0
     /** The browser's words of each part the server is writing, in order. */
     const inFlight = new Map<number, string>()
+    /** Parts whose browser words went in when a stop stopped waiting: the server's words for them come too late. */
+    const stoodIn = new Set<number>()
     let wroteAny = false
     let failed: VoiceError | null = null
     let lastHeard = Date.now()
@@ -510,6 +512,8 @@ export function useVoiceInput({
     }
 
     const Speech = speechServiceDown ? null : speechRecognition()
+    /** The browser's live words are coming in. It can stop mid-way (no speech service): the server's are then the only ones. */
+    let browserLive = Boolean(Speech)
     const stopLevel = listenLevel(mic, (level) => {
       setWave((prev) => [...prev.slice(-(WAVE_SAMPLES - 1)), level])
       tape?.level(level)
@@ -562,13 +566,14 @@ export function useVoiceInput({
         const last = tape.stop()
         closeMic()
         // With live words from the browser a late part has a stand-in; without, the server's is the only one.
-        const result = await Promise.race([last, new Promise<null>((resolve) => setTimeout(() => resolve(null), Speech ? POLISH_TIMEOUT_MS : SERVER_ONLY_TIMEOUT_MS))])
+        const result = await Promise.race([last, new Promise<null>((resolve) => setTimeout(() => resolve(null), browserLive ? POLISH_TIMEOUT_MS : SERVER_ONLY_TIMEOUT_MS))])
         // The server's words of the last part answered the card meanwhile.
         if (settled) return
-        late = result === null && !Speech
-        if (result?.failed && !Speech && !wroteAny) failed = "failed"
+        late = result === null && !browserLive
+        if (result?.failed && !browserLive && !wroteAny) failed = "failed"
       }
       // Parts the server did not write in time: the browser's words for them stand in, in order.
+      for (const part of inFlight.keys()) stoodIn.add(part)
       const rest = [...inFlight.values(), unwritten()].filter(Boolean).join(" ")
       inFlight.clear()
       assigned = wordCount(spoken)
@@ -629,7 +634,7 @@ export function useVoiceInput({
         tape = recordTape(mic, {
           transcribe: (part) => serverTranscript(part, dictation),
           measured: stopLevel !== null,
-          softCuts: !Speech,
+          softCuts: () => !browserLive,
           eager: () => !wroteAny && inFlight.size === 0 && inView() && hasPendingProposal(),
           // The browser's words so far belong to the part that just ended.
           onCut: (part) => {
@@ -647,7 +652,7 @@ export function useVoiceInput({
             if (owned.delete(part) || over === "dropped") return
             // Written after the stop gave up waiting, with no browser words standing in: they still go in the box,
             // unless the box was sent meanwhile.
-            if (settled) return void (!Speech && text && !draft.sent && insert(text))
+            if (settled) return void (!stoodIn.has(part) && text && !draft.sent && insert(text))
             // The server's words alone are a yes or no to the card (the browser may have none): it answers the card.
             if (text && !wroteAny && inFlight.size === 0 && (over || lastHeard <= ended) && answersCard(text) && answerCard(text)) return
             // The server could not write it, or heard nothing where the browser heard words: the browser's words go in.
@@ -722,8 +727,13 @@ export function useVoiceInput({
     /** The browser cannot listen any more: the recording goes on alone, or what was heard stays. */
     const withoutEngine = () => {
       recognition = null
+      browserLive = false
       lastHeard = Date.now()
-      if (tape) return
+      // The recording goes on, so the mic works: the browser's own failure is not the person's.
+      if (tape) {
+        failed = null
+        return
+      }
       over = "kept"
       void settle()
     }
