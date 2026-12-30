@@ -108,7 +108,7 @@ describe("Borrow's Spokes on desktop open on the link's tab", () => {
 // A collateral row's premium was its share of the borrow rate ("Premium: 0.20%" for 20 bps, "Premium 50%"): it reads as
 // one "+X%", the APY it adds to a borrow of the asset a Borrow from the pool opens with.
 describe("Borrow's collateral rows read their premium as the APY it adds", () => {
-  it("reads one +X% on the first Spoke asset the pool lends, never a range or Premium N%", () => {
+  it("reads Premium +X% on the first Spoke asset the pool lends, never a range or the Premium N% scale", () => {
     window.history.replaceState(null, "", "/borrow")
     const assets = [
       { id: "weth", spokeId: SPOKE, symbol: "WETH", borrowApr: 2, riskPremiumRange: null },
@@ -130,9 +130,10 @@ describe("Borrow's collateral rows read their premium as the APY it adds", () =>
     const section = within(view.getByTestId("borrow-spoke-section"))
     const label = collateralPremiumLabel(2_500, 4)!
     expect(label.replace(/[\u2066-\u2069]/g, "")).toMatch(/^\+\d+\.\d{2}%$/)
-    expect(section.getAllByText(label).length).toBeGreaterThan(0)
+    // Named on the hover: "Premium +0.82%", the APY the premium adds, never "Premium 25%".
+    expect(section.getAllByText(`Premium ${label}`).length).toBeGreaterThan(0)
     expect(section.queryByText(/–/)).toBeNull()
-    expect(section.queryByText(/Premium/)).toBeNull()
+    expect(section.queryByText(/Premium \d/)).toBeNull()
   })
 
   it("shows no premium figure for a Spoke with no borrow rate read", () => {

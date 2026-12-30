@@ -182,10 +182,11 @@ function CollateralAssetCell({
   // A pool whose hook sets its fee has no tier: its caption says so, next to a plain pool of the same pair.
   const venue = (pool.feeTier && localizeFigureLabel(t(pool.feeTier))) || (pool.loopPool ? t("Dynamic fee") : "")
   // Every row with a fee tier flips on hover, as Earn's rows do, to the APY its premium adds to a borrow of the asset a
-  // Borrow from it opens with ("+0.47%", the green "+X%" of the borrow rates): a zero premium reads "+0.00%", never a row
-  // that stays still beside rows that move. A Spoke with no borrow rate read has no figure to show.
+  // Borrow from it opens with, named: "Premium +0.47%". A zero premium reads "Premium +0.00%", never a row that stays
+  // still beside rows that move. A Spoke with no borrow rate read has no figure to show.
   const debt = collateralDefaultBorrowAsset(pool, spokeAssets)
-  const premium = collateralPremiumLabel(pool.riskPremiumBps, debt ? borrowableBaseAprPct(debt) : undefined)
+  const premiumFigure = collateralPremiumLabel(pool.riskPremiumBps, debt ? borrowableBaseAprPct(debt) : undefined)
+  const premium = premiumFigure ? `${t("Premium")} ${premiumFigure}` : null
   const icon = (visual: BorrowPoolRow["visuals"][number]) => (
     <TokenBubble visual={visual} size="lg" ring={false} className={cn(visual.iconUrl && "bg-transparent", ASSET_ICON_CLASS)} />
   )
