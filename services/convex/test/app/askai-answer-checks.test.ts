@@ -219,3 +219,11 @@ describe("3b: a 'best Loop' question with no rate word reads the markets", () =>
       expect(routeAskAITurn(q).tools, q).not.toContain("search_markets")
   })
 })
+
+describe("a question about a risk premium", () => {
+  it("is answered from the Borrow rows, never the Earn market", () => {
+    const answer = pageMarketsAnswer(SEPOLIA_ROWS, "Which USDC has the lowest premium?")
+    expect(answer.markets.length).toBeGreaterThan(0)
+    expect(answer.markets.some((row) => row.kind === "earn")).toBe(false)
+  })
+})

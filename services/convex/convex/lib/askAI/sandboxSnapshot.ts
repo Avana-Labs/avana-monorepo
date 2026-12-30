@@ -920,7 +920,9 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
   const text = prompt.toLowerCase()
   const words = new Set(text.split(/[^a-z0-9.]+/).filter(Boolean))
   const wantsLoop = /\b(?:loops?|looping|leverage|multipl\w*)\b|(?<!\p{L})(?:boucles?|apalancamiento|levier|hebel\p{L}*|hefboom|alavancagem|kaldıraç\p{L}*|петл\p{L}*|плеч\p{L}*|الرافعة|लूप)(?!\p{L})|循环|循環|杠杆|槓桿|ループ|レバレッジ|루프|레버리지/u.test(text)
-  const wantsBorrow = !wantsLoop && (/\b(?:borrow\w*|debt|loans?|draw cap|cheapest|spokes?)\b/.test(text) || BORROW_WORDS.test(text))
+  // A risk premium is what a borrower pays: asked about one without a word for depositing, the question is about borrowing.
+  const premiumAsked = /\bpremiums?\b/.test(text) && !/\b(?:earn\w*|supply|supplying|deposit\w*|lend\w*)\b/.test(text) && !DEPOSIT_WORDS.test(text)
+  const wantsBorrow = !wantsLoop && (premiumAsked || /\b(?:borrow\w*|debt|loans?|draw cap|cheapest|spokes?)\b/.test(text) || BORROW_WORDS.test(text))
   const wantsYield = (/\b(?:earn\w*|yields?|apy|supply|supplying|deposit\w*|lend\w*|interest)\b/.test(text) || DEPOSIT_WORDS.test(text)) && !wantsBorrow
   const kindWanted = wantsLoop ? "loop" : wantsBorrow ? "borrow" : wantsYield ? "earn" : null
   const loopByCost = /\b(?:cheapest|lowest|cheaper)\b/.test(text)
