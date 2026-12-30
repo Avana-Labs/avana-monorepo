@@ -24,7 +24,7 @@ import {
   type AccountTableColumn,
 } from "./account-table"
 import { SpokeGroupSection } from "./group-primitives"
-import { LP_ACTION_PX, LpTable, type LpTableColumn } from "./lp-table"
+import { LP_ACTION_PX, LpTable, useLpIndexCellClass, type LpTableColumn } from "./lp-table"
 
 function Bar({ className }: { className?: string }) {
   return <Skeleton className={cn("inline-block h-[1em] rounded-xs align-middle", className)} />
@@ -46,7 +46,7 @@ function SpokeGroupLoading({ columns }: { columns: readonly LpTableColumn[] }) {
         </div>
       }
     >
-      <LpTableLoading columns={columns} actionPx={LP_ACTION_PX.chipAndChevron} />
+      <LpTableLoading columns={columns} actionPx={LP_ACTION_PX.borrowAndChevron} />
     </SpokeGroupSection>
   )
 }
@@ -87,6 +87,7 @@ function AccountRowLoading({ cellCount }: { cellCount: number }) {
 }
 
 function LpRowLoading({ cellCount, chevron }: { cellCount: number; chevron: boolean }) {
+  const indexCellClass = useLpIndexCellClass()
   return (
     <tr
       className={cn(
@@ -95,6 +96,11 @@ function LpRowLoading({ cellCount, chevron }: { cellCount: number; chevron: bool
       )}
       data-testid="portfolio2-account-row-loading"
     >
+      {indexCellClass != null ? (
+        <td className={indexCellClass}>
+          <Bar className="w-3" />
+        </td>
+      ) : null}
       <td className="py-2 ps-4 pe-3 max-md:w-full max-md:p-0">
         <div className="flex min-w-0 items-center gap-3">
           <Skeleton className="size-8 shrink-0 rounded-full" />
@@ -132,7 +138,7 @@ function LpTableLoading({ columns, actionPx }: { columns: readonly LpTableColumn
   return (
     <LpTable columns={columns} actionPx={actionPx}>
       {[0, 1].map((index) => (
-        <LpRowLoading key={index} cellCount={columns.length} chevron={actionPx === LP_ACTION_PX.chipAndChevron} />
+        <LpRowLoading key={index} cellCount={columns.length} chevron={actionPx !== LP_ACTION_PX.chip} />
       ))}
     </LpTable>
   )

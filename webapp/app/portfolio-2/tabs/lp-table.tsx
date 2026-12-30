@@ -12,6 +12,7 @@ import { shownMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { HEALTH_BANDS } from "@/app/lib/health/health-factor-bands"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
+import { FitLine } from "@/app/lib/ui/fit-line"
 import { FitText } from "@/app/lib/ui/fit-text"
 import {
   ASSET_CELL_GAP_CLASS,
@@ -23,55 +24,84 @@ import {
   TABLE_HEADER_ROW_CLASS,
   TABLE_ROW_CLASS,
 } from "@/app/lib/ui/type-scale"
-import { TABLE_BASE, TABLE_FIXED, TABLE_ROW_HOVER_BG } from "@/app/lib/ui/table-row-hover"
+import {
+  TABLE_BASE,
+  TABLE_COLUMN_MIN_PX,
+  TABLE_DASHBOARD_INDEX_PADDING,
+  TABLE_FIXED,
+  TABLE_ROW_HOVER_BG,
+} from "@/app/lib/ui/table-row-hover"
 import { evenGapColWidths, type EvenGapColumn } from "@/app/lib/ui/even-column-gaps"
 import { cn } from "@/lib/utils"
 import { usageLevel, type LpAccountFigures, type UsageLevel } from "../lp-account-model"
 import { BAND_FILL, HealthChip, StatusPill, VenueIcon } from "./group-primitives"
 
-/* The Portfolio's LP tables (Borrow's accounts, Loop's loops and markets, Wallet's pools) (lp-row-final): a # column only where asked (`numbered`: Wallet's pools); an asset cell of exactly two lines, never cut (the pair, then the venue's logo and the pool's kind); figures sized so the longest real names and numbers ("WETH / WBTC / USDC", "$17,482,961.37") fit whole in the page's 732px main column; one row button, and a chevron that opens the account's own grey card under the row. */
+/* The Portfolio's LP tables (Borrow's accounts, Loop's loops and markets, Wallet's pools) (lp-row-final): the Tokens table's # column and 34px header strip (AccountTable's pieces); an asset cell of exactly two lines, never cut (the pair, then the venue's logo and the pool's kind); figures sized so the longest real names and numbers ("WETH / WBTC / USDC", "$17,482,961.37") fit whole in the page's 732px main column; one row button, and a chevron that opens the account's own grey card under the row. */
 
 const LpExpandAllContext = createContext<{ open: boolean; version: number } | null>(null)
 
 export type LpTableColumn = { id: string; label: ReactNode; px: number; wideOnly?: boolean }
 
 const LpColumnsContext = createContext<readonly LpTableColumn[]>([])
-const LpNumberedContext = createContext(false)
+/** The # cell's classes, or null in a table without one. */
+const LpIndexContext = createContext<string | null>(null)
 
 /** The # column, as the Tokens table's above it. */
-const LP_INDEX_PX = 48
+const LP_INDEX_PX = TABLE_COLUMN_MIN_PX.indexCompact
 
 const WIDE_ONLY_CLASS = "lg:max-xl:hidden"
 
-export const LP_ACTION_PX = { chip: 104, chipAndChevron: 180 } as const
+/** The row's button and its 16px end; with a ⋯ menu beside it (20px apart, 32px wide), the widest button's ("Leverage", about 95px; "Borrow" keeps the 88px floor). */
+export const LP_ACTION_PX = { chip: 104, chipAndChevron: 164, borrowAndChevron: 156 } as const
 
 const VALUE_CELL_PADDING = "px-3 py-2"
 const ASSET_CELL_PADDING = "py-2 ps-4 pe-3"
 const ACTION_CELL_PADDING = "py-2 ps-0 pe-4"
+/** The # cell, the Tokens table's own (AccountTable's): its padding over a muted number, and none on a phone. */
+const INDEX_CELL_CLASS = cn(TABLE_DASHBOARD_INDEX_PADDING, TABLE_CELL_INDEX_CLASS, "max-md:hidden")
 
 /** The longest real pair beside its icons ("WETH / WBTC / USDC"), its padding included. */
 const LP_ASSET_PX = 224
 const LP_ROW_PX = { full: 732, lg: 595 } as const
 
+/**
+ * The `<col>` widths at the full row and from 1024 to 1279, and whether the # fits that narrower row too: where it
+ * would leave the pair less than its width, it gives way there, as the Tokens table's does. `assetTakesSpare` keeps
+ * the figures to their content and gives the Asset column the row's spare width (a long second line, "Blue-chip · GHO
+ * debt", stays whole).
+ */
 export function lpColumnWidths(
   columns: readonly LpTableColumn[],
   actionPx: number,
-  numbered = false,
-): { base: string; lg: string }[] {
-  const widthsAt = (shown: readonly LpTableColumn[], rowPx: number) => {
+  numbered = true,
+  assetTakesSpare = false,
+): { widths: { base: string; lg: string }[]; indexAtLg: boolean } {
+  const kept = columns.filter((column) => !column.wideOnly)
+  const contentPx = (shown: readonly LpTableColumn[]) =>
+    LP_ASSET_PX + shown.reduce((sum, column) => sum + column.px, 0) + actionPx
+  const indexAtLg = numbered && LP_INDEX_PX + contentPx(kept) <= LP_ROW_PX.lg
+  const widthsAt = (shown: readonly LpTableColumn[], rowPx: number, indexed: boolean) => {
     const sized: EvenGapColumn[] = [
-      ...(numbered ? [{ role: "fixed", width: LP_INDEX_PX } as EvenGapColumn] : []),
+      ...(indexed ? [{ role: "fixed", width: LP_INDEX_PX } as EvenGapColumn] : []),
       { role: "identity", width: LP_ASSET_PX },
-      ...shown.map((column): EvenGapColumn => ({ role: "figure", width: column.px })),
+      ...shown.map((column): EvenGapColumn => ({ role: assetTakesSpare ? "fixed" : "figure", width: column.px })),
       { role: "fixed", width: actionPx },
     ]
     return evenGapColWidths(sized, rowPx)
   }
-  const kept = columns.filter((column) => !column.wideOnly)
-  const base = widthsAt(columns, LP_ROW_PX.full)
-  const lg = widthsAt(kept, LP_ROW_PX.lg)
+  const base = widthsAt(columns, LP_ROW_PX.full, numbered)
+  const lg = widthsAt(kept, LP_ROW_PX.lg, indexAtLg)
   const first = numbered ? 2 : 1
-  return columns.map((column, index) => ({ base: base[index + first], lg: lg[kept.indexOf(column) + first] }))
+  const firstLg = indexAtLg ? 2 : 1
+  return {
+    widths: columns.map((column, index) => ({ base: base[index + first], lg: lg[kept.indexOf(column) + firstLg] })),
+    indexAtLg,
+  }
+}
+
+/** The # cell's classes in this table (null without one), for a row drawn outside LpTableRow (its loading row). */
+export function useLpIndexCellClass(): string | null {
+  return useContext(LpIndexContext)
 }
 
 export function LpTable({
@@ -79,26 +109,32 @@ export function LpTable({
   assetLabel,
   actionLabel,
   actionPx,
-  numbered = false,
+  numbered = true,
+  assetTakesSpare = false,
   children,
 }: {
   columns: readonly LpTableColumn[]
+  /** Every Portfolio table numbers its rows, from 1 in each table. */
   numbered?: boolean
   assetLabel?: ReactNode
   actionLabel?: string
   actionPx: number
+  /** The Asset column takes the row's spare width, the figures their content's (`lpColumnWidths`). */
+  assetTakesSpare?: boolean
   children: ReactNode
 }) {
   const { t } = useTranslation()
   const [expandAll, setExpandAll] = useState({ open: false, version: 0 })
-  const widths = lpColumnWidths(columns, actionPx, numbered)
+  const { widths, indexAtLg } = lpColumnWidths(columns, actionPx, numbered, assetTakesSpare)
+  const indexGivesWay = numbered && !indexAtLg && WIDE_ONLY_CLASS
+  const indexCellClass = numbered ? cn(INDEX_CELL_CLASS, indexGivesWay) : null
   return (
     <LpExpandAllContext.Provider value={expandAll}>
     <LpColumnsContext.Provider value={columns}>
-    <LpNumberedContext.Provider value={numbered}>
+    <LpIndexContext.Provider value={indexCellClass}>
     <table className={cn(TABLE_FIXED, TABLE_BASE, "max-md:block")} data-testid="portfolio2-lp-table">
       <colgroup className="max-md:hidden">
-        {numbered ? <col style={{ width: LP_INDEX_PX }} /> : null}
+        {numbered ? <col style={{ width: LP_INDEX_PX }} className={cn(indexGivesWay)} /> : null}
         <col />
         {columns.map((column, index) => (
           <col
@@ -111,8 +147,12 @@ export function LpTable({
       </colgroup>
       <thead className="max-md:hidden">
         <tr className={TABLE_HEADER_ROW_CLASS}>
-          {numbered ? <th className={cn(TABLE_HEADER_CELL_CLASS, "ps-4 pe-2")}>#</th> : null}
-          <th className={cn(TABLE_HEADER_CELL_CLASS, numbered ? "px-3" : "ps-4 pe-3")}>{assetLabel ?? t("Asset")}</th>
+          {numbered ? (
+            <th className={cn(TABLE_HEADER_CELL_CLASS, TABLE_DASHBOARD_INDEX_PADDING, indexGivesWay)}>#</th>
+          ) : null}
+          <th className={cn(TABLE_HEADER_CELL_CLASS, "ps-4 pe-3", indexGivesWay && "lg:max-xl:rounded-s-lg")}>
+            {assetLabel ?? t("Asset")}
+          </th>
           {columns.map((column) => (
             <th key={column.id} className={cn(TABLE_HEADER_CELL_CLASS, "px-3", column.wideOnly && WIDE_ONLY_CLASS)}>
               {column.label}
@@ -121,15 +161,16 @@ export function LpTable({
           <th className={cn(TABLE_HEADER_CELL_CLASS, "ps-0 pe-4 text-end")}>
             <span className="sr-only">{actionLabel ?? t("Quick actions")}</span>
             {/* Rows end on their button and ⋯ as /lend, /borrow and /loop do; this one chevron opens or closes every
-                account's card (a row's tap opens its own). The wallet's pools have no card to open, so none there. */}
-            {actionPx === LP_ACTION_PX.chipAndChevron ? (
+                account's card (a row's tap opens its own). The wallet's pools have no card to open, so none there. Its
+                32px circle overlaps the strip's 6px insets, so the strip keeps the Tokens table's 34px. */}
+            {actionPx !== LP_ACTION_PX.chip ? (
             <button
               type="button"
               aria-expanded={expandAll.open}
               aria-label={expandAll.open ? t("Hide details") : t("Show details")}
               onClick={() => setExpandAll((current) => ({ open: !current.open, version: current.version + 1 }))}
               data-testid="portfolio2-lp-chevron"
-              className="ms-auto grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="-my-1.5 ms-auto grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ChevronDown className={cn("size-5 transition-transform", expandAll.open && "rotate-180")} strokeWidth={2.2} />
             </button>
@@ -139,7 +180,7 @@ export function LpTable({
       </thead>
       <tbody className="max-md:block">{children}</tbody>
     </table>
-    </LpNumberedContext.Provider>
+    </LpIndexContext.Provider>
     </LpColumnsContext.Provider>
     </LpExpandAllContext.Provider>
   )
@@ -156,9 +197,11 @@ export function LpAssetCell({
   pair: ReactNode
   venue: string
   detail: ReactNode
-  /** What the second line reads where a text `detail` does not fit whole. */
+  /** What the second line reads where a text `detail` does not fit whole; by default its first part ("Slipstream" of "Slipstream · 0.05%"), so it is never cut. */
   detailShort?: string
 }) {
+  const short =
+    detailShort ?? (typeof detail === "string" && detail.includes(" · ") ? detail.split(" · ")[0] : undefined)
   return (
     <span className={cn("flex min-w-0 items-center", ASSET_CELL_GAP_CLASS)} data-testid="portfolio2-lp-asset">
       <span className="flex shrink-0 items-center">{icon}</span>
@@ -167,9 +210,9 @@ export function LpAssetCell({
         <span className={cn("flex min-w-0 items-center gap-1.5 whitespace-nowrap", TABLE_CAPTION_CLASS)}>
           <VenueIcon venue={venue} size="sm" />
           {detail ? (
-            <span className={cn("min-w-0 truncate", detailShort && "flex-1")} title={typeof detail === "string" ? detail : undefined}>
-              {detailShort && typeof detail === "string" ? (
-                <FitText text={detail} short={detailShort} className="truncate" />
+            <span className={cn("min-w-0 truncate", short && "flex-1")} title={typeof detail === "string" ? detail : undefined}>
+              {short && typeof detail === "string" ? (
+                <FitText text={detail} short={short} className="truncate" />
               ) : (
                 detail
               )}
@@ -198,13 +241,17 @@ export function LpFigure({
       <div className={cn(TABLE_CELL_CLASS, "whitespace-nowrap font-data tabular-nums")}>
         {typeof value === "string" ? (
           <FitFigure value={value} className={toneClassName} />
-        ) : toneClassName ? (
-          <span className={toneClassName}>{value}</span>
         ) : (
-          value
+          <FitLine className={toneClassName}>{value}</FitLine>
         )}
       </div>
-      {caption != null ? <div className={cn(TABLE_CAPTION_CLASS, "whitespace-nowrap")}>{caption}</div> : null}
+      {/* Never cut and never over the next column: a caption too long for its column ("Debt $10,851,234.97") is drawn
+          smaller (a plain one goes compact, "Debt $10.85M", as FitFigure does). */}
+      {caption != null ? (
+        <div className={cn(TABLE_CAPTION_CLASS, "whitespace-nowrap")}>
+          {typeof caption === "string" ? <FitFigure value={caption} /> : <FitLine>{caption}</FitLine>}
+        </div>
+      ) : null}
     </>
   )
 }
@@ -243,7 +290,8 @@ export function LpTableRow({
   const toggle = () => setOpen((value) => !value)
   const expandAll = useContext(LpExpandAllContext)
   const columns = useContext(LpColumnsContext)
-  const numbered = useContext(LpNumberedContext)
+  const indexCellClass = useContext(LpIndexContext)
+  const numbered = indexCellClass != null
   useEffect(() => {
     if (expandAll && expandAll.version > 0) setOpen(expandAll.open)
   }, [expandAll])
@@ -268,14 +316,13 @@ export function LpTableRow({
         data-testid={testId}
       >
         {numbered ? (
-          <td className={cn(TABLE_CELL_INDEX_CLASS, TABLE_ROW_HOVER_BG, "py-2 ps-4 pe-2 max-md:hidden")}>
+          <td className={cn(indexCellClass, TABLE_ROW_HOVER_BG)} data-testid="portfolio2-lp-index">
             {index == null ? null : index + 1}
           </td>
         ) : null}
         <td
           className={cn(
             ASSET_CELL_PADDING,
-            numbered && "ps-3",
             TABLE_ROW_HOVER_BG,
             "max-md:min-w-0 max-md:p-0",
             expandable ? "max-md:w-[calc(100%-52px)]" : "max-md:w-full",

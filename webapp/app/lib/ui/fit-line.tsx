@@ -1,0 +1,52 @@
+"use client"
+
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
+import { cn } from "@/lib/utils"
+import { FIT_STEPS } from "./stat-value-size"
+
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect
+
+/** The size a line `naturalPx` wide takes in a `boxPx` box: whole where it fits, else FitFigure's steps (85%, 75%), else just small enough. */
+export function fitLineScale(naturalPx: number, boxPx: number): number {
+  if (!(naturalPx > 0) || !(boxPx > 0) || naturalPx <= boxPx) return 1
+  for (const step of FIT_STEPS) if (naturalPx * step <= boxPx) return step
+  return boxPx / naturalPx
+}
+
+/**
+ * One line of anything (a live figure, a coloured change line) that always fits its box whole: it is drawn smaller
+ * rather than cut or run over its neighbour, as FitFigure does for a plain figure. It scales the drawing, so children
+ * with their own font size shrink too, and the row keeps its height.
+ */
+export function FitLine({ children, className }: { children: ReactNode; className?: string }) {
+  const box = useRef<HTMLSpanElement>(null)
+  const line = useRef<HTMLSpanElement>(null)
+  const [scale, setScale] = useState(1)
+  useIsomorphicLayoutEffect(() => {
+    const element = box.current
+    const content = line.current
+    if (!element || !content) return
+    const measure = () => {
+      const boxPx = element.getBoundingClientRect().width
+      // offsetWidth is the line's own width, untouched by its scale; a pixel more covers its rounding.
+      if (boxPx) setScale(fitLineScale(content.offsetWidth + 1, boxPx))
+    }
+    measure()
+    if (typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    observer.observe(content)
+    return () => observer.disconnect()
+  }, [])
+  return (
+    <span ref={box} className={cn("block min-w-0", className)} data-fit-line="">
+      <span
+        ref={line}
+        className="inline-block origin-left whitespace-nowrap rtl:origin-right"
+        style={scale === 1 ? undefined : ({ transform: `scale(${scale})` } as CSSProperties)}
+      >
+        {children}
+      </span>
+    </span>
+  )
+}

@@ -7,6 +7,7 @@ import { formatHealthFactor, healthFactorToneClass } from "@/app/lib/data/borrow
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { evenGapWidths, type EvenGapColumn } from "@/app/lib/ui/even-column-gaps"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
+import { FitLine } from "@/app/lib/ui/fit-line"
 import {
   TABLE_DASHBOARD_INDEX_PADDING,
   TABLE_PHONE_FIGURE_CELL,
@@ -69,8 +70,8 @@ const COL_HIDDEN_BELOW_SM: Readonly<Record<number, string>> = {
   5: "max-sm:[&_col:nth-child(5)]:hidden",
   6: "max-sm:[&_col:nth-child(6)]:hidden",
 }
-/** The Asset column (the second, after the #) where the columns kept split the width: 56% on phones; from md to xl 27% of the kept columns' percentages, which the browser scales up once the # and the row button hide (about 37% of the row), so the value columns keep their xl proportions and their sub-lines ("$18,297 available") stay whole. */
-const ASSET_COL_WIDTH = "max-sm:[&_col:nth-child(2)]:!w-[56%] md:max-xl:[&_col:nth-child(2)]:!w-[27%]"
+/** The Asset column (the second, after the #) where the columns kept split the width: 56% on phones; from md to xl 32% of the kept columns' percentages, which the browser scales up once the # and the row button hide (about 41% of the row), so the longest names ("Coinbase Staked ETH") stay whole and the value columns keep their xl proportions. */
+const ASSET_COL_WIDTH = "max-sm:[&_col:nth-child(2)]:!w-[56%] md:max-xl:[&_col:nth-child(2)]:!w-[32%]"
 
 /** It drops the table's min width, so it never scrolls inside itself or draws arrows; the hidden columns' `<col>`s go with their cells (from sm to xl the #, below xl the actions, on phones every value column but one); a phone's # is 28px; and below xl the columns kept share the width (from sm to md ScrollableTable's phone widths already fit them). */
 export function narrowTableClass(columnCount: number, phoneIndex: number) {
@@ -87,19 +88,28 @@ export function narrowTableClass(columnCount: number, phoneIndex: number) {
 /** Portfolio 2's main column at the page's full width (1120 - 340 rail - 48 gap): every table's columns are sized to fit it whole, from xl. */
 export const ACCOUNT_TABLE_REFERENCE_PX = 732
 
-export const ACCOUNT_ACTION_PX = TABLE_COLUMN_MIN_PX.actionCompact
+/** One row button and its 20px end: "Withdraw", the widest (about 98px), fits whole; the spare goes to the names. */
+export const ACCOUNT_ACTION_PX = 120
 
-/** The Asset column's content: a pair's icons and "WBTC / cbBTC" (a longer name ends in an ellipsis). */
-const ASSET_CONTENT_PX = 201
-export const VALUE_CONTENT_PX: Partial<Record<TableColumnKind, number>> = { compact: 76, metric: 122, metricWide: 146 }
+/** The Asset column's content, padding included: the icon and the longest token names whole ("Coinbase Staked ETH", "BlazeStake Staked SOL"). */
+const ASSET_CONTENT_PX = 232
+/** A metric holds a token amount at full size ("52.22K frxUSD"), a rate a balance ("25,000.00", so it reads at the size of a "5.00" beside it); a longer figure ("12,345,678.90") fits itself to its column. */
+export const VALUE_CONTENT_PX: Partial<Record<TableColumnKind, number>> = { compact: 76, rate: 104, metric: 132, metricWide: 146 }
 
 /** A Portfolio table's columns at the reference width: the # (from xl), the Asset column, the value columns and the row button's column. The table never scrolls (narrowTableClass), so `minWidth` is the reference width. */
-export function accountTableLayout(valueKinds: readonly TableColumnKind[]): TableColumnLayout {
+export function accountTableLayout(
+  valueKinds: readonly TableColumnKind[],
+  { assetTakesSpare = false }: { assetTakesSpare?: boolean } = {},
+): TableColumnLayout {
   const indexPx = TABLE_COLUMN_MIN_PX.indexCompact
   const sized: EvenGapColumn[] = [
     { role: "fixed", width: indexPx },
     { role: "identity", width: ASSET_CONTENT_PX },
-    ...valueKinds.map((kind): EvenGapColumn => ({ role: "figure", width: VALUE_CONTENT_PX[kind] ?? TABLE_COLUMN_MIN_PX[kind] })),
+    // A table whose names run long (the Wallet's tokens, "Coinbase Staked ETH") keeps its figures to their content and
+    // gives the Asset column the room left, so no name is cut while the row has room for it.
+    ...valueKinds.map(
+      (kind): EvenGapColumn => ({ role: assetTakesSpare ? "fixed" : "figure", width: VALUE_CONTENT_PX[kind] ?? TABLE_COLUMN_MIN_PX[kind] }),
+    ),
     { role: "fixed", width: ACCOUNT_ACTION_PX },
   ]
   const widths = evenGapWidths(sized, ACCOUNT_TABLE_REFERENCE_PX, 0) ?? sized.map((column) => column.width)
@@ -147,15 +157,21 @@ export function AccountTable({
   columns,
   assetLabel,
   actionLabel,
+  assetTakesSpare = false,
   children,
 }: {
   columns: readonly AccountTableColumn[]
   assetLabel?: ReactNode
   actionLabel?: string
+  /** The Asset column takes the row's spare width, the figures their content's (`accountTableLayout`). */
+  assetTakesSpare?: boolean
   children: ReactNode
 }) {
   const { t } = useTranslation()
-  const layout = useMemo(() => accountTableLayout(columns.map((column) => column.kind)), [columns])
+  const layout = useMemo(
+    () => accountTableLayout(columns.map((column) => column.kind), { assetTakesSpare }),
+    [columns, assetTakesSpare],
+  )
   const showFromKey = columns.map((column) => column.showFrom).join()
   const showFrom = useMemo(() => (showFromKey ? showFromKey.split(",") : []) as ColumnShowFrom[], [showFromKey])
   const [pickedId, setPickedId] = useState<string | null>(null)
@@ -227,18 +243,15 @@ export function AccountFigure({
       <div className={cn(TABLE_CELL_NUMERIC_CLASS, "font-data")}>
         {typeof value === "string" ? (
           <FitFigure value={value} className={toneClassName} />
-        ) : toneClassName ? (
-          <span className={toneClassName}>{value}</span>
         ) : (
-          value
+          // A live figure ("$12,345,678.90" counting up) is drawn smaller where its column is too narrow, never over its neighbour.
+          <FitLine className={toneClassName}>{value}</FitLine>
         )}
       </div>
       {caption != null ? (
-        <div
-          // One line, never a third: a caption longer than its column ends in an ellipsis.
-          className={cn(TABLE_CAPTION_CLASS, "truncate")}
-        >
-          {caption}
+        // One line, never a third, and never cut: a caption too long for its column is drawn smaller, as its figure.
+        <div className={cn(TABLE_CAPTION_CLASS, "whitespace-nowrap")}>
+          {typeof caption === "string" ? <FitFigure value={caption} /> : <FitLine>{caption}</FitLine>}
         </div>
       ) : null}
     </>

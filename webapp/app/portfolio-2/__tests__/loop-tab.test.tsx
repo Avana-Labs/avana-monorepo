@@ -101,9 +101,11 @@ describe("Portfolio 2 Loop tab", () => {
     expect(tables).toHaveLength(1)
     expect(screen.queryByRole("button", { name: "Collapse" })).toBeNull()
     const headers = within(tables[0]!).getAllByRole("columnheader").map((cell) => cell.textContent)
-    expect(headers).toEqual(["Asset", "Collateral", "Net APY", "Health", "Quick actions"])
+    // Numbered from 1 under the Tokens table's # and its 34px strip.
+    expect(headers).toEqual(["#", "Asset", "Collateral", "Net APY", "Health", "Quick actions"])
     const rows = screen.getAllByTestId("portfolio2-account-row")
     expect(rows).toHaveLength(2)
+    expect(rows.map((row) => within(row).getByTestId("portfolio2-lp-index").textContent)).toEqual(["1", "2"])
     // Riskiest first: health 1.80 before 2.70.
     expect(rows[0]!.textContent).toContain("USDC / USDT")
     expect(rows[1]!.textContent).toContain("WETH / USDC")

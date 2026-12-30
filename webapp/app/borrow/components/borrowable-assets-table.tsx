@@ -24,6 +24,7 @@ import { AssetCell } from "@/app/components/asset-cell"
 import { ASSET_ICON_CLASS } from "@/app/lib/ui/type-scale"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { cn } from "@/lib/utils"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { TickerPriceFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { Button } from "@/components/ui/button"
 import { RowActionContent } from "@/app/components/row-action-content"
@@ -216,19 +217,28 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
       />
     </td>
     <td className={cn(TABLE_CELL_PADDING, LOAN_TABLE_LAYOUT.cell.borrows, TABLE_ROW_HOVER_BG)}>
+      {/* With compact numbers off, an 8-figure amount ("12,345,678.90 USDC") is drawn smaller to fit, never over Utilization. */}
       <div className={TABLE_CELL_NUMERIC}>
-        {formatTokenQuantity(asset.totalBorrowedUsd / (priceFor(asset.symbol) ?? Number.NaN), asset.symbol, ctx.compactNumbers)}
+        <FitFigure
+          value={formatTokenQuantity(asset.totalBorrowedUsd / (priceFor(asset.symbol) ?? Number.NaN), asset.symbol, ctx.compactNumbers)}
+        />
       </div>
-      <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{compact(asset.totalBorrowedUsd)}</div>
+      <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums whitespace-nowrap")}>
+        <FitFigure value={compact(asset.totalBorrowedUsd)} />
+      </div>
     </td>
     <td className={cn(TABLE_CELL_PADDING, LOAN_TABLE_LAYOUT.cell.utilization, TABLE_ROW_HOVER_BG)}>
       <CapacityFilled value={drawCapUsePct(asset)} metricLabel={t("Utilization")} />
     </td>
     <td className={cn(TABLE_CELL_PADDING, LOAN_TABLE_LAYOUT.cell.available, TABLE_ROW_HOVER_BG)}>
       <div className={TABLE_CELL_NUMERIC}>
-        {formatTokenQuantity(asset.availableUsd / (priceFor(asset.symbol) ?? Number.NaN), asset.symbol, ctx.compactNumbers)}
+        <FitFigure
+          value={formatTokenQuantity(asset.availableUsd / (priceFor(asset.symbol) ?? Number.NaN), asset.symbol, ctx.compactNumbers)}
+        />
       </div>
-      <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{compact(asset.availableUsd)}</div>
+      <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums whitespace-nowrap")}>
+        <FitFigure value={compact(asset.availableUsd)} />
+      </div>
     </td>
     <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-end", LOAN_TABLE_LAYOUT.cell.action, TABLE_ROW_HOVER_RIGHT)}>
       <HoverActionGroup className="gap-2">

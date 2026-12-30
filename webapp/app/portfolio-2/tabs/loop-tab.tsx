@@ -127,12 +127,12 @@ function loopColumns(t: (key: string) => string): LpTableColumn[] {
   ]
 }
 
-/** From 1024 to 1279 the 595px row keeps the pair's two lines whole: Max leverage, which the Net APY's "at 3.42×" already sums up, shows from 1280. */
+/** From 1024 to 1279 the 595px row keeps the pair's two lines whole: Max leverage, which the Net APY's "at 3.42×" already sums up, shows from 1280. Each column is its content's width ("$17,482,961.37", the "Max leverage" label, "+12.34%" over "at 3.42×"), the Asset column the rest, so "Blue-chip · GHO debt" reads whole at 1280 and up. */
 function availableColumns(t: (key: string) => string): LpTableColumn[] {
   return [
-    { id: "available", label: t("Available"), px: 130 },
-    { id: "leverage", label: t("Max leverage"), px: 108, wideOnly: true },
-    { id: "apr", label: t("Net APY"), px: 104 },
+    { id: "available", label: t("Available"), px: 126 },
+    { id: "leverage", label: t("Max leverage"), px: 104, wideOnly: true },
+    { id: "apr", label: t("Net APY"), px: 84 },
   ]
 }
 
@@ -209,8 +209,13 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
                 </ul>
               ) : (
                 <LpTable columns={loopColumns(t)} actionPx={LP_ACTION_PX.chipAndChevron}>
-                  {group.rows.map((row) => (
-                    <LoopAccountRow key={row.position.id} row={row} />
+                  {group.rows.map((row, index) => (
+                    <LoopAccountRow
+                      key={row.position.id}
+                      row={row}
+                      index={index}
+                      kindInHeading={group.category !== "other"}
+                    />
                   ))}
                 </LpTable>
               )}
@@ -250,14 +255,16 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
               assetLabel={t("Market")}
               actionLabel={t("Leverage")}
               actionPx={LP_ACTION_PX.chip}
+              assetTakesSpare
             >
-              {loops.available.map((row) => {
+              {loops.available.map((row, index) => {
                 const href = loopMarketHref(row.market)
                 const available = showDollarAmounts ? exact(row.valueUsd) : MASK
                 const netPct = row.market.netApyAtMax * 100
                 return (
                   <LpTableRow
                     key={row.market.id}
+                    index={index}
                     testId="portfolio2-loop-available"
                     href={href}
                     linkLabel={`${t("Leverage")} ${row.market.pairLabel}`}
@@ -343,7 +350,18 @@ export function loopDebtLabel(market: Pick<DashboardLoopRow["market"], "debt">, 
 }
 
 /** One loop (lp-row-final): its pair over its kind, its collateral over its debt, its net APY over its leverage, then one Loop button and the chevron that opens its card: health, leverage, how much of its limit the debt uses, its fee and borrow APRs, the bar, a sentence on its year of fees and interest over the deposit, then Deleverage and Close. */
-function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?: boolean }) {
+function LoopAccountRow({
+  row,
+  index,
+  kindInHeading = false,
+  phone = false,
+}: {
+  row: DashboardLoopRow
+  index?: number
+  /** The group's heading already names the loop's kind ("Blue-chip Leverage"): the second line keeps only its debt. */
+  kindInHeading?: boolean
+  phone?: boolean
+}) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact, summary } = useCurrency()
@@ -420,13 +438,14 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
   )
   return (
     <LpTableRow
+      index={index}
       asset={
         <LpAssetCell
           icon={<LoopPairIcon market={market} />}
           pair={pair}
           venue={loopVenue(market)}
-          detail={loopDetail(market, t)}
-          detailShort={loopDebtLabel(market, t)}
+          detail={kindInHeading ? loopDebtLabel(market, t) : loopDetail(market, t)}
+          detailShort={kindInHeading ? undefined : loopDebtLabel(market, t)}
         />
       }
       toggleLabel={t("Show details for {name}").replace("{name}", pair)}

@@ -8,6 +8,7 @@ import { formatTokenQuantityShort } from "@/app/lib/currency/format"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TABLE_CELL_NUMERIC, TABLE_CELL_SECONDARY } from "@/app/lib/ui/table-row-hover"
 import { cn } from "@/lib/utils"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { DETAIL_FIGURE_CLASS, DETAIL_FIGURE_MUTED_CLASS } from "@/app/lib/ui/detail-table"
 import {
   AvanaIdentityContext,
@@ -259,7 +260,9 @@ export function TableWalletBalanceCell({
   if (lpMarketIds !== undefined) {
     const usd = wallet.lpUsd(lpMarketIds)
     return usd > 0 ? (
-      <div className={TABLE_CELL_NUMERIC}>{showDollarAmounts ? compact(usd) : HIDDEN_BALANCE}</div>
+      <div className={TABLE_CELL_NUMERIC}>
+        <FitFigure value={showDollarAmounts ? compact(usd) : HIDDEN_BALANCE} />
+      </div>
     ) : (
       <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>—</div>
     )
@@ -271,9 +274,14 @@ export function TableWalletBalanceCell({
   const none = held.amount <= 0
   return (
     <>
-      <div className={TABLE_CELL_NUMERIC}>{formatTokenQuantityShort(Math.max(0, held.amount), symbol)}</div>
+      {/* Drawn smaller where an 8-figure balance would run over the next column. */}
+      <div className={TABLE_CELL_NUMERIC}>
+        <FitFigure value={formatTokenQuantityShort(Math.max(0, held.amount), symbol)} />
+      </div>
       {held.usd !== undefined || none ? (
-        <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{compact(none ? 0 : held.usd!)}</div>
+        <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums whitespace-nowrap")}>
+          <FitFigure value={compact(none ? 0 : held.usd!)} />
+        </div>
       ) : null}
     </>
   )

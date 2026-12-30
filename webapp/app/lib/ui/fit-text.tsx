@@ -13,8 +13,11 @@ export function FitText({ text, short, className }: { text: string; short: strin
   useIsomorphicLayoutEffect(() => {
     const element = box.current
     if (!element || !ruler.current) return
+    // Fractional widths: whole pixels round a text 0.4px too wide for its box down to "fits", and the box then cuts it
+    // with an ellipsis ("Blue-chip · GHO de…").
     const measure = () => {
-      if (element.clientWidth && ruler.current) setFits(ruler.current.offsetWidth <= element.clientWidth)
+      const boxWidth = element.getBoundingClientRect().width
+      if (boxWidth && ruler.current) setFits(ruler.current.getBoundingClientRect().width <= boxWidth)
     }
     measure()
     if (typeof ResizeObserver === "undefined") return
