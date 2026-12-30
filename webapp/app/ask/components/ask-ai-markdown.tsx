@@ -1,6 +1,6 @@
 "use client"
 
-import { memo } from "react"
+import { memo, useMemo, type ReactNode } from "react"
 import Link from "next/link"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
@@ -8,6 +8,8 @@ import { safeAskAIUrl } from "@/convex/lib/askAI/sources"
 import { AskCard, AskCardRow, marketIcons } from "./ask-ai-card"
 import { currentHref } from "@/app/lib/stored-links"
 import { readActionAddress } from "@/app/lib/action-system/action-words"
+import { ASK_AI_ENTER_CLASS } from "./ask-ai-enter"
+import { cn } from "@/lib/utils"
 
 const REMARK_PLUGINS = [remarkGfm]
 
@@ -84,12 +86,12 @@ export function figureColumns(rows: string[][], count: number): number[] {
 const LONGEST_CELL = 48
 export const holdsLongText = (rows: string[][]): boolean => rows.some((cells) => cells.slice(1).some((cell) => cell.length > LONGEST_CELL))
 
-function MarkdownTable({ node }: { node?: HastNode }) {
+function MarkdownTable({ node, live = false }: { node?: HastNode; live?: boolean }) {
   const { columns, rows, links } = markdownTableRows(node)
   if (columns.length < 2) return null
   if (holdsLongText(rows))
     return (
-      <dl className="my-4 space-y-3" data-testid="ask-ai-text-rows">
+      <dl className={cn("my-4 space-y-3", live && ASK_AI_ENTER_CLASS)} data-testid="ask-ai-text-rows">
         {rows.map((cells, index) => (
           <div key={`md-row-${index}`}>
             <dt className="font-semibold">
@@ -109,7 +111,7 @@ function MarkdownTable({ node }: { node?: HastNode }) {
       </dl>
     )
   return (
-    <AskCard className="my-4" testId="ask-ai-table-card" title={columns[0]} aside={<span className="text-[12px]">{columns[1]}</span>}>
+    <AskCard className={cn("my-4", live && ASK_AI_ENTER_CLASS)} testId="ask-ai-table-card" title={columns[0]} aside={<span className="text-[12px]">{columns[1]}</span>}>
       <div className="flex flex-col gap-0.5">
         {rows.map((cells, index) => (
           <AskCardRow
@@ -157,42 +159,75 @@ function withTodaysAddress(href: string | undefined): string | undefined {
   return today === path ? href : `${url.origin}${today}`
 }
 
+function MarkdownLink({ href, children }: { href?: string; children?: ReactNode }) {
+  const inApp = appMarketLink(href)
+  if (inApp)
+    return (
+      <Link href={inApp} className="text-primary underline underline-offset-2">
+        {children}
+      </Link>
+    )
+  const safe = withTodaysAddress(safeAskAIUrl(href, true))
+  return safe ? (
+    <a href={safe} rel="noopener noreferrer" target="_blank" className="text-primary underline underline-offset-2">
+      {children}
+    </a>
+  ) : (
+    <span>{children}</span>
+  )
+}
+
+// Made once: a new component each render would draw every link and table again on every word.
+const COMPONENTS = {
+  a: MarkdownLink,
+  img: ({ alt }: { alt?: string }) => <span>{alt}</span>,
+  table: ({ node }: { node?: unknown }) => <MarkdownTable node={node as HastNode | undefined} />,
+}
+const LIVE_COMPONENTS = { ...COMPONENTS, table: ({ node }: { node?: unknown }) => <MarkdownTable node={node as HastNode | undefined} live /> }
+
+const FENCE = /^ {0,3}(?:```|~~~)/
+const LIST_ITEM = /^ {0,3}(?:[-*+]|\d{1,9}[.)])[ \t]/
+
+/** A reply cut at its blank lines into blocks (paragraphs, lists, code, tables), so a finished block is not drawn again while the next is written. A list's items and indented lines stay with their list. */
+export function markdownBlocks(text: string): string[] {
+  const blocks: string[][] = []
+  let fenced = false
+  let gap = false
+  for (const line of text.split(/\r?\n/)) {
+    const current = blocks.at(-1)
+    if (!fenced && !line.trim()) {
+      if (current) {
+        gap = true
+        current.push(line)
+      }
+      continue
+    }
+    const inList = current?.some((held) => LIST_ITEM.test(held)) ?? false
+    const keeps = current && (!gap || (inList && (LIST_ITEM.test(line) || /^[ \t]/.test(line))))
+    if (keeps) current.push(line)
+    else blocks.push([line])
+    gap = false
+    if (FENCE.test(line)) fenced = !fenced
+  }
+  return blocks.map((lines) => lines.join("\n").replace(/\s+$/, ""))
+}
+
+const MarkdownBlock = memo(function MarkdownBlock({ text, fade }: { text: string; fade: boolean }) {
+  return (
+    <ReactMarkdown remarkPlugins={REMARK_PLUGINS} rehypePlugins={fade ? FADE_WORDS : undefined} components={fade ? LIVE_COMPONENTS : COMPONENTS}>
+      {text}
+    </ReactMarkdown>
+  )
+})
+
 /** Streamed prose is also an untrusted surface. Never load images. */
 export const AskAIMarkdown = memo(function AskAIMarkdown({ text, fade = false }: { text: string; fade?: boolean }) {
+  const blocks = useMemo(() => markdownBlocks(withoutEmptyCents(bulletsAsList(text))), [text])
   return (
     <div className="aui-md break-words [&_p]:my-3.5 [&_>*:first-child]:mt-0 [&_>*:last-child]:mb-0 [&_ul]:my-3.5 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-3.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1.5 [&_li]:pl-1 [&_li>p]:my-1 [&_li::marker]:text-muted-foreground [&_ul_ul]:my-1 [&_ol_ol]:my-1 [&_strong]:font-semibold [&_h1]:mb-2 [&_h1]:mt-6 [&_h1]:text-[1.25em] [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:mt-6 [&_h2]:text-[1.15em] [&_h2]:font-semibold [&_h3]:mb-1.5 [&_h3]:mt-5 [&_h3]:font-semibold [&_blockquote]:my-3.5 [&_blockquote]:border-l-2 [&_blockquote]:border-foreground/15 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_hr]:my-6 [&_hr]:border-border/60 [&_:not(pre)>code]:rounded-md [&_:not(pre)>code]:bg-muted [&_:not(pre)>code]:px-1.5 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-[0.85em] [&_pre]:my-3.5 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-muted [&_pre]:px-4 [&_pre]:py-3 [&_pre]:font-mono [&_pre]:text-[13px] [&_pre]:leading-5">
-      <ReactMarkdown
-        remarkPlugins={REMARK_PLUGINS}
-        rehypePlugins={fade ? FADE_WORDS : undefined}
-        components={{
-          a: ({ href, children }) => {
-            const inApp = appMarketLink(href)
-            if (inApp)
-              return (
-                <Link href={inApp} className="text-primary underline underline-offset-2">
-                  {children}
-                </Link>
-              )
-            const safe = withTodaysAddress(safeAskAIUrl(href, true))
-            return safe ? (
-              <a
-                href={safe}
-                rel="noopener noreferrer"
-                target="_blank"
-                className="text-primary underline underline-offset-2"
-              >
-                {children}
-              </a>
-            ) : (
-              <span>{children}</span>
-            )
-          },
-          img: ({ alt }) => <span>{alt}</span>,
-          table: ({ node }) => <MarkdownTable node={node as HastNode | undefined} />,
-        }}
-      >
-        {withoutEmptyCents(bulletsAsList(text))}
-      </ReactMarkdown>
+      {blocks.map((block, index) => (
+        <MarkdownBlock key={index} text={block} fade={fade} />
+      ))}
     </div>
   )
 })

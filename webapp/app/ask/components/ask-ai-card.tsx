@@ -152,25 +152,25 @@ export function AskCardRow({
   const live = cn(base, "transition-colors hover:bg-field-bottom")
   if (onSelect)
     return (
-      <button type="button" className={live} onClick={onSelect} data-testid={testId}>
+      <button type="button" className={live} onClick={onSelect} data-testid={testId} data-ask-row="">
         {body}
       </button>
     )
   if (href)
     return (
-      <Link href={href} className={live} data-testid={testId}>
+      <Link href={href} className={live} data-testid={testId} data-ask-row="">
         {body}
       </Link>
     )
   // A row that opens nothing opens its own second line: a touch screen has no tooltip for what was cut.
   if (subtitle)
     return (
-      <button type="button" className={live} aria-expanded={open} onClick={() => setOpen(!open)} data-testid={testId}>
+      <button type="button" className={live} aria-expanded={open} onClick={() => setOpen(!open)} data-testid={testId} data-ask-row="">
         {body}
       </button>
     )
   return (
-    <div className={base} data-testid={testId}>
+    <div className={base} data-testid={testId} data-ask-row="">
       {body}
     </div>
   )

@@ -15,7 +15,7 @@ import Link from "next/link"
 import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, FileText, MoreHorizontal, RefreshCw, Square, ThumbsDown, ThumbsUp, X } from "lucide-react"
 import { AskAIChatMenu, type AskAIChatActions, type AskAIChatRef } from "./ask-ai-chat-menu"
 import { splitAskAIFollowUp } from "../follow-up"
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react"
 import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
@@ -62,6 +62,7 @@ import { AskAIStarterRows } from "./ask-ai-starter-rows"
 import { ASK_AI_ANSWER_ATTR, ASK_AI_QUOTE_EVENT, AskAIQuoteBlock, AskAIQuoteButton, formatAskAIQuotes, splitAskAIQuotes } from "./ask-ai-quote"
 import { AskAISidebarGlyph } from "./ask-ai-rail"
 import { MARKDOWN_TABLE, UNFINISHED_TABLE } from "./ask-ai-markdown-table"
+import { AskAIEnter, askAIPartKeys } from "./ask-ai-enter"
 import { AskCardIcons, marketIcons } from "./ask-ai-card"
 import { AskAIFinancialResultCard, type AskAIFinancialResult } from "./ask-ai-financial-result-card"
 import type { AskAiRun } from "@/convex/lib/askAI/modeRun"
@@ -530,6 +531,8 @@ function DirectAssistantMessage({
   // A card may take a table's place when the answer is saved, so no table is drawn before then.
   const unsaved = status?.type === "running" || (message.metadata?.custom as { saving?: boolean } | undefined)?.saving === true
   const tables = unsaved ? UNFINISHED_TABLE : tableReplaced ? MARKDOWN_TABLE : null
+  // Cards arrive gently only in a reply this page saw written; history shows as it is.
+  const [entering] = useState(unsaved)
   const renderableContent = (
     tables
       ? content.map((part) => (part.type === "text" ? { ...part, text: part.text.replace(tables, "").trim() } : part))
@@ -538,6 +541,7 @@ function DirectAssistantMessage({
   // Cards and tables under the reply wait for its words to reach them.
   const textAt = renderableContent.findLastIndex((part) => part.type === "text")
   const shownContent = playing && textAt >= 0 ? renderableContent.slice(0, textAt + 1) : renderableContent
+  const partKeys = askAIPartKeys(shownContent)
   return (
     <div className="group/msg px-2 text-[15px] leading-[25px] tracking-normal text-foreground md:text-[16px] md:leading-[26px]" {...{ [ASK_AI_ANSWER_ATTR]: "" }}>
       <div className="flex flex-col gap-4" aria-live="polite" aria-atomic="false">
@@ -545,17 +549,24 @@ function DirectAssistantMessage({
           // Keep the live indicator for all of them so the chat never shows a blank turn.
           <ThinkingIndicatorLive since={thinkingSince} label={waitsInLine(message) ? "One moment." : undefined} />
         ) : (
-          shownContent.map((part, index) => (
-            <DirectAssistantPart
-              key={`${part.type}-${index}`}
-              part={part}
-              streaming={message.status?.type === "running"}
-              live={live}
-              onPick={onFollowUp}
-              revealKey={`${messageRenderKey(message)}:${index}`}
-              onPlayingChange={part.type === "text" ? setPlaying : undefined}
-            />
-          ))
+          shownContent.map((part, index) => {
+            const drawn = (
+              <DirectAssistantPart
+                part={part}
+                streaming={message.status?.type === "running"}
+                live={live}
+                onPick={onFollowUp}
+                revealKey={`${messageRenderKey(message)}:${partKeys[index]}`}
+                onPlayingChange={part.type === "text" ? setPlaying : undefined}
+              />
+            )
+            if (part.type === "text") return <Fragment key={partKeys[index]}>{drawn}</Fragment>
+            return (
+              <AskAIEnter key={partKeys[index]} live={entering} order={index > textAt ? index - textAt - 1 : 0}>
+                {drawn}
+              </AskAIEnter>
+            )
+          })
         )}
         {failed && pausedUntil !== null ? (
           <AskAIPausedNote until={pausedUntil} />
@@ -1145,6 +1156,32 @@ export function AskAIThread({
     setShowPreviousMessage(false)
   }, [])
 
+  // While a reply grows, the thread glides down to its end rather than jumping a line or a card at a time.
+  const followRef = useRef<{ frame: number; top: number } | null>(null)
+  const stopFollowing = useCallback(() => {
+    if (followRef.current) cancelAnimationFrame(followRef.current.frame)
+    followRef.current = null
+  }, [])
+  const followLatest = useCallback(() => {
+    const viewport = viewportRef.current
+    if (!viewport || followRef.current) return
+    const gap = viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop
+    if (gap <= 1) return
+    if (gap > viewport.clientHeight * 0.75 || typeof requestAnimationFrame !== "function" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
+      return scrollToLatest(false)
+    const step = () => {
+      const left = viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop
+      if (!stickToBottomRef.current || left <= 1) {
+        followRef.current = null
+        return
+      }
+      viewport.scrollTop += Math.ceil(Math.max(2, left * 0.18))
+      followRef.current = { frame: requestAnimationFrame(step), top: viewport.scrollTop }
+    }
+    followRef.current = { frame: requestAnimationFrame(step), top: viewport.scrollTop }
+  }, [scrollToLatest])
+  useEffect(() => stopFollowing, [stopFollowing])
+
   const scrollToPreviousMessage = () => {
     const viewport = viewportRef.current
     if (!viewport) return
@@ -1161,11 +1198,16 @@ export function AskAIThread({
     return images ? onSend(prompt, images) : onSend(prompt)
   }
 
+  // A new turn or chat lands at its end at once; the same reply growing glides there.
+  const turnSignature = `${messages.length}:${messages.at(-1)?.id ?? ""}:${runningPrompt ?? ""}:${queue.length}`
+  const lastTurnRef = useRef(turnSignature)
   useLayoutEffect(() => {
     if (!stickToBottomRef.current) return
-    const frame = requestAnimationFrame(() => scrollToLatest(false))
+    const newTurn = lastTurnRef.current !== turnSignature
+    lastTurnRef.current = turnSignature
+    const frame = requestAnimationFrame(() => (newTurn ? scrollToLatest(false) : followLatest()))
     return () => cancelAnimationFrame(frame)
-  }, [scrollSignature, runningPrompt, queue.length, scrollToLatest])
+  }, [scrollSignature, turnSignature, scrollToLatest, followLatest])
 
   // A card that grows after its answer landed (form → review → receipt) keeps the thread at the bottom, so its buttons never end up under the composer.
   const contentRef = useRef<HTMLDivElement>(null)
@@ -1173,13 +1215,15 @@ export function AskAIThread({
     const content = contentRef.current
     const viewport = viewportRef.current
     if (!content || typeof ResizeObserver === "undefined") return
-    const observer = new ResizeObserver(() => {
-      if (stickToBottomRef.current) scrollToLatest(false)
+    const observer = new ResizeObserver((entries) => {
+      if (!stickToBottomRef.current) return
+      if (entries.some((entry) => entry.target === viewport)) scrollToLatest(false)
+      else followLatest()
     })
     observer.observe(content)
     if (viewport) observer.observe(viewport)
     return () => observer.disconnect()
-  }, [scrollToLatest])
+  }, [scrollToLatest, followLatest])
 
   return (
     <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
@@ -1302,8 +1346,15 @@ export function AskAIThread({
         )}
         <div
           ref={viewportRef}
+          onWheel={(event) => {
+            if (event.deltaY < 0) stopFollowing()
+          }}
+          onTouchStart={stopFollowing}
           onScroll={(event) => {
             const viewport = event.currentTarget
+            // The thread's own glide to the end: the reader is still at the bottom.
+            if (followRef.current && viewport.scrollTop >= followRef.current.top - 2) return
+            stopFollowing()
             const atBottom = isAskAIThreadAtBottom(viewport.scrollHeight, viewport.scrollTop, viewport.clientHeight)
             stickToBottomRef.current = atBottom
             setShowScrollToLatest(!atBottom)

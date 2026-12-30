@@ -1,0 +1,67 @@
+/* A card that arrives in a reply being written: a short fade and rise, its rows in light sequence, its chart line drawn in once. */
+.enter {
+  --ask-enter-ease: cubic-bezier(0.22, 0.8, 0.22, 1);
+  animation: ask-enter 420ms var(--ask-enter-ease) backwards;
+  animation-delay: var(--ask-enter-delay, 0ms);
+}
+
+.enter :global([data-ask-row]) {
+  --ask-row-delay: 0ms;
+  animation: ask-enter-row 360ms var(--ask-enter-ease) backwards;
+  animation-delay: calc(var(--ask-enter-delay, 0ms) + 100ms + var(--ask-row-delay));
+}
+
+.enter :global([data-ask-row]:nth-child(2)) {
+  --ask-row-delay: 40ms;
+}
+.enter :global([data-ask-row]:nth-child(3)) {
+  --ask-row-delay: 80ms;
+}
+.enter :global([data-ask-row]:nth-child(4)) {
+  --ask-row-delay: 120ms;
+}
+.enter :global([data-ask-row]:nth-child(5)) {
+  --ask-row-delay: 160ms;
+}
+.enter :global([data-ask-row]:nth-child(6)) {
+  --ask-row-delay: 200ms;
+}
+.enter :global([data-ask-row]:nth-child(n + 7)) {
+  --ask-row-delay: 240ms;
+}
+
+.enter :global(svg[role="img"]) {
+  animation: ask-draw 900ms cubic-bezier(0.33, 1, 0.68, 1) backwards;
+  animation-delay: calc(var(--ask-enter-delay, 0ms) + 120ms);
+}
+
+@keyframes ask-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes ask-enter-row {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes ask-draw {
+  from {
+    clip-path: inset(-12px 100% -12px -12px);
+  }
+  to {
+    clip-path: inset(-12px -12px -12px -12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enter,
+  .enter :global([data-ask-row]),
+  .enter :global(svg[role="img"]) {
+    animation: none;
+  }
+}

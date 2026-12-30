@@ -170,7 +170,7 @@ export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialRes
       {metrics.length ? (
         <dl className={cn("grid grid-cols-2 gap-x-4 gap-y-3 px-2 py-1 sm:grid-cols-3", table && "mb-2 border-b border-border pb-3")}>
           {metrics.map((metric) => (
-            <div key={metric.label} className="min-w-0" data-testid="ask-ai-stat">
+            <div key={metric.label} className="min-w-0" data-testid="ask-ai-stat" data-ask-row="">
               <dt className="text-[12px] leading-5 text-muted-foreground">
                 {label(metric.label)}
               </dt>
