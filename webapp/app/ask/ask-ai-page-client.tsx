@@ -21,7 +21,7 @@ import { AskAISidePanel } from "./components/ask-ai-side-panel"
 import { chatContextUsage } from "./components/ask-ai-environment-store"
 import { writeChatAddress } from "./chat-history"
 import { answerPendingProposal, proposalAnswerTaken, proposalAnswerWaits, runWhenShown, setKnownPendingCard } from "./components/ask-ai-voice"
-import { useClaimGuestThreads } from "@/app/ask/claim-guest-threads"
+import { AskAIKeepChatsCard } from "./components/ask-ai-keep-chats-card"
 import { getAppSettings } from "@/app/lib/settings/app-settings"
 import { trackEvent } from "@/app/lib/analytics/track-event"
 import {
@@ -65,8 +65,8 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { currentAskAIQuota } from "./components/ask-ai-quota-card"
 import {
   ASK_AI_HAS_CHATS_KEY,
+  ASK_AI_NETWORK_HAS_CHATS_KEYS,
   AskAILoadingBody,
-  askAIHasChatsKey,
   readAskAIReturning,
   resetAskAILoadingClock,
 } from "./components/ask-ai-skeleton"
@@ -129,14 +129,6 @@ export function retriesWithOlderShape(error: unknown, backend: "older" | "curren
 
 /** How long the page waits for the chat list before it opens without it. */
 export const ASK_AI_LIST_WAIT_MS = 3_000
-
-function hasStoredChats(network: "sandbox" | "sepolia"): boolean {
-  try {
-    return Boolean(window.localStorage.getItem(askAIHasChatsKey(network)))
-  } catch {
-    return false
-  }
-}
 
 /** The note a message over the server's limit gets instead of being sent. */
 function tooLongMessage(): string {
@@ -253,20 +245,20 @@ const NO_MESSAGES: never[] = []
 
 let askOpenedSinceLoad = false
 
-/** The chat this tab had open on a network, kept apart per network so a return to Ask AI on Sepolia never opens a Sandbox chat. */
-export function askActiveThreadKey(network: "sandbox" | "sepolia"): string {
-  return `${ACTIVE_THREAD_STORAGE_KEY}.${network}`
-}
+const ACTIVE_THREAD_STORAGE_KEY = "avana.ask-ai.active-thread"
+/** Where pages built before the one chat list kept each network's open chat: read once, then cleared. */
+const NETWORK_ACTIVE_THREAD_KEYS = [`${ACTIVE_THREAD_STORAGE_KEY}.sandbox`, `${ACTIVE_THREAD_STORAGE_KEY}.sepolia`]
 
-export function storedActiveThread(network: "sandbox" | "sepolia"): string | null {
+/** The chat this tab had open: one chat list on every network, so a switch between Sandbox and Sepolia keeps it open. */
+export function storedActiveThread(): string | null {
   try {
     if (!askOpenedSinceLoad) {
       askOpenedSinceLoad = true
-      if (landedOnAsk())
-        for (const key of [ACTIVE_THREAD_STORAGE_KEY, askActiveThreadKey("sandbox"), askActiveThreadKey("sepolia")])
-          window.sessionStorage.removeItem(key)
+      if (landedOnAsk()) for (const key of [ACTIVE_THREAD_STORAGE_KEY, ...NETWORK_ACTIVE_THREAD_KEYS]) window.sessionStorage.removeItem(key)
     }
-    return window.sessionStorage.getItem(askActiveThreadKey(network)) ?? window.sessionStorage.getItem(ACTIVE_THREAD_STORAGE_KEY)
+    const stored = window.sessionStorage.getItem(ACTIVE_THREAD_STORAGE_KEY)
+    if (stored) return stored
+    return NETWORK_ACTIVE_THREAD_KEYS.map((key) => window.sessionStorage.getItem(key)).find(Boolean) ?? null
   } catch {
     return null
   }
@@ -961,11 +953,6 @@ export function buildFinancialCard(
   }
 }
 
-export function threadOnNetwork(thread: { ownerSubject?: string; network?: string }, network: "sandbox" | "sepolia") {
-  if (thread.network) return thread.network === network
-  return ((thread.ownerSubject ?? "").startsWith("ask-guest:") ? "sandbox" : "sepolia") === network
-}
-
 /** Starts a chat on this network, in a project when one is given; a backend from before chats carried a network refuses the argument, so it goes without. */
 async function createThreadOn<R>(
   create: (args: { network?: "sandbox" | "sepolia"; projectId?: Id<"askAIProjects"> }) => Promise<R>,
@@ -980,8 +967,6 @@ async function createThreadOn<R>(
     return await create({})
   }
 }
-
-const ACTIVE_THREAD_STORAGE_KEY = "avana.ask-ai.active-thread"
 
 const assistantMetadata = () => ({
   unstable_state: null,
@@ -1145,11 +1130,10 @@ export function AskAIPageClient({
       : false,
   )
   // This component is mounted client-only (gated on useHydrated in ask-page-client), so reading sessionStorage in the initializer is safe and restores the active thread on the first paint.
-  const activeNetwork: "sandbox" | "sepolia" = useIsSandbox() ? "sandbox" : "sepolia"
   const [urlChat, setUrlChat] = useState(() => (typeof window === "undefined" ? null : chatFromUrl(window.location.search)))
   const [activeThreadId, setActiveThreadId] = useState<string | null>(() => {
     if (typeof window === "undefined") return null
-    const stored = storedActiveThread(activeNetwork)
+    const stored = storedActiveThread()
     return urlChat ?? stored
   })
   const pendingActiveThreadRef = useRef<string | null>(null)
@@ -1183,32 +1167,21 @@ export function AskAIPageClient({
   const askProjects = useAskAIProjects(askNetwork)
   const { setDraftProject } = askProjects
   const { t } = useTranslation()
-  const chatOptions = useAskAIChatOptions(askNetwork)
+  const chatOptions = useAskAIChatOptions()
   const [chatDialog, setChatDialog] = useState<AskAIChatDialog | null>(null)
   const [chatNotice, setChatNotice] = useState<AskAIChatNotice | null>(null)
   const clearChatNotice = useCallback(() => setChatNotice(null), [])
+  // One chat list on every network: a chat started in Sandbox shows on Sepolia too, and the other way round.
   const {
-    results: allThreads,
+    results: threads,
     status: threadPageStatus,
     loadMore: loadMoreThreads,
   } = usePaginatedQuery(api.askAI.listPage, { status: "active" }, { initialNumItems: 30 })
   const {
-    results: allArchivedThreads,
+    results: archivedThreads,
     status: archivedPageStatus,
     loadMore: loadMoreArchivedThreads,
   } = usePaginatedQuery(api.askAI.listPage, { status: "archived" }, { initialNumItems: 20 })
-  const threads = useMemo(() => allThreads.filter((thread) => threadOnNetwork(thread, askNetwork)), [allThreads, askNetwork])
-  const archivedThreads = useMemo(
-    () => allArchivedThreads.filter((thread) => threadOnNetwork(thread, askNetwork)),
-    [allArchivedThreads, askNetwork],
-  )
-  // A page of only the other network's chats shows none here: the next page is read until one shows or none are left, so "No threads yet" never sits over a "Load older threads" button (Sepolia guest).
-  useEffect(() => {
-    if (threads.length === 0 && threadPageStatus === "CanLoadMore") loadMoreThreads(30)
-  }, [threads.length, threadPageStatus, loadMoreThreads])
-  useEffect(() => {
-    if (archivedThreads.length === 0 && archivedPageStatus === "CanLoadMore") loadMoreArchivedThreads(20)
-  }, [archivedThreads.length, archivedPageStatus, loadMoreArchivedThreads])
   const pinnedThreads = chatOptions.options?.pinned
   const openableThreads = useMemo(
     () => [...threads, ...askProjects.knownThreads, ...(pinnedThreads ?? [])],
@@ -1225,13 +1198,15 @@ export function AskAIPageClient({
   // A market row's Loop section, borrowed token and page address go only to a backend that takes them (send shape 3).
   const rowLinksRef = useRef(false)
   rowLinksRef.current = (liveQuota?.sendShape ?? 0) >= 3
+  // A message in an open chat names the network it is asked from (send shape 4): a chat started on the other network is answered for this one.
+  const askedFromRef = useRef(false)
+  askedFromRef.current = (liveQuota?.sendShape ?? 0) >= 4
   const openingChatRef = useRef<{ view: number; threadId: Promise<string | null> } | null>(null)
   const siwe = useLiveSiweToken()
   const walletProfile = useQuery(api.wallet.profiles.getMine, siwe?.wallet ? {} : "skip") as
     { preferences?: { name?: string; askAiLastThreadId?: string } } | null | undefined
   const savePreferences = useMutation(api.wallet.profiles.savePreferences)
   const lastViewedThreadId = walletProfile?.preferences?.askAiLastThreadId ?? null
-  useClaimGuestThreads(siwe?.wallet ?? null)
   const displayName = walletProfile?.preferences?.name ?? null
   // Sandbox always has its simulated wallet; elsewhere a viewer without a signed-in wallet is a guest.
   const sandbox = useIsSandbox()
@@ -1240,7 +1215,7 @@ export function AskAIPageClient({
   const walletConnectedRef = useRef(false)
   walletConnectedRef.current = Boolean(identity?.walletId) && (sandbox || Boolean(siwe?.wallet))
   const guest = !sandbox && !siwe?.wallet
-  const [welcomeAtOnce] = useState(() => guest && !activeThreadId && !hasStoredChats(askNetwork))
+  const [welcomeAtOnce] = useState(() => guest && !activeThreadId && !readAskAIReturning())
   const [returning] = useState(readAskAIReturning)
   const sandboxSnapshotRef = useRef<SandboxSnapshot | null>(null)
   const createThread = useMutation(api.askAI.create)
@@ -1381,21 +1356,20 @@ export function AskAIPageClient({
     setActiveThreadId(chatParam)
   }, [chatParam])
   useEffect(() => {
-    const key = askActiveThreadKey(activeNetwork)
-    window.sessionStorage.removeItem(ACTIVE_THREAD_STORAGE_KEY)
-    if (activeThreadId) window.sessionStorage.setItem(key, activeThreadId)
-    else window.sessionStorage.removeItem(key)
-  }, [activeNetwork, activeThreadId])
+    for (const key of NETWORK_ACTIVE_THREAD_KEYS) window.sessionStorage.removeItem(key)
+    if (activeThreadId) window.sessionStorage.setItem(ACTIVE_THREAD_STORAGE_KEY, activeThreadId)
+    else window.sessionStorage.removeItem(ACTIVE_THREAD_STORAGE_KEY)
+  }, [activeThreadId])
   useEffect(() => {
     if (threadPageStatus === "LoadingFirstPage") return
     try {
-      window.localStorage.removeItem(ASK_AI_HAS_CHATS_KEY)
-      if (threads.length > 0) window.localStorage.setItem(askAIHasChatsKey(askNetwork), "1")
-      else window.localStorage.removeItem(askAIHasChatsKey(askNetwork))
+      for (const key of ASK_AI_NETWORK_HAS_CHATS_KEYS) window.localStorage.removeItem(key)
+      if (threads.length > 0) window.localStorage.setItem(ASK_AI_HAS_CHATS_KEY, "1")
+      else window.localStorage.removeItem(ASK_AI_HAS_CHATS_KEY)
     } catch {
       // Storage can be blocked (private mode): the page then opens on the welcome.
     }
-  }, [askNetwork, threadPageStatus, threads.length])
+  }, [threadPageStatus, threads.length])
   useEffect(() => {
     if (!siwe?.wallet || !resolvedActiveThreadId || resolvedActiveThreadId === lastViewedThreadId) return
     const id = window.setTimeout(() => {
@@ -1558,7 +1532,9 @@ export function AskAIPageClient({
         const imageStorageIds = images.map((image) => image.storageId as Id<"_storage">)
         const imageNames = fileChips.length ? images.map((image) => image.name ?? "") : []
         const base = {
-          ...(threadId ? { threadId } : { newThread: { network, ...(projectId ? { projectId } : {}) } }),
+          ...(threadId
+            ? { threadId, ...(askedFromRef.current ? { network } : {}) }
+            : { newThread: { network, ...(projectId ? { projectId } : {}) } }),
           prompt,
           clientRequestId,
           model: askAiModel,
@@ -1862,14 +1838,14 @@ export function AskAIPageClient({
   // The waiting card, from the messages themselves: a yes said while its reply is still being written finds it.
   const ranOnYesRef = useRef(new Set<string>())
   useEffect(() => {
-    const pending = pendingCardOf(turnMessages, Date.now(), activeNetwork)
+    const pending = pendingCardOf(turnMessages, Date.now(), askNetwork)
     setKnownPendingCard(pending?.key ?? null, pending?.action ?? null)
     // A yes that reached the server came back with its card marked confirmed: it runs once, when it shows, and only on the page that sent that yes.
     if (pending?.confirmed && askedHere(turnMessages, pending.messageId, sentHereRef.current) && !ranOnYesRef.current.has(pending.key)) {
       ranOnYesRef.current.add(pending.key)
       runWhenShown(pending.key)
     }
-  }, [activeNetwork, turnMessages])
+  }, [askNetwork, turnMessages])
   useEffect(() => () => setKnownPendingCard(null), [])
 
   const runtime = useExternalStoreRuntime({
@@ -1954,6 +1930,8 @@ export function AskAIPageClient({
           },
         }}
       />
+      {/* Signed in while this browser's guest still has chats: they move only when the person says Keep. */}
+      {siwe?.wallet ? <AskAIKeepChatsCard key={siwe.wallet} wallet={siwe.wallet} /> : null}
       <AskAIChatToast notice={chatNotice} onDone={clearChatNotice} />
       <main className={ASK_AI_MAIN_CLASS}>
         <AskAIThreadList

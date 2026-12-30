@@ -3531,6 +3531,10 @@ const dict: TranslationDictionary = {
   "Pick a market, token or position": "마켓, 토큰 또는 포지션 선택",
   "Remove {label}": "{label} 제거",
   "Answer speed": "답변 속도",
+  "Keep your {count} chats from before you signed in?": "로그인하기 전의 채팅 {count}개를 유지할까요?",
+  "Keep your chat from before you signed in?": "로그인하기 전의 채팅을 유지할까요?",
+  "Keep": "유지",
+  "Not now": "나중에",
 }
 
 export default dict

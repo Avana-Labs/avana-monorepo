@@ -3537,6 +3537,10 @@ const dict: TranslationDictionary = {
   "Pick a market, token or position": "اختر سوقًا أو رمزًا أو مركزًا",
   "Remove {label}": "إزالة {label}",
   "Answer speed": "سرعة الإجابة",
+  "Keep your {count} chats from before you signed in?": "هل تريد الاحتفاظ بمحادثاتك الـ{count} من قبل تسجيل الدخول؟",
+  "Keep your chat from before you signed in?": "هل تريد الاحتفاظ بمحادثتك من قبل تسجيل الدخول؟",
+  "Keep": "احتفظ",
+  "Not now": "ليس الآن",
 }
 
 export default dict

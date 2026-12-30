@@ -3549,6 +3549,10 @@ const dict: TranslationDictionary = {
   "Pick a market, token or position": "选择市场、代币或仓位",
   "Remove {label}": "移除 {label}",
   "Answer speed": "回答速度",
+  "Keep your {count} chats from before you signed in?": "保留登录前的 {count} 个对话吗？",
+  "Keep your chat from before you signed in?": "保留登录前的对话吗？",
+  "Keep": "保留",
+  "Not now": "暂不",
 }
 
 export default dict

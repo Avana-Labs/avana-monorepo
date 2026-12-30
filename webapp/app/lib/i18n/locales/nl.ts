@@ -3574,6 +3574,10 @@ const dict: TranslationDictionary = {
   "Pick a market, token or position": "Kies een markt, token of positie",
   "Remove {label}": "{label} verwijderen",
   "Answer speed": "Antwoordsnelheid",
+  "Keep your {count} chats from before you signed in?": "Je {count} chats van vóór het inloggen bewaren?",
+  "Keep your chat from before you signed in?": "Je chat van vóór het inloggen bewaren?",
+  "Keep": "Bewaren",
+  "Not now": "Niet nu",
 }
 
 export default dict

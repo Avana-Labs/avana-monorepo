@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   projects: undefined as unknown,
   projectsError: null as Error | null,
   chats: [] as unknown[],
+  listArgs: [] as unknown[],
   mutations: new Map<string, ReturnType<typeof vi.fn>>(),
 }))
 
@@ -22,7 +23,8 @@ vi.mock("@/convex/_generated/api", () => ({
   },
 }))
 vi.mock("convex/react", () => ({
-  useQuery: () => {
+  useQuery: (_name: string, args: unknown) => {
+    state.listArgs.push(args)
     if (state.projectsError) throw state.projectsError
     return state.projects
   },
@@ -47,12 +49,25 @@ beforeEach(() => {
   state.projects = undefined
   state.projectsError = null
   state.chats = []
+  state.listArgs = []
   state.mutations.clear()
   latest = null
 })
 afterEach(cleanup)
 
 describe("useAskAIProjects", () => {
+  it("lists one set of projects on both networks, and an open project stays open across a switch", async () => {
+    state.projects = [{ projectId: "p-uni", name: "Uniswap", createdAt: 1, updatedAt: 2 }]
+    const { rerender } = render(<Probe network="sandbox" />)
+    act(() => latest!.listProps.onExpandProject("p-uni", true))
+    rerender(<Probe network="sepolia" />)
+    expect(latest?.listProps.projects?.map((project) => project.projectId)).toEqual(["p-uni"])
+    expect(latest?.listProps.expandedProjectIds).toEqual(["p-uni"])
+    // The list names no network.
+    expect(state.listArgs).toContainEqual({})
+    expect(state.listArgs).not.toContainEqual({ network: "sandbox" })
+    expect(state.listArgs).not.toContainEqual({ network: "sepolia" })
+  })
 
   it("creates on this network, moves a chat and opens its project, and clears a deleted project's draft", async () => {
     state.projects = [{ projectId: "p-uni", name: "Uniswap", createdAt: 1, updatedAt: 2 }]

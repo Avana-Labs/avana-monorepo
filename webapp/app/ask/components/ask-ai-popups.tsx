@@ -92,8 +92,8 @@ export function AskAIChatSearchDialog({
   useEffect(() => {
     if (!open) setQuery("")
   }, [open])
-  const network = useIsSandbox() ? "sandbox" : "sepolia"
-  const contentHits = useQuery(api.askAI.searchThreads, open && debounced ? { query: debounced, network } : "skip") ?? []
+  // One chat list on every network: the search reads it all.
+  const contentHits = useQuery(api.askAI.searchThreads, open && debounced ? { query: debounced } : "skip") ?? []
   const needle = query.trim().toLowerCase()
   const byId = new Map(threads.map((thread) => [thread.threadId, thread]))
   const rows: { thread: ThreadSummary; snippet?: string }[] = []

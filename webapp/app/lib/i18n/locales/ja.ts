@@ -3565,6 +3565,10 @@ const dict: TranslationDictionary = {
   "Pick a market, token or position": "マーケット、トークン、ポジションを選択",
   "Remove {label}": "{label} を削除",
   "Answer speed": "回答スピード",
+  "Keep your {count} chats from before you signed in?": "サインイン前の{count}件のチャットを残しますか？",
+  "Keep your chat from before you signed in?": "サインイン前のチャットを残しますか？",
+  "Keep": "残す",
+  "Not now": "今はしない",
 }
 
 export default dict

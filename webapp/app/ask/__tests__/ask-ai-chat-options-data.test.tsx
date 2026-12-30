@@ -25,7 +25,7 @@ import { useAskAIChatOptions } from "../ask-ai-chat-options-data"
 
 let latest: ReturnType<typeof useAskAIChatOptions>
 function Probe() {
-  latest = useAskAIChatOptions("sandbox")
+  latest = useAskAIChatOptions()
   return <>{latest.source}</>
 }
 const OPTIONS = { pinned: [{ threadId: "t-1", title: "A", updatedAt: 1, status: "active", createdAt: 1 }], shares: [] }

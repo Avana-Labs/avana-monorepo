@@ -69,6 +69,24 @@ describe("the first message of a new chat", () => {
     await waitFor(() => expect(sent()).toHaveLength(2))
     expect(sent()[1]).toMatchObject({ prompt: second!.textContent, threadId: "new" })
     expect(sent()[1]).not.toHaveProperty("newThread")
+    // A backend from before the one chat list is not sent the network of an open chat.
+    expect(sent()[1]).not.toHaveProperty("network")
+  })
+
+  it("a message in an open chat names the network it is asked from, for a backend that takes it", async () => {
+    calls.quota = { ...QUOTA, sendShape: 4 }
+    let open = (_: unknown) => undefined as void
+    calls.run.mockImplementation((name: string) => (name === "askAI:enqueueTurn" ? new Promise((resolve) => (open = resolve)) : Promise.resolve(null)))
+    render(<AskAIPageClient />)
+    const [first, second] = within(screen.getByTestId("ask-ai-starters")).getAllByRole("button")
+    act(() => {
+      first!.click()
+      second!.click()
+    })
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 20))))
+    await act(async () => open({ turnId: "t", promptMessageId: "m", threadId: "new", duplicate: false }))
+    await waitFor(() => expect(sent()).toHaveLength(2))
+    expect(sent()[1]).toMatchObject({ threadId: "new", network: expect.stringMatching(/^(sandbox|sepolia)$/) })
   })
 
   it("stops a question whose Stop came before the server had it", async () => {

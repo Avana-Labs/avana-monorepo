@@ -22,8 +22,9 @@ class ProjectsBoundary extends React.Component<{ children: React.ReactNode }, { 
   }
 }
 
-function ProjectsQuery({ network, onData }: { network: AskAINetwork; onData: (rows: AskAIProjectSummary[]) => void }) {
-  const rows = useQuery(api.askAI.listProjects, { network })
+/** One project list on every network. */
+function ProjectsQuery({ onData }: { onData: (rows: AskAIProjectSummary[]) => void }) {
+  const rows = useQuery(api.askAI.listProjects, {})
   React.useEffect(() => {
     if (rows) onData(rows.map((row) => ({ projectId: String(row.projectId), name: row.name })))
   }, [rows, onData])
@@ -58,9 +59,10 @@ function ProjectChatsQuery({
   return null
 }
 
+/** `network` is only where a new project is made: the list is the same on every network. */
 export function useAskAIProjects(network: AskAINetwork) {
-  const [listed, setListed] = React.useState<{ network: AskAINetwork; rows: AskAIProjectSummary[] } | null>(null)
-  const [expanded, setExpanded] = React.useState<{ network: AskAINetwork; ids: string[] }>({ network, ids: [] })
+  const [projects, setProjects] = React.useState<AskAIProjectSummary[] | undefined>(undefined)
+  const [expanded, setExpanded] = React.useState<string[]>([])
   const [chats, setChats] = React.useState<Record<string, AskAIProjectChats>>({})
   const loadMoreRef = React.useRef(new Map<string, () => void>())
   const [draftProjectId, setDraftProjectId] = React.useState<string | null>(null)
@@ -71,25 +73,20 @@ export function useAskAIProjects(network: AskAINetwork) {
   const deleteProject = useMutation(api.askAI.deleteProject)
   const moveThread = useMutation(api.askAI.moveThreadToProject)
 
-  const onProjects = React.useCallback((rows: AskAIProjectSummary[]) => setListed({ network, rows }), [network])
+  const onProjects = React.useCallback((rows: AskAIProjectSummary[]) => setProjects(rows), [])
   const onChats = React.useCallback((projectId: string, next: AskAIProjectChats, loadMore: () => void) => {
     loadMoreRef.current.set(projectId, loadMore)
     setChats((current) => ({ ...current, [projectId]: next }))
   }, [])
 
-  const projects = listed?.network === network ? listed.rows : undefined
   const expandedIds = React.useMemo(
-    () => (expanded.network === network ? expanded.ids.filter((id) => projects?.some((p) => p.projectId === id)) : []),
-    [expanded, network, projects],
+    () => expanded.filter((id) => projects?.some((p) => p.projectId === id)),
+    [expanded, projects],
   )
   const onExpandProject = React.useCallback(
     (projectId: string, open: boolean) =>
-      setExpanded((current) => {
-        const ids = current.network === network ? current.ids : []
-        const next = open ? (ids.includes(projectId) ? ids : [...ids, projectId]) : ids.filter((id) => id !== projectId)
-        return { network, ids: next }
-      }),
-    [network],
+      setExpanded((ids) => (open ? (ids.includes(projectId) ? ids : [...ids, projectId]) : ids.filter((id) => id !== projectId))),
+    [],
   )
 
   const setDraft = React.useCallback((projectId: string | null) => {
@@ -104,8 +101,8 @@ export function useAskAIProjects(network: AskAINetwork) {
 
   const source = (
     <>
-      <ProjectsBoundary key={`projects-${network}`}>
-        <ProjectsQuery network={network} onData={onProjects} />
+      <ProjectsBoundary>
+        <ProjectsQuery onData={onProjects} />
       </ProjectsBoundary>
       {expandedIds.map((projectId) => (
         <ProjectsBoundary key={projectId}>

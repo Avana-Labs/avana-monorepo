@@ -14,6 +14,8 @@ const LEGACY_STORAGE_KEY = "avana.siwe.token.v1"
 const CHANNEL_NAME = "avana-auth"
 
 let current: SiweSession | null = null
+/** A sign-in this tab held that the server ended (its session expired): Ask AI asks for a new sign-in instead of going on as the browser's guest. */
+let lapsed = false
 let accessToken: SiweToken | null = null
 let refreshPromise: Promise<string | null> | null = null
 let channel: BroadcastChannel | null = null
@@ -23,8 +25,15 @@ function emit() {
   for (const listener of listeners) listener()
 }
 
+function setLapsed(next: boolean) {
+  if (lapsed === next) return
+  lapsed = next
+  emit()
+}
+
 function applySession(session: SiweSession | null) {
   const normalized = session ? { wallet: session.wallet.toLowerCase() } : null
+  if (normalized) setLapsed(false)
   if (current?.wallet === normalized?.wallet) return
   current = normalized
   if (!normalized || accessToken?.wallet !== normalized.wallet) accessToken = null
@@ -86,6 +95,11 @@ export function getSiweSession(): SiweSession | null {
   return current
 }
 
+/** Whether this tab's sign-in ended on the server (an expired session) and no sign-in or sign-out has followed. */
+export function siweSessionLapsed(): boolean {
+  return lapsed
+}
+
 /** Memory-only access-token snapshot for non-reactive adapters. */
 export function getSiweToken(): SiweToken | null {
   if (accessToken && isJwtExpired(accessToken.jwt)) accessToken = null
@@ -111,6 +125,7 @@ export function setSiweSession(wallet: string) {
 export function clearSiweToken() {
   accessToken = null
   refreshPromise = null
+  setLapsed(false)
   unpark()
   applySession(null)
   broadcastSession(null)
@@ -160,6 +175,7 @@ export function parkSiweSession(): void {
   if (wallet) writeParkedCookie(wallet)
   accessToken = null
   refreshPromise = null
+  setLapsed(false)
   applySession(null)
   broadcastSession(null)
 }
@@ -223,6 +239,7 @@ export async function fetchSiweAccessToken(forceRefresh = false): Promise<string
     .then(async (response) => {
       if (response.status === 401) {
         if (!openGate) {
+          if (current) setLapsed(true)
           applySession(null)
           broadcastSession(null)
         }

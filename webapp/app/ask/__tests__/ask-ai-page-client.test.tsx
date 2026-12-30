@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { ASK_AI_LIST_WAIT_MS, AskAIPageClient, askActiveThreadKey, resetAskLandingForTests, storedActiveThread } from "../ask-ai-page-client"
-import { askAIHasChatsKey } from "../components/ask-ai-skeleton"
+import { ASK_AI_LIST_WAIT_MS, AskAIPageClient, resetAskLandingForTests, storedActiveThread } from "../ask-ai-page-client"
+import { ASK_AI_HAS_CHATS_KEY } from "../components/ask-ai-skeleton"
 
 vi.mock("../components/ask-ai-side-panel", () => ({ AskAISidePanel: () => null, AskAIPositionChip: () => null, AskAISettingsMenu: () => null, ASK_AI_COMPOSE_EVENT: "ask-ai:compose", ASK_AI_OPEN_SETTINGS_EVENT: "ask-ai:open-settings" }))
 const threadListStatus = vi.hoisted(() => ({ value: "Exhausted" }))
@@ -38,8 +38,7 @@ describe("a chat list that does not arrive", () => {
   it("opens the page after a short wait instead of the loading view forever", () => {
     vi.useFakeTimers()
     threadListStatus.value = "LoadingFirstPage"
-    window.localStorage.setItem(askAIHasChatsKey("sandbox"), "1")
-    window.localStorage.setItem(askAIHasChatsKey("sepolia"), "1")
+    window.localStorage.setItem(ASK_AI_HAS_CHATS_KEY, "1")
     render(<AskAIPageClient />)
     expect(screen.queryByTestId("ask-ai-loading-body")).not.toBeNull()
     act(() => void vi.advanceTimersByTime(ASK_AI_LIST_WAIT_MS))
@@ -48,8 +47,8 @@ describe("a chat list that does not arrive", () => {
   })
 })
 
-// A reload of /ask reopened the last chat in Sandbox and opened a new one on Sepolia, and the one saved
-// chat served both networks. A reload opening a new chat is the rule ("reload new chat").
+// One chat list on every network: the chat a tab had open stays open across a switch between Sandbox and Sepolia.
+// A reload opening a new chat is the rule.
 describe("the chat a tab reopens", () => {
   const landing = (type: string, url = "http://localhost:3220/ask") =>
     vi.spyOn(window.performance, "getEntriesByType").mockReturnValue([{ type, name: url } as unknown as PerformanceEntry])
@@ -57,11 +56,21 @@ describe("the chat a tab reopens", () => {
   beforeEach(() => resetAskLandingForTests())
   afterEach(() => vi.restoreAllMocks())
 
-  it("a return to Ask AI inside the app reopens that network's own chat, never the other's", () => {
+  it("a return to Ask AI inside the app reopens the one chat the tab had open, on either network", () => {
     landing("navigate", "http://localhost:3220/earn")
-    window.sessionStorage.setItem(askActiveThreadKey("sandbox"), "t-sandbox")
-    window.sessionStorage.setItem(askActiveThreadKey("sepolia"), "t-sepolia")
-    expect(storedActiveThread("sandbox")).toBe("t-sandbox")
-    expect(storedActiveThread("sepolia")).toBe("t-sepolia")
+    window.sessionStorage.setItem("avana.ask-ai.active-thread", "t-open")
+    expect(storedActiveThread()).toBe("t-open")
+  })
+
+  it("reads the chat a page kept per network before the one list", () => {
+    landing("navigate", "http://localhost:3220/earn")
+    window.sessionStorage.setItem("avana.ask-ai.active-thread.sepolia", "t-older")
+    expect(storedActiveThread()).toBe("t-older")
+  })
+
+  it("a reload of Ask AI opens a new chat", () => {
+    landing("reload")
+    window.sessionStorage.setItem("avana.ask-ai.active-thread", "t-open")
+    expect(storedActiveThread()).toBeNull()
   })
 })
