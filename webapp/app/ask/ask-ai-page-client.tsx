@@ -853,7 +853,7 @@ export function buildFinancialCard(
         const plain = spokes.map(({ symbol: _symbol, score: _score, isPrice: _isPrice, isEarn: _isEarn, ...row }) => row)
         // One asset across many Spokes: the Spoke is what tells the rows apart, so it names them.
         const oneAsset = plain.length > 1 && new Set(plain.map((row) => row.cells[0])).size === 1
-        return table(
+        const built = table(
           "market",
           "Market results",
           ...withoutEmptyColumns(
@@ -861,6 +861,7 @@ export function buildFinancialCard(
             oneAsset ? plain.map((row) => ({ ...row, venue: row.cells[3]!, cells: [row.cells[3]!, row.cells[1]!, row.cells[2]!] })) : plain,
           ),
         )
+        return built && oneAsset ? { ...built, asset: plain[0]!.cells[0]! } : built
       }
       return table(
         "market",

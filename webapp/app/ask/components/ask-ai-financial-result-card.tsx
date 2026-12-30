@@ -1,5 +1,6 @@
 "use client"
 
+import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { useContext, useState } from "react"
 import { formatDate } from "@/app/lib/format"
 import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
@@ -27,6 +28,8 @@ export type AskAIResultRow = {
 export type AskAIFinancialResult = {
   kind: "portfolio" | "borrow_capacity" | "position_risk" | "market" | "pool"
   title: string
+  /** The one token every row is about, named in the heading where the rows are Spokes. */
+  asset?: string
   asOf?: number
   freshness?: "fresh" | "stale" | "unavailable"
   metrics: Array<{ label: string; value: string; after?: string }>
@@ -123,7 +126,20 @@ export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialRes
     <AskCard
       label={title}
       testId="ask-ai-financial-result"
-      title={step ? `${t(result.title.split(" · ")[0]!)} · ${step.label}` : title}
+      title={
+        step ? (
+          `${t(result.title.split(" · ")[0]!)} · ${step.label}`
+        ) : result.asset ? (
+          <span className="flex min-w-0 items-center gap-2 text-foreground">
+            <ActionTokenIcon symbol={result.asset} size="pill" />
+            <span className="truncate">
+              {result.asset} · {title}
+            </span>
+          </span>
+        ) : (
+          title
+        )
+      }
       aside={table ? <span className="text-[12px]">{t(table.columns[leadColumnOf(table.columns)] ?? "")}</span> : null}
       footer={
         notes.length

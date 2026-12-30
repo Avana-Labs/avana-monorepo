@@ -102,6 +102,7 @@ export function AskCardRow({
   testId?: string
 }) {
   const [open, setOpen] = useState(false)
+  const [first, ...more] = (subtitle ?? "").split(" / ")
   const body = (
     <>
       {venue ? (
@@ -124,7 +125,9 @@ export function AskCardRow({
         </span>
         {subtitle ? (
           <span className={cn("block text-[12px] leading-5 text-muted-foreground", !open && "truncate")} title={subtitle}>
-            {subtitle}
+            {first}
+            {/* A phone keeps the first fact whole; the rest shows on wider screens, or when the row is opened. */}
+            {more.length ? <span className={cn(!open && "max-sm:hidden")}> / {more.join(" / ")}</span> : null}
           </span>
         ) : null}
       </span>
