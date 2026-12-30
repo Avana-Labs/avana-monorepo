@@ -4,11 +4,14 @@ import { useEffect, useState } from "react"
 import type { SiteHealth } from "@/app/lib/site-health"
 import { SITE_LINKS } from "@/app/components/site-chrome/site-links"
 import { everyWhileVisible } from "@/app/lib/chain/visible-interval"
+import { whenPageIdle } from "@/app/components/deferred-render"
 
 /** The public status page's JSON feed (Better Stack, CORS open): the same state status.avana.cc shows. */
 export const STATUS_PAGE_FEED = `${SITE_LINKS.status}/index.json`
 /** A health light, not an alarm: every open tab asks, so it asks seldom. */
 const POLL_MS = 5 * 60_000
+/** At the latest this long (ms) after the page loads, on a page that never goes idle. */
+const FIRST_READ_IDLE_MS = 5_000
 const RANK: Record<SiteHealth, number> = { operational: 0, degraded: 1, outage: 2 }
 
 export function statusPageHealth(feed: unknown): SiteHealth | null {
@@ -44,10 +47,12 @@ export function useStatusPageHealth(enabled: boolean): SiteHealth | null {
         // The feed being unreachable says nothing about Avana: keep the last reading.
       }
     }
-    void read()
+    // The first reading waits for the page's load and an idle moment: until then the light shows its default.
+    const cancelFirst = whenPageIdle(() => void read(), FIRST_READ_IDLE_MS)
     const stop = everyWhileVisible(() => void read(), POLL_MS)
     return () => {
       live = false
+      cancelFirst()
       stop()
     }
   }, [enabled])
