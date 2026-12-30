@@ -7,7 +7,6 @@ import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { notify } from "./lib/notifications.ts";
-import { checkRewardsReady } from "./lib/redemption.ts";
 import { type AlertSettings, alertSettingsFor, positionAlertBelow } from "./lib/preferences.ts";
 import { type HealthRange, type HealthReport, healthAccountKey } from "./lib/keeperHealth.ts";
 import { tryNormalizeWallet } from "./lib/wallet.ts";
@@ -269,16 +268,5 @@ export const scanRates = internalMutation({
       }
     }
     return { moved, scheduled };
-  },
-});
-
-export const sweepRewardsReady = internalMutation({
-  args: { cursor: v.optional(v.union(v.string(), v.null())) },
-  handler: async (ctx, { cursor }): Promise<{ checked: number; done: boolean }> => {
-    const page = await ctx.db.query("memberships").paginate({ numItems: 100, cursor: cursor ?? null });
-    const now = Date.now();
-    for (const m of page.page) await checkRewardsReady(ctx, m.wallet, now);
-    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.alerts.sweepRewardsReady, { cursor: page.continueCursor });
-    return { checked: page.page.length, done: page.isDone };
   },
 });
