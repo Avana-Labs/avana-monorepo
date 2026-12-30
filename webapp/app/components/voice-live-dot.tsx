@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation"
 import { useVoiceLive } from "@/app/ask/voice-live"
 
-/** A small cyan dot on Ask AI's link while its mic is on and another page shows, so it never listens unseen. */
+/** A small purple dot on Ask AI's link while its mic is on and another page shows, so it never listens unseen. */
 export function VoiceLiveDot({ className = "" }: { className?: string }) {
   const live = useVoiceLive()
   const pathname = usePathname()

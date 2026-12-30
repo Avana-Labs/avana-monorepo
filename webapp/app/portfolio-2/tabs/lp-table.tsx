@@ -386,7 +386,7 @@ export function LpHealthCell({ healthFactor }: { healthFactor: number | null }) 
 export const shortPct = (value: number | null | undefined) =>
   value == null || !Number.isFinite(value) ? "—" : `${formatNumber(value, { maximumFractionDigits: 1 })}%`
 
-/** The account's bar, on a scale from 0 to its liquidation threshold: its debt over its collateral filled in its usage colour, a black tick at Max LTV (its borrow limit), and the liquidation zone in Avana's cyan from the tick to the end. */
+/** The account's bar, on a scale from 0 to its liquidation threshold: its debt over its collateral filled in its usage colour, a black tick at Max LTV (its borrow limit), and the liquidation zone in Avana's purple from the tick to the end. */
 export function LpUsageBar({
   figures,
   collateralFactorPct,

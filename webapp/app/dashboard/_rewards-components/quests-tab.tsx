@@ -112,7 +112,7 @@ function AvanaQuestCard({
           />
         ) : (
           <div className="flex h-24 w-24 items-center justify-center">
-            <Icon className="h-14 w-14 text-brand" strokeWidth={1.3} />
+            <Icon className="h-14 w-14 text-[hsl(var(--brand))]" strokeWidth={1.3} />
           </div>
         )}
       </div>
@@ -165,7 +165,7 @@ function AvanaQuestCard({
           className={cn(
             "mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 px-3 text-[13px] font-normal transition-colors [&_svg]:size-4",
             compact && cn(ROW_BUTTON_CLASS, "w-full"),
-            // An open quest's button is the shared gray secondary look, never a cyan tint; only Claim is brand.
+            // An open quest's button is the shared gray secondary look, never a purple tint; only Claim is brand.
             loading
               ? "animate-pulse rounded-radius-sm bg-muted/60 text-transparent"
               : isClaimable

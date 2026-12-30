@@ -1,4 +1,4 @@
-/** A quote that is loading never shows here: the button keeps the action and its amount and ignores presses until the quote is in (no "Getting quote…" flashing while the slider or the token changes). - retry: cyan, enabled, "Try again", only when retrying can work (a quote that timed out, a read that failed). - warning: amber, enabled, the action plus its risk ("Swap · 6% impact", "Borrow · Risky"). */
+/** A quote that is loading never shows here: the button keeps the action and its amount and ignores presses until the quote is in (no "Getting quote…" flashing while the slider or the token changes). - retry: purple, enabled, "Try again", only when retrying can work (a quote that timed out, a read that failed). - warning: amber, enabled, the action plus its risk ("Swap · 6% impact", "Borrow · Risky"). */
 export type MainButtonState =
   | { kind: "ready"; label: string; onClick?: () => void; href?: string; refreshing?: boolean }
   | { kind: "input" }

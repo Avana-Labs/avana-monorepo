@@ -162,7 +162,7 @@ export function MobileMenu({ control }: { control: PanelControl }) {
                 })}
               </ol>
 
-              {/* Lines and numbers in black and white, no cyan. The reference links, small and muted under the pages (they were in Settings › Resources). */}
+              {/* Lines and numbers in black and white, no purple. The reference links, small and muted under the pages (they were in Settings › Resources). */}
               <div
                 data-mobile-menu-resources=""
                 className={`-mx-3 mt-8 transition-opacity duration-300 ease-out [&_ul]:grid [&_ul]:grid-cols-2 ${

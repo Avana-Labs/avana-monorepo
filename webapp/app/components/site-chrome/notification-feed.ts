@@ -40,7 +40,7 @@ const CATEGORY_ICONS: Record<NotificationCategory, { icon: IconComponent; tone: 
   borrow: { icon: CheckCircle2, tone: "text-emerald-500" },
   earn: { icon: TrendingUp, tone: "text-muted-foreground" },
   loop: { icon: Repeat, tone: "text-muted-foreground" },
-  rewards: { icon: Gift, tone: "text-brand" },
+  rewards: { icon: Gift, tone: "text-[hsl(var(--brand))]" },
 }
 
 const DANGER_KINDS = new Set(["tx-failed", "liquidation", "liquidated", "liquidation-risk"])

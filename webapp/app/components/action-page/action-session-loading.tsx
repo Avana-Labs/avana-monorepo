@@ -236,7 +236,7 @@ export function WaitingCollateralCard({ inset = false }: { inset?: boolean }) {
       />
     )
   }
-  // The card as it stands with no pool picked: "0" and the cyan "Select pool" pill, never grey circles and a bare "LP" that fill in later (no skeleton look).
+  // The card as it stands with no pool picked: "0" and the purple "Select pool" pill, never grey circles and a bare "LP" that fill in later (no skeleton look).
   const row = (
     <div className="mt-1.5 flex items-center justify-between gap-3">
       <div className="min-w-0 flex-1 text-[24px] font-normal leading-none tracking-[-0.02em] text-muted-foreground/60">0</div>

@@ -1,8 +1,8 @@
 export const HERO_CHART_TONES = {
   positive: {
-    stroke: "#01AACF",
-    fill: "#01AACF",
-    cursor: "rgba(1, 170, 207, 0.35)",
+    stroke: "#978EFF",
+    fill: "#978EFF",
+    cursor: "rgba(151, 142, 255, 0.35)",
   },
   negative: {
     stroke: "#F0444C",

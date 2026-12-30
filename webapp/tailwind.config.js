@@ -21,7 +21,7 @@ module.exports = {
       },
     },
     extend: {
-      // `text-brand` alone draws the text cyan (globals.css --brand-text, darker on light surfaces for contrast);
+      // `text-brand` alone draws brand text (globals.css --brand-text: black on light surfaces for contrast, purple on dark);
       // bg-brand, border-brand and the rest keep --brand.
       textColor: {
         brand: { DEFAULT: "hsl(var(--brand-text))" },

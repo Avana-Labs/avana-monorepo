@@ -137,7 +137,7 @@ function SectionTabs({
           className={[
             cn("tap-area-y relative border-b-2 pb-2 text-center transition-colors md:text-start", TAB_CLASS),
             activeTab === tab.id
-              ? // The active underline in Avana cyan, as the shared underline tabs'.
+              ? // The active underline in Avana purple, as the shared underline tabs'.
                 "border-brand text-foreground"
               : "border-transparent text-muted-foreground hover:text-foreground",
           ].join(" ")}

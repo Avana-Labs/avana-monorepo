@@ -1,6 +1,6 @@
 "use client"
 
-/** The distortion wave: a click sends a ripple through the page in Avana cyan. A confirmed transaction runs a thin cyan light once round the screen's edge (`playSuccessGlow`). */
+/** The distortion wave: a click sends a ripple through the page in Avana purple. A confirmed transaction runs a thin purple light once round the screen's edge (`playSuccessGlow`). */
 
 const FILTER_ID = "avana-distortion-wave"
 const DURATION_MS = 1200
@@ -247,7 +247,7 @@ function edgeHalo(): string {
 
 let successRunning: Promise<void> | null = null
 
-/** A confirmed transaction: a thin cyan light runs once round the surface's edge (the card's rounded edge, or the screen's edge with no card) over a faint halo, then leaves. */
+/** A confirmed transaction: a thin purple light runs once round the surface's edge (the card's rounded edge, or the screen's edge with no card) over a faint halo, then leaves. */
 export function playSuccessGlow(surface?: HTMLElement | null): Promise<void> {
   if (typeof window === "undefined" || typeof document === "undefined") return Promise.resolve()
   if (successRunning) return successRunning
@@ -273,7 +273,7 @@ export function playSuccessGlow(surface?: HTMLElement | null): Promise<void> {
       if (!reduced) {
         // A 2px band round the edge (the beam-border mask); the turning light inside it shows only there.
         const band = document.createElement("div")
-        // A touch thicker than 2px on white, where a 2px cyan line was lost, never a heavy frame.
+        // A touch thicker than 2px on white, where a 2px purple line was lost, never a heavy frame.
         const thickness = surface ? 1.5 : 2.5
         band.style.cssText =
           `position:absolute;inset:0;border-radius:inherit;padding:${thickness}px;pointer-events:none;` +

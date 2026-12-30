@@ -606,7 +606,7 @@ export function SupportCenterClient() {
             {sendStatus === "sent" ? (
               <div className="max-w-[560px]">
                 <div role="status" className="rounded-radius-md border border-border bg-card p-6 sm:p-8">
-                  <div className="flex size-11 items-center justify-center rounded-full bg-brand/12 text-brand">
+                  <div className="flex size-11 items-center justify-center rounded-full bg-brand/12 text-[hsl(var(--brand))]">
                     <svg viewBox="0 0 24 24" fill="none" className="size-6" aria-hidden>
                       <path
                         d="M5 13l4 4L19 7"

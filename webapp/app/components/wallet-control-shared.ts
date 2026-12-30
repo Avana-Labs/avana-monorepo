@@ -24,7 +24,7 @@ function addressRandom(address: string): () => number {
   }
 }
 
-const AVATAR_PIXELS = ["#01AAD0", "#50D7F0", "#0078AA", "#78E6FA", "#00BEC8", "#3C96E6"] as const
+const AVATAR_PIXELS = ["#978EFF", "#BAB7FF", "#6F63E8", "#D6D3FF", "#A99FFF", "#8579FF"] as const
 const AVATAR_ACCENTS = ["#FFB547", "#7C5CFF", "#FF6B8A", "#2BD99F"] as const
 
 function towardWhite(hex: string, share: number): string {
@@ -96,7 +96,7 @@ export function walletButtonClasses(size: WalletControlSize) {
   return {
     base,
     cta,
-    // Hover (and an open panel) lays the light gray surface hover behind it, never cyan, in both themes.
+    // Hover (and an open panel) lays the light gray surface hover behind it, never purple, in both themes.
     chip:
       size === "mobile"
         ? avatarOnly

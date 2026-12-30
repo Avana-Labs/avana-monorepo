@@ -122,7 +122,7 @@ export function PortfolioRewardsCards({
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const hero = variant === "hero"
-  // The Claim keeps its brand style (Avana cyan, white text) on the scale's 13px.
+  // The Claim keeps its brand style (Avana purple, white text) on the scale's 13px.
   const claimClassName = cn(CLAIM_BUTTON_CLASS, hero && "text-[13px]")
   const earnedCard = (
     <FeeCard

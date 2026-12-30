@@ -15,7 +15,7 @@ export const HEADER_SEARCH_FIELD_CLASS =
 // Both the real SearchCommand and the pre-hydration placeholder (search-command is a `ssr: false` dynamic import) render this, so the swap from placeholder to the hydrated component is visually seamless — no color/text flash on load.
 export function SearchTrigger({
   iconOnly = false,
-  // "nav" matches the Dashboard muted chrome; "brand" is the phone-only cyan.
+  // "nav" matches the Dashboard muted chrome; "brand" is the phone-only purple.
   tone = "nav",
   onClick,
   onIntent,
@@ -91,7 +91,7 @@ export function SearchTrigger({
             ? HEADER_ICON_BUTTON_CLASS
             : tone === "brand"
             ? "inline-flex h-10 w-10 items-center justify-center text-foreground transition hover:text-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background [-webkit-tap-highlight-color:transparent]"
-            : "inline-flex h-10 w-10 items-center justify-center text-muted-foreground transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background dark:hover:text-[#7DDCFF] [-webkit-tap-highlight-color:transparent]"
+            : "inline-flex h-10 w-10 items-center justify-center text-muted-foreground transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background dark:hover:text-[#BAB7FF] [-webkit-tap-highlight-color:transparent]"
         }
       >
         <Search className={tone === "header" ? "h-[18px] w-[18px]" : "h-5 w-5"} />

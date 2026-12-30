@@ -99,7 +99,7 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
             </div>
           </dl>
         </div>
-        {/* The primary CTA in brand cyan with white text, as every other primary button (it was GHO green).
+        {/* The primary CTA in brand purple with white text, as every other primary button (it was GHO green).
             Below lg it is the pinned bottom bar's (the phone rule: no buttons in cards). */}
         <Link
           href={depositHref}

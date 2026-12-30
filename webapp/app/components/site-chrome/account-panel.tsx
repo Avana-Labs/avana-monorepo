@@ -36,7 +36,7 @@ const ICON_BUTTON_CLASS =
   "inline-flex shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40"
 
 export const QUICK_ACTION_TILE_CLASS =
-  "flex min-h-[60px] w-full min-w-0 flex-col items-start justify-between gap-2 break-words rounded-radius-control bg-[hsl(var(--tile))] p-2 text-left text-[12px] leading-4 text-foreground outline-none transition-colors hover:bg-brand hover:text-white focus-visible:ring-2 focus-visible:ring-brand/40 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-brand [&:hover_svg]:text-white"
+  "flex min-h-[60px] w-full min-w-0 flex-col items-start justify-between gap-2 break-words rounded-radius-control bg-[hsl(var(--tile))] p-2 text-left text-[12px] leading-4 text-foreground outline-none transition-colors hover:bg-brand hover:text-white focus-visible:ring-2 focus-visible:ring-brand/40 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-[hsl(var(--brand))] [&:hover_svg]:text-white"
 
 export const QUICK_ACTION_ACCENT_TILE_CLASS = cn(
   QUICK_ACTION_TILE_CLASS,
@@ -146,7 +146,7 @@ function AccountPanelBody({
           className="flex items-center gap-2 bg-brand-soft px-4 py-2.5 text-[13px] leading-[18px] text-foreground"
           data-testid="account-mode-banner"
         >
-          <Globe2 aria-hidden className="size-4 shrink-0 text-brand" />
+          <Globe2 aria-hidden className="size-4 shrink-0 text-[hsl(var(--brand))]" />
           <span className="font-medium">{banner}</span>
         </div>
       ) : null}

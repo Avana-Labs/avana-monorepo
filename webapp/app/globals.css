@@ -114,7 +114,7 @@
 
     --border: 0 0% 92%; /* #EBEBEB — soft Uniswap-style hairlines */
     --input: 0 0% 96%; /* #F5F5F5 recessed inputs on white */
-    --ring: 191 99% 41%;
+    --ring: 244.8 100% 77.8%;
 
     --surface-1: 0 0% 100%;
     --surface-2: 0 0% 92.2%;
@@ -125,16 +125,16 @@
     --field-top: 0 0% 100%; /* Uniswap-style emphasized top input — page-matching + border */
     --field-bottom: 0 0% 96.1%; /* #F5F5F5 — filled bottom input, no border */
 
-    --brand: 191 99% 41%;
+    --brand: 244.8 100% 77.8%; /* #978EFF */
     --brand-foreground: 0 0% 100%;
     /*
-     * Brand cyan as TEXT on light surfaces. #01AAD0 on white is 2.74:1, under the 4.5:1 small text needs, so
-     * `text-brand` (links, "Show more", APYs) draws this darker cyan, #017893: 5.09:1 on white, 4.71:1 on the #F5F5F5
-     * fields. Fills, borders and the white-on-cyan buttons keep --brand; the dark theme keeps #01AAD0 for text too.
+     * Brand purple as TEXT on light surfaces. #978EFF on white is 2.8:1, under the 4.5:1 small text needs, so
+     * `text-brand` (links, "Show more", APYs) draws the page's black ink instead. Fills, borders and the
+     * white-on-purple buttons keep --brand; the dark theme draws text in #978EFF.
      */
-    --brand-text: 191 99% 29%;
-    --brand-soft: 191 100% 95%;
-    --brand-soft-foreground: 191 99% 29%;
+    --brand-text: 0 0% 0%;
+    --brand-soft: 242.5 100% 95%; /* #BAB7FF washed toward white */
+    --brand-soft-foreground: 0 0% 0%;
 
     --radius: 0.75rem;
     --radius-xs: 4px;
@@ -172,9 +172,9 @@
 
     --scrollbar-track: 0 0% 92.2%;
     /* Soft brand wash — matches disabled CTA (bg-brand-soft), not full brand */
-    --scrollbar-thumb: 191 100% 95%;
-    --scrollbar-thumb-hover: 191 80% 88%;
-    --scrollbar-thumb-active: 191 70% 80%;
+    --scrollbar-thumb: 242.5 100% 95%;
+    --scrollbar-thumb-hover: 242.5 100% 90%;
+    --scrollbar-thumb-active: 242.5 100% 85.9%;
   }
 
   .dark {
@@ -215,7 +215,7 @@
 
     --border: 0 0% 17%; /* #2B2B2B — subtle Uniswap-style hairlines */
     --input: 0 0% 9%; /* #171717 recessed inputs (below card) */
-    --ring: 191 99% 41%;
+    --ring: 244.8 100% 77.8%;
 
     --surface-1: 0 0% 7%;
     --surface-2: 0 0% 13%;
@@ -226,11 +226,11 @@
     --field-top: 0 0% 8.6%; /* #161616 — emphasized top input, subtle lift + border */
     --field-bottom: 0 0% 12.2%; /* #1F1F1F — filled bottom input, no border */
 
-    --brand: 191 99% 41%;
+    --brand: 244.8 100% 77.8%;
     --brand-foreground: 0 0% 100%;
-    --brand-text: 191 99% 41%;
-    --brand-soft: 191 55% 18%;
-    --brand-soft-foreground: 191 99% 41%;
+    --brand-text: 244.8 100% 77.8%;
+    --brand-soft: 245 55% 18%;
+    --brand-soft-foreground: 244.8 100% 77.8%;
 
     /* Secondary buttons: a gray a step above the page, a lighter step on hover. */
     --control-secondary: 0 0% 15%; /* #262626 */
@@ -258,9 +258,9 @@
 
     --scrollbar-track: 220 7% 8.4%;
     /* Soft brand wash — matches disabled CTA (bg-brand-soft), not full brand */
-    --scrollbar-thumb: 191 55% 18%;
-    --scrollbar-thumb-hover: 191 50% 24%;
-    --scrollbar-thumb-active: 191 45% 30%;
+    --scrollbar-thumb: 245 55% 18%;
+    --scrollbar-thumb-hover: 245 50% 24%;
+    --scrollbar-thumb-active: 245 45% 30%;
   }
 }
 
@@ -1693,7 +1693,7 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
 }
 
 /*
- * Border beam: a soft light in Avana's cyan that runs round a box while it works (Ask AI's box while it answers, a
+ * Border beam: a soft light in Avana's purple that runs round a box while it works (Ask AI's box while it answers, a
  * main button while the wallet confirms). Set data-beam="on" to run it; the box keeps its own radius.
  */
 @property --beam-angle {
@@ -1720,7 +1720,7 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
     from var(--beam-angle),
     transparent 0deg,
     transparent 210deg,
-    hsl(191 100% 78% / 0.9) 280deg,
+    hsl(242.5 100% 85.9% / 0.9) 280deg,
     hsl(var(--brand)) 330deg,
     transparent 360deg
   );
@@ -1825,11 +1825,11 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
   align-items: center;
   gap: 0.34rem;
   flex: 0 0 auto;
-  border: 1px solid rgb(0 117 138 / 72%);
+  border: 1px solid rgb(151 142 255 / 72%);
   border-radius: 9999px;
-  background: rgb(1 170 207 / 9%);
+  background: rgb(186 183 255 / 22%);
   padding: 0.38rem 0.68rem;
-  color: #00758a;
+  color: hsl(var(--foreground));
   /* Diatype, the app's only font: inherit it from the page, never a stand-in family. */
   font-family: inherit;
   font-size: 0.75rem;
@@ -1873,26 +1873,26 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
 }
 
 .dark .network-badge {
-  border-color: rgb(1 170 207 / 72%);
-  color: #67e6f7;
+  border-color: rgb(151 142 255 / 72%);
+  color: #978eff;
 }
 
 .network-badge-sparkle {
   position: absolute;
   z-index: 1;
-  color: #00758a;
+  color: #978eff;
   font-size: 0.8rem;
   line-height: 1;
   opacity: 0;
   pointer-events: none;
   text-shadow:
-    0 0 5px #01aacf,
-    0 0 10px rgb(1 170 207 / 65%);
+    0 0 5px #978eff,
+    0 0 10px rgb(151 142 255 / 65%);
   transform: scale(0.5);
 }
 
 .dark .network-badge-sparkle {
-  color: #d9fbff;
+  color: #ecebff;
 }
 
 .network-badge-compact .network-badge-sparkle {
@@ -1916,19 +1916,19 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
 
 .network-badge:hover,
 .network-badge:focus-visible {
-  border-color: #008ca5;
-  background: rgb(1 170 207 / 13%);
+  border-color: #978eff;
+  background: rgb(186 183 255 / 30%);
   box-shadow:
-    0 0 8px rgb(1 170 207 / 68%),
-    0 0 20px rgb(1 170 207 / 46%),
-    0 0 34px rgb(1 170 207 / 20%),
-    inset 0 0 8px rgb(1 170 207 / 14%);
+    0 0 8px rgb(151 142 255 / 68%),
+    0 0 20px rgb(151 142 255 / 46%),
+    0 0 34px rgb(151 142 255 / 20%),
+    inset 0 0 8px rgb(151 142 255 / 14%);
 }
 
 .dark .network-badge:hover,
 .dark .network-badge:focus-visible {
-  border-color: #5ae8ff;
-  background: rgb(1 170 207 / 14%);
+  border-color: #bab7ff;
+  background: rgb(151 142 255 / 14%);
 }
 
 .network-badge:hover .network-badge-sparkle,
@@ -1949,22 +1949,22 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
 @keyframes network-badge-sparkle {
   0% {
     opacity: 0;
-    text-shadow: 0 0 2px #01aacf;
+    text-shadow: 0 0 2px #978eff;
     transform: scale(0.4) rotate(-18deg);
   }
 
   40% {
     opacity: 1;
     text-shadow:
-      0 0 6px #01aacf,
-      0 0 14px #01aacf,
-      0 0 22px rgb(1 170 207 / 90%);
+      0 0 6px #978eff,
+      0 0 14px #978eff,
+      0 0 22px rgb(151 142 255 / 90%);
     transform: scale(1.45) rotate(12deg);
   }
 
   100% {
     opacity: 0;
-    text-shadow: 0 0 5px #01aacf;
+    text-shadow: 0 0 5px #978eff;
     transform: scale(0.65) rotate(32deg);
   }
 }

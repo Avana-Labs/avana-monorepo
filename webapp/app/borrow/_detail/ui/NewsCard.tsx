@@ -44,7 +44,7 @@ export function NewsCard({ items, title = "Protocol Parameters", plain = false, 
             href={viewAllHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="shrink-0 text-[13px] font-medium text-sky-500 transition-colors hover:text-sky-400"
+            className="shrink-0 text-[13px] font-medium text-brand transition-colors hover:text-brand/80"
           >
             {t("View all")}
           </Link>
