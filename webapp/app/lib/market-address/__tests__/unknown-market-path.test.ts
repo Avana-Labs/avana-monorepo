@@ -8,8 +8,8 @@ describe("isUnknownMarketPath", () => {
   it("names an address with no market: another network, or a Sandbox market the Sandbox does not list", () => {
     expect(isUnknownMarketPath("/earn/sandbox/zzz")).toBe(true)
     expect(isUnknownMarketPath("/earn/zzz/zzz")).toBe(true)
-    expect(isUnknownMarketPath("/loop/sandbox/zzz/zzz", "?borrow=usdt")).toBe(true)
-    expect(isUnknownMarketPath("/loop/sandbox/uniswap-v4-loop-blue-chip/eth-usdt")).toBe(true)
+    expect(isUnknownMarketPath("/leverage/sandbox/zzz/zzz", "?borrow=usdt")).toBe(true)
+    expect(isUnknownMarketPath("/leverage/sandbox/uniswap-v4-loop-blue-chip/eth-usdt")).toBe(true)
     expect(isUnknownMarketPath("/borrow/sandbox/collateral/zzz/zzz")).toBe(true)
     expect(isUnknownMarketPath("/borrow/sandbox/borrowable/zzz/zzz")).toBe(true)
   })
@@ -20,9 +20,9 @@ describe("isUnknownMarketPath", () => {
       expect(isUnknownMarketPath(pathname!, query ? `?${query}` : "")).toBe(false)
     }
     expect(isUnknownMarketPath("/earn/sandbox/USDC")).toBe(false)
-    expect(isUnknownMarketPath("/loop/sandbox/uniswap-v4-loop-blue-chip/eth-usdt", "?borrow=USDT")).toBe(false)
+    expect(isUnknownMarketPath("/leverage/sandbox/uniswap-v4-loop-blue-chip/eth-usdt", "?borrow=USDT")).toBe(false)
     expect(isUnknownMarketPath("/earn/gho/deposit")).toBe(false)
-    expect(isUnknownMarketPath("/loop/eth-usdt/open/2")).toBe(false)
+    expect(isUnknownMarketPath("/leverage/eth-usdt/open/2")).toBe(false)
     expect(isUnknownMarketPath("/borrow/gho-usdc/pledge")).toBe(false)
     expect(isUnknownMarketPath("/earn/sepolia/zzz")).toBe(false)
     expect(isUnknownMarketPath("/earn")).toBe(false)

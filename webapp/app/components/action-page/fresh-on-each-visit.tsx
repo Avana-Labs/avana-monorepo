@@ -4,7 +4,7 @@ import { Fragment, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { actionOfHref, type ActionRef } from "@/app/lib/action-system/contracts"
 
-// Two action addresses of one action are one page (/borrow/gho-usdc/repay and /borrow/usdc-weth/repay).
+// Two addresses of one action are one page (`?action=repay` on two pools' pages).
 const sameAction = (a: ActionRef | null, b: ActionRef | null) => Boolean(a && b && a.product === b.product && a.kind === b.kind)
 
 // A click counts for a few seconds only, so a same-page link on some other page never resets a form later.
@@ -19,10 +19,14 @@ if (typeof document !== "undefined") {
       if (!(link instanceof HTMLAnchorElement) || link.target === "_blank") return
       const to = new URL(link.href, window.location.href)
       if (to.origin !== window.location.origin) return
+      const there = `${to.pathname}${to.search}`
+      const here = `${window.location.pathname}${window.location.search}`
+      const [toAction, hereAction] = [actionOfHref(there), actionOfHref(here)]
+      // A market page and an action on it share a pathname and are two pages.
       const samePage =
-        to.pathname === window.location.pathname
-          ? to.search !== window.location.search
-          : sameAction(actionOfHref(to.pathname), actionOfHref(window.location.pathname))
+        toAction || hereAction
+          ? sameAction(toAction, hereAction) && there !== here
+          : to.pathname === window.location.pathname && to.search !== window.location.search
       if (samePage) linkToSamePageAt = Date.now()
     },
     true,

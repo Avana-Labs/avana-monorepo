@@ -77,7 +77,15 @@ const securityHeaders = [
 const ACTION_ROUTE_WORDS = {
   borrow: "pledge|borrow|repay|remove|collect",
   earn: "deposit|withdraw",
-  loop: "open|increase|deleverage|close",
+  leverage: "open|increase|deleverage|close",
+}
+
+// Each market page an action's address sits on, and what the action route reads of it (its page, kind and segments).
+const ACTION_MARKET_PAGES = {
+  "/earn/:network(sandbox|sepolia)/:token": "earn&__kind=earn&__network=:network&__a=:token",
+  "/borrow/:network(sandbox|sepolia)/collateral/:spoke/:pair": "borrow&__kind=pool&__network=:network&__a=:spoke&__b=:pair",
+  "/borrow/:network(sandbox|sepolia)/borrowable/:spoke/:token": "borrow&__kind=asset&__network=:network&__a=:spoke&__b=:token",
+  "/leverage/:network(sandbox|sepolia)/:spoke/:pair": "leverage&__kind=loop&__network=:network&__a=:spoke&__b=:pair",
 }
 
 const nextConfig = {
@@ -128,37 +136,33 @@ const nextConfig = {
     // 3,461 KB the page downloads.
     turbopackChunking: { generateComponentChunks: true },
   },
-  // Kept few on purpose: a moved page's links are changed where they are written, and links saved in the database are
-  // read at today's address (app/lib/stored-links.ts). Browsers keep a permanent redirect for good, so the address one
-  // ever sent them to must stay open. Every other old address is "Page not found".
-  async redirects() {
-    return [
-      // From 3 to 23 Dec 2026 a band's page sent browsers permanently to /borrow/markets/<its pair's band>, so that
-      // address must still open the collateral page.
-      { source: "/borrow/markets/:path*", destination: "/borrow/collateral/:path*", permanent: true },
-    ]
-  },
+  // No redirects: a moved page's links are changed where they are written, and links saved in the database are read at
+  // today's address (app/lib/stored-links.ts). Every old address is "Page not found".
   async rewrites() {
     return {
-      // An action's readable address (app/lib/action-system/action-words.ts) is served by the one action route, ahead of
-      // the market pages its page shares (/earn/usdc/deposit beside /earn/<network>/<token>). Only these words match.
+      // An action's address (app/lib/action-system/action-words.ts) is its market page's with `?action=<word>`, served
+      // by the one action route; the page without it is the market page. A short one (/borrow/pledge) and an older one
+      // (/earn/usdc/deposit, /borrow/<pool>/<word>/<n>) are served there too. Only these words match.
       beforeFiles: [
+        ...Object.entries(ACTION_MARKET_PAGES).map(([source, page]) => ({
+          source,
+          has: [{ type: "query", key: "action", value: `(?<word>${ACTION_ROUTE_WORDS[page.split("&")[0]]})` }],
+          destination: `/actions/:word?__page=${page}`,
+        })),
         ...Object.entries(ACTION_ROUTE_WORDS).flatMap(([page, words]) => [
           { source: `/${page}/:word(${words})`, destination: `/actions/:word?__page=${page}` },
           { source: `/${page}/:slug/:word(${words})`, destination: `/actions/:word?__page=${page}&__slug=:slug` },
           { source: `/${page}/:slug/:word(${words})/:n(\\d+)`, destination: `/actions/:word?__page=${page}&__slug=:slug&__n=:n` },
         ]),
         { source: "/rewards/:word(redeem)", destination: "/actions/:word?__page=rewards" },
+        // Swap's address is the Trade page's with `?action=swap` (app/lib/action-system/swap-address.ts).
+        { source: "/", has: [{ type: "query", key: "action", value: "swap" }], destination: "/actions/swap" },
       ],
       afterFiles: [
         // SIWE → JWT bridge: Convex fetches the OIDC discovery doc + JWKS at these
         // well-known paths to verify the app's JWTs. Served by /api route handlers.
         { source: "/.well-known/openid-configuration", destination: "/api/siwe/openid-configuration" },
         { source: "/.well-known/jwks.json", destination: "/api/siwe/jwks" },
-        // The old Portfolio's address serves the Portfolio. A rewrite, not a redirect: browsers may still hold the old
-        // permanent /portfolio → /dashboard redirect, and a redirect back would loop. The page keeps /dashboard as its
-        // pathname, so the pathname-keyed lists (route access, session scope, nav, loading shell) name it beside /portfolio.
-        { source: "/dashboard", destination: "/portfolio" },
       ],
     }
   },

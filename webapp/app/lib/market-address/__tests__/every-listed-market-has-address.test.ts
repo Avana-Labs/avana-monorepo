@@ -8,7 +8,7 @@ import { sandboxLoopMarkets } from "@/app/lib/sandbox-mode/loop-markets"
 import { buildLoopPageData } from "@/app/lib/loop-system/read-model"
 import { knownMarketHref, marketHref, type MarketAddressKind } from "@/app/lib/market-address/book"
 
-const LIST_PAGES = new Set(["/earn", "/borrow", "/loop"])
+const LIST_PAGES = new Set(["/earn", "/borrow", "/leverage"])
 
 /** Each id's own address; the ids with none, which would link to their bare list page. */
 function withoutAddress(kind: MarketAddressKind, ids: readonly string[]): string[] {

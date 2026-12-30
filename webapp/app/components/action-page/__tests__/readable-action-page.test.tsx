@@ -14,7 +14,7 @@ vi.mock("@/app/components/action-page/action-page-client", () => ({
 }))
 
 import { ReadableActionPage } from "../readable-action-page"
-import { actionLinkState, resetActionLinksForTests, setActionLinkScope } from "@/app/lib/action-system/action-links"
+import { actionLinkKey, actionLinkState, resetActionLinksForTests, setActionLinkScope } from "@/app/lib/action-system/action-links"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 
 afterEach(() => {
@@ -26,6 +26,8 @@ afterEach(() => {
 })
 
 const last = () => seen.props.at(-1)!
+const GHO_USDC_001 = "/borrow/sepolia/collateral/uniswap-v4-stable/gho-usdc-0.01"
+const USDC_WETH_LOOP = "/leverage/sepolia/uniswap-v4-loop-blue-chip/usdc-weth?borrow=gho"
 
 describe("an action page at its readable address", () => {
   it("opens the band its link named, and keeps the pool picked in the form for a reload", () => {
@@ -43,18 +45,26 @@ describe("an action page at its readable address", () => {
     window.history.replaceState(null, "", href)
     render(<ReadableActionPage product="borrow" kind="supply" href={href} moves={{}} initialMarketId="sepolia-market-3-15" />)
     // The form writes the band's own address in place (`replaceActionAddress`), then reports the band.
-    window.history.replaceState(null, "", "/borrow/gho-usdc-0.01/pledge/2")
+    const wide = `${GHO_USDC_001}?action=pledge&range=custom-0.34-2.9`
+    window.history.replaceState(null, "", wide)
     act(() => (last().onMarketChange as (id: string) => void)("sepolia-market-3-16"))
     resetActionLinksForTests()
-    expect(actionLinkState("/borrow/gho-usdc-0.01/pledge/2")).toEqual({ market: "sepolia-market-3-16", return: "/borrow" })
+    expect(actionLinkState(wide)).toEqual({ market: "sepolia-market-3-16", return: "/borrow" })
     expect(actionLinkState(href)?.market).toBe("sepolia-market-3-15")
   })
 
-  it("opens the band an ordinal names in a new tab, with no link to read", () => {
-    render(
-      <ReadableActionPage product="borrow" kind="supply" href="/borrow/gho-usdc-0.01/pledge/2" moves={{}} bandNamed initialMarketId="sepolia-market-3-16" />,
-    )
+  it("opens the band a range names in a new tab, with no link to read", async () => {
+    const href = `${GHO_USDC_001}?action=pledge&range=custom-0.34-2.9`
+    render(<ReadableActionPage product="borrow" kind="supply" href={href} moves={{}} bandNamed initialMarketId="sepolia-market-3-16" />)
+    await act(async () => undefined)
     expect(last().initialMarketId).toBe("sepolia-market-3-16")
+  })
+
+  it("asks which pool for a range the pool no longer lists", async () => {
+    const href = `${GHO_USDC_001}?action=pledge&range=custom-0.5-2`
+    render(<ReadableActionPage product="borrow" kind="supply" href={href} moves={{}} />)
+    await act(async () => undefined)
+    expect(last().initialMarketId).toBeUndefined()
   })
 
   it("opens again on no position after a switch to a wallet the link's position is not of", async () => {
@@ -72,14 +82,14 @@ describe("an action page at its readable address", () => {
     expect(last().initialMarketId).toBe("sepolia-market-3-39--gho")
   })
 
-  it("asks which position when an ordinal opens without its link, never opening the first under it", () => {
-    render(<ReadableActionPage product="loop" kind="close" href="/loop/usdc-weth/close/2" moves={{}} initialMarketId="sepolia-market-3-39--gho" />)
+  it("asks which position when position=2 opens without its link, never opening the first under it", () => {
+    render(<ReadableActionPage product="loop" kind="close" href={`${USDC_WETH_LOOP}&action=close&position=2`} moves={{}} initialMarketId="sepolia-market-3-39--gho" />)
     expect(last().initialMarketId).toBeUndefined()
     expect(last().initialPositionId).toBeUndefined()
   })
 
   it("draws no pool default before a reloaded position's link is read", async () => {
-    const href = "/loop/usdc-weth/close"
+    const href = `${USDC_WETH_LOOP}&action=close`
     const page = <ReadableActionPage product="loop" kind="close" href={href} moves={{}} initialMarketId="sepolia-market-3-39--gho" />
     const html = renderToString(page)
     expect(html).toContain("action-link-reading")
@@ -89,7 +99,7 @@ describe("an action page at its readable address", () => {
     expect(html).toContain("action-session-loading")
     window.sessionStorage.setItem(
       "avana.action-links",
-      JSON.stringify({ [href]: { scope: null, state: { market: "sepolia-market-3-39--gho", position: "p-b" } } }),
+      JSON.stringify({ [actionLinkKey(href)]: { scope: null, state: { market: "sepolia-market-3-39--gho", position: "p-b" } } }),
     )
     const container = document.createElement("div")
     container.innerHTML = html

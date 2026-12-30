@@ -18,7 +18,7 @@ export function addressOfSegments(kind: MarketAddressKind, network: string, part
   if (kind === "earn") return `/earn/${net}/${rest}`
   if (kind === "asset") return `/borrow/${net}/borrowable/${rest}`
   if (kind === "pool") return `/borrow/${net}/collateral/${rest}`
-  return `/loop/${net}/${rest}?borrow=${segment(debt)}`
+  return `/leverage/${net}/${rest}?borrow=${segment(debt)}`
 }
 
 /** The market a route's address names on the tab's network (`lookUpMarketAddress`), and that address. */

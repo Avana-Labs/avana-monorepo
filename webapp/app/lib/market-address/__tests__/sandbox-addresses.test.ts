@@ -75,7 +75,7 @@ describe("Sandbox market addresses", () => {
     expect(readableMarketHref("/borrow/collateral/uni-v3-bluechip-weth-usdc?tab=risk")).toBe(
       "/borrow/sandbox/collateral/uniswap-v3-blue-chip/weth-usdc?tab=risk",
     )
-    expect(readableMarketHref("/loop/markets/eth-usdt--usdt?tab=overview")).toMatch(/^\/loop\/sandbox\/[a-z0-9-]+\/eth-usdt\?borrow=usdt&tab=overview$/)
+    expect(readableMarketHref("/loop/markets/eth-usdt--usdt?tab=overview")).toMatch(/^\/leverage\/sandbox\/[a-z0-9-]+\/eth-usdt\?borrow=usdt&tab=overview$/)
     expect(readableMarketHref("/borrow/collateral/not-a-market")).toBe("/borrow")
     expect(readableMarketHref("/portfolio")).toBe("/portfolio")
   })

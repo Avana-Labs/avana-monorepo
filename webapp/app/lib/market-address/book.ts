@@ -3,7 +3,7 @@
  *   Earn          /earn/<network>/<token>
  *   Borrow token  /borrow/<network>/borrowable/<spoke>/<token>
  *   Borrow pool   /borrow/<network>/collateral/<spoke>/<pair>
- *   Loop          /loop/<network>/<spoke>/<pair>?borrow=<debt>
+ *   Leverage      /leverage/<network>/<spoke>/<pair>?borrow=<debt>
  *
  * The Sandbox's addresses are fixed (sandbox-addresses.ts). A chain's are held as last listed (sepolia-addresses.ts);
  * the root layout adds the ones listed since (`MarketAddressesInstaller`). Sandbox ids and chain ids never meet ("sepolia-…" against "usdc"), and
@@ -14,15 +14,17 @@ import { SEPOLIA_MARKET_ADDRESSES } from "./sepolia-addresses"
 
 export type MarketAddressKind = "earn" | "asset" | "pool" | "loop"
 
-export type MarketAddressEntry = { kind: MarketAddressKind; id: string; path: string }
+/** `range`: a pool band's name in action addresses (`full`, `custom-0.99-1.01`; band-range.ts). */
+export type MarketAddressEntry = { kind: MarketAddressKind; id: string; path: string; range?: string }
 
 /** The two networks an address names. */
 export type AddressNetwork = "sandbox" | "sepolia"
 
-const LIST_PAGE: Readonly<Record<MarketAddressKind, string>> = { earn: "/earn", asset: "/borrow", pool: "/borrow", loop: "/loop" }
+const LIST_PAGE: Readonly<Record<MarketAddressKind, string>> = { earn: "/earn", asset: "/borrow", pool: "/borrow", loop: "/leverage" }
 
 const byId = new Map<string, string>()
 const byPath = new Map<string, string>()
+const rangeById = new Map<string, string>()
 let version = 0
 
 const idKey = (kind: MarketAddressKind, id: string) => `${kind}:${id.toLowerCase()}`
@@ -32,8 +34,9 @@ const pathKey = (kind: MarketAddressKind, path: string) => `${kind}:${path.toLow
 export function installMarketAddresses(entries: readonly MarketAddressEntry[]): void {
   for (const entry of entries) {
     const id = idKey(entry.kind, entry.id)
-    if (byId.get(id) !== entry.path) version += 1
+    if (byId.get(id) !== entry.path || (entry.range && rangeById.get(id) !== entry.range)) version += 1
     byId.set(id, entry.path)
+    if (entry.range) rangeById.set(id, entry.range)
     const key = pathKey(entry.kind, entry.path)
     if (!byPath.has(key)) byPath.set(key, entry.id)
   }
@@ -48,7 +51,8 @@ export function marketAddressVersion(): number {
 export function marketAddressEntries(): MarketAddressEntry[] {
   return [...byId].map(([key, path]) => {
     const at = key.indexOf(":")
-    return { kind: key.slice(0, at) as MarketAddressKind, id: key.slice(at + 1), path }
+    const range = rangeById.get(key)
+    return { kind: key.slice(0, at) as MarketAddressKind, id: key.slice(at + 1), path, ...(range ? { range } : {}) }
   })
 }
 
@@ -89,7 +93,7 @@ export function addressNetworkOfMode(mode: string | null | undefined): AddressNe
 
 /**
  * The address a link written in an older form points at today: `/earn/assets/<id>`, `/borrow/assets/<id>`,
- * `/borrow/collateral/<id>`, `/loop/markets/<id>` (query and hash kept, a Loop page's `?borrow=` first). Any other
+ * `/borrow/collateral/<id>`, `/loop/markets/<id>` (query and hash kept, a Leverage page's `?borrow=` first). Any other
  * link comes back as it is; a market the book does not know opens its product's list page.
  */
 export function readableMarketHref(href: string): string {

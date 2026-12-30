@@ -56,8 +56,9 @@ export function chainMarketAddresses(
   const loopEntries: (MarketAddressEntry & { feeTier?: string })[] = []
   for (const loop of loops) {
     const pool = pools.get(loop.poolSlug)
+    // A backend from before the Leverage page's move still sends its old `/loop/…` address.
     const base =
-      loopPaths.get(loop.poolSlug) ??
+      loopPaths.get(loop.poolSlug)?.replace(/^\/loop\//, "/leverage/") ??
       marketPath.loop(
         networkSegment(loop.chainId),
         spokeSegment((pool && spokeName(pool)) ?? "loop", "loop"),

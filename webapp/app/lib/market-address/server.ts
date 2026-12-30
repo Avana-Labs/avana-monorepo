@@ -20,6 +20,7 @@ import { chainMarketAddresses, type ChainSnapshotRow } from "./chain-addresses"
 import { SEPOLIA_MARKET_ADDRESSES } from "./sepolia-addresses"
 import type { CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
 import { feeTierOfMarketName } from "@/convex/lib/marketPaths"
+import { bandRangeLabel } from "./band-range"
 
 /**
  * Seconds a chain's address book serves every render, on every server instance, before it is read again in the
@@ -44,7 +45,10 @@ async function readAddressBook(client: PublicReadClient, { strict }: { strict: b
       return tier ? [[doc.slug, tier] as const] : []
     }),
   )
-  return chainMarketAddresses(rows ?? [], loopMarketsFromRows(loopRows ?? []), new Map(), feeTiers)
+  const ranges = new Map((docs ?? []).flatMap((doc) => (doc.kind ? [[doc.slug, bandRangeLabel(doc)] as const] : [])))
+  return chainMarketAddresses(rows ?? [], loopMarketsFromRows(loopRows ?? []), new Map(), feeTiers).map((entry) =>
+    entry.kind === "pool" && ranges.has(entry.id) ? { ...entry, range: ranges.get(entry.id)! } : entry,
+  )
 }
 
 /** The chain's lists could not be read: a page shows that market data is unavailable, never "not found". */
@@ -84,7 +88,9 @@ async function readChainAddresses({
   }
 }
 
-const shipped = new Set(SEPOLIA_MARKET_ADDRESSES.map((entry) => `${entry.kind}:${entry.id}:${entry.path}`))
+// A band whose range the chain lists since is sent too, so the tab names it as the server does.
+const shippedKey = (entry: MarketAddressEntry) => `${entry.kind}:${entry.id}:${entry.path}:${entry.range ?? ""}`
+const shipped = new Set(SEPOLIA_MARKET_ADDRESSES.map(shippedKey))
 
 type HeldBook = { added: MarketAddressEntry[]; readAt: number }
 /** This instance's last read of each chain's lists: the addresses the app does not ship with, and when it was read. */
@@ -106,7 +112,7 @@ async function refreshBook(scopeKey: string, client: PublicReadClient) {
   try {
     const read = await readChainAddresses({ scope: { client, scopeKey } })
     if (read.failed) return
-    const added = read.entries.filter((entry) => !shipped.has(`${entry.kind}:${entry.id}:${entry.path}`))
+    const added = read.entries.filter((entry) => !shipped.has(shippedKey(entry)))
     heldBooks.set(scopeKey, { added, readAt: performance.now() })
   } finally {
     refreshing.delete(scopeKey)

@@ -10,6 +10,8 @@ const MOVED: ReadonlyArray<readonly [RegExp, string]> = [
   [/^\/borrow\/markets(?=\/[^/?#])/, "/borrow/collateral"],
   [/^\/dashboard(?=[/?#]|$)/, "/portfolio"],
   [/^\/swap(?=[/?#]|$)/, "/actions/swap"],
+  // `/loop/markets/<id>` is read by readableMarketHref as it is.
+  [/^\/loop(?=[/?#]|$)(?!\/markets\/)/, "/leverage"],
 ]
 
 /** Today's address of a stored link, its id, query and hash kept (a market's and an action's at their readable addresses); any other link as it is. */
