@@ -1368,6 +1368,7 @@ const dict: TranslationDictionary = {
   Dismiss: "Скрыть",
   Explorer: "Обозреватель",
   "Swap actions": "Действия свопа",
+  Fee: "Комиссия",
   Fees: "Комиссии",
   "Fees Earned": "Заработанные комиссии",
   "Fees Paid": "Уплаченные комиссии",

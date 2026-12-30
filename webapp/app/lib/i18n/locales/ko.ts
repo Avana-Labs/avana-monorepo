@@ -1344,6 +1344,7 @@ const dict: TranslationDictionary = {
   Dismiss: "닫기",
   Explorer: "익스플로러",
   "Swap actions": "스왑 작업",
+  Fee: "수수료",
   Fees: "수수료",
   "Fees Earned": "획득 수수료",
   "Fees Paid": "지불 수수료",

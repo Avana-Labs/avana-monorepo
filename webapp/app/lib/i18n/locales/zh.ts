@@ -1423,6 +1423,7 @@ const dict: TranslationDictionary = {
   Date: "日期",
   Dismiss: "忽略",
   "Swap actions": "兑换操作",
+  Fee: "手续费",
   Fees: "费用",
   "Fees Paid": "已支付费用",
   "Filter transactions": "筛选交易",

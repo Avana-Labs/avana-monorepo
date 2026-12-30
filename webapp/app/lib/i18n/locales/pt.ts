@@ -1407,6 +1407,7 @@ const dict: TranslationDictionary = {
   Date: "Data",
   Dismiss: "Dispensar",
   "Swap actions": "Ações de troca",
+  Fee: "Taxa",
   Fees: "Taxas",
   "Fees Earned": "Taxas ganhas",
   "Fees Paid": "Taxas pagas",

@@ -1359,6 +1359,7 @@ const dict: TranslationDictionary = {
   Date: "Datum",
   Dismiss: "Sluiten",
   "Swap actions": "Ruilacties",
+  Fee: "Kosten",
   Fees: "Kosten",
   "Fees Earned": "Verdiende vergoedingen",
   "Fees Paid": "Betaalde kosten",

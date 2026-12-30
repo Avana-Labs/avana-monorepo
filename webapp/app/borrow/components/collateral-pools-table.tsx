@@ -180,7 +180,8 @@ function CollateralAssetCell({
   // its Spoke's section, whose header names it ("Uniswap v3 Stable LPs"), so each row keeps to two lines. The pledged
   // total has its own column (Total Pledged; the phone figure's sub-line).
   // A pool whose hook sets its fee has no tier: its caption says so, next to a plain pool of the same pair.
-  const venue = (pool.feeTier && localizeFigureLabel(t(pool.feeTier))) || (pool.loopPool ? t("Dynamic fee") : "")
+  // The tier is the pool's swap fee, named ("Fee 0.05%"); a pair listed in two pools names both ("Fee 0.01% · 0.05%").
+  const venue = (pool.feeTier && `${t("Fee")} ${localizeFigureLabel(t(pool.feeTier))}`) || (pool.loopPool ? t("Dynamic fee") : "")
   // Every row with a fee tier flips on hover, as Earn's rows do, to the APY its premium adds to a borrow of the asset a
   // Borrow from it opens with, named: "Premium +0.47%". A zero premium reads "Premium +0.00%", never a row that stays
   // still beside rows that move. A Spoke with no borrow rate read has no figure to show.

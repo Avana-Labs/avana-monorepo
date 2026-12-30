@@ -1352,6 +1352,7 @@ const dict: TranslationDictionary = {
   Dismiss: "खारिज करें",
   Explorer: "एक्सप्लोरर",
   "Swap actions": "स्वैप क्रियाएँ",
+  Fee: "शुल्क",
   Fees: "शुल्क",
   "Fees Earned": "अर्जित शुल्क",
   "Fees Paid": "भुगतान किया गया शुल्क",

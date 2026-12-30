@@ -1405,6 +1405,7 @@ const dict: TranslationDictionary = {
   "Dashboard tabs": "Onglets du tableau de bord",
   Dismiss: "Ignorer",
   "Swap actions": "Actions d'échange",
+  Fee: "Frais",
   Fees: "Frais",
   "Fees Earned": "Frais perçus",
   "Fees Paid": "Frais payés",

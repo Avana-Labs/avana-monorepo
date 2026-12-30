@@ -1361,6 +1361,7 @@ const dict: TranslationDictionary = {
   Dismiss: "Kapat",
   Explorer: "Gezgin",
   "Swap actions": "Takas işlemleri",
+  Fee: "Ücret",
   Fees: "Ücretler",
   "Fees Earned": "Kazanılan Ücretler",
   "Fees Paid": "Ödenen Ücretler",

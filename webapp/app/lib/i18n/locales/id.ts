@@ -1365,6 +1365,7 @@ const dict: TranslationDictionary = {
   Dismiss: "Tutup",
   Explorer: "Explorer",
   "Swap actions": "Aksi tukar",
+  Fee: "Biaya",
   Fees: "Biaya",
   "Fees Earned": "Biaya yang diperoleh",
   "Fees Paid": "Biaya Dibayar",

@@ -1403,6 +1403,7 @@ const dict: TranslationDictionary = {
   Date: "日付",
   Dismiss: "閉じる",
   "Swap actions": "スワップ操作",
+  Fee: "手数料",
   Fees: "手数料",
   "Fees Earned": "獲得手数料",
   "Fees Paid": "支払手数料",

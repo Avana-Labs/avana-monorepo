@@ -1343,6 +1343,7 @@ const dict: TranslationDictionary = {
   Dismiss: "تجاهل",
   Explorer: "المستكشف",
   "Swap actions": "إجراءات المبادلة",
+  Fee: "الرسوم",
   Fees: "الرسوم",
   "Fees Earned": "الرسوم المكتسبة",
   "Fees Paid": "الرسوم المدفوعة",
