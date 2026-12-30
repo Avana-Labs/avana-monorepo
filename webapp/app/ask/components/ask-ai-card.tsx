@@ -101,7 +101,8 @@ export function AskCardRow({
   /** A title that is a sentence (a proposal's name) takes two lines on a phone, in place of the second line. */
   wrapTitle?: boolean
   tag?: string
-  subtitle?: string
+  /** The second line: one string split at " / ", or its facts already apart (a pair such as "WETH / wstETH" stays one). */
+  subtitle?: string | readonly string[]
   metric?: ReactNode
   note?: ReactNode
   href?: string
@@ -109,7 +110,9 @@ export function AskCardRow({
   testId?: string
 }) {
   const [open, setOpen] = useState(false)
-  const [first, ...more] = (subtitle ?? "").split(" / ")
+  const facts = typeof subtitle === "string" || subtitle === undefined ? (subtitle ?? "").split(" / ") : subtitle.filter(Boolean)
+  const [first, ...more] = facts
+  const subtitleText = facts.join(" / ")
   const body = (
     <>
       {venue ? (
@@ -130,8 +133,8 @@ export function AskCardRow({
             </span>
           ) : null}
         </span>
-        {subtitle ? (
-          <span className={cn("block text-[12px] leading-5 text-muted-foreground", !open && "truncate", !open && wrapTitle && "max-sm:hidden")} title={subtitle}>
+        {subtitleText ? (
+          <span className={cn("block text-[12px] leading-5 text-muted-foreground", !open && "truncate", !open && wrapTitle && "max-sm:hidden")} title={subtitleText}>
             {first}
             {/* A phone keeps the first fact whole; the rest shows on wider screens, or when the row is opened. */}
             {more.length ? <span className={cn(!open && "max-sm:hidden")}> / {more.join(" / ")}</span> : null}
@@ -168,7 +171,7 @@ export function AskCardRow({
       </Link>
     )
   // A row that opens nothing opens its own second line: a touch screen has no tooltip for what was cut.
-  if (subtitle)
+  if (subtitleText)
     return (
       <button type="button" className={live} aria-expanded={open} onClick={() => setOpen(!open)} data-testid={testId} data-ask-row="">
         {body}

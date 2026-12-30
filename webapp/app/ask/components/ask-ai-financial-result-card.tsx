@@ -118,7 +118,8 @@ function ResultRows({ columns, rows }: { columns: string[]; rows: AskAIResultRow
             title={name}
             wrapTitle={/^proposal$/i.test(columns[0] ?? "")}
             tag={row.tag}
-            subtitle={[...rest, ...quiet].join(" / ")}
+            // Each fact apart, so a phone's first one is a whole pair ("WETH / wstETH"), never its first token.
+            subtitle={[...rest, ...quiet]}
             metric={figure}
             note={
               health ? (
