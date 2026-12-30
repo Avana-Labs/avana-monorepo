@@ -31,6 +31,8 @@ export type WalletStep = {
   purpose?: "manager" | "nft" | "pledge" | "wrap" | "transfer"
   /** The one window of an atomic batch: the setup and the router call together. */
   batched?: boolean
+  /** Its own window ahead of an atomic batch, never folded into it. */
+  alone?: boolean
   /** The steps a batched window holds, in order, the router call last. */
   setup?: readonly WalletStep[]
 }
@@ -62,7 +64,10 @@ export function sameWalletSteps(a: readonly WalletStep[] | null | undefined, b: 
 
 /** The windows of a plan: one batched step for an atomic wallet with any setup, else the plan as it is. */
 export function walletWindows(steps: readonly WalletStep[], mode: CallMode | null | undefined): WalletStep[] {
-  return mode === "atomic" && hasExtraWalletSteps(steps) ? [{ ...BATCHED_STEP, setup: [...steps] }] : [...steps]
+  if (mode !== "atomic") return [...steps]
+  const alone = steps.filter((step) => step.alone)
+  const rest = steps.filter((step) => !step.alone)
+  return [...alone, ...(hasExtraWalletSteps(rest) ? [{ ...BATCHED_STEP, setup: rest }] : rest)]
 }
 
 let events: readonly WalletStepEvent[] = []

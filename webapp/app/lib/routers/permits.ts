@@ -81,6 +81,11 @@ async function nftPermitRoute(args: NftPermitArgs) {
   return domain ? { kind: "permit" as const, managerKind: kind, domain, read } : { kind: "approve" as const }
 }
 
+/** A Uniswap v3 position is approved in its own transaction ahead of a batch: wallet scanners flag a v3 NFT approved and pulled in one request. */
+function approvesAlone(route: Awaited<ReturnType<typeof nftPermitRoute>>) {
+  return route.kind === "permit" && route.managerKind === POSITION_MANAGER_V3
+}
+
 /**
  * The NFT permit of a pledge: none when the LPVault may already move the NFT; else the manager's `permit` for the
  * LPVault, signed in the manager's own domain (Uniswap v3 and Slipstream with the position's nonce, Uniswap v4 with an
@@ -100,7 +105,7 @@ export async function lpVaultNftPermit(args: {
   const { chain, wallet, npm, tokenId, lpVault, deadline } = args
   const route = await nftPermitRoute({ ...args, owner: wallet.account, chainId: wallet.chainId })
   if (route.kind === "none") return NO_NFT_PERMIT
-  if (wallet.batch) {
+  if (wallet.batch && !approvesAlone(route)) {
     wallet.batch.queued.push({
       to: npm,
       data: encodeFunctionData({ abi: NFT_ABI, functionName: "approve", args: [lpVault, tokenId] }),
@@ -108,7 +113,7 @@ export async function lpVaultNftPermit(args: {
     })
     return NO_NFT_PERMIT
   }
-  if (route.kind === "approve") {
+  if (route.kind === "approve" || wallet.batch) {
     reportWalletStep({ kind: "approve", token: npm, purpose: "nft", phase: "waiting" })
     const hash = await wallet.sendTransaction({
       to: npm,
@@ -136,6 +141,7 @@ export async function lpVaultNftPermit(args: {
 export async function planLpVaultNftPermit(args: NftPermitArgs & { calls?: CallMode | null }): Promise<WalletStep[]> {
   const route = await nftPermitRoute(args)
   if (route.kind === "none") return []
+  if (args.calls && approvesAlone(route)) return [{ kind: "approve", token: args.npm, purpose: "nft", alone: true }]
   return route.kind === "approve" || args.calls ? [{ kind: "approve", token: args.npm, purpose: "nft" }] : [{ kind: "signature", purpose: "nft" }]
 }
 
