@@ -83,6 +83,38 @@ describe("walletActivity", () => {
     expect(page.filter((row) => row.txHash === tx)).toMatchObject([{ kind: "close", page: { scope: "pool", slug: market.slug } }])
   })
 
+  // A borrow through the AaveAdapter also emits the CDP Spoke's own Borrow for the wallet's account: stored as a second
+  // row of the same transaction (an asset-page copy), it duplicated every borrow, repay and liquidation.
+  test("an adapter borrow or repay is one row: the Spoke's copy of it in the same transaction writes none", async () => {
+    const t = harness()
+    const at = Date.now() - 1000
+    await seed(t, at - 60_000)
+    const market = { ...fixtureMarkets[0]!, tickLower: fixtureMarkets[0]!.bandLower, tickUpper: fixtureMarkets[0]!.bandUpper, ammProtocol: ammProtocolOf("uniswap-v3"), slug: "ethereum-usdc-usdt", updatedAt: 0 }
+    const marketKey = `${market.chainId}:${market.integrationId}:${market.marketId}`
+    const reserveId = market.borrow[0]!.reserveId
+    const borrowTx = `0x${"56".repeat(32)}`
+    const repayTx = `0x${"78".repeat(32)}`
+    await t.run(async (ctx) => {
+      await ctx.db.insert("markets", market as never)
+      const log = (tx: string, logIndex: number, kind: string, args: Record<string, unknown>, keys: Record<string, string>) =>
+        ctx.db.insert("ingestedLogs", {
+          key: `${market.chainId}:${tx}:${logIndex}`, chainId: market.chainId, kind, blockNumber: "102", blockHash: `0x${"00".repeat(32)}`,
+          txHash: tx, logIndex, address: market.spoke, at, args, ...keys,
+        } as never)
+      const spokeReserveKey = `${market.chainId}:${market.spoke}:${reserveId}`
+      await log(borrowTx, 0, "AaveSpoke.Borrow", { reserveId, drawnAmount: "1000000" }, { wallet: WALLET, spokeReserveKey })
+      await log(borrowTx, 1, "AaveAdapter.Borrowed", { marketId: market.marketId, reserveId, amount: "1000000" }, { wallet: WALLET, marketKey })
+      await log(repayTx, 0, "AaveSpoke.Repay", { reserveId, totalAmountRepaid: "400000" }, { wallet: WALLET, spokeReserveKey })
+      await log(repayTx, 1, "AaveAdapter.Repaid", { marketId: market.marketId, reserveId, amount: "400000" }, { wallet: WALLET, marketKey })
+    })
+    await t.mutation(internal.migrations.perWallet.walletActivity, {})
+    const { page } = await list(t)
+    expect(page.filter((row) => row.txHash === borrowTx)).toMatchObject([{ kind: "borrow", page: { scope: "pool", slug: market.slug } }])
+    expect(page.filter((row) => row.txHash === repayTx)).toMatchObject([{ kind: "repay", page: { scope: "pool", slug: market.slug } }])
+    // A rerun writes nothing again.
+    expect(await t.mutation(internal.migrations.perWallet.walletActivity, {})).toMatchObject({ updated: 0 })
+  })
+
   test("activity older than 30 days stays listed: nothing prunes it", async () => {
     const t = harness()
     await seed(t, Date.now() - 31 * 86_400_000)
