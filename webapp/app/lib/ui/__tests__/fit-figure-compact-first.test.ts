@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { setActiveLocale } from "@/app/lib/currency/active-rate"
 import { fitFigure } from "@/app/lib/ui/stat-value-size"
 
 // One pixel a character: easy to reason about box widths.
@@ -35,5 +36,14 @@ describe("a figure keeps its size on every page", () => {
 
   it("never shows a token's whole amount without decimals in place of compact", () => {
     expect(fitFigure("54,590,000.00 USDT", 16, 14, width).text).toBe("54.59M USDT")
+  })
+
+  it("writes a compact figure with the page language's decimal mark", () => {
+    setActiveLocale("DE")
+    try {
+      expect(fitFigure("$10.025,80", 8, 14, width)).toEqual({ text: "$10,03K", scale: 1 })
+    } finally {
+      setActiveLocale("EN")
+    }
   })
 })

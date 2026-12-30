@@ -23,8 +23,8 @@ describe("figureForms", () => {
 
   it("reads other languages' separators", () => {
     setActiveLocale("DE")
-    expect(figureForms("$1.234.567,89")).toEqual(["$1.234.567,89", "$1.23M", "$1.2M", "$1M"])
+    expect(figureForms("$1.234.567,89")).toEqual(["$1.234.567,89", "$1,23M", "$1,2M", "$1M"])
     setActiveLocale("FR")
-    expect(figureForms("$24 888,15")).toEqual(["$24 888,15", "$24.89K", "$24.9K", "$25K"])
+    expect(figureForms("$24 888,15")).toEqual(["$24 888,15", "$24,89K", "$24,9K", "$25K"])
   })
 })

@@ -42,7 +42,13 @@ export function figureForms(text: string): string[] {
   const forms = [text]
   const unit = compactUnit(value, 2)
   // Compact, then with fewer decimals ("54.59M", "54.6M", "55M"), so a figure keeps its size before it is drawn smaller.
-  if (unit) for (const digits of [2, 1, 0]) forms.push(`${prefix}${(value / unit.divisor).toFixed(digits)}${unit.suffix}${suffix}`)
+  // The decimal mark is the page language's, as the whole figure's ("$10,03K" in German, never "$10.03K").
+  const mark = decimalSeparator()
+  if (unit) {
+    for (const digits of [2, 1, 0]) {
+      forms.push(`${prefix}${(value / unit.divisor).toFixed(digits).replace(".", mark)}${unit.suffix}${suffix}`)
+    }
+  }
   return forms
 }
 
