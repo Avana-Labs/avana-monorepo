@@ -186,6 +186,22 @@ describe("Aave read-only MCP boundary", () => {
     expect(JSON.stringify(output)).toContain("516")
   })
 
+  it("gives a proposal's vote counts and quorum in whole AAVE", async () => {
+    const fetcher = vi.fn(async () =>
+      response({ proposalId: "516", state: "active", votesFor: "383239.0629184", votesAgainst: 1204.5, quorum: "320000.4", quorumMet: true }),
+    )
+    const tools = createAaveModelTools({
+      client: new AaveMcpClient(fetcher),
+      allowedTool: "get_governance_proposal",
+      prompt: "Aave proposal #516",
+      wallet: async () => undefined,
+      avanaPortfolio: async () => ({}),
+      knowledge: async () => ({ text: "" }),
+    })
+    const output = (await tools.get_governance_proposal.execute!({ proposalId: "516" }, options)) as { data: Record<string, unknown> }
+    expect(output.data).toMatchObject({ proposalId: "516", votesFor: "383239", votesAgainst: 1205, quorum: "320000", quorumMet: true })
+  })
+
   it("labels hostile text, drops tx/link/address payloads, and prevents another model tool call", async () => {
     const { tools, fetcher } = setup("get_aave_guide", "Explain Aave")
     const result = await tools.get_aave_guide.execute!({ topic: "overview" }, options)

@@ -331,7 +331,7 @@ export function createAaveModelTools(deps: Dependencies) {
               }),
             )
           }
-          return aaveEnvelope({ proposals })
+          return aaveEnvelope(withWholeVotes({ proposals }))
         }),
     }),
     get_governance_proposal: tool({
@@ -339,7 +339,7 @@ export function createAaveModelTools(deps: Dependencies) {
       inputSchema: proposalSchema,
       execute: (input) =>
         run("get_governance_proposal", async () =>
-          aaveEnvelope(await client.call("get_governance_proposal", { ...input, includeDescription: false })),
+          aaveEnvelope(withWholeVotes(await client.call("get_governance_proposal", { ...input, includeDescription: false }))),
         ),
     }),
     get_proposal_votes: tool({
@@ -347,10 +347,12 @@ export function createAaveModelTools(deps: Dependencies) {
       inputSchema: proposalSchema,
       execute: (input) =>
         run("get_proposal_votes", async () =>
-          aaveEnvelope({
-            proposal: await client.call("get_governance_proposal", { ...input, includeDescription: false }),
-            votes: await client.call("get_proposal_votes", { ...input, limit: 10 }),
-          }),
+          aaveEnvelope(
+            withWholeVotes({
+              proposal: await client.call("get_governance_proposal", { ...input, includeDescription: false }),
+              votes: await client.call("get_proposal_votes", { ...input, limit: 10 }),
+            }),
+          ),
         ),
     }),
     get_hubs: tool({
@@ -434,6 +436,22 @@ export function withShortDollars(data: unknown, depth = 0): unknown {
       const n = typeof value === "number" ? value : typeof value === "string" && /^-?\d+(?:\.\d+)?$/.test(value.trim()) ? Number(value) : NaN
       if (/usd$/i.test(key) && Number.isFinite(n) && Math.abs(n) >= 1_000_000) return [key, compactUsd(n)]
       return [key, withShortDollars(value, depth + 1)]
+    }),
+  )
+}
+
+/** Governance vote counts and quorums in whole AAVE, so neither the card nor the reply reads "383,239.0629". */
+export function withWholeVotes(data: unknown, depth = 0): unknown {
+  if (depth > 8 || !data || typeof data !== "object") return data
+  if (Array.isArray(data)) return data.map((row) => withWholeVotes(row, depth + 1))
+  return Object.fromEntries(
+    Object.entries(data).map(([key, value]) => {
+      const numeric = typeof value === "number" || (typeof value === "string" && /^-?\d+(?:\.\d+)?$/.test(value.trim()))
+      if (numeric && /votes?|quorum|votingpower/i.test(key) && !/pct|percent|ratio|share/i.test(key)) {
+        const whole = Math.round(Number(value))
+        if (Number.isFinite(whole)) return [key, typeof value === "string" ? String(whole) : whole]
+      }
+      return [key, withWholeVotes(value, depth + 1)]
     }),
   )
 }
