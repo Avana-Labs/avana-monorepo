@@ -902,7 +902,9 @@ export function Composer({
   const [opened, setOpened] = useState(false)
   const hadWordsRef = useRef(false)
   const mustOpen = quotes.length > 0 || attachments.drafts.length > 0 || voice.recording || Boolean(voice.error)
-  const line = pill && !thin && !opened && !mustOpen && !dragging
+  // Focus alone never changes the box's height: a focused empty box in a chat stays one line, as on the welcome, and
+  // opens to its two rows only once the words wrap.
+  const line = (pill || compact) && !thin && !opened && !mustOpen && !dragging
   useLayoutEffect(() => {
     const cleared = hadWordsRef.current && !value
     hadWordsRef.current = Boolean(value)
