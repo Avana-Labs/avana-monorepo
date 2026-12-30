@@ -34,6 +34,7 @@ export function AskCard({
   label,
   testId,
   className,
+  titleClassName,
 }: {
   title?: ReactNode
   aside?: ReactNode
@@ -42,6 +43,7 @@ export function AskCard({
   label?: string
   testId?: string
   className?: string
+  titleClassName?: string
 }) {
   return (
     <section
@@ -51,7 +53,7 @@ export function AskCard({
     >
       {title || aside ? (
         <div className="flex items-center gap-2 px-4 pb-1 pt-3 text-[13px] font-medium leading-5 text-muted-foreground">
-          <h3 className="min-w-0 truncate" data-testid="ask-ai-result-title">
+          <h3 className={cn("min-w-0 truncate", titleClassName)} data-testid="ask-ai-result-title">
             {title}
           </h3>
           {/* Half the row at most, wrapping past that: a long header never runs out of a phone's card. */}

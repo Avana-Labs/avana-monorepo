@@ -112,7 +112,14 @@ function MarkdownTable({ node, live = false }: { node?: HastNode; live?: boolean
       </dl>
     )
   return (
-    <AskCard className={cn("my-4", live && ASK_AI_ENTER_CLASS)} testId="ask-ai-table-card" title={columns[0]} aside={<span className="text-[12px]">{columns[1]}</span>}>
+    <AskCard
+      className={cn("my-4", live && ASK_AI_ENTER_CLASS)}
+      testId="ask-ai-table-card"
+      title={columns[0]}
+      // A column name like the one beside it: small and grey on the same line, never the reply's heading style.
+      titleClassName="!m-0 !text-[12px] !font-medium !leading-5 !text-muted-foreground"
+      aside={<span className="text-[12px]">{columns[1]}</span>}
+    >
       <div className="flex flex-col gap-0.5">
         {rows.map((cells, index) => (
           <AskCardRow
