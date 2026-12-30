@@ -49,7 +49,7 @@ type Snapshot = {
 
 const snapshots = new Map<number, Snapshot>()
 /** Answers that never change once a contract is deployed: read once a visit, not once a snapshot. */
-const CONSTANT_READS = new Set(["decimals", "symbol", "POSITION_MANAGER", "POSITIONS", "NFPM", "ORACLE", "generationCount", "generation"])
+const CONSTANT_READS = new Set(["decimals", "symbol", "POSITION_MANAGER", "POOL_MANAGER", "POSITIONS", "NFPM", "ORACLE", "generationCount", "generation"])
 const constants = new Map<string, Promise<unknown>>()
 /** The newest block seen per chain: a node that lags never takes the page back in time. */
 const newest = new Map<number, bigint>()
