@@ -118,10 +118,10 @@ describe("Portfolio 2 Loop tab", () => {
     expect(rows[0]!.textContent).toContain("Debt $5,000.00")
     expect(within(rows[0]!).getByText("18.40%")).toBeTruthy()
     expect(within(rows[0]!).getByText("at 2.00×")).toBeTruthy()
-    // The row's health, so the tab's Lowest health factor can be traced to it (it gives way at lg).
+    // The row's health, so the tab's Lowest health factor can be traced to it: shown at every width.
     expect(within(rows[0]!).getByText("1.80")).toBeTruthy()
     const healthHeader = within(tables[0]!).getByRole("columnheader", { name: "Health" })
-    expect(healthHeader.className).toContain("lg:max-xl:hidden")
+    expect(healthHeader.className).not.toContain("hidden")
     expect(rows[0]).not.toHaveTextContent("Fee APY")
   })
 
