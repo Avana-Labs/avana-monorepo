@@ -1851,6 +1851,8 @@ export function AskAIPageClient({
             if (threadId !== activeThreadIdRef.current) pushAddressRef.current = true
             setPendingTurn(null)
             setDraftThread(false)
+            // A search result may be older than the loaded pages: they are read until it appears.
+            setUrlChat(threadId)
             activeThreadIdRef.current = threadId
             setActiveThreadId(threadId)
           }}

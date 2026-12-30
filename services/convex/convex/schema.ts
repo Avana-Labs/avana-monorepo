@@ -1249,7 +1249,8 @@ export default defineSchema({
     .index("by_thread", ["threadId"])
     .index("by_owner_status_updated", ["ownerSubject", "status", "updatedAt"])
     .index("by_project_status_updated", ["projectId", "status", "updatedAt"])
-    .index("by_owner_pinned", ["ownerSubject", "pinnedAt"]),
+    .index("by_owner_pinned", ["ownerSubject", "pinnedAt"])
+    .searchIndex("search_title", { searchField: "title", filterFields: ["ownerSubject", "status"] }),
 
   /** A read-only link to a chat (`/share/<token>`, askAIChats.ts): it shows what the chat held at `sharedAt`, without the messages still being written then (`unfinished`). A stopped link keeps its row and never opens again. */
   askAIShares: defineTable({
