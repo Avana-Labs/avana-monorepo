@@ -1,6 +1,7 @@
 /** Every sentence is one translation key with named slots, so word order can change per language; names, pairs and amounts fill the slots and are never translated. */
 
 import { fixedDigits, localizeFigureLabel } from "@/app/lib/format"
+import { formatHealthFactor } from "@/app/lib/home-view-model"
 import type { Digest, DigestItem } from "@/convex/lib/digest"
 import { dayPartFromLocalHour } from "@/app/lib/ask-ai/greeting"
 import { DEFAULT_APP_SETTINGS } from "@/app/lib/settings/app-settings"
@@ -24,8 +25,8 @@ export function fill(sentence: string, slots: Record<string, string>): string {
 }
 
 export const pct = (value: number) => `${fixedDigits(value, 2)}%`
-// A health factor in the viewer's digits ("1,85" in German), as every figure beside it.
-export const hf = (value: number) => fixedDigits(value, 2)
+// A health factor as every other place writes it (`formatHealthFactor`): the viewer's digits ("1,85" in German), never rounded up onto 1.00 or 1.10.
+export const hf = (value: number) => formatHealthFactor(value)
 
 export const POSITION_ALERT_PRESETS = [
   { below: 2, label: "Safe" },
