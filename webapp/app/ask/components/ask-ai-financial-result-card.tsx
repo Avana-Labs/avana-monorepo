@@ -13,6 +13,8 @@ export type AskAIResultRow = {
   id: string
   cells: string[]
   icons?: string[]
+  /** A Spoke's name, where it titles the row: its exchange's logo stands for it. */
+  venue?: string
   href?: string
   tag?: string
   premiums?: Record<number, number>
@@ -64,7 +66,9 @@ function ResultRows({ columns, rows }: { columns: string[]; rows: AskAIResultRow
           if (index === 0 || index === lead || !cell || cell === "—") return []
           return [index === venue ? cell : `${t(column)} ${figureText(cell)}`]
         })
-        const premium = riskPremiumLabel(row.premiums?.[lead])
+        // A rate written with its risk premium ("7.02% APY +0.73–0.88%") puts the premium under the rate.
+        const [, figure = "", inline] = /^(.*?)(?: (\+[\d.]+(?:–[\d.]+)?%))?$/.exec(figureText(row.cells[lead] ?? "")) ?? []
+        const premium = riskPremiumLabel(row.premiums?.[lead]) ?? inline
         const health = HEALTH_COLUMN.test(columns[lead] ?? "") ? row.health : undefined
         const action = openProposal ? row.action : undefined
         return (
@@ -72,10 +76,11 @@ function ResultRows({ columns, rows }: { columns: string[]; rows: AskAIResultRow
             key={row.id}
             testId="ask-ai-result-row"
             icons={row.icons}
+            venue={row.venue}
             title={name}
             tag={row.tag}
             subtitle={[...rest, ...quiet].join(" / ")}
-            metric={figureText(row.cells[lead] ?? "")}
+            metric={figure}
             note={
               health ? (
                 <HealthMeter before={health[0]} after={health[1]} />

@@ -808,7 +808,6 @@ export function buildFinancialCard(
                 label,
                 rate,
                 spokeUsd(m.borrowedUsd),
-                spokeUsd(m.drawCapUsd),
                 venue,
               ]
             : // A Loop has no TVL of its own on a chain: its cell is not applicable, never "No data".
@@ -851,12 +850,15 @@ export function buildFinancialCard(
       if (spokeFigures) {
         const own = rows.filter((row) => row.id.startsWith("market-mkt-"))
         const spokes = own.some((row) => !row.isEarn) ? own.filter((row) => !row.isEarn) : own
+        const plain = spokes.map(({ symbol: _symbol, score: _score, isPrice: _isPrice, isEarn: _isEarn, ...row }) => row)
+        // One asset across many Spokes: the Spoke is what tells the rows apart, so it names them.
+        const oneAsset = plain.length > 1 && new Set(plain.map((row) => row.cells[0])).size === 1
         return table(
           "market",
           "Market results",
           ...withoutEmptyColumns(
-            ["Market", "Rate", "Borrowed", "Draw cap", "Venue"],
-            spokes.map(({ symbol: _symbol, score: _score, isPrice: _isPrice, isEarn: _isEarn, ...row }) => row),
+            oneAsset ? ["Market", "Rate", "Borrowed"] : ["Market", "Rate", "Borrowed", "Venue"],
+            oneAsset ? plain.map((row) => ({ ...row, venue: row.cells[3]!, cells: [row.cells[3]!, row.cells[1]!, row.cells[2]!] })) : plain,
           ),
         )
       }
@@ -1354,7 +1356,8 @@ export function AskAIPageClient({
                 : message.status === "failed"
                   ? { type: "incomplete", reason: "error" }
                   : { type: "complete", reason: "stop" },
-            metadata: { ...assistantMetadata(), custom: { renderKey: message.key } },
+            // The words can land a moment before the cards saved with them.
+            metadata: { ...assistantMetadata(), custom: { renderKey: message.key, saving: !richPartsByMessage.has(message.id) && Date.now() - message._creationTime < 60_000 } },
           },
         ]
       return []

@@ -4,7 +4,15 @@ import { useState, type ReactNode } from "react"
 import Link from "next/link"
 import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
 import { ArrowUpRight } from "@/app/components/icons"
+import { getTokenIconMeta } from "@/app/lib/token-icons"
+import { VenueIcon } from "@/app/portfolio-2/tabs/group-primitives"
 import { cn } from "@/lib/utils"
+
+/** A token the app can draw: it has artwork or its own colours. Any other word ("Uniswap", "Show") would draw as letters in a grey circle. */
+function isToken(symbol: string): boolean {
+  const meta = getTokenIconMeta(symbol)
+  return Boolean(meta.iconUrl) || meta.bgClass !== "bg-muted"
+}
 
 /** The token symbols a market's name leads with ("WETH / USDT · Uniswap v2" → WETH, USDT). */
 export function marketIcons(label: string): string[] {
@@ -13,7 +21,7 @@ export function marketIcons(label: string): string[] {
     .replace(/^\s*\d{1,2}\s*\/\s*\d{1,2}\s+/, "")
     .split(/[/-]/)
     .map((part) => part.trim().split(/\s+/)[0] ?? "")
-    .filter((symbol) => /^[A-Za-z][A-Za-z0-9.]{1,11}$/.test(symbol))
+    .filter((symbol) => /^[A-Za-z][A-Za-z0-9.]{1,11}$/.test(symbol) && isToken(symbol))
     .slice(0, 2)
 }
 
@@ -72,6 +80,7 @@ export function AskCardIcons({ symbols }: { symbols?: string[] }) {
 /** One row as search draws it: icons, a name with its tag, a quiet second line, the figure on the right. */
 export function AskCardRow({
   icons,
+  venue,
   title,
   tag,
   subtitle,
@@ -82,6 +91,7 @@ export function AskCardRow({
   testId,
 }: {
   icons?: string[]
+  venue?: string
   title: string
   tag?: string
   subtitle?: string
@@ -94,10 +104,16 @@ export function AskCardRow({
   const [open, setOpen] = useState(false)
   const body = (
     <>
-      <AskCardIcons symbols={icons} />
+      {venue ? (
+        <span className="flex w-[46px] shrink-0 items-center">
+          <VenueIcon venue={venue} />
+        </span>
+      ) : (
+        <AskCardIcons symbols={icons} />
+      )}
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-2">
-          <span className="min-w-0 truncate text-[14px] font-medium leading-5 text-foreground" title={title}>
+          <span className="min-w-0 truncate text-[14px] font-medium leading-5 text-foreground max-sm:text-[13px]" title={title}>
             {title}
           </span>
           {tag ? (
@@ -121,12 +137,12 @@ export function AskCardRow({
       {href || onSelect ? (
         <ArrowUpRight
           aria-hidden
-          className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+          className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 max-sm:hidden"
         />
       ) : null}
     </>
   )
-  const base = "group flex w-full min-w-0 items-center gap-3 rounded-radius-md px-2 py-2 text-left"
+  const base = "group flex w-full min-w-0 items-center gap-3 rounded-radius-md px-2 py-2 text-left max-sm:gap-2"
   const live = cn(base, "transition-colors hover:bg-field-bottom")
   if (onSelect)
     return (

@@ -61,7 +61,7 @@ import { cn } from "@/lib/utils"
 import { AskAIStarterRows } from "./ask-ai-starter-rows"
 import { ASK_AI_ANSWER_ATTR, ASK_AI_QUOTE_EVENT, AskAIQuoteBlock, AskAIQuoteButton, formatAskAIQuotes, splitAskAIQuotes } from "./ask-ai-quote"
 import { AskAISidebarGlyph } from "./ask-ai-rail"
-import { MARKDOWN_TABLE } from "./ask-ai-markdown-table"
+import { MARKDOWN_TABLE, UNFINISHED_TABLE } from "./ask-ai-markdown-table"
 import { AskCardIcons, marketIcons } from "./ask-ai-card"
 import { AskAIFinancialResultCard, type AskAIFinancialResult } from "./ask-ai-financial-result-card"
 import type { AskAiRun } from "@/convex/lib/askAI/modeRun"
@@ -527,9 +527,12 @@ function DirectAssistantMessage({
   const tableReplaced = content.some(
     (part) => part.type === "data" && part.name === "financial-result" && (part.data as { replacesTable?: boolean }).replacesTable,
   )
+  // A card may take a table's place when the answer is saved, so no table is drawn before then.
+  const unsaved = status?.type === "running" || (message.metadata?.custom as { saving?: boolean } | undefined)?.saving === true
+  const tables = unsaved ? UNFINISHED_TABLE : tableReplaced ? MARKDOWN_TABLE : null
   const renderableContent = (
-    tableReplaced
-      ? content.map((part) => (part.type === "text" ? { ...part, text: part.text.replace(MARKDOWN_TABLE, "").trim() } : part))
+    tables
+      ? content.map((part) => (part.type === "text" ? { ...part, text: part.text.replace(tables, "").trim() } : part))
       : content
   ).filter(isRenderableAssistantPart)
   // Cards and tables under the reply wait for its words to reach them.

@@ -33,7 +33,7 @@ describe("a chain tab's own market rows (Sepolia)", () => {
       pageRows: true,
       markets: [{ kind: "borrow", scope: "asset", slug: "s1:usdc", name: "USDC", symbol: "USDC", venueLabel: "Blue-Chip", borrowApyPct: 4.08, borrowedUsd: 1_200_000, drawCapUsd: 5_000_000 }],
     }, "USDC borrow rate")
-    expect(card?.columns).toEqual(["Market", "Rate", "Borrowed", "Draw cap", "Venue"])
+    expect(card?.columns).toEqual(["Market", "Rate", "Borrowed", "Venue"])
     expect(card?.rows?.[0]?.cells).not.toContain("No data")
   })
 })
