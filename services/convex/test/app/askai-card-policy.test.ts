@@ -43,4 +43,19 @@ describe("portfolioCardFor in the app's other languages", () => {
   ])("stays in words for %j", (question) => {
     expect(portfolioCardFor(question).show).toBe(false)
   })
+
+  it.each([
+    "¿cuáles son mis tenencias?", "Cuales son mis posiciones", "mis tenencias", "Mi cartera", "¿Mis posiciones?", "¿Qué tengo?",
+    "¿Qué hay en mi cartera?", "Quelles sont mes positions ?", "Mon portefeuille", "Quais são minhas posições?", "Minha carteira",
+    "Was sind meine Positionen?", "Mein Portfolio", "Wat zijn mijn posities?", "Mijn portfolio",
+  ])("shows the holdings when they are only named: %j", (question) => {
+    expect(portfolioCardFor(question)).toEqual({ show: true })
+  })
+
+  it.each(["¿Debo cerrar mis posiciones?", "¿Es segura mi cartera?", "Dois-je fermer mes positions ?"])(
+    "stays in words when the holdings are only part of another question: %j",
+    (question) => {
+      expect(portfolioCardFor(question).show).toBe(false)
+    },
+  )
 })

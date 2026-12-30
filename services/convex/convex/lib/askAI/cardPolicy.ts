@@ -25,6 +25,12 @@ const HOLDINGS_IN_OTHER_LANGUAGES = [
   /(?:ポートフォリオ|ポジション|保有|資産|残高).{0,15}(?:見せ|表示|一覧|内訳|分析|教え)|何を(?:持って|保有して)/u,
   /(?:포트폴리오|포지션|보유|자산|잔액).{0,15}(?:보여|목록|내역|분석|알려)|(?:무엇|뭐|뭘).{0,6}(?:갖고|가지고|보유)/u,
   /(?:显示|查看|列出|分析|看看|看一下).{0,10}(?:投资组合|持仓|仓位|资产|余额)|(?:投资组合|持仓).{0,6}(?:明细|概览)|我(?:持有|有)(?:什么|哪些)/u,
+  // "What are my holdings?" with no verb to see, and the holdings named on their own.
+  /(?<!\p{L})cu[aá]les son mis (?:posiciones|tenencias|activos|saldos|inversiones)(?!\p{L})|(?<!\p{L})qu[eé] hay en mi (?:cartera|portafolio|billetera|cuenta)(?!\p{L})|^[¿¡\s]*(?:mis (?:tenencias|posiciones|activos|saldos|inversiones)|mi (?:cartera|portafolio))[\s?!.]*$/iu,
+  /quelles sont mes (?:positions|avoirs)|^\s*(?:mes (?:positions|avoirs)|mon portefeuille)[\s?!.]*$/iu,
+  /(?<!\p{L})quais s[ãa]o (?:as )?minhas (?:posições|posicoes)|(?<!\p{L})o que h[áa] na minha carteira|^\s*(?:minhas (?:posições|posicoes)|minha carteira|meu portf[óo]lio)[\s?!.]*$/iu,
+  /was sind meine (?:positionen|bestände)|^\s*(?:meine (?:positionen|bestände)|mein portfolio)[\s?!.]*$/iu,
+  /wat zijn mijn (?:posities|tegoeden)|^\s*(?:mijn (?:posities|tegoeden)|mijn (?:portfolio|portefeuille))[\s?!.]*$/iu,
 ]
 
 export type PortfolioCardDecision = {
