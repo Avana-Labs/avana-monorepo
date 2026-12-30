@@ -149,6 +149,13 @@ function SectionTabs({
   )
 }
 
+/** A pair's phone name: no spaces round "/" ("USDC/DAI/USDT"), a weighted pool's "80/20" moved to the caption. */
+export function phonePairLabel(label: string): { name: string; weights: string | null } {
+  const weighted = /^(\d+\/\d+)\s+(.+)$/.exec(label)
+  const name = (weighted ? weighted[2] : label).replace(/\s*\/\s*/g, "/")
+  return { name, weights: weighted ? weighted[1] : null }
+}
+
 function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { on: boolean; morphKey: string } }) {
   const { t } = useTranslation()
   // The shared asset cell: the overlapped 32px pair, the pair's name over its fee tier ("0.05%"), flipping to the risk
@@ -165,6 +172,8 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
   const icon = (visual: BorrowPoolRow["visuals"][number]) => (
     <TokenBubble visual={visual} size="lg" ring={false} className={cn(visual.iconUrl && "bg-transparent", ASSET_ICON_CLASS)} />
   )
+  const label = formatBorrowPairLabel(pool)
+  const phone = phonePairLabel(label)
   return (
     <AssetCell
       icon={
@@ -183,15 +192,19 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
       }
       name={
         <MorphPart morphKey={morph?.morphKey ?? ""} part="title" on={morph?.on ?? false}>
-          <span className="block min-w-0 truncate">{formatBorrowPairLabel(pool)}</span>
+          <span className="block min-w-0 truncate max-md:hidden">{label}</span>
+          <span className="block min-w-0 truncate md:hidden">{phone.name}</span>
         </MorphPart>
       }
       caption={
-        venue && premium ? (
-          <HoverFlip front={venue} back={premium} touch={venue} />
-        ) : (
-          venue || (pool.riskPremiumBps === 0 ? "" : premium)
-        )
+        <>
+          {phone.weights ? <span className="md:hidden">{phone.weights}{venue ? " · " : ""}</span> : null}
+          {venue && premium ? (
+            <HoverFlip front={venue} back={premium} touch={venue} />
+          ) : (
+            venue || (pool.riskPremiumBps === 0 ? "" : premium)
+          )}
+        </>
       }
       // A long pair's name is never cut ("crvUSD / US…"): it wraps.
       wrap
