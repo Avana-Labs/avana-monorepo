@@ -20,6 +20,7 @@ import { isWalletCancel } from "@/app/lib/routers/user-rejection"
 import { reportActionFailure, reportWalletCancelled, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import { isStillPending } from "@/app/lib/routers/send-messages"
 import { followSendShowing } from "@/app/lib/routers/held-send"
+import { recordSentHashes, recordSubmittedIntent } from "@/app/lib/intents/record-intent"
 import type { UserCollateralPosition } from "@/app/lib/borrow-system/model"
 import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
@@ -400,6 +401,8 @@ export function PledgedLiquidityIncrease({
             onSubmitted: (submitted) => {
               setHash(submitted)
               setStage("submitted")
+              // Activity lists the Increase while it is in flight, as every other action's (it recorded nothing).
+              recordSentHashes(recordSubmittedIntent, { chainId: quote.chainId, wallet: signer.account, kind: "addCollateral", hashes: [submitted] })
             },
           })
         },

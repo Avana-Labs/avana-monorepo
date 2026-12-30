@@ -72,7 +72,12 @@ const PRODUCT: Readonly<Record<string, PortfolioActivityRow["product"]>> = {
   claimRewards: "lend",
 }
 
-const KEPT_INTENTS: ReadonlySet<string> = new Set(["stake", "unstake", "cooldown", "claimRewards", "swap"])
+/**
+ * Actions the indexer never turns into an Activity row (services/convex `FEED_KINDS`): their confirmed intent is
+ * their row. A Collect's only event (`LPVault.FeesCollected`) names no wallet, so without it the row vanished once the
+ * fees were collected.
+ */
+const KEPT_INTENTS: ReadonlySet<string> = new Set(["stake", "unstake", "cooldown", "claimRewards", "swap", "claimFees"])
 
 const LABEL: Readonly<Record<string, string>> = {
   approve: "Approve",

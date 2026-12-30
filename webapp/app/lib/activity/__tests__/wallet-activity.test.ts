@@ -96,6 +96,13 @@ describe("mapWalletActivityRows", () => {
     expect(rows[0]).toMatchObject({ status: "confirmed", txHash: "0xabc", at: "2026-11-16T12:00:00.000Z" })
   })
 
+  // Liquidity added to a pledged LP is filed under its pool as "add": no kind mapped it, so the Increase left Activity
+  // once it was indexed.
+  it("maps liquidity added to a pledged LP to its Increase row on the pool", () => {
+    const rows = mapWalletActivityRows([row({ id: "5", kind: "add", amountUsd: 250, tokenSymbol: "WETH/USDC" })], MARKETS)
+    expect(rows.map((r) => [r.product, r.kind, r.amountUsd, r.marketId, r.txHash])).toEqual([["borrow", "addCollateral", 250, "weth-usdc", "0xabc"]])
+  })
+
   it("maps Lend-page supplies and withdrawals to lend rows and leaves out asset-page copies and Lend-page borrows", () => {
     const rows = mapWalletActivityRows([
       row({
