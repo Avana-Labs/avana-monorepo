@@ -135,6 +135,7 @@
     --brand-text: 0 0% 0%;
     --brand-soft: 242.5 100% 95%; /* #BAB7FF washed toward white */
     --brand-soft-foreground: 0 0% 0%;
+    --brand-light: 242.5 100% 85.9%; /* #BAB7FF: soft brand surfaces, tracks, fills and tints */
 
     --radius: 0.75rem;
     --radius-xs: 4px;
@@ -231,6 +232,7 @@
     --brand-text: 244.8 100% 77.8%;
     --brand-soft: 245 55% 18%;
     --brand-soft-foreground: 244.8 100% 77.8%;
+    --brand-light: 242.5 100% 85.9%;
 
     /* Secondary buttons: a gray a step above the page, a lighter step on hover. */
     --control-secondary: 0 0% 15%; /* #262626 */

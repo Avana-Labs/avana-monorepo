@@ -241,7 +241,7 @@ export function PointsLeaderboardPanel({ wallet }: { wallet: string | null }) {
       {me ? (
         <div
           className={cn(
-            "flex min-h-12 items-center justify-between gap-3 rounded-md border border-brand/40 px-4 py-1.5",
+            "flex min-h-12 items-center justify-between gap-3 rounded-md border border-brand-light px-4 py-1.5",
             LIST_TEXT_CLASS,
           )}
         >
@@ -304,7 +304,7 @@ function LeaderboardPanel({ wallet }: { wallet: string | null }) {
       {board?.me ? (
         <div
           className={cn(
-            "flex min-h-12 items-center justify-between gap-3 rounded-md border border-brand/40 px-4 py-1.5",
+            "flex min-h-12 items-center justify-between gap-3 rounded-md border border-brand-light px-4 py-1.5",
             LIST_TEXT_CLASS,
           )}
         >

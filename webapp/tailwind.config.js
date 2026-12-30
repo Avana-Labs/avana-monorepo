@@ -114,6 +114,7 @@ module.exports = {
           foreground: "hsl(var(--brand-foreground))",
           soft: "hsl(var(--brand-soft))",
           "soft-foreground": "hsl(var(--brand-soft-foreground))",
+          light: "hsl(var(--brand-light))",
         },
         "accent-primary": {
           DEFAULT: "hsl(var(--accent-primary))",

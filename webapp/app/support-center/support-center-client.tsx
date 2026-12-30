@@ -606,7 +606,7 @@ export function SupportCenterClient() {
             {sendStatus === "sent" ? (
               <div className="max-w-[560px]">
                 <div role="status" className="rounded-radius-md border border-border bg-card p-6 sm:p-8">
-                  <div className="flex size-11 items-center justify-center rounded-full bg-brand/12 text-[hsl(var(--brand))]">
+                  <div className="flex size-11 items-center justify-center rounded-full bg-brand-light/40 text-[hsl(var(--brand))]">
                     <svg viewBox="0 0 24 24" fill="none" className="size-6" aria-hidden>
                       <path
                         d="M5 13l4 4L19 7"
@@ -747,7 +747,7 @@ export function SupportCenterClient() {
                     value={message}
                     maxLength={SUPPORT_MESSAGE_MAX}
                     onChange={(event) => setMessage(event.target.value)}
-                    className="h-[220px] w-full resize-none rounded-radius-sm border border-border bg-background px-3.5 py-3 text-[16px] leading-6 text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-brand focus:ring-2 focus:ring-brand/15 sm:h-[260px] sm:text-[15px]"
+                    className="h-[220px] w-full resize-none rounded-radius-sm border border-border bg-background px-3.5 py-3 text-[16px] leading-6 text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-brand focus:ring-2 focus:ring-brand-light/50 sm:h-[260px] sm:text-[15px]"
                     placeholder={t(
                       "Include what you were trying to do, what happened, and any transaction or market details that may help.",
                     )}

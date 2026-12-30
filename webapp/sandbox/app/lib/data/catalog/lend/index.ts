@@ -117,7 +117,7 @@ export const ACTIVITY = [
     amount: "+8,200",
     date: "Mar 19",
     icon: "↓",
-    bg: "bg-brand/10",
+    bg: "bg-brand-light/40",
     color: "text-brand",
   },
   {
@@ -126,7 +126,7 @@ export const ACTIVITY = [
     amount: "+2,000",
     date: "Mar 19",
     icon: "↓",
-    bg: "bg-brand/10",
+    bg: "bg-brand-light/40",
     color: "text-brand",
   },
   {
@@ -144,7 +144,7 @@ export const ACTIVITY = [
     amount: "+1.280",
     date: "Mar 17",
     icon: "↓",
-    bg: "bg-brand/10",
+    bg: "bg-brand-light/40",
     color: "text-brand",
   },
   {
@@ -156,6 +156,6 @@ export const ACTIVITY = [
     bg: "bg-rose-500/10",
     color: "text-rose-500",
   },
-  { type: "deposit", asset: "USDC", amount: "+500", date: "Mar 14", icon: "↓", bg: "bg-brand/10", color: "text-brand" },
+  { type: "deposit", asset: "USDC", amount: "+500", date: "Mar 14", icon: "↓", bg: "bg-brand-light/40", color: "text-brand" },
 ] as const
 

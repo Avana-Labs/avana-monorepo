@@ -633,7 +633,7 @@ function PageSearch({
     <label
       className={cn(
         "group/search flex h-9 items-center sm:h-8 gap-2.5 rounded-full border px-3.5 text-muted-foreground transition-[border-color,box-shadow,background-color] duration-200",
-        "border-border bg-card focus-within:border-brand/50 focus-within:shadow-[0_0_0_4px_hsl(var(--brand)/0.12)] dark:border-white/[0.07] dark:bg-transparent dark:focus-within:border-brand/50",
+        "border-border bg-card focus-within:border-brand/50 focus-within:shadow-[0_0_0_4px_hsl(var(--brand-light)/0.45)] dark:border-white/[0.07] dark:bg-transparent dark:focus-within:border-brand/50",
         className,
       )}
     >

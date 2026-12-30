@@ -287,7 +287,7 @@ export function LiquiditySourceStep({
                 onClick={() => toggle(dex.id)}
                 className={`relative flex h-14 items-center justify-center gap-2 rounded-2xl border px-3 text-[15px] font-medium transition-colors ${
                   active
-                    ? "border-brand bg-brand/10 text-foreground"
+                    ? "border-brand bg-brand-light/30 text-foreground"
                     : "border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground"
                 }`}
               >

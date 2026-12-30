@@ -81,7 +81,7 @@ export function AskAIBetaNote({ className = "mt-3" }: { className?: string }) {
       data-testid="ask-ai-beta-note"
       className={`mb-0 shrink-0 rounded-xl border border-border/60 bg-card p-3 text-[12px] leading-[18px] text-muted-foreground shadow-sm ${className}`}
     >
-      <span className="mr-1.5 inline-flex h-[18px] items-center rounded-full bg-brand/10 px-1.5 text-[11px] font-medium text-brand">
+      <span className="mr-1.5 inline-flex h-[18px] items-center rounded-full bg-brand-light/40 px-1.5 text-[11px] font-medium text-brand">
         {t("Beta")}
       </span>
       {t("Ask AI can make mistakes, so check important figures.")}{" "}

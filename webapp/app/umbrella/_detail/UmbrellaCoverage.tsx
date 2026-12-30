@@ -217,7 +217,7 @@ export function UmbrellaSurfaceDetails({
                 onClick={() => onSelect(item.id)}
                 className={cn(
                   "inline-flex size-8 items-center justify-center rounded-full border border-border transition-colors",
-                  item.id === entry.id ? "border-brand bg-brand/5 ring-2 ring-brand/15" : "hover:bg-muted/60",
+                  item.id === entry.id ? "border-brand bg-brand-light/20 ring-2 ring-brand-light/50" : "hover:bg-muted/60",
                 )}
               >
                 <TokenIcon symbol={item.market!.symbol} size="sm" />

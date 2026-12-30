@@ -679,7 +679,7 @@ export function SwapPageClient({
             <div
               className={`rounded-radius-xl border p-4 text-[14px] ${
                 outcome.tone === "success"
-                  ? "border-brand/30 bg-brand/10 text-foreground"
+                  ? "border-brand-light bg-brand-light/30 text-foreground"
                   : "border-danger/30 bg-danger/10 text-foreground"
               }`}
             >

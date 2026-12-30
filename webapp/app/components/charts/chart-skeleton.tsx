@@ -11,7 +11,7 @@ export function ChartSkeleton({ className }: { className?: string }) {
         viewBox="0 0 720 200"
         preserveAspectRatio="none"
         // Low in the plot, just above the date labels: never across the figure and its change line at the top. A drawing, so the brand purple itself, not text-brand's black for text.
-        className="absolute bottom-[12%] left-0 h-[26%] w-[calc(100%-4rem)] overflow-hidden text-[hsl(var(--brand)/0.35)]"
+        className="absolute bottom-[12%] left-0 h-[26%] w-[calc(100%-4rem)] overflow-hidden text-[hsl(var(--brand-light)/0.8)]"
       >
         <path
           className="chart-skeleton-wave"
@@ -25,12 +25,12 @@ export function ChartSkeleton({ className }: { className?: string }) {
       </svg>
       <div className="absolute bottom-[14%] right-0 top-[4%] flex w-8 flex-col justify-between">
         {Array.from({ length: 5 }).map((_, index) => (
-          <span key={index} className="h-1.5 w-6 rounded-full bg-brand/15" />
+          <span key={index} className="h-1.5 w-6 rounded-full bg-brand-light/40" />
         ))}
       </div>
       <div className="absolute bottom-0 left-[8%] right-[18%] flex justify-between">
         {Array.from({ length: 5 }).map((_, index) => (
-          <span key={index} className="h-1.5 w-12 rounded-full bg-brand/15" />
+          <span key={index} className="h-1.5 w-12 rounded-full bg-brand-light/40" />
         ))}
       </div>
     </div>
