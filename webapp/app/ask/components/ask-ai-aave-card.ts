@@ -234,6 +234,31 @@ export function buildAaveCard(
       })),
     }
   }
+  if (kind === "aave_hubs") {
+    // One row per hub, never a flat list of every hub's every figure. A reply that writes its own table keeps it, and
+    // this card then stays out (a card with rows never repeats the reply's table).
+    const hubs = (Array.isArray(p.data) ? aaveRows(p.data) : aaveRows(data.hubs)).filter(
+      (row) => aaveNumber(row.suppliedUsd) !== undefined || aaveNumber(row.borrowedUsd) !== undefined,
+    )
+    if (hubs.length) {
+      return {
+        ...base,
+        kind: "market",
+        title: "Aave v4 hubs (live)",
+        metrics: [],
+        columns: ["Hub", "Deposits", "Borrowed", "Utilization"],
+        rows: hubs.slice(0, 20).map((row, i) => ({
+          id: String(i),
+          cells: [
+            aavePlainText(row.name ?? row.marketName, 80) || `Hub ${i + 1}`,
+            compactDollars(row.suppliedUsd),
+            compactDollars(row.borrowedUsd),
+            pct(row.utilizationPct),
+          ],
+        })),
+      }
+    }
+  }
   const metrics = metricsIn(p.data, "", 0, kind === "aave_preview" ? ownMoney : compactDollars)
   return metrics.length
     ? {
