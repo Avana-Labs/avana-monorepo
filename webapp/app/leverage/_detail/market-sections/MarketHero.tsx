@@ -106,16 +106,16 @@ export function MarketHero(props: MarketHeroProps) {
 
 function MarketHeroView({ detail, leading, actions, className, hideIdentity = false }: MarketHeroProps) {
   const { t } = useTranslation()
-  const metricTabs = React.useMemo(() => [t("Deposited"), t("Borrowed"), t("Draw cap"), t("Utilization")], [t])
+  const metricTabs = React.useMemo(() => [t("Utilization"), t("Deposited"), t("Borrowed"), t("Draw cap")], [t])
   const [activeMetricTab, setActiveMetricTab] = React.useState(metricTabs[0])
   React.useEffect(() => {
     setActiveMetricTab(metricTabs[0])
   }, [metricTabs])
   const feed = React.useMemo(() => {
     const fallback = detail.heroFeed ?? emptyHeroFeed()
-    if (activeMetricTab === metricTabs[1]) return detail.heroBorrowedFeed ?? emptyHeroFeed()
-    if (activeMetricTab === metricTabs[2]) return detail.heroDrawCapFeed ?? emptyHeroFeed()
-    if (activeMetricTab === metricTabs[3]) {
+    if (activeMetricTab === metricTabs[2]) return detail.heroBorrowedFeed ?? emptyHeroFeed()
+    if (activeMetricTab === metricTabs[3]) return detail.heroDrawCapFeed ?? emptyHeroFeed()
+    if (activeMetricTab === metricTabs[0]) {
       return detail.heroSpokeUtilizationFeed ?? detail.heroUtilizationFeed ?? emptyHeroFeed("percent")
     }
     return fallback
@@ -138,7 +138,7 @@ function MarketHeroView({ detail, leading, actions, className, hideIdentity = fa
           feed={feed}
           defaultRange="1M"
           showEmptyRanges
-          hideIntradayRange={activeMetricTab === metricTabs[2] || activeMetricTab === metricTabs[3]}
+          hideIntradayRange={activeMetricTab === metricTabs[3] || activeMetricTab === metricTabs[0]}
           gradientId={`loopHeroFill-${detail.id}`}
           height={310}
           showMeta={false}

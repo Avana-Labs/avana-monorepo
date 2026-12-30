@@ -416,11 +416,11 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
                 ranges={spec.ranges}
                 metricTabs={
                   product === "asset"
-                    ? ["Borrowed", "Draw cap", "Utilization"]
+                    ? ["Utilization", "Borrowed", "Draw cap"]
                     : product === "loop"
-                      ? ["Deposited", "Borrowed", "Draw cap", "Utilization"]
+                      ? ["Utilization", "Deposited", "Borrowed", "Draw cap"]
                       : product === "pool"
-                        ? ["Pledged", "Borrowed", "Utilization"]
+                        ? ["Utilization", "Pledged", "Borrowed"]
                         : undefined
                 }
                 figure={

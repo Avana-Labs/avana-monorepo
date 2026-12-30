@@ -105,13 +105,13 @@ export function PoolHero(props: PoolHeroProps) {
 
 function PoolHeroView({ detail, leading, actions, className, hideIdentity = false }: PoolHeroProps) {
   const { t } = useTranslation()
-  const metricTabs = React.useMemo(() => [t("Pledged"), t("Borrowed"), t("Utilization")], [t])
+  const metricTabs = React.useMemo(() => [t("Utilization"), t("Pledged"), t("Borrowed")], [t])
   const [activeMetricTab, setActiveMetricTab] = React.useState(metricTabs[0])
   React.useEffect(() => {
     setActiveMetricTab(metricTabs[0])
   }, [metricTabs])
   const feed = React.useMemo(() => {
-    if (activeMetricTab === metricTabs[1]) {
+    if (activeMetricTab === metricTabs[2]) {
       return (
         detail.heroBorrowedFeed ??
         buildFeedFromRangeSeries(
@@ -121,7 +121,7 @@ function PoolHeroView({ detail, leading, actions, className, hideIdentity = fals
         )
       )
     }
-    if (activeMetricTab === metricTabs[2]) {
+    if (activeMetricTab === metricTabs[0]) {
       return (
         detail.heroUtilizationFeed ??
         buildFeedFromRangeSeries(
