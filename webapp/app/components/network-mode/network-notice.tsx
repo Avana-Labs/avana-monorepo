@@ -37,7 +37,7 @@ function trackNoticeBand(slot: HTMLDivElement | null) {
 
 /** The notice's text for a mode, or null for a mode that needs none (the local Anvil chain). */
 export function networkNoticeText(mode: NetworkModeId, t: (key: string) => string): string | null {
-  if (mode === "sandbox") return t("You're in Sandbox. All activity is simulated.")
+  if (mode === "sandbox") return t("You're in Practice Mode on the Sandbox.")
   if (mode === "ethereum-sepolia" || mode === "base-sepolia") {
     return t("You're on {network}. Testnet tokens have no real value.").replace("{network}", networkModeFor(mode).label)
   }
@@ -136,16 +136,27 @@ export function NoticeStrip({
   children,
   onDismiss,
   testId,
+  tone = "neutral",
 }: {
   /** The sentence (role="status" or "alert") and its links. */
   children: ReactNode
+  /** "brand": the light purple strip, for the Sandbox notice only; every other notice stays neutral. */
+  tone?: "neutral" | "brand"
   /** The close button; none while the notice cannot be closed yet (test funds still on their way). */
   onDismiss?: () => void
   testId: string
 }) {
   const { t } = useTranslation()
   return (
-    <div data-testid={testId} className="border-b border-border bg-muted/50 px-4 py-1.5 sm:px-6 dark:border-white/12">
+    <div
+      data-testid={testId}
+      className={cn(
+        "border-b px-4 py-1.5 sm:px-6",
+        tone === "brand"
+          ? "border-brand-light/70 bg-brand-light/40 dark:border-brand-light/25 dark:bg-brand-light/15"
+          : "border-border bg-muted/50 dark:border-white/12",
+      )}
+    >
       {/* The text and its links wrap together; the close button keeps its own place beside them, never a line of its
           own (S7-126). */}
       <div className="mx-auto flex max-w-[1152px] items-center justify-center gap-x-3">
@@ -159,7 +170,7 @@ export function NoticeStrip({
             aria-label={t("Dismiss")}
             className="tap-area relative inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <X className="size-3.5" aria-hidden />
+            <X className="size-[18px]" aria-hidden />
           </button>
         ) : null}
       </div>
@@ -168,7 +179,7 @@ export function NoticeStrip({
 }
 
 /**
- * "You're in Sandbox. All activity is simulated." / "You're on Ethereum Sepolia. Testnet tokens have
+ * "You're in Practice Mode on the Sandbox." / "You're on Ethereum Sepolia. Testnet tokens have
  * no real value." A slim strip in the page flow under the header, so it takes its own space and never
  * covers a heading, breadcrumb or button. Only its close button dismisses it; Escape and a tap elsewhere
  * does not, since the strip leaving would move the page under that tap. Closed, it stays away in this browser for
@@ -189,7 +200,7 @@ export function NetworkNotice({
 
   if (!text) return null
   return (
-    <NoticeStrip onDismiss={onDismiss} testId="network-notice">
+    <NoticeStrip onDismiss={onDismiss} testId="network-notice" tone={mode === "sandbox" ? "brand" : "neutral"}>
       <span role="status" className="min-w-0 text-center text-[13px] font-medium leading-5 text-foreground">
         {text}
       </span>

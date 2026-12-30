@@ -137,7 +137,7 @@ function SandboxWalletControl({ size }: { size: WalletControlSize }) {
     <DeferredAccountMenu
       size={size}
       address={SANDBOX_WALLET_ADDRESS}
-      label={t("Sandbox")}
+      label={t("Practice Mode")}
       title={t("Simulated wallet. All activity is simulated.")}
       chip
       sandbox

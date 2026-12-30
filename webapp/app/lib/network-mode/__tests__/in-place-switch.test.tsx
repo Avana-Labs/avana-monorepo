@@ -151,7 +151,7 @@ describe("in-place network switch", () => {
     })
     expect(networkSwitchState()).toBeNull()
     expect(within(screen.getByTestId("network-notice")).getByRole("status").textContent).toBe(
-      "You're in Sandbox. All activity is simulated.",
+      "You're in Practice Mode on the Sandbox.",
     )
   })
 })
