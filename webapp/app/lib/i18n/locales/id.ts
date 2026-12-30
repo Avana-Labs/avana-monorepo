@@ -2481,6 +2481,7 @@ const dict: TranslationDictionary = {
   "My deposits": "Deposit saya",
   "Net APY at target leverage": "APY bersih pada leverage target",
   "Net value": "Nilai bersih",
+  "Available Balance": "Saldo tersedia",
   "Active cooldown": "Cooldown aktif",
   "A new cooldown replaces this one and restarts the timer for your whole stake.": "Cooldown baru menggantikan yang ini dan memulai ulang timer untuk seluruh stake Anda.",
   "Next 30 days": "30 hari ke depan",

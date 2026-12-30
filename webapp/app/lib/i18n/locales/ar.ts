@@ -2447,6 +2447,7 @@ const dict: TranslationDictionary = {
   "My deposits": "إيداعاتي",
   "Net APY at target leverage": "صافي APY عند الرافعة المستهدفة",
   "Net value": "صافي القيمة",
+  "Available Balance": "الرصيد المتاح",
   "Active cooldown": "فترة انتظار نشطة",
   "A new cooldown replaces this one and restarts the timer for your whole stake.": "تحل فترة الانتظار الجديدة محل هذه وتعيد تشغيل المؤقت لكامل رصيدك المخزَّن.",
   "Next 30 days": "الأيام الثلاثون القادمة",

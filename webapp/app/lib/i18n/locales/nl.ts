@@ -2486,6 +2486,7 @@ const dict: TranslationDictionary = {
   "My deposits": "Mijn stortingen",
   "Net APY at target leverage": "Netto-APY bij doelhefboom",
   "Net value": "Nettowaarde",
+  "Available Balance": "Beschikbaar saldo",
   "Active cooldown": "Actieve cooldown",
   "A new cooldown replaces this one and restarts the timer for your whole stake.": "Een nieuwe cooldown vervangt deze en start de timer opnieuw voor je hele stake.",
   "Next 30 days": "Komende 30 dagen",

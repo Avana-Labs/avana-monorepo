@@ -2443,6 +2443,7 @@ const dict: TranslationDictionary = {
   "My deposits": "내 예치금",
   "Net APY at target leverage": "목표 레버리지 기준 순 APY",
   "Net value": "순자산",
+  "Available Balance": "사용 가능 잔액",
   "Active cooldown": "진행 중인 쿨다운",
   "A new cooldown replaces this one and restarts the timer for your whole stake.": "새 쿨다운은 이것을 대체하고 전체 스테이크의 타이머를 다시 시작합니다.",
   "Next 30 days": "향후 30일",

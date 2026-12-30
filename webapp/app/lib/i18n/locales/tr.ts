@@ -2478,6 +2478,7 @@ const dict: TranslationDictionary = {
   "My deposits": "Mevduatlarım",
   "Net APY at target leverage": "Hedef kaldıraçta net APY",
   "Net value": "Net değer",
+  "Available Balance": "Kullanılabilir bakiye",
   "Active cooldown": "Etkin bekleme süresi",
   "A new cooldown replaces this one and restarts the timer for your whole stake.": "Yeni bir bekleme süresi bunun yerini alır ve tüm stake'iniz için sayacı yeniden başlatır.",
   "Next 30 days": "Önümüzdeki 30 gün",

@@ -2486,6 +2486,7 @@ const dict: TranslationDictionary = {
   "My deposits": "Мои депозиты",
   "Net APY at target leverage": "Чистый APY при целевом плече",
   "Net value": "Чистая стоимость",
+  "Available Balance": "Доступный баланс",
   "Active cooldown": "Активный кулдаун",
   "A new cooldown replaces this one and restarts the timer for your whole stake.": "Новый кулдаун заменяет этот и перезапускает таймер для всей вашей ставки.",
   "Next 30 days": "Следующие 30 дней",

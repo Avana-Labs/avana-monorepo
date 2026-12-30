@@ -2489,6 +2489,7 @@ const dict: TranslationDictionary = {
   "My deposits": "我的存款",
   "Net APY at target leverage": "目标杠杆下的净 APY",
   "Net value": "净值",
+  "Available Balance": "可用余额",
   "Active cooldown": "进行中的冷却期",
   "A new cooldown replaces this one and restarts the timer for your whole stake.": "新的冷却期会替换当前冷却期，并为你的全部质押重新开始计时。",
   "Next 30 days": "未来 30 天",

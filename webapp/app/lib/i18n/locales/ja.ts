@@ -2505,6 +2505,7 @@ const dict: TranslationDictionary = {
   "My deposits": "自分の預け入れ",
   "Net APY at target leverage": "目標レバレッジでのネットAPY",
   "Net value": "純資産額",
+  "Available Balance": "利用可能残高",
   "Active cooldown": "進行中のクールダウン",
   "A new cooldown replaces this one and restarts the timer for your whole stake.": "新しいクールダウンはこれを置き換え、ステーク全体のタイマーを再開します。",
   "Next 30 days": "今後30日間",

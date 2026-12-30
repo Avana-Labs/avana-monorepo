@@ -2471,6 +2471,7 @@ const dict: TranslationDictionary = {
   "My deposits": "मेरी जमा राशि",
   "Net APY at target leverage": "लक्ष्य लीवरेज पर नेट APY",
   "Net value": "शुद्ध मूल्य",
+  "Available Balance": "उपलब्ध बैलेंस",
   "Active cooldown": "सक्रिय कूलडाउन",
   "A new cooldown replaces this one and restarts the timer for your whole stake.": "नया कूलडाउन इसे बदल देता है और आपकी पूरी स्टेक के लिए टाइमर फिर से शुरू करता है।",
   "Next 30 days": "अगले 30 दिन",

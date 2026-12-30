@@ -194,7 +194,7 @@ export function PortfolioHero({
           balanceVariant="stat"
           height={PORTFOLIO_HERO_CHART_HEIGHT}
           aside={<PortfolioHeroSummary figures={figures} hovered={hoverSummary} hidden={!showDollarAmounts} pending={figuresPending} />}
-          asideLabel={t("Net value")}
+          asideLabel={t("Available Balance")}
           showAxes={false}
           renderPlot={({ range, height, onScrub }) => {
             const { series, domain } = seriesFor(range)
@@ -232,7 +232,7 @@ export function summaryAtTime(series: PortfolioSeries, time: number | null, live
 
 type SummaryRowId = keyof SummaryFigures
 
-/** The summary's rows: only the chart's own lines. Net value is the balance above them; Supplied, Borrowed and Health follow, always all three, so the frame never grows as the figures load. */
+/** The summary's rows: only the chart's own lines. Available Balance is the balance above them; Supplied, Borrowed and Health follow, always all three, so the frame never grows as the figures load. */
 const SUMMARY_ROWS: readonly { id: SummaryRowId; label: string }[] = [
   { id: "suppliedUsd", label: "Deposited" },
   { id: "borrowedUsd", label: "Borrowed" },

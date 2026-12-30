@@ -2578,6 +2578,7 @@ const dict: TranslationDictionary = {
   "My deposits": "Mis depósitos",
   "Net APY at target leverage": "APY neto con el apalancamiento objetivo",
   "Net value": "Valor neto",
+  "Available Balance": "Saldo disponible",
   "Active cooldown": "Cooldown activo",
   "A new cooldown replaces this one and restarts the timer for your whole stake.": "Un nuevo cooldown reemplaza este y reinicia el temporizador de todo tu stake.",
   "Next 30 days": "Próximos 30 días",
