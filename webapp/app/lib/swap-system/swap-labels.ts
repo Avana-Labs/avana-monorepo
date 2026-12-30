@@ -106,10 +106,14 @@ export function swapFeeUsd(
   return quote.feeAmount * (quote.feeInOutput ? outputPriceUsd : inputPriceUsd)
 }
 
-/** The fee rate a quote charges a pair: none on a wrap or unwrap (ETH and WETH), the front-end rate on any other swap. */
+/**
+ * The fee rate a quote charges a pair: none on a wrap or unwrap (ETH and WETH), the front-end rate on any other swap,
+ * in whole bps as the swap routers take it (a member's 9.8 is 9), so an estimate before the quote matches the quote.
+ */
 export function pairSwapFeeBps(inputSymbol: string | undefined, outputSymbol: string | undefined, feeBps: number): number {
   const pair = [inputSymbol?.toUpperCase(), outputSymbol?.toUpperCase()].sort().join("/")
-  return pair === "ETH/WETH" ? 0 : feeBps
+  if (pair === "ETH/WETH" || !Number.isFinite(feeBps)) return 0
+  return Math.max(0, Math.floor(feeBps))
 }
 
 /** A fee estimated before any quote: the front-end rate on the tokens bought, at their price, as a live quote takes it. */
