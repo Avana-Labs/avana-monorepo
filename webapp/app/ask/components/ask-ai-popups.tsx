@@ -11,6 +11,7 @@ import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { composeAskAI } from "./ask-ai-side-panel"
 import { formatDate } from "@/app/lib/format"
+import { checkinLabel } from "@/app/lib/ask-ai/checkin-label"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { updateSandboxCheckin, useSandboxCheckinList } from "../ask-ai-sandbox-checkins"
 
@@ -162,7 +163,7 @@ export function AskAICheckinsDialog({ open, onOpenChange }: { open: boolean; onO
   const checkins: Array<{ id: string; description: string; paused: boolean }> = sandbox ? sandboxCheckins : walletCheckins
   const updateCheckin = useMutation(api.askAICheckins.update)
   const needle = query.trim().toLowerCase()
-  const shown = needle ? checkins.filter((row) => row.description.toLowerCase().includes(needle)) : checkins
+  const shown = needle ? checkins.filter((row) => [row.description, checkinLabel(row.description)].some((text) => text.toLowerCase().includes(needle))) : checkins
   const update = (id: string, change: "pause" | "resume" | "delete") =>
     void (sandbox
       ? updateSandboxCheckin(id, change)
@@ -209,7 +210,7 @@ export function AskAICheckinsDialog({ open, onOpenChange }: { open: boolean; onO
             <div key={checkin.id} className={ROW} data-testid="ask-ai-checkin-row">
               <CalendarClock className="size-4 shrink-0 text-muted-foreground" aria-hidden />
               <span className="min-w-0 flex-1 truncate text-[14px] text-foreground">
-                {checkin.description}
+                {checkinLabel(checkin.description)}
                 {checkin.paused ? <span className="text-muted-foreground"> · {t("Paused")}</span> : null}
               </span>
               <button

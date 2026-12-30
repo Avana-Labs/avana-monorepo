@@ -29,6 +29,7 @@ import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { fixedDigits, formatPercent } from "@/app/lib/format"
 import { decimalDraft, localizeDecimalInput, readDecimalDraft } from "@/app/lib/action-system/amount-input"
 import { cn } from "@/lib/utils"
+import { checkinLabel } from "@/app/lib/ask-ai/checkin-label"
 import type { Address } from "viem"
 import { ResourceLinkRows } from "./resource-links"
 import { RouterApprovals } from "./router-approvals"
@@ -46,7 +47,7 @@ export function AskAiCheckinRows() {
   return (
     <div data-testid="ask-ai-checkins">
       {checkins.map((checkin) => (
-        <Row key={checkin.id} label={checkin.description}>
+        <Row key={checkin.id} label={checkinLabel(checkin.description)}>
           <button type="button" className="px-2 text-[12px] text-muted-foreground hover:text-foreground" onClick={() => update(checkin.id, checkin.paused ? "resume" : "pause")}>
             {checkin.paused ? t("Resume") : t("Pause")}
           </button>
