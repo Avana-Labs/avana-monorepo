@@ -667,12 +667,20 @@ function LoopDepositCell({
   const unpledged = held.length > 0 && held.every((position) => position.unpledged)
   if (phone) {
     const ticker = formatTokenDisplaySymbol(debtSymbol)
+    if (loading || usd <= 0) {
+      // One line only (a second would stack the cell three lines): where the word is too long for a 375px phone
+      // ("Disponível para empréstimo"), the word truncates and the ticker after it always shows.
+      return (
+        <span className="flex min-w-0 sm:hidden">
+          <span className="min-w-0 truncate">{t("Borrowable")}</span>
+          <span className="shrink-0 whitespace-pre">{` · ${ticker}`}</span>
+        </span>
+      )
+    }
     return (
       <span className="block truncate sm:hidden">
-        {loading || usd <= 0
-          ? `${t("Borrowable")} · ${ticker}`
-          : // The value right after the ticker: "GHO · Your deposi…" cut it off on a 375px phone (it never showed).
-            `${ticker} · ${compact(usd)}${unpledged ? ` · ${t("Not pledged")}` : ""}`}
+        {/* The value right after the ticker: "GHO · Your deposi…" cut it off on a 375px phone (it never showed). */}
+        {`${ticker} · ${compact(usd)}${unpledged ? ` · ${t("Not pledged")}` : ""}`}
       </span>
     )
   }
