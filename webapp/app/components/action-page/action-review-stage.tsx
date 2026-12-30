@@ -20,7 +20,7 @@ import {
 import { ActionFooter } from "@/app/components/action-page/action-amount-card"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { FIT_ROOT_ATTRIBUTE, overflowPastScreen } from "@/app/components/action-page/use-fits-screen"
-import { useEthShortfall, useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
+import { useEthShortfall, useLiveGasUnits, useNetworkCostLabel, type LiveGasEstimate, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { CLAIM_FEES_TOTAL_LABEL } from "@/app/lib/action-system/adapters/claim-fees-preview-mapper"
 
@@ -48,6 +48,7 @@ export function ActionReviewStage({
   amountVariant = "raised",
   amountLabel,
   networkCost,
+  liveGas,
   ethValue,
   buy,
   leadRows: leadRowsProp,
@@ -72,6 +73,8 @@ export function ActionReviewStage({
   amountVariant?: "card" | "inset" | "raised"
   amountLabel?: string
   networkCost?: NetworkCostAction
+  /** Reads the gas of the calls this review sends, live; the preview's own (`ActionPreviewUi.liveGas`) when not given. */
+  liveGas?: LiveGasEstimate
   /** ETH the action sends with its call (a swap of ETH), on top of its gas. */
   ethValue?: number
   buy?: { label: string; amount: string; assetSymbol: string; approxUsdLabel: string }
@@ -99,9 +102,12 @@ export function ActionReviewStage({
     })
     return () => window.cancelAnimationFrame(frame)
   }, [])
-  const networkCostLabel = useNetworkCostLabel(networkCost, { gasUnits: preview.gasUnits, walletSteps: preview.walletSteps })
+  // The gas of the exact calls the wallet will be sent, read from the chain; the action's usual gas shows until then.
+  const liveGasUnits = useLiveGasUnits(networkCost ? (liveGas ?? preview.liveGas) : undefined)
+  const costOptions = { gasUnits: preview.gasUnits, walletSteps: preview.walletSteps, liveGasUnits }
+  const networkCostLabel = useNetworkCostLabel(networkCost, costOptions)
   // Too little ETH for the gas: the wallet would refuse, so Confirm reads as the Swap form does and opens nothing.
-  const gasShort = useEthShortfall(preview.allowed ? networkCost : undefined, { gasUnits: preview.gasUnits, walletSteps: preview.walletSteps, ethValue })
+  const gasShort = useEthShortfall(preview.allowed ? networkCost : undefined, { ...costOptions, ethValue })
   const costed =
     networkCostLabel !== undefined && preview.networkCostLabel === undefined ? { ...preview, networkCostLabel } : preview
   const split = leadBeforeAfter && !leadRowsProp ? splitBeforeAfterRows(costed.metrics) : null

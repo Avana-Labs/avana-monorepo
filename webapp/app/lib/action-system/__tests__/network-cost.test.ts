@@ -88,6 +88,14 @@ describe("actionGasUnits", () => {
     expect(actionGasUnits("loop-open", { gasUnits: 0 })).toBe(ACTION_GAS_UNITS["loop-open"])
   })
 
+  it("takes the live gas of every call the wallet is sent as the whole figure, the usual one only without it", () => {
+    const firstDeposit = [{ kind: "approve" }, { kind: "transaction", batched: true }]
+    expect(actionGasUnits("lend-deposit", { walletSteps: firstDeposit, gasUnits: 400_000, liveGasUnits: 612_000 })).toBe(612_000)
+    expect(actionGasUnits("lend-deposit", { walletSteps: firstDeposit, liveGasUnits: null })).toBe(ACTION_GAS_UNITS["lend-deposit"] + 60_000 + BATCH_OVERHEAD_GAS_UNITS)
+    expect(actionGasUnits("lend-deposit", { liveGasUnits: 0 })).toBe(ACTION_GAS_UNITS["lend-deposit"])
+    expect(actionGasUnits("lend-deposit", { liveGasUnits: Number.NaN })).toBe(ACTION_GAS_UNITS["lend-deposit"])
+  })
+
   it("puts a real Sepolia deposit near what it cost on chain", () => {
     // 0.000547 ETH paid at 0.99 gwei.
     const eth = (actionGasUnits("lend-deposit") * 0.99e9) / 1e18

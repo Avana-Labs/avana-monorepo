@@ -3,7 +3,7 @@
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { actionDeadlineSeconds } from "@/app/lib/settings/app-settings"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { decodeFunctionResult, encodeFunctionData, formatUnits, parseAbi, parseUnits, type Address, type Hex } from "viem"
+import { decodeFunctionResult, encodeFunctionData, formatUnits, isAddress, parseAbi, parseUnits, type Address, type Hex } from "viem"
 import { aaveAdapterAbi, avanaBorrowRouterAbi } from "@avana/protocol/abis"
 import { encodeAddLiquidity } from "@avana/protocol/calldata"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
@@ -12,8 +12,8 @@ import { connectedBorrowWallet, tiedWallet, viemRouterChain } from "@/app/lib/bo
 import { lpValueFee } from "@/app/lib/borrow-system/current-actions"
 import { frontendFeeRules } from "@/app/lib/fees/front-end-fee"
 import { formatTokenAmount } from "@/app/lib/format"
-import { walletCallMode } from "@/app/lib/routers/atomic-batch"
-import { buildPull, planRouterPull } from "@/app/lib/routers/pull"
+import { sendCallMode, walletCallMode } from "@/app/lib/routers/atomic-batch"
+import { buildPull, planRouterPull, type RouterChain, type RouterWallet } from "@/app/lib/routers/pull"
 import { routerAddresses, routersMissing } from "@/app/lib/routers/router-addresses"
 import { sendRouterCall } from "@/app/lib/routers/send"
 import { isWalletCancel } from "@/app/lib/routers/user-rejection"
@@ -150,6 +150,11 @@ export function PledgedLiquidityIncrease({
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const pending = useRef(false)
+  // The review reads the gas of the calls this quote sends, live (network-cost.ts), once it opens.
+  const liveGas = useMemo(
+    () => (quote && isAddress(wallet, { strict: false }) ? () => increaseGasUnits(wallet as Address, quote) : undefined),
+    [quote, wallet],
+  )
   const refs = chainBorrowRefs(wallet)
   // The NFT's own band market (its recorded market); the pool's canonical band until one is chosen.
   const bandSlug = position?.marketId ?? marketId
@@ -387,28 +392,11 @@ export function PledgedLiquidityIncrease({
         async (follower) => {
           // Its sends are this page's, whatever else is in flight.
           const wallet = tiedWallet(signer, follower)
-          const pull = await buildPull({
-            chain,
-            wallet,
-            spender: routers.borrowRouter,
-            permit2: routers.permit2,
-            legs: [
-              { token: quote.tokens[0], amount: quote.amounts[0] },
-              { token: quote.tokens[1], amount: quote.amounts[1] },
-              { token: quote.feeToken, amount: quote.fee },
-            ],
-            deadline,
-          })
-          const data = encodeFunctionData({
-            abi: avanaBorrowRouterAbi,
-            functionName: "addLiquidity",
-            args: [quote.adapter, quote.positionKey, quote.amounts, quote.feeReserveId, quote.fee, pull],
-          })
           // "Submitted" only once the wallet has signed and the chain has the transaction.
           return sendRouterCall({
             chain,
             wallet,
-            call: { to: routers.borrowRouter, data },
+            call: await increaseCall(chain, wallet, routers, quote, deadline),
             onSubmitted: (submitted) => {
               setHash(submitted)
               setStage("submitted")
@@ -544,6 +532,7 @@ export function PledgedLiquidityIncrease({
           primaryPending={busy}
           blockedReason={failure}
           networkCost="borrow-increase"
+          liveGas={liveGas}
         />
       ) : null}
 
@@ -588,6 +577,53 @@ export function PledgedLiquidityIncrease({
 }
 
 /** The chain's own reason (viem's short message, e.g. the revert reason) before the generic line: never "check the network" for a revert. */
+/** The router's `addLiquidity` call of a quoted increase, its pull built for `wallet`: the one call send and the fee read share. */
+async function increaseCall(
+  chain: RouterChain,
+  wallet: RouterWallet,
+  routers: { borrowRouter: Address; permit2: Address },
+  quote: Quote,
+  deadline: bigint,
+): Promise<{ to: Address; data: Hex }> {
+  const pull = await buildPull({
+    chain,
+    wallet,
+    spender: routers.borrowRouter,
+    permit2: routers.permit2,
+    legs: [
+      { token: quote.tokens[0], amount: quote.amounts[0] },
+      { token: quote.tokens[1], amount: quote.amounts[1] },
+      { token: quote.feeToken, amount: quote.fee },
+    ],
+    deadline,
+  })
+  const data = encodeFunctionData({
+    abi: avanaBorrowRouterAbi,
+    functionName: "addLiquidity",
+    args: [quote.adapter, quote.positionKey, quote.amounts, quote.feeReserveId, quote.fee, pull],
+  })
+  return { to: routers.borrowRouter, data }
+}
+
+/** The gas of the calls a quoted increase sends from `account`, read from the chain without sending anything (live-gas.ts). */
+async function increaseGasUnits(account: Address, quote: Quote): Promise<number | null> {
+  const routers = routerAddresses(quote.chainId)
+  const client = chainPublicClient(quote.chainId)
+  if (!routers || !client) return null
+  const chain = viemRouterChain(client)
+  const { liveActionGasUnits } = await import("@/app/lib/routers/live-gas")
+  return liveActionGasUnits({
+    account,
+    run: async (wallet) => {
+      const deadline = (await chain.latestBlockTimestamp()) + actionDeadlineSeconds()
+      const sender = await wallet(quote.chainId)
+      return sendRouterCall({ chain, wallet: sender, call: await increaseCall(chain, sender, routers, quote, deadline) })
+    },
+    chain: () => chain,
+    callMode: (chainId) => sendCallMode(chainId, "action"),
+  })
+}
+
 function increaseFailure(error: unknown, fallback: string): string {
   if (error && typeof error === "object" && "shortMessage" in error && typeof error.shortMessage === "string" && error.shortMessage) {
     return error.shortMessage

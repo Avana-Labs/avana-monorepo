@@ -15,7 +15,7 @@ import { useWarmActionWallet } from "@/app/lib/web3/wallet-gate"
 import { isAddress } from "viem"
 import { parseFixed, currentDebtValueUsd6, usd6ToNumber, wadToPercent } from "@/app/lib/borrow-system/model"
 import type { BorrowAction } from "@/app/lib/borrow-system/model"
-import type { TransactionPreview } from "@/app/lib/borrow-system/contracts"
+import type { TransactionIntent as BorrowTransactionIntent, TransactionPreview } from "@/app/lib/borrow-system/contracts"
 import {
   buildClaimBorrowAction,
   buildHomeClaimPreview,
@@ -1056,7 +1056,10 @@ export function BorrowActionPageClient({
       removePositionId,
       walletLpKey,
     ])
-    const setPreviewUi = (value: ActionPreviewUi | null) => setPreviewResult({ key, value })
+    // The review reads the gas of the calls this intent sends, live (network-cost.ts), once it opens.
+    const estimateNetworkGas = session.estimateNetworkGas
+    const setPreviewUi = (value: ActionPreviewUi | null, intent?: BorrowTransactionIntent) =>
+      setPreviewResult({ key, value: value && intent && estimateNetworkGas ? { ...value, liveGas: () => estimateNetworkGas(intent) } : value })
     const safeAmount = parsePositiveActionAmount(deferredAmount) ?? 0
 
     if (kind === "borrow") {
@@ -1113,6 +1116,7 @@ export function BorrowActionPageClient({
               availableLiquidityUsd: assetAvailableUsd(session.state, resolvedAssetId),
               creditScopeLabel: creditScopeLabel ?? undefined,
             }),
+            preview.intent,
           )
         })
         .catch(() => {
@@ -1152,6 +1156,7 @@ export function BorrowActionPageClient({
               creditScopeLabel,
               lpFeeHoldings: lpFeeHoldingsFor(session, marketId, lpFeeHoldingsRef.current),
             }),
+            preview.intent,
           )
         })
         .catch(() => {
@@ -1199,6 +1204,7 @@ export function BorrowActionPageClient({
               exceedsDebt: repayPreview.exceedsDebt,
               walletBalance: repayWalletBalance,
             }),
+            preview.intent,
           )
         })
         .catch(() => {
@@ -1241,6 +1247,7 @@ export function BorrowActionPageClient({
               collateralSymbol: session.state.markets[marketId]?.display.visuals[0]?.symbol ?? "LP",
               lpFeeHoldings: lpFeeHoldingsFor(session, marketId, lpFeeHoldingsRef.current),
             }),
+            preview.intent,
           )
         })
         .catch(() => {
@@ -1259,6 +1266,7 @@ export function BorrowActionPageClient({
       const positions = resolveClaimPositions(session, walletId, marketId, claimPositionId)
       const selections = selectionsFromPositions(positions)
       const claimPreview = buildHomeClaimPreview(session.state, walletId, positions, selections, safeAmount || null)
+      const claimAction = buildClaimBorrowAction(walletId, claimPreview)
       setPreviewUi(
         mapBorrowRewardsClaimPreviewToActionUi({
           allowed: claimPreview.hasSelection && claimPreview.effectiveClaimUsd > 0,
@@ -1273,6 +1281,7 @@ export function BorrowActionPageClient({
                 ? "No fees yet"
                 : "Select fees",
         }),
+        claimAction && estimateNetworkGas ? session.createIntent(claimAction) : undefined,
       )
     }
     return undefined

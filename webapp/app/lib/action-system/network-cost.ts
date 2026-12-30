@@ -9,6 +9,7 @@ import { formatActionNetworkFee } from "./formatters"
 import { networkCostText } from "./network-cost-text"
 import { everyWhileVisible } from "@/app/lib/chain/visible-interval"
 import { safeReadParsed, safeSetItem } from "@/app/lib/safe-local-storage"
+import { BATCH_OVERHEAD_GAS_UNITS } from "@/app/lib/routers/live-gas"
 
 /** On a chain it is the action's gas times the price per gas a wallet pays now (base fee plus tip), valued at the ETH price. */
 
@@ -75,17 +76,15 @@ export function approvalCount(steps: readonly CostedWalletStep[] | undefined): n
   return count
 }
 
-/**
- * Gas a batched window adds over its calls: an EIP-7702 account's authorization on its first batch (EIP-7702's
- * PER_EMPTY_ACCOUNT_COST) and its dispatch of each call after.
- */
-export const BATCH_OVERHEAD_GAS_UNITS = 25_000
+export { BATCH_OVERHEAD_GAS_UNITS }
 
 /** The gas an action spends: the simulated or usual units for its call, plus each call it sends first. */
 export function actionGasUnits(
   action: NetworkCostAction,
-  { gasUnits, walletSteps }: { gasUnits?: number; walletSteps?: readonly CostedWalletStep[] } = {},
+  { gasUnits, walletSteps, liveGasUnits }: { gasUnits?: number; walletSteps?: readonly CostedWalletStep[]; liveGasUnits?: number | null } = {},
 ): number {
+  // Read from the chain for every call the wallet is sent (live-gas.ts): nothing to add on top.
+  if (liveGasUnits && Number.isFinite(liveGasUnits) && liveGasUnits > 0) return liveGasUnits
   const call = gasUnits && gasUnits > 0 ? gasUnits : ACTION_GAS_UNITS[action]
   const batched = walletSteps?.some((step) => step.batched) ? BATCH_OVERHEAD_GAS_UNITS : 0
   return call + approvalCount(walletSteps) * approvalGasUnits(action) + batched
@@ -276,9 +275,47 @@ function useGasPrice(chainId: number, enabled: boolean): bigint | null {
   return gasPrice
 }
 
-type NetworkCostOptions = { chainId?: number; gasUnits?: number; walletSteps?: readonly CostedWalletStep[] }
+/** Reads the gas of every call a reviewed action sends, from the chain (live-gas.ts); null when it cannot be read. */
+export type LiveGasEstimate = () => Promise<number | null>
 
-/** The Network cost row's value for `action` ("~ $0.42"), "—" when it cannot be read, or undefined without an action. `gasUnits` is the gas the preview's simulation used, in place of the action's usual figure; `walletSteps` adds the approvals sent before it. */
+/** One read per estimate, shared by every line that shows it (the review's cost row and its ETH check). */
+const liveGasReads = new WeakMap<LiveGasEstimate, Promise<number | null>>()
+
+export function readLiveGas(estimate: LiveGasEstimate): Promise<number | null> {
+  let read = liveGasReads.get(estimate)
+  if (!read) {
+    read = estimate().then(
+      (units) => (units !== null && Number.isFinite(units) && units > 0 ? units : null),
+      () => null,
+    )
+    liveGasReads.set(estimate, read)
+  }
+  return read
+}
+
+/**
+ * The live gas of a reviewed action once read; null until a first read lands, when none can be read and on the
+ * Sandbox. A preview read again keeps the last figure until its own read lands, so the row never jumps back.
+ */
+export function useLiveGasUnits(estimate: LiveGasEstimate | undefined): number | null {
+  const sandbox = useIsSandbox()
+  const [units, setUnits] = useState<number | null>(null)
+  useEffect(() => {
+    if (!estimate || sandbox) return undefined
+    let cancelled = false
+    void readLiveGas(estimate).then((read) => {
+      if (!cancelled && read !== null) setUnits(read)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [estimate, sandbox])
+  return !sandbox && estimate ? units : null
+}
+
+type NetworkCostOptions = { chainId?: number; gasUnits?: number; walletSteps?: readonly CostedWalletStep[]; liveGasUnits?: number | null }
+
+/** The Network cost row's value for `action` ("~ $0.42"), "—" when it cannot be read, or undefined without an action. `liveGasUnits` is the gas of every call the wallet is sent, read live; until it is read, `gasUnits` (the gas the preview's simulation used) or the action's usual figure, with `walletSteps` adding the approvals sent before it. */
 export function useNetworkCostLabel(action: NetworkCostAction | undefined, options: NetworkCostOptions = {}): string | undefined {
   const cost = useNetworkCost(action, options)
   if (!action) return undefined
@@ -289,7 +326,7 @@ export function useNetworkCostLabel(action: NetworkCostAction | undefined, optio
 /** The same estimate as figures: in dollars, and in ETH on a chain (the Sandbox has none); null until it is known. */
 export function useNetworkCost(
   action: NetworkCostAction | undefined,
-  { chainId, gasUnits, walletSteps }: NetworkCostOptions = {},
+  { chainId, gasUnits, walletSteps, liveGasUnits }: NetworkCostOptions = {},
 ): { usd: number; eth: number | null } | null {
   const sandbox = useIsSandbox()
   const priceFor = useCanonicalPriceFor()
@@ -299,7 +336,7 @@ export function useNetworkCost(
   if (sandbox) return sandboxSwapFee === null ? null : { usd: sandboxNetworkCostUsd(action, sandboxSwapFee), eth: null }
   const ethUsd = priceFor("ETH")
   // A quote that could not size the call (a guest's Loop preview reads 0 gas units) falls back to the action's usual gas.
-  const units = actionGasUnits(action, { gasUnits, walletSteps })
+  const units = actionGasUnits(action, { gasUnits, walletSteps, liveGasUnits })
   const eth = gasPrice === null ? 0 : (units * Number(gasPrice)) / 1e18
   return ethUsd && Number.isFinite(ethUsd) && eth > 0 ? { usd: eth * ethUsd, eth } : null
 }

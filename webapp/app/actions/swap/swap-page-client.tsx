@@ -266,6 +266,9 @@ export function SwapPageClient({
     setStage((current) => (current === "error" || current === "review" ? "configure" : current))
   }, [amount, autoSlippage, inputAssetId, outputAssetId, slippageBps])
 
+  // The review reads the gas of the calls this quote sends, live (network-cost.ts), once it opens.
+  const estimateNetworkGas = swap.estimateNetworkGas
+  const liveGas = useMemo(() => (quote ? () => estimateNetworkGas(quote) : undefined), [estimateNetworkGas, quote])
   const previewUi = useMemo<ActionPreviewUi | null>(() => {
     if (!quote || !validation.valid || !inputAsset || !outputAsset) return null
     return {
@@ -568,6 +571,7 @@ export function SwapPageClient({
           onSecondary={() => setStage("configure")}
           primaryPending={isPending}
           networkCost={sendsTransaction(walletSteps) ? "swap" : undefined}
+          liveGas={liveGas}
           ethValue={swapEthValue}
           confirmationGate={
             quote && priceImpactPct >= HIGH_PRICE_IMPACT_PCT

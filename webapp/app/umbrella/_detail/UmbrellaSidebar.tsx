@@ -2,7 +2,7 @@
 
 import { isWalletCancel } from "@/app/lib/routers/user-rejection"
 import { maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { formatUnits, parseUnits } from "viem"
 import { DetailActionTabs } from "@/app/components/detail-action-tabs"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
@@ -25,7 +25,7 @@ import {
   type TokenFigure,
   type WalletFlow,
 } from "@/app/lib/action-system/wallet-flow"
-import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
+import type { LiveGasEstimate, NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { formatDisplayDate, formatTokenAmount } from "@/app/lib/format"
 import { amountBeforeFee, frontendFeeBps } from "@/app/lib/fees/front-end-fee"
@@ -181,6 +181,7 @@ export function UmbrellaSidebar({
   const activeTitle = titles[currentTransaction?.action ?? tab]
   const maxedAmount = maxFilled && input === maxFilled.text ? maxFilled.amount : null
   const walletSteps = useUmbrellaWalletSteps(review ? entry : undefined, session.account, tab, input, maxedAmount)
+  const liveGas = useUmbrellaLiveGas(review ? entry : undefined, session.account, tab, input, maxedAmount)
 
   function chooseTab(next: UmbrellaActionKind) {
     if (session.busy) return
@@ -562,6 +563,7 @@ export function UmbrellaSidebar({
         blockedReason={blockedReason}
         primaryPending={session.busy}
         networkCost={UMBRELLA_NETWORK_COST[tab]}
+        liveGas={liveGas}
       />
     ) : (
       <ActionConfigureStage
@@ -660,6 +662,32 @@ function useUmbrellaWalletSteps(
     }
   }, [key])
   return planned?.key === key ? planned.steps : null
+}
+
+/** The review's network fee: the gas of the calls this action sends, read live (network-cost.ts); none on the Sandbox. */
+function useUmbrellaLiveGas(
+  entry: UmbrellaEntry | undefined,
+  account: string | null,
+  tab: UmbrellaActionKind,
+  input: string,
+  maxedAmount: bigint | null,
+): LiveGasEstimate | undefined {
+  const market = entry?.market
+  const amount = maxedAmount ?? (market ? enteredAmount(input, market.decimals) : 0n)
+  const deployment = entry?.deployments[0]
+  const priceUsd8 = BigInt(market?.priceUsd8 ?? 0)
+  const key = deployment && market && account && !isSandboxPage() ? `${entry.id}:${account}:${tab}:${amount}:${priceUsd8}` : null
+  return useMemo(
+    () =>
+      key && deployment && account
+        ? () =>
+            import("@/app/lib/umbrella/chain").then((chain) =>
+              chain.estimateUmbrellaActionGas(deployment, account as `0x${string}`, tab, amount, priceUsd8),
+            )
+        : undefined,
+    // The key names everything the estimate reads.
+    [key],
+  )
 }
 
 /** TokenizationSpoke supply shares in the wallet that are not staked, with actions to stake or redeem them. */

@@ -588,6 +588,12 @@ export function LoopActionPageClient({
     return { ...headed, leadRows: loopReviewLeadRows(shown, market) }
   }, [adding, expiredUi, kind, mapQuote, market, marketLabel, quote, sandbox, shownQuote, stage, t])
   // Every Loop review (Loop, Deleverage, Close) names its collateral as the configure card does: the LP pair, with both tokens' icons, never one token or the debt.
+  // The review reads the gas of the calls this quote sends, live (network-cost.ts), once it opens.
+  const estimateNetworkGas = session.estimateNetworkGas
+  const liveGas = useMemo(() => {
+    const reviewed = quote?.reviewed
+    return estimateNetworkGas && quote && reviewed ? () => estimateNetworkGas(quote.intent, reviewed) : undefined
+  }, [estimateNetworkGas, quote])
   const previewUi = useMemo<LoopReviewUi | null>(
     () =>
       mappedPreviewUi && market && !mappedPreviewUi.leadsWithDebt
@@ -1345,6 +1351,7 @@ export function LoopActionPageClient({
               : undefined
           }
           networkCost={LOOP_NETWORK_COST[kind]}
+          liveGas={liveGas}
         />
       ) : null}
 

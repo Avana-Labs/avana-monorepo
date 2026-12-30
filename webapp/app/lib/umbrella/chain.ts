@@ -14,12 +14,21 @@ import {
 } from "viem"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { frontendFeeAmount, frontendFeeRules } from "@/app/lib/fees/front-end-fee"
-import { walletCallMode, type CallMode } from "@/app/lib/routers/atomic-batch"
+import { sendCallMode, walletCallMode, type CallMode } from "@/app/lib/routers/atomic-batch"
 import type { SendFollow } from "@/app/lib/routers/held-send"
 import { umbrellaClaimPermit } from "@/app/lib/routers/permits"
-import { buildPull, hasTokenPermit, planPullSteps, queuedApprove, signTokenPermit, type TokenPermit } from "@/app/lib/routers/pull"
+import {
+  buildPull,
+  hasTokenPermit,
+  planPullSteps,
+  queuedApprove,
+  signTokenPermit,
+  type RouterChain,
+  type RouterWallet,
+  type TokenPermit,
+} from "@/app/lib/routers/pull"
 import { routerAddresses, routersMissing } from "@/app/lib/routers/router-addresses"
-import { sendRouterCall } from "@/app/lib/routers/send"
+import { CallsCapturedError, sendRouterCall } from "@/app/lib/routers/send"
 import { executedTokenAmount } from "@/app/lib/routers/token-transfers"
 import { reportWalletStep, TRANSACTION_STEP, walletWindows, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import type { UmbrellaDeployment } from "./deployment"
@@ -382,10 +391,52 @@ export async function sendUmbrellaAction(
   // Its sends are tied to the page that follows them.
   const wallet = await connectedBorrowWallet(config.chainId, { calls: "action", follower: follow.follower })
   if (!wallet || !isAddressEqual(wallet.account, account)) throw new UmbrellaWalletUnavailable()
-  const chain = viemRouterChain(client as unknown as PublicClient)
+  return umbrellaActionWith({ client, chain: viemRouterChain(client as unknown as PublicClient), wallet }, config, account, action, amount, onHash, priceUsd8)
+}
 
+/**
+ * The gas of the calls `sendUmbrellaAction` would send, read from the chain without sending anything (live-gas.ts);
+ * null when it cannot be read.
+ */
+export async function estimateUmbrellaActionGas(
+  config: UmbrellaDeployment,
+  account: Address,
+  action: UmbrellaAction,
+  amount: bigint,
+  priceUsd8 = 0n,
+): Promise<number | null> {
+  const client = readClient(config.chainId)
+  const [{ viemRouterChain }, { liveActionGasUnits }] = await Promise.all([
+    import("@/app/lib/borrow-system/chain-execution-viem"),
+    import("@/app/lib/routers/live-gas"),
+  ])
+  const chain = viemRouterChain(client as unknown as PublicClient)
+  return liveActionGasUnits({
+    account,
+    run: async (wallet) =>
+      umbrellaActionWith({ client, chain, wallet: await wallet(config.chainId) }, config, account, action, amount, () => undefined, priceUsd8),
+    chain: () => chain,
+    callMode: (chainId) => sendCallMode(chainId, "action"),
+  })
+}
+
+/** `sendUmbrellaAction` with its wallet and reads given: the one path that both sends and reads the gas. */
+async function umbrellaActionWith(
+  { client, chain, wallet }: { client: ReturnType<typeof readClient>; chain: RouterChain; wallet: RouterWallet },
+  config: UmbrellaDeployment,
+  account: Address,
+  action: UmbrellaAction,
+  amount: bigint,
+  onHash: (hash: Hex, step: string) => void,
+  priceUsd8: bigint,
+): Promise<{ hash: Hex; executedAmount?: bigint }> {
   /** One direct transaction (the cooldown, a leftover supply redemption); `action` reports it as the action's own step. */
   const send = async (to: Address, data: Hex, step: string, action = false) => {
+    // A wallet that sends nothing reads the gas of this call instead (live-gas.ts).
+    if (wallet.capture) {
+      wallet.capture([{ to, data }])
+      throw new CallsCapturedError()
+    }
     if (action) reportWalletStep({ kind: "transaction", phase: "waiting" })
     const hash = await wallet.sendTransaction({ to, data })
     if (action) reportWalletStep({ kind: "transaction", phase: "done" })

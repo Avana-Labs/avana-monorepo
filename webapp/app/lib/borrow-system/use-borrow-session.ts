@@ -21,7 +21,9 @@ import { executeBorrowOnChain, pledgePositionKey } from "@/app/lib/borrow-system
 import { previewBorrowOnChain } from "@/app/lib/borrow-system/chain-preview"
 import { connectedBorrowWallet, viemBorrowChain } from "@/app/lib/borrow-system/chain-execution-viem"
 import type { SendFollow } from "@/app/lib/routers/held-send"
-import { walletCallMode } from "@/app/lib/routers/atomic-batch"
+import { sendCallMode, walletCallMode } from "@/app/lib/routers/atomic-batch"
+import { liveActionGasUnits } from "@/app/lib/routers/live-gas"
+import { isAddress } from "viem"
 import { chainBorrowRefs, pledgeableLps, rememberConfirmedPledge, requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
 import { ProductionBorrowReadAdapter } from "@/app/lib/borrow-system/production-read-adapter"
 import {
@@ -157,6 +159,24 @@ export function useBorrowSession({
     },
     [transactionAdapter],
   )
+  // The review's network fee: the gas of the calls `executeTransaction` would send for `intent`, read from the chain
+  // without sending anything. None on an injected adapter (the Sandbox simulates its own).
+  const estimateNetworkGas = useMemo(
+    () =>
+      injectedTransactionAdapter
+        ? undefined
+        : (intent: TransactionIntent): Promise<number | null> =>
+            isAddress(intent.walletId, { strict: false })
+              ? liveActionGasUnits({
+                  account: intent.walletId,
+                  run: (wallet) =>
+                    executeBorrowOnChain({ refs: chainBorrowRefs, lps: pledgeableLps, chain: viemBorrowChain, wallet, state: () => stateRef.current }, intent),
+                  chain: viemBorrowChain,
+                  callMode: (chainId) => sendCallMode(chainId, "action"),
+                })
+              : Promise.resolve(null),
+    [injectedTransactionAdapter],
+  )
   const readAdapter = useMemo(() => injectedReadAdapter ?? new ProductionBorrowReadAdapter(), [injectedReadAdapter])
 
   const metrics = useMemo(() => calculateCreditMetrics(state, walletId), [state, walletId])
@@ -200,6 +220,7 @@ export function useBorrowSession({
       createIntent,
       previewTransaction,
       executeTransaction,
+      estimateNetworkGas,
       reset,
       hydrateMarketData,
       hydrateWalletLpBalances,
@@ -227,6 +248,7 @@ export function useBorrowSession({
       createIntent,
       previewTransaction,
       executeTransaction,
+      estimateNetworkGas,
       reset,
       hydrateMarketData,
       hydrateWalletLpBalances,

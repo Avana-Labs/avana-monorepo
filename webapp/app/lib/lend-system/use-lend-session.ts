@@ -16,7 +16,9 @@ import { executeLendOnChain, previewLendOnChain } from "./chain-execution"
 import { lendHubAssets } from "./chain-lend-refs"
 import { connectedBorrowWallet, viemBorrowChain } from "@/app/lib/borrow-system/chain-execution-viem"
 import type { SendFollow } from "@/app/lib/routers/held-send"
-import { walletCallMode } from "@/app/lib/routers/atomic-batch"
+import { sendCallMode, walletCallMode } from "@/app/lib/routers/atomic-batch"
+import { liveActionGasUnits } from "@/app/lib/routers/live-gas"
+import { isAddress } from "viem"
 import { requestLendPositionsRefresh } from "./use-chain-lend-positions"
 import { emptyLendSystemState, mergeConvexLendSnapshots, type LendConvexSnapshot } from "./market-hydration"
 import { mergeChainLendPositions, type ChainLendRead } from "./chain-lend-positions"
@@ -64,6 +66,24 @@ export function useLendSession({
         executeLendOnChain({ ...deps, wallet: (chainId: number) => connectedBorrowWallet(chainId, { calls: "action", follower: follow?.follower }) }, intent),
     })
   }, [injectedTransactionAdapter])
+  // The review's network fee: the gas of the calls `executeTransaction` would send for `intent`, read from the chain
+  // without sending anything. None on an injected adapter (the Sandbox simulates its own).
+  const estimateNetworkGas = useMemo(
+    () =>
+      injectedTransactionAdapter
+        ? undefined
+        : (intent: LendTransactionIntent): Promise<number | null> =>
+            isAddress(intent.walletId, { strict: false })
+              ? liveActionGasUnits({
+                  account: intent.walletId,
+                  run: (wallet) =>
+                    executeLendOnChain({ hubAssets: lendHubAssets, chain: viemBorrowChain, wallet, callMode: walletCallMode, state: () => stateRef.current }, intent),
+                  chain: viemBorrowChain,
+                  callMode: (chainId) => sendCallMode(chainId, "action"),
+                })
+              : Promise.resolve(null),
+    [injectedTransactionAdapter],
+  )
   const readAdapter = useMemo(
     () =>
       injectedReadAdapter ??
@@ -132,6 +152,7 @@ export function useLendSession({
       createIntent,
       previewTransaction,
       executeTransaction,
+      estimateNetworkGas,
       claimRewards,
       reset,
       isPending,
@@ -150,6 +171,7 @@ export function useLendSession({
       createIntent,
       previewTransaction,
       executeTransaction,
+      estimateNetworkGas,
       claimRewards,
       reset,
       isPending,

@@ -365,7 +365,11 @@ export function LendActionPageClient({
     void session
       .previewTransaction(intent)
       .then((preview) => {
-        if (!cancelled) setPreviewUi(mapPreview(preview))
+        if (cancelled) return
+        // The review reads the gas of the calls this intent sends, live (network-cost.ts), once it opens.
+        const estimateNetworkGas = session.estimateNetworkGas
+        const mapped = mapPreview(preview)
+        setPreviewUi(mapped && estimateNetworkGas ? { ...mapped, liveGas: () => estimateNetworkGas(preview.intent) } : mapped)
       })
       .catch(() => {
         if (!cancelled) setPreviewUi(null)

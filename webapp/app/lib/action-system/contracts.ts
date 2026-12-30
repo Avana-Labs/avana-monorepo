@@ -90,6 +90,8 @@ export type ActionPreviewUi = {
   walletReceives?: string
   /** Gas the preview's own simulation used, for the network cost row. */
   gasUnits?: number
+  /** Reads the gas of every call this action sends, from the chain, for the review's network cost row (network-cost.ts). */
+  liveGas?: () => Promise<number | null>
   /** The "Network cost" row, when the action has an estimate of it (a swap quote does). */
   networkCostLabel?: string
   risk: {
