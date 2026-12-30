@@ -179,8 +179,24 @@ export function DisplayPreferencesProvider({
       setCompactNumbers(next)
       setRatesVersion((version) => version + 1)
     }
-    applyCompact()
-    return subscribeAppSettings(applyCompact)
+    // The stored choice waits until the page has loaded and gone idle: a page's figures stream in and hydrate after
+    // this effect, and the formatters they call read this module value, so switching it here made them render full
+    // figures against the server's compact ones (a hydration error with Compact numbers off).
+    let idleId: number | undefined
+    let timerId: ReturnType<typeof setTimeout> | undefined
+    const settle = () => {
+      if (typeof window.requestIdleCallback === "function") idleId = window.requestIdleCallback(applyCompact, { timeout: 2_000 })
+      else timerId = setTimeout(applyCompact, 0)
+    }
+    if (document.readyState === "complete") settle()
+    else window.addEventListener("load", settle, { once: true })
+    const unsubscribe = subscribeAppSettings(applyCompact)
+    return () => {
+      window.removeEventListener("load", settle)
+      if (idleId !== undefined) window.cancelIdleCallback(idleId)
+      clearTimeout(timerId)
+      unsubscribe()
+    }
   }, [])
 
   useEffect(() => {
