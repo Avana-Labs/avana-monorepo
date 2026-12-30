@@ -14,6 +14,7 @@ import { useCallback, useContext, useEffect, useMemo, useState, useRef } from "r
 import { preloadedComponent } from "@/app/components/preloaded-component"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
+import { PhonePinnedButtonContext } from "@/app/components/action-page/phone-pinned-button"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
 import { PercentChips, QuickPickIcons, fractionAmount } from "@/app/components/action-page/field-quick-chips"
 import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
@@ -116,6 +117,8 @@ export function HomeSwapAction({
   const { t } = useTranslation()
   const { exact } = useCurrency()
   const swap = useContext(SwapSessionContext)
+  // On /actions/swap the page already pins the button on a phone and keeps room for it.
+  const pinnedByPage = useContext(PhonePinnedButtonContext)
   const swappableAssets = SWAP_ASSETS.filter((asset) => asset.isSwapEnabled && !asset.isLpToken)
   const prefilled = Boolean(initialFrom || initialTo)
   const draftKey = prefilled ? `home-swap:${initialFrom ?? ""}:${initialTo ?? ""}` : "home-swap"
@@ -300,6 +303,9 @@ export function HomeSwapAction({
     if (stage === "review" || stage === "error") setStage("configure")
   }, [amount, autoSlippage, inputAssetId, outputAssetId, slippageBps])
 
+  // The review reads the gas of the calls this quote sends, live (network-cost.ts), once it opens.
+  const estimateNetworkGas = swap?.estimateNetworkGas
+  const liveGas = useMemo(() => (estimateNetworkGas && quote ? () => estimateNetworkGas(quote) : undefined), [estimateNetworkGas, quote])
   const previewUi = useMemo<ActionPreviewUi | null>(() => {
     if (!swap || !quote || !validation.valid || !inputAsset || !outputAsset) return null
     const approvalRequired = swap.requiresApproval(inputAsset.id, validation.amount)
@@ -611,6 +617,7 @@ export function HomeSwapAction({
           onSecondary={() => setStage("configure")}
           primaryPending={isPending}
           networkCost={sendsTransaction(walletSteps) ? "swap" : undefined}
+          liveGas={liveGas}
           ethValue={swapEthValue}
           amountVariant="raised"
           confirmationGate={
@@ -707,10 +714,13 @@ export function HomeSwapAction({
             </div>
           ) : null}
 
-          <ActionMainButton
-            state={buttonState}
-            vars={{ symbol: inputAsset?.symbol, pct: impactPctLabel(priceImpactPct) }}
-          />
+          {/* On a phone the Swap button is pinned to the screen's bottom, as on /actions/swap; desktop keeps it under the card. */}
+          <PhonePinnedButtonContext.Provider value>
+            <ActionMainButton
+              state={buttonState}
+              vars={{ symbol: inputAsset?.symbol, pct: impactPctLabel(priceImpactPct) }}
+            />
+          </PhonePinnedButtonContext.Provider>
 
           {/* Below the button, so the quote landing never moves it (as on Uniswap). */}
           {restriction ? (
@@ -736,6 +746,10 @@ export function HomeSwapAction({
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
               <ActionCostLine fee={exact(0)} cost={gasCostLabel} />
             </div>
+          )}
+          {/* The pinned button's room, so it never covers the line above; /actions/swap's page keeps that room itself. */}
+          {pinnedByPage ? null : (
+            <div aria-hidden className="h-[calc(env(safe-area-inset-bottom)+6rem)] shrink-0 md:hidden" data-testid="swap-pinned-button-room" />
           )}
         </>
       ) : null}

@@ -103,6 +103,39 @@ it("previews a guest swap at oracle prices without loading a wallet session", as
   expect((await screen.findAllByTestId("action-details-closed")).at(-1)).toHaveTextContent("Avana fee $1.50")
 })
 
+it("pins the Swap button to a phone's bottom on Trade, with room kept under the form, and only that one button", () => {
+  render(
+    <TransactAccessContext.Provider value="guest">
+      <TokenPricesContext.Provider value={{ eth: 3000, usdc: 1 }}>
+        <HomeSwapAction />
+      </TokenPricesContext.Provider>
+    </TransactAccessContext.Provider>,
+  )
+  const bars = screen.getAllByTestId("action-footer")
+  expect(bars).toHaveLength(1)
+  // Fixed below 768 px only; from 768 up it stays under the card as before.
+  expect(bars[0]).toHaveAttribute("data-pinned", "true")
+  expect(bars[0]!.className).toContain("max-md:fixed")
+  expect(bars[0]!.className).toContain("md:static")
+  expect(within(bars[0]!).getByTestId("action-footer-primary")).toHaveTextContent("Get Started")
+  expect(screen.getByTestId("swap-pinned-button-room").className).toContain("md:hidden")
+})
+
+it("keeps no second room on /actions/swap, whose page already keeps it", async () => {
+  const { PhonePinnedButtonContext } = await import("@/app/components/action-page/phone-pinned-button")
+  render(
+    <TransactAccessContext.Provider value="guest">
+      <TokenPricesContext.Provider value={{ eth: 3000, usdc: 1 }}>
+        <PhonePinnedButtonContext.Provider value>
+          <HomeSwapAction />
+        </PhonePinnedButtonContext.Provider>
+      </TokenPricesContext.Provider>
+    </TransactAccessContext.Provider>,
+  )
+  expect(screen.getByTestId("action-footer")).toHaveAttribute("data-pinned", "true")
+  expect(screen.queryByTestId("swap-pinned-button-room")).toBeNull()
+})
+
 // A wrap charges no Avana fee, so its estimate keeps the whole amount and the line reads $0.00.
 it("estimates ETH to WETH one to one with no Avana fee", async () => {
   render(
