@@ -70,8 +70,10 @@ export function useDetailWalletBalances(): DetailWalletBalances {
 
   const lendState = lend?.state
   const accounts = borrow?.state.accounts
-  // The Sandbox's LPs are read with its borrow session (it has no separate LP read).
-  const lpRead = sandbox ? borrow?.positionsLoaded !== false : borrow?.lpBalancesLoaded !== false
+  // Until the wallet's LPs are read, the values this device last read stand in (after hydration, so the server's frame still matches).
+  const mounted = useHasMounted()
+  // The Sandbox's LPs are read with its borrow session (it has no separate LP read); the hydration frame keeps the server's.
+  const lpRead = sandbox ? !mounted || borrow?.positionsLoaded !== false : borrow?.lpBalancesLoaded !== false
   const lendRead = lend?.positionsLoaded !== false
   const liveTokens = walletId ? lendState?.walletBalances?.[walletId] : undefined
   const liveLp = walletId ? accounts?.[walletId]?.walletLpBalancesUsd6 : undefined
@@ -103,8 +105,6 @@ export function useDetailWalletBalances(): DetailWalletBalances {
     [lendState, priceFor, sandboxRows, tokenBalances],
   )
 
-  // Until the wallet's LPs are read, the values this device last read stand in (after hydration, so the server's frame still matches).
-  const mounted = useHasMounted()
   const lpCopy = useMemo(
     () =>
       mounted && connected && walletId && !lpRead && !sandbox
