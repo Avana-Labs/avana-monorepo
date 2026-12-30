@@ -41,5 +41,10 @@ const LEARN_CARDS: readonly LearnCard[] = [
 export const LearnSection = memo(function LearnSection() {
   const { t } = useTranslation()
   const cards = useMemo(() => LEARN_CARDS.map((card) => ({ ...card, title: t(card.title), body: t(card.body) })), [t])
-  return <SharedLearnSection title={t("Learn Avana")} cards={cards} />
+  // Set apart from the lists above it: more room and a hairline over it.
+  return (
+    <div className="mt-8 border-t border-border pt-8">
+      <SharedLearnSection title={t("Learn Avana")} cards={cards} />
+    </div>
+  )
 })

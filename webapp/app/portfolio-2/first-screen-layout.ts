@@ -9,7 +9,7 @@ const NEXT_LIST_HEAD_PX = 110
 export function learnReservePx(): number {
   if (typeof window === "undefined") return 0
   const width = window.innerWidth
-  return width < 640 ? 170 : width < 1024 ? 520 : 330
+  return width < 640 ? 235 : width < 1024 ? 585 : 395
 }
 
 /** The rail's height where it stacks under the main column (below lg). */
