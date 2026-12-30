@@ -66,11 +66,12 @@ export function AskCard({
   )
 }
 
-export function AskCardIcons({ symbols }: { symbols?: string[] }) {
+/** A row's icons in a slot as wide as a pair, so names line up; `hug` (a chip) keeps only the icons' own width. */
+export function AskCardIcons({ symbols, hug = false }: { symbols?: string[]; hug?: boolean }) {
   const [first, second] = symbols ?? []
   if (!first) return null
   return (
-    <span className="flex w-[46px] shrink-0 items-center">
+    <span className={cn("flex shrink-0 items-center", !hug && "w-[46px]")}>
       {second ? (
         <ActionTokenPairIcon collateralSymbol={first} borrowSymbol={second} size="sm" />
       ) : (

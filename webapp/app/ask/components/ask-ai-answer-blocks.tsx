@@ -146,7 +146,7 @@ function OptionsBlock({ lines, inline }: { lines: string[]; inline: (text: strin
             className="inline-flex h-9 max-w-full items-center gap-2 rounded-full border border-border pe-3.5 ps-2.5 text-[13px] font-medium text-foreground transition-colors hover:bg-hover disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent"
           >
             <span className="flex shrink-0 scale-75 empty:hidden">
-              <AskCardIcons symbols={marketIcons(plain)} />
+              <AskCardIcons symbols={marketIcons(plain)} hug />
             </span>
             <span className="truncate">{inline(line)}</span>
           </button>

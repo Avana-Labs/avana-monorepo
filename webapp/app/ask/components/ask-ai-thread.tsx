@@ -453,7 +453,7 @@ function Choices({ choices, onPick }: { choices: string[]; onPick: (choice: stri
           className="inline-flex h-9 max-w-full items-center gap-2 rounded-full border border-border pe-3 ps-2 text-[13px] font-medium text-foreground transition-colors hover:bg-hover"
         >
           <span className="flex shrink-0 scale-75 empty:hidden">
-            <AskCardIcons symbols={marketIcons(choice)} />
+            <AskCardIcons symbols={marketIcons(choice)} hug />
           </span>
           <span className="truncate">{choice}</span>
         </button>
