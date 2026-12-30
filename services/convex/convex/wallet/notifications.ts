@@ -9,7 +9,7 @@ import { internalMutation, mutation, query } from "../_generated/server";
 import { codedError } from "../codedError";
 import { consumeWriteBudget } from "../writeRateLimit";
 import { requireWalletSession } from "../walletAuth";
-import { type Digest, type DigestItem, DIGEST_PERIOD_MS, STUCK_TX_MS, checkinItems, finishDigest, positionItems, rateMoveOf, supplyBrief } from "../lib/digest.ts";
+import { type Digest, type DigestItem, DIGEST_PERIOD_MS, STUCK_TX_MS, checkinItems, liquidationItems, finishDigest, positionItems, rateMoveOf, supplyBrief } from "../lib/digest.ts";
 import { txReceiptHref } from "../lib/notifications.ts";
 import { alertSettingsFor, positionAlertBelow } from "../lib/preferences.ts";
 import { healthPositionKey } from "../alerts.ts";
@@ -173,6 +173,8 @@ export const digest = query({
         needs.push({ id: `tx-failed:${i.txHash}`, kind: "tx-failed", urgency: 50, subject: "", action: i.kind, href, at: i.updatedAt });
       }
     }
+
+    needs.push(...liquidationItems(recent.filter((n) => n.kind === "liquidation").map((n) => ({ id: String(n._id), at: n.createdAt, href: n.href }))));
 
     const moves = new Map<string, DigestItem>();
     for (const n of recent) {

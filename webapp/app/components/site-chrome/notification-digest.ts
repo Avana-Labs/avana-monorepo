@@ -117,6 +117,13 @@ export type ItemCopy = { title: string; body: string; button: string; tone: "dan
 export function itemCopy(item: DigestItem, t: T, f: Formatters): ItemCopy {
   const health = typeof item.healthFactor === "number" ? hf(item.healthFactor) : "—"
   switch (item.kind) {
+    case "liquidated":
+      return {
+        title: t("Position liquidated"),
+        body: t("One of your borrow positions was liquidated. Open your positions to see what remains."),
+        button: t("View portfolio"),
+        tone: "danger",
+      }
     case "liquidation-risk":
       return {
         title: t("Close to liquidation"),
@@ -187,14 +194,14 @@ export function iconRowOf(item: DigestItem): { kind: string; category: "earn" | 
   const category =
     item.kind === "rewards-ready"
       ? "rewards"
-      : item.kind === "liquidation-risk" || item.kind === "health-low" || item.kind === "position" || item.kind === "checkin"
+      : item.kind === "liquidated" || item.kind === "liquidation-risk" || item.kind === "health-low" || item.kind === "position" || item.kind === "checkin"
         ? "positions"
         : item.kind === "loop-fit"
           ? "loop"
           : item.side === "borrow"
             ? "borrow"
             : "earn"
-  const kind = item.kind === "liquidation-risk" ? "liquidation-risk" : item.kind === "health-low" ? "health" : item.kind === "tx-failed" ? "tx-failed" : "tx"
+  const kind = item.kind === "liquidated" ? "liquidated" : item.kind === "liquidation-risk" ? "liquidation-risk" : item.kind === "health-low" ? "health" : item.kind === "tx-failed" ? "tx-failed" : "tx"
   return { kind, category, body: item.subject.replace("/", " / ") }
 }
 
