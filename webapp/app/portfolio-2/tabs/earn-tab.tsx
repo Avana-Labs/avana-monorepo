@@ -26,6 +26,8 @@ import { usePricesLive } from "../use-live-prices"
 import { useSteadyFigures } from "../use-steady-figures"
 import { AccountAction, AccountFigure, AccountTable, AccountTableRow, type AccountTableColumn } from "./account-table"
 import { ListTabLoading } from "./tab-loading"
+import { marketTokenName } from "@/app/lib/markets/token-names"
+import { TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
 
 const EMPTY_LEND_TAB: PortfolioLendTabData = { investments: [], positions: [], strategyBuckets: [], history: [] }
 const MASK = "••••"
@@ -79,10 +81,6 @@ export const depositMarketId = (
   markets?: Readonly<Record<string, { asset: { symbol: string } }>>,
 ) => inv.marketId ?? (markets && resolveRequestedLendMarketId(markets, inv.symbol)) ?? inv.symbol.toLowerCase()
 
-export function yearlyEarningsUsd(amountUsd: number, apyPct: number): number {
-  return amountUsd > 0 && apyPct > 0 ? (amountUsd * apyPct) / 100 : 0
-}
-
 export function EarnTab({
   lend,
   depositable,
@@ -127,7 +125,10 @@ export function EarnTab({
                 ratePerYearUsd={metrics.totalSuppliedUsd * (metrics.netApyPct / 100)}
                 // Each deposit's interest is as of its own last accrual: the sum counts from their blended time.
                 asOfMs={blendedAsOfMs(
-                  deposits.map((inv) => ({ asOfMs: inv.interestAsOfMs, ratePerYearUsd: inv.suppliedUsd * (inv.apyPct / 100) })),
+                  deposits.map((inv) => ({
+                    asOfMs: inv.interestAsOfMs,
+                    ratePerYearUsd: inv.suppliedUsd * (inv.apyPct / 100),
+                  })),
                 )}
                 monotonic
                 // The app's $ figure: cents, never "$211.6429".
@@ -142,10 +143,7 @@ export function EarnTab({
       </div>
 
       <section>
-        <ListHeading
-          title={t("My deposits")}
-          note={t("{count} assets").replace("{count}", String(deposits.length))}
-        />
+        <ListHeading title={t("My deposits")} note={t("{count} assets").replace("{count}", String(deposits.length))} />
         {deposits.length === 0 ? (
           <EmptyList text={t("No deposits yet. Deposit an asset to start earning.")} />
         ) : (
@@ -181,7 +179,13 @@ export function EarnTab({
                     <AccountFigure
                       key="supplied"
                       value={m(exact(inv.suppliedUsd))}
-                      caption={today ? <span className="sm:hidden" data-testid="earn-deposit-today-phone">{today}</span> : undefined}
+                      caption={
+                        today ? (
+                          <span className="sm:hidden" data-testid="earn-deposit-today-phone">
+                            {today}
+                          </span>
+                        ) : undefined
+                      }
                     />,
                     <AccountFigure
                       key="apy"
@@ -232,31 +236,22 @@ export function EarnTab({
                   href={href}
                   linkLabel={`${t("Deposit")} ${token.symbol}`}
                   icon={<TokenIcon symbol={token.symbol} size="md" />}
-                  title={token.symbol}
+                  title={marketTokenName(token.symbol)}
                   subtitle={
                     <>
                       <span className="sm:hidden">
                         {m(t("{amount} in wallet").replace("{amount}", formatTokenQuantity(token.balance, "").trim()))}
                       </span>
-                      <span className="max-sm:hidden">{t("Available to deposit")}</span>
+                      <span className="max-sm:hidden">
+                        <TokenTickerPriceLabel symbol={token.symbol} />
+                      </span>
                     </>
                   }
                   cells={[
                     <AccountFigure
                       key="apy"
                       value={formatApy(rate.baseApyPct)}
-                      caption={
-                        <>
-                          {depositPremium(rate.premiumApyPct)}
-                          {depositPremium(rate.premiumApyPct) ? " · " : null}
-                          {m(
-                            t("≈ {amount} a year").replace(
-                              "{amount}",
-                              summary(yearlyEarningsUsd(token.valueUsd, token.apyPct)),
-                            ),
-                          )}
-                        </>
-                      }
+                      caption={depositPremium(rate.premiumApyPct)}
                     />,
                     <AccountFigure
                       key="wallet"

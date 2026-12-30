@@ -30,7 +30,7 @@ const TABLE_FILES = [
   "earn/components/lend-asset-spokes.tsx",
   "borrow/components/borrowable-assets-table.tsx",
   "borrow/components/collateral-pools-table.tsx",
-  "loop/components/explore-loops-markets-table.tsx",
+  "leverage/components/explore-loops-markets-table.tsx",
 ] as const
 
 /** Physical sides kept on purpose, per file. */
