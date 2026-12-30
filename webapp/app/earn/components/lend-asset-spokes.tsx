@@ -4,7 +4,7 @@ import { HowItWorks } from "@/app/components/how-it-works"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 import { useRouter, useSearchParams } from "next/navigation"
-import { createContext, memo, useCallback, useContext, useEffect, useMemo, useState } from "react"
+import { memo, useCallback, useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { RowActionContent } from "@/app/components/row-action-content"
 import { RowMoreMenu, type RowMoreItem } from "@/app/components/row-more-menu"
@@ -49,9 +49,7 @@ import {
   tableStickyCell,
   SECTION_STICKY_BAR_CLASS,
 } from "@/app/lib/ui/table-row-hover"
-import { HoverFlip, TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
-import { useShowDollarAmounts } from "@/app/components/display-preferences"
-import { useOwnLendDeposits, type OwnDepositFor } from "./use-own-lend-deposits"
+import { TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { formatTokenQuantity } from "@/app/lib/lend-system/read-model"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -215,19 +213,6 @@ function useRowTokenAmounts(row: AssetRow) {
 
 type EarnPhoneFigure = "deposits" | "apy" | "available" | "utilization"
 
-const OwnDepositContext = createContext<OwnDepositFor>(() => undefined)
-
-/** A row the wallet supplied: its deposit under the name, flipping to the unit price on hover as the ticker does. */
-function OwnDepositCaption({ row, usd }: { row: AssetRow; usd: number }) {
-  const { t } = useTranslation()
-  const { compact, price: formatPrice } = useCurrency()
-  const priceFor = useCanonicalPriceFor()
-  const showDollarAmounts = useShowDollarAmounts()
-  const deposit = `${t("Your deposit")} ${showDollarAmounts ? compact(usd) : "••••"}`
-  const price = priceFor(row.symbol) ?? row.unitPriceUsd
-  return <HoverFlip front={deposit} back={price === undefined ? deposit : formatPrice(price)} touch={deposit} />
-}
-
 function AssetRowView({
   row,
   index,
@@ -248,10 +233,6 @@ function AssetRowView({
   const marketId = "marketId" in row && typeof row.marketId === "string" ? row.marketId : row.symbol.toLowerCase()
   const detailHref = knownMarketHref("earn", marketId) ?? row.href ?? marketHref("earn", marketId)
   const amounts = useRowTokenAmounts(row)
-  const ownDepositUsd = useContext(OwnDepositContext)({
-    marketId: "marketId" in row && typeof row.marketId === "string" ? row.marketId : undefined,
-    symbol: row.symbol,
-  })
   const depositsUsd =
     amounts.depositsUsd !== undefined ? formatCompactCurrency(amounts.depositsUsd, ctx) : serverCompactUsd(row.totalDepositsSecondaryLabel ?? row.totalDepositsSecondary, ctx)
   const availableUsdLabel =
@@ -312,13 +293,7 @@ function AssetRowView({
             </MorphPart>
           </MarketDetailLink>
         }
-        caption={
-          ownDepositUsd !== undefined && ownDepositUsd > 0 ? (
-            <OwnDepositCaption row={row} usd={ownDepositUsd} />
-          ) : (
-            <TokenTickerPriceLabel symbol={row.symbol} unitPriceUsd={row.unitPriceUsd} />
-          )
-        }
+        caption={<TokenTickerPriceLabel symbol={row.symbol} unitPriceUsd={row.unitPriceUsd} />}
         wrap
       />
     </td>
@@ -703,10 +678,9 @@ export function LendAssetSpokes({
   }, [revealedGroups, whole])
   const [views, setViews] = useState<Record<string, SectionView>>({})
   const setView = useCallback((title: string, view: SectionView) => setViews((current) => ({ ...current, [title]: view })), [])
-  const ownDeposit = useOwnLendDeposits()
 
   return (
-    <OwnDepositContext.Provider value={ownDeposit}>
+    <>
       <section
         id="markets"
         className="mt-6 scroll-mt-24 space-y-8 sm:mt-[38px] sm:space-y-[58px]"
@@ -766,6 +740,6 @@ export function LendAssetSpokes({
 
         {hasMore ? <RevealSentinel sentinelRef={sentinelRef} active={isRevealing} /> : null}
       </section>
-    </OwnDepositContext.Provider>
+    </>
   )
 }
