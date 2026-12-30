@@ -541,6 +541,19 @@ function DirectAssistantMessage({
   useEffect(() => {
     if (stored !== undefined) rememberHelpful(message.id, stored === "helpful")
   }, [message.id, stored])
+  // Esc with the report form open closes the form only: this runs before the page's own Esc (which leaves Ask AI) and
+  // marks the key as handled.
+  const formOpen = feedbackOpen && !sent
+  useEffect(() => {
+    if (!formOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return
+      event.preventDefault()
+      setFeedbackOpen(false)
+    }
+    window.addEventListener("keydown", onKeyDown, true)
+    return () => window.removeEventListener("keydown", onKeyDown, true)
+  }, [formOpen])
   const [playing, setPlaying] = useState(() => message.status?.type === "running")
   const copyResetRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => void (copyResetRef.current && clearTimeout(copyResetRef.current)), [])
@@ -636,62 +649,69 @@ function DirectAssistantMessage({
         {complete && persisted && !playing && responseText.trim() ? (
           <div className="-mt-2 flex flex-col items-start gap-2">
             <div className={cn("-ms-1.5 flex items-center gap-0.5 text-muted-foreground", !feedbackOpen && !sent && ON_HOVER_CLASS)} data-testid="ask-ai-message-actions">
-              {!feedbackOpen && !sent ? (
-                <>
-                  <button
-                    type="button"
-                    aria-label={t("Copy answer")}
-                    onClick={() => {
-                      // As the app's other Copy buttons: a browser that refuses the clipboard (NotAllowedError, an unfocused tab) leaves the icon as it was, never an uncaught error.
-                      void navigator.clipboard
-                        ?.writeText(responseText)
-                        .then(() => {
-                          setCopied(true)
-                          if (copyResetRef.current) clearTimeout(copyResetRef.current)
-                          copyResetRef.current = setTimeout(() => setCopied(false), 2000)
-                        })
-                        .catch(() => {})
-                    }}
-                    className="inline-flex size-7 items-center justify-center rounded-md hover:bg-muted hover:text-foreground"
-                  >
-                    {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
-                  </button>
-                  <AskAIReadAloudButton threadId={threadId} messageId={message.id} text={responseText} />
-                  <button
-                    type="button"
-                    aria-label={t("Mark answer as helpful")}
-                    aria-pressed={helpful}
-                    disabled={!threadId}
-                    onClick={() => {
-                      if (!threadId || helpful) return
-                      setHelpfulClick(true)
-                      rememberHelpful(message.id, true)
-                      submitFeedback({ threadId, messageId: message.id, categories: ["Helpful"] }).catch(() => {
-                        setHelpfulClick(null)
-                        rememberHelpful(message.id, stored === "helpful")
-                      })
-                    }}
-                    className={cn(
-                      "inline-flex size-7 items-center justify-center rounded-md hover:bg-muted hover:text-foreground disabled:opacity-50",
-                      helpful && "text-foreground",
-                    )}
-                  >
-                    <ThumbsUp className={cn("size-4", helpful && "fill-current")} />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={t("Report a problem with this answer")}
-                    aria-pressed={reported}
-                    onClick={() => setFeedbackOpen(true)}
-                    className={cn(
-                      "inline-flex size-7 items-center justify-center rounded-md hover:bg-muted hover:text-foreground",
-                      reported && "text-foreground",
-                    )}
-                  >
-                    <ThumbsDown className={cn("size-4", reported && "fill-current")} />
-                  </button>
-                </>
-              ) : null}
+              {/* The icons stay while the report form is open: the thumb that opened it closes it again. */}
+              <button
+                type="button"
+                aria-label={t("Copy answer")}
+                onClick={() => {
+                  // As the app's other Copy buttons: a browser that refuses the clipboard (NotAllowedError, an unfocused tab) leaves the icon as it was, never an uncaught error.
+                  void navigator.clipboard
+                    ?.writeText(responseText)
+                    .then(() => {
+                      setCopied(true)
+                      if (copyResetRef.current) clearTimeout(copyResetRef.current)
+                      copyResetRef.current = setTimeout(() => setCopied(false), 2000)
+                    })
+                    .catch(() => {})
+                }}
+                className="inline-flex size-7 items-center justify-center rounded-md hover:bg-muted hover:text-foreground"
+              >
+                {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+              </button>
+              <AskAIReadAloudButton threadId={threadId} messageId={message.id} text={responseText} />
+              <button
+                type="button"
+                aria-label={t("Mark answer as helpful")}
+                aria-pressed={helpful}
+                disabled={!threadId}
+                onClick={() => {
+                  if (!threadId || helpful) return
+                  setHelpfulClick(true)
+                  rememberHelpful(message.id, true)
+                  submitFeedback({ threadId, messageId: message.id, categories: ["Helpful"] }).catch(() => {
+                    setHelpfulClick(null)
+                    rememberHelpful(message.id, stored === "helpful")
+                  })
+                }}
+                className={cn(
+                  "inline-flex size-7 items-center justify-center rounded-md hover:bg-muted hover:text-foreground disabled:opacity-50",
+                  helpful && "text-foreground",
+                )}
+              >
+                <ThumbsUp className={cn("size-4", helpful && "fill-current")} />
+              </button>
+              <button
+                type="button"
+                aria-label={t("Report a problem with this answer")}
+                aria-pressed={reported}
+                aria-expanded={feedbackOpen || sent}
+                onClick={() => {
+                  if (feedbackOpen || sent) {
+                    setFeedbackOpen(false)
+                    if (sent) {
+                      setSent(false)
+                      setSelected([])
+                      setNote("")
+                    }
+                  } else setFeedbackOpen(true)
+                }}
+                className={cn(
+                  "inline-flex size-7 items-center justify-center rounded-md hover:bg-muted hover:text-foreground",
+                  reported && "text-foreground",
+                )}
+              >
+                <ThumbsDown className={cn("size-4", reported && "fill-current")} />
+              </button>
               <DirectMessageTimestamp createdAt={message.createdAt} align="inline" />
             </div>
             {feedbackOpen || sent ? (
