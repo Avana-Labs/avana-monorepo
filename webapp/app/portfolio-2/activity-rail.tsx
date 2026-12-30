@@ -28,10 +28,10 @@ export function ActivityRail() {
         {/* No "⋯" menu to open first: it goes straight to the Activity page. */}
         <Link
           href="/activity"
-          aria-label={`${t("More")}: ${t("Recent activities")}`}
           className="tap-area-y group relative inline-flex items-center gap-1.5 text-[14px] text-brand [--tap-min:32px]"
         >
           {t("More")}
+          <span className="sr-only">: {t("Recent activities")}</span>
           <ArrowRightLong
             aria-hidden
             strokeWidth={1.5}

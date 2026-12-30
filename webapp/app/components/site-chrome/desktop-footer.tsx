@@ -120,6 +120,8 @@ export function DesktopFooter() {
             className="tap-area relative inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-brand hover:text-brand/80"
           >
             {t("Learn more")}
+            {/* Search engines and screen readers get where the link goes; the eye sees "Learn more" beside the sentence. */}
+            <span className="sr-only">: {t("Contract addresses")}</span>
             <ArrowUpRight className="size-3" aria-hidden />
           </a>
         </div>
