@@ -1125,14 +1125,13 @@ export function AskAIStatusRow({
   const who = address && /^0x[0-9a-fA-F]{40}$/.test(address) ? `${address.slice(0, 6)}…${address.slice(-4)}` : t("Guest")
   return (
     <div
-      className={cn("mt-2 flex items-center justify-between gap-3 px-3 text-[12px] leading-4 text-muted-foreground", className)}
+      className={cn("mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-3 text-[12px] leading-4 text-muted-foreground", className)}
       data-testid="ask-ai-status-row"
     >
-      <span className="flex min-w-0 items-center gap-2">
-        <span className="min-w-0 shrink truncate">{[network ? t(network) : null, who].filter(Boolean).join(" · ")}</span>
-        <AskAIMentionChips className="min-w-0 shrink" />
-      </span>
-      <span className="flex shrink-0 items-center gap-2 tabular-nums">
+      <span className="min-w-0 shrink truncate">{[network ? t(network) : null, who].filter(Boolean).join(" · ")}</span>
+      {/* A phone gives the chips a line of their own above the row, so neither they nor the wallet are cut. */}
+      <AskAIMentionChips className="min-w-0 shrink max-sm:order-first max-sm:basis-full" />
+      <span className="ms-auto flex shrink-0 items-center gap-2 ps-1 tabular-nums">
         <span>
           {[model, messagesRemaining != null ? t("{count} left").replace("{count}", String(messagesRemaining)) : null]
             .filter(Boolean)
