@@ -67,7 +67,10 @@ export function WalletControl({ size = "desktop" }: { size?: WalletControlSize }
     <span
       data-wallet-control={size}
       className={
-        size === "desktop" ? cn("inline-flex h-9 shrink-0 items-center justify-end", WALLET_TRIGGER_WIDTH.desktop) : "contents"
+        // The Sandbox's chip carries words, not an address: no cap, and it may give way (two lines) when the row is short.
+        size === "desktop"
+          ? cn("inline-flex h-9 items-center justify-end", !sandbox && cn("shrink-0", WALLET_TRIGGER_WIDTH.desktop))
+          : "contents"
       }
     >
       {sandbox ? (

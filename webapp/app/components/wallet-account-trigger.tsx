@@ -38,7 +38,14 @@ export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>
       <WalletAvatar address={address} className={size === "mobile" ? "size-5" : "size-6"} />
       {size === "mobile" ? null : (
         <>
-          <span className={cn("min-w-0 truncate", label === undefined && "font-data tabular-nums")}>{text}</span>
+          {/* An address truncates; words (the Sandbox's label) never cut: short of room, they take a second line. */}
+          <span
+            className={
+              label === undefined ? "min-w-0 truncate font-data tabular-nums" : "line-clamp-2 text-start leading-4"
+            }
+          >
+            {text}
+          </span>
           <ChevronDown
         aria-hidden
         data-account-chevron=""

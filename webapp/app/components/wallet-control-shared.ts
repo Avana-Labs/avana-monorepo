@@ -7,7 +7,7 @@ export type WalletControlSize = "mobile" | "desktop"
 
 export const WALLET_CTA_LABEL: Record<WalletControlSize, string> = { mobile: "Get Started", desktop: "Get Started" }
 
-/** The wallet control's width cap, shared by every state: Connect (Get Started on phones), Sign in, Wrong network, the connected wallet's avatar, short address and chevron, and the Sandbox's chip. */
+/** The wallet control's width cap, shared by every state: Connect (Get Started on phones), Sign in, Wrong network, the connected wallet's avatar, short address and chevron. The Sandbox's desktop chip carries words, not an address: it has no cap, shows whole on one line where the row has room, and takes two lines where it does not. */
 export const WALLET_TRIGGER_WIDTH: Record<WalletControlSize, string> = {
   desktop: "max-w-[160px]",
   mobile: "max-w-[124px] sm:max-w-[160px]",
@@ -101,9 +101,8 @@ export function walletButtonClasses(size: WalletControlSize) {
       size === "mobile"
         ? avatarOnly
         : cn(
-            "group/account inline-flex h-8 shrink-0 items-center justify-end gap-1.5 rounded-md px-2 font-sans text-[13px] font-normal",
+            "group/account inline-flex h-8 items-center justify-end gap-1.5 rounded-md px-2 font-sans text-[13px] font-normal",
             "text-foreground outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-brand/40 data-[state=open]:bg-surface-hover",
-            width,
           ),
     pill: size === "mobile" ? avatarOnly : account,
   }
