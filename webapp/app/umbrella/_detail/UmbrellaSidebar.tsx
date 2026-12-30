@@ -1,6 +1,6 @@
 "use client"
 
-import { isWalletCancel } from "@/app/components/action-page/use-action-submit"
+import { isWalletCancel } from "@/app/lib/routers/user-rejection"
 import { maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { useEffect, useState, type ReactNode } from "react"
 import { formatUnits, parseUnits } from "viem"
@@ -612,13 +612,11 @@ export function UmbrellaSidebar({
         outcome={
           currentTransaction?.pending && currentTransaction.error
             ? { tone: "pending", title: "Still pending", message: currentTransaction.error }
-            : currentTransaction?.error
-              ? {
-                  tone: "error",
-                  title: "Something went wrong",
-                  message: isWalletCancel(currentTransaction.error) ? CANCELLED_REASON : currentTransaction.error,
-                }
-              : null
+            : isWalletCancel(currentTransaction?.error)
+              ? { tone: "cancelled", title: CANCELLED_REASON }
+              : currentTransaction?.error
+                ? { tone: "error", title: "Something went wrong", message: currentTransaction.error }
+                : null
         }
       />
     ),

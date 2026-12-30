@@ -2032,7 +2032,7 @@ const dict: TranslationDictionary = {
   "This position is not in this market's pool.": "Deze positie zit niet in de pool van deze markt.",
   "This position is not pledged in this market.": "Deze positie is niet verpand in deze markt.",
   "This target needs a full close. Use Close instead.": "Dit doel vereist een volledige sluiting. Gebruik Close.",
-  "Transaction was cancelled": "Transactie is geannuleerd",
+  "Transaction cancelled": "Transactie is geannuleerd",
   "What are the risks?": "Wat zijn de risico's?",
   "What do I earn and what do I pay?": "Wat verdien ik en wat betaal ik?",
   "What does a loop do?": "Wat doet een loop?",

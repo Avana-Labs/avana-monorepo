@@ -619,15 +619,8 @@ export function mapBorrowRemovePreviewToActionUi(
     balanceLabel: "Removing",
     balanceValue: formatActionUsd(removeUsd, { exact: true }),
     maxAmount: options.safePercent,
-    // The collateral the percentage leaves, the borrowing power and the health factor's bar.
+    // The balance the percentage leaves, the borrowing power and the health factor's bar. No collateral row: with no debt it is the net balance again.
     metrics: [
-      {
-        id: "net-collateral",
-        label: "Net collateral",
-        value: formatActionUsdBeforeAfter(beforeCollateral, afterCollateral),
-        before: formatActionUsd(beforeCollateral),
-        after: formatActionUsd(afterCollateral),
-      },
       ...positionRows(preview, options.position),
       borrowingPowerRow(preview),
       {

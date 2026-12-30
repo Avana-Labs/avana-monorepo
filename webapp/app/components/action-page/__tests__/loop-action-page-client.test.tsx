@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   previewTransaction: vi.fn(),
   session: null as unknown,
   borrowSession: null as unknown,
+  translate: (value: string) => value,
 }))
 
 vi.mock("next/navigation", () => ({
@@ -28,7 +29,7 @@ vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
   isSandboxPage: () => false,
 }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({
-  useTranslation: () => ({ t: (value: string) => value, language: "EN" }),
+  useTranslation: () => ({ t: state.translate, language: "EN" }),
 }))
 vi.mock("@/app/components/action-page/action-flow-header", () => ({ ActionFlowHeader: () => null, ActionFlowSteps: () => null }))
 
@@ -309,6 +310,28 @@ describe("Loop quotes answer the inputs on screen (no stale quotes)", () => {
     // The receipt states what was executed: the fresh quote's leverage, in a row.
     await screen.findByTestId("action-success-stage")
     expect(screen.getByTestId("action-success-stage")).toHaveTextContent(`Leverage${fresh.after.leverage.toFixed(2)}×`)
+  })
+
+  it.each(["You rejected the transaction.", "Cancelled in your wallet."])("reads %s as cancelled in another language", async (error) => {
+    state.translate = (value) => `~${value}`
+    try {
+      const quotes = controlledQuotes()
+      const execute = vi.fn(async (intent: LoopIntent) => ({ ...executedAs(intent), status: "failed" as const, error }))
+      state.session = { ...sessionWith([position]), executeTransaction: execute }
+      render(<LoopActionPageClient kind="deleverage" embedded sidebar initialMarketId={market.id} onRequestClose={() => undefined} />)
+      fireEvent.change(screen.getByRole("textbox", { name: /Debt to repay/ }), { target: { value: "500" } })
+      const first = await quotes.next()
+      await act(async () => first.resolve(quoteFor(first.intent, position)))
+      const primary = () => screen.getByTestId("action-footer-primary")
+      await waitFor(() => expect(primary()).toHaveAttribute("data-look", "ready"))
+      fireEvent.click(primary())
+      await screen.findByTestId("action-review-stage")
+      fireEvent.click(primary())
+      expect(await screen.findByTestId("action-cancelled-notice")).toHaveTextContent("~Transaction cancelled")
+      expect(screen.queryByTestId("action-failure-notice")).toBeNull()
+    } finally {
+      state.translate = (value) => value
+    }
   })
 
   it("Loop: moving the ruler after a quote disables Review until the new target's quote lands", async () => {

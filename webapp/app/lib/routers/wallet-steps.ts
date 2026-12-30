@@ -75,9 +75,10 @@ function publish(next: readonly WalletStepEvent[]) {
 
 /**
  * Why the last send failed, in English: a cancel in the wallet, a revert, or the error. The review shows it in the one
- * failure notice under its buttons ("Something went wrong" and this reason), on every surface. Null when nothing failed.
+ * notice under its buttons, on every surface: a cancel reads calmly as itself, the rest under "Something went wrong".
+ * Null when nothing failed.
  */
-export const CANCELLED_REASON = "Transaction was cancelled"
+export const CANCELLED_REASON = "Transaction cancelled"
 let failure: string | null = null
 /** The send is still in flight (`pending`), never failed: the notice reads "Still pending" in every language. */
 let failurePending = false

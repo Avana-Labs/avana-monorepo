@@ -10,7 +10,7 @@ import {
 } from "@/app/lib/umbrella/session"
 import { WrongNetworkStateProvider } from "@/app/lib/web3/wrong-network-context"
 import { UmbrellaSidebar, umbrellaSwapHref } from "../UmbrellaSidebar"
-import { STILL_PENDING } from "@/app/lib/routers/send-messages"
+import { SEND_CANCELLED, STILL_PENDING } from "@/app/lib/routers/send-messages"
 
 vi.mock("../UmbrellaCoverage", () => ({ UmbrellaRiskMetrics: () => null }))
 
@@ -134,6 +134,13 @@ describe("Umbrella action card states", () => {
     const transaction = { wallet: WALLET, marketId: "umbrella-gho", action: "stake", amount: units(1), phase: "error", error: STILL_PENDING, pending: true }
     renderSidebar(session([entry()], { transaction } as unknown as Partial<UmbrellaSession>))
     expect(screen.getByText("Still pending")).toBeInTheDocument()
+    expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument()
+  })
+
+  it("says a stake cancelled in the wallet is cancelled, never that it went wrong", () => {
+    const transaction = { wallet: WALLET, marketId: "umbrella-gho", action: "stake", amount: units(1), phase: "error", error: SEND_CANCELLED }
+    renderSidebar(session([entry()], { transaction } as unknown as Partial<UmbrellaSession>))
+    expect(screen.getByTestId("action-outcome-banner")).toHaveTextContent(/^Transaction cancelled$/)
     expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument()
   })
 

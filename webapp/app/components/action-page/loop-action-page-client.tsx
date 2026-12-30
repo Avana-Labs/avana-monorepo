@@ -63,6 +63,7 @@ import { useAppSettings } from "@/app/lib/settings/app-settings"
 import { LoopDebtAssetSelector, LoopPriceDifferenceNotice } from "@/app/components/action-page/loop-action-controls"
 import { translateLoopMessage } from "@/app/lib/loop-system/messages"
 import { isPendingReason } from "@/app/lib/routers/send-messages"
+import { isWalletCancel } from "@/app/lib/routers/user-rejection"
 import { batchRefusals, subscribeBatchRefusals } from "@/app/lib/routers/atomic-batch"
 import { useLoopPositionCashflow } from "@/app/lib/loop-system/use-loop-cashflow"
 import type { LoopTransactionPreview, LoopTransactionResult } from "@/app/lib/loop-system/contracts"
@@ -420,7 +421,7 @@ export function LoopActionPageClient({
   )
   const { successUi, setSuccessUi, outcome, setOutcome, isPending, submit } = useActionSubmit({
     setStage,
-    fallbackMessage: "Transaction was cancelled",
+    fallbackMessage: "Transaction failed",
   })
   const [leverage, setLeverage] = useKeptDraft(`loop:${kind}:${initialMarketId ?? initialPositionId ?? ""}:leverage`, () =>
     kind === "close" ? "1" : (initialLeverage ?? (kind === "deleverage" ? "" : defaultLoopLeverage)),
@@ -736,8 +737,8 @@ export function LoopActionPageClient({
       }
       if (result.status !== "success") {
         const reason = result.error ?? "The transaction failed."
-        // A send still in flight keeps its own words, so the notice reads "Still pending" in every language.
-        throw isPendingReason(reason) ? new Error(reason) : new Error(translateLoopMessage(t, reason))
+        // A send still in flight or a cancel keeps its own words, so the notice knows it in every language.
+        throw isPendingReason(reason) || isWalletCancel(reason) ? new Error(reason) : new Error(translateLoopMessage(t, reason))
       }
 
       // An unwind's receipt is the chain's: the debt it repaid, the debt left and what came back, never the review's estimate.

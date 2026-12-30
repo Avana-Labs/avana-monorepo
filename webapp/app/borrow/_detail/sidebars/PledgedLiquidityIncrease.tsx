@@ -16,9 +16,9 @@ import { walletCallMode } from "@/app/lib/routers/atomic-batch"
 import { buildPull, planRouterPull } from "@/app/lib/routers/pull"
 import { routerAddresses, routersMissing } from "@/app/lib/routers/router-addresses"
 import { sendRouterCall } from "@/app/lib/routers/send"
-import { isUserRejection } from "@/app/lib/routers/user-rejection"
+import { isWalletCancel } from "@/app/lib/routers/user-rejection"
 import { reportActionFailure, reportWalletCancelled, type WalletStep } from "@/app/lib/routers/wallet-steps"
-import { isSendCancelled, isStillPending } from "@/app/lib/routers/send-messages"
+import { isStillPending } from "@/app/lib/routers/send-messages"
 import { followSendShowing } from "@/app/lib/routers/held-send"
 import type { UserCollateralPosition } from "@/app/lib/borrow-system/model"
 import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
@@ -422,8 +422,8 @@ export function PledgedLiquidityIncrease({
       setStage("success")
       requestBorrowPositionsRefresh()
     } catch (error) {
-      // Every failure reads the same: the review again, and the failure notice under its buttons.
-      if (isUserRejection(error) || isSendCancelled(error)) reportWalletCancelled(true)
+      // The review again, and the notice under its buttons: a cancel, or the failure's reason.
+      if (isWalletCancel(error)) reportWalletCancelled(true)
       else
         reportActionFailure(increaseFailure(error, t("The increase could not be completed. Check the network and try again.")), {
           pending: isStillPending(error),

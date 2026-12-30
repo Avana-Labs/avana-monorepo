@@ -2024,7 +2024,7 @@ const dict: TranslationDictionary = {
   "This position is not in this market's pool.": "Bu pozisyon bu piyasanın havuzunda değil.",
   "This position is not pledged in this market.": "Bu pozisyon bu piyasada teminat gösterilmemiş.",
   "This target needs a full close. Use Close instead.": "Bu hedef tam kapanış gerektiriyor. Close'u kullanın.",
-  "Transaction was cancelled": "İşlem iptal edildi",
+  "Transaction cancelled": "İşlem iptal edildi",
   "What are the risks?": "Riskler nelerdir?",
   "What do I earn and what do I pay?": "Ne kazanırım ve ne öderim?",
   "What does a loop do?": "Bir loop ne yapar?",

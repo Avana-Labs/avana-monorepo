@@ -2125,7 +2125,7 @@ const dict: TranslationDictionary = {
   "This position is not in this market's pool.": "Esta posición no está en el pool de este mercado.",
   "This position is not pledged in this market.": "Esta posición no está pignorada en este mercado.",
   "This target needs a full close. Use Close instead.": "Este objetivo requiere un cierre total. Usa Close.",
-  "Transaction was cancelled": "La transacción se canceló",
+  "Transaction cancelled": "La transacción se canceló",
   "What are the risks?": "¿Cuáles son los riesgos?",
   "What do I earn and what do I pay?": "¿Qué gano y qué pago?",
   "What does a loop do?": "¿Qué hace un loop?",

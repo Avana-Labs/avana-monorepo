@@ -9,7 +9,7 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (
 
 function useSubmitFlow() {
   const [stage, setStage] = useState("review")
-  return { stage, ...useActionSubmit({ setStage, fallbackMessage: "Transaction was cancelled" }) }
+  return { stage, ...useActionSubmit({ setStage, fallbackMessage: "Transaction failed" }) }
 }
 
 describe("useActionSubmit", () => {
@@ -43,7 +43,7 @@ describe("useActionSubmit", () => {
     expect(result.current.stage).toBe("review")
     expect(result.current.isPending).toBe(false)
     expect(result.current.outcome).toBeNull()
-    expect(actionFailure()).toBe("Transaction was cancelled")
+    expect(actionFailure()).toBe("Transaction failed")
 
     // The same button retries from the review, and the notice leaves.
     const retry = vi.fn(async () => {})

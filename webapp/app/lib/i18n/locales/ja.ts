@@ -2051,7 +2051,7 @@ const dict: TranslationDictionary = {
   "This position is not in this market's pool.": "このポジションはこのマーケットのプールにありません。",
   "This position is not pledged in this market.": "このポジションはこのマーケットで担保に入っていません。",
   "This target needs a full close. Use Close instead.": "この目標には完全クローズが必要です。Close を使ってください。",
-  "Transaction was cancelled": "トランザクションがキャンセルされました",
+  "Transaction cancelled": "トランザクションがキャンセルされました",
   "What are the risks?": "どんなリスクがありますか？",
   "What do I earn and what do I pay?": "何を得て、何を支払いますか？",
   "What does a loop do?": "ループは何をしますか？",

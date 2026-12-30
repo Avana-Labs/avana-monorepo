@@ -1989,7 +1989,7 @@ const dict: TranslationDictionary = {
   "This position is not in this market's pool.": "이 포지션은 이 마켓의 풀에 있지 않습니다.",
   "This position is not pledged in this market.": "이 포지션은 이 마켓에 담보로 맡겨져 있지 않습니다.",
   "This target needs a full close. Use Close instead.": "이 목표에는 전체 종료가 필요합니다. Close를 사용하세요.",
-  "Transaction was cancelled": "트랜잭션이 취소되었습니다",
+  "Transaction cancelled": "트랜잭션이 취소되었습니다",
   "What are the risks?": "어떤 위험이 있나요?",
   "What do I earn and what do I pay?": "무엇을 벌고 무엇을 내나요?",
   "What does a loop do?": "루프는 무엇을 하나요?",

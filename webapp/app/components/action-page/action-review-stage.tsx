@@ -1,7 +1,7 @@
 "use client"
 
 import { type ReactNode, useEffect, useRef, useSyncExternalStore } from "react"
-import { actionFailure, actionFailurePending, reportActionFailure, subscribeActionFailure } from "@/app/lib/routers/wallet-steps"
+import { CANCELLED_REASON, actionFailure, actionFailurePending, reportActionFailure, subscribeActionFailure } from "@/app/lib/routers/wallet-steps"
 import { useHeldSendHere } from "@/app/lib/routers/use-held-send"
 import { STILL_PENDING, STILL_PENDING_UNTRACKED } from "@/app/lib/routers/send-messages"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
@@ -236,7 +236,7 @@ export function ActionReviewStage({
         hold
       />
 
-      {/* The one failure notice, under the buttons: a cancel in the wallet, a revert or an error, amounts kept. */}
+      {/* The one notice under the buttons, amounts kept: a cancel in the wallet (calm), a revert or an error. */}
       {held ? (
         <div role="status" data-testid="action-pending-notice" ref={(node) => node?.scrollIntoView?.({ block: "nearest" })}>
           <ActionOutcomeBanner
@@ -245,6 +245,10 @@ export function ActionReviewStage({
             message={held.hash ? STILL_PENDING : STILL_PENDING_UNTRACKED}
             {...(held.hash ? { href: ACTIVITY_HREF } : {})}
           />
+        </div>
+      ) : failure === CANCELLED_REASON ? (
+        <div role="status" data-testid="action-cancelled-notice" ref={(node) => node?.scrollIntoView?.({ block: "nearest" })}>
+          <ActionOutcomeBanner tone="cancelled" title={CANCELLED_REASON} />
         </div>
       ) : failure ? (
         <div role="alert" data-testid="action-failure-notice" ref={(node) => node?.scrollIntoView?.({ block: "nearest" })}>

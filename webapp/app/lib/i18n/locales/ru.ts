@@ -2032,7 +2032,7 @@ const dict: TranslationDictionary = {
   "This position is not in this market's pool.": "Эта позиция не в пуле этого рынка.",
   "This position is not pledged in this market.": "Эта позиция не заложена на этом рынке.",
   "This target needs a full close. Use Close instead.": "Для этой цели нужно полное закрытие. Используйте Close.",
-  "Transaction was cancelled": "Транзакция отменена",
+  "Transaction cancelled": "Транзакция отменена",
   "What are the risks?": "Каковы риски?",
   "What do I earn and what do I pay?": "Что я зарабатываю и что плачу?",
   "What does a loop do?": "Что делает loop?",

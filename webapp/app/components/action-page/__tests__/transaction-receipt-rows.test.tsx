@@ -25,4 +25,12 @@ describe("a receipt states each figure once", () => {
     expect(receipt).toHaveTextContent("Deposit1 ETH")
     expect(receipt).toHaveTextContent("You sent1.001 ETH")
   })
+
+  it("names what a close gives back as received, once", () => {
+    const back = "USDC / USDT LP + 0.30 USDC"
+    const receipt = textOf({ amountRowLabel: "Close", amountLabel: "USDC / USDT", walletReceives: back })
+    expect(receipt).toHaveTextContent(`You received${back}`)
+    expect(receipt).not.toHaveTextContent("Close")
+    expect(screen.getAllByText("You received")).toHaveLength(1)
+  })
 })

@@ -58,4 +58,12 @@ describe("Borrowing power is one figure on every form", () => {
     expect(available.safeUsd).toBeCloseTo(3_198.03 / SAFE_BORROW_HEALTH_FACTOR - 452.58, 6)
     expect(metric(borrow, "borrowing-power")?.before).toBe("$2,454.72")
   })
+
+  it("Remove states the balance once, with no collateral row beside it", () => {
+    const account = snapshot(LIQUIDATION_VALUE_USD6, 0n)
+    const ui = mapBorrowRemovePreviewToActionUi(preview(account, account), removeOptions)
+    const labels = ui.metrics.map((row) => row.label)
+    expect(labels.filter((label) => label === "Net balance")).toHaveLength(1)
+    expect(labels).not.toContain("Net collateral")
+  })
 })

@@ -1993,7 +1993,7 @@ const dict: TranslationDictionary = {
   "This position is not in this market's pool.": "هذا المركز ليس في مجمع هذا السوق.",
   "This position is not pledged in this market.": "هذا المركز غير مرهون في هذا السوق.",
   "This target needs a full close. Use Close instead.": "يتطلب هذا الهدف إغلاقًا كاملًا. استخدم Close.",
-  "Transaction was cancelled": "تم إلغاء المعاملة",
+  "Transaction cancelled": "تم إلغاء المعاملة",
   "What are the risks?": "ما المخاطر؟",
   "What do I earn and what do I pay?": "ماذا أكسب وماذا أدفع؟",
   "What does a loop do?": "ماذا يفعل الـ loop؟",

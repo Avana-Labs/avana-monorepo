@@ -325,7 +325,7 @@ export function BorrowActionPageClient({
   })
   const { successUi, setSuccessUi, outcome, setOutcome, isPending, submit, blockWrongNetwork } = useActionSubmit({
     setStage,
-    fallbackMessage: "Transaction was cancelled",
+    fallbackMessage: "Transaction failed",
   })
   const [assetId, setAssetId] = useKeptDraft(`borrow:${kind}:${initialMarketId ?? initialPositionId ?? ""}:asset`, resolvedInitialAsset)
   const [unavailableAsset, setUnavailableAsset] = useState<string | null>(null)

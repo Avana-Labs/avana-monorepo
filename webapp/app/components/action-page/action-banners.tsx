@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { AlertTriangle, Hourglass } from "@/app/components/icons"
+import { AlertTriangle, Hourglass, Info } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { pendingBody } from "@/app/lib/routers/send-messages"
 import { cn } from "@/lib/utils"
@@ -52,15 +52,16 @@ export function ActionOutcomeBanner({
   message,
   href,
 }: {
-  tone: "error" | "success" | "pending"
+  tone: "error" | "success" | "pending" | "cancelled"
   title: string
-  message: string
+  /** None when the title says it all (a cancel). */
+  message?: string
   /** Where the send can be followed (Activity), linked after the message. */
   href?: string
 }) {
   const { t } = useTranslation()
-  // A send still in flight is not a warning: a quiet hourglass, never the triangle.
-  const Icon = tone === "pending" ? Hourglass : AlertTriangle
+  // A send still in flight or the user's own cancel is not a warning: a quiet icon, never the triangle.
+  const Icon = tone === "pending" ? Hourglass : tone === "cancelled" ? Info : AlertTriangle
   return (
     <div
       data-testid="action-outcome-banner"
@@ -68,7 +69,7 @@ export function ActionOutcomeBanner({
         "flex gap-3 rounded-radius-xl border px-4 py-3",
         tone === "error" && "border-danger/30 bg-danger/10",
         tone === "success" && "border-success/30 bg-success/10",
-        tone === "pending" && "border-border bg-muted/40",
+        (tone === "pending" || tone === "cancelled") && "border-border bg-muted/40",
       )}
     >
       <Icon
@@ -76,18 +77,20 @@ export function ActionOutcomeBanner({
       />
       <div>
         <div className="text-[15px] font-semibold">{t(title)}</div>
-        <div className="mt-1 text-[13px] text-muted-foreground">
-          {/* Under its "Still pending" title the message does not say it again. */}
-          {t(tone === "pending" ? pendingBody(message) : message)}
-          {href ? (
-            <>
-              {" "}
-              <Link href={href} className="text-foreground underline underline-offset-2">
-                {t("View activity")}
-              </Link>
-            </>
-          ) : null}
-        </div>
+        {message ? (
+          <div className="mt-1 text-[13px] text-muted-foreground">
+            {/* Under its "Still pending" title the message does not say it again. */}
+            {t(tone === "pending" ? pendingBody(message) : message)}
+            {href ? (
+              <>
+                {" "}
+                <Link href={href} className="text-foreground underline underline-offset-2">
+                  {t("View activity")}
+                </Link>
+              </>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </div>
   )

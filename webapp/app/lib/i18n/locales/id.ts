@@ -2027,7 +2027,7 @@ const dict: TranslationDictionary = {
   "This position is not in this market's pool.": "Posisi ini tidak berada di pool pasar ini.",
   "This position is not pledged in this market.": "Posisi ini tidak dijaminkan di pasar ini.",
   "This target needs a full close. Use Close instead.": "Target ini memerlukan penutupan penuh. Gunakan Close.",
-  "Transaction was cancelled": "Transaksi dibatalkan",
+  "Transaction cancelled": "Transaksi dibatalkan",
   "What are the risks?": "Apa saja risikonya?",
   "What do I earn and what do I pay?": "Apa yang saya dapat dan apa yang saya bayar?",
   "What does a loop do?": "Apa yang dilakukan loop?",

@@ -2017,7 +2017,7 @@ const dict: TranslationDictionary = {
   "This position is not in this market's pool.": "यह पोज़िशन इस बाज़ार के पूल में नहीं है।",
   "This position is not pledged in this market.": "यह पोज़िशन इस बाज़ार में गिरवी नहीं है।",
   "This target needs a full close. Use Close instead.": "इस लक्ष्य के लिए पूर्ण क्लोज़ चाहिए। Close का उपयोग करें।",
-  "Transaction was cancelled": "ट्रांज़ैक्शन रद्द किया गया",
+  "Transaction cancelled": "ट्रांज़ैक्शन रद्द किया गया",
   "What are the risks?": "जोखिम क्या हैं?",
   "What do I earn and what do I pay?": "मैं क्या कमाता हूँ और क्या चुकाता हूँ?",
   "What does a loop do?": "loop क्या करता है?",

@@ -2036,7 +2036,7 @@ const dict: TranslationDictionary = {
   "This position is not in this market's pool.": "此头寸不在此市场的池中。",
   "This position is not pledged in this market.": "此头寸未在此市场质押。",
   "This target needs a full close. Use Close instead.": "此目标需要全部平仓。请使用 Close。",
-  "Transaction was cancelled": "交易已取消",
+  "Transaction cancelled": "交易已取消",
   "What are the risks?": "有哪些风险？",
   "What do I earn and what do I pay?": "我赚什么、付什么？",
   "What does a loop do?": "循环会做什么？",
