@@ -2,7 +2,7 @@
 
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { useContext, useState } from "react"
-import { fixedDigits, formatDate } from "@/app/lib/format"
+import { fixedDigits } from "@/app/lib/format"
 import { useAppSettings } from "@/app/lib/settings/app-settings"
 import { HealthBar } from "@/app/components/site-chrome/notifications-panel"
 import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
@@ -138,10 +138,6 @@ function ResultRows({ columns, rows }: { columns: string[]; rows: AskAIResultRow
   )
 }
 
-/** Today's figures name only the time; older ones their day too. */
-const asOfText = (asOf: number) =>
-  formatDate(new Date(asOf), new Date(asOf).toDateString() === new Date().toDateString() ? { timeStyle: "short" } : { dateStyle: "medium", timeStyle: "short" })
-
 export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialResult }) {
   const { t } = useTranslation()
   const [picked, setPicked] = useState<number | null>(null)
@@ -159,7 +155,6 @@ export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialRes
   const table = result.columns?.length && rows?.length ? { columns: result.columns, rows } : null
   const notes = [
     ...(result.badges ?? []),
-    ...(result.asOf ? [t("As of {date}").replace("{date}", asOfText(result.asOf))] : []),
     ...(result.freshness === "stale" ? [t("Stale")] : result.freshness === "unavailable" ? [t("Unavailable")] : []),
   ]
   return (
