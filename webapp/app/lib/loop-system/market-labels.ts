@@ -42,7 +42,7 @@ export function formatLoopActivityMarketLabel(
   resolve?: (id: string) => { pairLabel: string; debtSymbol: string } | null,
 ) {
   const symbols = getLoopActivityMarketSymbols(marketId, resolve)
-  return symbols ? formatLoopPairLabel(symbols.collateralSymbol, symbols.borrowSymbol) : "Loop"
+  return symbols ? formatLoopPairLabel(symbols.collateralSymbol, symbols.borrowSymbol) : "Leverage"
 }
 
 function translateLoopRoleLabel(

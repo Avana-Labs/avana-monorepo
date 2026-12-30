@@ -223,14 +223,14 @@ export function buildLoopDebtStats(
         id: "spokeBorrowed",
         label: t("Spoke borrowed"),
         value: formatUsd(spoke.borrowedUsd),
-        tooltip: "What the loops on this market's Loop Spoke borrowed from the Hub.",
+        tooltip: "What the positions on this market's Leverage Spoke borrowed from the Hub.",
       },
       {
         id: "drawCap",
         label: t("Draw cap"),
         value: formatUsd(spoke.drawCapUsd),
         tooltip:
-          "What the Hub lets this market's Loop Spoke borrow: its borrowed plus what it can still draw now. The loops on that Spoke share it.",
+          "What the Hub lets this market's Leverage Spoke borrow: its borrowed plus what it can still draw now. The positions on that Spoke share it.",
       },
       {
         id: "utilization",
@@ -242,7 +242,7 @@ export function buildLoopDebtStats(
         id: "spokeAvailable",
         label: t("Available"),
         value: formatUsd(Math.max(0, spoke.drawCapUsd - spoke.borrowedUsd)),
-        tooltip: "What this market's Loop Spoke can still draw: its draw cap minus its borrowed.",
+        tooltip: "What this market's Leverage Spoke can still draw: its draw cap minus its borrowed.",
       },
     ]
     const rest = [...reserve, ...fromAsset].filter(
@@ -314,7 +314,7 @@ export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): Qu
       id: "leverage",
       label: t("APY leverage"),
       value: formatMultiple(loopQuotedLeverage(market)),
-      tooltip: "The leverage the Net APY is worked out at. Your own loop runs at the leverage you set on the slider.",
+      tooltip: "The leverage the Net APY is worked out at. Your own position runs at the leverage you set on the slider.",
     },
     // Without swap fees yet (a new testnet pool) the Net APY is only the borrow cost: say so, not a bare negative.
     {
@@ -363,7 +363,7 @@ export function buildLoopHookStats(t: Translate): QuickStat[] {
       id: "afterAddLiquidity",
       label: t("After add liquidity"),
       value: t("Records the amount"),
-      tooltip: "The hook records the liquidity a loop adds, so Avana pledges exactly that amount.",
+      tooltip: "The hook records the liquidity a Leverage position adds, so Avana pledges exactly that amount.",
     },
     {
       id: "beforeSwap",

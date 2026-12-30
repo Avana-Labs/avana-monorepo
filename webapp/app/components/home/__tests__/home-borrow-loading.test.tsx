@@ -94,12 +94,26 @@ describe("Trade tab waiting forms", () => {
       await act(async () => undefined)
       const loaded = formShape()
 
-      expect(waiting).toEqual(loaded)
+      // Every tab waits on "Select pool"; loaded, Repay opens on the wallet's lone debt and asks for an amount.
+      if (kind === "repay" && access === "ready") {
+        expect(waiting).toEqual({ ...loaded, button: "Select pool" })
+        expect(loaded.button).toBe("Enter amount")
+      } else expect(waiting).toEqual(loaded)
       expect(waiting.costLine).toBe(true)
       // Collateral and its amount or share; Collect has the Collateral box alone.
       expect(waiting.boxes).toHaveLength(kind === "claim" ? 1 : 2)
     })
   }
+
+  it("waits on the same button on every tab, never \"Enter amount\"", () => {
+    const buttons = KINDS.map((kind) => {
+      render(<HomeBorrowLoadingPanel kind={kind} />)
+      const text = screen.getByTestId("action-footer-primary").textContent
+      cleanup()
+      return text
+    })
+    expect(new Set(buttons)).toEqual(new Set(["Select pool"]))
+  })
 
   it("keeps the Remove share as a slider, never an amount box", () => {
     render(<HomeBorrowLoadingPanel kind="remove" />)

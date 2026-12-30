@@ -5,9 +5,9 @@ export type LoopCategory = "stable" | "blue-chip" | "smart"
 export const LOOP_ROUTED_DEBT_SYMBOL = "GHO"
 
 export const LOOP_CATEGORIES: ReadonlyArray<{ id: LoopCategory; title: string }> = [
-  { id: "stable", title: "Stable Loops" },
-  { id: "blue-chip", title: "Blue-chip Loops" },
-  { id: "smart", title: "Smart Loops" },
+  { id: "stable", title: "Stable Leverage" },
+  { id: "blue-chip", title: "Blue-chip Leverage" },
+  { id: "smart", title: "Smart Leverage" },
 ]
 
 const family = (symbol: string) => categorizeMarket(symbol)

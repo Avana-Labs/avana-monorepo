@@ -1635,7 +1635,7 @@ export function BorrowActionPageClient({
           receiptChainId: result.receipt.chainId,
           metrics: executionPreviewUi.metrics,
           ...(kind === "supply" && actionOfHref(closeHref)?.product === "loop"
-            ? { href: closeHref, primaryCtaLabel: "Back to loop" }
+            ? { href: closeHref, primaryCtaLabel: "Back to Leverage" }
             : { href: dashboardHrefForProduct("borrow"), primaryCtaLabel: successDashboardCtaLabel("borrow") }),
           preview: executedPreview,
           verb: descriptor.primaryVerb,

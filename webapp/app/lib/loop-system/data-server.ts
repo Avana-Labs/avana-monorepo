@@ -24,7 +24,7 @@ async function fetchSandboxLoopMarkets(): Promise<LoopMarket[]> {
   return sandboxLoopMarkets(rows ?? [])
 }
 
-const SANDBOX_LOOP_VENUE = "Sandbox Loop"
+const SANDBOX_LOOP_VENUE = "Sandbox Leverage"
 
 export async function fetchLoopPage(): Promise<LoopPageData> {
   if (await isSandboxRequest()) {

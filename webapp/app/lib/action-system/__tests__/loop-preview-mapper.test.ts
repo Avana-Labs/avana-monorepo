@@ -96,7 +96,7 @@ describe("loop preview mappers", () => {
       level: "warning",
       // A note on the rate, not a risk to the position: the button keeps its word.
       about: "rate",
-      title: "Looping lowers your Net APY",
+      title: "Leverage lowers your Net APY",
       message: "Borrow cost exceeds yield — leverage is reducing your return, not increasing it.",
     })
     // A loop that raises Net APY carries no such warning.
@@ -116,12 +116,12 @@ describe("loop preview mappers", () => {
 
     expect(ui.quoteId).toBe(preview.intent.id)
     expect(ui.executionSteps?.map((step) => step.label)).toEqual([
-      "Loop 1: Borrow USDC",
-      "Loop 1: Swap to USDT",
-      "Loop 1: Add liquidity to the NFT",
-      "Loop 2: Borrow USDC",
-      "Loop 2: Swap to USDT",
-      "Loop 2: Add liquidity to the NFT",
+      "Step 1: Borrow USDC",
+      "Step 1: Swap to USDT",
+      "Step 1: Add liquidity to the NFT",
+      "Step 2: Borrow USDC",
+      "Step 2: Swap to USDT",
+      "Step 2: Add liquidity to the NFT",
     ])
     expect(ui.marketBreakdown).toBeUndefined()
     expect(ui.marketValue).toBe("")

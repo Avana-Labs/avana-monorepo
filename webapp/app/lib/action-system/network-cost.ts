@@ -10,7 +10,7 @@ import { networkCostText } from "./network-cost-text"
 import { everyWhileVisible } from "@/app/lib/chain/visible-interval"
 import { safeReadParsed, safeSetItem } from "@/app/lib/safe-local-storage"
 
-/** On a chain it is the action's gas times the chain's live gas price, valued at the ETH price. */
+/** On a chain it is the action's gas times the price per gas a wallet pays now (base fee plus tip), valued at the ETH price. */
 
 export type NetworkCostAction =
   | "lend-deposit"
@@ -108,12 +108,14 @@ export function gasPriceNow(fees: { maxFeePerGas?: bigint; maxPriorityFeePerGas?
 export const TIP_PERCENTILE = 75
 
 /**
- * What a wallet pays per gas now: the next block's base fee plus the tip wallets paid in recent blocks (the median of
- * each block's 75th percentile), or the tip this wallet itself paid last when that is known.
+ * What a wallet pays per gas now: the next block's base fee plus the highest of the tips a wallet may set: the node's
+ * own suggestion (`eth_maxPriorityFeePerGas`, what wallets put in `maxPriorityFeePerGas`), the tip wallets paid in
+ * recent blocks (the median of each block's 75th percentile) and the tip this wallet itself paid last.
  */
 export function paidGasPrice(
   history: { baseFeePerGas: readonly bigint[]; reward?: readonly (readonly bigint[])[] },
   ownTip: bigint | null = null,
+  nodeTip: bigint | null = null,
 ): bigint | null {
   const base = history.baseFeePerGas.at(-1)
   if (base === undefined) return null
@@ -122,7 +124,8 @@ export function paidGasPrice(
     .filter((tip): tip is bigint => tip !== undefined)
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
   const recent = tips.length > 0 ? tips[Math.floor(tips.length / 2)]! : 0n
-  return base + (ownTip ?? recent)
+  const tip = [ownTip, nodeTip].reduce<bigint>((most, one) => (one !== null && one > most ? one : most), recent)
+  return base + tip
 }
 
 const TIP_KEY = "avana:gas-tip:"
@@ -165,8 +168,11 @@ async function readGasPrice(chainId: number): Promise<bigint | null> {
       const client = chainPublicClient(chainId)
       if (!client) return null
       try {
-        const history = await client.getFeeHistory({ blockCount: 10, rewardPercentiles: [TIP_PERCENTILE], blockTag: "latest" })
-        const price = paidGasPrice(history, rememberedTip(chainId))
+        const [history, nodeTip] = await Promise.all([
+          client.getFeeHistory({ blockCount: 10, rewardPercentiles: [TIP_PERCENTILE], blockTag: "latest" }),
+          client.estimateMaxPriorityFeePerGas().catch(() => null),
+        ])
+        const price = paidGasPrice(history, rememberedTip(chainId), nodeTip)
         if (price !== null) return price
       } catch {
         // A node without eth_feeHistory: its own fee suggestion.
@@ -296,4 +302,66 @@ export function useNetworkCost(
   const units = actionGasUnits(action, { gasUnits, walletSteps })
   const eth = gasPrice === null ? 0 : (units * Number(gasPrice)) / 1e18
   return ethUsd && Number.isFinite(ethUsd) && eth > 0 ? { usd: eth * ethUsd, eth } : null
+}
+
+/** Whether a planned send goes out as a transaction (a swap signed as an order pays no gas itself). */
+export function sendsTransaction(steps: readonly CostedWalletStep[] | undefined): boolean {
+  return (steps ?? []).some((step) => step.kind === "transaction" || sendsTransaction(step.setup))
+}
+
+/** The connected wallet's ETH on `chainId` from the page's shared reads, read again once its action is mined; null until read. */
+function useWalletEth(chainId: number, enabled: boolean): bigint | null {
+  const [held, setHeld] = useState<bigint | null>(null)
+  useEffect(() => {
+    if (!enabled) return undefined
+    let cancelled = false
+    const offs: Array<() => void> = []
+    void Promise.all([import("wagmi/actions"), import("@/app/lib/web3/web3-provider"), import("@/app/lib/chain/shared-reads")]).then(
+      ([{ getAccount, watchAccount }, { wagmiConfig }, reads]) => {
+        if (cancelled) return
+        const read = () => {
+          const account = getAccount(wagmiConfig)
+          const reader = reads.sharedReader(chainId)
+          if (account.status !== "connected" || !account.address || !reader) {
+            setHeld(null)
+            return
+          }
+          reader.getBalance({ address: account.address }).then(
+            (wei) => {
+              if (!cancelled) setHeld(wei)
+            },
+            () => undefined,
+          )
+        }
+        read()
+        offs.push(
+          watchAccount(wagmiConfig, {
+            onChange: () => {
+              setHeld(null)
+              read()
+            },
+          }),
+          reads.onActionMined(read),
+          reads.onReadsDue(read),
+        )
+      },
+      () => undefined,
+    )
+    return () => {
+      cancelled = true
+      for (const off of offs) off()
+    }
+  }, [chainId, enabled])
+  return enabled ? held : null
+}
+
+/**
+ * Whether the wallet's ETH is short of the action's estimated network cost plus the ETH it sends (`ethValue`), so the
+ * wallet would refuse it: the button says so instead of opening the wallet. False until both are read, and on the Sandbox.
+ */
+export function useEthShortfall(action: NetworkCostAction | undefined, { ethValue = 0, ...options }: NetworkCostOptions & { ethValue?: number } = {}): boolean {
+  const cost = useNetworkCost(action, options)
+  const needed = cost && cost.eth !== null ? cost.eth + (Number.isFinite(ethValue) && ethValue > 0 ? ethValue : 0) : null
+  const held = useWalletEth(options.chainId ?? chainIds().ethereum, needed !== null)
+  return needed !== null && held !== null && Number(held) / 1e18 < needed
 }

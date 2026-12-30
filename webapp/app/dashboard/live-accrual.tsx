@@ -167,12 +167,25 @@ export function LiveEarnedTodayUsd({
   )
 }
 
-/** `ratePerYearUsd` = debt × borrow APR; `totalUsd` is the debt's whole accrued interest, so a loan taken this morning counts only since then. */
-export function LiveOwedTodayUsd({ ratePerYearUsd, totalUsd }: { ratePerYearUsd: number; totalUsd: number }) {
+/** `ratePerYearUsd` = debt × borrow APR; `totalUsd` is the debt's whole accrued interest, so a loan taken this morning counts only since then. Nothing shows until today's interest reaches half a cent ("+$0.00 today" read as a change). */
+export function LiveOwedTodayUsd({
+  ratePerYearUsd,
+  totalUsd,
+  suffix,
+}: {
+  ratePerYearUsd: number
+  totalUsd: number
+  /** Words after the figure ("today"), hidden with it. */
+  suffix?: React.ReactNode
+}) {
   const today = useTodayUsd(ratePerYearUsd, totalUsd)
+  if (today < 0.005) return null
   return (
-    <span className="whitespace-nowrap tabular-nums text-orange-600 dark:text-orange-400">
-      +<LiveUsd value={today} fractionDigits={TODAY_DIGITS} />
+    <span className="whitespace-nowrap">
+      <span className="tabular-nums text-orange-600 dark:text-orange-400">
+        +<LiveUsd value={today} fractionDigits={TODAY_DIGITS} />
+      </span>
+      {suffix ? <> {suffix}</> : null}
     </span>
   )
 }

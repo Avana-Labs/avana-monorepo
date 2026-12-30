@@ -64,7 +64,7 @@ describe("ActionConfigureStage", () => {
     const stage = (amount: string, shown: ActionPreviewUi | null) => (
       <ActionConfigureStage
         stage="configure"
-        verb="Loop"
+        verb="Leverage"
         amount={amount}
         onAmountChange={() => undefined}
         preview={shown}
@@ -95,6 +95,8 @@ describe("ActionConfigureStage", () => {
     expect(screen.getByRole("button", { name: "Insufficient USDC" })).toBeDisabled()
     expect(screen.queryByText("Action unavailable")).not.toBeInTheDocument()
     expect(screen.queryByText("Insufficient wallet balance")).not.toBeInTheDocument()
+    // A refused amount sends nothing: no "Avana fee $0.00" under "Insufficient USDC".
+    expect(screen.queryByText(/Avana fee/)).not.toBeInTheDocument()
   })
 
   it("keeps the button disabled when there is no next step, with the reason on the button itself", () => {
@@ -116,7 +118,7 @@ describe("ActionConfigureStage", () => {
     rerender(
       <ActionConfigureStage
         stage="configure"
-        verb="Loop"
+        verb="Leverage"
         amount=""
         onAmountChange={() => undefined}
         preview={null}

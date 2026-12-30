@@ -11,6 +11,7 @@ import {
   onBorrowPositionsRefresh,
   onChainBorrowAccountsChange,
   onPledgeableLpsChange,
+  rememberConfirmedPledge,
   requestBorrowPositionsRefresh,
 } from "@/app/lib/borrow-system/chain-refs"
 import type { LoopExecutionDeps, LoopLiveReads } from "./chain"
@@ -62,7 +63,10 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
         wallet: viem.connectedLoopWallet,
         callMode: walletCallMode,
         market: (slug) => marketsRef.current.find((market) => market.id === slug) ?? null,
-        onConfirmed: requestBorrowPositionsRefresh,
+        onConfirmed: (pledgedMarket, wallet) => {
+          if (pledgedMarket && wallet) rememberConfirmedPledge(wallet, pledgedMarket)
+          requestBorrowPositionsRefresh()
+        },
         lps: pledgeableLps,
       }
       return { chain, deps }
@@ -116,7 +120,7 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
   }, [injected, readAgain, walletId])
   useEffect(() => onPledgeableLpsChange(readAgain), [readAgain])
 
-  // The Sandbox rebuilds its adapter on every price and position change: the list empties for a new wallet or another kind of session only, never for a new adapter (the loops blinked to "Open a loop" and back).
+  // The Sandbox rebuilds its adapter on every price and position change: the list empties for a new wallet or another kind of session only, never for a new adapter (the loops blinked to "Open a position" and back).
   const simulated = Boolean(injected)
   useEffect(() => {
     const copy = simulated || !isAddress(walletId) ? null : readDeviceCopy<LoopPosition[]>(DEVICE_COPY, walletId)

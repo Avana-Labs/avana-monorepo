@@ -94,6 +94,22 @@ describe("loop markets from services/convex", () => {
     expect(loopMarketForBand(usdc, "9")?.tickLower).toBe(-10000)
   })
 
+  // The app's own markets read each asset in its market: its APR holds the premium, and the Loop splits it as Borrow does.
+  it("splits an in-market asset's rate into Borrow's base APY and its premium", async () => {
+    const { loopBaseBorrowApy, loopRiskPremiumLabel } = await import("@/app/lib/action-system/adapters/loop-preview-mapper")
+    const { borrowApyFigures } = await import("@/app/lib/borrow-market-rows")
+    const asset = { symbol: "USDC", borrowApr: 7.6, availableUsd: 1_000, utilization: 40, fixture: true, riskPremiumAprPct: 0.82 }
+    const usdc = loopMarketsFromRow(row, { assets: [asset] }).find((entry) => entry.debt.symbol === "USDC")!
+    const borrow = borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct)
+    expect(usdc.debt.borrowApy * 100).toBeCloseTo(borrow.apyPct, 2)
+    expect(loopBaseBorrowApy(usdc.debt.borrowApy, usdc.debt.riskPremiumBps) * 100).toBeCloseTo(borrow.baseApyPct, 2)
+    expect(loopRiskPremiumLabel(usdc.debt.borrowApy, usdc.debt.riskPremiumBps)).toContain(String(borrow.premiumApyPct))
+    // Without a premium in the market: Borrow's rate, nothing to split.
+    const plain = loopMarketsFromRow(row, { assets: [{ ...asset, riskPremiumAprPct: 0 }] }).find((entry) => entry.debt.symbol === "USDC")!
+    expect(plain.debt.riskPremiumBps).toBeUndefined()
+    expect(plain.debt.borrowApy * 100).toBeCloseTo(borrow.apyPct, 2)
+  })
+
   it("reads the pool's fee mode: StablePair for pegged pairs, VolatilePair otherwise", () => {
     expect(loopFeeModeOf("dynamic-stable-pair")).toBe("stable")
     expect(loopFeeModeOf("stable")).toBe("stable")

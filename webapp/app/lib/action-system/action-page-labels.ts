@@ -12,7 +12,7 @@ export function getProcessingTitle(verb: string, symbol: string) {
     Stake: "Staking",
     Unstake: "Unstaking",
     Cooldown: "Starting cooldown",
-    Loop: "Looping",
+    Leverage: "Leveraging",
     Close: "Closing",
     Deleverage: "Deleveraging",
   }

@@ -321,7 +321,7 @@ export function quoteLoop(input: GrowInputs): LoopQuote {
     return empty
   }
   if (position.liquidity <= 0n || !(position.collateralValueUsd > 0)) {
-    errors.push("This position has no liquidity to loop.")
+    errors.push("This position has no liquidity to leverage.")
     return empty
   }
   if (!(sqrtPrice > 0)) {
@@ -450,14 +450,14 @@ export function quoteLoop(input: GrowInputs): LoopQuote {
   if (steps.length === 0) {
     errors.push("This position has no borrowing room left at the market's minimum health factor.")
   } else if (!reachedTarget) {
-    errors.push("This leverage needs more than 8 loop steps. Lower the target.")
+    errors.push("This leverage needs more than 8 steps. Lower the target.")
   }
   const after = side(position, value, debt, liquidity)
   if (after.healthFactor != null && after.healthFactor < input.minHealthFactor) {
     errors.push("This leverage leaves the health factor below the market's minimum.")
   }
   if (steps.some((step) => step.swapAmount > 0n) && pool.feePips > 3_000) {
-    warnings.push("The pool's current swap fee is high. Waiting can lower the loop's cost.")
+    warnings.push("The pool's current swap fee is high. Waiting can lower the cost.")
   }
 
   const totals = steps.reduce(

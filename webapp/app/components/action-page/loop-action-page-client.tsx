@@ -3,7 +3,7 @@
 import { fixedDigits, formatMultiple } from "@/app/lib/format"
 import { useKeptDraft } from "@/app/lib/action-system/use-kept-draft"
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
-import { defaultLoopDebtMarket } from "@/app/lib/loop-system/data"
+import { defaultLoopDebtMarket, loopMarketForBand } from "@/app/lib/loop-system/data"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useLayoutEffect, useSyncExternalStore } from "react"
 import { useRouter } from "next/navigation"
 import { rememberLoopShellShape } from "@/app/borrow/_detail/sidebars/SidebarShell"
@@ -96,6 +96,7 @@ import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { isTestNetwork } from "@/app/lib/borrow-system/lp-source"
 import { chainBorrowRefs, requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
 import { grantMarketLp } from "@/app/lib/action-system/test-funds-step"
+import { swapHref } from "@/app/lib/action-system/swap-address"
 
 /** Deleverage's target-leverage ruler moves in this step, fine enough for a position just above 1x. */
 const DELEVERAGE_STEP = 0.01
@@ -259,7 +260,7 @@ function onChainLeadRow(
 
 export function LoopActionPageClient({
   kind,
-  closeHref = "/loop",
+  closeHref = "/leverage",
   embedded = false,
   sidebar = false,
   layout = "default",
@@ -400,7 +401,9 @@ export function LoopActionPageClient({
   // The ruler spans 1x … the highest leverage the market allows (its public maximum, collateral factor and minimum health factor): it never offers, and the quote never asks for, a leverage past it.
   const leverageMin =
     adding && position && addUsd != null ? getLoopLeverageMin(position.leverage) : LOOP_ACTION_MIN_LEVERAGE
-  const loopLeverageMax = market ? loopRulerMax(market) : LOOP_ACTION_SLIDER_MAX
+  // The quote runs in the position's own band (`loopMarketForBand`): the ruler stops where that band's quote does.
+  const quotedMarket = market && position ? (loopMarketForBand(market, position.marketId) ?? market) : market
+  const loopLeverageMax = quotedMarket ? loopRulerMax(quotedMarket) : LOOP_ACTION_SLIDER_MAX
   // The header's Settings → Max slippage sets it, and a change there re-quotes at once, as on Swap.
   const slippageBps = useAppSettings().slippageBps
   const [priceAck, setPriceAck] = useState(false)
@@ -607,7 +610,7 @@ export function LoopActionPageClient({
     : leverageChange && !firstLoop
       ? t("Increase leverage")
       : descriptor.primaryVerb
-  const receiptVerb = kind === "loop" ? (reducing ? "Deleverage" : "Loop") : descriptor.primaryVerb
+  const receiptVerb = kind === "loop" ? (reducing ? "Deleverage" : "Leverage") : descriptor.primaryVerb
 
   useEffect(() => {
     // Do not re-quote while the reviewed call is being signed or sent: the review is what gets sent.
@@ -995,7 +998,7 @@ export function LoopActionPageClient({
     marketMissing && stage === "select"
       ? t("Market not found")
       : kind === "loop"
-        ? t("Loop")
+        ? t("Leverage")
         : kind === "deleverage"
           ? t("Deleverage")
           : t("Close position")
@@ -1260,7 +1263,7 @@ export function LoopActionPageClient({
       : isExitKind
         ? {
             action: {
-              label: t("Open a loop"),
+              label: t("Open a position"),
               ...step("loop", actionPagePath("loop", "loop", market ? { market: market.id } : undefined)),
             },
           }
@@ -1299,7 +1302,7 @@ export function LoopActionPageClient({
           loading={kind !== "loop" && !session.positionsLoaded}
           emptyAction={
             kind !== "loop" && session.positionsLoaded
-              ? { label: t("Open a loop"), href: actionPagePath("loop", "loop") }
+              ? { label: t("Open a position"), href: actionPagePath("loop", "loop") }
               : undefined
           }
           onSelect={handlePick}
@@ -1480,7 +1483,7 @@ function loopSwapHref(symbol: string, returnHref: string) {
   const asset = SWAP_ASSETS.find(
     (item) => item.symbol.toUpperCase() === symbol.toUpperCase() && item.isSwapEnabled && !item.isLpToken,
   )
-  return asset ? `/actions/swap?${new URLSearchParams({ to: asset.id, return: returnHref })}` : null
+  return asset ? swapHref({ to: asset.id, return: returnHref }) : null
 }
 
 /** A leverage rounded down to the hundredth it shows: 3.683× reads 3.68×, never a 3.70× the figures do not reach. */

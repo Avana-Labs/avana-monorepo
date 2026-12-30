@@ -33,7 +33,7 @@ import { useSteadySwapDisplay } from "@/app/lib/swap-system/use-steady-swap-disp
 import { ACTION_INSET_CLASS } from "@/app/components/action-page/action-surface-tokens"
 import { shownPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
-import { useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
+import { sendsTransaction, useEthShortfall, useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
 import { useSwapWalletSteps } from "@/app/lib/swap-system/use-swap-wallet-steps"
 import { feeUsdLabel } from "@/app/lib/action-system/wallet-flow"
 import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
@@ -218,6 +218,9 @@ export function HomeSwapAction({
   const walletSteps = useSwapWalletSteps(swap ?? {}, quote)
   // The gas comes in en-US digits ("~ $0.24"); it takes the viewer's, as the fee beside it does ("$0,00 · ~ $0,24").
   const gasCostLabelEn = useNetworkCostLabel("swap", { walletSteps })
+  // Too little ETH for the swap's gas (plus the ETH it sells): the button reads "Insufficient ETH" and opens no wallet.
+  const swapEthValue = inputAsset?.isNative && quoteAmount !== null ? quoteAmount : 0
+  const gasShort = useEthShortfall(quote && sendsTransaction(walletSteps) ? "swap" : undefined, { walletSteps, ethValue: swapEthValue })
   const gasCostLabel = gasCostLabelEn ? localizeFigureLabel(gasCostLabelEn) : gasCostLabelEn
   const quoteReviewable = Boolean(current && !current.indicative)
   const priceImpactPct = quote ? shownPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
@@ -439,7 +442,7 @@ export function HomeSwapAction({
         // One small swap receipt: Sold, Received and the hash; no second rows card or barcode.
         compactReceipt: true,
         ...(returnHref && actionOfHref(returnHref)?.product === "loop"
-          ? { primaryCtaLabel: t("Back to loop"), primaryCtaHref: returnHref }
+          ? { primaryCtaLabel: t("Back to Leverage"), primaryCtaHref: returnHref }
           : { primaryCtaLabel: t("View wallet"), primaryCtaHref: "/portfolio?tab=wallet" }),
         secondaryCtaLabel: t("Swap again"),
         receiptContext: {
@@ -540,7 +543,9 @@ export function HomeSwapAction({
     !guest &&
     !validation.valid && inputAsset && validation.reason !== "invalid_amount" && validation.reason !== "unsupported_asset"
       ? swapRestrictionLabel(validation.reason, inputAsset, t, formatAmount, NATIVE_GAS_RESERVE_ETH)
-      : null
+      : gasShort
+        ? swapRestrictionLabel("insufficient_balance", { symbol: "ETH", minimumSwapAmount: 0, maximumSwapAmount: 0 }, t, formatAmount, NATIVE_GAS_RESERVE_ETH)
+        : null
 
   const buttonState = swapButtonState({
     access: accessLabel ? { label: accessLabel, href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick } : null,
@@ -605,6 +610,8 @@ export function HomeSwapAction({
           onPrimary={() => void submitSwap()}
           onSecondary={() => setStage("configure")}
           primaryPending={isPending}
+          networkCost={sendsTransaction(walletSteps) ? "swap" : undefined}
+          ethValue={swapEthValue}
           amountVariant="raised"
           confirmationGate={
             quote && priceImpactPct >= HIGH_PRICE_IMPACT_PCT
@@ -707,9 +714,9 @@ export function HomeSwapAction({
 
           {/* Below the button, so the quote landing never moves it (as on Uniswap). */}
           {restriction ? (
-            // An amount the button refuses ("Insufficient ETH") sends nothing, so it charges nothing: the resting $0.00 fee, as on /actions/swap and a refused Earn or Borrow amount, never the refused amount's fee once its quote lands (Trade: "Insufficient ETH · 1 ETH = 4.44 AAPL · Avana fee $15.25").
+            // An amount the button refuses ("Insufficient ETH") sends nothing: no fee, neither the refused amount's once its quote lands ("Avana fee $15.25") nor a $0.00, as on a refused Earn or Borrow amount.
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
-              <ActionCostLine conversion={fallbackConversion} fee={exact(0)} cost={gasCostLabel} />
+              <ActionCostLine conversion={fallbackConversion} cost={gasCostLabel} />
             </div>
           ) : steady.preview ? (
             <div className={cn("transition-opacity duration-200", steady.previewStale && "opacity-60")}>

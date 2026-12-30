@@ -55,26 +55,6 @@ describe("SwapPageClient", () => {
     expect(screen.getAllByText(/Step 1 of 3/).length).toBeGreaterThan(0)
   })
 
-  // A switch between Sell and Buy, keyboard reachable, off while Buy is empty.
-  it("switches the Sell and Buy tokens", () => {
-    renderSwap()
-    const flip = screen.getByRole("button", { name: "Switch tokens" })
-    expect(screen.getByRole("button", { name: /^Sell asset/ })).toHaveTextContent("ETH")
-    expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveTextContent("USDC")
-    fireEvent.click(flip)
-    expect(screen.getByRole("button", { name: /^Sell asset/ })).toHaveTextContent("USDC")
-    expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveTextContent("ETH")
-  })
-
-  it("keeps the switch off while Buy is empty", () => {
-    render(
-      <AvanaSessionsProvider walletId="demo-wallet" persistLocalState={false}>
-        <SwapPageClient />
-      </AvanaSessionsProvider>,
-    )
-    expect(screen.getByRole("button", { name: "Switch tokens" })).toBeDisabled()
-  })
-
   it("renders the canonical swap page", () => {
     renderSwap()
 

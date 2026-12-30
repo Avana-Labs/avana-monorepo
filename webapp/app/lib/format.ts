@@ -1,7 +1,7 @@
 import { formatCompactUsd, formatUsdExact } from "@/app/lib/borrow-market-rows"
 import { compactUnit } from "@/app/lib/compact-unit"
 import { getActiveLocale } from "@/app/lib/currency/active-rate"
-import { formatNumber, localizeFigureLabel } from "@/app/lib/currency/format"
+import { DUST_AMOUNT_BELOW, formatDustAmount, formatNumber, localizeFigureLabel } from "@/app/lib/currency/format"
 import { bidiFigure } from "@/app/lib/currency/locale-digits"
 
 /** A fixed-decimals figure in the viewer's locale ("4.74" in English, "4,74" in French), the money figures' rule. */
@@ -43,7 +43,7 @@ export { localizeFigureLabel }
 
 const TOKEN_AMOUNT_MIN = 0.000001
 
-/** Canonical token-amount display (balances, "Available", "Outstanding debt", position amounts), in the viewer's digits: - two decimals, rounded ("18,464.53", "12.35", "0.12"; it showed "0.1182 WBTC" and "11,714.1 USDC") - under half a hundredth: 4 significant digits, capped at 6 decimals ("0.004932"), so dust still shows - a positive amount below 0.000001: "<0.000001" - `compact`: 1,000 and above shortens to K/M/B with 2 decimals ("18.46K"), for tight layouts. */
+/** Canonical token-amount display (balances, "Available", "Outstanding debt", position amounts), in the viewer's digits: - two decimals, rounded ("18,464.53", "12.35", "0.12"; it showed "0.1182 WBTC" and "11,714.1 USDC") - under a hundredth: 4 significant digits, cut, capped at 6 decimals ("0.0058", never "0.01") - a positive amount below 0.000001: "<0.000001" - `compact`: 1,000 and above shortens to K/M/B with 2 decimals ("18.46K"), for tight layouts. */
 export function formatTokenAmount(
   value: number,
   symbol?: string,
@@ -57,9 +57,8 @@ export function formatTokenAmount(
   if (abs < TOKEN_AMOUNT_MIN) return withSymbol(`${sign === "-" ? ">-" : "<"}${localeFixed(TOKEN_AMOUNT_MIN, 6)}`)
   const unit = opts.compact ? compactUnit(abs, 2) : null
   if (unit) return withSymbol(`${sign}${twoDp(abs / unit.divisor)}${unit.suffix}`)
-  if (abs >= 0.005) return withSymbol(`${sign}${twoDp(abs)}`)
-  const significant = Number(abs.toPrecision(4))
-  return withSymbol(`${sign}${formatNumber(significant, { minimumFractionDigits: 0, maximumFractionDigits: 6 })}`)
+  if (abs >= DUST_AMOUNT_BELOW) return withSymbol(`${sign}${twoDp(abs)}`)
+  return withSymbol(`${sign}${formatDustAmount(abs)}`)
 }
 
 /** A quoted amount: what a trade buys, its minimum and its rate. */

@@ -85,6 +85,7 @@ import { chainName } from "@/app/lib/chains"
 import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { sandboxUmbrellaStakeRows } from "@/app/lib/sandbox-mode/umbrella-stake-rows"
 import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
+import { swapHref } from "@/app/lib/action-system/swap-address"
 
 const DASH = "\u2014"
 const MASK = "••••"
@@ -417,7 +418,7 @@ export function SwapAction({ assetId, label }: { assetId: string; label: string 
   return (
     <div className="flex justify-end">
       <Button asChild size="table" variant="table-secondary" className={TABLE_ACTION_BUTTON}>
-        <Link href={`/actions/swap?from=${encodeURIComponent(assetId)}`} aria-label={label}>
+        <Link href={swapHref({ from: assetId })} aria-label={label}>
           <ActionIcon label="swap" />
           {label}
         </Link>

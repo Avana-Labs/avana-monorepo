@@ -25,8 +25,8 @@ export function HomeBorrowLoadingPanel({ kind }: { kind: HomeBorrowLoadingKind }
   const amount = usePendingAmount(key)
   const access = useTransactAccessCta()
   const guest = useTransactAccess() === "guest"
-  // Borrow, Collect and Remove open with no pool picked; Repay opens on a lone debt, so its wait asks for an amount.
-  const reason = kind === "repay" ? null : "Select pool"
+  // Every tab waits on the same first step, Repay too: nothing is picked until the wallet is read.
+  const reason = "Select pool"
 
   return (
     <div

@@ -384,6 +384,17 @@ describe("a Loop open from a wallet with a call queue", () => {
     expect(decodeFunctionData({ abi: approveAbi, data: s.batches[0]![1]!.data }).args).toEqual([ROUTER, 5n])
   })
 
+  it("names the market it pledged in once confirmed, so the new account is read before the index has it", async () => {
+    const s = setup("atomic")
+    const market = { chainId: 1, integrationId: 1, marketId: "7", spoke: ADAPTER, poolSlug: "v4-usdc-usdt" }
+    const other = { ...market, integrationId: 2, poolSlug: "v3-usdc-usdt" }
+    const refs = { wallet: WALLET, accounts: [], debtReserves: [], markets: [other, market] }
+    const onConfirmed = vi.fn()
+    const result = await executeLoopReviewed({ ...s.d, refs: () => refs, onConfirmed }, intent, opened)
+    expect(result.status).toBe("success")
+    expect(onConfirmed).toHaveBeenCalledWith(market, WALLET)
+  })
+
   it("without atomic batches, sends the same calls one by one with no signature", async () => {
     const s = setup("sequential")
     const result = await executeLoopReviewed(s.d, intent, opened)

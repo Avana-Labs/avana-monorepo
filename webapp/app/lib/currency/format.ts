@@ -28,6 +28,24 @@ export function formatNumber(value: number, options: Intl.NumberFormatOptions): 
   return formatter.format(value)
 }
 
+/** Below a hundredth, two decimals misstate an amount ("0.01" for 0.0058): it shows its own digits instead. */
+export const DUST_AMOUNT_BELOW = 0.01
+
+/** An amount under a hundredth: 4 significant digits, cut rather than rounded, so it never reads more than it is ("0.005799 ETH"). */
+export function formatDustAmount(value: number, maxDecimals = 6): string {
+  return formatNumber(value, {
+    maximumFractionDigits: maxDecimals,
+    maximumSignificantDigits: 4,
+    roundingPriority: "lessPrecision",
+    roundingMode: "trunc",
+  } as Intl.NumberFormatOptions)
+}
+
+/** `value` cut to `digits` significant digits, as a number (0.0057999 → 0.005799). */
+export function cutToSignificant(value: number, digits = 4): number {
+  return Number(new Intl.NumberFormat("en-US", { maximumSignificantDigits: digits, roundingMode: "trunc", useGrouping: false } as Intl.NumberFormatOptions).format(value))
+}
+
 export type CurrencyContext = {
   currency: CurrencyCode
   /** Units of `currency` per 1 USD. */
@@ -65,10 +83,19 @@ export function formatCompactCurrency(usd: number, ctx: CurrencyContext): string
   return `${sign}${ctx.symbol}${formatNumber(abs, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`
 }
 
+/** A quantity under a hundredth in its own digits ("0.0058 ETH"), "<0.000001" below that; null for any other. */
+function dustQuantity(value: number, symbol: string): string | null {
+  const abs = Math.abs(value)
+  if (!(abs > 0 && abs < DUST_AMOUNT_BELOW)) return null
+  if (abs < 0.000001) return `${value < 0 ? ">-" : "<"}${formatNumber(0.000001, { minimumFractionDigits: 6, maximumFractionDigits: 6 })} ${symbol}`
+  return `${formatDustAmount(value)} ${symbol}`
+}
+
 export function formatTokenQuantity(value: number, symbol: string, compactNumbers = getCompactNumbers()): string {
   if (!Number.isFinite(value)) return `— ${symbol}`
   const twoDp = (n: number) => formatNumber(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  if (value > 0 && value < 0.005) return `<${twoDp(0.01)} ${symbol}`
+  const dust = dustQuantity(value, symbol)
+  if (dust) return dust
   // Two decimals, as every token amount ("11,714.10 USDC", never "11,714.1 USDC").
   if (!compactNumbers) return `${twoDp(value)} ${symbol}`
   const unit = compactUnit(value, 2)
@@ -80,7 +107,8 @@ export function formatTokenQuantity(value: number, symbol: string, compactNumber
 export function formatTokenQuantityShort(value: number, symbol: string): string {
   if (!Number.isFinite(value)) return `— ${symbol}`
   const twoDp = (n: number) => formatNumber(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  if (value > 0 && value < 0.005) return `<${twoDp(0.01)} ${symbol}`
+  const dust = dustQuantity(value, symbol)
+  if (dust) return dust
   // The app's own K/M/B, never Intl's "5,198 k" beside "71,45K" (French): only the digits follow the locale.
   const unit = compactUnit(Math.abs(value), 2)
   if (unit) return `${twoDp(value / unit.divisor)}${unit.suffix} ${symbol}`
@@ -94,7 +122,7 @@ export function formatActivityTokenAmount(amount: number, symbol: string): strin
   const abs = Math.abs(amount)
   // The amount is rebuilt from the transaction's USD value, so its low digits are price-drift noise: below 1,000 units it keeps 3 significant figures, above it the whole units ("100.0135 USDC" reads "100.00 USDC").
   const clean = abs >= 1_000 ? Math.round(abs) : Number(abs.toPrecision(3))
-  const body = abs > 0 && abs < 0.005 ? formatNumber(Number(abs.toPrecision(4)), { maximumFractionDigits: 6 }) : formatNumber(clean, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const body = abs > 0 && abs < DUST_AMOUNT_BELOW ? formatDustAmount(abs) : formatNumber(clean, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   return `${amount < 0 ? "-" : ""}${body} ${symbol}`
 }
 

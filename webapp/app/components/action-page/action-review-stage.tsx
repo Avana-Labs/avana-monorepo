@@ -20,7 +20,8 @@ import {
 import { ActionFooter } from "@/app/components/action-page/action-amount-card"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { FIT_ROOT_ATTRIBUTE, overflowPastScreen } from "@/app/components/action-page/use-fits-screen"
-import { useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
+import { useEthShortfall, useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
+import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { CLAIM_FEES_TOTAL_LABEL } from "@/app/lib/action-system/adapters/claim-fees-preview-mapper"
 
 /** Where a send still in flight can be followed. */
@@ -47,6 +48,7 @@ export function ActionReviewStage({
   amountVariant = "raised",
   amountLabel,
   networkCost,
+  ethValue,
   buy,
   leadRows: leadRowsProp,
   leadBeforeAfter = false,
@@ -70,6 +72,8 @@ export function ActionReviewStage({
   amountVariant?: "card" | "inset" | "raised"
   amountLabel?: string
   networkCost?: NetworkCostAction
+  /** ETH the action sends with its call (a swap of ETH), on top of its gas. */
+  ethValue?: number
   buy?: { label: string; amount: string; assetSymbol: string; approxUsdLabel: string }
   /** What the form showed under its amount card (Loop's Debt and Leverage), as rows above the health factor. */
   leadRows?: ActionMetricRow[]
@@ -96,6 +100,8 @@ export function ActionReviewStage({
     return () => window.cancelAnimationFrame(frame)
   }, [])
   const networkCostLabel = useNetworkCostLabel(networkCost, { gasUnits: preview.gasUnits, walletSteps: preview.walletSteps })
+  // Too little ETH for the gas: the wallet would refuse, so Confirm reads as the Swap form does and opens nothing.
+  const gasShort = useEthShortfall(preview.allowed ? networkCost : undefined, { gasUnits: preview.gasUnits, walletSteps: preview.walletSteps, ethValue })
   const costed =
     networkCostLabel !== undefined && preview.networkCostLabel === undefined ? { ...preview, networkCostLabel } : preview
   const split = leadBeforeAfter && !leadRowsProp ? splitBeforeAfterRows(costed.metrics) : null
@@ -230,7 +236,8 @@ export function ActionReviewStage({
       ) : null}
 
       <ActionFooter
-        primaryLabel={primaryLabel}
+        primaryLabel={gasShort ? STATUS_LINES.insufficient : primaryLabel}
+        {...(gasShort ? { primaryLabelSymbol: "ETH" } : {})}
         secondaryLabel={secondaryLabel}
         onPrimary={onPrimary}
         onSecondary={onSecondary}
@@ -239,7 +246,8 @@ export function ActionReviewStage({
           (!preview.allowed && Boolean(preview.blockedReason)) ||
           Boolean(blockedReason) ||
           Boolean(confirmationGate && !confirmationGate.checked) ||
-          Boolean(held)
+          Boolean(held) ||
+          gasShort
         }
         primaryPending={primaryPending && !held}
         sticky

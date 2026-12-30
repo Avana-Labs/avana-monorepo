@@ -26,6 +26,6 @@ describe("the Rewards and Portfolio quick actions", () => {
       expect(link.getAttribute("href")).toBe(href)
       expect(actionLinkState(href)?.return).toBe("/portfolio")
     }
-    expect(screen.getByRole("link", { name: "Swap" }).getAttribute("href")).toBe("/actions/swap?return=%2Fportfolio")
+    expect(screen.getByRole("link", { name: "Swap" }).getAttribute("href")).toBe("/?action=swap&return=%2Fportfolio")
   })
 })

@@ -17,7 +17,7 @@ import {
   claimSummaryRows,
 } from "@/app/components/action-page/action-metrics"
 import { blockedCtaLabel } from "@/app/lib/action-system/blocked-ui"
-import { NETWORK_COST_UNAVAILABLE, useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
+import { NETWORK_COST_UNAVAILABLE, useEthShortfall, useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
@@ -107,7 +107,7 @@ type ActionConfigureStageProps = {
 
 /** The smallest amount, in dollars, that opens or adds to a position (B1z8). */
 const MIN_ACTION_USD = 0.01
-const MIN_AMOUNT_VERBS = new Set(["Deposit", "Borrow", "Supply", "Pledge", "Loop", "Swap", "Stake"])
+const MIN_AMOUNT_VERBS = new Set(["Deposit", "Borrow", "Supply", "Pledge", "Leverage", "Swap", "Stake"])
 
 export type ActionEmptyLink = { label: string; href: string; external?: boolean }
 
@@ -308,6 +308,8 @@ export function ActionConfigureStage({
       ? { ...shownPreview, networkCostLabel }
       : shownPreview
   const isValid = Boolean(shownPreview?.allowed)
+  // Too little ETH for the gas: the button reads as the Swap form's ("Insufficient ETH") and opens no wallet.
+  const gasShort = useEthShortfall(isValid ? networkCost : undefined, { gasUnits: shownPreview?.gasUnits, walletSteps: shownPreview?.walletSteps })
   const firstPreviewPending = amountEntered && !preview && !heldPreview && parsePositiveActionAmount(amount) != null
   const quotePending = (amountEntered && !preview && Boolean(heldPreview)) || (previewOutdated && Boolean(preview))
   // A new position or deposit under a cent skips the platform fee (it rounds to $0) and wastes gas (B1z8): those actions need at least $0.01.
@@ -349,12 +351,14 @@ export function ActionConfigureStage({
       nextStep?.reason ??
       (blockedReason && primaryLabel !== "Enter an amount"
         ? primaryLabel
-        : firstPreviewPending && !blockedReason
-          ? // Held, not clickable, on the action's own words until its first preview lands.
-            t(verb)
-          : !blockedReason && !isValid && amountEntered && !quotePending
-            ? STATUS_LINES.invalidAmount
-            : null),
+        : gasShort && !blockedReason
+          ? STATUS_LINES.insufficient
+          : firstPreviewPending && !blockedReason
+            ? // Held, not clickable, on the action's own words until its first preview lands.
+              t(verb)
+            : !blockedReason && !isValid && amountEntered && !quotePending
+              ? STATUS_LINES.invalidAmount
+              : null),
     needsAmount: !isValid && !amountEntered,
     quoting: quotePending || Boolean(unavailablePending),
     risk: risky ? MAIN_BUTTON_LABELS.risky : null,
@@ -382,9 +386,12 @@ export function ActionConfigureStage({
       : restingCostRows
     : claimSummary
       ? claimSummaryRows(summaryPreview)
-      : // A blocked action sends nothing, so it charges nothing: its line reads the resting $0.00 fee, never the fee of
-        // an amount it refuses ("Repay debt first" over "Avana fee $8.08").
-        withCostRows(actionSummaryRows(summaryPreview, previewBlocked ? { showMetrics: false, showFee: guest } : {}), restingCostRows)
+      : // A blocked action sends nothing: its line states no fee, neither the refused amount's ("Repay debt first" over
+        // "Avana fee $8.08") nor a $0.00 beside "Insufficient ETH"; the gas stays.
+        withCostRows(
+          actionSummaryRows(summaryPreview, previewBlocked ? { showMetrics: false, showFee: guest } : {}),
+          previewBlocked && !guest ? restingCostRows.filter((row) => row.id !== "summary-fee") : restingCostRows,
+        )
   const detailsMore = previewBlocked ? undefined : detailsSlot
 
   return (
@@ -448,7 +455,7 @@ export function ActionConfigureStage({
       {isConfigureVisibleStage(stage) ? (
         <ActionMainButton
           state={buttonState}
-          vars={{ symbol: (blockedReason && blockedCtaLabel(blockedReason).symbol) || assetSymbol }}
+          vars={{ symbol: gasShort && !blockedReason && !nextStep?.reason ? "ETH" : (blockedReason && blockedCtaLabel(blockedReason).symbol) || assetSymbol }}
           secondary={
             secondaryLabel && !(homeLayout || singlePrimaryCta) ? { label: secondaryLabel, onClick: onSecondary, href: secondaryHref } : null
           }

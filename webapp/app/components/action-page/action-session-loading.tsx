@@ -48,7 +48,7 @@ function usePillProps(keepPill: boolean) {
   return { assetLabel: "Asset", hideAssetSelector: !keepPill, unitLabel: keepPill ? EMPTY_PILL : undefined }
 }
 
-/** The verb of the action being loaded ("Loop", "Pledge"), for the waiting form's button when its card says otherwise. */
+/** The verb of the action being loaded ("Leverage", "Pledge"), for the waiting form's button when its card says otherwise. */
 export const ActionLoadingVerbContext = createContext<string | null>(null)
 
 export function shouldShowActionSessionLoading(isHydrated: boolean | undefined) {

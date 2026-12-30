@@ -125,11 +125,11 @@ export function LoopCollateralTable({
       <section>
         {showHeading ? (
           <h3 className="mb-4 text-[18px] font-medium tracking-tight text-foreground md:text-[20px]">
-            {t("My Loops")}
+            {t("My Leverage")}
           </h3>
         ) : null}
         <div className="rounded-radius-md border border-dashed border-border px-6 py-10 text-center text-[13px] text-muted-foreground">
-          {t("No active Loop positions")}
+          {t("No active Leverage positions")}
         </div>
       </section>
     )
@@ -139,9 +139,9 @@ export function LoopCollateralTable({
     <section>
       {showHeading ? (
         <div className="mb-4">
-          <h3 className="text-[18px] font-medium tracking-tight text-foreground md:text-[20px]">{t("My Loops")}</h3>
+          <h3 className="text-[18px] font-medium tracking-tight text-foreground md:text-[20px]">{t("My Leverage")}</h3>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            {formatSectionCount(activeRows.length, "loop", "loops")}
+            {formatSectionCount(activeRows.length, "position", "positions")}
           </p>
         </div>
       ) : null}
@@ -153,7 +153,7 @@ export function LoopCollateralTable({
               <th className={cn(TABLE_HEADER_CELL, TABLE_DASHBOARD_INDEX_PADDING, TABLE_INDEX_PHONE_HIDDEN)}>#</th>
               <th className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"))}>
                 <MetricHeader
-                  label={t("Loop")}
+                  label={t("Leverage")}
                   help={t("The collateral you supply and the asset you borrow against it to build leverage.")}
                 />
               </th>
@@ -161,7 +161,7 @@ export function LoopCollateralTable({
                 <MetricHeader
                   label={t("Value")}
                   help={t(
-                    "Your own capital in the loop (exposure minus debt). Exposure is your total leveraged position.",
+                    "Your own capital in the position (exposure minus debt). Exposure is your total leveraged position.",
                   )}
                 />
               </th>
@@ -177,7 +177,7 @@ export function LoopCollateralTable({
                 <MetricHeader
                   label={t("Risk")}
                   help={t(
-                    "Health factor, and the collateral price at which this loop is liquidated. Below 1.0 triggers liquidation.",
+                    "Health factor, and the collateral price at which this position is liquidated. Below 1.0 triggers liquidation.",
                   )}
                 />
               </th>
@@ -219,12 +219,12 @@ export function LoopCollateralTable({
 function LoopPositionActions({ row, returnHref }: { row: DashboardLoopRow; returnHref: string }) {
   const { t } = useTranslation()
   const labels: Record<LoopActionKind, string> = {
-    loop: t("Loop more"),
+    loop: t("Leverage more"),
     deleverage: t("Deleverage"),
     close: t("Close"),
   }
   return (
-    <div role="group" aria-label={t("Loop actions")}>
+    <div role="group" aria-label={t("Leverage actions")}>
       <HoverActionGroup className="flex-wrap gap-2 max-md:justify-start">
         {LOOP_POSITION_ACTION_KINDS.map((kind) => (
           <Button

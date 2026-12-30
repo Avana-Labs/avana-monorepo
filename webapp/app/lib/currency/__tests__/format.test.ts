@@ -8,6 +8,7 @@ import {
   formatFixedCurrency,
   formatPriceCurrency,
   formatTokenQuantity,
+  formatTokenQuantityShort,
   redenominateCompactUsd,
 } from "@/app/lib/currency/format"
 
@@ -130,5 +131,16 @@ describe("formatFixedCurrency", () => {
     expect(formatFixedCurrency(-1500, currencyContext("USD"), 0)).toBe("-$1,500")
     expect(formatFixedCurrency(10, currencyContext("JPY", 151), 2)).toBe("¥1,510")
     expect(formatFixedCurrency(Number.NaN, currencyContext("USD"), 2)).toBe("—")
+  })
+})
+
+describe("amounts under a hundredth", () => {
+  it("show their own digits, cut and never rounded up to 0.01", () => {
+    expect(formatTokenQuantity(0.0058, "ETH")).toBe("0.0058 ETH")
+    expect(formatTokenQuantityShort(0.005005, "GHO")).toBe("0.005005 GHO")
+    expect(formatTokenQuantity(0.00579999, "ETH")).toBe("0.005799 ETH")
+    expect(formatTokenQuantity(0.0000004, "ETH")).toBe("<0.000001 ETH")
+    expect(formatActivityTokenAmount(0.0058, "ETH")).toBe("0.0058 ETH")
+    expect(formatTokenQuantity(0.0151, "ETH")).toBe("0.02 ETH")
   })
 })

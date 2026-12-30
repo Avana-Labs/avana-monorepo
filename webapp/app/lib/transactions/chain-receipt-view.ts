@@ -29,7 +29,7 @@ const VERB: Readonly<Record<ReceiptActionKind, string>> = {
   pledge: "Pledge",
   "add-liquidity": "Add liquidity",
   remove: "Remove",
-  loop: "Loop",
+  loop: "Leverage",
   deleverage: "Deleverage",
   close: "Close",
   swap: "Swap",

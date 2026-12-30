@@ -58,4 +58,19 @@ describe("PoolPickerDialog", () => {
     // One kind of row: no group headers.
     expect(screen.queryByText("Pledged positions")).toBeNull()
   })
+
+  it("writes the health factor as the review and receipt do, never a second rounding", () => {
+    render(
+      <PoolPickerDialog
+        open
+        onOpenChange={() => undefined}
+        selectedPoolId=""
+        onSelect={() => undefined}
+        mode="claim"
+        rows={[row({ id: "eth-usdc", valueUsd: 5, healthFactor: 1.005 })]}
+      />,
+    )
+    const [name] = screen.getAllByRole("button", { name: /USDC/ }).map((button) => button.textContent ?? "")
+    expect(name).toContain("Health factor 1.01")
+  })
 })

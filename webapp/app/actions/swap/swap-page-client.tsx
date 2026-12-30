@@ -24,7 +24,7 @@ import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
 import { PercentChips, QuickPickIcons, fractionAmount } from "@/app/components/action-page/field-quick-chips"
 import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
-import { useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
+import { sendsTransaction, useEthShortfall, useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
 import { useSwapWalletSteps } from "@/app/lib/swap-system/use-swap-wallet-steps"
 import { feeUsdLabel } from "@/app/lib/action-system/wallet-flow"
 import {
@@ -67,8 +67,6 @@ import { ACTION_INSET_CLASS } from "@/app/components/action-page/action-surface-
 import { useSteadySwapDisplay } from "@/app/lib/swap-system/use-steady-swap-display"
 import { formatQuoteAmount, formatTokenAmount, fixedDigits } from "@/app/lib/format"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
-import { ArrowDownLong } from "@/app/components/icons"
-import { flippedSwapAmount } from "@/app/lib/swap-system/flip"
 import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wallet-steps"
 import { isStillPending } from "@/app/lib/routers/send-messages"
 import { isWalletCancel } from "@/app/lib/routers/user-rejection"
@@ -216,6 +214,9 @@ export function SwapPageClient({
   const quote = quoted && quoted.key === requestKey ? quoted.quote : null
   const walletSteps = useSwapWalletSteps(swap, quote)
   const gasCostLabel = useNetworkCostLabel("swap", { walletSteps })
+  // Too little ETH for the swap's gas (plus the ETH it sells): the button reads "Insufficient ETH" and opens no wallet.
+  const swapEthValue = inputAsset?.isNative && quoteAmount !== null ? quoteAmount : 0
+  const gasShort = useEthShortfall(quote && sendsTransaction(walletSteps) ? "swap" : undefined, { walletSteps, ethValue: swapEthValue })
   const priceImpactPct = quote ? shownPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
   const approvalRequired =
     validation.valid && inputAsset ? swap.requiresApproval(inputAsset.id, validation.amount) : false
@@ -419,7 +420,7 @@ export function SwapPageClient({
         // One small swap receipt: Sold, Received and the hash; no second rows card or barcode.
         compactReceipt: true,
         ...(actionOfHref(returnHref)?.product === "loop"
-          ? { primaryCtaLabel: t("Back to loop"), primaryCtaHref: returnHref }
+          ? { primaryCtaLabel: t("Back to Leverage"), primaryCtaHref: returnHref }
           : { primaryCtaLabel: t("View wallet"), primaryCtaHref: "/portfolio?tab=wallet" }),
         secondaryCtaLabel: t("Swap again"),
         receiptContext: {
@@ -503,16 +504,9 @@ export function SwapPageClient({
     !guest &&
     swap.balancesLoaded && !validation.valid && inputAsset && validation.reason && validation.reason !== "invalid_amount"
       ? swapRestrictionLabel(validation.reason, inputAsset, t, formatAmount, NATIVE_GAS_RESERVE_ETH)
-      : null
-  const canFlip = Boolean(inputAssetId && outputAssetId) && !(noEthSells && outputAsset?.isNative)
-  const flipTokens = () => {
-    if (!canFlip || !inputAssetId || !outputAssetId) return
-    setAmount(
-      flippedSwapAmount(steady.outputAmount, amount, tokenInputDecimals(outputPriceUsd, outputAsset?.decimals)),
-    )
-    setPickedInputAssetId(outputAssetId)
-    setOutputAssetId(inputAssetId)
-  }
+      : gasShort
+        ? swapRestrictionLabel("insufficient_balance", { symbol: "ETH", minimumSwapAmount: 0, maximumSwapAmount: 0 }, t, formatAmount, NATIVE_GAS_RESERVE_ETH)
+        : null
   const buttonState = swapButtonState({
     access: accessLabel ? { label: accessLabel, href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick } : null,
     wrongNetwork: null,
@@ -573,6 +567,8 @@ export function SwapPageClient({
           onPrimary={() => void submitSwap()}
           onSecondary={() => setStage("configure")}
           primaryPending={isPending}
+          networkCost={sendsTransaction(walletSteps) ? "swap" : undefined}
+          ethValue={swapEthValue}
           confirmationGate={
             quote && priceImpactPct >= HIGH_PRICE_IMPACT_PCT
               ? {
@@ -634,21 +630,6 @@ export function SwapPageClient({
               tone="raised"
             />
 
-            {/* Centred on the gap between the two cards, as on Uniswap; the row itself takes no height. */}
-            <div className="relative z-10 -my-0.5 h-0">
-              <button
-                type="button"
-                onClick={flipTokens}
-                disabled={!canFlip}
-                aria-label={t("Switch tokens")}
-                title={t("Switch tokens")}
-                data-testid="swap-flip"
-                className="absolute left-1/2 top-1/2 flex size-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-field-top text-foreground transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-default disabled:text-muted-foreground disabled:hover:bg-field-top"
-              >
-                <ArrowDownLong aria-hidden className="size-4" />
-              </button>
-            </div>
-
             <SwapAssetField
               label={t("Buy")}
               // A failed quote reads "Not available", never "0" or "$0.00" (spec, section 5).
@@ -694,9 +675,9 @@ export function SwapPageClient({
           />
           {/* Below the button, so the quote landing never moves it (as on Uniswap): rate and network cost on one line. */}
           {restriction ? (
-            // An amount the button refuses ("Insufficient ETH") sends nothing, so it charges nothing: the resting $0.00 fee, as a refused Earn or Borrow amount, never the refused amount's fee, before or after its quote lands ("Insufficient ETH · 1 ETH = 4.44 AAPL · Avana fee $15.25").
+            // An amount the button refuses ("Insufficient ETH") sends nothing: no fee, before or after its quote lands, as a refused Earn or Borrow amount.
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
-              <ActionCostLine conversion={fallbackConversion} fee={exact(0)} cost={gasCostLabel} />
+              <ActionCostLine conversion={fallbackConversion} cost={gasCostLabel} />
             </div>
           ) : steady.preview ? (
             <div className={cn("transition-opacity duration-200", steady.previewStale && "opacity-60")}>

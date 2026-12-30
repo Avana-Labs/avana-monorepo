@@ -21,6 +21,7 @@ import { SWAP_ASSETS } from "./catalog"
 import type { BalanceChainClient, BalanceMarket, ManifestToken, WalletLpPosition } from "./chain-wallet-balances"
 import type { UserAssetBalance } from "./contracts"
 import { useFastQuery } from "@/app/lib/convex/use-fast-query"
+import { useSteadyFigures } from "@/app/portfolio-2/use-steady-figures"
 
 /**
  * Per-token cost basis of the wallet's holdings, keyed by lowercased assetId. No source exists yet
@@ -53,7 +54,7 @@ function useLiveWalletOnboardingSummary(
 ): { sinceMs: number | null; discountBps: number | null } | undefined {
   const wallet = walletId && isAddress(walletId, { strict: false }) ? walletId : null
   const membership = useTabRead(api.wallet.membership.get, wallet ? { wallet } : "skip")
-  return useMemo(
+  const summary = useMemo(
     () =>
       wallet === null
         ? NO_SUMMARY
@@ -62,6 +63,12 @@ function useLiveWalletOnboardingSummary(
           : { sinceMs: membership?.sinceMs ?? null, discountBps: membership?.discountBps ?? null },
     [wallet, membership],
   )
+  // The Sandbox paints the tab's last answer (the Portfolio hero's tab copy) while its engine starts, as its balances.
+  const sandbox = useSandboxPage()
+  const copy = useSteadyFigures(sandbox && wallet ? `sandbox-membership:${wallet}` : null, summary ?? NO_SUMMARY, summary !== undefined, {
+    session: true,
+  })
+  return summary ?? (sandbox && wallet ? (copy ?? undefined) : undefined)
 }
 
 const NO_BALANCES: UserAssetBalance[] = []

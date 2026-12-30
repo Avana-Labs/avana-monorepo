@@ -1,4 +1,4 @@
-import { formatUnits, keccak256, parseAbi, parseAbiItem, toHex, type Address, type Hex, type PublicClient } from "viem"
+import { encodeAbiParameters, formatUnits, keccak256, parseAbi, parseAbiItem, toHex, type Address, type Hex, type PublicClient } from "viem"
 import { lpVaultAbi, riskModuleAbi } from "@avana/protocol/abis"
 import { readDeviceCopy, saveDeviceCopy } from "@/app/lib/chain/device-copy"
 import type { SwapAsset, UserAssetBalance } from "./contracts"
@@ -194,6 +194,8 @@ type MarketBinding = {
   venue: LpVenue
   /** Every position manager the market's LPVault is bound to (each Slipstream generation). */
   managers: readonly { npm: Address; generation?: number }[]
+  /** A v3 or Slipstream market's pool, when its LPVault names it. */
+  pool?: Address
 }
 
 const bindings = new Map<string, Promise<MarketBinding | null>>()
@@ -261,7 +263,7 @@ function marketBinding(
       abi: LP_VAULT_ABI,
       functionName: "clMarket",
       args: [BigInt(market.marketId)],
-    })) as { positionManager: Address; token0: Address; token1: Address; tickLower: number; tickUpper: number }
+    })) as { pool?: Address; positionManager: Address; token0: Address; token1: Address; tickLower: number; tickUpper: number }
     const base = {
       lpVault,
       positionManager: cfg.positionManager,
@@ -269,6 +271,7 @@ function marketBinding(
       token1: cfg.token1,
       tickLower: Number(cfg.tickLower),
       tickUpper: Number(cfg.tickUpper),
+      ...(cfg.pool ? { pool: cfg.pool } : {}),
     }
     if (lower(market.ammProtocol) !== SLIPSTREAM) {
       return { ...base, venue: "uniswap-v3", managers: [{ npm: cfg.positionManager }] }
@@ -523,6 +526,63 @@ function poolOf(client: BalanceChainClient, chainId: number, nft: Nft): Promise<
   })
 }
 
+const POOL_SLOT0_ABI = parseAbi(["function slot0() view returns (uint160 sqrtPriceX96, int24 tick)"])
+const V4_POOL_ABI = parseAbi(["function POOL_MANAGER() view returns (address)", "function extsload(bytes32 slot) view returns (bytes32 value)"])
+/** The PoolManager's `pools` mapping slot (StateLibrary). */
+const V4_POOLS_SLOT = 6n
+
+/** A pool named as an address, or as a 32-byte word holding one. */
+function poolAddressOf(pool: string | undefined): Address | null {
+  if (!pool) return null
+  if (/^0x[0-9a-f]{40}$/i.test(pool)) return pool as Address
+  return /^0x0{24}[0-9a-f]{40}$/i.test(pool) ? (`0x${pool.slice(-40)}` as Address) : null
+}
+
+/** The pool's current tick (v3 and Slipstream `slot0`, v4 through the PoolManager's `extsload`); null when it cannot be read. */
+async function currentPoolTick(
+  client: BalanceChainClient,
+  chainId: number,
+  nft: Nft,
+  binding: MarketBinding,
+  market: BalanceMarket,
+): Promise<number | null> {
+  if (binding.venue === "uniswap-v4") {
+    const poolId = nft.poolId ?? market.pool
+    if (!poolId || !/^0x[0-9a-f]{64}$/i.test(poolId)) return null
+    const manager = (await client.readContract({ address: binding.lpVault, abi: V4_POOL_ABI, functionName: "POOL_MANAGER" })) as Address
+    const slot = keccak256(encodeAbiParameters([{ type: "bytes32" }, { type: "uint256" }], [poolId as Hex, V4_POOLS_SLOT]))
+    const word = BigInt((await client.readContract({ address: manager, abi: V4_POOL_ABI, functionName: "extsload", args: [slot] })) as Hex)
+    if ((word & ((1n << 160n) - 1n)) === 0n) return null
+    const raw = Number((word >> 160n) & 0xffffffn)
+    return raw >= 0x800000 ? raw - 0x1000000 : raw
+  }
+  if (binding.venue !== "uniswap-v3" && binding.venue !== "slipstream") return null
+  const pool = binding.pool ?? poolAddressOf(market.pool) ?? (await poolOf(client, chainId, nft))
+  if (!pool) return null
+  const [sqrtPriceX96, tick] = (await client.readContract({ address: pool, abi: POOL_SLOT0_ABI, functionName: "slot0" })) as readonly [bigint, number]
+  return sqrtPriceX96 > 0n ? Number(tick) : null
+}
+
+/** Whether an NFT earns fees now: the pool's tick inside its range (tickLower ≤ tick < tickUpper); a v2 pair always is. */
+async function nftInRange(
+  client: BalanceChainClient,
+  chainId: number,
+  nft: Nft,
+  found: { binding: MarketBinding; market: BalanceMarket } | undefined,
+  ticks: Map<string, Promise<number | null>>,
+): Promise<boolean | null> {
+  if (!found) return null
+  if (found.binding.venue === "uniswap-v2") return true
+  const key = `${found.binding.venue}:${lower(nft.poolId ?? found.binding.pool ?? found.market.pool ?? `${nft.token0}:${nft.token1}:${nft.feeOrTickSpacing}`)}`
+  let tick = ticks.get(key)
+  if (!tick) {
+    tick = currentPoolTick(client, chainId, nft, found.binding, found.market).catch(() => null)
+    ticks.set(key, tick)
+  }
+  const now = await tick
+  return now === null ? null : now >= nft.tickLower && now < nft.tickUpper
+}
+
 /** 10^n as a bigint. */
 function pow10(n: number): bigint {
   return BigInt(`1${"0".repeat(n)}`)
@@ -560,6 +620,8 @@ export type WalletLpPosition = {
     /** The NFT at the market's accepted price, USD with 6 decimals. */
     valueUsd6: bigint
   } | null
+  /** Whether the pool's tick is inside the NFT's own range; null when it cannot be read or no market accepts it. */
+  inRange?: boolean | null
 }
 
 /** The wallet's LP NFTs on one chain, each with the market that accepts it, if any. */
@@ -596,6 +658,8 @@ export async function readWalletLpPositions({
     .flat()
     .filter((nft) => nft.liquidity > 0n)
 
+  // One tick read per pool for this pass.
+  const ticks = new Map<string, Promise<number | null>>()
   return Promise.all(
     nfts.map(async (nft): Promise<WalletLpPosition> => {
       const manager = managers.get(lower(nft.manager))!
@@ -609,7 +673,9 @@ export async function readWalletLpPositions({
           (market.riskModule || (binding.tickLower === nft.tickLower && binding.tickUpper === nft.tickUpper)),
       )
       let market: WalletLpPosition["market"] = null
-      for (const { market: m, binding } of candidates) {
+      let found: (typeof candidates)[number] | undefined
+      for (const candidate of candidates) {
+        const { market: m, binding } = candidate
         const units = m.riskModule ? await (async () => {
           const [pool, tickLower, tickUpper] = await client.readContract({
             address: binding.lpVault, abi: lpVaultAbi, functionName: "positionInfo", args: [positionKey],
@@ -638,12 +704,14 @@ export async function readWalletLpPositions({
           units,
           valueUsd6: (units * BigInt(m.acceptedPrice)) / pow10(m.vaultDecimals) / 100n,
         }
+        found = candidate
         break
       }
-      const [symbol0, symbol1, pool] = await Promise.all([
+      const [symbol0, symbol1, pool, inRange] = await Promise.all([
         symbolOf(client, chainId, nft.token0),
         symbolOf(client, chainId, nft.token1),
         market || nft.poolId ? Promise.resolve(null) : poolOf(client, chainId, nft),
+        nftInRange(client, chainId, nft, found, ticks),
       ])
       return {
         chainId,
@@ -656,6 +724,7 @@ export async function readWalletLpPositions({
         pair: `${symbol0 ?? "?"} / ${symbol1 ?? "?"}`,
         pool,
         market,
+        ...(market ? { inRange } : {}),
       }
     }),
   )
@@ -670,11 +739,11 @@ function lpRows(
   const walletId = lower(wallet)
   const rows: UserAssetBalance[] = []
   for (const market of markets) {
-    const units = positions.reduce(
-      (sum, p) => (p.market?.marketId === market.marketId && p.market.integrationId === market.integrationId ? sum + p.market.units : sum),
-      0n,
-    )
+    const held = positions.filter((p) => p.market?.marketId === market.marketId && p.market.integrationId === market.integrationId)
+    const units = held.reduce((sum, p) => sum + p.market!.units, 0n)
     if (units === 0n) continue
+    // In range when every NFT of the row is; out when any is not; unknown otherwise.
+    const inRange = held.some((p) => p.inRange === false) ? false : held.every((p) => p.inRange === true) ? true : undefined
     const amount = Number(formatUnits(units, market.vaultDecimals))
     const unitPriceUsd = Number(BigInt(market.acceptedPrice)) / 1e8
     rows.push({
@@ -690,6 +759,7 @@ function lpRows(
       ltvPct: market.collateralFactorBps / 100,
       sourceType: "borrow_collateral_unpledged",
       sourcePositionId: market.slug,
+      ...(inRange === undefined ? {} : { inRange }),
     })
   }
   for (const p of positions) {

@@ -127,7 +127,7 @@ export function SwapAssetPickerDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      {/* 420 px: name, graph and price in one row, as Aave's token list. One height, so a search never resizes or moves it. */}
+      {/* 420 px: name, graph and price in one row. One height, so a search never resizes or moves it. */}
       <DialogContent
         onOpenAutoFocus={(event) => {
           event.preventDefault()

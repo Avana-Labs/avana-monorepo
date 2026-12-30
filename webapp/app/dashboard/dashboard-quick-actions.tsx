@@ -5,6 +5,7 @@ import { CircleArrowOutDownRight, EnteringGeoFence, Repeat2 } from "@/app/compon
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { Button } from "@/components/ui/button"
+import { SWAP_HREF } from "@/app/lib/action-system/swap-address"
 
 const RETURN_HREF = "/portfolio"
 
@@ -35,7 +36,7 @@ export function DashboardQuickActions(_: { activeTab?: DashboardQuickActionsTab 
       id: "swap",
       label: t("Swap"),
       icon: Repeat2,
-      href: withReturn("/actions/swap"),
+      href: withReturn(SWAP_HREF),
     },
   ]
 

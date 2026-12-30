@@ -8,7 +8,6 @@ import { TokenPricesContext } from "@/app/lib/prices/token-prices-context"
 import { SwapSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { sandboxSwapCalls } from "@/app/lib/sandbox-mode/swap-bridge"
 import { MockSwapProvider } from "@sandbox/app/lib/swap-system/quote-provider"
-import { sandboxBaselinePriceUsd } from "@sandbox/app/lib/prices/sandbox-baseline-prices"
 
 const { loadPicker } = vi.hoisted(() => ({ loadPicker: vi.fn() }))
 vi.mock("next/dynamic", () => ({
@@ -214,10 +213,9 @@ it("names each asset picker with its visible text, so voice control can target i
   expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveAccessibleName(/^Buy asset:\s*Select token$/)
 })
 
-// Typing 10 ETH first read "Insufficient ETH" with no fee, then once the quote landed
-// "Insufficient ETH · 1 ETH = 4.44 AAPL · Avana fee $15.25 · ~$0.24". A refused amount charges nothing: the line keeps
-// the resting $0.00 fee before and after the quote, never the refused amount's fee.
-it("past the balance the line reads the resting $0.00 fee, after the quote lands too", async () => {
+// A refused amount charges nothing: the line states no fee before or after its quote lands, neither the refused
+// amount's ("Avana fee $15.25") nor a $0.00 beside "Insufficient ETH".
+it("past the balance the line states no fee, after the quote lands too", async () => {
   const engine = new MockSwapProvider()
   const asked: Array<Promise<unknown>> = []
   const quote = vi.fn((request: Record<string, unknown>) => {
@@ -253,7 +251,7 @@ it("past the balance the line reads the resting $0.00 fee, after the quote lands
   const button = screen.getByTestId("action-footer-primary")
   await waitFor(() => expect(button).toHaveTextContent("Insufficient ETH"))
   const line = () => screen.getAllByTestId("action-details-closed").at(-1)!
-  expect(line()).toHaveTextContent("Avana fee $0.00")
+  expect(line()).not.toHaveTextContent("Avana fee")
   // The quote for 10 ETH lands.
   await waitFor(() => expect(quote).toHaveBeenCalledWith(expect.objectContaining({ inputAmount: 10 })), { timeout: 3000 })
   await act(async () => {
@@ -263,7 +261,7 @@ it("past the balance the line reads the resting $0.00 fee, after the quote lands
   expect(button).toHaveTextContent("Insufficient ETH")
   expect(screen.queryByTestId("swap-quote-summary")).toBeNull()
   expect(line()).toHaveTextContent(/^1 ETH = [\d.,]+ USDC/)
-  expect(line()).toHaveTextContent("Avana fee $0.00")
+  expect(line()).not.toHaveTextContent("Avana fee")
 })
 
 // A wallet row's Swap opens /actions/swap, which draws this same card on the token the row names.
@@ -290,7 +288,6 @@ it("a linked swap opens the same card on the token the link names", () => {
   expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveAccessibleName(/^Buy asset:\s*ETH$/)
   expect(screen.getByRole("button", { name: /^Balance:/ })).toHaveTextContent("25")
   expect(screen.queryByText(/Wallet balance/)).toBeNull()
-  expect(screen.queryByTestId("swap-flip")).toBeNull()
 })
 
 it("a link that names only the Buy token sells a token the wallet holds", () => {

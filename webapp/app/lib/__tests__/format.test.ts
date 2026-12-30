@@ -113,3 +113,12 @@ describe("consolidated USD/APY formatters", () => {
     expect(formatCompactUsd(Number.NaN)).toBe("—")
   })
 })
+
+describe("formatTokenAmount under a hundredth", () => {
+  it("keeps the amount's digits: a 0.0058 ETH balance read 0.01", () => {
+    expect(formatTokenAmount(0.0058, "ETH")).toBe("0.0058 ETH")
+    expect(formatTokenAmount(0.0058)).toBe("0.0058")
+    expect(formatTokenAmount(-0.00579999)).toBe("-0.005799")
+    expect(formatTokenAmount(0.01)).toBe("0.01")
+  })
+})

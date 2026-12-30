@@ -49,7 +49,7 @@ function preloadAssetPickers() {
   else setTimeout(start, 1500)
 }
 
-// The amount text scales down as the number grows so it always stays fully visible (Uniswap-style), rather than clipping under the asset pill.
+// The amount text scales down as the number grows so it always stays fully visible, rather than clipping under the asset pill.
 const MAX_AMOUNT_FONT_PX = 32
 const MIN_AMOUNT_FONT_PX = 15
 

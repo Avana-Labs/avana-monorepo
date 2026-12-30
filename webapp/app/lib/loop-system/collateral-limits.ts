@@ -32,7 +32,7 @@ export function exceedsLoopCollateralCap(amount: number, maxAmount: number | nul
   return amount > maxAmount
 }
 
-export const LOOP_OVER_CAP_REASON = "The loop borrows more than the market can lend. Max {amount}."
+export const LOOP_OVER_CAP_REASON = "This position borrows more than the market can lend. Max {amount}."
 
 export function loopOverCapReason(
   symbol: string,

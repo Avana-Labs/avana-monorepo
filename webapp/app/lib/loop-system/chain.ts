@@ -17,7 +17,7 @@ import {
   type Log,
 } from "viem"
 import { readAccountData, readDebt, readPledgedPositions } from "@/app/lib/borrow-system/current-account"
-import { adapterFor, type ChainBorrowRefs } from "@/app/lib/borrow-system/chain-refs"
+import { adapterFor, type ChainBorrowRefs, type ChainMarketRef } from "@/app/lib/borrow-system/chain-refs"
 import type { ChainBorrowAccountRef, ChainDebtReserveRef } from "@/app/lib/borrow-system/chain-positions"
 import { isRefusal } from "@/app/lib/chain/shared-reads"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
@@ -86,7 +86,8 @@ export type LoopExecutionDeps = {
   /** How the connected wallet takes an action's calls (`walletCallMode`), for a Loop open's review. */
   callMode?(chainId: number): Promise<CallMode | null>
   market(slug: string): LoopMarket | null
-  onConfirmed?(): void
+  /** `pledgedMarket`: the market a Loop open pledged its NFT in, so its new account is read before the index has it. */
+  onConfirmed?(pledgedMarket?: ChainMarketRef, wallet?: string): void
   now?: () => number
   slippageBps?: number
   /** Reports each sent transaction to Convex; defaults to `recordSubmittedIntent`. */
@@ -606,13 +607,13 @@ type QuoteContext = {
 
 async function readQuoteContext(deps: LoopExecutionDeps, intent: LoopIntent): Promise<QuoteContext> {
   const poolMarket = deps.market(intent.marketSlug)
-  if (!poolMarket) throw new LoopQuoteError("This Loop market is not available.")
+  if (!poolMarket) throw new LoopQuoteError("This Leverage market is not available.")
   // The quote runs in the band market the NFT was routed to at pledge (RiskModule.routeOf), never one the LP picks.
   const parsed = parseLoopPositionId(intent.positionId)
   const market = parsed ? loopMarketForBand(poolMarket, parsed.marketId) : null
   if (!parsed || !market) throw new LoopQuoteError("Choose a pledged position in this market.")
   if (market.status !== "active" && intent.actionType === "loop")
-    throw new LoopQuoteError("This market is paused for new loops.")
+    throw new LoopQuoteError("This market is paused for new positions.")
   const refs = deps.refs(intent.walletId)
   // An LP NFT still in the wallet is pledged by the same batch as the loop: the quote runs as if pledged.
   const walletLp =
@@ -976,7 +977,7 @@ async function previewGrow(
   }
   if (quote.errors.length > 0) return base
   if (market.availableLiquidityUsd != null && quote.totals.borrowedUsd > market.availableLiquidityUsd) {
-    return { ...base, validationErrors: ["The loop borrows more than the market can lend. Lower the target."] }
+    return { ...base, validationErrors: ["This position borrows more than the market can lend. Lower the target."] }
   }
 
   // Read alongside the simulation, which takes the longest.
@@ -1460,6 +1461,9 @@ export async function executeLoopReviewed(
     const record = (kind: string) => (hash: Hex) =>
       recordSentHashes(recorder, { chainId: reviewed.chainId, wallet: wallet.account, kind, hashes: [hash] })
     const feeLegs = reviewed.fee ? [{ token: reviewed.fee.token, amount: reviewed.fee.amount }] : []
+    const pledgeLp = reviewed.pledge?.lp
+    const pledgedMarket = pledgeLp ? deps.refs(intent.walletId)?.markets?.find((entry) => sameMarket(entry, pledgeLp)) : undefined
+    let pledgedApart = false
     if (reviewed.pledge) {
       // The pledge goes first: the router has no pledge-and-loop call. A wallet with a call queue approves the pledge's
       // and the loop's fees together (one exact approval per token) and, when atomic, sends the pledge and the loop in
@@ -1493,6 +1497,7 @@ export async function executeLoopReviewed(
         if (pledged.status !== "success") {
           return result(deps, intent, "failed", pledged.hash, { chainId: reviewed.chainId, error: PLEDGE_REVERTED })
         }
+        pledgedApart = true
       }
     }
     const fee = reviewed.fee?.amount ?? 0n
@@ -1514,9 +1519,12 @@ export async function executeLoopReviewed(
       onSubmitted: record(intent.actionType),
     })
     if (sent.status !== "success") {
+      // A pledge sent on its own still stands: its account is read as Borrow reads one.
+      if (pledgedApart) deps.onConfirmed?.(pledgedMarket, wallet.account)
       return result(deps, intent, "failed", sent.hash, { chainId: reviewed.chainId, error: "The transaction reverted." })
     }
-    deps.onConfirmed?.()
+    // An open that pledged its NFT made the account: the next read asks the chain for it, the index is behind.
+    deps.onConfirmed?.(pledgedMarket, wallet.account)
     const totals = parseLoopReceiptTotals(sent.logs, reviewed.executor)
     return result(deps, intent, "success", sent.hash, {
       chainId: reviewed.chainId,

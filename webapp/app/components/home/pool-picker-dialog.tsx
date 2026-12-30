@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { Check, X } from "@/app/components/icons"
-import { getHealthStatus } from "@/app/lib/home-view-model"
+import { formatHealthFactor, getHealthStatus } from "@/app/lib/home-view-model"
 import type { CollateralPickerRow } from "@/app/lib/borrow-system/collateral-picker"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { PairVisual } from "@/app/components/home-workspace-primitives"
@@ -114,8 +114,8 @@ export function PoolPickerDialog({
               )}
             >
               {known ? <span className={cn("inline-block size-1.5 rounded-full", status.dotClass)} /> : null}
-              {/* The full name, as the action's review rows say it ("HF ∞"). */}
-              {t("Health factor")} {!known ? "—" : Number.isFinite(hf) ? hf.toFixed(2) : "∞"}
+              {/* The full name and the figure as the review and receipt write it ("HF ∞"). */}
+              {t("Health factor")} {!known ? "—" : formatHealthFactor(hf)}
             </span>
           )}
         </div>
@@ -148,13 +148,13 @@ export function PoolPickerDialog({
             // Nothing borrowed here to repay. Debt held inside a loop is never listed: Loop's Deleverage or Close repays it, so the empty list says so and leads there (the bare note read as broken).
             <div className="flex flex-col items-center px-4 pb-6 pt-8 text-center">
               <p className="text-[15px] font-normal leading-6 text-foreground">{t("No debt to repay here")}</p>
-              <p className="mt-1 text-[13px] leading-5 text-muted-foreground">{t("Debt inside a loop is repaid from Loop.")}</p>
+              <p className="mt-1 text-[13px] leading-5 text-muted-foreground">{t("Debt inside a Leverage position is repaid from Leverage.")}</p>
               <Link
-                href="/loop"
+                href="/leverage"
                 onClick={() => onOpenChange(false)}
                 className="mt-4 inline-flex h-9 items-center rounded-full bg-field-bottom px-4 text-[14px] font-normal text-foreground transition-colors hover:bg-hover"
               >
-                {t("Go to Loop")}
+                {t("Go to Leverage")}
               </Link>
             </div>
           ) : rows.length === 0 ? (

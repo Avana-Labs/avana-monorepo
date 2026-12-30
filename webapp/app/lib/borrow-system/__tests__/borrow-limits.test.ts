@@ -286,4 +286,44 @@ describe("the chain preview's borrowing power", () => {
     expect(plan.call.amount).toBeGreaterThan(owedNow)
     expect(plan.call.amount).toBe(owedNow + owedNow / 200n + 1n)
   })
+
+  it("a part Repay's health factor after is the chain's own, moved by the debt repaid", async () => {
+    const state = emptyBorrowSystemState(WALLET)
+    state.markets["weth-usdc-30"] = {
+      riskConfig: { collateralFactorWad: 9n * 10n ** 17n, liquidationThresholdWad: 9n * 10n ** 17n },
+      snapshot: { lpTokenPriceUsd6: 1_000_000n },
+    } as never
+    // $1,000 owed against $5,000 of collateral; the Spoke reads 4.4849, its average factor alone would say 4.5.
+    const owed = 1_000_000_000n
+    const chainHf = 4_484_900_000_000_000_000n
+    const chain = {
+      readContract: async ({ functionName }: { functionName: string }) => {
+        if (functionName === "getUserTotalDebt") return owed
+        if (functionName === "balanceOf") return 5_000_000_000n
+        if (functionName !== "getUserAccountData") throw new Error(`unexpected read ${functionName}`)
+        return {
+          totalCollateralValue: 5_000_000_000n * 10n ** 20n,
+          totalDebtValueRay: owed * 10n ** 47n,
+          healthFactor: chainHf,
+          avgCollateralFactor: 9n * 10n ** 17n,
+        }
+      },
+    }
+    const plan = await planCurrentBorrowAction(
+      { state: () => state, lps: () => [], chain: () => chain as never, rules: DEFAULT_FEE_RULES },
+      {
+        id: "i",
+        actionType: "repay",
+        walletId: WALLET,
+        marketId: "weth-usdc-30",
+        assetId: "usdc",
+        amountUsd6: 500_000_000n,
+        requestedAt: 0,
+        simulated: false,
+      },
+      refs,
+    )
+    expect(plan.before.healthFactorWad).toBe(chainHf)
+    expect(plan.after.healthFactorWad).toBe(chainHf * 2n)
+  })
 })

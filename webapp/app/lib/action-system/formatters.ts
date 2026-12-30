@@ -2,7 +2,7 @@ import { compactUnit } from "@/app/lib/compact-unit"
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 import { getActiveCurrency, withCurrencySymbol } from "@/app/lib/currency/active-rate"
 import { formatHealthFactor } from "@/app/lib/home-view-model"
-import { formatNumber } from "@/app/lib/currency/format"
+import { DUST_AMOUNT_BELOW, formatDustAmount, formatNumber } from "@/app/lib/currency/format"
 
 /** A fixed number of decimals in the viewer's digits ("12.50" in English, "12,50" in German). */
 const fixed = (value: number, digits: number) =>
@@ -74,9 +74,9 @@ export function formatActionFeeSummary(action: string, amountUsd: number) {
 export function formatActionAmount(assetAmount: number, symbol: string, digits = 6) {
   if (!Number.isFinite(assetAmount)) return `${fixed(0, 2)} ${symbol}`
   const abs = Math.abs(assetAmount)
-  if (abs === 0 || abs >= 0.005) return `${fixed(assetAmount, 2)} ${symbol}`
+  if (abs === 0 || abs >= DUST_AMOUNT_BELOW) return `${fixed(assetAmount, 2)} ${symbol}`
   const places = Math.max(2, Math.min(digits, 6))
   if (abs < 10 ** -places) return `${assetAmount < 0 ? ">-" : "<"}${fixed(10 ** -places, places)} ${symbol}`
-  const rounded = formatNumber(assetAmount, { maximumFractionDigits: places, maximumSignificantDigits: 4, roundingPriority: "lessPrecision" } as Intl.NumberFormatOptions)
-  return `${rounded} ${symbol}`
+  // Cut, never rounded up: 0.005005 GHO received read "0.01 GHO".
+  return `${formatDustAmount(assetAmount, places)} ${symbol}`
 }

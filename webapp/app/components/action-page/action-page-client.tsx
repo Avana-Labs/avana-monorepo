@@ -24,7 +24,7 @@ export function LoopActionLoading() {
   const { t } = useTranslation()
   const loading = useContext(LoopLoadingContext)
   if (!loading) return <ActionSessionLoading />
-  const title = loading.kind === "loop" ? t("Loop") : loading.kind === "deleverage" ? t("Deleverage") : t("Close position")
+  const title = loading.kind === "loop" ? t("Leverage") : loading.kind === "deleverage" ? t("Deleverage") : t("Close position")
   return (
     <ActionPageShell
       title={title}
@@ -72,8 +72,12 @@ export function ActionPageClient({
   if (!isValidAction(product, kind)) {
     const fallbackHref =
       closeHref ??
-      (product === "lend" || product === "borrow" || product === "loop"
-        ? `/${product}`
+      (product === "loop"
+        ? "/leverage"
+        : product === "lend"
+        ? "/earn"
+        : product === "borrow"
+        ? "/borrow"
         : product === "rewards"
           ? "/portfolio"
           : "/")
@@ -108,14 +112,14 @@ export function ActionPageClient({
     const { pair, debt } = loopTokensOfId(initialMarketId ?? "")
     return (
       <LoopLoadingContext.Provider
-        value={{ kind: loopKind, closeHref: closeHref ?? "/loop", picker: !initialMarketId && !initialPositionId }}
+        value={{ kind: loopKind, closeHref: closeHref ?? "/leverage", picker: !initialMarketId && !initialPositionId }}
       >
         <ActionLoadingSymbolsContext.Provider value={pair}>
           <ActionLoadingDebtSymbolContext.Provider value={debt ?? null}>
             <Suspense fallback={<LoopActionLoading />}>
               <LoopActionPageClient
                 kind={loopKind}
-                closeHref={closeHref ?? "/loop"}
+                closeHref={closeHref ?? "/leverage"}
                 initialMarketId={initialMarketId}
                 initialPositionId={initialPositionId}
                 initialLeverage={initialLeverage}
