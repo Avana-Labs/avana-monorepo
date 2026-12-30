@@ -46,7 +46,7 @@ function SpokeGroupLoading({ columns }: { columns: readonly LpTableColumn[] }) {
         </div>
       }
     >
-      <LpTableLoading columns={columns} actionPx={LP_ACTION_PX.borrowAndChevron} />
+      <LpTableLoading columns={columns} actionPx={LP_ACTION_PX.manage} />
     </SpokeGroupSection>
   )
 }
@@ -169,7 +169,7 @@ export function ListTabLoading({
         <section>
           <ListHeading title={t(heading)} note={<Bar className="w-24" />} />
           {lpColumns ? (
-            <LpTableLoading columns={lpColumns} actionPx={LP_ACTION_PX.chipAndChevron} />
+            <LpTableLoading columns={lpColumns} actionPx={LP_ACTION_PX.manage} />
           ) : (
             <AccountTable columns={columns ?? []}>
               {[0, 1, 2].map((index) => (

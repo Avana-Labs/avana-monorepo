@@ -30,7 +30,7 @@ import {
   TABLE_HEADER_ROW_CLASS,
   TABLE_ROW_CLASS,
 } from "@/app/lib/ui/type-scale"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { AssetCell } from "@/app/components/asset-cell"
 import { RowActionContent } from "@/app/components/row-action-content"
@@ -38,13 +38,11 @@ import { RowMoreMenu, type RowMoreItem } from "@/app/components/row-more-menu"
 
 // Portfolio 2's one table: every tab's list (Wallet's tokens and pools, Earn's deposits, Borrow's and Loop's accounts, Loop's markets) is this table, built from the /lend, /borrow and /loop tables' pieces (their header strip, # column, rows, cells, phone figure menu, and row buttons) at the tables' type scale (`@/app/lib/ui/type-scale`): 15px text over 13px captions in 66px rows under the 34px header strip, 32px icons.
 
-/** A table shows only columns that fit whole and never scrolls inside itself: from sm to xl the # and below xl the actions column give way too, the row's tap opening its action (or, for an account, all its actions). */
+/** A table shows only columns that fit whole and never scrolls inside itself: every desktop width keeps the row's button, as the pool tables do; below md the page's bottom bar takes it, the row's tap opening its action (or, for an account, all its actions). The # stays at every width. */
 export type ColumnShowFrom = "phone" | "sm"
 
-export const FULL_TABLE_ONLY = "max-xl:hidden"
-export const INDEX_CELL_SHOWN = cn("sm:max-xl:hidden", TABLE_PHONE_INDEX_CELL)
-/** The Asset header's rounded starting end from sm to xl, where a # header before it is hidden. */
-export const NARROW_ASSET_HEADER = "sm:max-xl:rounded-s-lg"
+export const FULL_TABLE_ONLY = "max-md:hidden"
+export const INDEX_CELL_SHOWN = TABLE_PHONE_INDEX_CELL
 
 export function columnCellClass(index: number, phoneIndex: number): string {
   return index === phoneIndex ? TABLE_PHONE_FIGURE_CELL : "max-sm:hidden"
@@ -55,7 +53,7 @@ export function columnHeaderClass(columnCount: number, index: number, phoneIndex
   return cn(
     columnCellClass(index, phoneIndex),
     index === phoneIndex && "max-sm:rounded-e-lg",
-    index === columnCount - 1 && "sm:max-xl:rounded-e-lg",
+    index === columnCount - 1 && "sm:max-md:rounded-e-lg",
   )
 }
 
@@ -70,13 +68,13 @@ const COL_HIDDEN_BELOW_SM: Readonly<Record<number, string>> = {
   5: "max-sm:[&_col:nth-child(5)]:hidden",
   6: "max-sm:[&_col:nth-child(6)]:hidden",
 }
-/** The Asset column (the second, after the #) where the columns kept split the width: 56% on phones; from md to xl 32% of the kept columns' percentages, which the browser scales up once the # and the row button hide (about 41% of the row), so the longest names ("Coinbase Staked ETH") stay whole and the value columns keep their xl proportions. */
-const ASSET_COL_WIDTH = "max-sm:[&_col:nth-child(2)]:!w-[56%] md:max-xl:[&_col:nth-child(2)]:!w-[32%]"
+/** The Asset column (the second, after the #) on phones, where the columns kept split the width: 56%. From md every column keeps its reference proportion. */
+const ASSET_COL_WIDTH = "max-sm:[&_col:nth-child(2)]:!w-[56%]"
 
-/** It drops the table's min width, so it never scrolls inside itself or draws arrows; the hidden columns' `<col>`s go with their cells (from sm to xl the #, below xl the actions, on phones every value column but one); a phone's # is 28px; and below xl the columns kept share the width (from sm to md ScrollableTable's phone widths already fit them). */
+/** It drops the table's min width, so it never scrolls inside itself or draws arrows; the hidden columns' `<col>`s go with their cells (below md the actions, on phones every value column but one); a phone's # is 28px; from sm to md ScrollableTable's phone widths already fit them. */
 export function narrowTableClass(columnCount: number, phoneIndex: number) {
   return cn(
-    "!min-w-0 sm:max-xl:[&_col:first-child]:hidden max-xl:[&_col:last-child]:hidden max-sm:[&_col]:!w-auto",
+    "!min-w-0 max-md:[&_col:last-child]:hidden max-sm:[&_col]:!w-auto",
     "max-sm:[&_col:first-child]:!table-column max-sm:[&_col:first-child]:!w-7",
     ASSET_COL_WIDTH,
     Array.from({ length: columnCount }, (_, index) =>
@@ -148,7 +146,7 @@ export function useAccountCellClass(): (index: number) => string {
   return (index) => columnCellClass(index, phoneIndex)
 }
 
-export const ASSET_CELL_PADDING_CLASS = cn(TABLE_CELL_PADDING_CLASS, "max-sm:ps-2 sm:max-xl:ps-6")
+export const ASSET_CELL_PADDING_CLASS = cn(TABLE_CELL_PADDING_CLASS, "max-sm:ps-2")
 
 export const ACTION_CELL_PADDING_CLASS = cn(TABLE_CELL_PADDING_TRAILING_CLASS, "ps-0")
 
@@ -193,8 +191,7 @@ export function AccountTable({
           <th
             className={cn(
               TABLE_HEADER_CELL_CLASS,
-              "px-4 max-sm:ps-2 sm:max-xl:ps-6",
-              NARROW_ASSET_HEADER,
+              "px-4 max-sm:ps-2",
               tableStickyCell("header"),
             )}
           >
@@ -210,10 +207,11 @@ export function AccountTable({
                   options={phoneFigures}
                   value={columns[phoneIndex]!.id}
                   onChange={setPickedId}
-                  desktop={column.label}
+                  desktop={<FitLine>{column.label}</FitLine>}
                 />
               ) : (
-                column.label
+                // A long word ("Gesundheitsfaktor") is drawn smaller rather than run into the next column.
+                <FitLine>{column.label}</FitLine>
               )}
             </th>
           ))}
@@ -286,6 +284,7 @@ export function AccountAction({
   menu?: readonly RowMoreItem[]
   menuLabel?: string
 }) {
+  const { t } = useTranslation()
   const button = (
     <Button
       asChild
@@ -299,18 +298,21 @@ export function AccountAction({
     </Button>
   )
   if (!menu?.length) return button
+  // As the phone's bar: one "⋯ Manage" holds the row's main action first, then the rest, and leaves the row its room.
   return (
-    <span className="inline-flex items-center gap-2">
-      {button}
-      <RowMoreMenu items={menu} label={menuLabel ?? label} />
-    </span>
+    <RowMoreMenu
+      items={[{ label, icon, href }, ...menu]}
+      label={menuLabel ?? label}
+      text={t("Manage")}
+      className={cn(buttonVariants({ variant: "table-secondary", size: "table" }), ROW_BUTTON_CLASS)}
+    />
   )
 }
 
 const IDENTITY_CLASS =
   "flex w-full min-w-0 items-center rounded-radius-sm text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
-/** One row: its icon and two-line name, its figures and, from xl, its button, in /lend's and /borrow's row at the page's compact scale. */
+/** One row: its icon and two-line name, its figures and, from md, its button, in /lend's and /borrow's row at the page's compact scale. */
 export function AccountTableRow({
   icon,
   title,

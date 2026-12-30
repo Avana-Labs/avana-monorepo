@@ -27,7 +27,7 @@ afterEach(cleanup)
 const LOOP_COLUMNS: LpTableColumn[] = [
   { id: "collateral", label: "Collateral", px: 130 },
   { id: "net", label: "Net APY", px: 76 },
-  { id: "health", label: "Health", px: 80, wideOnly: true },
+  { id: "health", label: "Health", px: 80 },
 ]
 
 const POOL_COLUMNS: LpTableColumn[] = [
@@ -37,7 +37,7 @@ const POOL_COLUMNS: LpTableColumn[] = [
 
 function renderLoopTable() {
   return render(
-    <LpTable columns={LOOP_COLUMNS} actionPx={LP_ACTION_PX.chipAndChevron}>
+    <LpTable columns={LOOP_COLUMNS} actionPx={LP_ACTION_PX.manage}>
       {[0, 1].map((index) => (
         <LpTableRow
           key={index}
@@ -70,12 +70,11 @@ describe("Portfolio LP table", () => {
     expect(screen.getByTestId("portfolio2-lp-chevron").className).toContain("-my-1.5")
   })
 
-  it("gives the # way from 1024 to 1279 only where the narrower row has no room for it", () => {
-    // Loop's columns and a ⋯ menu leave the pair too little room beside a # there; the wallet's pools do not.
-    expect(lpColumnWidths(LOOP_COLUMNS, LP_ACTION_PX.chipAndChevron).indexAtLg).toBe(false)
+  it("keeps the # from 1024, where one Manage button leaves the row room for it", () => {
+    expect(lpColumnWidths(LOOP_COLUMNS, LP_ACTION_PX.manage).indexAtLg).toBe(true)
     expect(lpColumnWidths(POOL_COLUMNS, LP_ACTION_PX.chip).indexAtLg).toBe(true)
     renderLoopTable()
-    expect(screen.getAllByTestId("portfolio2-lp-index")[0]!.className).toContain("lg:max-xl:hidden")
+    expect(screen.getAllByTestId("portfolio2-lp-index")[0]!.className).not.toContain("lg:max-xl:hidden")
   })
 
   it("holds 8-figure figures and captions whole: drawn smaller, never cut", () => {

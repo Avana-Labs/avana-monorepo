@@ -51,8 +51,8 @@ const LP_INDEX_PX = TABLE_COLUMN_MIN_PX.indexCompact
 
 const WIDE_ONLY_CLASS = "lg:max-xl:hidden"
 
-/** The row's button and its 16px end; with a ⋯ menu beside it (20px apart, 32px wide), the widest button's ("Leverage", about 95px; "Borrow" keeps the 88px floor). */
-export const LP_ACTION_PX = { chip: 104, chipAndChevron: 164, borrowAndChevron: 156 } as const
+/** The row's button and its 16px end: one action ("Pledge"), or one "⋯ Manage" holding an account's actions (about 89px, a longer translation drawn smaller), as the phone's bar. */
+export const LP_ACTION_PX = { chip: 104, manage: 120 } as const
 
 const VALUE_CELL_PADDING = "px-3 py-2"
 const ASSET_CELL_PADDING = "py-2 ps-4 pe-3"
@@ -62,7 +62,8 @@ const INDEX_CELL_CLASS = cn(TABLE_DASHBOARD_INDEX_PADDING, TABLE_CELL_INDEX_CLAS
 
 /** The longest real pair beside its icons ("WETH / WBTC / USDC"), its padding included. */
 const LP_ASSET_PX = 224
-const LP_ROW_PX = { full: 732, lg: 595 } as const
+/** The row at the page's full width, and at 1024 (measured), the narrowest desktop row from 1024 to 1279. */
+const LP_ROW_PX = { full: 732, lg: 700 } as const
 
 /**
  * The `<col>` widths at the full row and from 1024 to 1279, and whether the # fits that narrower row too: where it
@@ -75,15 +76,16 @@ export function lpColumnWidths(
   actionPx: number,
   numbered = true,
   assetTakesSpare = false,
+  assetPx: number = LP_ASSET_PX,
 ): { widths: { base: string; lg: string }[]; indexAtLg: boolean } {
   const kept = columns.filter((column) => !column.wideOnly)
   const contentPx = (shown: readonly LpTableColumn[]) =>
-    LP_ASSET_PX + shown.reduce((sum, column) => sum + column.px, 0) + actionPx
+    assetPx + shown.reduce((sum, column) => sum + column.px, 0) + actionPx
   const indexAtLg = numbered && LP_INDEX_PX + contentPx(kept) <= LP_ROW_PX.lg
   const widthsAt = (shown: readonly LpTableColumn[], rowPx: number, indexed: boolean) => {
     const sized: EvenGapColumn[] = [
       ...(indexed ? [{ role: "fixed", width: LP_INDEX_PX } as EvenGapColumn] : []),
-      { role: "identity", width: LP_ASSET_PX },
+      { role: "identity", width: assetPx },
       ...shown.map((column): EvenGapColumn => ({ role: assetTakesSpare ? "fixed" : "figure", width: column.px })),
       { role: "fixed", width: actionPx },
     ]
@@ -111,6 +113,7 @@ export function LpTable({
   actionPx,
   numbered = true,
   assetTakesSpare = false,
+  assetPx,
   children,
 }: {
   columns: readonly LpTableColumn[]
@@ -121,11 +124,13 @@ export function LpTable({
   actionPx: number
   /** The Asset column takes the row's spare width, the figures their content's (`lpColumnWidths`). */
   assetTakesSpare?: boolean
+  /** The pair column's content width where its names are shorter than the three-token pools' (a loop's pair). */
+  assetPx?: number
   children: ReactNode
 }) {
   const { t } = useTranslation()
   const [expandAll, setExpandAll] = useState({ open: false, version: 0 })
-  const { widths, indexAtLg } = lpColumnWidths(columns, actionPx, numbered, assetTakesSpare)
+  const { widths, indexAtLg } = lpColumnWidths(columns, actionPx, numbered, assetTakesSpare, assetPx)
   const indexGivesWay = numbered && !indexAtLg && WIDE_ONLY_CLASS
   const indexCellClass = numbered ? cn(INDEX_CELL_CLASS, indexGivesWay) : null
   return (
@@ -155,7 +160,7 @@ export function LpTable({
           </th>
           {columns.map((column) => (
             <th key={column.id} className={cn(TABLE_HEADER_CELL_CLASS, "px-3", column.wideOnly && WIDE_ONLY_CLASS)}>
-              {column.label}
+              <FitLine>{column.label}</FitLine>
             </th>
           ))}
           <th className={cn(TABLE_HEADER_CELL_CLASS, "ps-0 pe-4 text-end")}>
@@ -228,11 +233,14 @@ export function LpFigure({
   label,
   value,
   caption,
+  captionFits = false,
   toneClassName,
 }: {
   label: ReactNode
   value: ReactNode
   caption?: ReactNode
+  /** The caption fits itself (its figure a FitFigure beside its words), so it keeps the size of its column's other captions. */
+  captionFits?: boolean
   toneClassName?: string
 }) {
   return (
@@ -249,7 +257,7 @@ export function LpFigure({
           smaller (a plain one goes compact, "Debt $10.85M", as FitFigure does). */}
       {caption != null ? (
         <div className={cn(TABLE_CAPTION_CLASS, "whitespace-nowrap")}>
-          {typeof caption === "string" ? <FitFigure value={caption} /> : <FitLine>{caption}</FitLine>}
+          {typeof caption === "string" ? <FitFigure value={caption} /> : captionFits ? caption : <FitLine>{caption}</FitLine>}
         </div>
       ) : null}
     </>

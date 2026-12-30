@@ -209,7 +209,7 @@ function BorrowSpokeGroup({ group }: { group: BorrowSpokeGroup }) {
     )
   return (
     <SpokeGroupSection header={<GroupTitle venue={group.venue} dex={group.dex} />}>
-      <LpTable columns={borrowColumns(t)} actionPx={LP_ACTION_PX.borrowAndChevron}>
+      <LpTable columns={borrowColumns(t)} actionPx={LP_ACTION_PX.manage}>
         {group.accounts.map((block, index) => (
           <BorrowAccountRow key={block.accountId} block={block} bands={bands} index={index} />
         ))}

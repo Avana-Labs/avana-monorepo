@@ -123,11 +123,11 @@ function loopColumns(t: (key: string) => string): LpTableColumn[] {
   return [
     { id: "collateral", label: t("Collateral"), px: 130 },
     { id: "net", label: t("Net APY"), px: 76 },
-    { id: "health", label: t("Health"), px: 80, wideOnly: true },
+    { id: "health", label: t("Health"), px: 80 },
   ]
 }
 
-/** From 1024 to 1279 the 595px row keeps the pair's two lines whole: Max leverage, which the Net APY's "at 3.42×" already sums up, shows from 1280. Each column is its content's width ("$17,482,961.37", the "Max leverage" label, "+12.34%" over "at 3.42×"), the Asset column the rest, so "Blue-chip · GHO debt" reads whole at 1280 and up. */
+/** From 1024 to 1279 the 700px row keeps the pair's two lines whole: Max leverage, which the Net APY's "at 3.42×" already sums up, shows from 1280. Each column is its content's width ("$17,482,961.37", the "Max leverage" label, "+12.34%" over "at 3.42×"), the Asset column the rest, so "Blue-chip · GHO debt" reads whole at 1280 and up. */
 function availableColumns(t: (key: string) => string): LpTableColumn[] {
   return [
     { id: "available", label: t("Available"), px: 126 },
@@ -208,7 +208,7 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
                   ))}
                 </ul>
               ) : (
-                <LpTable columns={loopColumns(t)} actionPx={LP_ACTION_PX.chipAndChevron}>
+                <LpTable columns={loopColumns(t)} actionPx={LP_ACTION_PX.manage}>
                   {group.rows.map((row, index) => (
                     <LoopAccountRow
                       key={row.position.id}
@@ -454,13 +454,15 @@ function LoopAccountRow({
           key="collateral"
           label={t("Collateral")}
           value={m(exact(position.collateralValueUsd))}
+          captionFits={liveDebt}
           caption={
             liveDebt ? (
-              <>
-                {debtBefore}
-                {debtFigure(false)}
-                {debtAfter}
-              </>
+              // The live figure goes compact beside its words ("Debt $17.52M") rather than the whole line drawing smaller.
+              <span className="flex min-w-0">
+                <span className="shrink-0 whitespace-pre">{debtBefore}</span>
+                <span className="min-w-0 flex-1">{debtFigure(true)}</span>
+                {debtAfter ? <span className="shrink-0 whitespace-pre">{debtAfter}</span> : null}
+              </span>
             ) : (
               t("Debt {amount}").replace("{amount}", m(summary(position.debtValueUsd)))
             )
