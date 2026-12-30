@@ -101,6 +101,8 @@ describe("read aloud", () => {
       pause() {}
     }
     vi.stubGlobal("Audio", FakeAudio)
+    // The speech plays from a blob URL, which the page's media policy allows (a data: URL is blocked).
+    vi.stubGlobal("URL", Object.assign(Object.create(URL), { createObjectURL: () => "blob:speech", revokeObjectURL: () => {} }))
   })
   afterEach(() => vi.unstubAllGlobals())
 
@@ -110,7 +112,7 @@ describe("read aloud", () => {
     fireEvent.click(screen.getByRole("button", { name: "Read aloud" }))
     await waitFor(() => expect(screen.getByRole("button", { name: "Stop reading" })).toBeInTheDocument())
     expect(speak).toHaveBeenCalledWith(expect.anything(), { threadId: "thread-1", messageId: "m-1", part: 0 })
-    await waitFor(() => expect(played).toEqual(["data:audio/mpeg;base64,QUJD"]))
+    await waitFor(() => expect(played).toEqual(["blob:speech"]))
     fireEvent.click(screen.getByRole("button", { name: "Stop reading" }))
     expect(screen.getByRole("button", { name: "Read aloud" })).toHaveAttribute("aria-pressed", "false")
   })
