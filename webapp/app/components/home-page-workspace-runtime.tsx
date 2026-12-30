@@ -57,7 +57,7 @@ function HomePageWorkspace({ initialMode }: { initialMode: HomeMode }) {
 
   return (
     <main className="bg-background">
-      <h1 className="sr-only">{t("Trade")}</h1>
+      <h1 className="sr-only">{t("Swap")}</h1>
       <HomeWorkspaceCard key={visit} mode={mode} onModeChange={setMode}>
         {mode === "swap" ? (
           <HomeSwapAction />

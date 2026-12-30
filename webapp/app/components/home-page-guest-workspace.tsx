@@ -43,7 +43,7 @@ export function HomePageGuestWorkspace() {
   return (
     <main className="bg-background">
       {/* The page's one title, in the reader's language: the nav's own name for this page. */}
-      <h1 className="sr-only">{t("Trade")}</h1>
+      <h1 className="sr-only">{t("Swap")}</h1>
       <HomeWorkspaceCard mode={mode} onModeChange={setMode}>
         <HomeSwapAction />
       </HomeWorkspaceCard>

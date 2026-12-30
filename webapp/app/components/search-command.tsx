@@ -63,7 +63,7 @@ type SearchResult = {
 }
 
 export const SEARCH_PAGES: ReadonlyArray<{ id: string; name: string; href: string; keywords?: readonly string[] }> = [
-  { id: "trade", name: "Trade", href: "/", keywords: ["home"] },
+  { id: "trade", name: "Swap", href: "/", keywords: ["home", "trade"] },
   { id: "swap", name: "Swap", href: SWAP_HREF, keywords: ["exchange"] },
   { id: "earn", name: "Earn", href: "/earn", keywords: ["lend", "deposit"] },
   { id: "borrow", name: "Borrow", href: "/borrow" },
