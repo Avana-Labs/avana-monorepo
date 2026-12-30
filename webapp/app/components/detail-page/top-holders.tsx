@@ -244,7 +244,9 @@ export function TopHoldersSection({
                         tokenPosition
                       ) : phoneFigure === "value" ? (
                         tokenSymbol ? (
-                          <span className={DETAIL_FIGURE_CLASS}>{compact(holder.valueUsd)}</span>
+                          <span className={cn(DETAIL_FIGURE_CLASS, "block min-w-0")}>
+                            <FitFigure value={compact(holder.valueUsd)} />
+                          </span>
                         ) : (
                           usdPosition
                         )
@@ -286,7 +288,10 @@ export function TopHoldersSection({
                           "sm:max-md:group-hover:rounded-e-radius-lg lg:max-xl:group-hover:rounded-e-radius-lg",
                         )}
                       >
-                        <span className={DETAIL_FIGURE_MUTED_CLASS}>{compact(holder.valueUsd)}</span>
+                        {/* Never cut: too long for its column, the value goes compact at full size. */}
+                        <span className={cn(DETAIL_FIGURE_MUTED_CLASS, "block min-w-0")}>
+                          <FitFigure value={compact(holder.valueUsd)} />
+                        </span>
                       </td>
                     ) : null}
                     <td

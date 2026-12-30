@@ -15,6 +15,7 @@ import {
   type TransactionPriceContext,
 } from "@/app/lib/detail-page/transaction-display"
 import { plainFigure } from "@/app/lib/currency/locale-digits"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 
 const AMOUNT_CLASS = "min-w-0 font-data text-[14px] font-normal tabular-nums tracking-normal text-foreground"
 
@@ -48,19 +49,21 @@ function TokenAmountWithIcon({ symbol, amount }: { symbol: string; amount: strin
   return (
     <div className="flex w-full items-center justify-start gap-1.5">
       <TokenIcon symbol={symbol} size="sm" className="size-5 shrink-0" />
-      <span className={AMOUNT_CLASS}>{amount}</span>
+      <span className={AMOUNT_CLASS}>
+        <FitFigure value={amount} />
+      </span>
     </div>
   )
 }
 
-/** A compact amount, then the whole symbol: where room runs short the amount gives way, never the symbol. */
+/** A compact amount, then the whole symbol: where room runs short the amount goes shorter, never the symbol. */
 function CompactTokenAmountWithIcon({ symbol, amount }: { symbol: string; amount: string }) {
   const quantity = Number(plainFigure(amount))
   return (
     <div className="flex w-full min-w-0 items-center justify-start gap-1.5">
       <TokenIcon symbol={symbol} size="sm" className="size-5 shrink-0" />
-      <span className={cn(AMOUNT_CLASS, "truncate")}>
-        {Number.isFinite(quantity) ? formatCompactTokenAmount(quantity) : amount}
+      <span className={AMOUNT_CLASS}>
+        <FitFigure value={Number.isFinite(quantity) ? formatCompactTokenAmount(quantity) : amount} />
       </span>
       {/* The space only separates them for a reader: a flex item's leading space never shows. */}
       <span className="shrink-0 font-data text-[14px] font-normal tracking-normal text-foreground">{` ${symbol}`}</span>
@@ -156,7 +159,7 @@ export function TransactionUsdCell({
   return (
     <div className={cn("flex w-full items-center justify-start", phoneFigure && PHONE_FIGURE_ALIGN)}>
       <span className={cn(AMOUNT_CLASS, "text-muted-foreground", phoneFigure && PHONE_FIGURE_TEXT)}>
-        {compact(usdValue)}
+        <FitFigure value={compact(usdValue)} />
       </span>
     </div>
   )

@@ -11,6 +11,7 @@ import { formatTokenPrice } from "@/app/lib/prices/format"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { humanPairRate } from "@/app/lib/borrow-detail/formatters"
 import { cn } from "@/lib/utils"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 type QuickStatLike = {
@@ -84,8 +85,9 @@ function StatsGrid({ stats, columns = 3 }: { stats: QuickStatLike[]; columns?: 3
               </span>
               {tooltip ? <ActionMetricHelp text={tooltip} topic={stat.label} /> : null}
             </div>
-            <div className="mt-1.5 font-data text-[20px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[22px]">
-              {stat.translateValue || stat.value === "Unlimited" ? t(stat.value) : serverCompactUsd(stat.value, ctx)}
+            {/* One size for every figure in the grid: too long for its column, it goes compact ("$5.30B"), never over its neighbour. */}
+            <div className="mt-1.5 block min-w-0 font-data text-[20px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[22px]">
+              <FitFigure value={stat.translateValue || stat.value === "Unlimited" ? t(stat.value) : serverCompactUsd(stat.value, ctx)} />
             </div>
             {stat.riskPremiumLabel ? (
               <div className="mt-1 font-data text-[13px] tabular-nums text-success rtl:text-right" data-testid="risk-premium-label">
