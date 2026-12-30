@@ -51,6 +51,9 @@ import {
   resolveActionAsk,
   type ActionAsk,
   withLoopLeverage,
+  ETH_SELL_REFUSED,
+  LOOP_WHOLE_LP_NOTE,
+  loopCardOn,
 } from "./lib/askAI/actionIntent"
 import { questionWords } from "./lib/askAI/quotes"
 import { asksRecentMove, loadPriceChart, priceChartArgsFromPrompt } from "./lib/askAI/priceChart"
@@ -86,7 +89,7 @@ import {
   stressPositionTool,
   createAskAITurnTools,
 } from "./askAIAgentTools"
-import { asksSomething, cardAsRun, cardInWords, cardOutcomesNote, CARD_REPLY_MS, confirmedAgain, portfolioCardFor, withCardNetwork } from "./lib/askAI/cardPolicy"
+import { asksSomething, cardAsRun, cardInWords, cardOutcomesNote, CARD_REPLY_MS, confirmedAgain, portfolioCardFor, withCardNetwork, sellsGasEth } from "./lib/askAI/cardPolicy"
 import { cardActionOf, yesNoAnyLanguage } from "./lib/askAI/yesNo"
 import { withShownMaxLtv } from "./lib/askAI/maxLtv"
 
@@ -794,10 +797,14 @@ const turnRun = {
         }
       }
     }
-    const [recentCards, lastMessages] = await Promise.all([
+    const [savedCards, lastMessages] = await Promise.all([
       ctx.runQuery(internal.askAITools.recentCardsForTurn, { turnId: turn.turnId }).catch(() => []),
       lastMessagesOf(ctx, turn.threadId).catch(() => []),
     ])
+    // A card the network's form cannot run as written is never run or shown again: an ETH sell is left out, a Loop's dollars dropped.
+    const recentCards = savedCards
+      .filter((card) => card.status === "done" || !sellsGasEth(card.payload, Boolean(turn.sandbox)))
+      .map((card) => ({ ...card, payload: loopCardOn(card.payload, Boolean(turn.sandbox)) }))
     const lastCard = recentCards[0]
     const lastAnswer = lastMessages.find((message) => message.role === "assistant")
     const lastReply = lastAnswer?.text ?? ""
@@ -936,7 +943,7 @@ const turnRun = {
     const cardReply =
       lastCard && lastCard.ageMs < CARD_REPLY_MS && !pickedAsk && !turn.attachments?.length ? yesNoAnyLanguage(ownWords, undefined, cardActionOf(lastCard.payload)) : null
     const answersCard = cardReply !== null && !asksSomething(lastReply)
-    const amended =
+    const amendedAsWritten =
       lastCard && cardReply === null && lastCard.ageMs < CARD_REPLY_MS && (lastCard.status === "waiting" || lastCard.status === "cancelled") && !pickedAsk && !actionAskFromPrompt(normalizeAskAIPrompt(ownWords))
         ? amendedCard(
             lastCard.payload,
@@ -944,12 +951,14 @@ const turnRun = {
             shareNamed(ownWords) ? (await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId }).catch(() => ({ snapshot: null }))).snapshot : null,
           )
         : null
+    const amended = amendedAsWritten && loopCardOn(amendedAsWritten, sandboxTurn)
+    const loopAmountRefused = amended !== amendedAsWritten
     const answerInEnglish = cardReply === null && isEnglishMessage(ownWords) && isNonEnglishPrompt(lastReply)
     let actionAsk =
       pickedAsk ?? (route.tools.includes("propose_action") || route.tools.includes("propose_swap") ? actionAskFromPrompt(asked) : null)
     try {
       // The card the new request replaces is retired, so one yes never leaves two live cards.
-      if (amendedTo && lastCard?.messageId !== undefined && lastCard.index !== undefined)
+      if (amendedTo && !sellsGasEth(amendedTo, sandboxTurn) && lastCard?.messageId !== undefined && lastCard.index !== undefined)
         await ctx.runMutation(internal.askAITools.settleCardForTurn, { turnId: turn.turnId, messageId: lastCard.messageId, index: lastCard.index, status: "replaced" })
       if (amended && lastCard) {
         if (lastCard.messageId !== undefined && lastCard.index !== undefined)
@@ -962,7 +971,7 @@ const turnRun = {
           financialKind: lastCard.kind,
           payload: amended,
           modelContext: { card: cardInWords({ payload: amended }), ...(amountWaits ? {} : cardFacts(facts)) },
-          guidance: `${amountWaits ? "They asked for a part of a figure that is not known here: the card below has not run." : "They changed the amount: the card below has the new one and has not run. Say in one short sentence what it would now do."} ${actionCardGuidance(facts, sandboxTurn, amountWaits, connected)}`,
+          guidance: `${amountWaits ? "They asked for a part of a figure that is not known here: the card below has not run." : loopAmountRefused ? `The card below is unchanged and has not run. ${LOOP_WHOLE_LP_NOTE}` : "They changed the amount: the card below has the new one and has not run. Say in one short sentence what it would now do."} ${actionCardGuidance(facts, sandboxTurn, amountWaits, connected)}`,
         }
       } else if (answersCard && lastCard) {
         const wantsAgain = cardReply === "confirm" && (lastCard.status === "waiting" || lastCard.status === "cancelled")
@@ -1187,7 +1196,33 @@ const turnRun = {
       ) {
         const { markets, listed } = await ctx.runQuery(internal.askAITools.loopMarketsForTurn, { turnId: turn.turnId })
         const pick = loopProposal(asked, markets)
-        if (pick) {
+        if (pick && !sandboxTurn) {
+          const targets = await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId })
+          const proposal = loopCardOn(pick.proposal, false)
+          const looped = targets.snapshot?.loops.some((row) => row.marketId === proposal.marketId && row.debtUsd > 0) ?? false
+          const facts = actionCardFacts(proposal, targets.snapshot, await feeRules())
+          // A running loop's form waits for its slider; any other opens at the market's own multiple.
+          const needsMultiple = connected && looped && !proposal.leverage
+          prefetched = {
+            toolName: "propose_action",
+            financialKind: "action",
+            payload: proposal,
+            modelContext: {
+              cardShown: "Loop",
+              pair: pick.pair,
+              ...(proposal.leverage ? { leverage: `${proposal.leverage}x` } : {}),
+              alreadyLooped: looped,
+              ...(needsMultiple ? {} : cardFacts(facts)),
+            },
+            guidance: [
+              needsMultiple
+                ? "They already have this loop. Ask in one short question which multiple they want; they can also set it on the card. Never say a yes runs it."
+                : "Tell them this would loop their whole pledged LP of this pair, at leverage when it is given.",
+              LOOP_WHOLE_LP_NOTE,
+              needsMultiple ? "" : actionCardGuidance(facts, false, undefined, connected),
+            ].filter(Boolean).join(" "),
+          }
+        } else if (pick) {
           // The wallet and the loop itself, so the reply states the card's own debt, health factor and fee.
           const targets = await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId })
           // "Using 0.1 ETH": in dollars, as the card's field is. An amount that cannot be read leaves the card empty and without its multiple, so a yes never moves the whole loop in its place.
@@ -1229,6 +1264,8 @@ const turnRun = {
             modelContext: { loopPairs: [...new Set(markets.map((row) => row.pair))].slice(0, 20) },
             guidance: "No Loop market here has the pair they named, so no card is shown. Say so in one sentence and name the closest pairs from loopPairs.",
           }
+      } else if (actionAsk && sellsGasEth(actionAsk, sandboxTurn)) {
+        prefetched = { toolName: "read_portfolio", payload: null, modelContext: { notSellable: "ETH" }, guidance: ETH_SELL_REFUSED }
       } else if (actionAsk) {
         const needsPositions = !(actionAsk.type === "swap" || (actionAsk.product === "lend" && actionAsk.kind === "deposit") || (actionAsk.product === "umbrella" && actionAsk.kind === "stake"))
         const targets =
@@ -1428,7 +1465,8 @@ const turnRun = {
         const needsPositions = !(ask.type === "swap" || (ask.product === "lend" && ask.kind === "deposit") || (ask.product === "umbrella" && ask.kind === "stake"))
         const targets = needsPositions ? await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId }) : { snapshot: null, wallet: false }
         const clause = JSON.stringify(mixed.clause.slice(0, 200))
-        if ("loading" in targets && targets.loading) mixedNote = `For ${clause}: ${POSITIONS_LOADING_MESSAGE}`
+        if (sellsGasEth(ask, sandboxTurn)) mixedNote = `The user also asked ${clause}. ${ETH_SELL_REFUSED}`
+        else if ("loading" in targets && targets.loading) mixedNote = `For ${clause}: ${POSITIONS_LOADING_MESSAGE}`
         else {
           const resolved = resolveActionAsk(ask, targets.snapshot)
           if (resolved.kind === "card") {

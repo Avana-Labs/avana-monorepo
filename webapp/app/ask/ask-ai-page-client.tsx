@@ -7,6 +7,7 @@ import {
   AskAIProposalPanelContext,
   asProposal,
   askedHere,
+  cardCannotRun,
   pendingCardOf,
   type AskAIProposal,
   type AskAIProposalOutcome,
@@ -1029,7 +1030,7 @@ export function persistedAssistantParts(
       const index = proposalIndex++
       const proposal = asProposal(entry.payload)
       const outcome = rich?.proposalOutcomes?.[String(index)]
-      if (proposal)
+      if (proposal && !cardCannotRun(proposal, outcome))
         parts.push({ type: "data", name: "action-proposal", data: { ...proposal, saved: { messageId, index, ...(outcome ? { outcome } : {}) } } })
       continue
     }

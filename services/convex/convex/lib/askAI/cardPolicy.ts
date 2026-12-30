@@ -31,6 +31,10 @@ export type PortfolioCardDecision = {
   show: boolean
 }
 
+/** Ethereum Sepolia's Swap form keeps ETH for gas and puts another token in its place. */
+export const sellsGasEth = (swap: { type?: unknown; from?: unknown }, sandbox: boolean): boolean =>
+  !sandbox && swap.type === "swap" && typeof swap.from === "string" && swap.from.trim().toLowerCase() === "eth"
+
 /** "replaced" is a card shown again further down: the newer copy is the one that runs, so one yes never leaves two live cards. */
 export type ProposalOutcome = { status: "running" | "done" | "cancelled" | "pending" | "replaced"; at: number; label?: string; fee?: string }
 

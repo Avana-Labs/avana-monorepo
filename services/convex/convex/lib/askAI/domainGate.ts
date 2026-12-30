@@ -3,11 +3,11 @@
 import { routeAaveTool, AAVE_MODEL_TOOLS, type AaveModelTool } from "./aaveRouting"
 import { HELD_ACTION_KINDS, actionAskFromPrompt, normalizeAskAIPrompt } from "./actionIntent"
 import { ASK_AI_CONFIG } from "./config"
-import { BORROW_WORDS, OWN_WORDS, RATE_WORDS, asksCostOrPay } from "./moneyWords"
+import { BORROW_WORDS, OWN_WORDS, RATE_WORDS, asksCostOrPay, asksBorrowPremium, asksSafestLp } from "./moneyWords"
 import { splitQuotedPrompt } from "./quotes"
 import { isPriceChartRequest } from "./priceChart"
 import { shocksFromPrompt } from "./sandboxSnapshot"
-import { namesAaveProtocol } from "./symbols"
+import { ASK_AI_PRICE_SYMBOLS, namesAaveProtocol } from "./symbols"
 export const ASK_AI_DOMAIN_CATEGORIES = [
   "avana",
   "lp_collateral",
@@ -540,6 +540,13 @@ const MARKET_NAMED_PATTERN = /\b(?:loops?|earn|borrow|markets?|pools?|spokes?)\b
 export const asksMarketPage = (message: string) =>
   OPEN_MARKET_PATTERN.test(message) && MARKET_NAMED_PATTERN.test(message) && !/\b(?:how|why|i|we|my|our|mine)\b/i.test(message) && !EXPLAINS_PATTERN.test(message)
 
+/** "What is the GHO borrow risk premium", in any language: a named token's figure. With no token it asks what a premium is. */
+const asksPremiumFigure = (message: string) =>
+  asksBorrowPremium(message) &&
+  !/\b(?:my|our|mine)\b/i.test(message) &&
+  !OWN_WORDS.test(message) &&
+  message.toLowerCase().split(/[^a-z0-9.]+/).some((word) => ASK_AI_PRICE_SYMBOLS.has(word.replace(/\.$/, "")))
+
 function routeQuestion(message: string): AskAITurnRoute {
   const normalized = normalizeAskAIPrompt(message.trim())
   const { category, intent, confidence } = classifyAskAIDomain(normalized)
@@ -573,6 +580,8 @@ function routeQuestion(message: string): AskAITurnRoute {
     return { ...plan(["read_portfolio", "propose_action"], 3, "fast"), toolChoice: { type: "tool", toolName: "read_portfolio" }, intent: "position" }
   if (SWAP_ACTION_PATTERN.test(normalized)) return { ...plan(["propose_swap"], 2, "fast"), intent: "market" }
   if (ACTION_PATTERN.test(normalized) || isLoopRequest(normalized)) return { ...plan(["propose_action"], 2, "fast"), intent: "position" }
+  if (!namesAave && (asksSafestLp(normalized) || asksPremiumFigure(normalized)) && !EXPLAINS_PATTERN.test(normalized))
+    return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
   if (!namesAave && asksMarketPage(normalized)) return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
   if (!namesAave && asksCheapestBorrow(normalized) && !MOVE_PATTERN.test(normalized))
     return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 import { v, type Infer } from "convex/values"
-import { BORROW_WORDS, DEPOSIT_WORDS, OWN_WORDS } from "./moneyWords.ts"
+import { BORROW_WORDS, DEPOSIT_WORDS, OWN_WORDS, asksBorrowPremium, asksSafestLp } from "./moneyWords.ts"
 import { sanitizeAaveData } from "./aaveMcp"
 import { ASK_AI_PRICE_SYMBOLS } from "./symbols"
 import { withShownMaxLtv } from "./maxLtv"
@@ -916,12 +916,59 @@ export function isStablecoinLoop(row: Pick<SandboxMarketRow, "kind" | "name" | "
 const APP_MARKET_PATH = /^\/(?:earn|borrow|loop)\/[a-z0-9.\-/]+(?:\?borrow=[a-z0-9.\-]+)?$/i
 export const appMarketPath = (path: string | undefined): string | undefined => (path && APP_MARKET_PATH.test(path) && !path.includes("..") ? path : undefined)
 
+const NOTE_NAMES_MAX = 900
+
+/** Names joined for one note, cut whole before the length the model reads. */
+function joinedNames(names: readonly string[]): string {
+  let text = ""
+  for (const [index, name] of names.entries()) {
+    if (text.length + name.length > NOTE_NAMES_MAX) return `${text}, and ${names.length - index} more`
+    text += `${text ? ", " : ""}${name}`
+  }
+  return text
+}
+
+const riskPremiumOf = (row: SandboxMarketRow) => row.riskPremiumPct ?? row.riskPremiumMinPct ?? 0
+const maxLtvOf = (row: SandboxMarketRow) => withShownMaxLtv({ maxLtvPct: row.maxLtvPct, liquidationThresholdPct: row.liquidationThresholdPct }).maxLtvPct ?? 0
+const lpKey = (row: SandboxMarketRow) => `${row.spoke ?? ""}|${row.collateral ?? ""}`
+
+/** Each LP market once, the lowest risk first: the highest Max LTV, then the lowest risk premium. */
+function safestLpRows(rows: readonly SandboxMarketRow[]): SandboxMarketRow[] {
+  const sorted = rows
+    .filter((row) => row.collateral && maxLtvOf(row) > 0)
+    .sort((a, b) => maxLtvOf(b) - maxLtvOf(a) || riskPremiumOf(a) - riskPremiumOf(b))
+  return [...new Map([...sorted].reverse().map((row) => [lpKey(row), row])).values()].reverse()
+}
+
+function safestLpNote(rows: readonly SandboxMarketRow[]): string {
+  const best = maxLtvOf(rows[0]!)
+  const top = rows.filter((row) => maxLtvOf(row) === best)
+  return `The lowest-risk LP is the one with the highest Max LTV, then the lowest risk premium. Of the LP markets here the highest Max LTV is ${best}%: ${joinedNames(top.map((row) => [row.collateral, row.spoke].filter(Boolean).join(" on ")))}. Answer with these and their Max LTV. A lower Max LTV marks a riskier LP: never name one as the safest.`
+}
+
+const STABLE_IN_ANY_LANGUAGE = /(?<!\p{L})(?:e?st[aá]b\p{L}*|est[aá]ve\p{L}*|стейбл\p{L}*|стабил\p{L}*)|稳定|穩定|ステーブル|스테이블/iu
+
+/** The premium a borrower pays on each Spoke row listed, in words: the figures stand in the note itself. */
+function premiumNotes(rows: readonly SandboxMarketRow[], prompt: string): string[] {
+  const priced = rows.filter((row) => row.kind === "borrow" && (row.riskPremiumPct !== undefined || row.riskPremiumMaxPct !== undefined))
+  const stable = STABLE_IN_ANY_LANGUAGE.test(prompt) ? priced.filter((row) => /\bstable\b/i.test(row.spoke ?? "")) : []
+  const figure = (row: SandboxMarketRow) =>
+    row.riskPremiumMinPct !== undefined && row.riskPremiumMaxPct !== undefined
+      ? `+${row.riskPremiumMinPct.toFixed(2)}% to +${row.riskPremiumMaxPct.toFixed(2)}%`
+      : `+${(row.riskPremiumPct ?? 0).toFixed(2)}%`
+  const lines = (stable.length ? stable : priced).map((row) => `${row.name} on ${row.spoke ?? "Borrow"}${row.collateral ? ` against ${row.collateral}` : ""} ${figure(row)}`)
+  if (!lines.length) return []
+  return [
+    `They ask for the borrow risk premium, and it is here${stable.length ? ", for the Spokes that take stable LPs" : ""}: ${joinedNames(lines)}. Answer with these figures, whatever language they ask in, and never say there is no data for it. A range depends on the LP pledged.`,
+  ]
+}
+
 function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, source: string) {
   const text = prompt.toLowerCase()
   const words = new Set(text.split(/[^a-z0-9.]+/).filter(Boolean))
   const wantsLoop = /\b(?:loops?|looping|leverage|multipl\w*)\b|(?<!\p{L})(?:boucles?|apalancamiento|levier|hebel\p{L}*|hefboom|alavancagem|kaldıraç\p{L}*|петл\p{L}*|плеч\p{L}*|الرافعة|लूप)(?!\p{L})|循环|循環|杠杆|槓桿|ループ|レバレッジ|루프|레버리지/u.test(text)
   // A risk premium is what a borrower pays: asked about one without a word for depositing, the question is about borrowing.
-  const premiumAsked = /\bpremiums?\b/.test(text) && !/\b(?:earn\w*|supply|supplying|deposit\w*|lend\w*)\b/.test(text) && !DEPOSIT_WORDS.test(text)
+  const premiumAsked = asksBorrowPremium(text)
   const wantsBorrow = !wantsLoop && (premiumAsked || /\b(?:borrow\w*|debt|loans?|draw cap|cheapest|spokes?)\b/.test(text) || BORROW_WORDS.test(text))
   const wantsYield = (/\b(?:earn\w*|yields?|apy|supply|supplying|deposit\w*|lend\w*|interest)\b/.test(text) || DEPOSIT_WORDS.test(text)) && !wantsBorrow
   const kindWanted = wantsLoop ? "loop" : wantsBorrow ? "borrow" : wantsYield ? "earn" : null
@@ -957,20 +1004,24 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
   const superlative = /\b(?:best|top|highest|lowest|cheapest|biggest|largest|most|least|rank\w*)\b/.test(text)
   // Every Loop on two stablecoins, whatever token each borrows, the Loop page's Stable Loops first: "the best loop for stablecoins" said USDC / GHO 22.81% beside USDC / USDT at 26.23%.
   const byLoopRate = (a: (typeof scored)[number], b: (typeof scored)[number]) => rate(a.row) - rate(b.row) || a.index - b.index
+  const safest = asksSafestLp(prompt) ? safestLpRows(rows) : []
   const stableLoops =
-    kindWanted === "loop" && STABLE_WORDS.test(text)
+    !safest.length && kindWanted === "loop" && STABLE_WORDS.test(text)
       ? [
           ...scored.filter((entry) => entry.row.kind === "loop" && entry.row.category === STABLE_LOOPS).sort(byLoopRate),
           ...scored.filter((entry) => entry.row.category !== STABLE_LOOPS && isStablecoinLoop(entry.row)).sort(byLoopRate),
         ]
       : []
   const wholeKind =
+    !safest.length &&
     kindWanted !== null &&
     (superlative || stableLoops.length > 0) &&
     (kindWanted === "loop" || !scored.some((entry) => entry.row.kind === kindWanted && entry.exact > 0))
   const collateralRows = wholeKind ? [] : scored.filter((entry) => entry.row.collateral && entry.exact > 0)
   const oneMarket = collateralRows.length > 0 && namesPairAsMarket(text, collateralRows[0]!.row.collateral!)
-  const relevant = stableLoops.length
+  const relevant = safest.length
+    ? safest.flatMap((row) => scored.filter((entry) => entry.row === row))
+    : stableLoops.length
     ? stableLoops
     : oneMarket
     ? [
@@ -983,10 +1034,10 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
           ...scored.filter((entry) => entry.named > 0 && entry.row.kind !== kindWanted),
         ]
       : scored.filter((entry) => (entry.named > 0 ? !kindWanted || entry.kind === 1 : wantsAll && entry.kind === 1))
-  const cap = relevant.length > 0 ? MARKET_ROWS_MAX : MARKET_ROWS_SHOWN
+  const cap = relevant.length > 0 && !safest.length ? MARKET_ROWS_MAX : MARKET_ROWS_SHOWN
   const shown = (relevant.length > 0 ? relevant : scored).slice(0, cap)
   const asksDeposit = !kindWanted || kindWanted === "earn" || /\b(?:earn\w*|yields?|supply|supplying|deposit\w*|lend\w*)\b/.test(text) || DEPOSIT_WORDS.test(text)
-  const earnRows = (oneMarket ? asksDepositRate(text) : asksDeposit) ? scored.filter((entry) => entry.row.kind === "earn" && entry.exact >= 2 && !shown.includes(entry)) : []
+  const earnRows = !safest.length && (oneMarket ? asksDepositRate(text) : asksDeposit) ? scored.filter((entry) => entry.row.kind === "earn" && entry.exact >= 2 && !shown.includes(entry)) : []
   const ranked = earnRows.length ? [...shown.slice(0, Math.max(0, cap - earnRows.length)), ...earnRows] : shown
   const scopeOf = { borrow: "asset", earn: "lend", loop: "multiply", umbrella: "umbrella" } as const
   const usd = (key: string, value: number | undefined) => (value === undefined ? {} : { [key]: cents(value) })
@@ -1002,6 +1053,8 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
     note: [
       `${source} In all there are ${counts} rows here and ${ranked.length} are listed: never call the listed ones all there are, or their number the total.${earnTotalsNote(rows)}`,
       `drawCapUsd is a Spoke's draw cap: call it the draw cap. pledgedUsd is all the LP pledged in that row's collateral market. A Borrow row's borrowApyPct is the borrow APY the Borrow page shows (call it the borrow APY, never an APY) and riskPremiumPct the collateral risk premium it shows beside it as "+X%", or riskPremiumMinPct and riskPremiumMaxPct the range it shows when the premium depends on the collateral ("+0.51–2.54%"). An Earn row's supplyApyPct is its deposit APY (say "deposit APY", never "supply APY") and riskPremiumPct the part of it borrowers' risk premiums pay, shown beside it as "+X%".`,
+      ...(safest.length ? [safestLpNote(safest)] : []),
+      ...(premiumAsked ? premiumNotes(ranked.map(({ row }) => row), prompt) : []),
       ...(loops
         ? [
             "A Loop row's netApyPct is the Net APY the Loop list shows, at its targetLeverage (say both), and maxLtvPct its Max LTV. That is the market at its highest multiple, never what the user's own loop earns: their loop's own multiple and Net APY are in their positions. Its borrowApyPct is the base borrow APY the Loop page shows and riskPremiumPct the \"+X%\" its risk premium adds beside it (\"5.02% APY + 1.30% risk premium\"): call it the borrow APY, never an APY.",

@@ -6,7 +6,8 @@ import type { Id } from "../../_generated/dataModel"
 import { internal } from "../../_generated/api"
 import { healthWatchName, positionsNamed, type WatchablePosition } from "./sandboxSnapshot"
 import { ASK_AI_PRICE_SYMBOLS } from "./symbols"
-import { CONNECT_FIRST_GUIDANCE } from "./actionIntent"
+import { CONNECT_FIRST_GUIDANCE, ETH_SELL_REFUSED, LOOP_WHOLE_LP_NOTE, loopCardOn } from "./actionIntent"
+import { sellsGasEth } from "./cardPolicy"
 
 /**
  * Ask AI's action tools. A proposal is structured intent only (what, which asset, how much, where): never calldata,
@@ -102,6 +103,14 @@ export function forVisitor<T extends { proposed: boolean }>(proposal: T, owner: 
   return proposal.proposed && !owner.sandbox && !owner.wallet ? { ...proposal, walletConnected: false as const, say: CONNECT_FIRST_GUIDANCE } : proposal
 }
 
+/** A proposal as its network's form can run it: no ETH sell and no dollar Loop amount off the Sandbox. */
+export function forNetwork<T extends { proposed: boolean; type?: unknown }>(proposal: T, sandbox: boolean): T | { proposed: false; message: string } | (T & { amountNote: string }) {
+  if (!proposal.proposed) return proposal
+  if (sellsGasEth(proposal, sandbox)) return { proposed: false as const, message: ETH_SELL_REFUSED }
+  const card = loopCardOn(proposal, sandbox)
+  return card === proposal ? proposal : { ...card, amountNote: LOOP_WHOLE_LP_NOTE }
+}
+
 export function sameActiveCheckin(description: string, rows: ReadonlyArray<{ description: string; paused: boolean }>) {
   return rows.some((row) => !row.paused && row.description === description)
     ? { ok: true as const, alreadySet: true as const, description, say: "This check-in was already on, so nothing was added. Say in one sentence that it is already set, with what it watches." }
@@ -117,13 +126,19 @@ export function createAskAIActionTools(turnId: Id<"askAITurns">) {
       description:
         "Propose an action on Avana's own contracts (Lend deposit/withdraw, Borrow supply/borrow/repay/remove/claim, Loop loop/deleverage/close, Umbrella stake/cooldown/unstake/claim). Returns intent only; the app shows its action card prefilled and the user confirms in their wallet. Use asset and market ids from search_markets or the portfolio.",
       inputSchema: proposeActionInput,
-      execute: async (ctx, input): Promise<unknown> => forVisitor(proposeAction(input), await ownerOf(ctx)),
+      execute: async (ctx, input): Promise<unknown> => {
+        const owner = await ownerOf(ctx)
+        return forVisitor(forNetwork(proposeAction(input), owner.sandbox), owner)
+      },
     }),
     propose_swap: createTool({
       description:
         "Propose a token swap. Returns intent only; the app shows its Swap form prefilled (best route for the network) and the user confirms in their wallet. Token ids are lowercase symbols like eth, usdc.",
       inputSchema: proposeSwapInput,
-      execute: async (ctx, input): Promise<unknown> => forVisitor(proposeSwap(input), await ownerOf(ctx)),
+      execute: async (ctx, input): Promise<unknown> => {
+        const owner = await ownerOf(ctx)
+        return forVisitor(forNetwork(proposeSwap(input), owner.sandbox), owner)
+      },
     }),
     create_checkin: createTool({
       description:

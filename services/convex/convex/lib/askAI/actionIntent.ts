@@ -816,7 +816,7 @@ export type ActionCardFacts = {
   blockers: string[]
 }
 
-type CardLike = { type: "action" | "swap"; product?: string; kind?: string; assetId?: string; from?: string; amount?: string; marketId?: string; leverage?: string }
+type CardLike = { type: "action" | "swap"; product?: string; kind?: string; assetId?: string; from?: string; amount?: string; marketId?: string; leverage?: string; label?: string }
 
 const FEE_ACTIONS_BY_CARD: Readonly<Record<string, FeeAction>> = {
   swap: "swap",
@@ -901,6 +901,21 @@ export function withLoopLeverage<T extends CardLike>(proposal: T, snapshot: Sand
   return { ...proposal, leverage: String(Number(leverage.toFixed(2))) }
 }
 
+/** On a chain a Loop works on the whole LP pledged in its market: its form takes a multiple, never dollars. */
+export const LOOP_WHOLE_LP_NOTE =
+  "On this network a loop works on the whole LP pledged in that market, so a dollar amount cannot be set: they choose the multiple alone. If they gave an amount, say in a few words that it cannot be set and that the whole LP is looped. Never say that amount goes in, is looped or is used."
+
+/** A Loop card as its network's form can run it: off the Sandbox with no dollar amount. */
+export function loopCardOn<T extends object>(proposal: T, sandbox: boolean): T {
+  const card = proposal as { product?: unknown; kind?: unknown; amount?: unknown }
+  if (sandbox || card.product !== "loop" || card.kind !== "loop" || card.amount === undefined) return proposal
+  const { amount: _amount, ...rest } = card
+  return rest as T
+}
+
+export const ETH_SELL_REFUSED =
+  "ETH cannot be sold in a swap on Ethereum Sepolia: it stays in the wallet to pay for gas. No card is shown. Say so in one sentence, then that they can swap WETH or another token they hold. Never name another token as the one being sold in its place."
+
 export function cardNeedsAmount(proposal: CardLike): boolean {
   if (proposal.amount) return false
   if (proposal.type === "swap" || proposal.product === "lend") return true
@@ -970,7 +985,14 @@ export function actionCardFacts(
     const left = stake && cooldownLeft(stake, snapshot.asOf).cooldownLeft
     if (left) facts.blockers.push(`Cooldown running: ${left} left before ${stake.symbol} can be unstaked`)
   }
-  if (snapshot && proposal.product === "loop" && proposal.kind === "loop" && proposal.marketId && !unread(snapshot, "wallet")) {
+  if (snapshot?.source === "wallet" && proposal.product === "loop" && proposal.kind === "loop" && proposal.marketId && !unread(snapshot, "loop") && !unread(snapshot, "borrow")) {
+    // On a chain the loop is built on a pledged LP, never on a token from the wallet.
+    const pair = snapshot.markets?.find((row) => row.kind === "loop" && row.slug === proposal.marketId)?.name ?? proposal.label
+    const plain = (name: string) => pairSymbols(name).map((token) => token.toLowerCase().replace(/^w(eth|btc)$/, "$1")).sort().join("/")
+    const pledged = [...snapshot.loops, ...snapshot.borrow].some((row) => row.marketId === proposal.marketId || (pair && row.collateralUsd > 0 && plain(row.pair) === plain(pair)))
+    if (pair && !pledged) facts.blockers.push(`No ${pair} LP is pledged yet: they get or pledge one first`)
+  }
+  if (snapshot && snapshot.source !== "wallet" && proposal.product === "loop" && proposal.kind === "loop" && proposal.marketId && !unread(snapshot, "wallet")) {
     const held = snapshot.loops.find((row) => row.marketId === proposal.marketId)
     const collateral = pairSymbols(held?.pair ?? snapshot.markets?.find((row) => row.kind === "loop" && row.slug === proposal.marketId)?.name ?? "")[0]
     if (collateral) {

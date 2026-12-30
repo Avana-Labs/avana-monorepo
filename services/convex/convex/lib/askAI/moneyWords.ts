@@ -18,5 +18,25 @@ export const RATE_WORDS = new RegExp(
   "iu",
 )
 
+/** "Prima de riesgo", "prime de risque": what a borrower pays on top of the rate for the collateral pledged. */
+export const PREMIUM_WORDS =
+  /(?<!\p{L})(?:primas?(?: de riesgo)?|primes? de risque|pr[êée]mios? de risco|risikoprämie\p{L}*|risikoaufschl\p{L}*|risicopremie\p{L}*|risk primi\p{L}*|premi risiko|преми\p{L}* за риск|علاوة (?:ال)?مخاطر|जोखिम प्रीमियम)(?!\p{L})|风险溢价|風險溢價|リスク・?プレミアム|(?:위험|리스크) ?프리미엄/iu
+
+/** A question about the premium, in any language, with no word for depositing: what a borrower pays. */
+export const asksBorrowPremium = (text: string) =>
+  PREMIUM_WORDS.test(text) || (/\bpremiums?\b/i.test(text) && !/\b(?:earn\w*|supply|supplying|deposit\w*|lend\w*)\b/i.test(text) && !DEPOSIT_WORDS.test(text))
+
+const SAFEST_WORDS =
+  /\b(?:safest|least risky|less risky|most secure|(?:lowest|least|smallest)[- ]+risk)\b|(?<!\p{L})(?:m[áa]s segur\p{L}*|menos (?:riesgo\p{L}*|arriesgad\p{L}*|arriscad\p{L}*|risco)|(?:menor|m[áa]s bajo) (?:riesgo|risco)|mais segur\p{L}*|(?:plus|moins) (?:s[ûu]r\p{L}*|risqu\p{L}*)|sicherst\p{L}*|(?:geringst|niedrigst|kleinst)\p{L}* risiko|veiligst\p{L}*|laagste risico|paling aman|risiko (?:terendah|terkecil)|en güvenli|en düşük risk\p{L}*|сам\p{L}* (?:безопасн|надёжн|надежн)\p{L}*|наименее рискован\p{L}*|الأكثر أمان\p{L}*|الأقل مخاطر\p{L}*|सबसे (?:सुरक्षित|कम जोखिम))|最安全|最低风险|风险最低|風險最低|最も安全|一番安全|リスクが(?:最も|一番)低|가장 안전|위험이 가장 (?:낮|적)/iu
+const LP_WORDS =
+  /(?<![a-z])(?:lps?|pools?|liquidity|collaterals?|pledg\w*)(?![a-z])|\bborrow against\b|(?<!\p{L})(?:garant[ií]as?|colateral\p{L}*|collat[ée]ra\p{L}*|sicherheit\p{L}*|onderpand|teminat\p{L}*|jaminan|agunan|залог\p{L}*)(?!\p{L})|抵押|担保|담보/iu
+
+/** "The lowest-risk LP to borrow against": the LP markets by Max LTV, the highest first. Never a question about the LPs the asker holds, or about Earn, Loop or Umbrella. */
+export const asksSafestLp = (text: string) =>
+  SAFEST_WORDS.test(text) &&
+  LP_WORDS.test(text) &&
+  !OWN_WORDS.test(text) &&
+  !/\b(?:my|our|mine|(?:i|we) (?:have|hold|own)|earn\w*|deposit\w*|lend\w*|loop\w*|umbrella|stak\w*)\b/i.test(text)
+
 export const asksCostOrPay = (text: string) =>
   !OWN_WORDS.test(text) && ((BORROW_WORDS.test(text) && COST_WORDS.test(text)) || (DEPOSIT_WORDS.test(text) && PAYS_WORDS.test(text)))
