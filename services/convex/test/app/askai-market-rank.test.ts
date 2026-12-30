@@ -3,8 +3,9 @@
 // Ask AI's market search ranks rows before it cuts them to the limit.
 
 import { describe, expect, test } from "vitest"
-import { marketRowScore, marketsForQuestion } from "../../convex/askAITools"
+import { asksBorrowRows, chainBorrowRows, marketRowScore, marketsForQuestion } from "../../convex/askAITools"
 import { routeAskAITurn } from "../../convex/lib/askAI/domainGate"
+import { pageMarketsAnswer } from "../../convex/lib/askAI/sandboxSnapshot"
 
 describe("marketRowScore", () => {
   test("puts a USDC row with a borrow APY ahead of supply-only USDC rows for a borrow question", () => {
@@ -58,6 +59,62 @@ describe("marketsForQuestion", () => {
     const picked = marketsForQuestion(rows, ["avana", "list"], { borrow: false, yield: false, list: true }, 5)
     expect(picked.map((row) => row.slug)).toEqual(rows.map((row) => row.slug))
   })
+})
+
+// The same risk premium question gave the Spoke card on Sandbox and the model's own table on Sepolia, whose guest sends no page rows.
+describe("a chain turn's Borrow rows with no page rows", () => {
+  const chainId = 11155111
+  const world = {
+    content: [
+      { scope: "spoke", chainId, key: "0xaaa", name: "Uniswap v3 Correlated ETH" },
+      { scope: "spoke", chainId, key: "0xbbb", name: "Uniswap v4 Loop Stable" },
+    ],
+  } as unknown as Parameters<typeof chainBorrowRows>[0]
+  const rows = [
+    { scope: "asset", slug: "gho-a", symbol: "GHO", chainId, spokeId: "0xaaa", borrowAprPct: 5.31, borrowedUsd: 198322, path: "/borrow/sepolia/uniswap-v3-correlated-eth/gho" },
+    { scope: "asset", slug: "gho-b", symbol: "GHO", chainId, spokeId: "0xbbb", borrowAprPct: 5.31, borrowedUsd: 191137 },
+    { scope: "pool", slug: "pool-1", chainId, spokeId: "0xaaa", premiumBps: 1500 },
+    { scope: "pool", slug: "pool-2", chainId, spokeId: "0xaaa", premiumBps: 1800 },
+    { scope: "pool", slug: "pool-3", chainId, spokeId: "0xbbb", premiumBps: 1500 },
+    { scope: "lend", slug: "lend-gho", symbol: "GHO", chainId, supplyApyPct: 2.93 },
+  ]
+
+  test("are the Borrow list's Spoke rows: APY, the premium beside it, named by Spoke", () => {
+    expect(chainBorrowRows(world, rows)).toEqual([
+      {
+        kind: "borrow",
+        name: "GHO",
+        slug: "gho-a",
+        spoke: "Uniswap v3 Correlated ETH",
+        path: "/borrow/sepolia/uniswap-v3-correlated-eth/gho",
+        borrowApyPct: 5.45,
+        riskPremiumMinPct: expect.any(Number),
+        riskPremiumMaxPct: expect.any(Number),
+        borrowedUsd: 198322,
+      },
+      { kind: "borrow", name: "GHO", slug: "gho-b", spoke: "Uniswap v4 Dynamic Stable", borrowApyPct: 5.45, riskPremiumPct: expect.any(Number), borrowedUsd: 191137 },
+    ])
+  })
+
+  test("answer as page rows do, every Spoke a row with its premium", () => {
+    const answer = pageMarketsAnswer(chainBorrowRows(world, rows), "What is the risk premium to borrow GHO?")
+    expect(answer).toMatchObject({ pageRows: true, dataSource: "onchain" })
+    expect(answer.markets.map((row) => [row.kind, row.venueLabel])).toEqual([
+      ["borrow", "Uniswap v3 Correlated ETH"],
+      ["borrow", "Uniswap v4 Dynamic Stable"],
+    ])
+    expect(answer.note.join(" ")).toMatch(/They ask for the borrow risk premium, and it is here: GHO on Uniswap v3 Correlated ETH \+\d/)
+  })
+
+  test.each(["What is the risk premium to borrow GHO?", "Cheapest place to borrow USDC?", "Which Spoke has the lowest risk premium?", "¿Cuál es la prima de riesgo para pedir prestado GHO?"])(
+    "read for %s",
+    (question) => expect(asksBorrowRows(question)).toBe(true),
+  )
+
+  test.each(["Best Earn rate for GHO", "Max LTV to borrow against WETH/USDC", "Best loop for stablecoins", "Umbrella APY"])(
+    "left to the market search for %s",
+    (question) => expect(asksBorrowRows(question)).toBe(false),
+  )
 })
 
 describe("routing a request for the market list", () => {

@@ -33,7 +33,10 @@ import {
   standingContext,
   type SandboxSnapshot,
   watchablePositions,
+  appMarketPath,
+  SANDBOX_SNAPSHOT_LIMITS,
 } from "./lib/askAI/sandboxSnapshot"
+import { asksBorrowPremium, BORROW_WORDS, DEPOSIT_WORDS } from "./lib/askAI/moneyWords"
 import { chainActivity, chainSnapshot } from "./lib/askAI/chainSnapshot"
 import { turnSnapshot } from "./lib/askAI/turnSnapshot"
 import { ASK_AI_PRICE_SYMBOLS } from "./lib/askAI/symbols"
@@ -512,6 +515,56 @@ export function asksOtherProtocol(text: string): boolean {
   return /\b(?:aave|compound|morpho|spark)\b/i.test(text) && !/\bavana\b/i.test(text)
 }
 
+type PageMarketRow = NonNullable<SandboxSnapshot["markets"]>[number]
+
+const BORROW_ROW_WORDS = /\b(?:borrow\w*|debt|loans?|cheapest|spokes?)\b/i
+// LP, Leverage, Umbrella and Earn rows are built by the pages from more than the Borrow list holds: those questions keep the market search.
+const OTHER_ROW_WORDS =
+  /\b(?:lps?|pools?|pairs?|collateral|pledg\w*|ltv|liquidation|loops?|looping|leverage|multipl\w*|umbrella|earn\w*|deposit\w*|suppl\w*|lend\w*|yields?)\b|[a-z0-9.]+\s*\/\s*[a-z0-9.]+/i
+
+/** A question the Borrow list's Spoke rows answer: a borrow rate, its risk premium, the cheapest Spoke. */
+export const asksBorrowRows = (text: string): boolean =>
+  (asksBorrowPremium(text) || BORROW_ROW_WORDS.test(text) || BORROW_WORDS.test(text)) && !OTHER_ROW_WORDS.test(text) && !DEPOSIT_WORDS.test(text)
+
+const finiteOrUndefined = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : undefined)
+const cutText = (value: string) => value.slice(0, SANDBOX_SNAPSHOT_LIMITS.text)
+
+/**
+ * The Borrow list's Spoke rows, as a chain tab sends them, from the backend's own markets: the borrow APY and the
+ * "+X%" the list shows (`withPageRates`), named by Spoke. A turn with no page rows (a Sepolia guest's) gets the same
+ * answer and card as one with them, never the bare market rows.
+ */
+export function chainBorrowRows(
+  world: Parameters<typeof spokeNameOf>[0],
+  rows: ReadonlyArray<Parameters<typeof withPageRates>[0][number] & { name?: string; spokeId?: string; borrowedUsd?: number; path?: string }>,
+): PageMarketRow[] {
+  return withPageRates(rows, rows).flatMap((row): PageMarketRow[] => {
+    if (row.scope !== "asset" || !row.slug || !row.symbol) return []
+    const named = row.spokeId && row.chainId !== undefined ? spokeNameOf(world, row.chainId, row.spokeId) : undefined
+    // As the Borrow list names a Spoke (webapp `borrowSpokeName`).
+    const spoke = named?.trim().replace(/\bLoop\b/, "Dynamic").replace(/\s+LPs?$/i, "").trim()
+    const path = appMarketPath(row.path)
+    const rated = row as typeof row & { borrowApyPct?: number; riskPremiumPct?: number; riskPremiumMinPct?: number; riskPremiumMaxPct?: number }
+    const figures = {
+      borrowApyPct: finiteOrUndefined(rated.borrowApyPct),
+      riskPremiumPct: finiteOrUndefined(rated.riskPremiumPct),
+      riskPremiumMinPct: finiteOrUndefined(rated.riskPremiumMinPct),
+      riskPremiumMaxPct: finiteOrUndefined(rated.riskPremiumMaxPct),
+      borrowedUsd: finiteOrUndefined(row.borrowedUsd),
+    }
+    return [
+      {
+        kind: "borrow",
+        name: cutText(row.symbol),
+        slug: cutText(row.slug),
+        ...(spoke ? { spoke: cutText(spoke) } : {}),
+        ...(path && path.length <= SANDBOX_SNAPSHOT_LIMITS.text ? { path } : {}),
+        ...Object.fromEntries(Object.entries(figures).filter(([, value]) => value !== undefined)),
+      },
+    ]
+  })
+}
+
 export const searchMarketsForTurn = internalQuery({
   args: { turnId: v.id("askAITurns"), query: v.string(), limit: v.optional(v.number()) },
   handler: async (ctx, { turnId, query: text, limit }) => {
@@ -523,8 +576,14 @@ export const searchMarketsForTurn = internalQuery({
     const sandbox = turn.sandboxSnapshot && !priceQuestion && !otherProtocol ? sandboxMarkets(turn.sandboxSnapshot, text) : null
     if (sandbox) return sandbox
     if (!otherProtocol && asksUmbrellaRates(text)) return { ...pageMarketsAnswer(turn.pageMarkets ?? [], text, turn.sandboxSnapshot), providerData: [] }
-    const chain = await searchMarketsFor(ctx, { query: text, limit })
     const inSandbox = turn.sandboxSnapshot && turn.sandboxSnapshot.source !== "wallet"
+    // No page rows on a chain turn: the Borrow list's rows from the backend's own markets, as a tab with them answers.
+    if (!inSandbox && !turn.pageMarkets?.length && !priceQuestion && !otherProtocol && asksBorrowRows(text)) {
+      const world = await loadWorld(ctx)
+      const rows = chainBorrowRows(world, await snapshotRows(ctx, world, Math.floor(Date.now() / 1000)))
+      if (rows.length) return { ...pageMarketsAnswer(rows, text), providerData: [] }
+    }
+    const chain = await searchMarketsFor(ctx, { query: text, limit })
     if (turn.pageMarkets?.length && !inSandbox && !priceQuestion && !otherProtocol)
       return { ...pageMarketsAnswer(turn.pageMarkets, text), providerData: chain.providerData }
     // In Sandbox the chain's Avana markets are Sepolia's, never the Sandbox's: only prices and reference rows stay.
