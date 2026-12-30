@@ -54,9 +54,13 @@ export async function readAskAIAnswer({ threadId, messageId, text }: { threadId:
     const spoken = threadId ? await askAIDetachedAction(api.askAIVoice.speak, { threadId, messageId, part }).catch(() => null) : null
     if (stopped || reading?.key !== key) return true
     if (!spoken || "error" in spoken) return false
-    audio = new Audio(`data:audio/mpeg;base64,${spoken.audioBase64}`)
+    // A blob, not a data: address: the page's media policy plays only its own and blob: sources.
+    const bytes = Uint8Array.from(atob(spoken.audioBase64), (char) => char.charCodeAt(0))
+    const src = URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }))
+    audio = new Audio(src)
     setReading({ key, state: "playing", stop: () => void ((stopped = true), audio?.pause()) })
     audio.onended = () => {
+      URL.revokeObjectURL(src)
       if (stopped || reading?.key !== key) return
       if (part + 1 < spoken.parts) void playPart(part + 1)
       else setReading(null)
