@@ -208,26 +208,18 @@ function UmbrellaPositionCard({
   const status = cooldownStatus(position)
   return (
     <MarketMobileCard onClick={() => onSelectMarket(entry.id)}>
-      {/* The table's row on a phone, on the same scale: the shared asset cell. */}
+      {/* The table's row on a phone, on the same scale as the asset cell. */}
       <MarketMobileCardHeader
-        identity={
-          <AssetCell
-            icon={<TokenIcon symbol={market.symbol} size="md" />}
-            name={
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className="truncate">{`${market.symbol} ${t("reserve")}`}</span>
-                <CooldownTag status={status} />
-              </span>
-            }
-            caption={reserveCaption(market.assetName)}
-          />
+        icon={<TokenIcon symbol={market.symbol} size="md" />}
+        name={
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate">{`${market.symbol} ${t("reserve")}`}</span>
+            <CooldownTag status={status} />
+          </span>
         }
-        metric={
-          <>
-            <div className={TABLE_CELL_NUMERIC_CLASS}>{masked(formatPct(market.rewardApr))}</div>
-            <div className={TABLE_CAPTION_CLASS}>{t("Reward APY")}</div>
-          </>
-        }
+        caption={reserveCaption(market.assetName)}
+        value={masked(formatPct(market.rewardApr))}
+        valueCaption={t("Reward APY")}
       />
       <MarketMobileStatList>
         <MarketMobileStatRow
