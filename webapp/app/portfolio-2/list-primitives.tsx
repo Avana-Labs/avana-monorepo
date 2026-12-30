@@ -14,7 +14,8 @@ import { cn } from "@/lib/utils"
 export function ListHeading({ title, note }: { title: string; note?: ReactNode }) {
   return (
     <div className="mb-3 flex items-baseline justify-between gap-3">
-      <h3 className={SECTION_TITLE_CLASS}>{title}</h3>
+      {/* The page has one h1 above it, so a section title is an h2. */}
+      <h2 className={cn(SECTION_TITLE_CLASS, "leading-[1.35]")}>{title}</h2>
       {/* A quiet note in the caption's grey. */}
       {note ? <span className="text-end text-[13px] text-muted-foreground">{note}</span> : null}
     </div>
