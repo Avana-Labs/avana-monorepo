@@ -10,6 +10,23 @@ const WHAT_DO_I_HOLD = /\bwhat\s+do\s+i\s+(?:hold|own|have)\b/i
 const ANALYZE = /\b(?:analy[sz]e|review|assess|go\s+(?:over|through))\b[^.?!]{0,30}\bmy\s+(?:positions?|portfolio|holdings?)\b/i
 const ALL_POSITIONS = /\ball\s+(?:of\s+)?my\s+(?:positions|holdings|assets|balances)\b/i
 
+// The same requests in the app's other languages: a verb asking to see beside the holdings, or "what do I hold".
+const HOLDINGS_IN_OTHER_LANGUAGES = [
+  /(?<!\p{L})(?:mu[eé]str\p{L}*|mostrar|enseña\p{L}*|lista\p{L}*|ver|analiz\p{L}*|desglos\p{L}*)(?!\p{L}).{0,40}(?:cartera|portafolio|posiciones|tenencias|saldos|activos)|(?<!\p{L})qu[eé] tengo(?!\p{L})/iu,
+  /(?<!\p{L})(?:montr\p{L}*|affich\p{L}*|liste\p{L}*|voir|analys\p{L}*|détaill\p{L}*).{0,40}(?:portefeuille|positions|avoirs|soldes|actifs)|qu['’]est-ce que (?:je détiens|j['’]ai)|qu['’]y a-t-il dans mon portefeuille/iu,
+  /(?<!\p{L})(?:mostr[ae]\p{L}*|list[ae]\p{L}*|ver|analis\p{L}*|detalh\p{L}*).{0,40}(?:carteira|portf[óo]lio|posições|saldos|ativos)|(?<!\p{L})o que (?:eu )?tenho(?!\p{L})/iu,
+  /(?<!\p{L})(?:zeig\p{L}*|liste\p{L}*|analysier\p{L}*)(?!\p{L}).{0,40}(?:portfolio|positionen|bestände|guthaben)|(?:portfolio|positionen|bestände).{0,30}(?:anzeigen|aufschlüsseln)|was (?:halte|besitze|habe) ich|was ist in meine[mr] (?:portfolio|wallet)/iu,
+  /(?<!\p{L})(?:toon|laat|bekijk|analyseer|overzicht).{0,40}(?:portefeuille|portfolio|posities|saldi|tegoeden)|wat (?:heb|bezit) ik/iu,
+  /(?:tampilkan|lihat|daftar|rincian|analisis).{0,40}(?:portofolio|posisi|aset|saldo)|apa (?:saja )?yang saya (?:punya|miliki|pegang)/iu,
+  /(?:portföy|pozisyon|varlık|varlığ|bakiye).{0,30}(?:göster|listele|incele|analiz|dökümü)|neyim var|nelere sahibim/iu,
+  /(?<!\p{L})(?:покаж\p{L}*|выведи\p{L}*|перечисл\p{L}*|проанализир\p{L}*|разбивк\p{L}*).{0,40}(?:портфел|позици|актив|баланс)|что у меня (?:есть|в портфеле)/iu,
+  /(?:أظهر|اعرض|أرني|عرض|حلل|تفاصيل).{0,30}(?:محفظ|مراكز|أصول|أرصد)|ماذا (?:أملك|لدي)/u,
+  /(?:पोर्टफोलियो|पोज़ीशन|पोजीशन|पोज़िशन|होल्डिंग|बैलेंस|एसेट).{0,30}(?:दिखा|बताओ|बताएं|सूची|विश्लेषण)|मेरे पास क्या/u,
+  /(?:ポートフォリオ|ポジション|保有|資産|残高).{0,15}(?:見せ|表示|一覧|内訳|分析|教え)|何を(?:持って|保有して)/u,
+  /(?:포트폴리오|포지션|보유|자산|잔액).{0,15}(?:보여|목록|내역|분석|알려)|(?:무엇|뭐|뭘).{0,6}(?:갖고|가지고|보유)/u,
+  /(?:显示|查看|列出|分析|看看|看一下).{0,10}(?:投资组合|持仓|仓位|资产|余额)|(?:投资组合|持仓).{0,6}(?:明细|概览)|我(?:持有|有)(?:什么|哪些)/u,
+]
+
 export type PortfolioCardDecision = {
   show: boolean
 }
@@ -42,7 +59,8 @@ export function portfolioCardFor(question: string | undefined): PortfolioCardDec
     WHATS_IN.test(text) ||
     WHAT_DO_I_HOLD.test(text) ||
     ANALYZE.test(text) ||
-    ALL_POSITIONS.test(text)
+    ALL_POSITIONS.test(text) ||
+    HOLDINGS_IN_OTHER_LANGUAGES.some((pattern) => pattern.test(text))
   return { show }
 }
 
