@@ -74,12 +74,12 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(rows.map((row) => row.querySelector("[data-hot-market-change]") !== null)).toEqual([false, true])
   })
 
-  // The only green in a row is its change; no "+X%" after a Deposit APY, so the trend is longer.
-  it("names a Deposit APY with no green premium after it", () => {
+  // The only green in a row is its change; no "+X%" after an Earn market, so the trend is longer.
+  it("names an Earn market with no green premium after it", () => {
     state.result = { markets: [{ ...market("usdg", 2.78), name: "USDG", priceUsd: 1 }], loading: false }
     render(<HotMarketsCard />)
     const row = screen.getByTestId("hot-markets").querySelector("a")!
     expect(row.querySelector("[data-testid='risk-premium-label']")).toBeNull()
-    expect(row.querySelector("[data-hot-market-caption]")?.textContent).toMatch(/^Deposit APY/)
+    expect(row.querySelector("[data-hot-market-caption]")?.textContent).toMatch(/^Earn/)
   })
 })

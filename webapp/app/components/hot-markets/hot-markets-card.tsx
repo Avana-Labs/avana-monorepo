@@ -150,18 +150,18 @@ function MarketIcon({ symbols }: { symbols: readonly string[] }) {
   )
 }
 
-const HOT_MARKET_RATE_LABELS: Readonly<Record<HotMarketProduct, string>> = {
-  loop: "Net APY",
-  borrow: "Fee APY",
-  umbrella: "Reward APY",
-  lend: "Deposit APY",
+const HOT_MARKET_PRODUCT_LABELS: Readonly<Record<HotMarketProduct, string>> = {
+  loop: "Leverage",
+  borrow: "Borrow",
+  umbrella: "Umbrella",
+  lend: "Earn",
 }
 
 function HotMarketRow({ market }: { market: HotMarket }) {
   const { t } = useTranslation()
   const { compact, price } = useCurrency()
   const change = market.changePct
-  const rateLabel = t(HOT_MARKET_RATE_LABELS[market.product])
+  const productLabel = t(HOT_MARKET_PRODUCT_LABELS[market.product])
   const up = (change ?? 0) >= 0
   const caption = hotMarketCaption(market)
   const figure =
@@ -186,9 +186,9 @@ function HotMarketRow({ market }: { market: HotMarket }) {
             market's figure under its own name: a pool's TVL is what is pledged in it. */}
         <div className={cn("leading-4", LIST_CAPTION_CLASS)} data-hot-market-caption={caption?.kind ?? "rate"}>
           {figure ? (
-            <FitText text={`${rateLabel} · ${figure}`} short={rateLabel} />
+            <FitText text={`${productLabel} · ${figure}`} short={productLabel} />
           ) : (
-            <span className="block truncate">{rateLabel}</span>
+            <span className="block truncate">{productLabel}</span>
           )}
         </div>
       </div>
