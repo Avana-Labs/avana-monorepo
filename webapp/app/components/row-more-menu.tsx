@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { MoreHorizontal } from "@/app/components/icons"
+import { FitLine } from "@/app/lib/ui/fit-line"
 import { cn } from "@/lib/utils"
 
 export type RowMoreItem = {
@@ -31,9 +32,15 @@ type Props = {
   label: string
   product?: RowMoreProduct
   className?: string
+  /** A worded trigger ("⋯ Manage", as the phone's bar) in place of the bare ⋯ circle; `className` is then its whole look. */
+  text?: string
 }
 
-function PlainTrigger({ label, className, onIntent }: Props & { onIntent?: (open: boolean) => void }) {
+export function rowMoreTriggerClass(text: string | undefined, className: string | undefined): string {
+  return text ? cn(className) : cn(ROW_MORE_TRIGGER, className)
+}
+
+function PlainTrigger({ label, className, text, onIntent }: Props & { onIntent?: (open: boolean) => void }) {
   return (
     <button
       type="button"
@@ -46,9 +53,10 @@ function PlainTrigger({ label, className, onIntent }: Props & { onIntent?: (open
         event.stopPropagation()
         onIntent?.(true)
       }}
-      className={cn(ROW_MORE_TRIGGER, className)}
+      className={rowMoreTriggerClass(text, className)}
     >
-      <MoreHorizontal className="size-4" strokeWidth={1.5} aria-hidden="true" />
+      <MoreHorizontal className={text ? "size-3.5" : "size-4"} strokeWidth={1.5} aria-hidden="true" />
+      {text ? <FitLine className="min-w-0">{text}</FitLine> : null}
     </button>
   )
 }
