@@ -132,14 +132,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             inline, so it never waits on, or loses, a separately served CSS chunk. */}
         <DiatypePreload />
         <style nonce={nonce} dangerouslySetInnerHTML={{ __html: diatypeFontFaceCss }} />
-        <link
-          rel="preload"
-          as="image"
-          href="/avana-wordmark-h36.png"
-          imageSrcSet="/avana-wordmark-h36.png 1x, /avana-wordmark-h72.png 2x, /avana-wordmark-h108.png 3x"
-          fetchPriority="high"
-          media="(min-width: 1280px)"
-        />
+        {/* No wordmark preload: the app header shows the icon only, and the wordmark (action pages, from 1280px) went
+            unused on every other page, which the browser warns about. */}
         {/* No preload for the logo icon here: React writes one, first in the head and at high priority, for the
             header's own `<img>` (BrandIcon), and a second copy only made the list of preloads longer. */}
         {/* Inline so theme/color-scheme apply before first paint — external src added a
