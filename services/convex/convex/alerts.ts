@@ -156,12 +156,22 @@ export const applyHealth = internalMutation({
   },
 });
 
+/** A watched health factor to the cent the app shows: the row is rewritten when this moves, so the drawer and banner follow it without a write on every pass for interest's last digits. */
+export const shownHealthCents = (hf: number) => Math.round(hf * 100);
+
 async function saveHealthRow(ctx: MutationCtx, row: Doc<"healthWatch"> | null, next: Omit<Doc<"healthWatch">, "_id" | "_creationTime">): Promise<void> {
   if (!next.healthNotified && !next.riskNotified) {
     if (row) await ctx.db.delete(row._id);
     return;
   }
-  if (row && row.healthNotified === next.healthNotified && row.riskNotified === next.riskNotified && row.wallet === next.wallet) return;
+  if (
+    row &&
+    row.healthNotified === next.healthNotified &&
+    row.riskNotified === next.riskNotified &&
+    row.wallet === next.wallet &&
+    shownHealthCents(row.healthFactor) === shownHealthCents(next.healthFactor)
+  )
+    return;
   if (row) await ctx.db.patch(row._id, next);
   else await ctx.db.insert("healthWatch", next);
 }

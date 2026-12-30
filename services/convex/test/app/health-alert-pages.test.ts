@@ -56,6 +56,24 @@ test("one page of a report re-arms only the accounts in its own stretch", async 
   expect(await watched()).toEqual([])
 })
 
+test("a watched account's health factor follows each report, to the cent", async () => {
+  const { t, apply, watched } = setup()
+  const [spoke, proxy] = [addr(1), addr(9_000)]
+  await t.run((ctx) => ctx.db.insert("accounts", { chainId: 1, spoke, proxy, wallet: proxy, integrationId: 1, marketId: "1", blockNumber: "1" }))
+  const report = (block: string, healthFactorWad: string) => apply({ chainId: 1, block, accounts: [{ spoke, proxy, healthFactorWad }] })
+  expect(await report("1", LOW)).toBe(1)
+  expect((await watched()).map((r) => r.healthFactor)).toEqual([1.2])
+  // Still under the level (no new alert), but lower: the drawer and banner must read the new figure.
+  expect(await report("2", "1150000000000000000")).toBe(0)
+  expect((await watched()).map((r) => [r.healthFactor, r.block])).toEqual([[1.15, "2"]])
+  // A move under a cent is not written.
+  await report("3", "1150400000000000000")
+  expect((await watched()).map((r) => [r.healthFactor, r.block])).toEqual([[1.15, "2"]])
+  // Under 1.05 the risk alert is sent once and the figure moves with it.
+  expect(await report("4", "1040000000000000000")).toBe(1)
+  expect((await watched()).map((r) => [r.healthFactor, r.riskNotified])).toEqual([[1.04, true]])
+})
+
 test("a post's range is read, and refused when it does not hold the post's accounts", () => {
   const [a, b, c] = [1, 2, 3].map((n) => ({ spoke: addr(1), proxy: addr(n), healthFactorWad: LOW }))
   const post = (range: unknown) => parseHealthReport(JSON.stringify({ chainId: 1, block: "1", accounts: [b], range }))
