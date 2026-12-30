@@ -10,13 +10,13 @@ import {
   TABLE_HEADER_ROW,
 } from "./table-row-hover"
 
-export { STAT_VALUE_CLASS, statValueSizeClass } from "./stat-value-size"
+export { STAT_VALUE_CLASS } from "./stat-value-size"
 
 /**
  * The app's one type scale, taken from the Rewards page, so nothing competes with a page's one large figure: a
  * 22/24px page title, 17/18px regular section titles and tabs (a notch over the 15/16px body text) over a 13px muted
  * count, one hero figure under its
- * 14px muted label, 20px stat figures under 12px muted labels (`STAT_VALUE_CLASS` and `statValueSizeClass`, re-exported
+ * 14px muted label, 20px stat figures under 12px muted labels (`STAT_VALUE_CLASS`, re-exported
  * here), every table in the Loop table's format (15px text over 13px muted captions in 66px rows, 32px icons, a 34px
  * header strip), lists and cards in 13px text over 12px captions, and h-7 13px row buttons.
  * Primary values are in the foreground colour, secondary and derived values (USD under an amount, captions) muted.

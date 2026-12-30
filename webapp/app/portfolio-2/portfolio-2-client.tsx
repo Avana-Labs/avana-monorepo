@@ -15,7 +15,6 @@ import { usePortfolioHistory } from "./chart/use-portfolio-history"
 import { learnReservePx, railIsBelowFirstScreen, STACKED_RAIL_RESERVE_PX } from "./first-screen-layout"
 import { LearnSection } from "./learn-section"
 import { PortfolioPhoneBar, PortfolioPhoneBarSpace } from "./phone-bar"
-import { FitFigureCompactFirst } from "@/app/lib/ui/fit-figure"
 import { PortfolioGreeting, PortfolioHero } from "./portfolio-hero"
 import { PortfolioRail } from "./portfolio-rail"
 import { BorrowTab, borrowTabTotals } from "./tabs/borrow-tab"
@@ -102,7 +101,7 @@ export function Portfolio2Client() {
 
   return (
     // Every figure on the page keeps its column's size: compact ("$25.00M") before smaller.
-    <FitFigureCompactFirst.Provider value>
+    <>
       {/* Its line shows in the notice place under the header. */}
       <DashboardAccessNotice />
       {/*
@@ -177,6 +176,6 @@ export function Portfolio2Client() {
         depositable={depositable}
         holdSecond={figuresPending && sandbox}
       />
-    </FitFigureCompactFirst.Provider>
+    </>
   )
 }

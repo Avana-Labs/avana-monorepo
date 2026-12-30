@@ -37,10 +37,9 @@ import {
   tableColumnLayout,
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
-import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
+import { STAT_VALUE_CLASS } from "@/app/lib/ui/stat-value-size"
 import { cn } from "@/lib/utils"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
-import { FitLine } from "@/app/lib/ui/fit-line"
 import { TickerPriceFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { AccountPositionsLoading } from "./_rewards-components/account-sections-shared"
 
@@ -314,10 +313,6 @@ function PoolRiskPremiumCell({
   return <span className={cn(TABLE_CELL_NUMERIC)}>{mask(bps != null ? formatPercent(bps / 100) : DASH)}</span>
 }
 
-export function walletMetricSizeClass(value: string): string {
-  return statValueSizeClass(value)
-}
-
 function WalletMetric({
   label,
   value,
@@ -336,16 +331,9 @@ function WalletMetric({
         <span className="text-[13px] text-muted-foreground">{label}</span>
         <ActionMetricHelp text={description} topic={label} />
       </div>
-      <div
-        className={cn(
-          "truncate",
-          STAT_VALUE_CLASS,
-          walletMetricSizeClass(value),
-          toneClass,
-        )}
-        title={value}
-      >
-        {value}
+      {/* 20px always: a figure too long for its column goes compact, never smaller. */}
+      <div className={cn("block min-w-0 text-[20px]", STAT_VALUE_CLASS, toneClass)}>
+        <FitFigure value={value} />
       </div>
     </article>
   )
@@ -377,14 +365,11 @@ export function PnlLine({
   const toneClass = positive ? "text-success" : negative ? "text-danger" : "text-muted-foreground"
   const arrow = positive ? "▲" : negative ? "▼" : "•"
   const sign = positive ? "+" : negative ? "-" : ""
-  // Never cut: a change too long for its column ("▲ +$1,234,567.89 · 12.34%") is drawn smaller, as its value is.
+  // Never cut and never smaller: a change too long for its column ("▲ +$1,234,567.89 · 12.34%") goes compact ("▲ +$1.23M · 12.34%"), as its value does.
   return (
-    <FitLine className="self-stretch">
-      <span className={cn(sizeClass, "block tabular-nums", toneClass, className)}>
-        {arrow} {sign}
-        {exact(direction === 0 ? 0 : Math.abs(pnl.pnlUsd))} · {fixedDigits(Math.abs(pnl.pnlPct), 2)}%
-      </span>
-    </FitLine>
+    <span className={cn(sizeClass, "block min-w-0 max-w-full self-stretch tabular-nums", toneClass, className)}>
+      <FitFigure value={`${arrow} ${sign}${exact(direction === 0 ? 0 : Math.abs(pnl.pnlUsd))} · ${fixedDigits(Math.abs(pnl.pnlPct), 2)}%`} />
+    </span>
   )
 }
 

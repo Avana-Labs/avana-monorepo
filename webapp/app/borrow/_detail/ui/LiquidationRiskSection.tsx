@@ -1,12 +1,13 @@
 "use client"
 
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import type { LiquidationRiskStat } from "@/app/lib/detail-page/liquidation-risk"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { localizeFigureLabel, serverCompactUsd } from "@/app/lib/currency/format"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { cn } from "@/lib/utils"
-import { SECTION_TITLE_CLASS, STAT_LABEL_CLASS, STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/type-scale"
+import { SECTION_TITLE_CLASS, STAT_LABEL_CLASS, STAT_VALUE_CLASS } from "@/app/lib/ui/type-scale"
 
 type Props = {
   stats: LiquidationRiskStat[]
@@ -64,9 +65,9 @@ export function LiquidationRiskSection({ stats, className }: Props) {
               <span className={cn("leading-snug", STAT_LABEL_CLASS)}>{t(stat.label)}</span>
             </div>
             <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              {/* The shared stat figure (20px), on one line. */}
-              <span className={cn("whitespace-nowrap text-foreground", STAT_VALUE_CLASS, statValueSizeClass(money(stat, stat.value)))}>
-                {money(stat, stat.value)}
+              {/* The shared stat figure, 20px on one line: compact where too long, never smaller. */}
+              <span className={cn("min-w-0 max-w-full text-[20px] text-foreground", STAT_VALUE_CLASS)}>
+                <FitFigure value={money(stat, stat.value)} />
               </span>
               <DeltaArrow
                 deltaValue={stat.deltaValue}

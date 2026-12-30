@@ -1,5 +1,6 @@
 "use client"
 
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 import type { ReactNode } from "react"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { ArrowUpRight } from "@/app/components/icons"
@@ -7,7 +8,7 @@ import { resolveBorrowDetailMetricHelp } from "@/app/lib/borrow-detail/metric-he
 import { serverCompactUsd } from "@/app/lib/currency/format"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
+import { STAT_VALUE_CLASS } from "@/app/lib/ui/stat-value-size"
 import {
   HERO_LABEL_CLASS,
   LIST_TEXT_CLASS,
@@ -78,7 +79,10 @@ export function KeyStatsHeroRow({ stats }: { stats: readonly KeyStat[] }) {
               {t(stat.label)}
               {tooltip ? <ActionMetricHelp text={tooltip} topic={stat.label} /> : null}
             </div>
-            <div className={cn("mt-2 text-foreground", STAT_VALUE_CLASS, statValueSizeClass(value))}>{value}</div>
+            {/* Every figure at 20px: one too long for its column goes compact ("$14.19M"), never smaller. */}
+            <div className={cn("mt-2 block min-w-0 text-[20px] text-foreground", STAT_VALUE_CLASS)}>
+              <FitFigure value={value} />
+            </div>
             {stat.riskPremiumLabel ? (
               <div className="mt-1 font-data text-[13px] tabular-nums text-success rtl:text-right" data-testid="risk-premium-label">
                 {stat.riskPremiumLabel}

@@ -1,11 +1,12 @@
 "use client"
 
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 import type { ReactNode } from "react"
 import Link from "next/link"
 import { CircleDollarSign } from "@/app/components/icons"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { Button } from "@/components/ui/button"
-import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
+import { STAT_VALUE_CLASS } from "@/app/lib/ui/stat-value-size"
 import { HERO_FIGURE_CLASS, HERO_LABEL_CLASS, STAT_CARD_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { formatPointsValue } from "@/app/lib/format"
@@ -77,8 +78,8 @@ function FeeCard({
           <PointsIcon />
           <span
             className={cn(
-              "truncate text-foreground",
-              hero ? cn("leading-none tabular-nums", HERO_FIGURE_CLASS) : cn(STAT_VALUE_CLASS, statValueSizeClass(value)),
+              "min-w-0 text-foreground",
+              hero ? cn("leading-none tabular-nums", HERO_FIGURE_CLASS) : cn(STAT_VALUE_CLASS, "text-[20px]"),
             )}
           >
             {loading ? (
@@ -86,7 +87,8 @@ function FeeCard({
             ) : hidden ? (
               "••••"
             ) : (
-              value
+              // Never cut and never smaller: a balance too long for the card goes compact.
+              <FitFigure value={value} />
             )}
           </span>
         </div>
