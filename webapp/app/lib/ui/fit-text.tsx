@@ -1,11 +1,12 @@
 "use client"
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { cn } from "@/lib/utils"
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect
 
-/** One line of words that is never cut: `text` where it fits its box, else `short`, which may wrap ("Good afternoon, Bartholome" in a 170px column reads "Hi, Bartholome"). */
-export function FitText({ text, short }: { text: string; short: string }) {
+/** One line of words that is never cut: `text` where it fits its box, else `short`, which may wrap ("Good afternoon, Bartholome" in a 170px column reads "Hi, Bartholome"). `className="truncate"` holds the short form to one line too. */
+export function FitText({ text, short, className }: { text: string; short: string; className?: string }) {
   const box = useRef<HTMLSpanElement>(null)
   const ruler = useRef<HTMLSpanElement>(null)
   const [fits, setFits] = useState(true)
@@ -23,7 +24,7 @@ export function FitText({ text, short }: { text: string; short: string }) {
     return () => observer.disconnect()
   }, [text])
   return (
-    <span ref={box} className="relative block overflow-x-clip break-words">
+    <span ref={box} className={cn("relative block overflow-x-clip break-words", className)}>
       {fits ? text : short}
       {/* The full text's own width, drawn by CSS so the words are in the page once. */}
       <span

@@ -33,6 +33,8 @@ export type CurrencyContext = {
   /** Units of `currency` per 1 USD. */
   rate: number
   symbol: string
+  /** The viewer's Compact numbers setting as the component read it; without it, the module's active value. */
+  compactNumbers?: boolean
 }
 
 export function currencyContext(currency: CurrencyCode, rateOverride?: number): CurrencyContext {
@@ -54,7 +56,7 @@ export function formatCompactCurrency(usd: number, ctx: CurrencyContext): string
   const sign = value < 0 ? "-" : ""
   // Two decimals, as compact token amounts ("68.06M GHO / $68.06M", never "$68.1M" beside it).
   const mantissa = (n: number) => formatNumber(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  const unit = getCompactNumbers() ? compactUnit(abs, 2) : null
+  const unit = (ctx.compactNumbers ?? getCompactNumbers()) ? compactUnit(abs, 2) : null
   if (unit) return `${sign}${ctx.symbol}${mantissa(abs / unit.divisor)}${unit.suffix}`
   // An amount that is not shortened always shows cents for decimal currencies ("$910.34", "$1,234,567.00"; JPY/KRW/etc. drop them), the same rule as formatCompactUsd/formatUsdExact.
   const decimals = ZERO_DECIMAL_CURRENCIES.has(ctx.currency) ? 0 : 2
@@ -63,12 +65,12 @@ export function formatCompactCurrency(usd: number, ctx: CurrencyContext): string
   return `${sign}${ctx.symbol}${formatNumber(abs, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`
 }
 
-export function formatTokenQuantity(value: number, symbol: string): string {
+export function formatTokenQuantity(value: number, symbol: string, compactNumbers = getCompactNumbers()): string {
   if (!Number.isFinite(value)) return `— ${symbol}`
   const twoDp = (n: number) => formatNumber(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   if (value > 0 && value < 0.005) return `<${twoDp(0.01)} ${symbol}`
   // Two decimals, as every token amount ("11,714.10 USDC", never "11,714.1 USDC").
-  if (!getCompactNumbers()) return `${twoDp(value)} ${symbol}`
+  if (!compactNumbers) return `${twoDp(value)} ${symbol}`
   const unit = compactUnit(value, 2)
   if (unit) return `${twoDp(value / unit.divisor)}${unit.suffix} ${symbol}`
   return `${twoDp(value)} ${symbol}`

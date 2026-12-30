@@ -2396,7 +2396,7 @@ const dict: TranslationDictionary = {
   "Switch to dark mode": "Включить тёмную тему",
   "Switch to light mode": "Включить светлую тему",
   "The leaderboard is not available on this network.": "Рейтинг недоступен в этой сети.",
-  "This site is operated by Avana Labs. Contracts are open source.": "Сайт управляется Avana Labs. Код контрактов открыт.",
+  "This site is operated by Avana Labs. Contracts are open source.": "Оператор: Avana Labs. Код контрактов открыт.",
   "Transaction deadline": "Срок транзакции",
   "Transaction updates": "Обновления транзакций",
   "Unread": "Не прочитано",

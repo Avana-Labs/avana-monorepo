@@ -2391,7 +2391,7 @@ const dict: TranslationDictionary = {
   "Switch to dark mode": "Beralih ke mode gelap",
   "Switch to light mode": "Beralih ke mode terang",
   "The leaderboard is not available on this network.": "Papan peringkat tidak tersedia di jaringan ini.",
-  "This site is operated by Avana Labs. Contracts are open source.": "Situs ini dioperasikan oleh Avana Labs. Kontraknya open source.",
+  "This site is operated by Avana Labs. Contracts are open source.": "Dioperasikan oleh Avana Labs. Kontrak open source.",
   "Transaction deadline": "Tenggat transaksi",
   "Transaction updates": "Pembaruan transaksi",
   "Unread": "Belum dibaca",

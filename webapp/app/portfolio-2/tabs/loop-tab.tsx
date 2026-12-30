@@ -245,6 +245,7 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
                         pair={row.market.pairLabel}
                         venue={loopVenue(row.market)}
                         detail={loopDetail(row.market, t)}
+                        detailShort={loopDebtLabel(row.market, t)}
                       />
                     }
                     cells={[
@@ -311,7 +312,12 @@ const LOOP_KIND_SHORT: Readonly<Record<string, string>> = { stable: "Stable", "b
 export function loopDetail(market: Pick<DashboardLoopRow["market"], "category" | "debt">, t: (key: string) => string): string {
   const short = LOOP_KIND_SHORT[String(market.category)]
   const kind = short ? t(short) : t(loopKindKey(market))
-  return `${kind} · ${t("{symbol} debt").replace("{symbol}", formatTokenDisplaySymbol(market.debt.symbol))}`
+  return `${kind} · ${loopDebtLabel(market, t)}`
+}
+
+/** The second line where the kind does not fit beside it ("GHO debt"). */
+export function loopDebtLabel(market: Pick<DashboardLoopRow["market"], "debt">, t: (key: string) => string): string {
+  return t("{symbol} debt").replace("{symbol}", formatTokenDisplaySymbol(market.debt.symbol))
 }
 
 /** One loop (lp-row-final): its pair over its kind, its collateral over its debt, its net APY over its leverage, then one Loop button and the chevron that opens its card: health, leverage, how much of its limit the debt uses, its fee and borrow APRs, the bar, a sentence on its year of fees and interest over the deposit, then Deleverage and Close. */
@@ -390,6 +396,7 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
           pair={pair}
           venue={loopVenue(market)}
           detail={loopDetail(market, t)}
+          detailShort={loopDebtLabel(market, t)}
         />
       }
       toggleLabel={t("Show details for {name}").replace("{name}", pair)}

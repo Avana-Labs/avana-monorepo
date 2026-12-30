@@ -4,6 +4,7 @@ import type * as React from "react"
 import { useState } from "react"
 import { PhoneFigureColumnCell, PhoneFigureColumnHeader } from "@/app/components/market-table-primitives"
 import { cn } from "@/lib/utils"
+import { FitText } from "@/app/lib/ui/fit-text"
 import type { AboutCard as AboutCardData } from "@/app/lib/borrow-detail"
 import { ArrowUpRight } from "@/app/components/icons"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
@@ -211,8 +212,8 @@ export function AboutNewsSection({
                   <col className={PHONE_INDEX_COL} />
                   <col />
                   <col className="w-[42%] sm:hidden" />
-                  <col className="hidden sm:table-column sm:w-[22%]" />
-                  <col className="hidden sm:table-column sm:w-[22%]" />
+                  <col className="hidden sm:table-column sm:w-[20%]" />
+                  <col className="hidden sm:table-column sm:w-[20%]" />
                   <col className="hidden sm:table-column sm:w-[120px]" />
                 </colgroup>
                 <thead>
@@ -245,6 +246,8 @@ export function AboutNewsSection({
                       </span>
                     )
                     const parameterLabel = entry.band ? `${t(entry.parameter)} · ${entry.band}` : t(entry.parameter)
+                    const source = t(entry.source)
+                    const sourceLine = `${source} · ${t(shortExecutor(entry.executor))}`
                     return (
                     <tr key={entry.id} className="transition-colors hover:bg-hover">
                       <td className={cn(PHONE_INDEX_BODY, "py-2.5 align-top text-[13px]")}>{changelog.pageStart + index + 1}</td>
@@ -254,8 +257,9 @@ export function AboutNewsSection({
                         <span className="block truncate text-[13px] font-medium text-foreground" title={parameterLabel}>
                           {parameterLabel}
                         </span>
-                        <span className="mt-0.5 block truncate text-[12px] font-normal leading-snug text-muted-foreground">
-                          {t(entry.source)} · {t(shortExecutor(entry.executor))}
+                        {/* Where both do not fit, the change's source alone, whole. */}
+                        <span className="mt-0.5 block text-[12px] font-normal leading-snug text-muted-foreground" title={sourceLine}>
+                          <FitText text={sourceLine} short={source} className="truncate" />
                         </span>
                       </th>
                       <PhoneFigureColumnCell className="py-2.5 align-top">

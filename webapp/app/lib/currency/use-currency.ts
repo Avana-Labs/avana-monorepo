@@ -11,6 +11,7 @@ import {
   formatPriceCurrency,
   type CurrencyContext,
 } from "@/app/lib/currency/format"
+import { useCompactNumbers } from "@/app/lib/settings/app-settings"
 
 type CurrencyFormatter = {
   ctx: CurrencyContext
@@ -30,9 +31,10 @@ export function useCurrency(): CurrencyFormatter {
   const preferences = useOptionalLocaleDisplayPreferences()
   const currency = preferences?.currency ?? "USD"
   if (typeof window === "undefined" && preferences) setActiveLocale(preferences.language)
+  const compactNumbers = useCompactNumbers()
   const ratesVersion = preferences?.ratesVersion ?? 0
   return useMemo(() => {
-    const ctx = currencyContext(currency)
+    const ctx = { ...currencyContext(currency), compactNumbers }
     return {
       ctx,
       compact: (usd: number) => formatCompactCurrency(usd, ctx),
@@ -43,5 +45,5 @@ export function useCurrency(): CurrencyFormatter {
       convert: (usd: number) => convertFromUsd(usd, ctx),
       isUsd: currency === "USD",
     }
-  }, [currency, ratesVersion])
+  }, [compactNumbers, currency, ratesVersion])
 }

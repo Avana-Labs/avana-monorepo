@@ -12,6 +12,7 @@ import { shownMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { HEALTH_BANDS } from "@/app/lib/health/health-factor-bands"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
+import { FitText } from "@/app/lib/ui/fit-text"
 import {
   ASSET_CELL_GAP_CLASS,
   STAT_LABEL_CLASS,
@@ -149,11 +150,14 @@ export function LpAssetCell({
   pair,
   venue,
   detail,
+  detailShort,
 }: {
   icon: ReactNode
   pair: ReactNode
   venue: string
   detail: ReactNode
+  /** What the second line reads where a text `detail` does not fit whole. */
+  detailShort?: string
 }) {
   return (
     <span className={cn("flex min-w-0 items-center", ASSET_CELL_GAP_CLASS)} data-testid="portfolio2-lp-asset">
@@ -163,8 +167,12 @@ export function LpAssetCell({
         <span className={cn("flex min-w-0 items-center gap-1.5 whitespace-nowrap", TABLE_CAPTION_CLASS)}>
           <VenueIcon venue={venue} size="sm" />
           {detail ? (
-            <span className="min-w-0 truncate" title={typeof detail === "string" ? detail : undefined}>
-              {detail}
+            <span className={cn("min-w-0 truncate", detailShort && "flex-1")} title={typeof detail === "string" ? detail : undefined}>
+              {detailShort && typeof detail === "string" ? (
+                <FitText text={detail} short={detailShort} className="truncate" />
+              ) : (
+                detail
+              )}
             </span>
           ) : null}
         </span>

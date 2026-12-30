@@ -2415,7 +2415,7 @@ const dict: TranslationDictionary = {
   "Switch to dark mode": "ダークモードに切り替え",
   "Switch to light mode": "ライトモードに切り替え",
   "The leaderboard is not available on this network.": "このネットワークではランキングを利用できません。",
-  "This site is operated by Avana Labs. Contracts are open source.": "このサイトはAvana Labsが運営しています。コントラクトはオープンソースです。",
+  "This site is operated by Avana Labs. Contracts are open source.": "運営：Avana Labs。コントラクトはオープンソースです。",
   "Transaction deadline": "トランザクション期限",
   "Transaction updates": "トランザクションの更新",
   "Unread": "未読",

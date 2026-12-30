@@ -2443,7 +2443,7 @@ const dict: TranslationDictionary = {
   "Switch to dark mode": "Passer en mode sombre",
   "Switch to light mode": "Passer en mode clair",
   "The leaderboard is not available on this network.": "Le classement n'est pas disponible sur ce réseau.",
-  "This site is operated by Avana Labs. Contracts are open source.": "Ce site est exploité par Avana Labs. Les contrats sont open source.",
+  "This site is operated by Avana Labs. Contracts are open source.": "Exploité par Avana Labs. Contrats open source.",
   "Transaction deadline": "Délai de transaction",
   "Transaction updates": "Suivi des transactions",
   "Unread": "Non lu",

@@ -102,7 +102,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
 }) {
   const priceFor = useCanonicalPriceFor()
   const router = useRouter()
-  const { compact } = useCurrency()
+  const { compact, ctx } = useCurrency()
   const { t } = useTranslation()
   const wallet = useDetailWalletBalances()
   const debt = wallet.debtIn(asset.id) ?? wallet.debtIn(asset.symbol)
@@ -217,7 +217,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
     </td>
     <td className={cn(TABLE_CELL_PADDING, LOAN_TABLE_LAYOUT.cell.borrows, TABLE_ROW_HOVER_BG)}>
       <div className={TABLE_CELL_NUMERIC}>
-        {formatTokenQuantity(asset.totalBorrowedUsd / (priceFor(asset.symbol) ?? Number.NaN), asset.symbol)}
+        {formatTokenQuantity(asset.totalBorrowedUsd / (priceFor(asset.symbol) ?? Number.NaN), asset.symbol, ctx.compactNumbers)}
       </div>
       <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{compact(asset.totalBorrowedUsd)}</div>
     </td>
@@ -226,7 +226,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
     </td>
     <td className={cn(TABLE_CELL_PADDING, LOAN_TABLE_LAYOUT.cell.available, TABLE_ROW_HOVER_BG)}>
       <div className={TABLE_CELL_NUMERIC}>
-        {formatTokenQuantity(asset.availableUsd / (priceFor(asset.symbol) ?? Number.NaN), asset.symbol)}
+        {formatTokenQuantity(asset.availableUsd / (priceFor(asset.symbol) ?? Number.NaN), asset.symbol, ctx.compactNumbers)}
       </div>
       <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{compact(asset.availableUsd)}</div>
     </td>
