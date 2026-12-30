@@ -35,13 +35,15 @@ const MAINNET_CHAIN_IDS: ReadonlySet<number> = new Set([1, 8453])
 const ICON_BUTTON_CLASS =
   "inline-flex shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40"
 
+// A quick action: its icon in a round light purple button with the word centred under it, the set in its own card.
+// The circle turns hard purple on hover; the first action, Deposit, keeps it filled as the lead.
 export const QUICK_ACTION_TILE_CLASS =
-  "flex min-h-[60px] w-full min-w-0 flex-col items-start justify-between gap-2 break-words rounded-radius-control bg-[hsl(var(--tile))] p-2 text-left text-[12px] leading-4 text-foreground outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-brand/40 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-foreground"
+  "group/action flex w-full min-w-0 flex-col items-center gap-1.5 rounded-radius-control px-1 py-1.5 text-center text-[12px] leading-4 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
 
-export const QUICK_ACTION_ACCENT_TILE_CLASS = cn(
-  QUICK_ACTION_TILE_CLASS,
-  "bg-foreground text-background hover:bg-foreground/90 [&_svg]:text-background",
-)
+const QUICK_ACTION_CIRCLE_CLASS =
+  "flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-light/45 text-foreground transition-colors group-hover/action:bg-brand group-hover/action:text-white dark:bg-brand/20 dark:text-white [&_svg]:size-[18px] [&_svg]:shrink-0"
+
+const QUICK_ACTION_LEAD_CIRCLE_CLASS = cn(QUICK_ACTION_CIRCLE_CLASS, "bg-brand text-white group-hover/action:bg-brand/85 dark:bg-brand")
 
 function useModeBanner(sandbox: boolean): string | null {
   const { t } = useTranslation()
@@ -198,16 +200,18 @@ function AccountPanelBody({
       {/* The net value sits on the panel itself, in line with the tiles under it: no card behind it. */}
       <div ref={valueSlot} className="mx-4 mt-4 empty:hidden" data-account-slot="value" />
 
-      <ul className="grid grid-cols-3 gap-1 px-4 pt-4" aria-label={t("Quick actions")} data-testid="account-quick-actions">
+      <ul className="mx-4 mt-5 grid grid-cols-3 gap-x-1 gap-y-2 rounded-xl border border-border p-2" aria-label={t("Quick actions")} data-testid="account-quick-actions">
         {QUICK_ACTIONS.map((action, index) => (
           <li key={action.href} className="flex min-w-0">
             <Link
               href={action.href}
               prefetch={false}
               onClick={onClose}
-              className={index === 0 ? QUICK_ACTION_ACCENT_TILE_CLASS : QUICK_ACTION_TILE_CLASS}
+              className={QUICK_ACTION_TILE_CLASS}
             >
-              <ActionIcon label={action.icon} />
+              <span aria-hidden className={index === 0 ? QUICK_ACTION_LEAD_CIRCLE_CLASS : QUICK_ACTION_CIRCLE_CLASS}>
+                <ActionIcon label={action.icon} />
+              </span>
               <span>{t(action.label)}</span>
             </Link>
           </li>
