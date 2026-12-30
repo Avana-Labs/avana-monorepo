@@ -16,7 +16,7 @@ import { INTENT_KINDS, type IntentState, type IntentStatus, isFinal, nextIntentS
 import { explorerLinks } from "./lib/explorer.ts";
 import { awardFeePoints, feesPaid, topicOf, type ReceiptLog } from "./lib/feePoints.ts";
 import { FEE_ACTIONS } from "./lib/fees.ts";
-import { isQuestCall, isQuestFee } from "./lib/questCalls.ts";
+import { isBatchedSwap, isQuestCall, isQuestFee } from "./lib/questCalls.ts";
 import { QUEST_OF_INTENT_KIND, awardQuestForIntent } from "./lib/rewards.ts";
 import { intentNotice, notify } from "./lib/notifications.ts";
 import { rpcClient } from "./lib/rpc.ts";
@@ -324,12 +324,14 @@ async function trackOnce(ctx: ActionCtx, chainId: number, intents: readonly Open
     const credit = receipt?.success && attributed && (mined || next.status === "confirmed" || next.status === "indexed");
     // A confirmed borrow, repay, deposit or pledge completes its quest: the router's calls emit Spoke events the log
     // quests do not name, so the intent is the record (else borrow and repay quests are never credited). The kind is
-    // the client's word: the wallet's own transaction must have made that call. A smart wallet's is sent by its bundler,
-    // to a contract of its own, and counts by the router's event that names the wallet and the call.
+    // the client's word: the wallet's own transaction must have made that call. A batch goes to the wallet itself, or
+    // through a bundler, and counts by the events of the contracts it called.
     if (credit && deployment && Object.hasOwn(QUEST_OF_INTENT_KIND, i.kind)) {
       try {
-        const call = sender === i.wallet ? await client.getTransaction({ hash: i.txHash as `0x${string}` }) : null;
-        if (call ? isQuestCall(deployment, i.kind, call, logs) : isQuestFee(deployment, i.kind, i.wallet, logs)) await ctx.runMutation(internal.intents.awardQuest, { wallet: i.wallet, kind: i.kind });
+        const stated = isQuestFee(deployment, i.kind, i.wallet, logs);
+        const call = !stated && sender === i.wallet ? await client.getTransaction({ hash: i.txHash as `0x${string}` }) : null;
+        const called = call !== null && (isQuestCall(deployment, i.kind, call, logs) || (i.kind === "swap" && isBatchedSwap(deployment, i.wallet, call, logs)));
+        if (stated || called) await ctx.runMutation(internal.intents.awardQuest, { wallet: i.wallet, kind: i.kind });
       } catch (e) {
         console.error(`quest ${chainId} ${i.txHash}: ${e instanceof Error ? e.message : String(e)}`);
       }
