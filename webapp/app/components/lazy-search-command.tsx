@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect } from "react"
+import { whenVisitorActive } from "@/app/components/deferred-render"
 import { preloadedComponent } from "@/app/components/preloaded-component"
 import { prefetchSearchIndex } from "@/app/lib/search/search-index-client"
 import { registerSearchShortcut } from "./search-shortcut"
@@ -16,15 +17,8 @@ function IntentLoadedSearch({ iconOnly = false, tone = "nav" }: { iconOnly?: boo
   const panel = useDeferredPanel(SearchPalette, { pressCloses: false })
   const { onOpenChange } = panel.control
 
-  // Once the page is idle its results load too, so a press opens it on them (never on "Loading results").
-  useEffect(() => {
-    if (typeof window.requestIdleCallback === "function") {
-      const id = window.requestIdleCallback(prefetchSearchIndex, { timeout: 4000 })
-      return () => window.cancelIdleCallback(id)
-    }
-    const id = window.setTimeout(prefetchSearchIndex, 2000)
-    return () => window.clearTimeout(id)
-  }, [])
+  // Its results load once the visitor is active (and on a hover, focus or touch of the trigger), so a press opens it on them; a page's own load never asks for them.
+  useEffect(() => whenVisitorActive(prefetchSearchIndex, 4000), [])
 
   const openSearch = useCallback(() => {
     prefetchSearchIndex()

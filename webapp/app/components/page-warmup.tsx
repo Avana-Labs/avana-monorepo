@@ -2,13 +2,13 @@
 
 import { useEffect } from "react"
 import { usePathname } from "next/navigation"
-import { whenPageIdle } from "@/app/components/deferred-render"
+import { whenVisitorActive } from "@/app/components/deferred-render"
 import { canLoadSpeculatively } from "@/app/lib/performance/speculative-loading"
 import { useOptionalRouter } from "@/app/lib/navigation/use-optional-router"
 
 export const WARM_PAGES = ["/", "/borrow", "/earn", "/leverage", "/portfolio", "/umbrella", "/rewards", "/ask"] as const
 
-/** At the latest this long (ms) after the page loads, on a page that never goes idle. */
+/** At the latest this long (ms) after the visitor first moves, on a page that never goes idle. */
 const WARMUP_TIMEOUT_MS = 2_000
 
 /** Next drops a page fetched whole after this long (its `staleTimes.static` default) and tells nobody. */
@@ -34,7 +34,8 @@ export function PageWarmup() {
         router.prefetch(href, { kind: "full", onInvalidate: () => void dueAt.set(href, 0) })
       }
     }
-    const cancel = whenPageIdle(() => {
+    // Once the visitor is active: the page's own load fetches no other page, and a link's hover or touch still fetches its page first.
+    const cancel = whenVisitorActive(() => {
       warm()
       if (canLoadSpeculatively()) void import("./warm-code").then(({ warmCode }) => warmCode())
       for (const event of ACTIVITY) window.addEventListener(event, warm, { passive: true })

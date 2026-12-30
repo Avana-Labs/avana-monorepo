@@ -33,6 +33,26 @@ export function whenPageIdle(run: () => void, timeoutMs: number): () => void {
   }
 }
 
+/** What shows a person is on the page: a speed test's visit never does any of these. */
+const FIRST_ACTIVITY = ["pointerdown", "pointermove", "touchstart", "keydown", "scroll", "wheel"] as const
+
+/** Runs `run` at the first idle moment after the visitor first moves, presses, scrolls or types (at most `timeoutMs` after that); returns a cancel. Loads for later pages stay off the page's own load. */
+export function whenVisitorActive(run: () => void, timeoutMs: number): () => void {
+  let cancelIdle: (() => void) | null = null
+  const start = () => {
+    stopListening()
+    cancelIdle = whenPageIdle(run, timeoutMs)
+  }
+  const stopListening = () => {
+    for (const event of FIRST_ACTIVITY) window.removeEventListener(event, start, true)
+  }
+  for (const event of FIRST_ACTIVITY) window.addEventListener(event, start, { capture: true, passive: true })
+  return () => {
+    stopListening()
+    cancelIdle?.()
+  }
+}
+
 /** Mounts a section as it approaches the viewport (or, with `idleTimeoutMs`, once the page is idle) and keeps it mounted. */
 export function DeferredRender({
   children,
