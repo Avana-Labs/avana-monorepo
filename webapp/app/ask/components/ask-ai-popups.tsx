@@ -92,7 +92,8 @@ export function AskAIChatSearchDialog({
   useEffect(() => {
     if (!open) setQuery("")
   }, [open])
-  const contentHits = useQuery(api.askAI.searchThreads, open && debounced ? { query: debounced } : "skip") ?? []
+  const network = useIsSandbox() ? "sandbox" : "sepolia"
+  const contentHits = useQuery(api.askAI.searchThreads, open && debounced ? { query: debounced, network } : "skip") ?? []
   const needle = query.trim().toLowerCase()
   const byId = new Map(threads.map((thread) => [thread.threadId, thread]))
   const rows: { thread: ThreadSummary; snippet?: string }[] = []
@@ -103,7 +104,8 @@ export function AskAIChatSearchDialog({
   }
   if (needle)
     for (const hit of contentHits) {
-      const thread = byId.get(hit.threadId)
+      // A chat not loaded into the list yet shows from what the search returns.
+      const thread = byId.get(hit.threadId) ?? (hit.title === undefined ? undefined : hit)
       if (!thread || seen.has(hit.threadId)) continue
       seen.add(hit.threadId)
       rows.push({ thread, snippet: hit.snippet })

@@ -3,6 +3,7 @@ import { ASK_AI_AMOUNT_MASK, type AskAIFinancialResult } from "./ask-ai-financia
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
 import { formatPercent, formatTokenAmount } from "@/app/lib/format"
 import { formatNumber } from "@/app/lib/currency/format"
+import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
 
 const number = (value: unknown, suffix = "") => {
   const n = aaveNumber(value)
@@ -20,7 +21,12 @@ const tokens = (value: unknown) => {
   const n = aaveNumber(value)
   return n === undefined ? "Unavailable" : formatTokenAmount(n)
 }
-const bool = (value: unknown) => (value === true ? "Met" : value === false ? "Not met" : "Unavailable")
+const bool = (value: unknown) => (value === true ? "Yes" : value === false ? "No" : "Unavailable")
+const compactDollars = (value: unknown) => {
+  const n = aaveNumber(value)
+  return n === undefined ? "Unavailable" : formatCompactUsd(n)
+}
+const capitalized = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 
 const metricNames: Record<string, string> = {
   suppliedUsd: "Deposits",
@@ -95,6 +101,7 @@ export function buildAaveCard(
       ...base,
       kind: "market",
       title: `${aavePlainText(data.symbol, 32)} · Aave reserve (live)`,
+      // A figure Aave did not give is left out, never printed as "Unavailable".
       metrics: [
         { label: "Market", value: aavePlainText(data.marketName ?? data.spoke, 100) || "Aave" },
         { label: "Chain", value: number(data.chainId) },
@@ -112,7 +119,7 @@ export function buildAaveCard(
           value: pct(data.reserveFactorPct ?? data.liquidityFeePct),
         },
         { label: "Decimals", value: number(data.decimals) },
-      ],
+      ].filter((metric) => metric.value !== "Unavailable"),
       badges: aaveRows(data.eModes)
         .slice(0, 6)
         .map((mode) => `eMode: ${aavePlainText(mode.label, 80)}`),
@@ -132,7 +139,7 @@ export function buildAaveCard(
           id: String(proposal.proposalId),
           cells: [
             `#${proposal.proposalId} ${aavePlainText(proposal.title, 200)}`,
-            aavePlainText(proposal.state, 30),
+            capitalized(aavePlainText(proposal.state, 30)),
             number(proposal.quorum),
             bool(proposal.quorumMet),
             number(proposal.votesFor),
@@ -227,7 +234,7 @@ export function buildAaveCard(
       })),
     }
   }
-  const metrics = metricsIn(p.data, "", 0, kind === "aave_preview" ? ownMoney : dollars)
+  const metrics = metricsIn(p.data, "", 0, kind === "aave_preview" ? ownMoney : compactDollars)
   return metrics.length
     ? {
         ...base,

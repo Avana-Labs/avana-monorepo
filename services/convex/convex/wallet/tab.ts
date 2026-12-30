@@ -7,7 +7,7 @@ import { api } from "../_generated/api";
 import { query } from "../_generated/server";
 import { getSessionWallet } from "../walletAuth";
 
-/** Rows of the notification feed the bell shows (webapp NOTIFICATION_FEED_LIMIT). */
+/** Rows of the notification feed the bell shows (the digest hook asks for as many). */
 export const TAB_FEED_LIMIT = 100;
 
 export const state = query({

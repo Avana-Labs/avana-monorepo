@@ -27,3 +27,20 @@ describe("portfolioCardFor", () => {
     expect(portfolioCardFor(question)).toEqual({ show: true })
   })
 })
+
+describe("portfolioCardFor in the app's other languages", () => {
+  it.each([
+    "Muéstrame mi cartera", "¿Qué tengo?", "Montre-moi mes positions", "Mostre a minha carteira", "Zeig mir mein Portfolio", "Was besitze ich?",
+    "Toon mijn posities", "Tampilkan portofolio saya", "Pozisyonlarımı göster", "Покажи мой портфель", "أظهر محفظتي", "मेरा पोर्टफोलियो दिखाओ",
+    "ポートフォリオを見せて", "내 포지션 보여줘", "查看我的持仓", "我持有什么？",
+  ])("shows the holdings for %j", (question) => {
+    expect(portfolioCardFor(question)).toEqual({ show: true })
+  })
+
+  it.each([
+    "¿Cómo cierro mi posición?", "Comment fermer une position ?", "Como resolver isso?", "Wie schließe ich meine Position?",
+    "Hoe sluit ik een positie?", "Как закрыть позицию?", "什么是仓位？", "ポジションの閉じ方は？",
+  ])("stays in words for %j", (question) => {
+    expect(portfolioCardFor(question).show).toBe(false)
+  })
+})

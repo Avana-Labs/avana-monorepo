@@ -11,7 +11,7 @@ import {
   type FeedRecords,
 } from "@sandbox/app/lib/sandbox-engine/wallet/notifications"
 import { alertLevelOf, hf, itemCopy, summaryLine, watchItems, type Digest, type DigestItem } from "../notification-digest"
-import { resetSandboxPositionAlertsForTests, setSandboxPositionAlert, useSandboxAlertArgs } from "../use-notification-feed"
+import { resetSandboxPositionAlertsForTests, setSandboxPositionAlert, useSandboxAlertArgs } from "../sandbox-position-alerts"
 
 vi.mock("@/app/lib/network-mode/client", () => ({ useIsSandbox: () => true }))
 

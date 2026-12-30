@@ -3,6 +3,7 @@
  * tick bands (a Full range market and a Custom band market); RiskModule.routeOf places a pledged NFT in the band its
  * range fits, so users never pick one. The section shows each band's range, size and risk terms.
  */
+import { maxBorrowLtv } from "@/app/lib/borrow-system/borrow-limits"
 import { feeTierLabel } from "@/app/lib/borrow-system/fee-tier"
 
 export type CollateralMarketDoc = {
@@ -143,7 +144,8 @@ export function buildCollateralBands(
       )
       const supplied = usd8(doc.suppliedUsd8)
       const tvlUsd = reported?.tvlUsd ?? doc.tvlUsd ?? figures?.tvlUsd ?? (Number.isFinite(supplied) ? supplied : null)
-      const ltv = doc.ltvBps / 10_000
+      // The listing's ltv is the collateral factor, where liquidation starts; borrowing stops at Max LTV.
+      const ltv = maxBorrowLtv(doc.ltvBps / 10_000, doc.collateralFactorBps / 10_000)
       const capacityUsedUsd =
         tvlUsd === 0
           ? 0

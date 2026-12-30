@@ -320,7 +320,6 @@ export function TestnetWelcome({
   complete = false,
   noFaucet = false,
   signing = false,
-  connecting = false,
   question,
   finishing = false,
   enterLabel = "Enter the testnet",
@@ -334,7 +333,6 @@ export function TestnetWelcome({
   onSignIn?: () => void
   /** A sign-in signature waits in the wallet: the button says so. */
   signing?: boolean
-  connecting?: boolean
   progress?: GrantRows | null
   complete?: boolean
   noFaucet?: boolean
@@ -457,7 +455,7 @@ export function TestnetWelcome({
               : failure
               ? t(failure.signIn ? "Sign in again" : "Try again")
               : connects
-                ? <WalletCtaText size="desktop" connecting={connecting} />
+                ? <WalletCtaText size="desktop" />
                 : t(enterLabel)}
         </button>
         {failure && progress ? <GrantProgressCard rows={progress} lines={liveLines} chainId={networkMode.chainId} /> : null}

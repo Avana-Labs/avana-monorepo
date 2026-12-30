@@ -920,7 +920,9 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
   const text = prompt.toLowerCase()
   const words = new Set(text.split(/[^a-z0-9.]+/).filter(Boolean))
   const wantsLoop = /\b(?:loops?|looping|leverage|multipl\w*)\b|(?<!\p{L})(?:boucles?|apalancamiento|levier|hebel\p{L}*|hefboom|alavancagem|kaldıraç\p{L}*|петл\p{L}*|плеч\p{L}*|الرافعة|लूप)(?!\p{L})|循环|循環|杠杆|槓桿|ループ|レバレッジ|루프|레버리지/u.test(text)
-  const wantsBorrow = !wantsLoop && (/\b(?:borrow\w*|debt|loans?|draw cap|cheapest|spokes?)\b/.test(text) || BORROW_WORDS.test(text))
+  // A risk premium is what a borrower pays: asked about one without a word for depositing, the question is about borrowing.
+  const premiumAsked = /\bpremiums?\b/.test(text) && !/\b(?:earn\w*|supply|supplying|deposit\w*|lend\w*)\b/.test(text) && !DEPOSIT_WORDS.test(text)
+  const wantsBorrow = !wantsLoop && (premiumAsked || /\b(?:borrow\w*|debt|loans?|draw cap|cheapest|spokes?)\b/.test(text) || BORROW_WORDS.test(text))
   const wantsYield = (/\b(?:earn\w*|yields?|apy|supply|supplying|deposit\w*|lend\w*|interest)\b/.test(text) || DEPOSIT_WORDS.test(text)) && !wantsBorrow
   const kindWanted = wantsLoop ? "loop" : wantsBorrow ? "borrow" : wantsYield ? "earn" : null
   const loopByCost = /\b(?:cheapest|lowest|cheaper)\b/.test(text)
@@ -1231,6 +1233,30 @@ export function sandboxStress(snapshot: SandboxSnapshot, changes: ReadonlyArray<
       closestToLiquidationAfter: closestAfter,
     },
   }
+}
+
+const STEP_SIZES_PCT = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]
+
+/** The stress test with its other sizes: the same move scaled from small to large, for the card's slider. */
+export function sandboxStressWithSteps(snapshot: SandboxSnapshot, changes: ReadonlyArray<{ symbol: string; change: number }>) {
+  const read = sandboxStress(snapshot, changes)
+  const asked = Math.abs(changes[0]?.change ?? 0) * 100
+  if (!(asked > 0) || !read.stress.positions.some((position) => position.exposed)) return read
+  const sizes = [...new Set([...STEP_SIZES_PCT, Math.round(asked * 100) / 100])].sort((a, b) => a - b)
+  const steps = sizes.map((pct) => {
+    const scaled = changes.map(({ symbol, change }) => ({ symbol, change: Math.max(-0.95, Math.min(0.95, (change * pct) / asked)) }))
+    const { shocks, positions, lowestHealthFactorBefore, lowestHealthFactorAfter } = sandboxStress(snapshot, scaled).stress
+    return { pct, shocks, positions, lowestHealthFactorBefore, lowestHealthFactorAfter }
+  })
+  return { ...read, stress: { ...read.stress, steps } }
+}
+
+/** What the model reads of a stress test: the asked move alone, without the slider's other sizes. */
+export function withoutStressSteps<T>(payload: T): T {
+  const stress = (payload as { stress?: { steps?: unknown } } | null)?.stress
+  if (!stress?.steps) return payload
+  const { steps: _steps, ...rest } = stress
+  return { ...(payload as object), stress: rest } as T
 }
 
 const COIN_NAMES: Readonly<Record<string, string>> = {

@@ -14,7 +14,7 @@ import { usePriceFor } from "@/app/lib/prices/token-prices-context"
 import { readStakesCopy } from "@/app/lib/umbrella/use-umbrella-stakes"
 import { chainUmbrellaDeployments, type UmbrellaStake } from "@/app/lib/umbrella/stake-read"
 import type { Digest, DigestItem } from "./notification-digest"
-import { setSandboxPositionAlert, useSandboxAlertArgs } from "./use-notification-feed"
+import { setSandboxPositionAlert, useSandboxAlertArgs } from "./sandbox-position-alerts"
 
 export type AskAiQuota = { used: number; limit: number }
 

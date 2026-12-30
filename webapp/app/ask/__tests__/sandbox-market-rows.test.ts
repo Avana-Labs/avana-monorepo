@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest"
 import { earnApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { maxLtvPctFromCollateralFactor, shownMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { sandboxMarketRows, sandboxMarketRowsFor } from "../sandbox-market-rows"
-import { buildFinancialCard, marketIcons } from "../ask-ai-page-client"
+import { buildFinancialCard } from "../ask-ai-page-client"
+import { marketIcons } from "../components/ask-ai-card"
 import { SANDBOX_SNAPSHOT_LIMITS, assertSandboxSnapshotBounds, pageMarketsAnswer, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
 
 const LIST = [
@@ -184,7 +185,7 @@ describe("the Sandbox markets Ask AI is sent", () => {
 })
 
 describe("the Market results card for Sandbox markets", () => {
-  it("shows each Spoke's borrowed and draw cap, never the draw cap as TVL", () => {
+  it("shows what each Spoke has borrowed, without its draw cap", () => {
     const card = buildFinancialCard("market", {
       simulated: true,
       markets: [
@@ -194,12 +195,12 @@ describe("the Market results card for Sandbox markets", () => {
       ],
       providerData: [],
     })!
-    expect(card.columns).toEqual(["Market", "Rate", "Borrowed", "Draw cap", "Venue"])
+    expect(card.columns).toEqual(["Market", "Rate", "Borrowed", "Venue"])
     // An APR saved before rows carried the APY reads as the APY the pages quote (3.63% APR = 3.70% APY). The Hub's
     // Earn row is left out beside its Spokes: a GHO borrow card ended with "GHO 5.05% APY — Avana".
     expect(card.rows!.map((row) => row.cells)).toEqual([
-      ["WBTC", "3.70% APY", "$4.97M", "$7.16M", "Uniswap v3 Blue-Chip"],
-      ["cbBTC / WBTC", "4.02% borrow APY", "—", "—", "Uniswap v4 Loop Smart"],
+      ["WBTC", "3.70% APY", "$4.97M", "Uniswap v3 Blue-Chip"],
+      ["cbBTC / WBTC", "4.02% borrow APY", "—", "Uniswap v4 Loop Smart"],
     ])
   })
 
@@ -261,6 +262,10 @@ describe("the stress test card", () => {
   it("writes health factors with two decimals and draws both tokens of a weighted pool", () => {
     expect(marketIcons("80/20 AURA/WETH")).toEqual(["AURA", "WETH"])
     expect(marketIcons("ETH / GHO")).toEqual(["ETH", "GHO"])
+    // A Spoke's or a suggestion's words are not coins.
+    expect(marketIcons("Uniswap v3 Blue-chip")).toEqual([])
+    expect(marketIcons("Uniswap v3 Gov/DeFi")).toEqual([])
+    expect(marketIcons("Show my positions")).toEqual([])
     const card = buildFinancialCard("stress_position", {
       stress: {
         shocks: [{ symbol: "ETH", changePct: -20 }],

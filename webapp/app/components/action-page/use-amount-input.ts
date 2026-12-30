@@ -20,6 +20,8 @@ export function useAmountInput(
 ) {
   const caret = useRef<AmountCaret | null>(null)
   const edit = useRef<{ start: number; end: number; text: string } | null>(null)
+  // The field's text when "e" was typed after a digit: an exponent's digits must not join the amount ("1e18" read 118).
+  const exponentAfter = useRef<string | null>(null)
 
   const placeCaret = () => {
     const input = inputRef.current
@@ -46,12 +48,22 @@ export function useAmountInput(
     return () => input.removeEventListener("beforeinput", remember)
   })
 
+  const commaGrouped = useRef(false)
+
   return (event: ChangeEvent<HTMLInputElement>) => {
     const { value, selectionStart } = event.target
     caret.current = amountCaretOf(value, selectionStart ?? value.length)
-    const selection = edit.current
+    const selection = edit.current?.text === display ? edit.current : null
     edit.current = null
-    onTyped(readGroupedDecimalInput(value, display, undefined, selection && selection.text === display ? selection : null))
+    const inserted = selection ? value.slice(selection.start, value.length - (display.length - selection.end)) : ""
+    if (/^e$/i.test(inserted) && /\d$/.test(value.slice(0, selection!.start))) exponentAfter.current = display
+    else if (exponentAfter.current !== display || !/^[\d+-]$/.test(inserted)) exponentAfter.current = null
+    if (exponentAfter.current === null) {
+      const plain = readGroupedDecimalInput(value, display, undefined, selection, commaGrouped.current)
+      if (!plain) commaGrouped.current = false
+      else if (inserted === "," && !plain.includes(".")) commaGrouped.current = true
+      onTyped(plain)
+    }
     // An edit that changes nothing (a letter, a digit past the token's decimals) gets its text back with no new render: the caret goes back too.
     queueMicrotask(placeCaret)
   }

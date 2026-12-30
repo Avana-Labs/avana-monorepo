@@ -1,8 +1,8 @@
 name: services
 
 # The off-chain TypeScript packages and the web app. services/common, services/indexer, services/keeper,
-# packages/protocol, packages/export, packages/rpc and webapp/. Every pull request that changes one of them, the
-# workspace manifests, contracts/deployments/ or this file runs the affected package checks. A change under webapp/
+# packages/protocol, packages/export, packages/rpc and webapp/. Every pull request runs this, so services-gate can be a required check;
+# only the affected packages' jobs do work. A change under webapp/
 # or services/convex also runs the web app's lint, typecheck, unit tests and production build.
 # The packages form one npm workspace (a push to main does not rerun this workflow). The changes job runs one job per
 # affected package, plus every package that links it. A change to the workspace manifests, .nvmrc,
@@ -18,20 +18,6 @@ name: services
 
 on:
   pull_request:
-    paths:
-      - "services/**"
-      - "webapp/**"
-      - "packages/liquidator/**"
-      - "packages/protocol/**"
-      - "packages/export/**"
-      - "packages/rpc/**"
-      - "contracts/deployments/**"
-      - "package.json"
-      - "package-lock.json"
-      - ".nvmrc"
-      - ".github/workflows/services.yml"
-      - ".github/scripts/check-npm-overrides.mjs"
-      - ".dockerignore"
   workflow_dispatch:
 
 concurrency:
@@ -54,6 +40,7 @@ jobs:
     outputs:
       packages: ${{ steps.sort.outputs.packages }}
       images: ${{ steps.sort.outputs.images }}
+      checks: ${{ steps.sort.outputs.checks }}
       web: ${{ steps.sort.outputs.web }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -110,13 +97,16 @@ jobs:
           fi
           packages=$(for p in "${all[@]}"; do if [ -n "${hit[$p]:-}" ]; then echo "$p"; fi; done | jq -R . | jq -cs .)
           images=$(for t in indexer keeper; do if [ -n "${hit[services/$t]:-}" ]; then echo "$t"; fi; done | jq -R . | jq -cs .)
+          checks=$(echo "$packages" | jq -c '[.[] | if . == "services/convex" then {package: ., shard: (range(1; 5) | "\(.)/4")} else {package: .} end]')
+          echo "checks=$checks" >> "$GITHUB_OUTPUT"
           echo "packages=$packages" | tee -a "$GITHUB_OUTPUT"
           echo "images=$images" | tee -a "$GITHUB_OUTPUT"
           echo "web=$web" | tee -a "$GITHUB_OUTPUT"
           { echo "### Affected packages"; echo "packages: $packages"; echo "images: $images"; echo "web: $web"; } >> "$GITHUB_STEP_SUMMARY"
 
   check:
-    name: ${{ matrix.package }}
+    # services/convex's tests are most of a run's time, so they run as four shards side by side.
+    name: ${{ matrix.package }}${{ matrix.shard && format(' ({0})', matrix.shard) || '' }}
     needs: changes
     if: needs.changes.outputs.packages != '[]'
     runs-on: ubuntu-24.04
@@ -124,7 +114,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: ${{ fromJSON(needs.changes.outputs.packages) }}
+        include: ${{ fromJSON(needs.changes.outputs.checks) }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -159,7 +149,19 @@ jobs:
           fi
           exit $status
 
+      - name: Restore installed dependencies
+        id: modules
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            node_modules
+            webapp/node_modules
+            services/*/node_modules
+            packages/*/node_modules
+          key: modules-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json') }}
+
       - name: Install dependencies
+        if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund --ignore-scripts
 
       - name: Codegen (Ponder virtual modules for the indexer)
@@ -167,6 +169,7 @@ jobs:
         run: npm run codegen --if-present
 
       - name: Typecheck
+        if: ${{ !matrix.shard || startsWith(matrix.shard, '1/') }}
         working-directory: ${{ matrix.package }}
         run: npm run typecheck
 
@@ -179,7 +182,9 @@ jobs:
 
       - name: Test
         working-directory: ${{ matrix.package }}
-        run: npm run test --if-present
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: npm run test --if-present -- ${SHARD:+--shard="$SHARD"}
 
   image:
     # services/Dockerfile: each long-running service's image builds from the lock file and starts its runtime as the
@@ -251,7 +256,19 @@ jobs:
         working-directory: .
         run: node .github/scripts/check-npm-overrides.mjs
 
+      - name: Restore installed dependencies
+        id: modules
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            node_modules
+            webapp/node_modules
+            services/*/node_modules
+            packages/*/node_modules
+          key: modules-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json') }}
+
       - name: Install dependencies
+        if: steps.modules.outputs.cache-hit != 'true'
         working-directory: .
         run: npm ci --no-audit --no-fund --ignore-scripts
 

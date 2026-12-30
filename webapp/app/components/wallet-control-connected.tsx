@@ -162,8 +162,7 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
           )
         }
         if (!isConnected) {
-          // Both words share one box (WalletCtaText), so the header never moves. "Connecting…" only once a wallet is picked: an open wallet list is not a connection yet.
-          const connecting = accountStatus === "connecting"
+          // The wallet list shows its own progress, and a closed WalletConnect window leaves wagmi "connecting" for good, so the label never changes.
           return (
             <Button
               type="button"
@@ -173,10 +172,9 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
                 setModalOpen(true)
               }}
               className={cta}
-              aria-label={t(connecting ? "Connecting…" : WALLET_CTA_LABEL[size])}
-              aria-busy={connecting || undefined}
+              aria-label={t(WALLET_CTA_LABEL[size])}
             >
-              <WalletCtaText size={size} connecting={connecting} />
+              <WalletCtaText size={size} />
             </Button>
           )
         }

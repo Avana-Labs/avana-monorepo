@@ -61,6 +61,8 @@ import { cn } from "@/lib/utils"
 import { AskAIStarterRows } from "./ask-ai-starter-rows"
 import { ASK_AI_ANSWER_ATTR, ASK_AI_QUOTE_EVENT, AskAIQuoteBlock, AskAIQuoteButton, formatAskAIQuotes, splitAskAIQuotes } from "./ask-ai-quote"
 import { AskAISidebarGlyph } from "./ask-ai-rail"
+import { MARKDOWN_TABLE, UNFINISHED_TABLE } from "./ask-ai-markdown-table"
+import { AskCardIcons, marketIcons } from "./ask-ai-card"
 import { AskAIFinancialResultCard, type AskAIFinancialResult } from "./ask-ai-financial-result-card"
 import type { AskAiRun } from "@/convex/lib/askAI/modeRun"
 import { askAIQuestionTops, askAITableUnderPill, isAskAIThreadAtBottom, previousAskAIQuestionTop } from "./ask-ai-phone-scroll"
@@ -359,12 +361,14 @@ function DirectAssistantPart({
   live,
   revealKey,
   onPlayingChange,
+  onPick,
 }: {
   part: ThreadMessage["content"][number]
   streaming?: boolean
   live?: boolean
   revealKey?: string
   onPlayingChange?: (playing: boolean) => void
+  onPick?: (choice: string) => void
 }) {
   if (part.type === "text")
     return <StreamingText text={part.text} streaming={Boolean(streaming)} revealKey={revealKey} onPlayingChange={onPlayingChange} />
@@ -380,7 +384,16 @@ function DirectAssistantPart({
     const data = part.data as { label: string; value: string; points: number[]; delta?: string }
     return <Chart {...data} visibleCount={data.points.length} variant="line" className="max-w-md" />
   }
-  if (part.name === "action-proposal") return <AskAIActionProposal proposal={part.data as AskAIProposal} live={live} />
+  if (part.name === "action-proposal") {
+    const proposal = part.data as AskAIProposal
+    return (
+      <>
+        <AskAIActionProposal proposal={proposal} live={live} />
+        {/* The first choice is the one the card holds; its own picker has the rest past these three. */}
+        {onPick && proposal.choices && proposal.choices.length > 1 ? <Choices choices={proposal.choices.slice(1, 4)} onPick={onPick} /> : null}
+      </>
+    )
+  }
   if (part.name === "sources") return <SourcesPart sources={part.data as Source[]} />
   if (part.name === "unverified") return <UnverifiedFigures figures={part.data as string[]} />
   if (part.name === "retrieval") {
@@ -396,6 +409,26 @@ function DirectAssistantPart({
     )
   }
   return null
+}
+
+function Choices({ choices, onPick }: { choices: string[]; onPick: (choice: string) => void }) {
+  return (
+    <div className="-mt-2 flex flex-wrap gap-2" data-testid="ask-ai-choices">
+      {choices.map((choice) => (
+        <button
+          key={choice}
+          type="button"
+          onClick={() => onPick(choice)}
+          className="inline-flex h-9 max-w-full items-center gap-2 rounded-full border border-border pe-3 ps-2 text-[13px] font-medium text-foreground transition-colors hover:bg-hover"
+        >
+          <span className="flex shrink-0 scale-75 empty:hidden">
+            <AskCardIcons symbols={marketIcons(choice)} />
+          </span>
+          <span className="truncate">{choice}</span>
+        </button>
+      ))}
+    </div>
+  )
 }
 
 function isRenderableAssistantPart(part: ThreadMessage["content"][number]) {
@@ -491,7 +524,17 @@ function DirectAssistantMessage({
   // Ask AI's bot guard paused this session: a calm note with the time it ends, no Retry.
   const pausedUntil = askAIPausedUntil(errorValue)
   const persisted = !message.id.endsWith("-assistant")
-  const renderableContent = content.filter(isRenderableAssistantPart)
+  const tableReplaced = content.some(
+    (part) => part.type === "data" && part.name === "financial-result" && (part.data as { replacesTable?: boolean }).replacesTable,
+  )
+  // A card may take a table's place when the answer is saved, so no table is drawn before then.
+  const unsaved = status?.type === "running" || (message.metadata?.custom as { saving?: boolean } | undefined)?.saving === true
+  const tables = unsaved ? UNFINISHED_TABLE : tableReplaced ? MARKDOWN_TABLE : null
+  const renderableContent = (
+    tables
+      ? content.map((part) => (part.type === "text" ? { ...part, text: part.text.replace(tables, "").trim() } : part))
+      : content
+  ).filter(isRenderableAssistantPart)
   // Cards and tables under the reply wait for its words to reach them.
   const textAt = renderableContent.findLastIndex((part) => part.type === "text")
   const shownContent = playing && textAt >= 0 ? renderableContent.slice(0, textAt + 1) : renderableContent
@@ -508,6 +551,7 @@ function DirectAssistantMessage({
               part={part}
               streaming={message.status?.type === "running"}
               live={live}
+              onPick={onFollowUp}
               revealKey={`${messageRenderKey(message)}:${index}`}
               onPlayingChange={part.type === "text" ? setPlaying : undefined}
             />

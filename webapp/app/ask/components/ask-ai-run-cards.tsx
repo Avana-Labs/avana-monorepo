@@ -79,18 +79,20 @@ export function AskAiRunCards({ run }: { run: AskAiRun }) {
   return (
     <div className="flex w-full min-w-0 flex-col gap-5" data-testid="ask-ai-run-cards" data-mode={run.mode}>
       {run.narrative ? <p className="text-sm text-foreground">{run.narrative}</p> : null}
-      {run.widgets.map((widget, index) => (
-        <Widget
-          key={`${widget.type}-${index}`}
-          widget={widget}
-          t={t}
-          money={money}
-          pct={pct}
-          ratioPct={ratioPct}
-          hf={hf}
-        />
-      ))}
-      {run.actions.length > 0 ? <ActionsCard actions={run.actions} t={t} hf={hf} /> : null}
+      {run.widgets.map((widget, index) => {
+        const body = <Widget widget={widget} t={t} money={money} pct={pct} ratioPct={ratioPct} hf={hf} />
+        // The price chart has its own frame and the footnote none; a widget with nothing to show leaves no empty one.
+        return (
+          <div key={`${widget.type}-${index}`} className={widget.type === "price_chart" || widget.type === "assumptions" ? "contents" : FRAME}>
+            {body}
+          </div>
+        )
+      })}
+      {run.actions.length > 0 ? (
+        <div className={FRAME}>
+          <ActionsCard actions={run.actions} t={t} hf={hf} />
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -256,8 +258,8 @@ function Widget({ widget, ...fmt }: { widget: AskAiWidget } & Fmt) {
       )
     case "assumptions":
       return (
-        <p className="text-xs text-muted-foreground tabular-nums">
-          {t(COPY.assumptions)} · {widget.snapshotId} · {t(COPY.asOf)}{" "}
+        <p className="min-w-0 break-words text-xs text-muted-foreground">
+          {t(COPY.assumptions)} · {t(COPY.asOf)}{" "}
           {formatDate(new Date(widget.asOf), { dateStyle: "medium", timeStyle: "short" })} · {t(COPY.liqThreshold)}{" "}
           {formatPercent(widget.liquidationThresholdPct)} · {t(COPY.feeWindow)} {widget.feeWindowDays}d · {t(COPY.source)}:{" "}
           {widget.provenance}
@@ -267,6 +269,9 @@ function Widget({ widget, ...fmt }: { widget: AskAiWidget } & Fmt) {
       return null
   }
 }
+
+/** The frame every Ask AI card has. */
+const FRAME = "w-full min-w-0 overflow-hidden rounded-radius-xl border border-border bg-background px-4 py-3 empty:hidden"
 
 const TONE_TEXT: Record<ActionMetricTone, string> = {
   default: "",
@@ -336,11 +341,9 @@ function ActionsCard({
         id: action.id,
         name: (
           <span className="flex min-w-0 flex-col">
-            <span className="min-w-0 truncate" title={action.label}>
-              {action.label}
-            </span>
+            <span className="min-w-0 whitespace-normal">{action.label}</span>
             {action.rationale ? (
-              <span className="min-w-0 truncate text-xs text-muted-foreground" title={action.rationale}>
+              <span className="min-w-0 whitespace-normal text-xs text-muted-foreground">
                 {action.rationale}
               </span>
             ) : null}

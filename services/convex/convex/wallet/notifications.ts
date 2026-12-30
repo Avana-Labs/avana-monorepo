@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The signed-in wallet's notifications (written by lib/notifications.ts): `list` newest first with an optional category and text search, `unreadCount`, `markRead`, `markAllRead` and `clearAll`.
+// The signed-in wallet's notifications (written by lib/notifications.ts): `list` newest first with an optional category and text search, and the drawer's `digest`.
 
 import { v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import { internal } from "../_generated/api";
-import { internalMutation, mutation, query } from "../_generated/server";
-import { codedError } from "../codedError";
-import { consumeWriteBudget } from "../writeRateLimit";
+import { internalMutation, query } from "../_generated/server";
 import { requireWalletSession } from "../walletAuth";
-import { type Digest, type DigestItem, DIGEST_PERIOD_MS, STUCK_TX_MS, checkinItems, finishDigest, positionItems, rateMoveOf, supplyBrief } from "../lib/digest.ts";
+import { type Digest, type DigestItem, DIGEST_PERIOD_MS, STUCK_TX_MS, checkinItems, liquidationItems, finishDigest, positionItems, rateMoveOf, supplyBrief } from "../lib/digest.ts";
 import { txReceiptHref } from "../lib/notifications.ts";
 import { alertSettingsFor, positionAlertBelow } from "../lib/preferences.ts";
 import { healthPositionKey } from "../alerts.ts";
@@ -20,14 +18,10 @@ const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
 /** Rows a search reads at most; older notifications are not searched. */
 const SCAN_LIMIT = 500;
-/** The unread count stops here; the app shows more as "99+". */
-const UNREAD_CAP = 100;
 /** Notifications older than this are deleted by the daily prune. */
 export const NOTIFICATION_RETENTION_MS = 90 * 86_400_000;
-/** Rows one mark or clear call changes; a larger backlog takes another call. */
+/** Rows one prune pass deletes. */
 const WRITE_BATCH = 500;
-/** Ids one `markRead` call takes: the app sends one notification, or the few behind one For you card. */
-export const MARK_READ_MAX_IDS = 100;
 
 const category = v.union(v.literal("earn"), v.literal("borrow"), v.literal("loop"), v.literal("rewards"), v.literal("positions"));
 
@@ -70,56 +64,6 @@ export const list = query({
       if (out.length >= n) break;
     }
     return out;
-  },
-});
-
-export const unreadCount = query({
-  args: { wallet: v.string() },
-  handler: async (ctx, { wallet }): Promise<number> => {
-    const w = await requireWalletSession(ctx, wallet);
-    return (await ctx.db.query("notifications").withIndex("by_wallet_read", (q) => q.eq("wallet", w).eq("readAt", undefined)).take(UNREAD_CAP)).length;
-  },
-});
-
-export const markRead = mutation({
-  args: { wallet: v.string(), ids: v.array(v.string()) },
-  handler: async (ctx, { wallet, ids }): Promise<{ updated: number }> => {
-    const w = await requireWalletSession(ctx, wallet);
-    if (ids.length > MARK_READ_MAX_IDS) throw codedError(`TOO_MANY_IDS: at most ${MARK_READ_MAX_IDS} notifications per call.`);
-    await consumeWriteBudget(ctx, `wallet:${w}`);
-    const now = Date.now();
-    let updated = 0;
-    for (const raw of new Set(ids)) {
-      const id = ctx.db.normalizeId("notifications", raw);
-      const row = id ? await ctx.db.get(id) : null;
-      if (!row || row.wallet !== w || row.readAt !== undefined) continue;
-      await ctx.db.patch(row._id, { readAt: now });
-      updated++;
-    }
-    return { updated };
-  },
-});
-
-export const markAllRead = mutation({
-  args: { wallet: v.string() },
-  handler: async (ctx, { wallet }): Promise<{ updated: number }> => {
-    const w = await requireWalletSession(ctx, wallet);
-    await consumeWriteBudget(ctx, `wallet:${w}`);
-    const now = Date.now();
-    const unread = await ctx.db.query("notifications").withIndex("by_wallet_read", (q) => q.eq("wallet", w).eq("readAt", undefined)).take(WRITE_BATCH);
-    for (const n of unread) await ctx.db.patch(n._id, { readAt: now });
-    return { updated: unread.length };
-  },
-});
-
-export const clearAll = mutation({
-  args: { wallet: v.string() },
-  handler: async (ctx, { wallet }): Promise<{ deleted: number }> => {
-    const w = await requireWalletSession(ctx, wallet);
-    await consumeWriteBudget(ctx, `wallet:${w}`);
-    const rows = await ctx.db.query("notifications").withIndex("by_wallet_created", (q) => q.eq("wallet", w)).take(WRITE_BATCH);
-    for (const n of rows) await ctx.db.delete(n._id);
-    return { deleted: rows.length };
   },
 });
 
@@ -173,6 +117,8 @@ export const digest = query({
         needs.push({ id: `tx-failed:${i.txHash}`, kind: "tx-failed", urgency: 50, subject: "", action: i.kind, href, at: i.updatedAt });
       }
     }
+
+    needs.push(...liquidationItems(recent.filter((n) => n.kind === "liquidation").map((n) => ({ id: String(n._id), at: n.createdAt, href: n.href }))));
 
     const moves = new Map<string, DigestItem>();
     for (const n of recent) {

@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
@@ -24,6 +25,8 @@ export function Header({ desktopOnly = false }: { desktopOnly?: boolean } = {}) 
   const { t } = useTranslation()
   const { isSignedIn } = useSiweAuth()
   const prefetchNavigation = useNavigationPrefetch(isSignedIn)
+  // On Ask AI the logo sits over the icon rail, so their centres match.
+  const overRail = usePathname() === "/ask"
   useRememberMarketVisits()
   const [mounted, setMounted] = useState(false)
   const [showDivider, setShowDivider] = useState(false)
@@ -120,7 +123,7 @@ export function Header({ desktopOnly = false }: { desktopOnly?: boolean } = {}) 
       <div className="h-full min-w-0 flex-1 lg:hidden">
         {/* No local bg — the sticky header already paints background; a fill here
             would cover the shared inset divider that desktop uses after scroll. */}
-        <div className="relative flex h-full w-full items-center justify-between gap-2 px-3 text-foreground max-[359px]:gap-1 max-[359px]:px-2 sm:px-6">
+        <div className={cn("relative flex h-full w-full items-center justify-between gap-2 px-3 text-foreground max-[359px]:gap-1 max-[359px]:px-2 sm:px-6", overRail && "md:ps-2.5")}>
           <div className="flex min-w-0 items-center">
             <Link
               href="/"

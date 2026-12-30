@@ -5,7 +5,7 @@ import Link from "next/link"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { safeAskAIUrl } from "@/convex/lib/askAI/sources"
-import { AskAIFitTable } from "./ask-ai-fit-table"
+import { AskCard, AskCardRow, marketIcons } from "./ask-ai-card"
 import { currentHref } from "@/app/lib/stored-links"
 import { readActionAddress } from "@/app/lib/action-system/action-words"
 
@@ -109,24 +109,24 @@ function MarkdownTable({ node }: { node?: HastNode }) {
       </dl>
     )
   return (
-    <AskAIFitTable
-      variant="prose"
-      rightFigures={figureColumns(rows, columns.length)}
-      className="my-4"
-      columns={columns}
-      contentKey={JSON.stringify([columns, rows])}
-      rows={rows.map((cells, index) => ({
-        id: `md-row-${index}`,
-        name: links[index] ? (
-          <Link href={links[index]!} className="block truncate text-primary underline underline-offset-2">
-            {cells[0] ?? ""}
-          </Link>
-        ) : (
-          <span className="block truncate">{cells[0] ?? ""}</span>
-        ),
-        figures: columns.slice(1).map((_, column) => cells[column + 1] ?? ""),
-      }))}
-    />
+    <AskCard className="my-4" testId="ask-ai-table-card" title={columns[0]} aside={<span className="text-[12px]">{columns[1]}</span>}>
+      <div className="flex flex-col gap-0.5">
+        {rows.map((cells, index) => (
+          <AskCardRow
+            key={`md-row-${index}`}
+            testId="ask-ai-table-row"
+            icons={links[index] ? marketIcons(cells[0] ?? "") : undefined}
+            title={cells[0] ?? ""}
+            subtitle={columns
+              .slice(2)
+              .flatMap((column, at) => (cells[at + 2] ? [`${column} ${cells[at + 2]}`] : []))
+              .join(" / ")}
+            metric={cells[1]}
+            href={links[index]}
+          />
+        ))}
+      </div>
+    </AskCard>
   )
 }
 

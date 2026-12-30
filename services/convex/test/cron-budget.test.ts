@@ -55,8 +55,7 @@ describe("cron budget", () => {
     const total = Object.values(perJob).reduce((a, b) => a + b, 0);
     const perChain =
       288 + // current-value sampler, every 5 minutes
-      480 + // export pull, every 3 minutes
-      24; // Merkl incentives, hourly
+      480; // export pull, every 3 minutes
     const fixed =
       288 + // intent tracker wake, every 5 minutes
       24 + // market risk scores, hourly

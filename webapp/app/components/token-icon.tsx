@@ -65,7 +65,7 @@ export function TokenIcon({
           height={px}
           className="h-full w-full object-contain"
           decoding="sync"
-          fetchPriority={eager ? "high" : undefined}
+          fetchPriority={eager ? "high" : "low"}
           onError={() => setFailed(true)}
         />
       ) : (

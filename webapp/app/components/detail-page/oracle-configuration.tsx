@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { LANGUAGE_HTML_LANG } from "@/app/lib/i18n/language-html-lang"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { getActiveLocale } from "@/app/lib/currency/active-rate"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatRelativeTime } from "@/app/lib/detail-page/transaction-history"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
@@ -115,10 +116,11 @@ function Label({ text, help }: { text: string; help: string }) {
   )
 }
 
-function PriceFigure({ value, unit, loading }: { value: number | null; unit: string; loading: boolean }) {
+function PriceFigure({ value, unit, loading, usd }: { value: number | null; unit: string; loading: boolean; usd?: boolean }) {
   const { t } = useTranslation()
   const { price } = useCurrency()
-  const text = value != null ? price(value) : ""
+  // A figure "per $1,000" stays in dollars, as its unit does.
+  const text = value == null ? "" : usd ? new Intl.NumberFormat(getActiveLocale(), { style: "currency", currency: "USD" }).format(value) : price(value)
   return (
     <>
       <div
@@ -390,6 +392,7 @@ export function OracleConfigurationSection({
             value={perThousand.value}
             unit={perThousand.perThousand ? t("$1,000 of {pair}").replace("{pair}", oracle.symbol) : oracle.symbol}
             loading={loading}
+            usd={perThousand.perThousand}
           />
           {/* The line is kept when there is no read time, so the column does not change height when one arrives. */}
           <div

@@ -3,6 +3,7 @@
 // The notifications drawer's digest, computed on read from data the backend already keeps (no RPC, no cron): a short brief, the items that need the wallet (one action each, most urgent first), the things worth watching (positions near their alert level and opportunities) and at most one critical moment, which the app also shows as a banner on every page.
 
 export type DigestKind =
+  | "liquidated"
   | "liquidation-risk"
   | "health-low"
   | "cooldown-ready"
@@ -138,6 +139,11 @@ export function rateMoveOf(n: { _id: string; body: string; href?: string; create
     prevRatePct,
     side,
   };
+}
+
+/** A liquidation that already happened: it stays listed after the debt it cleared is gone from the positions. */
+export function liquidationItems(notices: ReadonlyArray<{ id: string; at: number; href?: string }>): DigestItem[] {
+  return notices.map((n) => ({ id: `liquidated:${n.id}`, kind: "liquidated", urgency: 95, subject: "", href: n.href ?? "/portfolio", at: n.at }));
 }
 
 export function checkinItems(fires: ReadonlyArray<{ id: string; title: string; body: string; at: number; read?: boolean; href?: string }>, since: number): DigestItem[] {

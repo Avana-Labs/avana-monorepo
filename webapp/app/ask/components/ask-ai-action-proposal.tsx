@@ -50,6 +50,8 @@ export type AskAIProposal = (
     }
   | { proposed: true; type: "swap"; from: string; to: string; amount?: string }
 ) & {
+  /** The names that fit what was asked, when more than one did: a tap picks one. */
+  choices?: string[]
   saved?: AskAISavedCard
   /** Shown again because a yes for it reached the server: the page that sent that yes runs it at once. */
   confirmed?: boolean
@@ -489,7 +491,7 @@ export function AskAIActionProposal({
         {showInline ? (
           <div
             ref={inlineRef}
-            className="w-full max-w-[480px] scroll-mb-56 rounded-radius-xl border border-border bg-background p-3 [&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!px-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent"
+            className="w-full max-w-[480px] scroll-mb-56 [&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!px-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent"
             data-ask-ai-proposal-dialog=""
             data-testid="ask-ai-proposal-inline"
           >

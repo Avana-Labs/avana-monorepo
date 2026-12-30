@@ -74,4 +74,14 @@ describe("wallet/notifications:digest", () => {
     expect(d.brief.rateMoves[0]).toMatchObject({ subject: "GHO", ratePct: 6.5 })
     await expect(t.query(api.wallet.notifications.digest, { wallet: WALLET })).rejects.toThrow()
   })
+
+  test("a liquidation is listed even when no debt is left", async () => {
+    const t = convexTest(schema, modules)
+    await t.run(async (ctx) => {
+      await ctx.db.insert("notifications", { wallet: WALLET, category: "positions", kind: "liquidation", title: "Position liquidated", body: "", href: "/portfolio", dedupeKey: "liquidation:1", createdAt: Date.now() - 60_000 })
+    })
+    const d = await t.withIdentity({ subject: WALLET }).query(api.wallet.notifications.digest, { wallet: WALLET })
+    expect(d.needs).toMatchObject([{ kind: "liquidated", href: "/portfolio" }])
+    expect(d.critical).toBeNull()
+  })
 })

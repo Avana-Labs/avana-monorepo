@@ -152,7 +152,7 @@ function AssetIcon({ row, eager = false }: { row: AssetRow; eager?: boolean }) {
           height={ASSET_ICON_PX}
           className="h-full w-full object-contain"
           decoding="sync"
-          fetchPriority={eager ? "high" : undefined}
+          fetchPriority={eager ? "high" : "low"}
         />
       </span>
     )

@@ -499,12 +499,22 @@ export const searchThreads = query({
     const needle = text.trim().slice(0, 200)
     if (!needle) return []
     const ownerSubject = await requireOwnerSubject(ctx)
-    const turns = await ctx.db
-      .query("askAITurns")
-      .withSearchIndex("search_prompt", (q) => q.search("prompt", needle).eq("ownerSubject", ownerSubject))
-      .take(50)
+    const [titled, turns] = await Promise.all([
+      ctx.db
+        .query("askAIThreads")
+        .withSearchIndex("search_title", (q) => q.search("title", needle).eq("ownerSubject", ownerSubject).eq("status", "active"))
+        .take(50),
+      ctx.db
+        .query("askAITurns")
+        .withSearchIndex("search_prompt", (q) => q.search("prompt", needle).eq("ownerSubject", ownerSubject))
+        .take(50),
+    ])
     const seen = new Set<string>()
-    const hits: { threadId: string; snippet: string }[] = []
+    const hits: { threadId: string; title: string; updatedAt: number; snippet?: string }[] = []
+    const add = (thread: Doc<"askAIThreads">, snippet?: string) => {
+      if (thread.status !== "active" || !threadOnNetwork(thread, network)) return
+      hits.push({ threadId: thread.threadId, title: thread.title, updatedAt: thread.updatedAt, ...(snippet ? { snippet } : {}) })
+    }
     for (const turn of turns) {
       if (seen.has(turn.threadId)) continue
       seen.add(turn.threadId)
@@ -512,9 +522,9 @@ export const searchThreads = query({
         .query("askAIThreads")
         .withIndex("by_thread", (q) => q.eq("threadId", turn.threadId))
         .first()
-      if (!thread || thread.status === "deleted" || !threadOnNetwork(thread, network)) continue
-      hits.push({ threadId: turn.threadId, snippet: turn.prompt.slice(0, 140) })
+      if (thread) add(thread, turn.prompt.slice(0, 140))
     }
+    for (const thread of titled) if (!seen.has(thread.threadId)) add(thread)
     return hits.slice(0, 20)
   },
 })
