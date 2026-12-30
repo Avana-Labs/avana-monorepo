@@ -68,7 +68,7 @@ afterEach(() => {
 })
 
 describe("pinned chats", () => {
-  test("list newest pin first, on their network, until unpinned or archived", async () => {
+  test("list newest pin first, from every network, until unpinned or archived", async () => {
     const t = harness()
     const owner = t.withIdentity({ subject: OWNER })
     const first = await chat(t, owner, OWNER, "First", "One")
@@ -79,10 +79,12 @@ describe("pinned chats", () => {
       await owner.mutation(api.askAIChats.setPinned, { threadId, pinned: true })
     }
     const pinned = async () => (await owner.query(api.askAIChats.options, { network: "sandbox" })).pinned.map((p) => p.threadId)
-    expect(await pinned()).toEqual([second.threadId, first.threadId])
+    expect(await pinned()).toEqual([elsewhere.threadId, second.threadId, first.threadId])
+    expect((await owner.query(api.askAIChats.options, {})).pinned.map((p) => p.threadId)).toEqual(await pinned())
     await owner.mutation(api.askAIChats.setPinned, { threadId: second.threadId, pinned: false })
-    expect(await pinned()).toEqual([first.threadId])
+    expect(await pinned()).toEqual([elsewhere.threadId, first.threadId])
     await owner.mutation(api.askAI.archive, { threadId: first.threadId })
+    await owner.mutation(api.askAI.archive, { threadId: elsewhere.threadId })
     expect(await pinned()).toEqual([])
   })
 })
@@ -105,7 +107,7 @@ describe("only the owner", () => {
     // A page that asks before its session exists is answered empty, and reads nobody's chats.
     expect(await t.query(api.askAIChats.options, {})).toEqual({ pinned: [], shares: [] })
     expect(await t.query(api.askAI.listPage, { status: "active", paginationOpts: { cursor: null, numItems: 20 } })).toMatchObject({ page: [], isDone: true })
-    expect(await t.query(api.askAI.quota, {})).toMatchObject({ used: 0, limit: 50, pausedUntil: null, sendShape: 3 })
+    expect(await t.query(api.askAI.quota, {})).toMatchObject({ used: 0, limit: 50, pausedUntil: null, sendShape: 4 })
     await expect(t.mutation(api.askAIChats.setPinned, { threadId, pinned: true })).rejects.toThrow("Ask AI session required")
   })
 })

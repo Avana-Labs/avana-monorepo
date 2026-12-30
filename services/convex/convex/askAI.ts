@@ -430,22 +430,15 @@ async function openChatIsReadable(ctx: AskAICtx, threadId: string): Promise<bool
 export const askAINetworkValidator = v.union(v.literal("sandbox"), v.literal("sepolia"))
 export type AskAINetwork = "sandbox" | "sepolia"
 
+/** The network a chat without one was started on. A chat's network only says where it began: one person has one chat list on every network. */
 function legacyNetworkOf(ownerSubject: string): AskAINetwork {
   return ownerSubject.startsWith("ask-guest:") ? "sandbox" : "sepolia"
-}
-
-export function threadOnNetwork(thread: { ownerSubject: string; network?: AskAINetwork }, network: AskAINetwork | undefined) {
-  if (!network) return true
-  return (thread.network ?? legacyNetworkOf(thread.ownerSubject)) === network
 }
 
 type NewThread = { network?: AskAINetwork; projectId?: Id<"askAIProjects"> }
 
 async function openThread(ctx: MutationCtx, ownerSubject: string, { network, projectId }: NewThread) {
-  if (projectId) {
-    const project = await requireOwnedProject(ctx, ownerSubject, projectId)
-    if (project.network !== (network ?? legacyNetworkOf(ownerSubject))) throw new Error(PROJECT_OTHER_NETWORK)
-  }
+  if (projectId) await requireOwnedProject(ctx, ownerSubject, projectId)
   // No cap on chats, per person or app-wide: only the 50 messages a day limit Ask AI.
   const title = "New Chat"
   const threadId = await createThread(ctx, components.agent, { userId: ownerSubject, title })
@@ -492,8 +485,9 @@ export const list = query({
 })
 
 export const searchThreads = query({
+  /** `network` is taken from pages built before the one chat list, and not used. */
   args: { query: v.string(), network: v.optional(askAINetworkValidator) },
-  handler: async (ctx, { query: text, network }) => {
+  handler: async (ctx, { query: text }) => {
     const needle = text.trim().slice(0, 200)
     if (!needle) return []
     const ownerSubject = await requireOwnerSubject(ctx)
@@ -510,7 +504,7 @@ export const searchThreads = query({
     const seen = new Set<string>()
     const hits: { threadId: string; title: string; updatedAt: number; snippet?: string }[] = []
     const add = (thread: Doc<"askAIThreads">, snippet?: string) => {
-      if (thread.status !== "active" || !threadOnNetwork(thread, network)) return
+      if (thread.status !== "active") return
       hits.push({ threadId: thread.threadId, title: thread.title, updatedAt: thread.updatedAt, ...(snippet ? { snippet } : {}) })
     }
     for (const turn of turns) {
@@ -531,23 +525,16 @@ export const listPage = query({
   args: {
     status: v.union(v.literal("active"), v.literal("archived")),
     paginationOpts: paginationOptsValidator,
+    /** Taken from pages built before the one chat list, and not used: a person's chats from every network list together. */
     network: v.optional(askAINetworkValidator),
   },
-  handler: async (ctx, { status, paginationOpts, network }) => {
+  handler: async (ctx, { status, paginationOpts }) => {
     const ownerSubject = await ownerSubjectIfAny(ctx)
     if (!ownerSubject) return { page: [], isDone: true, continueCursor: "" }
-    const rows = ctx.db
+    return await ctx.db
       .query("askAIThreads")
       .withIndex("by_owner_status_updated", (q) => q.eq("ownerSubject", ownerSubject).eq("status", status))
       .order("desc")
-    if (!network) return await rows.paginate(paginationOpts)
-    const legacyHere = legacyNetworkOf(ownerSubject) === network
-    return await rows
-      .filter((q) =>
-        legacyHere
-          ? q.or(q.eq(q.field("network"), network), q.eq(q.field("network"), undefined))
-          : q.eq(q.field("network"), network),
-      )
       .paginate(paginationOpts)
   },
 })
@@ -694,6 +681,8 @@ export const enqueueTurn = mutation({
     threadId: v.optional(v.string()),
     /** Opens a chat with this message, in one step: a refused message leaves no empty chat behind. */
     newThread: v.optional(v.object({ network: v.optional(askAINetworkValidator), projectId: v.optional(v.id("askAIProjects")) })),
+    /** The network this message is asked from: a chat started on one network may be continued on the other, and the answer is for where the person is now. */
+    network: v.optional(askAINetworkValidator),
     prompt: v.string(),
     clientRequestId: v.string(),
     model: v.optional(askAiModelValidator),
@@ -710,7 +699,7 @@ export const enqueueTurn = mutation({
   },
   handler: async (
     ctx,
-    { threadId: openThreadId, newThread, prompt, clientRequestId, model, aaveData, sandboxSnapshot, pageMarkets, memory, imageStorageIds, imageNames, timeZone, mentions },
+    { threadId: openThreadId, newThread, network, prompt, clientRequestId, model, aaveData, sandboxSnapshot, pageMarkets, memory, imageStorageIds, imageNames, timeZone, mentions },
   ) => {
     if ((openThreadId === undefined) === (newThread === undefined))
       throw askAIError("ASK_AI_GENERATION_FAILED", "A message goes to one chat, an open one or a new one")
@@ -776,6 +765,7 @@ export const enqueueTurn = mutation({
       ...(wallet ? { wallet } : {}),
       promptMessageId: saved.messageId,
       prompt: text,
+      ...(network ? { network } : {}),
       ...(turnModel !== "auto" ? { model: turnModel } : {}),
       ...(turnAaveData ? {} : { aaveData: false }),
       ...(memory ? { memory: true } : {}),
@@ -814,7 +804,7 @@ export const enqueueTurn = mutation({
 
 async function openThreadForMessage(ctx: MutationCtx, ownerSubject: string, { network, projectId }: NewThread) {
   const project = projectId ? await ctx.db.get(projectId) : null
-  const usable = project && project.ownerSubject === ownerSubject && project.status === "active" && project.network === (network ?? legacyNetworkOf(ownerSubject))
+  const usable = project && project.ownerSubject === ownerSubject && project.status === "active"
   const { rowId } = await openThread(ctx, ownerSubject, { network, ...(usable ? { projectId } : {}) })
   return (await ctx.db.get(rowId))!
 }
@@ -930,14 +920,14 @@ async function startQueuedTurn(ctx: MutationCtx, turn: Doc<"askAITurns">) {
       ? shot.source === "wallet"
         ? ("sepolia" as const)
         : ("sandbox" as const)
-      : (thread.network ?? legacyNetworkOf(thread.ownerSubject)),
+      : (turn.network ?? thread.network ?? legacyNetworkOf(thread.ownerSubject)),
     ...(knownTimeZone(timeZone) ? { timeZone: timeZone! } : {}),
     ...(turn.mentions?.length ? { mentions: turn.mentions } : {}),
   }
 }
 
-/** What a message may carry, for the page to send only what this backend takes: 2, the current snapshot; 3, market rows with a Loop's section, borrowed token and page address. */
-export const ASK_AI_SEND_SHAPE = 3
+/** What a message may carry, for the page to send only what this backend takes: 2, the current snapshot; 3, market rows with a Loop's section, borrowed token and page address; 4, the network an open chat is asked from. */
+export const ASK_AI_SEND_SHAPE = 4
 
 export const ANSWER_RESTARTS = 1
 
@@ -1619,7 +1609,6 @@ export const unarchive = mutation({
 })
 
 const PROJECT_NOT_FOUND = "Project not found"
-const PROJECT_OTHER_NETWORK = "That project is on another network"
 /** Chats one delete call moves back to Recents; a larger project continues in a scheduled run. */
 const PROJECT_RELEASE_BATCH = 200
 
@@ -1638,23 +1627,29 @@ async function requireOwnedProject(ctx: AskAICtx, ownerSubject: string, projectI
   return project
 }
 
-function threadNetworkOf(thread: { ownerSubject: string; network?: AskAINetwork }): AskAINetwork {
-  return thread.network ?? legacyNetworkOf(thread.ownerSubject)
-}
+const PROJECT_NETWORKS: readonly AskAINetwork[] = ["sandbox", "sepolia"]
 
+/** One project list on every network; a project's network only says where it was made. */
 export const listProjects = query({
-  args: { network: askAINetworkValidator },
-  handler: async (ctx, { network }) => {
+  /** `network` is taken from pages built before the one list, and not used. */
+  args: { network: v.optional(askAINetworkValidator) },
+  handler: async (ctx) => {
     const ownerSubject = await ownerSubjectIfAny(ctx)
     if (!ownerSubject) return []
-    const rows = await ctx.db
-      .query("askAIProjects")
-      .withIndex("by_owner_network_status_updated", (q) =>
-        q.eq("ownerSubject", ownerSubject).eq("network", network).eq("status", "active"),
-      )
-      .order("desc")
-      .collect()
-    return rows.map((row) => ({ projectId: row._id, name: row.name, createdAt: row.createdAt, updatedAt: row.updatedAt }))
+    const perNetwork = await Promise.all(
+      PROJECT_NETWORKS.map((network) =>
+        ctx.db
+          .query("askAIProjects")
+          .withIndex("by_owner_network_status_updated", (q) =>
+            q.eq("ownerSubject", ownerSubject).eq("network", network).eq("status", "active"),
+          )
+          .collect(),
+      ),
+    )
+    return perNetwork
+      .flat()
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .map((row) => ({ projectId: row._id, name: row.name, createdAt: row.createdAt, updatedAt: row.updatedAt }))
   },
 })
 
@@ -1673,7 +1668,7 @@ export const projectThreads = query({
 })
 
 export const createProject = mutation({
-  args: { name: v.string(), network: askAINetworkValidator },
+  args: { name: v.string(), network: v.optional(askAINetworkValidator) },
   handler: async (ctx, { name, network }) => {
     const ownerSubject = await requireWritingOwner(ctx)
     const cleaned = cleanProjectName(name)
@@ -1681,7 +1676,7 @@ export const createProject = mutation({
     const projectId = await ctx.db.insert("askAIProjects", {
       ownerSubject,
       name: cleaned,
-      network,
+      network: network ?? legacyNetworkOf(ownerSubject),
       status: "active",
       createdAt: now,
       updatedAt: now,
@@ -1742,8 +1737,7 @@ export const moveThreadToProject = mutation({
       if (thread.projectId) await ctx.db.patch(thread._id, { projectId: undefined })
       return { threadId, projectId: null }
     }
-    const project = await requireOwnedProject(ctx, ownerSubject, projectId)
-    if (project.network !== threadNetworkOf(thread)) throw new Error(PROJECT_OTHER_NETWORK)
+    await requireOwnedProject(ctx, ownerSubject, projectId)
     await ctx.db.patch(thread._id, { projectId })
     await ctx.db.patch(projectId, { updatedAt: Date.now() })
     return { threadId, projectId }
@@ -1829,24 +1823,53 @@ const CLAIM_PROOF_MAX_AHEAD_MS = 10 * 60 * 1_000
 /** Rows one claim call moves at most; a larger guest history takes further calls until `done`. */
 const CLAIM_BATCH = 200
 
+const claimProofArgs = { guestSubject: v.string(), expiresAt: v.number(), proof: v.string() }
+
+/** The signed-in wallet, once the web app's proof shows this browser's guest and that wallet are the same person. */
+async function walletOfClaim(
+  ctx: AskAICtx,
+  { guestSubject, expiresAt, proof }: { guestSubject: string; expiresAt: number; proof: string },
+  now: number,
+): Promise<string> {
+  const session = await getSessionWallet(ctx)
+  if (!session) throw codedError("UNAUTHENTICATED: connect a wallet and sign in to keep your Ask AI chats.")
+  const wallet = normalizeWallet(session)
+  const secret = process.env.ASK_AI_CLAIM_SECRET
+  if (!secret) throw codedError("ASK_AI_CLAIM_UNAVAILABLE: guest chats cannot be moved right now.")
+  if (!guestSubject.startsWith(GUEST_SUBJECT_PREFIX) || guestSubject.length <= GUEST_SUBJECT_PREFIX.length || guestSubject.length > GUEST_SUBJECT_MAX) {
+    throw codedError("ASK_AI_CLAIM_INVALID: not a guest session.")
+  }
+  if (!Number.isFinite(expiresAt) || expiresAt <= now || expiresAt > now + CLAIM_PROOF_MAX_AHEAD_MS) {
+    throw codedError("ASK_AI_CLAIM_EXPIRED: sign in again to keep your Ask AI chats.")
+  }
+  const expected = await hmacHex(secret, `${guestSubject}.${wallet}.${expiresAt}`)
+  if (!safeEqual(proof.toLowerCase(), expected)) throw codedError("ASK_AI_CLAIM_INVALID: the claim proof does not match.")
+  return wallet
+}
+
+/** How many chats this browser's guest still has (active or archived), for the "Keep your chats" card after sign-in. Only with the same proof the move takes. */
+export const guestChatCount = query({
+  args: claimProofArgs,
+  handler: async (ctx, claim): Promise<{ count: number }> => {
+    await walletOfClaim(ctx, claim, Date.now())
+    let count = 0
+    for (const status of ["active", "archived"] as const)
+      count += (
+        await ctx.db
+          .query("askAIThreads")
+          .withIndex("by_owner_status_updated", (q) => q.eq("ownerSubject", claim.guestSubject).eq("status", status))
+          .collect()
+      ).length
+    return { count }
+  },
+})
+
 /** Moves a guest's Ask AI history to the signed-in wallet, so threads started before sign-in stay with the wallet. */
 export const claimGuestThreads = mutation({
-  args: { guestSubject: v.string(), expiresAt: v.number(), proof: v.string() },
+  args: claimProofArgs,
   handler: async (ctx, { guestSubject, expiresAt, proof }): Promise<{ moved: number; done: boolean }> => {
-    const session = await getSessionWallet(ctx)
-    if (!session) throw codedError("UNAUTHENTICATED: connect a wallet and sign in to keep your Ask AI chats.")
-    const wallet = normalizeWallet(session)
-    const secret = process.env.ASK_AI_CLAIM_SECRET
-    if (!secret) throw codedError("ASK_AI_CLAIM_UNAVAILABLE: guest chats cannot be moved right now.")
-    if (!guestSubject.startsWith(GUEST_SUBJECT_PREFIX) || guestSubject.length <= GUEST_SUBJECT_PREFIX.length || guestSubject.length > GUEST_SUBJECT_MAX) {
-      throw codedError("ASK_AI_CLAIM_INVALID: not a guest session.")
-    }
     const now = Date.now()
-    if (!Number.isFinite(expiresAt) || expiresAt <= now || expiresAt > now + CLAIM_PROOF_MAX_AHEAD_MS) {
-      throw codedError("ASK_AI_CLAIM_EXPIRED: sign in again to keep your Ask AI chats.")
-    }
-    const expected = await hmacHex(secret, `${guestSubject}.${wallet}.${expiresAt}`)
-    if (!safeEqual(proof.toLowerCase(), expected)) throw codedError("ASK_AI_CLAIM_INVALID: the claim proof does not match.")
+    const wallet = await walletOfClaim(ctx, { guestSubject, expiresAt, proof }, now)
     // The guest's messages today now count on the wallet's day (only those not counted before: every call is safe).
     await carryGuestMessages(ctx, guestSubject, wallet, now)
 

@@ -4,7 +4,7 @@ import { v } from "convex/values"
 import { components } from "./_generated/api"
 import type { Doc } from "./_generated/dataModel"
 import { internalQuery, mutation, query } from "./_generated/server"
-import { askAINetworkValidator, ownerSubjectIfAny, requireWritableThread, threadOnNetwork } from "./askAI"
+import { askAINetworkValidator, ownerSubjectIfAny, requireWritableThread } from "./askAI"
 import { liveShareOf, newShareToken, stopSharesOf } from "./lib/askAI/chatShares"
 import { withoutOwnerAddress } from "./lib/askAI/shareText"
 
@@ -18,8 +18,9 @@ const chatRow = (thread: Doc<"askAIThreads">) => ({
 })
 
 export const options = query({
+  /** `network` is taken from pages built before the one chat list, and not used: pins from every network show. */
   args: { network: v.optional(askAINetworkValidator) },
-  handler: async (ctx, { network }) => {
+  handler: async (ctx) => {
     const ownerSubject = await ownerSubjectIfAny(ctx)
     if (!ownerSubject) return { pinned: [], shares: [] }
     const [pinned, shares] = await Promise.all([
@@ -35,7 +36,7 @@ export const options = query({
     ])
     return {
       pinned: pinned
-        .filter((thread) => thread.status === "active" && threadOnNetwork(thread, network))
+        .filter((thread) => thread.status === "active")
         .map(chatRow),
       shares: shares.map((share) => ({ threadId: share.threadId, token: share.token, sharedAt: share.sharedAt })),
     }

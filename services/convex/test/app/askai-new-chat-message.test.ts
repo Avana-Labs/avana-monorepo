@@ -33,7 +33,7 @@ test("the first message opens its chat on the page's network and queues in it", 
   expect(await threads()).toHaveLength(1)
 })
 
-test("a chat opens in its project, and in Recents when the project is gone or on another network", async () => {
+test("a chat opens in its project from either network, and in Recents when the project is gone", async () => {
   const { owner, threads } = setup()
   const { projectId } = await owner.mutation(api.askAI.createProject, { name: "Loops", network: "sepolia" })
   const send = async (clientRequestId: string, network: "sepolia" | "sandbox") => {
@@ -41,7 +41,7 @@ test("a chat opens in its project, and in Recents when the project is gone or on
     return (await threads()).find((thread) => thread.threadId === threadId)?.projectId
   }
   expect(await send("in", "sepolia")).toBe(projectId)
-  expect(await send("other-network", "sandbox")).toBeUndefined()
+  expect(await send("other-network", "sandbox")).toBe(projectId)
   await owner.mutation(api.askAI.deleteProject, { projectId })
   expect(await send("deleted", "sepolia")).toBeUndefined()
 })
@@ -67,5 +67,14 @@ test("a message names one chat, and an open page's older way still works", async
   await expect(owner.mutation(api.askAI.enqueueTurn, { prompt: "Hello", clientRequestId: "none" })).rejects.toThrow()
   await expect(owner.mutation(api.askAI.enqueueTurn, { threadId, newThread: {}, prompt: "Hello", clientRequestId: "both" })).rejects.toThrow()
   await expect(t.withIdentity({ subject: "ask-guest:other" }).mutation(api.askAI.enqueueTurn, { threadId, prompt: "Hello", clientRequestId: "theirs" })).rejects.toThrow()
-  expect(await owner.query(api.askAI.quota, {})).toMatchObject({ sendShape: 3 })
+  expect(await owner.query(api.askAI.quota, {})).toMatchObject({ sendShape: 4 })
+})
+
+test("a message in an open chat keeps the network it was asked from", async () => {
+  const { t, owner } = setup()
+  const { threadId } = await owner.mutation(api.askAI.create, { network: "sandbox" })
+  const asked = await owner.mutation(api.askAI.enqueueTurn, { threadId, network: "sepolia", prompt: "Hello", clientRequestId: "here" })
+  const older = await owner.mutation(api.askAI.enqueueTurn, { threadId, prompt: "Again", clientRequestId: "older" })
+  expect(await t.run((ctx) => ctx.db.get(asked.turnId))).toMatchObject({ network: "sepolia" })
+  expect((await t.run((ctx) => ctx.db.get(older.turnId)))?.network).toBeUndefined()
 })

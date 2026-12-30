@@ -1098,6 +1098,8 @@ export default defineSchema({
     blockNumber: v.optional(dec),
     blockHash: v.optional(hex),
     finalizedAt: v.optional(v.number()),
+    /** The hash the wallet sent in its place (a speed-up): this one was dropped for it (`intents.replace`). */
+    replacedBy: v.optional(hex),
     observations: v.optional(v.array(v.object({
       status: v.string(),
       at: v.number(),
@@ -1337,6 +1339,8 @@ export default defineSchema({
     wallet: v.optional(address),
     promptMessageId: v.string(),
     prompt: v.string(),
+    /** The network the message was asked from (absent on older turns: the chat's own network then). */
+    network: v.optional(v.union(v.literal("sandbox"), v.literal("sepolia"))),
     model: v.optional(v.union(v.literal("auto"), v.literal("fast"), v.literal("thorough"))),
     aaveData: v.optional(v.boolean()),
     sandboxSnapshot: v.optional(sandboxSnapshotValidator),

@@ -220,6 +220,42 @@ describe("askAI.claimGuestThreads", () => {
       expect(thread?.ownerSubject).toBe(GUEST)
     })
   })
+
+  test("counts a guest's chats only with the same proof the move takes, and none once they are kept", async () => {
+    const t = harness()
+    const threadId = await guestHistory(t)
+    const guest = t.withIdentity({ subject: GUEST })
+    const archived = await guest.mutation(api.askAI.create, {})
+    await guest.mutation(api.askAI.archive, { threadId: archived.threadId })
+    const forgotten = await guest.mutation(api.askAI.create, {})
+    await guest.mutation(api.askAI.forget, { threadId: forgotten.threadId })
+    const asA = t.withIdentity({ subject: A })
+    const expiresAt = Date.now() + 5 * 60 * 1000
+    const sign = (subject: string, wallet: string, at: number) => hmacHex(SECRET, `${subject}.${wallet}.${at}`)
+
+    await expect(asA.query(api.askAI.guestChatCount, { guestSubject: GUEST, expiresAt, proof: await sign(GUEST, A, expiresAt) })).rejects.toThrow(/ASK_AI_CLAIM_UNAVAILABLE/)
+    vi.stubEnv("ASK_AI_CLAIM_SECRET", SECRET)
+    // Another wallet's proof, a forged one, an expired one, no wallet session: no count.
+    await expect(asA.query(api.askAI.guestChatCount, { guestSubject: GUEST, expiresAt, proof: await sign(GUEST, B, expiresAt) })).rejects.toThrow(/ASK_AI_CLAIM_INVALID/)
+    await expect(asA.query(api.askAI.guestChatCount, { guestSubject: GUEST, expiresAt, proof: "00".repeat(32) })).rejects.toThrow(/ASK_AI_CLAIM_INVALID/)
+    const past = Date.now() - 1
+    await expect(asA.query(api.askAI.guestChatCount, { guestSubject: GUEST, expiresAt: past, proof: await sign(GUEST, A, past) })).rejects.toThrow(/ASK_AI_CLAIM_EXPIRED/)
+    await expect(t.query(api.askAI.guestChatCount, { guestSubject: GUEST, expiresAt, proof: await sign(GUEST, A, expiresAt) })).rejects.toThrow(/UNAUTHENTICATED/)
+    await expect(
+      t.withIdentity({ subject: "ask-guest:other" }).query(api.askAI.guestChatCount, { guestSubject: GUEST, expiresAt, proof: await sign(GUEST, A, expiresAt) }),
+    ).rejects.toThrow(/UNAUTHENTICATED/)
+
+    // The open and the archived chat count; a deleted one does not.
+    const proof = await sign(GUEST, A, expiresAt)
+    expect(await asA.query(api.askAI.guestChatCount, { guestSubject: GUEST, expiresAt, proof })).toEqual({ count: 2 })
+    // Counting moves nothing.
+    await t.run(async (ctx) => {
+      const thread = await ctx.db.query("askAIThreads").withIndex("by_thread", (q) => q.eq("threadId", threadId)).unique()
+      expect(thread?.ownerSubject).toBe(GUEST)
+    })
+    await asA.mutation(api.askAI.claimGuestThreads, { guestSubject: GUEST, expiresAt, proof })
+    expect(await asA.query(api.askAI.guestChatCount, { guestSubject: GUEST, expiresAt, proof })).toEqual({ count: 0 })
+  })
 })
 
 describe("migrations/perWallet", () => {
