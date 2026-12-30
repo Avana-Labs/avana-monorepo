@@ -103,6 +103,8 @@ import { withShownMaxLtv } from "./lib/askAI/maxLtv"
 // Re-exported for existing importers (tests); the source of truth now lives in agent-instructions.ts.
 export { ASK_AI_AGENT_INSTRUCTIONS }
 
+/** Avana's own products and terms: a question naming one is answered from the docs, whatever else it routes to. */
+const AVANA_PRODUCT_WORDS = /\b(?:avana|umbrella|leverage|earn|borrow\w*|pledg\w*|ava|rewards?|sandbox|bad debt|deficits?|liquidat\w*|hubs?|spokes?|cooldown|slash\w*|stak\w*|fees?)\b/i
 const ACTION_TOOL_NAMES = new Set<string>(["propose_action", "propose_swap", "create_checkin", "list_checkins", "update_checkin"])
 const cardFacts = (facts: ReturnType<typeof actionCardFacts>) => ({
   ...(facts.avanaFeeUsd != null ? { avanaFeeUsd: facts.avanaFeeUsd } : {}),
@@ -1473,7 +1475,11 @@ const turnRun = {
             }
           }
         }
-      } else if (route.tools.includes("search_avana_knowledge")) {
+      } else if (
+        route.tools.includes("search_avana_knowledge") ||
+        // A turn routed to no tool that still names an Avana product reads the docs: never "I can't speak to that" when the docs say it.
+        (route.tools.length === 0 && AVANA_PRODUCT_WORDS.test(turn.prompt))
+      ) {
         const payload = citations.cite(await searchAvanaKnowledge(turn.prompt))
         prefetched = {
           toolName: "search_avana_knowledge",
