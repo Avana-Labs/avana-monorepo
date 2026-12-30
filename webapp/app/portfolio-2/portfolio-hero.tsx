@@ -172,6 +172,7 @@ export function PortfolioHero({
     for (const id of ALL_LINES) {
       series[id] = rangeLine(id === "netValue" ? net : history[id], today[id], start, nowMs, label)
     }
+    series.staked = rangeLine(history.staked ?? [], figures.stakedUsd ?? null, start, nowMs, label)
     return { series, domain: { min: start, max: nowMs } }
   }
 
@@ -218,13 +219,21 @@ export function PortfolioHero({
   )
 }
 
-type SummaryFigures = Pick<PortfolioFigures, "suppliedUsd" | "borrowedUsd"> & { healthFactor: number | null }
+type SummaryFigures = Pick<PortfolioFigures, "suppliedUsd" | "stakedUsd" | "borrowedUsd"> & { healthFactor: number | null }
+
+const todaySummary = (live: PortfolioFigures): SummaryFigures => ({
+  suppliedUsd: live.suppliedUsd,
+  stakedUsd: live.stakedUsd,
+  borrowedUsd: live.borrowedUsd,
+  healthFactor: live.lowestHealthFactor,
+})
 
 export function summaryAtTime(series: PortfolioSeries, time: number | null, live: PortfolioFigures): SummaryFigures {
-  const today = { suppliedUsd: live.suppliedUsd, borrowedUsd: live.borrowedUsd, healthFactor: live.lowestHealthFactor }
+  const today = todaySummary(live)
   if (time == null) return today
   return {
     suppliedUsd: valueAt(series.supplied, time) ?? today.suppliedUsd,
+    stakedUsd: valueAt(series.staked ?? [], time) ?? today.stakedUsd,
     borrowedUsd: valueAt(series.borrowed, time) ?? today.borrowedUsd,
     healthFactor: valueAt(series.healthFactor, time) ?? today.healthFactor,
   }
@@ -232,42 +241,42 @@ export function summaryAtTime(series: PortfolioSeries, time: number | null, live
 
 type SummaryRowId = keyof SummaryFigures
 
-/** The summary's rows: only the chart's own lines. Net value is the balance above them; Supplied, Borrowed and Health follow, always all three, so the frame never grows as the figures load. */
+type SummaryRowItem = { id: SummaryRowId; label: string; value: number | null }
+
+/** The summary's rows. Net value is the balance above them; Deposited, Borrowed and Health always show, so the frame never grows as the figures load. Staked (Umbrella) is part of the net value, so it has its row whenever something is staked. */
 const SUMMARY_ROWS: readonly { id: SummaryRowId; label: string }[] = [
   { id: "suppliedUsd", label: "Deposited" },
+  { id: "stakedUsd", label: "Staked" },
   { id: "borrowedUsd", label: "Borrowed" },
   { id: "healthFactor", label: "Health" },
 ]
 
-const SUMMARY_LINES: Readonly<Record<SummaryRowId, ComboLineId>> = {
+/** The chart line each row's dot stands for; the stake has no line, so its dot is gray. */
+const SUMMARY_LINES: Readonly<Record<SummaryRowId, ComboLineId | null>> = {
   suppliedUsd: "supplied",
+  stakedUsd: null,
   borrowedUsd: "borrowed",
   healthFactor: "healthFactor",
 }
 
-export function summaryRows(figures: PortfolioFigures): { id: SummaryRowId; label: string; value: number | null }[] {
-  const today: SummaryFigures = {
-    suppliedUsd: figures.suppliedUsd,
-    borrowedUsd: figures.borrowedUsd,
-    healthFactor: figures.lowestHealthFactor,
-  }
-  return SUMMARY_ROWS.map((row) => ({ ...row, value: today[row.id] }))
+export function summaryRows(figures: PortfolioFigures): SummaryRowItem[] {
+  const today = todaySummary(figures)
+  return SUMMARY_ROWS.filter((row) => row.id !== "stakedUsd" || (figures.stakedUsd ?? 0) > 0).map((row) => ({
+    ...row,
+    value: today[row.id] ?? null,
+  }))
 }
 
-export function pendingSummaryRows(): { id: SummaryRowId; label: string; value: number | null }[] {
-  return SUMMARY_ROWS.map((row) => ({ ...row, value: null }))
-}
-
-function SummaryRow({ line, label, value, pending = false }: { line: ComboLineId; label: string; value: string; pending?: boolean }) {
+function SummaryRow({ line, label, value, pending = false }: { line: ComboLineId | null; label: string; value: string; pending?: boolean }) {
   return (
     <div className="flex items-center justify-between gap-3 text-[13px] leading-5">
       {/* The label is never cut: a long amount shrinks beside it. */}
       <dt className="flex shrink-0 items-center gap-2 whitespace-nowrap text-muted-foreground">
         <span
           aria-hidden
-          data-line-mark={line}
-          className="size-1.5 shrink-0 rounded-full"
-          style={{ background: COMBO_LINE_COLORS[line] }}
+          data-line-mark={line ?? undefined}
+          className={cn("size-1.5 shrink-0 rounded-full", !line && "bg-muted-foreground/50")}
+          style={line ? { background: COMBO_LINE_COLORS[line] } : undefined}
         />
         {label}
       </dt>
@@ -294,12 +303,12 @@ function PortfolioHeroSummary({
 }) {
   const { t } = useTranslation()
   const usd = (value: number) => (hidden ? "••••" : formatChartValue("usd", value))
-  const rows = pending ? pendingSummaryRows() : summaryRows(figures)
+  const rows = summaryRows(figures)
   return (
     <dl className="mb-0" data-testid="portfolio2-hero-summary">
       <div className="space-y-2 border-t border-border pt-4 md:mt-4">
         {rows.map((row) => {
-          const value = hovered ? hovered[row.id] : row.value
+          const value = hovered ? (hovered[row.id] ?? null) : row.value
           return (
             <SummaryRow
               key={row.id}
