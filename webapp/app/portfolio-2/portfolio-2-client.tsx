@@ -9,12 +9,13 @@ import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provide
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { BelowFirstScreen, useAfterFirstFrame } from "@/app/lib/navigation/first-screen"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
-import { TAB_CLASS, TAB_FILL_CLASS, TAB_FILL_LIST_CLASS } from "@/app/lib/ui/type-scale"
+import { TAB_CLASS, TAB_FILL_LIST_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { usePortfolioHistory } from "./chart/use-portfolio-history"
 import { learnReservePx, railIsBelowFirstScreen, STACKED_RAIL_RESERVE_PX } from "./first-screen-layout"
 import { LearnSection } from "./learn-section"
 import { PortfolioPhoneBar, PortfolioPhoneBarSpace } from "./phone-bar"
+import { FitFigureCompactFirst } from "@/app/lib/ui/fit-figure"
 import { PortfolioGreeting, PortfolioHero } from "./portfolio-hero"
 import { PortfolioRail } from "./portfolio-rail"
 import { BorrowTab, borrowTabTotals } from "./tabs/borrow-tab"
@@ -100,7 +101,8 @@ export function Portfolio2Client() {
   ]
 
   return (
-    <>
+    // Every figure on the page keeps its column's size: compact ("$25.00M") before smaller.
+    <FitFigureCompactFirst.Provider value>
       {/* Its line shows in the notice place under the header. */}
       <DashboardAccessNotice />
       {/*
@@ -126,8 +128,10 @@ export function Portfolio2Client() {
                 onChange={handleTab}
                 ariaLabel={t("Portfolio tabs")}
                 className="border-b-0 max-sm:w-full"
-                listClassName={cn("w-max gap-6 sm:gap-7", TAB_FILL_LIST_CLASS)}
-                tabClassName={cn(TAB_CLASS, TAB_FILL_CLASS)}
+                // On a phone each tab keeps its word's width, the first at the page's left edge and the last at its
+                // right, so the four sit evenly over the figures below and each underline is its word's width.
+                listClassName={cn("w-max gap-6 sm:gap-7", TAB_FILL_LIST_CLASS, "max-sm:justify-between")}
+                tabClassName={cn(TAB_CLASS, "max-sm:flex-none")}
               />
             </div>
             <div className="mt-[18px] min-w-0">
@@ -173,6 +177,6 @@ export function Portfolio2Client() {
         depositable={depositable}
         holdSecond={figuresPending && sandbox}
       />
-    </>
+    </FitFigureCompactFirst.Provider>
   )
 }
