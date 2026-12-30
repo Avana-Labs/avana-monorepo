@@ -429,6 +429,8 @@ function toFinancialResultCard(payload: unknown): AskAIFinancialResult | null {
 }
 
 // Reshape a verbatim financial tool result into the display card, per tool kind. Returns null (card hidden) when the figures are absent — never invents them.
+const capitalized = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
+
 export function buildFinancialCard(
   kind: string | undefined,
   payload: unknown,
@@ -595,7 +597,7 @@ export function buildFinancialCard(
       const interestDays = typeof interest.days === "number" ? ` (${interest.days}d)` : ""
       return compact("position_risk", "Borrow simulation", [
         metricOf("Health factor", healthFactor(cur.healthFactor), healthFactor(proj.healthFactor)),
-        metricOf("Risk level", typeof s.riskLevel === "string" ? s.riskLevel : null),
+        metricOf("Risk level", typeof s.riskLevel === "string" ? capitalized(s.riskLevel) : null),
         metricOf("LTV", pct(cur.ltv), pct(proj.ltv)),
         metricOf("Remaining capacity", usd(s.remainingBorrowCapacityUsd)),
         metricOf("Additional borrow", usd(p.additionalBorrowAmount)),
@@ -633,7 +635,7 @@ export function buildFinancialCard(
                 ? "Liquidated"
                 : typeof row.liquidationFallPct === "number"
                   ? `${String(row.liquidationFallOf ?? "")} −${row.liquidationFallPct}%`
-                  : "Safe",
+                  : "—",
             ],
           }))
           const metrics = [

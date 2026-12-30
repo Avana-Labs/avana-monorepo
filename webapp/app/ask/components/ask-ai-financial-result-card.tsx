@@ -81,6 +81,7 @@ function ResultRows({ columns, rows }: { columns: string[]; rows: AskAIResultRow
             icons={row.icons}
             venue={row.venue}
             title={name}
+            wrapTitle={/^proposal$/i.test(columns[0] ?? "")}
             tag={row.tag}
             subtitle={[...rest, ...quiet].join(" / ")}
             metric={figure}
@@ -170,7 +171,7 @@ export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialRes
         <dl className={cn("grid grid-cols-2 gap-x-4 gap-y-3 px-2 py-1 sm:grid-cols-3", table && "mb-2 border-b border-border pb-3")}>
           {metrics.map((metric) => (
             <div key={metric.label} className="min-w-0" data-testid="ask-ai-stat">
-              <dt className="truncate text-[12px] leading-5 text-muted-foreground" title={label(metric.label)}>
+              <dt className="text-[12px] leading-5 text-muted-foreground">
                 {label(metric.label)}
               </dt>
               <dd className="text-[15px] font-medium leading-6 tabular-nums text-foreground">

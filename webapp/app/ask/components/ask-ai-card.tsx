@@ -82,6 +82,7 @@ export function AskCardRow({
   icons,
   venue,
   title,
+  wrapTitle = false,
   tag,
   subtitle,
   metric,
@@ -93,6 +94,8 @@ export function AskCardRow({
   icons?: string[]
   venue?: string
   title: string
+  /** A title that is a sentence (a proposal's name) takes two lines on a phone, in place of the second line. */
+  wrapTitle?: boolean
   tag?: string
   subtitle?: string
   metric?: ReactNode
@@ -114,7 +117,7 @@ export function AskCardRow({
       )}
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-2">
-          <span className="min-w-0 truncate text-[14px] font-medium leading-5 text-foreground max-sm:text-[13px]" title={title}>
+          <span className={cn("min-w-0 text-[14px] font-medium leading-5 text-foreground max-sm:text-[13px]", wrapTitle ? "max-sm:line-clamp-2 sm:truncate" : "truncate", open && "line-clamp-none whitespace-normal")} title={title}>
             {title}
           </span>
           {tag ? (
@@ -124,7 +127,7 @@ export function AskCardRow({
           ) : null}
         </span>
         {subtitle ? (
-          <span className={cn("block text-[12px] leading-5 text-muted-foreground", !open && "truncate")} title={subtitle}>
+          <span className={cn("block text-[12px] leading-5 text-muted-foreground", !open && "truncate", !open && wrapTitle && "max-sm:hidden")} title={subtitle}>
             {first}
             {/* A phone keeps the first fact whole; the rest shows on wider screens, or when the row is opened. */}
             {more.length ? <span className={cn(!open && "max-sm:hidden")}> / {more.join(" / ")}</span> : null}
