@@ -83,7 +83,7 @@ export const LIST_CAPTION_CLASS = "mt-0.5 text-[12px] leading-4 tracking-normal 
 
 /** A row's button: the shared button's 28px control size (h-7, 13px), with one minimum width so the buttons of a list line up. */
 // 28px tall, so a touch screen gets a 44px touch area around it (globals.css `tap-area-y`).
-export const ROW_BUTTON_CLASS = cn(TABLE_ACTION_BUTTON, BUTTON_CONTROL_SIZE_CLASS, "tap-area-y relative min-w-[88px]")
+export const ROW_BUTTON_CLASS = cn(TABLE_ACTION_BUTTON, BUTTON_CONTROL_SIZE_CLASS, "tap-area-y relative min-w-[88px] max-w-full")
 
 /** A table's asset icon: 32px (the Loop table's), single or in an overlapped pair. */
 export const ASSET_ICON_PX = 32
