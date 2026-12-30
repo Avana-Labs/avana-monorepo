@@ -104,7 +104,9 @@ describe("the governance card beside a table the reply wrote", () => {
     const parts = persistedAssistantParts("m1", reply, { financialResults: [{ kind: "aave_governance", payload }] }, "Latest Aave governance proposals")
     const card = parts.find((part) => part.type === "data" && part.name === "financial-result") as { data: { replacesTable?: boolean; rows: Array<{ cells: string[] }> } } | undefined
     expect(card?.data.replacesTable).toBe(true)
-    expect(card?.data.rows.map((row) => row.cells[3])).toEqual(["Yes", "No"])
+    expect(card?.data.rows.map((row) => row.cells[5])).toEqual(["Yes", "No"])
+    // Vote counts read as the app's other large figures, never to four decimals.
+    expect(card?.data.rows[0]?.cells.slice(2, 5)).toEqual(["383.24K AAVE", "3.18K AAVE", "320.00K AAVE"])
   })
 
   it("stays out only when the table names a proposal the card lacks", () => {
