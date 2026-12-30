@@ -47,6 +47,7 @@ export function ActivityRail() {
         pageSize={RAIL_PAGE_ROWS}
         pager="plain"
         panelClassName={PANEL_LIST_CLASS}
+        splitNarrow
       />
     </section>
   )

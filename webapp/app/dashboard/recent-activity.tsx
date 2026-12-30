@@ -57,14 +57,20 @@ export function kindLabel(row: Pick<PortfolioActivityRow, "kind" | "product">): 
 }
 
 /** A faucet grant names what it sent, never a guess. */
-export function activityRowTitle(row: PortfolioActivityRow, t: (key: string) => string): string {
+/** A row's action ("Leverage") and what it acted on ("CRV/crvUSD"): its title is the two together. */
+export function activityRowParts(row: PortfolioActivityRow, t: (key: string) => string): { action: string; name: string } {
   const pair = inferActivityTokenSymbols(row)
   const name = pair
     ? `${pair[0]}/${pair[1]}${isLpMove(row) || row.kind === "grant" ? " LP" : ""}`
     : row.kind === "grant"
       ? row.primaryLabel
       : inferActivityTokenSymbol(row)
-  return `${t(kindLabel(row))} ${name}`
+  return { action: t(kindLabel(row)), name: name ?? "" }
+}
+
+export function activityRowTitle(row: PortfolioActivityRow, t: (key: string) => string): string {
+  const { action, name } = activityRowParts(row, t)
+  return `${action} ${name}`
 }
 
 function resolvesToLogo(symbol: string | undefined): symbol is string {
@@ -246,11 +252,17 @@ type FeedItem = { type: "activity"; row: PortfolioActivityRow } | { type: "inten
 const shortHash = (hash: string) => `${hash.slice(0, 6)}…${hash.slice(-4)}`
 const isHash = (value: string) => /^0x[0-9a-fA-F]{64}$/.test(value)
 
+/** An in-flight row's token ("GHO", "WETH/USDC LP"), or nothing. */
+function intentName(row: IntentActivityRow): string {
+  if (!row.token) return ""
+  if (!row.token.pairSymbol) return row.token.symbol
+  return `${row.token.symbol}/${row.token.pairSymbol}${LP_INTENT_KINDS.has(row.kind) ? " LP" : ""}`
+}
+
 /** An in-flight row's title: its action and token ("Supply GHO", "Supply WETH/USDC"), or the action alone. */
 function intentTitle(row: IntentActivityRow, label: string) {
-  if (!row.token) return label
-  if (!row.token.pairSymbol) return `${label} ${row.token.symbol}`
-  return `${label} ${row.token.symbol}/${row.token.pairSymbol}${LP_INTENT_KINDS.has(row.kind) ? " LP" : ""}`
+  const name = intentName(row)
+  return name ? `${label} ${name}` : label
 }
 
 /** An in-flight row's icon: its token's (a pair's two), else a plain dot (the ping dot while pending). */
@@ -349,8 +361,11 @@ export function RecentActivity({
   onFeedRows,
   emptyState,
   receiptFrom,
+  splitNarrow = false,
 }: {
   receiptFrom?: string
+  /** The Portfolio's rail, 268px from 1024 to 1279: there a row's name and action take a line each. */
+  splitNarrow?: boolean
   groupByDate?: boolean
   onFeedRows?: (rows: readonly PortfolioActivityRow[]) => void
   emptyState?: React.ReactNode
@@ -555,6 +570,13 @@ export function RecentActivity({
                 item.type === "intent"
                   ? intentTitle(item.row, t(item.row.label))
                   : activityRowTitle(item.row, t)
+              const parts =
+                item.type === "intent"
+                  ? { action: t(item.row.label), name: intentName(item.row) }
+                  : activityRowParts(item.row, t)
+              // From 1024 to 1279 the rail is 268px: the name has the first line and the action leads the second
+              // ("CRV/crvUSD" over "Leverage · 4h"), so neither is cut. Elsewhere the title is one line as before.
+              const split = splitNarrow && !panel && Boolean(parts.name)
               return (
                 <li key={item.row.id}>
                   <div
@@ -611,7 +633,14 @@ export function RecentActivity({
                           panel ? "text-[13px] leading-[18px]" : "text-[14px] leading-5",
                         )}
                       >
-                        {title}
+                        {split ? (
+                          <>
+                            <span className="lg:max-xl:hidden">{title}</span>
+                            <span className="hidden lg:max-xl:inline">{parts.name}</span>
+                          </>
+                        ) : (
+                          title
+                        )}
                       </div>
                       <div
                         className={cn(
@@ -621,6 +650,7 @@ export function RecentActivity({
                       >
                         {pending && (item.type === "activity" || item.row.token) ? <PendingDot /> : null}
                         <span className="truncate">
+                          {split ? <span className="hidden lg:max-xl:inline">{parts.action} · </span> : null}
                           {pending ? t("Pending") : failed ? `${t("Failed")} · ${age}` : panel ? value(item) : age}
                         </span>
                       </div>
