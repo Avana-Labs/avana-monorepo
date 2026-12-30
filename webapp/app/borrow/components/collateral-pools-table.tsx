@@ -20,12 +20,20 @@ import {
   type PendingMarketRow,
 } from "@/app/lib/data/borrow-domain"
 import { borrowMarketDetailPath } from "@/app/lib/borrow-routes"
-import { formatBorrowPairLabel, formatLtvPct, formatPoolMaxLtvPct } from "@/app/lib/borrow-market-rows"
+import {
+  borrowableBaseAprPct,
+  collateralDefaultBorrowAsset,
+  collateralPremiumLabel,
+  formatBorrowPairLabel,
+  formatLtvPct,
+  formatPoolMaxLtvPct,
+} from "@/app/lib/borrow-market-rows"
 import { liquidationThresholdPctFromMaxLtvPct } from "@/app/lib/borrow-system/liquidation-threshold"
 import { BorrowableAssetsPanel } from "./borrowable-assets-table"
 import { TokenBubble } from "./atoms"
-import { formatApy, fixedDigits, localizeFigureLabel } from "@/app/lib/format"
+import { formatApy, localizeFigureLabel } from "@/app/lib/format"
 import { cn } from "@/lib/utils"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { Button } from "@/components/ui/button"
 import { RowActionContent } from "@/app/components/row-action-content"
@@ -156,7 +164,16 @@ export function phonePairLabel(label: string): { name: string; weights: string |
   return { name, weights: weighted ? weighted[1] : null }
 }
 
-function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { on: boolean; morphKey: string } }) {
+function CollateralAssetCell({
+  pool,
+  spokeAssets,
+  morph,
+}: {
+  pool: BorrowPoolRow
+  /** The assets its Spoke lends, in the Borrow action's order: the first the pool lends is the one its premium is read on. */
+  spokeAssets: readonly BorrowableAsset[]
+  morph?: { on: boolean; morphKey: string }
+}) {
   const { t } = useTranslation()
   // The shared asset cell: the overlapped 32px pair, the pair's name over its fee tier ("0.05%"), flipping to the risk
   // premium on desktop row hover (the premium has no column of its own). The venue is not repeated: the table sits in
@@ -164,11 +181,11 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
   // total has its own column (Total Pledged; the phone figure's sub-line).
   // A pool whose hook sets its fee has no tier: its caption says so, next to a plain pool of the same pair.
   const venue = (pool.feeTier && localizeFigureLabel(t(pool.feeTier))) || (pool.loopPool ? t("Dynamic fee") : "")
-  // Every row with a fee tier flips on hover, as Earn's rows do: a zero premium shows as "Premium: 0.00%" (Sepolia's pools all have one), never a row that stays still beside rows that move.
-  const premium =
-    Number.isFinite(pool.riskPremiumBps)
-        ? `${t("Premium")}: ${fixedDigits((pool.riskPremiumBps / 100), 2)}%`
-        : `${t("Premium")}: —`
+  // Every row with a fee tier flips on hover, as Earn's rows do, to the APY its premium adds to a borrow of the asset a
+  // Borrow from it opens with ("+0.47%", the green "+X%" of the borrow rates): a zero premium reads "+0.00%", never a row
+  // that stays still beside rows that move. A Spoke with no borrow rate read has no figure to show.
+  const debt = collateralDefaultBorrowAsset(pool, spokeAssets)
+  const premium = collateralPremiumLabel(pool.riskPremiumBps, debt ? borrowableBaseAprPct(debt) : undefined)
   const icon = (visual: BorrowPoolRow["visuals"][number]) => (
     <TokenBubble visual={visual} size="lg" ring={false} className={cn(visual.iconUrl && "bg-transparent", ASSET_ICON_CLASS)} />
   )
@@ -202,7 +219,7 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
           {venue && premium ? (
             <HoverFlip front={venue} back={premium} touch={venue} />
           ) : (
-            venue || (pool.riskPremiumBps === 0 ? "" : premium)
+            venue || (pool.riskPremiumBps === 0 ? "" : (premium ?? ""))
           )}
         </>
       }
@@ -224,6 +241,7 @@ export function liquidationThresholdCaption(pool: Pick<BorrowPoolRow, "ltv">): s
 // React.memo skip rows whose data hasn't changed when a sibling row updates.
 const CollateralPoolRow = memo(function CollateralPoolRow({
   pool,
+  spokeAssets,
   index,
   phoneFigure,
   tier,
@@ -231,6 +249,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
   onUseAsCollateral,
 }: {
   pool: BorrowPoolRow
+  spokeAssets: readonly BorrowableAsset[]
   index: number
   phoneFigure: CollateralPhoneFigure
   tier: WindowTier | null
@@ -279,7 +298,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
         onClick={(event) => event.stopPropagation()}
         className="block rounded-radius-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <CollateralAssetCell pool={pool} morph={morph} />
+        <CollateralAssetCell pool={pool} spokeAssets={spokeAssets} morph={morph} />
       </MarketDetailLink>
     </td>
     {/* The wallet's unpledged LP in this pool, by value (the Borrow session's LP read). */}
@@ -309,7 +328,8 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
     {drawsColumn(tier, "pledged") ? (
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, COLLATERAL_TABLE_LAYOUT.cell.pledged, TABLE_ROW_HOVER_BG)}>
       <MorphPart morphKey={morph.morphKey} part="figure" on={morph.on}>
-        <span className="inline-block">{compact(pool.tvlUsd)}</span>
+        {/* An 8-figure total with compact numbers off ("$12,345,678.90") is drawn smaller to fit its column. */}
+        <FitFigure value={compact(pool.tvlUsd)} />
       </MorphPart>
     </td>
     ) : null}
@@ -392,6 +412,7 @@ function drawsColumn(tier: WindowTier | null, column: keyof typeof COLLATERAL_CO
 
 function CollateralDesktopTable({
   rows,
+  spokeAssets,
   pending,
   view,
   onViewChange,
@@ -401,6 +422,7 @@ function CollateralDesktopTable({
   embedded = false,
 }: {
   rows: ReadonlyArray<BorrowPoolRow>
+  spokeAssets: readonly BorrowableAsset[]
   pending: ReadonlyArray<PendingMarketRow>
   tier: WindowTier | null
   view: CollateralView
@@ -542,6 +564,7 @@ function CollateralDesktopTable({
           <CollateralPoolRow
             key={pool.id}
             pool={pool}
+            spokeAssets={spokeAssets}
             index={index}
             phoneFigure={phoneFigure}
             tier={tier}
@@ -751,6 +774,7 @@ const SpokeDesktopSection = memo(function SpokeDesktopSection({
           {shownTab === "collateral" ? (
             <CollateralDesktopTable
               rows={rows}
+              spokeAssets={borrowAssets}
               pending={pending}
               tier={tier}
               view={picks.view}

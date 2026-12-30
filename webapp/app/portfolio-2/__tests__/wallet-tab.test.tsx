@@ -9,8 +9,12 @@ import type { DashboardWalletBalanceRow } from "@/app/lib/swap-system/wallet-bal
 const state = vi.hoisted(() => ({
   balances: [] as unknown[] | undefined,
   basis: undefined as Record<string, number> | undefined,
+  // The day's market series by price key; none by default, as when the series cannot be read.
+  trends: {} as Record<string, number[]> | undefined,
   onboarding: undefined as { sinceMs: number | null; discountBps: number | null } | undefined,
   markets: {} as Record<string, unknown>,
+  assets: {} as Record<string, unknown>,
+  lendMarkets: null as Record<string, unknown> | null,
   bands: [] as unknown[],
   queryArgs: [] as unknown[],
   sandbox: false,
@@ -35,6 +39,10 @@ vi.mock("@/app/lib/prices/token-prices-context", async (importOriginal) => {
   const prices: Record<string, number> = { USDC: 1, WETH: 2_000 }
   return { ...actual, useCanonicalPriceFor: () => (symbol: string) => prices[symbol.toUpperCase()] }
 })
+vi.mock("@/app/lib/prices/use-price-trends", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/lib/prices/use-price-trends")>()),
+  usePriceTrends: () => state.trends,
+}))
 vi.mock("@/app/lib/swap-system/use-convex-wallet-balances", () => ({
   useConvexProductWalletBalances: () => state.balances,
   refreshWalletBalances: vi.fn(),
@@ -43,7 +51,11 @@ vi.mock("@/app/lib/swap-system/use-convex-wallet-balances", () => ({
 }))
 vi.mock("@/app/lib/avana-session/avana-sessions-context", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/app/lib/avana-session/avana-sessions-context")>()
-  return { ...actual, useBorrowSessionContextOptional: () => ({ state: { markets: state.markets } }) }
+  return {
+    ...actual,
+    useBorrowSessionContextOptional: () => ({ state: { markets: state.markets, assets: state.assets } }),
+    useLendSessionContextOptional: () => (state.lendMarkets ? { state: { markets: state.lendMarkets } } : null),
+  }
 })
 vi.mock("@/app/lib/convex/has-convex-client", () => ({ hasConvexClient: true }))
 // No edge copy: the band markets come from the live query below, whichever test runs first.
@@ -80,8 +92,21 @@ vi.mock("convex/react", async (importOriginal) => {
 })
 
 import { WalletTab } from "../tabs/wallet-tab"
-import { livePriceByAssetId, recordedUnitBasis, walletPoolFacts, walletTabFigures } from "../tabs/wallet-tab-model"
+import { ACCOUNT_TABLE_REFERENCE_PX, accountTableLayout } from "../tabs/account-table"
+import {
+  dayMovePct,
+  dayStartUnitBasis,
+  livePriceByAssetId,
+  lpDayStartUnitBasis,
+  recordedUnitBasis,
+  walletPoolFacts,
+  walletTabFigures,
+} from "../tabs/wallet-tab-model"
 import { actionLinkState } from "@/app/lib/action-system/action-links"
+import { actionPagePath } from "@/app/lib/action-system/contracts"
+import { depositApyFigures } from "@/app/lib/lend-system/earn-apy"
+import { formatApy } from "@/app/lib/format"
+import { collateralPremiumApyPct, collateralPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { installMarketAddresses } from "@/app/lib/market-address/book"
 
 // The pool the Pledge link names, so its address carries the pool's name.
@@ -93,8 +118,11 @@ afterEach(() => {
   cleanup()
   state.balances = []
   state.basis = undefined
+  state.trends = {}
   state.onboarding = undefined
   state.markets = {}
+  state.assets = {}
+  state.lendMarkets = null
   state.bands = []
   state.queryArgs = []
   state.sandbox = false
@@ -161,7 +189,18 @@ describe("Portfolio 2 WalletTab", () => {
 
   it("lists unpledged LPs only, each with its range, LTV, risk premium, range status and Pledge", () => {
     state.balances = [usdc, lp(), lp({ id: "lp-pledged", amount: 1, valueUsd: 900, sourceType: "borrow_collateral_pledged" })]
-    state.markets = { "weth-usdc-full": { display: { venue: "Uniswap V3" }, listPremiumBps: 35 } }
+    state.markets = {
+      "weth-usdc-full": {
+        display: { venue: "Uniswap V3" },
+        listPremiumBps: 3_500,
+        relations: { supportedBorrowAssetIds: ["usdc-debt"] },
+      },
+    }
+    // The pool lends USDC only (at a 4% base APR): the premium is read on it, not on WETH listed first in the Spoke.
+    state.assets = {
+      "weth-debt": { id: "weth-debt", borrowConfig: { baseBorrowAprWad: 20_000_000_000_000_000n } },
+      "usdc-debt": { id: "usdc-debt", borrowConfig: { baseBorrowAprWad: 40_000_000_000_000_000n } },
+    }
     state.bands = [band(), band({ slug: "weth-usdc-custom", marketId: "2", kind: "custom-range", bandLower: -100, bandUpper: 100 })]
     renderTab()
     expect(screen.getByText("Unpledged LP · $700.00")).toBeTruthy()
@@ -174,9 +213,13 @@ describe("Portfolio 2 WalletTab", () => {
     expect(within(asset).getByText("v3 · Full range")).toBeTruthy()
     expect(within(asset).getByTestId("portfolio2-venue-icon").getAttribute("src")).toContain("uni")
     // Max LTV is the band's safe borrow limit, as the Borrow tables read it: its 75% LTV held under its 80% liquidation
-    // threshold / 1.10 (72.7%, shown 72%), never the factor / 1.10 of the balance row (68%). The premium is named.
+    // threshold / 1.10 (72.7%, shown 72%), never the factor / 1.10 of the balance row (68%). The premium reads as the
+    // APY it adds to a borrow, the borrow rates' green "+X%", never its share of the rate ("Premium 35%").
     expect(within(row).getByText("72%")).toBeTruthy()
-    expect(within(row).getByText("Premium 0.35%")).toBeTruthy()
+    const premium = collateralPremiumLabel(3_500, 4)!
+    expect(premium.replace(/[\u2066-\u2069]/g, "")).toBe(`+${collateralPremiumApyPct(4, 3_500).toFixed(2)}%`)
+    expect(within(row).getByText(premium)).toBeTruthy()
+    expect(within(row).queryByText(/Premium/)).toBeNull()
     expect(within(row).getByText("$700.00")).toBeTruthy()
     expect(within(row).getByText("In range")).toBeTruthy()
     const pledge = within(row).getByRole("link", { name: "Pledge" }).getAttribute("href")!
@@ -307,6 +350,139 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
     expect(statText("Unrealized P/L")).toContain("+$1,000")
     const tokens = screen.getAllByTestId("portfolio2-wallet-token")
     expect(tokens[0].textContent).toContain("▲ +$1000.00 · 33.33%")
+  })
+
+  // A Sandbox wallet is funded at the price of the moment it opens: its recorded basis alone reads "$0.00" on every row.
+  it("reads the day's real price move from the market series, over the recorded basis", () => {
+    state.sandbox = true
+    state.balances = [{ ...weth, valueUsd: 4_000 }, { ...usdc, valueUsd: 300 }]
+    // WETH rose 2,000 → 2,100 over the day (5%); USDC held its peg.
+    state.trends = { weth: [2_000, 2_050, 2_100], usdc: [1, 1] }
+    renderTab()
+    const tokens = screen.getAllByTestId("portfolio2-wallet-token")
+    // $4,000 now, $4,000 / 1.05 a day ago.
+    expect(tokens[0].textContent).toContain("▲ +$190.48 · 5.00%")
+    expect(tokens[1].textContent).toContain("• $0.00 · 0.00%")
+    expect(statText("Unrealized P/L")).toContain("+$190.48")
+  })
+
+  it("shows a chain wallet's P/L line and Unrealized P/L from the same series", () => {
+    state.sandbox = false
+    state.balances = [weth, usdc]
+    state.trends = { weth: [2_100, 2_000] }
+    renderTab()
+    const tokens = screen.getAllByTestId("portfolio2-wallet-token")
+    expect(tokens[0].textContent).toContain("▼ -$200.00 · 4.76%")
+    // A USD stablecoin with no series and no live quote of its own reads unmoved, as its value is.
+    expect(tokens[1].textContent).toContain("• $0.00 · 0.00%")
+    expect(statText("Unrealized P/L")).toContain("-$200.00")
+  })
+
+  it("draws no P/L line until the series is in, the stat waiting in its loading frame", () => {
+    state.sandbox = true
+    state.balances = [{ ...weth, valueUsd: 4_000 }]
+    state.trends = undefined
+    renderTab()
+    expect(screen.getAllByTestId("portfolio2-wallet-token")[0].textContent).not.toContain("·")
+    expect(screen.getByText("Unrealized P/L")).toBeTruthy()
+    expect(statText("Unrealized P/L")).not.toContain("$")
+  })
+
+  it("takes each token's unit price back by the day's move", () => {
+    const rows = [
+      { id: "a", assetId: "WETH", symbol: "WETH", amount: 2, valueUsd: 4_200, isLpToken: false },
+      { id: "b", assetId: "lp", symbol: "LP", amount: 1, valueUsd: 10, isLpToken: true },
+      { id: "c", assetId: "reth", symbol: "rETH", amount: 1, valueUsd: 2_000, isLpToken: false },
+    ] as DashboardWalletBalanceRow[]
+    expect(dayStartUnitBasis(rows, { weth: [2_000, 2_100], lp: [1, 2] })).toEqual({ weth: 2_000 })
+    expect(dayStartUnitBasis(rows, undefined)).toEqual({})
+  })
+
+  it("reads an in-range LP's move under its value, and the wallet's P/L as the sum of every row's line", () => {
+    state.sandbox = false
+    state.balances = [weth, lp(), lp({ id: "lp-out", assetId: "weth-usdc-out", sourcePositionId: "weth-usdc-out", valueUsd: 500, inRange: false })]
+    // WETH rose 5% over the day; USDC held its peg.
+    state.trends = { weth: [2_000, 2_100], usdc: [1, 1] }
+    renderTab()
+    // $700 now: $350 of WETH worth $350 / 1.05 a day ago and $350 of USDC, so $16.67 up (2.44%).
+    const pool = rowWith("$700.00")
+    expect(pool.textContent).toContain("▲ +$16.67 · 2.44%")
+    expect(within(pool).queryByText("In range")).toBeNull()
+    // An out-of-range LP says so, with no line.
+    const out = rowWith("$500.00")
+    expect(within(out).getByText("Out of range")).toBeTruthy()
+    expect(out.textContent).not.toContain("▲")
+    // 2 WETH now $4,000, a day ago $4,000 / 1.05: $190.48 up. With the LP's $16.67: $207.14 (the out-of-range LP has no line and adds nothing).
+    const token = screen.getAllByTestId("portfolio2-wallet-token")[0]!
+    expect(token.textContent).toContain("▲ +$190.48 · 5.00%")
+    const lines = [token.textContent!, pool.textContent!].map((text) => Number(/▲ \+\$([\d.]+)/.exec(text)![1]))
+    const total = Number(/\+\$([\d.,]+)/.exec(statText("Unrealized P/L"))![1]!.replace(/,/g, ""))
+    // Each figure rounds to the cent on its own: the sum of the rows' cents is within a cent of the total.
+    expect(Math.abs(total - (lines[0]! + lines[1]!))).toBeLessThanOrEqual(0.01)
+    expect(total).toBeCloseTo(4_000 - 4_000 / 1.05 + (700 - (350 / 1.05 + 350)), 2)
+  })
+
+  it("takes an LP's unit value back by its tokens' moves, by its weights", () => {
+    const row = { id: "lp", assetId: "lp", symbol: "LP", amount: 2, valueUsd: 1_000, isLpToken: true } as DashboardWalletBalanceRow
+    const trends = { weth: [2_000, 2_100], usdc: [1, 1] }
+    expect(lpDayStartUnitBasis(row, "WETH / USDC", trends, true)).toBeCloseTo((250 / 1.05 + 250), 8)
+    expect(lpDayStartUnitBasis(row, "80/20 WETH / USDC", trends, null)).toBeCloseTo((400 / 1.05 + 100), 8)
+    expect(lpDayStartUnitBasis(row, "WETH / USDC LP", trends, false)).toBeUndefined()
+    // GHO is priced at Aave's fixed $1: unmoved. rETH is a live token whose series is out: no line.
+    expect(lpDayStartUnitBasis(row, "WETH / GHO", trends, true)).toBeCloseTo(250 / 1.05 + 250, 8)
+    expect(lpDayStartUnitBasis(row, "WETH / rETH", trends, true)).toBeUndefined()
+  })
+
+  it("reads a token the app prices at a fixed figure as unmoved, and a live one with no series as unknown", () => {
+    const trends = { gho: [1.001, 0.998], weth: [2_000, 2_100] }
+    expect(dayMovePct(trends, "WETH")).toBeCloseTo(5, 8)
+    // Aave's fixed GHO price, even beside its market series; a fixture price (SpaceX); a USD stablecoin with no quote.
+    expect(dayMovePct(trends, "GHO")).toBe(0)
+    expect(dayMovePct(trends, "SPCXc")).toBe(0)
+    expect(dayMovePct(trends, "FRAX")).toBe(0)
+    expect(dayMovePct(trends, "rETH")).toBeUndefined()
+    expect(dayMovePct(undefined, "FRAX")).toBeUndefined()
+  })
+
+  // The Earn tab's "Available to deposit" list moved here: each token Earn takes reads its deposit APY and deposits.
+  it("reads each token's Earn APY with its premium, and deposits a token Earn takes, swapping one it does not", () => {
+    state.sandbox = false
+    state.balances = [weth, usdc]
+    state.lendMarkets = {
+      "usdc-main": { status: "active", asset: { symbol: "USDC" }, supplyApy: 0.0512, riskPremiumApy: 0.0041 },
+      "usdc-low": { status: "active", asset: { symbol: "USDC" }, supplyApy: 0.02 },
+      "weth-paused": { status: "paused", asset: { symbol: "WETH" }, supplyApy: 0.03 },
+    }
+    renderTab()
+    const table = screen.getAllByRole("table")[0]!
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(
+      expect.arrayContaining(["APY"]),
+    )
+    const headers = within(table).getAllByRole("columnheader").map((cell) => cell.textContent ?? "")
+    expect(headers.findIndex((text) => text === "APY")).toBeLessThan(headers.findIndex((text) => text.startsWith("Balance")))
+    const [wethRow, usdcRow] = screen.getAllByTestId("portfolio2-wallet-token")
+    // USDC: the market paying the most, its rate before the premium and the green premium under it.
+    const rate = depositApyFigures({ supplyApy: 0.0512, riskPremiumApy: 0.0041 }, 5.12)
+    expect(usdcRow!.textContent).toContain(formatApy(rate.baseApyPct))
+    expect(within(usdcRow!).getByTestId("risk-premium-label")).toBeTruthy()
+    const deposit = within(usdcRow!).getAllByRole("link").find((link) => link.textContent?.includes("Deposit"))!
+    expect(deposit.getAttribute("href")).toBe(actionPagePath("lend", "deposit", { market: "usdc-main", return: "/portfolio?tab=wallet" }))
+    expect(within(usdcRow!).queryByText("Swap")).toBeNull()
+    // WETH's only market is paused: no APY, and its row still swaps.
+    expect(wethRow!.textContent).toContain("—")
+    expect(within(wethRow!).getAllByRole("link").some((link) => link.textContent?.includes("Swap"))).toBe(true)
+    expect(within(wethRow!).queryByText("Deposit")).toBeNull()
+  })
+
+  // With the APY column in, the Asset column still holds the longest names whole ("Coinbase Staked ETH").
+  it("gives the Tokens table's Asset column the room its figures leave", () => {
+    const layout = accountTableLayout(["compact", "rate", "metricWide"], { assetTakesSpare: true })
+    const assetPx = (Number.parseFloat(layout.widths[1]!) / 100) * layout.minWidth
+    expect(assetPx).toBeGreaterThanOrEqual(232)
+    expect(layout.minWidth).toBeLessThanOrEqual(ACCOUNT_TABLE_REFERENCE_PX)
+    // Shared evenly with the figures, the same columns would cut it.
+    const even = accountTableLayout(["compact", "rate", "metricWide"])
+    expect((Number.parseFloat(even.widths[1]!) / 100) * even.minWidth).toBeLessThan(assetPx)
   })
 
   // Umbrella stakes live on the Umbrella page, not in the wallet's token list.

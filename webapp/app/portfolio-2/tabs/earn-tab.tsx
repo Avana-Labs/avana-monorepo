@@ -21,7 +21,6 @@ import { requestLendPositionsRefresh } from "@/app/lib/lend-system/use-chain-len
 import { useNetworkModeUndeployed, useSandboxPage } from "@/app/lib/network-mode/client"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { ListHeading, TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
-import type { DepositableToken } from "../use-depositable-tokens"
 import { usePricesLive } from "../use-live-prices"
 import { useSteadyFigures } from "../use-steady-figures"
 import { AccountAction, AccountFigure, AccountTable, AccountTableRow, type AccountTableColumn } from "./account-table"
@@ -38,13 +37,6 @@ function depositColumns(t: (key: string) => string): AccountTableColumn[] {
     { id: "supplied", label: t("Deposited"), kind: "metric", showFrom: "phone" },
     { id: "apy", label: t("APY"), kind: "compact", showFrom: "sm" },
     { id: "earned", label: t("Earned"), kind: "metric", showFrom: "sm" },
-  ]
-}
-
-function depositableColumns(t: (key: string) => string): AccountTableColumn[] {
-  return [
-    { id: "apy", label: t("APY"), kind: "compact", showFrom: "phone" },
-    { id: "wallet", label: t("Wallet balance"), kind: "metric", showFrom: "sm" },
   ]
 }
 
@@ -81,13 +73,7 @@ export const depositMarketId = (
   markets?: Readonly<Record<string, { asset: { symbol: string } }>>,
 ) => inv.marketId ?? (markets && resolveRequestedLendMarketId(markets, inv.symbol)) ?? inv.symbol.toLowerCase()
 
-export function EarnTab({
-  lend,
-  depositable,
-}: {
-  lend: ReturnType<typeof usePortfolioLendData>
-  depositable: readonly DepositableToken[]
-}) {
+export function EarnTab({ lend }: { lend: ReturnType<typeof usePortfolioLendData> }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact, summary } = useCurrency()
@@ -153,17 +139,14 @@ export function EarnTab({
               const earned = inv.interestKnown === false ? null : (inv.interestUsd ?? inv.earnedUsd)
               const href = actionPagePath("lend", "withdraw", { market: marketId, return: RETURN_HREF })
               const rate = depositApyFigures(lendSession.state.markets[marketId], inv.apyPct)
-              // What today has earned so far, counting up live, to the cent and named, as Borrow's Debt line ("+$4.11 today").
+              // What today has earned so far, counting up live, as the Wallet tab's change line ("▲ +$4.11").
               const today =
                 showDollarAmounts && inv.suppliedUsd * inv.apyPct > 0 ? (
-                  <>
-                    <LiveEarnedTodayUsd
-                      ratePerYearUsd={inv.suppliedUsd * (inv.apyPct / 100)}
-                      totalUsd={earned ?? 0}
-                      asOfMs={inv.interestAsOfMs}
-                    />{" "}
-                    {t("today")}
-                  </>
+                  <LiveEarnedTodayUsd
+                    ratePerYearUsd={inv.suppliedUsd * (inv.apyPct / 100)}
+                    totalUsd={earned ?? 0}
+                    asOfMs={inv.interestAsOfMs}
+                  />
                 ) : undefined
               return (
                 <AccountTableRow
@@ -173,19 +156,15 @@ export function EarnTab({
                   href={href}
                   linkLabel={`${t("Withdraw")} ${inv.symbol}`}
                   icon={<TokenIcon symbol={inv.symbol} size="md" />}
-                  title={inv.symbol}
-                  subtitle={m(formatTokenQuantity(inv.balance, inv.symbol))}
+                  // As the Earn page: the token's name over its ticker, which turns into its price on hover.
+                  title={marketTokenName(inv.symbol)}
+                  subtitle={<TokenTickerPriceLabel symbol={inv.symbol} />}
                   cells={[
+                    // The token amount stays; the currency figure under it follows the chosen currency.
                     <AccountFigure
                       key="supplied"
-                      value={m(exact(inv.suppliedUsd))}
-                      caption={
-                        today ? (
-                          <span className="sm:hidden" data-testid="earn-deposit-today-phone">
-                            {today}
-                          </span>
-                        ) : undefined
-                      }
+                      value={m(formatTokenQuantity(inv.balance, inv.symbol))}
+                      caption={m(exact(inv.suppliedUsd))}
                     />,
                     <AccountFigure
                       key="apy"
@@ -218,59 +197,11 @@ export function EarnTab({
           </AccountTable>
         )}
       </section>
-
-      <section>
-        <ListHeading title={t("Available to deposit")} note={t("From your wallet")} />
-        {depositable.length === 0 ? (
-          <EmptyList text={t("No wallet tokens can be deposited right now.")} />
-        ) : (
-          <AccountTable columns={depositableColumns(t)} actionLabel={t("Deposit")}>
-            {depositable.map((token, index) => {
-              const href = actionPagePath("lend", "deposit", { market: token.marketId, return: RETURN_HREF })
-              const rate = depositApyFigures(lendSession.state.markets[token.marketId], token.apyPct)
-              return (
-                <AccountTableRow
-                  key={token.marketId}
-                  index={index}
-                  testId="portfolio2-earn-depositable"
-                  href={href}
-                  linkLabel={`${t("Deposit")} ${token.symbol}`}
-                  icon={<TokenIcon symbol={token.symbol} size="md" />}
-                  title={marketTokenName(token.symbol)}
-                  subtitle={
-                    <>
-                      <span className="sm:hidden">
-                        {m(t("{amount} in wallet").replace("{amount}", formatTokenQuantity(token.balance, "").trim()))}
-                      </span>
-                      <span className="max-sm:hidden">
-                        <TokenTickerPriceLabel symbol={token.symbol} />
-                      </span>
-                    </>
-                  }
-                  cells={[
-                    <AccountFigure
-                      key="apy"
-                      value={formatApy(rate.baseApyPct)}
-                      caption={depositPremium(rate.premiumApyPct)}
-                    />,
-                    <AccountFigure
-                      key="wallet"
-                      value={m(formatTokenQuantity(token.balance, token.symbol))}
-                      caption={m(exact(token.valueUsd))}
-                    />,
-                  ]}
-                  action={<AccountAction href={href} icon="deposit" label={t("Deposit")} primary />}
-                />
-              )
-            })}
-          </AccountTable>
-        )}
-      </section>
     </div>
   )
 }
 
-function depositPremium(premiumApyPct: number) {
+export function depositPremium(premiumApyPct: number) {
   const label = riskPremiumLabel(premiumApyPct)
   return label ? (
     <span className="tabular-nums text-success" data-testid="risk-premium-label">

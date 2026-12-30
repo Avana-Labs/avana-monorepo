@@ -21,8 +21,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import type { BorrowAccountBlock, BorrowSpokeGroup } from "../borrow-groups"
 import { lpAccountFigures, usageLevel, weightedBorrowAprPct, yearlyCashflow } from "../lp-account-model"
-import { ListHeading, TAB_STATS_GRID_CLASS, TabStat, noteFigure } from "../list-primitives"
-import type { UnpledgedPool } from "../unpledged-pools"
+import { TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
 import { useBandMarkets } from "../use-band-markets"
 import { EmptyList } from "./earn-tab"
 import { AccountAction } from "./account-table"
@@ -47,14 +46,12 @@ import {
   type LpTableColumn,
 } from "./lp-table"
 import { PhonePositionCard, useIsPhone } from "./phone-list"
-import { PoolsTable } from "./pool-rows"
 import { SpokeTabLoading } from "./tab-loading"
-import { bandRangeOf, lpRangeKey, walletPoolFacts } from "./wallet-tab-model"
+import { bandRangeOf, lpRangeKey } from "./wallet-tab-model"
 import { marketHref } from "@/app/lib/market-address/book"
 
 const RETURN_HREF = "/portfolio?tab=borrow"
 const MASK = "••••"
-const NO_POOLS: readonly UnpledgedPool[] = []
 
 function borrowMoreHref(marketId: string) {
   return actionPagePath("borrow", "borrow", { market: marketId, return: RETURN_HREF })
@@ -76,11 +73,11 @@ function repayHref(debt: DebtRowContext) {
   })
 }
 
-/** Each holds a figure to the cent of $17,482,961.37 on one line; the Asset column keeps the rest, room for "WETH / WBTC / USDC" beside its pair. */
+/** Each holds a figure to the cent of $17,482,961.37 on one line (a longer one, or its caption, is drawn smaller); the Asset column keeps the rest, room for the pool's kind beside its pair from 1024 ("Slipstream · 0.05%"). */
 function borrowColumns(t: (key: string) => string): LpTableColumn[] {
   return [
-    { id: "collateral", label: t("Collateral"), px: 144 },
-    { id: "debt", label: t("Debt"), px: 112 },
+    { id: "collateral", label: t("Collateral"), px: 120 },
+    { id: "debt", label: t("Debt"), px: 104 },
   ]
 }
 
@@ -112,8 +109,7 @@ function LiveDebtUsd({ debtUsd, perYearUsd }: { debtUsd: number; perYearUsd: num
 }
 
 function DebtToday({ perYearUsd, accruedUsd }: { perYearUsd: number; accruedUsd: number }) {
-  const { t } = useTranslation()
-  return <LiveOwedTodayUsd ratePerYearUsd={perYearUsd} totalUsd={accruedUsd} suffix={t("today")} />
+  return <LiveOwedTodayUsd ratePerYearUsd={perYearUsd} totalUsd={accruedUsd} />
 }
 
 function BorrowTabStats({ groups, className }: { groups: readonly BorrowSpokeGroup[]; className?: string }) {
@@ -148,13 +144,11 @@ function BorrowTabStats({ groups, className }: { groups: readonly BorrowSpokeGro
 export function BorrowTab({
   groups,
   loaded,
-  unpledged = NO_POOLS,
   loopDebtUsd = 0,
   onOpenLoops,
 }: {
   groups: BorrowSpokeGroup[]
   loaded: boolean
-  unpledged?: readonly UnpledgedPool[]
   /** The debt the Portfolio's Borrowed counts in loops, outside these accounts. */
   loopDebtUsd?: number
   onOpenLoops?: () => void
@@ -188,37 +182,14 @@ export function BorrowTab({
       </div>
       {/* 32px between groups: a one-row group left ~50px of dead space under it at 64px. */}
       <div className="space-y-8">
-        {groups.length === 0 && unpledged.length === 0 ? (
+        {groups.length === 0 ? (
           <EmptyList text={t("No borrow accounts yet. Pledge an LP position to borrow.")} />
         ) : null}
         {groups.map((group) => (
           <BorrowSpokeGroup key={group.spokeId} group={group} />
         ))}
-        {unpledged.length > 0 ? <AvailableToPledge pools={unpledged} /> : null}
       </div>
     </div>
-  )
-}
-
-function AvailableToPledge({ pools }: { pools: readonly UnpledgedPool[] }) {
-  const { t } = useTranslation()
-  const { showDollarAmounts } = useAmountDisplayPreferences()
-  const { summary } = useCurrency()
-  const markets = useBorrowSessionContextOptional()?.state.markets
-  const bands = useBandMarkets(true)
-  const total = pools.reduce((sum, pool) => sum + pool.borrowUsd, 0)
-  return (
-    <section data-testid="portfolio2-available-to-pledge">
-      <ListHeading
-        title={t("Available to pledge")}
-        note={t("Borrow up to {amount}").replace("{amount}", showDollarAmounts ? noteFigure(summary(total)) : MASK)}
-      />
-      <PoolsTable
-        entries={pools.map(({ row, borrowUsd }) => ({ row, borrowUsd, facts: walletPoolFacts(row, { markets, bands }) }))}
-        returnHref={RETURN_HREF}
-        showBorrow
-      />
-    </section>
   )
 }
 
@@ -238,9 +209,9 @@ function BorrowSpokeGroup({ group }: { group: BorrowSpokeGroup }) {
     )
   return (
     <SpokeGroupSection header={<GroupTitle venue={group.venue} dex={group.dex} />}>
-      <LpTable columns={borrowColumns(t)} actionPx={LP_ACTION_PX.chipAndChevron}>
-        {group.accounts.map((block) => (
-          <BorrowAccountRow key={block.accountId} block={block} bands={bands} />
+      <LpTable columns={borrowColumns(t)} actionPx={LP_ACTION_PX.borrowAndChevron}>
+        {group.accounts.map((block, index) => (
+          <BorrowAccountRow key={block.accountId} block={block} bands={bands} index={index} />
         ))}
       </LpTable>
     </SpokeGroupSection>
@@ -251,10 +222,12 @@ function BorrowSpokeGroup({ group }: { group: BorrowSpokeGroup }) {
 function BorrowAccountRow({
   block,
   bands,
+  index,
   phone = false,
 }: {
   block: BorrowAccountBlock
   bands: readonly CollateralMarketDoc[]
+  index?: number
   phone?: boolean
 }) {
   const { t } = useTranslation()
@@ -357,6 +330,7 @@ function BorrowAccountRow({
 
   return (
     <LpTableRow
+      index={index}
       asset={
         <LpAssetCell
           icon={icon}

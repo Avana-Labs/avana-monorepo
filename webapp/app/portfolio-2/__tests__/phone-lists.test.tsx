@@ -4,10 +4,8 @@ import { DisplayPreferencesProvider } from "@/app/components/display-preferences
 import type { DashboardLoopRow } from "@/app/dashboard/loop-collateral-table"
 import type { DebtRowContext, SupplyRowContext } from "@/app/lib/data/borrow-position-types"
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
-import type { DashboardWalletBalanceRow } from "@/app/lib/swap-system/wallet-balances"
 import { groupBorrowAccountsBySpoke, type MarketPlacement } from "../borrow-groups"
 import { BorrowTab } from "../tabs/borrow-tab"
-import type { UnpledgedPool } from "../unpledged-pools"
 import { installMarketAddresses } from "@/app/lib/market-address/book"
 
 installMarketAddresses([
@@ -86,23 +84,7 @@ function account(id: string, collateralUsd: number, borrowedUsd: number, availab
   return { supply, debt }
 }
 
-const lp = (id: string, name: string, valueUsd: number, borrowUsd: number): UnpledgedPool => ({
-  row: {
-    id,
-    assetId: `${id}-lp`,
-    symbol: name,
-    name,
-    amount: 1,
-    valueUsd,
-    isLpToken: true,
-    sourceType: "wallet",
-    sourcePositionId: id,
-  } as unknown as DashboardWalletBalanceRow,
-  marketId: id,
-  borrowUsd,
-})
-
-function renderBorrow(accounts: ReturnType<typeof account>[], unpledged: UnpledgedPool[] = []) {
+function renderBorrow(accounts: ReturnType<typeof account>[]) {
   const groups = groupBorrowAccountsBySpoke(
     accounts.map((entry) => entry.supply),
     accounts.filter((entry) => entry.debt.borrowedUsd > 0).map((entry) => entry.debt),
@@ -110,7 +92,7 @@ function renderBorrow(accounts: ReturnType<typeof account>[], unpledged: Unpledg
   )
   return render(
     <DisplayPreferencesProvider>
-      <BorrowTab groups={groups} loaded unpledged={unpledged} />
+      <BorrowTab groups={groups} loaded />
     </DisplayPreferencesProvider>,
   )
 }
@@ -150,27 +132,13 @@ describe("an open Borrow position on a phone", () => {
   })
 })
 
-// The Borrow tab never listed the LPs the wallet could pledge.
-describe("Available to pledge", () => {
-  const pools = [lp("p1", "WETH / USDC", 10_000, 7_272.73), lp("p2", "USDC / USDT", 5_000, 4_300)]
-
-  it("lists each LP with what it could borrow; its row opens Pledge and comes back to this tab", () => {
-    renderBorrow([], pools)
-    const section = screen.getByTestId("portfolio2-available-to-pledge")
-    const rows = within(section).getAllByTestId("portfolio2-wallet-pool")
-    expect(rows).toHaveLength(2)
-    expect(rows[0]!.textContent).toContain("$7,272.73")
-    expect(rows[0]!.textContent).toContain("of $10,000.00")
-    // The line under the phone figure shows, one line, cut rather than wrapped.
-    const caption = within(rows[0]!).getByText("of $10,000.00")
-    expect(caption).toHaveClass("block", "truncate")
-    expect(caption.className).not.toMatch(/(^|\s)(max-(sm|md):)?hidden(\s|$)/)
-    const href = within(rows[0]!).getByRole("link").getAttribute("href")!
-    expect(href).toBe("/borrow/sepolia/collateral/test/p1?action=pledge")
-    expect(actionLinkState(href)).toMatchObject({ market: "p1", return: "/portfolio?tab=borrow" })
-    expect(section.textContent).toContain("Borrow up to $11,572.73")
-    // The list says what to do next: no empty note over it.
-    expect(screen.queryByText(/No borrow accounts yet/)).toBeNull()
+// The wallet's unpledged LPs are listed once, on the Wallet tab's Pools: the Borrow tab lists accounts only.
+describe("a Borrow tab with no account", () => {
+  it("says how to start, and lists no LP to pledge", () => {
+    renderBorrow([])
+    expect(screen.getByText("No borrow accounts yet. Pledge an LP position to borrow.")).toBeTruthy()
+    expect(screen.queryByTestId("portfolio2-available-to-pledge")).toBeNull()
+    expect(screen.queryByText("Available to pledge")).toBeNull()
   })
 })
 

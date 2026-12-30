@@ -129,9 +129,9 @@ describe("Portfolio 2 Borrow tab", () => {
       const row = screen.getAllByTestId("portfolio2-account-row")[0]!
       expect(within(row).getByText("$8,900.00")).toBeTruthy()
       expect(screen.getByText("$15,900.00")).toBeTruthy()
-      const today = within(row).getByText(/today$/)
-      expect(today.textContent).toMatch(/^\+\$\d\.\d{2} today$/)
-      expect(today.querySelector("span")!.className).toContain("text-orange-600")
+      const today = row.querySelector(".text-orange-600")!
+      expect(today.textContent).toMatch(/^\+\$\d\.\d{2}$/)
+      expect(row.textContent).not.toContain("today")
       act(() => {
         vi.setSystemTime(new Date(2026, 11, 23, 12, 0, 0))
         vi.advanceTimersByTime(100)
@@ -153,7 +153,7 @@ describe("Portfolio 2 Borrow tab", () => {
     )
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
     expect(within(row).getByText("$8,900.00")).toBeTruthy()
-    expect(within(row).queryByText(/today$/)).toBeNull()
+    expect(row.querySelector(".text-orange-600")).toBeNull()
     expect(row.textContent).not.toContain("+$0.00")
   })
 

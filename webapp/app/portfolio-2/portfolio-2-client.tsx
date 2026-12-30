@@ -117,7 +117,8 @@ export function Portfolio2Client() {
         <div className="min-w-0 space-y-14 lg:col-start-1 lg:row-start-1">
           <PortfolioHero figures={figures} history={history} historyPending={historyPending} figuresPending={figuresPending} />
 
-          <section>
+          {/* Room between the hero and the tabs. */}
+          <section className="pt-8">
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-border/90">
               <UnderlineTabStrip
                 items={tabs}
@@ -133,12 +134,11 @@ export function Portfolio2Client() {
               {tab === "wallet" ? (
                 <WalletTab walletId={walletId} pending={figuresPending} pageOpening={!pageDrawn} />
               ) : tab === "lend" ? (
-                <EarnTab lend={lend} depositable={wallet.tokens} />
+                <EarnTab lend={lend} />
               ) : tab === "borrow" ? (
                 <BorrowTab
                   groups={borrow.tabGroups}
                   loaded={borrow.tabLoaded || !walletId}
-                  unpledged={unpledged.pools}
                   loopDebtUsd={Math.max(0, (borrow.loaded ? liveFigures : figures).borrowedUsd - borrowTabTotals(borrow.tabGroups).borrowedUsd)}
                   onOpenLoops={() => handleTab("loop")}
                 />

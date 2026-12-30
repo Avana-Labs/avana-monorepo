@@ -27,6 +27,19 @@ export function resolveBorrowAprPct(baseBorrowAprWad: bigint, riskPremiumWad: bi
   return fixedToNumber(baseBorrowAprWad + riskPremiumWad, 18) * 100
 }
 
+/**
+ * The base APR (%) of the asset a Borrow from a market opens with: the first asset it lends, in the order the Borrow
+ * action lists them (`selectBorrowableAssets`). Undefined with no asset to borrow.
+ */
+export function marketDefaultBorrowBaseAprPct(state: BorrowSystemState | undefined, marketId: string): number | undefined {
+  const market = state?.markets?.[marketId]
+  if (!state || !market) return undefined
+  // A session still loading (or a partial snapshot) may carry a market before its relations and assets.
+  const lent = new Set(market.relations?.supportedBorrowAssetIds ?? [])
+  const asset = Object.values(state.assets ?? {}).find((candidate) => lent.has(candidate.id))
+  return asset ? fixedToNumber(asset.borrowConfig.baseBorrowAprWad, 18) * 100 : undefined
+}
+
 export function marketBorrowAprPct(baseBorrowAprWad: bigint, premiumBps: number): number {
   return fixedToNumber(baseBorrowAprWad, 18) * 100 * (1 + premiumBps / 10_000)
 }

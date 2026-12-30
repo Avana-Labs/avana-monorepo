@@ -7,6 +7,10 @@ import { buildCollateralBands, type CollateralMarketDoc } from "@/app/lib/detail
 import { loopRangeOf } from "@/app/lib/loop-system/data"
 import type { LoopRange } from "@/app/lib/loop-system/types"
 import { BORROW_MARKET_OPTIONS, borrowMarketForSpoke } from "@/app/lib/markets/filters"
+import { priceTrendOf, type PriceTrends } from "@/app/lib/prices/use-price-trends"
+import { SANDBOX_STABLECOIN_SYMBOLS } from "@sandbox/app/lib/borrow-detail/risk-parameters"
+import { FIXED_PRICES_USD } from "@sandbox/app/lib/prices/price-aliases"
+import { getRegistryToken } from "@sandbox/app/lib/tokens/registry"
 import { getSwapAsset } from "@/app/lib/swap-system/catalog"
 import type { UserAssetBalance } from "@/app/lib/swap-system/contracts"
 import type { DashboardWalletBalanceRow } from "@/app/lib/swap-system/wallet-balances"
@@ -55,6 +59,78 @@ export function recordedUnitBasis(
     totals.set(key, { amount: total.amount + row.amount, valueUsd: total.valueUsd + valueUsd })
   }
   return Object.fromEntries([...totals].map(([key, total]) => [key, total.valueUsd / total.amount]))
+}
+
+/**
+ * A token's price move over the day (%): its market series' (DefiLlama's hourly series); none moved for a token the app
+ * prices at a fixed figure with no series to read (a fixture price such as SpaceX's, Aave's fixed GHO, a USD stablecoin
+ * with no live quote such as FRAX), as its value does not move either; undefined for a live token whose series is out.
+ */
+export function dayMovePct(trends: PriceTrends | undefined, symbol: string): number | undefined {
+  if (!trends) return undefined
+  const key = symbol.trim().toUpperCase()
+  if (getRegistryToken(key)?.priceSource === "fixture" || FIXED_PRICES_USD.has(key.toLowerCase())) return 0
+  const trend = priceTrendOf(trends, symbol, undefined)
+  if (trend) return Number.isFinite(trend.changePct) && trend.changePct > -100 ? trend.changePct : undefined
+  return SANDBOX_STABLECOIN_SYMBOLS.has(key) ? 0 : undefined
+}
+
+/**
+ * Each token's unit price a day ago (by lowercased asset id): its live unit price taken back by the market's own move
+ * over the day (DefiLlama's hourly series), so its P/L line reads the day's real price move on every network
+ * (`dayMovePct`). A live token with no series is left out.
+ */
+export function dayStartUnitBasis(
+  rows: readonly DashboardWalletBalanceRow[],
+  trends: PriceTrends | undefined,
+): Record<string, number> {
+  const basis: Record<string, number> = {}
+  for (const row of rows) {
+    if (row.isLpToken || row.priceUnavailable || !(row.amount > 0) || !(row.valueUsd > 0)) continue
+    const movePct = dayMovePct(trends, row.symbol)
+    if (movePct === undefined) continue
+    basis[row.assetId.toLowerCase()] = row.valueUsd / row.amount / (1 + movePct / 100)
+  }
+  return basis
+}
+
+/**
+ * An LP's unit value a day ago: its value now split over its pair ("WETH / USDC", even halves; "80/20 WETH / USDC" by
+ * its weights), each part taken back by its token's move over the day, so its line reads what the day's prices did to
+ * the tokens it holds now. Undefined when a live token of the pair has no series (`dayMovePct`), or the position is out of range (it then
+ * holds one token only, and says so).
+ */
+export function lpDayStartUnitBasis(
+  row: DashboardWalletBalanceRow,
+  pairName: string,
+  trends: PriceTrends | undefined,
+  inRange: boolean | null,
+): number | undefined {
+  if (inRange === false || row.priceUnavailable || row.unsupportedLp || !(row.amount > 0) || !(row.valueUsd > 0)) return undefined
+  const weighted = /^(\d{1,2}(?:\/\d{1,2})+)\s+(.+)$/.exec(pairName.trim())
+  const symbols = (weighted ? weighted[2]! : pairName)
+    .replace(/\s*\bLP$/i, "")
+    .split("/")
+    // The tickers alone: words round the pair ("… 0.05%") are not tokens.
+    .map((part, index, parts) => {
+      const words = part.trim().split(/\s+/)
+      return (index === 0 ? words[words.length - 1] : index === parts.length - 1 ? words[0] : part.trim()) ?? ""
+    })
+    .filter(Boolean)
+  if (symbols.length < 2) return undefined
+  const shares = weighted ? weighted[1]!.split("/").map(Number) : []
+  const total = shares.reduce((sum, share) => sum + share, 0)
+  const weights =
+    shares.length === symbols.length && total > 0
+      ? shares.map((share) => share / total)
+      : symbols.map(() => 1 / symbols.length)
+  let startShare = 0
+  for (const [index, symbol] of symbols.entries()) {
+    const movePct = dayMovePct(trends, symbol)
+    if (movePct === undefined) return undefined
+    startShare += weights[index]! / (1 + movePct / 100)
+  }
+  return (row.valueUsd * startShare) / row.amount
 }
 
 export type WalletPoolFacts = {

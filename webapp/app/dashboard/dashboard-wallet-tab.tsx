@@ -39,6 +39,8 @@ import {
 } from "@/app/lib/ui/table-row-hover"
 import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
 import { cn } from "@/lib/utils"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
+import { FitLine } from "@/app/lib/ui/fit-line"
 import { TickerPriceFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { AccountPositionsLoading } from "./_rewards-components/account-sections-shared"
 
@@ -349,7 +351,7 @@ function WalletMetric({
   )
 }
 
-function PnlLine({
+export function PnlLine({
   row,
   priceUsdAtClaim,
   exact,
@@ -375,11 +377,14 @@ function PnlLine({
   const toneClass = positive ? "text-success" : negative ? "text-danger" : "text-muted-foreground"
   const arrow = positive ? "▲" : negative ? "▼" : "•"
   const sign = positive ? "+" : negative ? "-" : ""
+  // Never cut: a change too long for its column ("▲ +$1,234,567.89 · 12.34%") is drawn smaller, as its value is.
   return (
-    <span className={cn(sizeClass, "tabular-nums", toneClass, className)}>
-      {arrow} {sign}
-      {exact(direction === 0 ? 0 : Math.abs(pnl.pnlUsd))} · {fixedDigits(Math.abs(pnl.pnlPct), 2)}%
-    </span>
+    <FitLine className="self-stretch">
+      <span className={cn(sizeClass, "block tabular-nums", toneClass, className)}>
+        {arrow} {sign}
+        {exact(direction === 0 ? 0 : Math.abs(pnl.pnlUsd))} · {fixedDigits(Math.abs(pnl.pnlPct), 2)}%
+      </span>
+    </FitLine>
   )
 }
 
@@ -402,7 +407,9 @@ export function ValueWithPnl({
 }) {
   return (
     <div className={cn("flex flex-col items-start gap-0.5", className)}>
-      <span className={cn(TABLE_CELL_NUMERIC, valueClassName)}>{showBalance ? exact(row.valueUsd) : MASK}</span>
+      <span className={cn(TABLE_CELL_NUMERIC, "block min-w-0 max-w-full", valueClassName)}>
+        <FitFigure value={showBalance ? exact(row.valueUsd) : MASK} />
+      </span>
       <PnlLine
         row={row}
         priceUsdAtClaim={priceUsdAtClaim}

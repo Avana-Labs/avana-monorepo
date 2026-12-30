@@ -254,6 +254,35 @@ export function riskPremiumRangeLabel(range: PremiumApyRange | null | undefined)
   return bidiFigure(`+${fixedDigits(range.minPct, 2)}–${fixedDigits(range.maxPct, 2)}%`)
 }
 
+/**
+ * A collateral row's premium as one green "+X%", the figure the borrow rates carry: what its premium (`premiumBps`, a
+ * share of the rate) adds to a borrow of the asset a Borrow from it opens with, at that asset's base APR. "+0.00%" for a
+ * collateral that adds nothing; null with no asset to borrow.
+ */
+export function collateralPremiumLabel(premiumBps: number | null | undefined, baseAprPct: number | null | undefined): string | null {
+  if (premiumBps == null || !Number.isFinite(premiumBps) || baseAprPct == null || !Number.isFinite(baseAprPct)) return null
+  return riskPremiumLabel(collateralPremiumApyPct(baseAprPct, premiumBps)) ?? bidiFigure(`+${fixedDigits(0, 2)}%`)
+}
+
+/**
+ * The asset a Borrow from a collateral row opens with, from the Borrow page's own lists: the first of its Spoke's assets
+ * (in the order the Borrow action lists them) the pool lends; the cheapest of the Spoke's when the pool names none.
+ */
+export function collateralDefaultBorrowAsset<Asset extends Pick<BorrowableAsset, "symbol" | "borrowApr" | "riskPremiumAprPct" | "riskPremiumRange">>(
+  pool: Pick<BorrowPoolRow, "borrowableTokens">,
+  spokeAssets: readonly Asset[],
+): Asset | undefined {
+  const lent = new Set(pool.borrowableTokens.map((token) => token.symbol.toUpperCase()))
+  const first = spokeAssets.find((asset) => lent.has(asset.symbol.toUpperCase()))
+  if (first) return first
+  return [...spokeAssets].sort((left, right) => borrowableBaseAprPct(left) - borrowableBaseAprPct(right))[0]
+}
+
+/** A Borrowable row's base APR (before any collateral's premium), as the collateral rows apply their premium to it. */
+export function borrowableBaseAprPct(asset: Pick<BorrowableAsset, "borrowApr" | "riskPremiumAprPct" | "riskPremiumRange">): number {
+  return asset.riskPremiumRange !== undefined ? asset.borrowApr : asset.borrowApr - (asset.riskPremiumAprPct ?? 0)
+}
+
 export function borrowablePremiumLabel(asset: Pick<BorrowableAsset, "borrowApr" | "riskPremiumAprPct" | "riskPremiumRange">): string | null {
   if (asset.riskPremiumRange !== undefined) return riskPremiumRangeLabel(asset.riskPremiumRange)
   return riskPremiumLabel(borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct).premiumApyPct)
