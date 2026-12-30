@@ -151,7 +151,7 @@ async function marketRow(ctx: QueryCtx, w: World, m: MarketDoc, pool: LoopPoolDo
 }
 
 export function loopSpokeName(listed: string | undefined, venue: string | undefined, pair: string): string {
-  return listed ?? (venue ? `${venue} Loop` : `Loop · ${pair}`);
+  return listed ?? (venue ? `${venue} Leverage` : `Leverage · ${pair}`);
 }
 
 /**

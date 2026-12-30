@@ -37,9 +37,9 @@ type ListRow = {
 }
 
 export const LOOP_SPOKES: Record<string, string> = {
-  stable: "Uniswap v4 Loop Stable",
-  "blue-chip": "Uniswap v4 Loop Blue-Chip",
-  smart: "Uniswap v4 Loop Smart",
+  stable: "Uniswap v4 Leverage Stable",
+  "blue-chip": "Uniswap v4 Leverage Blue-Chip",
+  smart: "Uniswap v4 Leverage Smart",
 }
 
 const FAMILIES = [

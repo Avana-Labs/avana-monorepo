@@ -489,7 +489,7 @@ export async function planLp(rpc: Rpc, m: LpManifest, listed: LpPool, signer: Ad
     return {
       needs: tokens,
       rounds: [approve, [{ to: posm, data: encodeFunctionData({ abi: V4_POSM, functionName: "modifyLiquidities", args: [unlockData, deadline] }) }]],
-      detail: detail(market, pool.loop ? "Uniswap v4 LoopHook" : "Uniswap v4", lower, upper),
+      detail: detail(market, pool.loop ? "Uniswap v4 Leverage" : "Uniswap v4", lower, upper),
     }
   }
 
