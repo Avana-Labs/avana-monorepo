@@ -35,15 +35,15 @@ const MAINNET_CHAIN_IDS: ReadonlySet<number> = new Set([1, 8453])
 const ICON_BUTTON_CLASS =
   "inline-flex shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40"
 
-// A quick action: its icon in a round light purple button with the word centred under it, the set in its own card.
-// The circle turns hard purple on hover; the first action, Deposit, keeps it filled as the lead.
+// A quick action: its icon in a round, quiet button with the word centred under it, the set in its own card.
+// The circle turns a soft charcoal on hover; the first action, Deposit, keeps it filled as the lead.
 export const QUICK_ACTION_TILE_CLASS =
   "group/action flex w-full min-w-0 flex-col items-center gap-1.5 rounded-radius-control px-1 py-1.5 text-center text-[12px] leading-4 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
 
 const QUICK_ACTION_CIRCLE_CLASS =
-  "flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-light/45 text-foreground transition-colors group-hover/action:bg-brand group-hover/action:text-white dark:bg-brand/20 dark:text-white [&_svg]:size-[18px] [&_svg]:shrink-0"
+  "flex size-10 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--tile))] text-foreground transition-colors group-hover/action:bg-foreground/75 group-hover/action:text-background [&_svg]:size-[18px] [&_svg]:shrink-0"
 
-const QUICK_ACTION_LEAD_CIRCLE_CLASS = cn(QUICK_ACTION_CIRCLE_CLASS, "bg-brand text-white group-hover/action:bg-brand/85 dark:bg-brand")
+const QUICK_ACTION_LEAD_CIRCLE_CLASS = cn(QUICK_ACTION_CIRCLE_CLASS, "bg-foreground/75 text-background group-hover/action:bg-foreground/65")
 
 function useModeBanner(sandbox: boolean): string | null {
   const { t } = useTranslation()
