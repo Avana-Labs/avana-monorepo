@@ -189,7 +189,10 @@ export function buildLoopDebtStats(
   formatUsd: (usd: number) => string,
 ): QuickStat[] {
   const { market } = detail
-  const fromAsset = (detail.asset?.quickStats ?? []).filter((stat) => stat.value !== UNAVAILABLE && stat.id !== "borrowApy")
+  // The debt asset's own rows, less the ones the Leverage page shows elsewhere (its rate) or never shows (its price).
+  const fromAsset = (detail.asset?.quickStats ?? []).filter(
+    (stat) => stat.value !== UNAVAILABLE && stat.id !== "borrowApy" && stat.id !== "price",
+  )
   const has = (id: string) => fromAsset.some((stat) => stat.id === id)
   const rate = loopBorrowApyParts(market.debt.borrowApy, market.debt.riskPremiumBps)
   const reserve: QuickStat[] = [
