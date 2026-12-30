@@ -1,8 +1,7 @@
 // @vitest-environment edge-runtime
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Stop gives the message back only before the model replied at all: a script stopped each answer early and never used
-// up its 50 a day. A stopped or failed turn keeps no reserved tokens.
+// Stop gives the message back until the answer shows its first words. A stopped or failed turn keeps no reserved tokens.
 
 import { register as registerAgent } from "@convex-dev/agent/test"
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
@@ -10,8 +9,6 @@ import { convexTest } from "convex-test"
 import { expect, test } from "vitest"
 import { api, components, internal } from "../../convex/_generated/api"
 import schema from "../../convex/schema"
-import { askAIPausedUntil, recordAskAIEarlyStop } from "../../convex/lib/askAI/botGuard"
-import { ASK_AI_CONFIG } from "../../convex/lib/askAI/config"
 
 const modules = import.meta.glob("../../convex/**/*.*s")
 const SUBJECT = "ask-guest:stop"
@@ -49,18 +46,18 @@ test("words far into a long stream are found", async () => {
   expect((await quota()).used).toBe(1)
 })
 
-test("an answer stopped while still thinking counts: the model already replied", async () => {
+test("an answer stopped while still thinking, with no words shown, is given back", async () => {
   const { stream, stop, quota } = await runningTurn()
-  await stream([[{ type: "start" }], [{ type: "start-step" }], [{ type: "reasoning-delta", id: "r", delta: "Thinking" }]])
+  await stream([[{ type: "start" }], [{ type: "start-step" }], [{ type: "reasoning-delta", id: "r", delta: "Thinking" }], [{ type: "text-start", id: "a" }], [{ type: "text-delta", id: "a", delta: " " }]])
   await stop()
-  expect(await quota()).toMatchObject({ used: 1, tokensUsed: 0 })
+  expect(await quota()).toMatchObject({ used: 0, tokensUsed: 0 })
 })
 
-test("an answer stopped at its first tool call counts", async () => {
+test("an answer stopped at its first tool call is given back", async () => {
   const { stream, stop, quota } = await runningTurn()
   await stream([[{ type: "start" }], [{ type: "tool-input-start", toolCallId: "c", toolName: "get_portfolio" }]])
   await stop()
-  expect((await quota()).used).toBe(1)
+  expect((await quota()).used).toBe(0)
 })
 
 test("an answer stopped before the model replied at all is given back", async () => {
@@ -158,16 +155,4 @@ test("a run learns within one question that it was stopped, replaced, or may go 
   await owner.mutation(api.askAI.retryFailedTurn, { turnId })
   await t.mutation(internal.askAI.claimQueuedTurn, { turnId })
   expect([await running(1), await running(2)]).toEqual([false, true])
-})
-
-test("only a script's number of early stops pauses, never a person's day of them", async () => {
-  const { t } = await runningTurn()
-  const { earlyStops, earlyStopWindowMs } = ASK_AI_CONFIG.limits.botGuard
-  const start = Date.now()
-  const paused = (subject: string, at: number) => t.run((ctx) => askAIPausedUntil(ctx, subject, at))
-  const gap = Math.ceil(earlyStopWindowMs / (earlyStops - 2))
-  for (let i = 0; i < 50; i++) await t.run((ctx) => recordAskAIEarlyStop(ctx, "ask-guest:person", start + i * gap))
-  expect(await paused("ask-guest:person", start + 50 * gap)).toBeNull()
-  for (let i = 0; i < earlyStops; i++) await t.run((ctx) => recordAskAIEarlyStop(ctx, "ask-guest:script", start + i * 1_000))
-  expect(await paused("ask-guest:script", start + earlyStops * 1_000)).not.toBeNull()
 })

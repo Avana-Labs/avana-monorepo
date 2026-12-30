@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 import { v } from "convex/values"
+import { discountBpsOf } from "./lib/redemption"
 import { ASK_AI_CONFIG, ASK_AI_WALLET_REQUIRED } from "./lib/askAI/config"
 import type { AskAIMarketSource } from "./lib/askAI/providers/contracts"
 import { internalMutation, internalQuery, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { getSessionWallet } from "./walletAuth"
 import { loadWorld, snapshotRows, spokeNameOf } from "./model.ts"
+import { readPriceSnapshot } from "./prices.ts"
 import type { Id } from "./_generated/dataModel"
 import {
   sandboxBorrowCapacity,
@@ -19,7 +21,8 @@ import {
   portfolioForQuestion,
   sandboxPortfolio,
   sandboxPositionRisk,
-  sandboxSimulationUnavailable,
+  sandboxBorrowSimulation,
+  watchHealth,
   sandboxStressWithSteps,
   withoutChainMarkets,
   positionsLoadingAnswer,
@@ -83,8 +86,9 @@ export const checkinOwnerForTurn = internalQuery({
     const turn = await readRunningTurn(ctx, turnId)
     const shot = turn.sandboxSnapshot
     const positions = watchablePositions(shot)
-    if (shot && shot.source !== "wallet") return { sandbox: true as const, checkins: shot.checkins ?? [], positions }
-    return { sandbox: false as const, wallet: turn.wallet ?? null, positions }
+    const health = watchHealth(shot)
+    if (shot && shot.source !== "wallet") return { sandbox: true as const, checkins: shot.checkins ?? [], positions, health }
+    return { sandbox: false as const, wallet: turn.wallet ?? null, positions, health }
   },
 })
 
@@ -150,6 +154,30 @@ export const portfolioForTurn = internalQuery({
     walletReadForTurn(ctx, turnId, (snapshot, prompt) => portfolioForQuestion(sandboxPortfolio(snapshot), prompt)),
 })
 
+/** The signed-in wallet's membership discount, as the card's fee row takes it off (wallet/membership.get). */
+export const memberDiscountForTurn = internalQuery({
+  args: { turnId: v.id("askAITurns") },
+  handler: async (ctx, { turnId }) => {
+    const wallet = await readRunningTurnWallet(ctx, turnId)
+    return wallet ? await discountBpsOf(ctx, wallet, Date.now()) : 0
+  },
+})
+
+/**
+ * The token prices the asker's app shows: those sent with the turn, else (signed out, no positions sent) the app's
+ * own live prices, the ones its pages read, so a chart ends on the price the page shows either way.
+ */
+export const appPricesForTurn = internalQuery({
+  args: { turnId: v.id("askAITurns") },
+  handler: async (ctx, { turnId }) => {
+    const sent = (await readRunningTurn(ctx, turnId)).sandboxSnapshot?.prices ?? []
+    if (sent.length) return sent
+    return (await readPriceSnapshot(ctx)).prices.flatMap((row) =>
+      row.status !== "invalid" && Number.isFinite(row.priceUsd) && row.priceUsd > 0 ? [{ symbol: row.symbol, priceUsd: row.priceUsd }] : [],
+    )
+  },
+})
+
 export const standingContextForTurn = internalQuery({
   args: { turnId: v.id("askAITurns") },
   handler: async (ctx, { turnId }) => {
@@ -191,9 +219,11 @@ export const positionRiskForTurn = internalQuery({
 })
 
 const simulateBorrowArgs = {
-  positionId: v.string(),
+  positionId: v.optional(v.string()),
   additionalBorrowAmount: v.number(),
-  borrowAsset: v.string(),
+  borrowAsset: v.optional(v.string()),
+  /** The amount is in dollars, not in the token. */
+  usd: v.optional(v.boolean()),
   projectionDays: v.optional(v.number()),
 }
 
@@ -201,7 +231,7 @@ export const simulateBorrow = query({ args: simulateBorrowArgs, handler: (ctx) =
 
 export const simulateBorrowForTurn = internalQuery({
   args: { turnId: v.id("askAITurns"), ...simulateBorrowArgs },
-  handler: (ctx, { turnId }) => walletReadForTurn(ctx, turnId, sandboxSimulationUnavailable),
+  handler: (ctx, { turnId, ...input }) => walletReadForTurn(ctx, turnId, (snapshot, prompt) => sandboxBorrowSimulation(snapshot, input, prompt)),
 })
 
 const stressPositionArgs = {

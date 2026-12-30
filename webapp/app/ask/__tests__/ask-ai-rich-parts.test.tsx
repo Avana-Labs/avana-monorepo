@@ -237,7 +237,7 @@ describe("AskAIPageClient rich parts", () => {
     expect(screen.queryByText("$123.38")).not.toBeInTheDocument()
   })
 
-  it("names the figures an answer gave that its data does not account for, and stays silent when there are none", () => {
+  it("shows no data-check note under an answer, even one saved with flagged figures", () => {
     const answer = (parts: unknown) => {
       cleanup()
       messagesMock.mockReturnValue({
@@ -250,9 +250,9 @@ describe("AskAIPageClient rich parts", () => {
       })
       partsMock.mockReturnValue([{ messageId: "a1", parts }])
       render(<AskAIPageClient />)
-      return screen.queryByTestId("ask-ai-unverified")
+      return screen.queryByText(/Not found in your data/)
     }
-    expect(answer({ unverifiedFigures: ["$224,100", "9.2%"] })).toHaveTextContent("Not found in your data, check before relying on it: $224,100, 9.2%")
+    expect(answer({ unverifiedFigures: ["$224,100", "9.2%"] })).toBeNull()
     expect(answer({ sources: [] })).toBeNull()
   })
 

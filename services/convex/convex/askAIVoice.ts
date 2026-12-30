@@ -6,12 +6,13 @@ import { v } from "convex/values"
 import { internal } from "./_generated/api"
 import { action } from "./_generated/server"
 import { ASK_AI_PAUSED_MESSAGE } from "./lib/askAI/botGuard"
+import { speechParts, spokenAnswer } from "./lib/askAI/speech"
 
 /** Compressed speech. The browser shows its own words live; this writes the final ones, or all where it has none. */
 export const MAX_VOICE_BASE64 = 1_400_000
 
 export const VOICE_VOCABULARY =
-  "A question to Avana, a DeFi app: \"Deposit 100 USDC in Earn\", \"Emprunte 100 GHO\", \"What does Avana Earn pay?\". Words that may come up: Avana, Earn, Borrow, Loop, Aave, GHO, stkGHO, USDC, USDT, USDe, USDS, DAI, ETH, WETH, wstETH, rETH, cbETH, WBTC, cbBTC, tBTC, UNI, LINK, Uniswap, Umbrella, Sepolia, Sandbox, LP, LTV, APY, APR, health factor, pledge, loop, deleverage, liquidation, unstake, cooldown."
+  "A question to Avana, a DeFi app: \"Deposit 100 USDC in Earn\", \"Emprunte 100 GHO\", \"What does Avana Earn pay?\". Words that may come up: Avana, Earn, Borrow, Leverage, Aave, GHO, stkGHO, USDC, USDT, USDe, USDS, DAI, ETH, WETH, wstETH, rETH, cbETH, WBTC, cbBTC, tBTC, UNI, LINK, Uniswap, Umbrella, Sepolia, Sandbox, LP, LTV, APY, APR, health factor, pledge, loop, deleverage, liquidation, unstake, cooldown."
 
 /** OpenAI does not state how many tokens a second makes, so this takes twice the known ten: too short an estimate never pauses a person. */
 export function spokenSeconds(usage: unknown): number {
@@ -58,5 +59,32 @@ export const transcribe = action({
     if (seconds) await ctx.runMutation(internal.askAI.recordVoice, { seconds, estimate })
     const text = typeof body.text === "string" ? body.text.trim() : ""
     return { text: text.includes("Words that may come up") ? "" : text }
+  },
+})
+
+/**
+ * Read aloud: one part of an answer in the caller's own chat, as speech (base64 mp3). Only a real answer is read, never
+ * text sent from the page, so it is never free text-to-speech. No cap: only the 50 messages a day limit Ask AI.
+ */
+export const speak = action({
+  args: { threadId: v.string(), messageId: v.string(), part: v.optional(v.number()) },
+  handler: async (ctx, { threadId, messageId, part }): Promise<{ audioBase64: string; parts: number } | { error: string }> => {
+    const identity = await ctx.auth.getUserIdentity()
+    if (!identity || !(await ctx.runQuery(internal.askAI.voiceSession, {})).ok) return { error: "Sign in to use voice." }
+    const key = process.env.OPENAI_API_KEY
+    if (!key) return { error: "Voice is not set up on this server." }
+    const text = await ctx.runQuery(internal.askAI.answerTextForSpeech, { threadId, messageId })
+    if (!text) return { error: "That answer can't be read aloud." }
+    const parts = speechParts(spokenAnswer(text))
+    const index = Math.max(0, Math.min(parts.length - 1, Math.floor(part ?? 0)))
+    const input = parts[index]
+    if (!input) return { error: "That answer can't be read aloud." }
+    const response = await fetch("https://api.openai.com/v1/audio/speech", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: process.env.ASK_AI_SPEECH_MODEL?.trim() || "gpt-4o-mini-tts", voice: "alloy", input, response_format: "mp3" }),
+    })
+    if (!response.ok) return { error: "Could not read that aloud. Try again." }
+    return { audioBase64: Buffer.from(await response.arrayBuffer()).toString("base64"), parts: parts.length }
   },
 })

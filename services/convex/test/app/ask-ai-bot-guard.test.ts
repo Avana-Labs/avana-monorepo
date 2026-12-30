@@ -7,7 +7,6 @@ import { convexTest } from "convex-test"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { api } from "../../convex/_generated/api"
 import { ASK_AI_CONFIG } from "../../convex/lib/askAI/config"
-import { GLOBAL_TOKEN_SHARDS, tokenDayOf } from "../../convex/lib/askAI/globalTokenAlarm"
 import schema from "../../convex/schema"
 
 const modules = import.meta.glob("../../convex/**/*.*s")
@@ -196,40 +195,4 @@ describe("Ask AI bot guard", () => {
     }
     expect((await owner.query(api.askAI.listPage, { status: "active", paginationOpts: { cursor: null, numItems: 100 } })).page).toHaveLength(60)
   }, 240_000)
-})
-
-describe("Ask AI global token alarm", () => {
-  test("a day far past the old 100M-token budget still lets a person's message through", async () => {
-    const t = askAITest()
-    await t.run(async (ctx) => {
-      for (let shard = 0; shard < GLOBAL_TOKEN_SHARDS; shard += 1)
-        await ctx.db.insert("askAIGlobalTokenDays", { day: tokenDayOf(START), shard, tokens: 10_000_000_000 })
-    })
-    vi.spyOn(console, "error").mockImplementation(() => undefined)
-    await expect(sender(t.withIdentity({ subject: "ask-guest:normal" }))("What does Loop do?")).resolves.toMatchObject({
-      duplicate: false,
-    })
-  })
-
-  test("logs one tagged alarm at 80% of the day, and blocks nobody", async () => {
-    const t = askAITest()
-    const { tokensPerDay } = ASK_AI_CONFIG.limits.globalTokenAlarm
-    // 10,000 people × 50 messages × 25k reserved tokens.
-    expect(tokensPerDay).toBe(500_000 * 25_000)
-    const share = tokensPerDay / GLOBAL_TOKEN_SHARDS
-    await t.run(async (ctx) => {
-      for (let shard = 0; shard < GLOBAL_TOKEN_SHARDS; shard += 1)
-        await ctx.db.insert("askAIGlobalTokenDays", { day: tokenDayOf(START), shard, tokens: 0.8 * share - 1 })
-    })
-    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined)
-    const send = sender(t.withIdentity({ subject: "ask-guest:alarm" }))
-    await send("First question past the line")
-    at(now + 30_000)
-    await send("Second question past the line")
-    const alarms = errors.mock.calls.filter(([line]) => String(line).startsWith("[ask-ai-cost-alarm]"))
-    expect(alarms).toHaveLength(1)
-    expect(String(alarms[0]![0])).toContain("80%")
-    const rows = await t.run(async (ctx) => ctx.db.query("askAIGlobalTokenAlarms").collect())
-    expect(rows.map((row) => row.fraction)).toEqual([0.8])
-  })
 })

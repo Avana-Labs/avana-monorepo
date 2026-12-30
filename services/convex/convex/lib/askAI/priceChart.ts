@@ -312,11 +312,22 @@ export function priceChartSummary(widget: PriceChartWidget) {
 
 type ChartCtx = Pick<ActionCtx, "runQuery" | "runMutation">
 
+const plainChartSymbol = (symbol: string) => symbol.toLowerCase().replace(/^w(eth|btc)$/, "$1")
+
+/** The chart ends on the price the app shows now: a provider's last close said $1,578.01 beside the app's $1,591.52. */
+export function withLivePrice<S extends { symbol: string; points: PriceChartPoint[] }>(series: S, live: ReadonlyArray<{ symbol: string; priceUsd: number }> | undefined, now: number): S {
+  const price = live?.find((row) => plainChartSymbol(row.symbol) === plainChartSymbol(series.symbol) && Number.isFinite(row.priceUsd) && row.priceUsd > 0)?.priceUsd
+  const last = series.points.at(-1)
+  if (price === undefined || !last) return series
+  const points = now - last.t > 60_000 ? [...series.points.slice(series.points.length >= PRICE_CHART_MAX_POINTS ? 1 : 0), { t: now, v: price }] : [...series.points.slice(0, -1), { t: last.t, v: price }]
+  return { ...series, points }
+}
+
 /** The chart for up to three tokens: cached series younger than the range's TTL, the rest read from CoinGecko (and cached). */
 export async function loadPriceChart(
   ctx: ChartCtx,
   input: { symbols: readonly string[]; range?: PriceChartRange },
-  options: { fetcher?: Fetcher; env?: Record<string, string | undefined>; now?: number } = {},
+  options: { fetcher?: Fetcher; env?: Record<string, string | undefined>; now?: number; livePrices?: ReadonlyArray<{ symbol: string; priceUsd: number }> } = {},
 ): Promise<{ widget: PriceChartWidget | null; summary: ReturnType<typeof priceChartSummary> | null; unavailable: string[] }> {
   const range = input.range ?? "30D"
   const now = options.now ?? Date.now()
@@ -383,7 +394,7 @@ export async function loadPriceChart(
     type: "price_chart",
     range,
     currency: "usd",
-    series: read.map((entry) => entry.series),
+    series: read.map((entry) => withLivePrice(entry.series, options.livePrices, now)),
     asOf: Math.min(...read.map((entry) => entry.fetchedAt)),
   }
   return { widget, summary: priceChartSummary(widget), unavailable }

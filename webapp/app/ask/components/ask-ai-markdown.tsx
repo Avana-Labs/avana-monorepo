@@ -10,6 +10,7 @@ import { currentHref } from "@/app/lib/stored-links"
 import { readActionAddress } from "@/app/lib/action-system/action-words"
 import { ASK_AI_ENTER_CLASS } from "./ask-ai-enter"
 import { cn } from "@/lib/utils"
+import { AskAIAnswerBlock, AskAICitationChip, citationNumber, isAskAIBlock, withCitationLinks } from "./ask-ai-answer-blocks"
 
 const REMARK_PLUGINS = [remarkGfm]
 
@@ -49,12 +50,12 @@ function textOf(node: HastNode | undefined): string {
 const elements = (node: HastNode | undefined, tagName: string): HastNode[] =>
   (node?.children ?? []).flatMap((child) => (child.tagName === tagName ? [child] : child.type === "element" ? elements(child, tagName) : []))
 
-/** A link to one of the app's own market pages ("/loop/sepolia/uniswap-v4-loop-stable/usdc-usdt?borrow=gho"), at today's address; any other relative link is none. */
+/** A link to one of the app's own market pages ("/leverage/sepolia/uniswap-v4-loop-stable/usdc-usdt?borrow=gho"), at today's address; any other relative link is none. */
 export function appMarketLink(href: unknown): string | undefined {
   if (typeof href !== "string") return undefined
   // An answer sometimes writes a host in front of the path it was given: the page is the app's own either way.
   const path = href.replace(/^https?:\/\/(?:[a-z0-9-]+\.)*avana\.[a-z]{2,10}(?=\/)/i, "")
-  if (!/^\/(?:earn|borrow|loop)\/[A-Za-z0-9.\-/]+(?:\?borrow=[A-Za-z0-9.-]+)?$/.test(path) || path.includes("..")) return undefined
+  if (!/^\/(?:earn|borrow|leverage|loop)\/[A-Za-z0-9.\-/]+(?:\?borrow=[A-Za-z0-9.-]+)?$/.test(path) || path.includes("..")) return undefined
   // An action's address opens only from the app's own buttons, never from an answer.
   if (readActionAddress(path.toLowerCase())) return undefined
   return currentHref(path)
@@ -160,6 +161,8 @@ function withTodaysAddress(href: string | undefined): string | undefined {
 }
 
 function MarkdownLink({ href, children }: { href?: string; children?: ReactNode }) {
+  const cited = citationNumber(href)
+  if (cited !== null) return <AskAICitationChip n={cited} />
   const inApp = appMarketLink(href)
   if (inApp)
     return (
@@ -177,10 +180,32 @@ function MarkdownLink({ href, children }: { href?: string; children?: ReactNode 
   )
 }
 
+/** One line of an answer block (a step, an option, a warning), its inline marks drawn: bold, code, links and citations. */
+const INLINE_COMPONENTS = {
+  p: ({ children }: { children?: ReactNode }) => <>{children}</>,
+  a: MarkdownLink,
+  img: ({ alt }: { alt?: string }) => <span>{alt}</span>,
+}
+const inlineMarkdown = (text: string) => (
+  <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={INLINE_COMPONENTS} allowedElements={["p", "strong", "em", "del", "code", "a", "span"]} unwrapDisallowed>
+    {text}
+  </ReactMarkdown>
+)
+
+/** A fenced block named options, steps or warning is drawn as its answer block; any other is code. */
+function MarkdownPre({ node, children }: { node?: unknown; children?: ReactNode }) {
+  const code = (node as HastNode | undefined)?.children?.find((child) => child.tagName === "code")
+  const classes = code?.properties?.className
+  const name = (Array.isArray(classes) ? classes : []).map(String).find((value) => value.startsWith("language-"))?.slice("language-".length)
+  if (isAskAIBlock(name)) return <AskAIAnswerBlock kind={name} text={textOf(code)} inline={inlineMarkdown} />
+  return <pre>{children}</pre>
+}
+
 // Made once: a new component each render would draw every link and table again on every word.
 const COMPONENTS = {
   a: MarkdownLink,
   img: ({ alt }: { alt?: string }) => <span>{alt}</span>,
+  pre: MarkdownPre,
   table: ({ node }: { node?: unknown }) => <MarkdownTable node={node as HastNode | undefined} />,
 }
 const LIVE_COMPONENTS = { ...COMPONENTS, table: ({ node }: { node?: unknown }) => <MarkdownTable node={node as HastNode | undefined} live /> }
@@ -222,7 +247,7 @@ const MarkdownBlock = memo(function MarkdownBlock({ text, fade }: { text: string
 
 /** Streamed prose is also an untrusted surface. Never load images. */
 export const AskAIMarkdown = memo(function AskAIMarkdown({ text, fade = false }: { text: string; fade?: boolean }) {
-  const blocks = useMemo(() => markdownBlocks(withoutEmptyCents(bulletsAsList(text))), [text])
+  const blocks = useMemo(() => markdownBlocks(withCitationLinks(withoutEmptyCents(bulletsAsList(text)))), [text])
   return (
     <div className="aui-md break-words [&_p]:my-3.5 [&_>*:first-child]:mt-0 [&_>*:last-child]:mb-0 [&_ul]:my-3.5 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-3.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1.5 [&_li]:pl-1 [&_li>p]:my-1 [&_li::marker]:text-muted-foreground [&_ul_ul]:my-1 [&_ol_ol]:my-1 [&_strong]:font-semibold [&_h1]:mb-2 [&_h1]:mt-6 [&_h1]:text-[1.25em] [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:mt-6 [&_h2]:text-[1.15em] [&_h2]:font-semibold [&_h3]:mb-1.5 [&_h3]:mt-5 [&_h3]:font-semibold [&_blockquote]:my-3.5 [&_blockquote]:border-l-2 [&_blockquote]:border-foreground/15 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_hr]:my-6 [&_hr]:border-border/60 [&_:not(pre)>code]:rounded-md [&_:not(pre)>code]:bg-muted [&_:not(pre)>code]:px-1.5 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-[0.85em] [&_pre]:my-3.5 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-muted [&_pre]:px-4 [&_pre]:py-3 [&_pre]:font-mono [&_pre]:text-[13px] [&_pre]:leading-5">
       {blocks.map((block, index) => (

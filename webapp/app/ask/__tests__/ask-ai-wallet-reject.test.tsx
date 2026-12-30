@@ -117,7 +117,7 @@ describe("a saved card is one its network's form can run", () => {
 
   it("names no dollars on a chain's Loop button", () => {
     const loop: AskAIProposal = { proposed: true, type: "action", product: "loop", kind: "loop", marketId: "usdc-usdt", amount: "50", leverage: "2" }
-    expect(proposalButtonLabel({ ...loop, network: "sepolia" }, "Loop")).toBe("Loop")
-    expect(proposalButtonLabel({ ...loop, network: "sandbox" }, "Loop")).toBe("Loop $50")
+    expect(proposalButtonLabel({ ...loop, network: "sepolia" }, "Leverage")).toBe("Leverage")
+    expect(proposalButtonLabel({ ...loop, network: "sandbox" }, "Leverage")).toBe("Leverage $50")
   })
 })

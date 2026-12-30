@@ -10,7 +10,7 @@ import {
   normalizeAaveMarkets,
   sanitizeAaveData,
 } from "../../convex/lib/askAI/aaveMcp"
-import { createAaveModelTools } from "../../convex/lib/askAI/aaveTools"
+import { createAaveModelTools, withShortDollars } from "../../convex/lib/askAI/aaveTools"
 import { routeAskAITurn, toolChoiceForAskAIStep } from "../../convex/lib/askAI/domainGate"
 import { aaveToolArgsFromPrompt } from "../../convex/lib/askAI/aaveRouting"
 import { AaveProvider } from "../../convex/lib/askAI/providers/liveAdapters"
@@ -342,5 +342,20 @@ describe("Aave deterministic routing", () => {
     const route = routeAskAITurn(prompt)
     expect(route.tools).toEqual([tool])
     expect(route.intent).not.toBe("unsupported")
+  })
+})
+
+describe("the hubs as the reply reads them", () => {
+  it("gets every dollar figure of a million or more already short, so it never writes one in full", () => {
+    const hubs = aaveEnvelope([
+      { name: "Core · Ethereum", suppliedUsd: "772284739.7244", supplyCapUsd: "1402873828.7459", borrowedUsd: "999.5", utilizationPct: "40.903" },
+      { symbol: "AAVE", supplied: { value: "78646.31", usd: "7432920.4413" } },
+      { date: "2026-12-01", depositsUsd: "1697630877.6961" },
+    ])
+    const read = withShortDollars(hubs) as { data: Array<Record<string, unknown>> }
+    expect(read.data[0]).toMatchObject({ suppliedUsd: "$772.28M", supplyCapUsd: "$1.40B", borrowedUsd: "999.5", utilizationPct: "40.903" })
+    expect(read.data[1]).toMatchObject({ supplied: { value: "78646.31", usd: "$7.43M" } })
+    expect(read.data[2]).toMatchObject({ depositsUsd: "$1.70B" })
+    expect(JSON.stringify(read)).not.toMatch(/772284739|1402873828|1697630877/)
   })
 })

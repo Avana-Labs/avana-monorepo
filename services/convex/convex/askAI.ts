@@ -21,6 +21,8 @@ import { internalMutation, internalQuery, mutation, query, type MutationCtx, typ
 import { ASK_AI_CONFIG, ASK_AI_IMAGE_LIMITS, baseContentType, isAskAIFileType, isAskAIImageType } from "./lib/askAI/config"
 import { assertPageMarketsBounds, assertSandboxSnapshotBounds, knownTimeZone, pageMarketsValidator, sandboxSnapshotValidator } from "./lib/askAI/sandboxSnapshot"
 import { priceChartWidgetValidator } from "./lib/askAI/widgets"
+import { askAIMentionsValidator, cleanMentions } from "./lib/askAI/mentions"
+import { answerPlanValidator } from "./lib/askAI/answerPlan"
 import { titleFromPrompt } from "./lib/askAI/threadTitle"
 import { nextProposalOutcome, type ProposalOutcome } from "./lib/askAI/cardPolicy"
 import { getAuthedWallet, getSessionIdentity, getSessionWallet } from "./walletAuth"
@@ -33,13 +35,11 @@ import { claimGuestShares, stopSharesOf } from "./lib/askAI/chatShares"
 import {
   assertAskAINotPaused,
   askAIPausedUntil,
-  recordAskAIEarlyStop,
   recordAskAIVoice,
   networkHashOf,
   recordAskAIMessage,
   recordGuestOrigin,
 } from "./lib/askAI/botGuard"
-import { countGlobalAskAITokens } from "./lib/askAI/globalTokenAlarm"
 import { jobHasTakers, releaseGenerationSlot, shardsInUse, takeGenerationSlot, takeNextTurn, tidyShard } from "./lib/askAI/generationSlots"
 import { saveTurnSnapshot, turnSnapshot } from "./lib/askAI/turnSnapshot"
 import { withoutProviderData } from "./lib/askAI/providerData"
@@ -229,8 +229,6 @@ async function enforceAskAICostGate(
   }
   // Counted only after every check passed; a bot-speed sender is paused from its next message on.
   await recordAskAIMessage(ctx, ownerSubject, options.message, now)
-  // Alarm only, never a refusal. Conservative: settled turns do NOT take their reservation back off the day.
-  await countGlobalAskAITokens(ctx, ASK_AI_CONFIG.limits.reservedTokensPerTurn, now)
   const reservationCreatedAt = Date.now()
   const reservationId = await ctx.db.insert("askAIBudgetReservations", {
     ownerSubject,
@@ -595,13 +593,23 @@ export const messages = query({
 export const messageParts = query({
   args: { threadId: v.string() },
   handler: async (ctx, { threadId }) => {
-    await requireOwnedThread(ctx, threadId)
+    const { ownerSubject } = await requireOwnedThread(ctx, threadId)
     const rows = await ctx.db
       .query("askAIMessageParts")
       .withIndex("by_thread", (q) => q.eq("threadId", threadId))
       .order("desc")
       .take(MESSAGE_PARTS_READ_LIMIT)
-    return rows.map((row) => ({ messageId: row.messageId, parts: row.parts }))
+    // The feedback the person gave each answer, so its thumb reads pressed on any device they open the chat on.
+    const feedback = new Map(
+      (await ctx.db.query("askAIFeedback").withIndex("by_thread", (q) => q.eq("threadId", threadId)).take(MESSAGE_PARTS_READ_LIMIT))
+        .filter((row) => row.ownerSubject === ownerSubject)
+        .map((row) => [row.messageId, feedbackGiven(row.categories)] as const),
+    )
+    // Feedback is taken only on an answer with saved parts (submitFeedback), so each thumb rides on its row.
+    return rows.map((row) => {
+      const given = feedback.get(row.messageId)
+      return { messageId: row.messageId, parts: row.parts, ...(given ? { feedback: given } : {}) }
+    })
   },
 })
 
@@ -636,6 +644,17 @@ export const voiceSession = internalQuery({
     const identity = await getSessionIdentity(ctx).catch(() => null)
     if (!identity?.subject) return { ok: false }
     return { ok: !(await askAIPausedUntil(ctx, identity.subject)) }
+  },
+})
+
+/** An answer's words for Read aloud (askAIVoice.speak): only an answer in the caller's own chat, so speech is never made of any other text. */
+export const answerTextForSpeech = internalQuery({
+  args: { threadId: v.string(), messageId: v.string() },
+  handler: async (ctx, { threadId, messageId }): Promise<string | null> => {
+    if (!(await openChatIsReadable(ctx, threadId).catch(() => false))) return null
+    const [message] = await ctx.runQuery(components.agent.messages.getMessagesByIds, { messageIds: [messageId] }).catch(() => [null])
+    if (!message || message.threadId !== threadId || message.message?.role !== "assistant") return null
+    return typeof message.text === "string" && message.text.trim() ? message.text : null
   },
 })
 
@@ -686,10 +705,12 @@ export const enqueueTurn = mutation({
     imageStorageIds: v.optional(v.array(v.id("_storage"))),
     imageNames: v.optional(v.array(v.string())),
     timeZone: v.optional(v.string()),
+    /** What the person picked with "@" in the input: markets, tokens or their positions, as exact references. */
+    mentions: v.optional(askAIMentionsValidator),
   },
   handler: async (
     ctx,
-    { threadId: openThreadId, newThread, prompt, clientRequestId, model, aaveData, sandboxSnapshot, pageMarkets, memory, imageStorageIds, imageNames, timeZone },
+    { threadId: openThreadId, newThread, prompt, clientRequestId, model, aaveData, sandboxSnapshot, pageMarkets, memory, imageStorageIds, imageNames, timeZone, mentions },
   ) => {
     if ((openThreadId === undefined) === (newThread === undefined))
       throw askAIError("ASK_AI_GENERATION_FAILED", "A message goes to one chat, an open one or a new one")
@@ -760,6 +781,7 @@ export const enqueueTurn = mutation({
       ...(memory ? { memory: true } : {}),
       ...(images.length ? { imageStorageIds: images.map((image) => image.storageId) } : {}),
       ...(knownTimeZone(timeZone?.slice(0, 64)) ? { timeZone: timeZone!.slice(0, 64) } : {}),
+      ...(cleanMentions(mentions).length ? { mentions: cleanMentions(mentions) } : {}),
       status: "queued",
       timeoutOutcome: "pending",
       createdAt: now,
@@ -910,6 +932,7 @@ async function startQueuedTurn(ctx: MutationCtx, turn: Doc<"askAITurns">) {
         : ("sandbox" as const)
       : (thread.network ?? legacyNetworkOf(thread.ownerSubject)),
     ...(knownTimeZone(timeZone) ? { timeZone: timeZone! } : {}),
+    ...(turn.mentions?.length ? { mentions: turn.mentions } : {}),
   }
 }
 
@@ -1016,6 +1039,17 @@ export const touchRunningTurn = internalMutation({
   },
 })
 
+/** A multi-step ask's planned steps, shown while it runs (lib/askAI/answerPlan.ts); an earlier run of the turn changes nothing. */
+export const setTurnPlan = internalMutation({
+  args: { turnId: v.id("askAITurns"), attempt: v.optional(v.number()), plan: answerPlanValidator },
+  handler: async (ctx, { turnId, attempt, plan }) => {
+    const turn = await ctx.db.get(turnId)
+    if (!turn || turn.status !== "running" || (attempt !== undefined && turn.attempt !== attempt)) return false
+    await ctx.db.patch(turnId, { plan })
+    return true
+  },
+})
+
 export const turnIsRunning = internalQuery({
   args: { turnId: v.id("askAITurns"), budgetReservationId: v.optional(v.id("askAIBudgetReservations")), attempt: v.optional(v.number()) },
   handler: async (ctx, { turnId, ...run }) => {
@@ -1111,6 +1145,7 @@ export const turnQueue = query({
         status: row.status,
         ...(row.status === "queued" && (row.waitingSince !== undefined || row.providerRetries) ? { waiting: true } : {}),
         ...(row.failureCode ? { failureCode: row.failureCode } : {}),
+        ...(row.status === "running" && row.plan?.length ? { plan: row.plan } : {}),
       }))
   },
 })
@@ -1172,18 +1207,19 @@ export const retryFailedTurn = mutation({
   },
 })
 
-// "start" is written before the model is called; every later part (a step, reasoning, a tool call, text, usage) is the model's reply.
-const NOT_FROM_PROVIDER = new Set(["start", "error", "abort"])
-const isProviderReply = (part: unknown) => {
-  const type = (part as { type?: unknown } | null)?.type
-  return typeof type === "string" && !NOT_FROM_PROVIDER.has(type)
+// The reply counts once it has words the person can read; a step, reasoning or a tool call alone shows nothing.
+const isShownWords = (part: unknown) => {
+  const { type, delta, text } = (part as { type?: unknown; delta?: unknown; text?: unknown } | null) ?? {}
+  if (type !== "text-delta" && type !== "text") return false
+  const words = typeof delta === "string" ? delta : typeof text === "string" ? text : ""
+  return words.trim() !== ""
 }
 
-async function providerReplied(ctx: MutationCtx, turn: Doc<"askAITurns">, streamIds: readonly string[]): Promise<boolean> {
+async function wordsShown(ctx: MutationCtx, turn: Doc<"askAITurns">, streamIds: readonly string[]): Promise<boolean> {
   for (const streamId of streamIds) {
     for (let cursor: number | undefined = 0; cursor !== undefined; ) {
       const deltas: Array<{ end: number; parts: unknown[] }> = await ctx.runQuery(components.agent.streams.listDeltas, { threadId: turn.threadId, cursors: [{ streamId, cursor }] })
-      if (deltas.some((delta) => delta.parts.some(isProviderReply))) return true
+      if (deltas.some((delta) => delta.parts.some(isShownWords))) return true
       cursor = deltas.at(-1)?.end
     }
   }
@@ -1208,7 +1244,7 @@ async function stopRunningTurn(ctx: MutationCtx, threadId: string): Promise<bool
     .first()
   if (!running || running.ownerSubject !== ownerSubject) return false
   const streams = await listStreams(ctx, components.agent, { threadId, includeStatuses: ["streaming"] })
-  const answered = await providerReplied(ctx, running, streams.map((stream) => stream.streamId))
+  const answered = await wordsShown(ctx, running, streams.map((stream) => stream.streamId))
   await Promise.all(
     streams.map((stream) =>
       abortStream(ctx, components.agent, { streamId: stream.streamId, reason: "Cancelled by user" }),
@@ -1218,11 +1254,8 @@ async function stopRunningTurn(ctx: MutationCtx, threadId: string): Promise<bool
   await releaseReservedTokens(ctx, running.budgetReservationId)
   await releaseGenerationSlot(ctx, running._id)
   await ctx.db.patch(running._id, { status: "cancelled", timeoutOutcome: "cancelled", ...(answered ? {} : { refundedAttempt: running.attempt }), updatedAt: Date.now() })
-  // Stopped before the model replied at all, the message is given back. Once it replied (thinking, a tool call or words) it counts: a script stopped each answer early and never used up its day.
-  if (!answered) {
-    await refundAskAIMessage(ctx, running.ownerSubject)
-    await recordAskAIEarlyStop(ctx, running.ownerSubject)
-  }
+  // Stopped before any words showed, the message is given back.
+  if (!answered) await refundAskAIMessage(ctx, running.ownerSubject)
   await scheduleNextQueuedTurn(ctx, threadId)
   return true
 }
@@ -1247,10 +1280,16 @@ export const completeGeneratedTurn = internalMutation({
               url: v.optional(v.string()),
               kind: v.optional(v.string()),
               version: v.optional(v.string()),
+              /** The number the answer cites this source by ("[2]"). */
+              n: v.optional(v.number()),
             }),
           ),
         ),
         usage: v.optional(v.object({ inputTokens: v.number(), outputTokens: v.number(), totalTokens: v.number() })),
+        /** How long the model thought before answering, when it did. */
+        thoughtMs: v.optional(v.number()),
+        /** A multi-step ask's steps and which ran. */
+        plan: v.optional(answerPlanValidator),
         financialResults: v.optional(
           v.array(
             v.object({
@@ -1306,8 +1345,6 @@ export const completeGeneratedTurn = internalMutation({
         ),
         widgets: v.optional(v.array(priceChartWidgetValidator)),
         modeRun: v.optional(v.any()),
-        // Figures in the answer that nothing the turn read accounts for (lib/askAI/grounding.ts).
-        unverifiedFigures: v.optional(v.array(v.string())),
       }),
     ),
   },
@@ -1422,6 +1459,11 @@ const FEEDBACK_CATEGORIES = [
   "Unsafe",
   "Other",
 ]
+
+/** Thumbs up ("Helpful") or down (a reported problem): the later one replaces the earlier, as submitFeedback keeps one row an answer. */
+export function feedbackGiven(categories: readonly string[]): "helpful" | "reported" {
+  return categories.includes("Helpful") ? "helpful" : "reported"
+}
 
 export const submitFeedback = mutation({
   args: { threadId: v.string(), messageId: v.string(), categories: v.array(v.string()), note: v.optional(v.string()) },

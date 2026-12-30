@@ -47,6 +47,21 @@ describe("Aave rich results", () => {
     expect(screen.getByText("eMode: Stablecoins")).toBeInTheDocument()
   })
 
+  it("writes the hubs' dollars short, as every other card, never in full", () => {
+    // The shape Aave's get_hubs returns: every dollar figure a decimal string.
+    const card = buildAaveCard(
+      "aave_hubs",
+      aaveEnvelope([
+        { name: "Core · Ethereum", suppliedUsd: "772284739.7244", supplyCapUsd: "1402873828.7459", borrowedUsd: "315887519.3731", utilizationPct: "40.903" },
+      ]),
+    )!
+    render(<AskAIFinancialResultCard result={card} />)
+    expect(screen.getByText("$772.28M")).toBeInTheDocument()
+    expect(screen.getByText("$1.40B")).toBeInTheDocument()
+    expect(screen.getByText("$315.89M")).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/772,284,739|1,402,873,828|315,887,519/)
+  })
+
   it("strips claim transactions and lists the claimable rewards in one table", () => {
     const payload = aaveEnvelope({
       v3: {

@@ -34,6 +34,8 @@ export function sanitizeAskAISources(sources: unknown[]) {
         title: row.title.slice(0, 300),
         locator: typeof row.locator === "string" ? row.locator.slice(0, 200) : "",
         ...(url ? { url } : {}),
+        // The number its passages carried in the answer ([1]), so a citation chip opens this source.
+        ...(typeof row.n === "number" && Number.isInteger(row.n) && row.n > 0 && row.n < 100 ? { n: row.n } : {}),
       },
     ]
   })

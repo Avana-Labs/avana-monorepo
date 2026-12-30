@@ -54,7 +54,8 @@ export function AskCard({
           <h3 className="min-w-0 truncate" data-testid="ask-ai-result-title">
             {title}
           </h3>
-          {aside ? <span className="ms-auto shrink-0">{aside}</span> : null}
+          {/* Half the row at most, wrapping past that: a long header never runs out of a phone's card. */}
+          {aside ? <span className="ms-auto min-w-0 max-w-[50%] shrink-0 text-end">{aside}</span> : null}
         </div>
       ) : null}
       <div className="p-2">{children}</div>
@@ -135,7 +136,8 @@ export function AskCardRow({
         ) : null}
       </span>
       {metric ? (
-        <span className="flex shrink-0 flex-col items-end text-[13px] font-medium leading-5 tabular-nums text-foreground">
+        // Half the row at most: a long figure wraps under itself instead of running out of the card on a phone.
+        <span className="flex min-w-0 max-w-[50%] shrink-0 flex-col items-end text-end text-[13px] font-medium leading-5 tabular-nums text-foreground [overflow-wrap:anywhere]">
           {metric}
           {note}
         </span>

@@ -146,6 +146,13 @@ export function useRevealedText(text: string, streaming: boolean, revealKey?: st
 
 const count = (text: string, mark: RegExp) => text.match(mark)?.length ?? 0
 
+const TABLE_LINE = /^[ \t]*\|/
+
+/**
+ * A reply cut where it stands, drawn without its half-written marks: a fence is closed, a bold, italic, strike or code
+ * span is closed or dropped, a link shows its words, a citation number waits for its "]", and a table shows only its
+ * finished rows (its header once a first row is whole), so no raw "**", "|" or "[1" flashes while the words arrive.
+ */
 export function settleMarkdown(written: string): string {
   if (count(written, /^```/gm) % 2 === 1) return `${written}\n\`\`\``
   const partial = written.replace(/(^|\n)[ \t]*(?:[-*+>]|#{1,6}|\d{1,3}[.)])[ \t]*$/, "$1")
@@ -153,15 +160,40 @@ export function settleMarkdown(written: string): string {
   const blockStart = gap < 0 ? 0 : gap + 2
   const before = partial.slice(0, blockStart)
   let block = partial.slice(blockStart)
-  if (/^\s*\|/.test(block)) {
-    const rows = block.slice(0, block.lastIndexOf("\n") + 1)
-    return count(rows, /\n/g) >= 2 ? before + rows : before
+  // A table, at the block's start or under a line that leads into it: whole rows only, and none until one body row is.
+  const lines = block.split("\n")
+  const tableAt = lines.findIndex((line) => TABLE_LINE.test(line))
+  if (tableAt >= 0 && lines.slice(tableAt).every((line) => TABLE_LINE.test(line) || !line.trim())) {
+    const lead = lines.slice(0, tableAt).join("\n")
+    const table = lines.slice(tableAt).join("\n")
+    const rows = table.slice(0, table.lastIndexOf("\n") + 1)
+    const settledLead = tableAt > 0 ? settleInline(lead) : ""
+    if (count(rows, /\n/g) >= 3) return before + (settledLead ? `${settledLead}\n` : "") + rows
+    return before + settledLead
   }
-  block = block.replace(/\[([^\]\n]*)\]\([^)\n]*$/, "$1").replace(/\[([^\]\n]*)$/, "$1")
+  block = settleInline(block)
+  return before + block
+}
+
+function settleInline(text: string): string {
+  let block = text
+    .replace(/\s?\[\d{0,2}(?:\s*,\s*\d{0,2})*$/, "")
+    .replace(/\[([^\]\n]*)\]\([^)\n]*$/, "$1")
+    .replace(/\[([^\]\n]*)$/, "$1")
   if (count(block, /`/g) % 2 === 1) block += "`"
   if (count(block, /\*\*/g) % 2 === 1) {
-    const text = block.trimEnd()
-    block = text.endsWith("**") ? text.slice(0, -2) : `${text}**`
+    const trimmed = block.trimEnd()
+    block = trimmed.endsWith("**") ? trimmed.slice(0, -2) : `${trimmed}**`
   }
-  return before + block
+  if (count(block, /~~/g) % 2 === 1) {
+    const trimmed = block.trimEnd()
+    block = trimmed.endsWith("~~") ? trimmed.slice(0, -2) : `${trimmed}~~`
+  }
+  // A lone "*" opens an italic (list bullets and "**" aside): an odd one is closed, or dropped when nothing follows it.
+  const singles = count(block.replace(/^[ \t]*\*[ \t]/gm, "").replace(/\*\*/g, ""), /\*/g)
+  if (singles % 2 === 1) {
+    const trimmed = block.trimEnd()
+    block = trimmed.endsWith("*") && !trimmed.endsWith("**") ? trimmed.slice(0, -1) : `${trimmed}*`
+  }
+  return block
 }

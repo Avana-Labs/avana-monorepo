@@ -61,6 +61,8 @@ export function routeAaveTool(prompt: string): AaveModelTool | undefined {
       (!/\b(explain|how does)\b/i.test(prompt) && /\b(?:w?eth|w?btc|usdc|usdt|dai|gho|wsteth|cbbtc|link|usde|aave)\b.{0,30}\b(?:ltv|liquidation|caps?|reserve factor|e-?mode)\b/i.test(prompt.replace(/\baave\s+(?=\w+\s)/i, ""))))
   )
     return "get_reserve_details"
+  // "Show the USDC reserve on Aave": the reserve's own figures, never "I can't pull it".
+  if (/\breserves?\b/i.test(prompt) && !/\b(explain|how does|what is a)\b/i.test(prompt) && aaveSymbol(prompt)) return "get_reserve_details"
   if (/\b(apy|apr|rate|rates|yield|yields)\b/i.test(prompt) && !/\b(how|explain|work|works)\b/i.test(prompt))
     return undefined
   if (/\b(how|explain|what is|what are|guide|work|works|risks?)\b/i.test(prompt)) return "get_aave_guide"

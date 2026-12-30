@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import type { ThreadMessage } from "@assistant-ui/react"
 import { ChevronRight, LoaderCircle, X } from "lucide-react"
 import { DrawnCheck } from "@/app/components/motion/drawn-check"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -133,4 +134,107 @@ export function AskAIToolActivity({ steps, streaming }: { steps: readonly AskAIT
       </div>
     </div>
   )
+}
+
+/** One planned step of a multi-step ask, with where it stands: run ("done"), running, still to come, or left out once the answer ended. */
+export type AskAIPlanStep = { tool: string; state: "done" | "running" | "pending" | "skipped" }
+
+/** A plan step's name before it runs, as the plan reads it. */
+const PLAN_LABELS: Record<string, string> = {
+  read_portfolio: "Read your positions",
+  read_position_risk: "Check your health factor",
+  read_borrow_capacity: "Check your borrow limit",
+  read_engine_snapshot: "Read market data",
+  simulate_borrow: "Simulate the borrow",
+  stress_position: "Stress-test your positions",
+  search_markets: "Compare markets",
+  read_activity: "Read your activity",
+  propose_action: "Prepare the action",
+  propose_swap: "Get a swap quote",
+}
+
+/** Where each planned step stands: from the server's plan (a step read ahead is done) and the tool calls the answer streams. */
+export function planStepsFrom(
+  plan: unknown,
+  calls: readonly AskAIToolStep[],
+  ended: boolean,
+): AskAIPlanStep[] {
+  if (!Array.isArray(plan)) return []
+  return plan.flatMap((entry): AskAIPlanStep[] => {
+    const { tool, done } = (entry && typeof entry === "object" ? entry : {}) as { tool?: unknown; done?: unknown }
+    if (typeof tool !== "string" || !PLAN_LABELS[tool]) return []
+    const call = calls.filter((step) => step.name === tool)
+    const state =
+      done === true || call.some((step) => step.state === "done")
+        ? "done"
+        : call.some((step) => step.state === "running")
+          ? "running"
+          : ended
+            ? "skipped"
+            : "pending"
+    return [{ tool, state }]
+  })
+}
+
+function PlanMark({ state }: { state: AskAIPlanStep["state"] }) {
+  if (state === "done") return <DrawnCheck drawn drawIn className="size-3.5 text-brand" strokeWidth={2.6} />
+  if (state === "running") return <LoaderCircle aria-hidden className="size-3.5 animate-spin text-brand" />
+  return <span aria-hidden className={cn("size-3.5 rounded-full border", state === "skipped" ? "border-border/60" : "border-muted-foreground/50")} />
+}
+
+/** A multi-step ask's plan: its steps listed before they run, ticked off as each one finishes. Open while it runs, folded after. */
+export function AskAIPlanChecklist({ steps, streaming }: { steps: readonly AskAIPlanStep[]; streaming: boolean }) {
+  const { t } = useTranslation()
+  const [opened, setOpened] = useState<boolean | null>(null)
+  if (steps.length === 0) return null
+  const done = steps.filter((step) => step.state === "done").length
+  const open = opened ?? streaming
+  return (
+    <div data-testid="ask-ai-plan" className="text-[14px] leading-5">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpened(!open)}
+        className="inline-flex max-w-full items-center gap-1.5 py-0.5 text-left text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <span className="min-w-0 truncate">{t("Plan")}</span>
+        <span className="shrink-0 tabular-nums text-muted-foreground/80">{`${done}/${steps.length}`}</span>
+        <ChevronRight aria-hidden className={cn("size-3.5 shrink-0 transition-transform duration-200 rtl:-scale-x-100", open && "rotate-90 rtl:-rotate-90")} />
+      </button>
+      <div className={cn("grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
+        <ol className="ml-1.5 min-h-0 overflow-hidden border-l border-border/70 pl-3">
+          {steps.map((step) => (
+            <li key={step.tool} data-state={step.state} className="flex items-center gap-2 py-1 first:mt-1.5 last:mb-0.5">
+              <PlanMark state={step.state} />
+              <span className={cn("min-w-0 truncate", step.state === "done" || step.state === "running" ? "text-foreground" : "text-muted-foreground", step.state === "skipped" && "opacity-60")}>
+                {t(PLAN_LABELS[step.tool]!)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  )
+}
+
+/** The running turn's plan on the answer being written, its steps ticked as the answer's tool calls finish. */
+export function withRunningPlan(
+  messages: readonly ThreadMessage[],
+  promptMessageId: string | undefined,
+  plan: unknown,
+): readonly ThreadMessage[] {
+  if (!promptMessageId || !Array.isArray(plan) || plan.length === 0) return messages
+  const promptIndex = messages.findIndex((message) => message.role === "user" && message.id === promptMessageId)
+  if (promptIndex < 0) return messages
+  const answerIndex = messages.findIndex((message, index) => index > promptIndex && message.role === "assistant")
+  const answer = messages[answerIndex]
+  if (!answer || answer.status?.type !== "running") return messages
+  if (answer.content.some((part) => part.type === "data" && part.name === "plan")) return messages
+  const toolPart = answer.content.find((part) => part.type === "data" && part.name === "tool-activity")
+  const steps = planStepsFrom(plan, toolPart?.type === "data" ? (toolPart.data as AskAIToolStep[]) : [], false)
+  if (!steps.length) return messages
+  const at = answer.content.findIndex((part) => !(part.type === "data" && part.name === "reasoning"))
+  const content = [...answer.content]
+  content.splice(at < 0 ? content.length : at, 0, { type: "data", name: "plan", data: steps })
+  return messages.map((message, index) => (index === answerIndex ? ({ ...answer, content } as ThreadMessage) : message))
 }

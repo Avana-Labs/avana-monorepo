@@ -16,7 +16,7 @@ const openai = createOpenAI({ apiKey: process.env.OPENAI_API_KEY })
 const RAG_UNAVAILABLE_MESSAGE = "Avana's protocol knowledge is temporarily unavailable. Please try again shortly."
 /** Nothing in the corpus matched: not an outage, so the model must not tell the user to retry later. */
 const RAG_NO_MATCH_MESSAGE =
-  "No Avana documentation matched this search. Try a shorter query with the key term (for example Loop, Umbrella, health factor); if still nothing, say the docs do not cover it."
+  "No Avana documentation matched this search. Try a shorter query with the key term (for example Leverage, Umbrella, health factor); if still nothing, say the docs do not cover it."
 
 type AvanaSearchResult = {
   text: string
@@ -198,9 +198,20 @@ export const corpusHealth = internalQuery({
   },
 })
 
+const KNOWLEDGE_TOOL_DESCRIPTION =
+  "Search the authoritative Avana whitepaper, developer documentation, and FAQ. Use before answering how Avana works, protocol architecture, LP collateral, valuation, borrowing, liquidation, governance, safety, or legal questions. The documents are in English: always write the query in English key terms (fees, Leverage, Umbrella, swap), whatever language the user writes in."
+
 export const searchAvanaKnowledgeTool = createTool({
-  description:
-    "Search the authoritative Avana whitepaper, developer documentation, and FAQ. Use before answering how Avana works, protocol architecture, LP collateral, valuation, borrowing, liquidation, governance, safety, or legal questions. The documents are in English: always write the query in English key terms (fees, Loop, Umbrella, swap), whatever language the user writes in.",
+  description: KNOWLEDGE_TOOL_DESCRIPTION,
   inputSchema: z.object({ query: z.string().min(2).max(500) }),
   execute: (_ctx, { query }) => searchAvanaKnowledge(query),
 })
+
+/** The same search for one turn: its passages come numbered, counted with the turn's other reads (lib/askAI/citations.ts). */
+export function numberedKnowledgeTool(cite: <T extends Awaited<ReturnType<typeof searchAvanaKnowledge>>>(result: T) => T) {
+  return createTool({
+    description: KNOWLEDGE_TOOL_DESCRIPTION,
+    inputSchema: z.object({ query: z.string().min(2).max(500) }),
+    execute: async (_ctx, { query }) => cite(await searchAvanaKnowledge(query)),
+  })
+}

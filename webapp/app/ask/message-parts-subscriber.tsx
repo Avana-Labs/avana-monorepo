@@ -4,7 +4,7 @@ import * as React from "react"
 import { useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 
-export type AskAIMessagePartsRow = { messageId: string; parts: unknown }
+export type AskAIMessagePartsRow = { messageId: string; parts: unknown; feedback?: "helpful" | "reported" }
 
 // A fetch failure should degrade to "no cards", never blank the whole chat — so the live subscription runs behind an error boundary that reports empty on error and recovers on the next success.
 class MessagePartsBoundary extends React.Component<{ children: React.ReactNode }, { errored: boolean }> {

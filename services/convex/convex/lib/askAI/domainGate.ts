@@ -6,7 +6,8 @@ import { ASK_AI_CONFIG } from "./config"
 import { BORROW_WORDS, OWN_WORDS, RATE_WORDS, asksCostOrPay, asksBorrowPremium, asksSafestLp } from "./moneyWords"
 import { splitQuotedPrompt } from "./quotes"
 import { isPriceChartRequest } from "./priceChart"
-import { shocksFromPrompt } from "./sandboxSnapshot"
+import { borrowAskOf, shocksFromPrompt } from "./sandboxSnapshot"
+import { portfolioCardFor } from "./cardPolicy"
 import { ASK_AI_PRICE_SYMBOLS, namesAaveProtocol } from "./symbols"
 export const ASK_AI_DOMAIN_CATEGORIES = [
   "avana",
@@ -169,7 +170,7 @@ export function isNonEnglishPrompt(message: string): boolean {
 }
 
 const FOREIGN_HOLDINGS_PATTERN = new RegExp(
-  "(?<![\\p{L}])(?:earn|lend|borrow|loop|umbrella|apy|apr|lps?|depositad\\p{L}*|deposit\\p{L}*|dépos\\p{L}*|saldo|solde|cartera|carteira|billetera|portefeuille|portfolio|wallet|posici\\p{L}*|posiç\\p{L}*|position\\p{L}*|positie\\p{L}*|pozisyon\\p{L}*|posisi|préstamos?|empréstimos?|prêts?|kredit\\p{L}*|lening\\p{L}*|pinjaman|deuda|dívida|dette|schulden|schuld|borç\\p{L}*|utang|colateral|garantía|ganando|ganhando|gagne\\p{L}*|verdien\\p{L}*|kazan\\p{L}*|invertid\\p{L}*|investi\\p{L}*|eingezahlt|gestort|yatır\\p{L}*|setor\\p{L}*|guthaben|bakiye|dompet\\p{L}*|cüzdan\\p{L}*|health factor|emprunt\\p{L}*|empresti\\p{L}*|emprest\\p{L}*|prestad\\p{L}*|pedí|pedi|geliehen|geleend|ödünç|dipinjam|pinjam\\p{L}*|taux|tasas?|taxas?|zins\\p{L}*|rente\\p{L}*|faiz\\p{L}*|bunga|intérêts?|intereses|interés|juros|paie|paye\\p{L}*|pago|pagando|pagar|zahle\\p{L}*|betaal\\p{L}*|öd\\p{L}*|bayar\\p{L}*|santé|salud|saúde|gesundheitsfaktor|gezondheidsfactor|sağlık|kesehatan|rendement\\p{L}*|rendimiento\\p{L}*|rendimento\\p{L}*|rendite|getiri\\p{L}*|imbal\\p{L}*|staked?|stak\\p{L}*|apost\\p{L}*|actividad|atividade|activité|aktivität|activiteit|aktivite|aktivitas|transa\\p{L}*|ставк\\p{L}*|процент\\p{L}*|плач\\p{L}*|занял\\p{L}*|заём\\p{L}*|займ\\p{L}*|кредит\\p{L}*|здоровь\\p{L}*|актив\\p{L}*|сделк\\p{L}*|فائدة|معدل|أدفع|ادفع|اقترض\\p{L}*|الصحة|نشاط|معاملات|ब्याज|दर|चुका\\p{L}*|उधार|गतिविधि|लेनदेन|баланс\\p{L}*|кошел\\p{L}*|позици\\p{L}*|долг\\p{L}*|депозит\\p{L}*|вложен\\p{L}*|заработ\\p{L}*|رصيد|محفظ\\p{L}*|مركز|مراكز|قرض|دين|إيداع|أودع\\p{L}*|बैलेंस|वॉलेट|पोजीशन|जमा|ऋण|कर्ज|कमा\\p{L}*)(?![\\p{L}])|余额|钱包|仓位|持仓|存入|存了|借款|借了|债务|收益|赚|利率|利息|支付|健康因子|活动|交易|质押|贷款|残高|ウォレット|ポジション|預け|借入|借り|収益|稼|金利|利息|払|ヘルスファクター|健全性|履歴|取引|ステーク|잔액|지갑|포지션|예치|대출|부채|수익|이자|금리|지불|건강|활동|거래|스테이킹",
+  "(?<![\\p{L}])(?:earn|lend|borrow|leverage|loop|umbrella|apy|apr|lps?|depositad\\p{L}*|deposit\\p{L}*|dépos\\p{L}*|saldo|solde|cartera|carteira|billetera|portefeuille|portfolio|wallet|posici\\p{L}*|posiç\\p{L}*|position\\p{L}*|positie\\p{L}*|pozisyon\\p{L}*|posisi|préstamos?|empréstimos?|prêts?|kredit\\p{L}*|lening\\p{L}*|pinjaman|deuda|dívida|tenencias|holdings?|activos|ativos|avoirs|actifs|bestände|tegoeden|varlık\\p{L}*|dette|schulden|schuld|borç\\p{L}*|utang|colateral|garantía|ganando|ganhando|gagne\\p{L}*|verdien\\p{L}*|kazan\\p{L}*|invertid\\p{L}*|investi\\p{L}*|eingezahlt|gestort|yatır\\p{L}*|setor\\p{L}*|guthaben|bakiye|dompet\\p{L}*|cüzdan\\p{L}*|health factor|emprunt\\p{L}*|empresti\\p{L}*|emprest\\p{L}*|prestad\\p{L}*|pedí|pedi|geliehen|geleend|ödünç|dipinjam|pinjam\\p{L}*|taux|tasas?|taxas?|zins\\p{L}*|rente\\p{L}*|faiz\\p{L}*|bunga|intérêts?|intereses|interés|juros|paie|paye\\p{L}*|pago|pagando|pagar|zahle\\p{L}*|betaal\\p{L}*|öd\\p{L}*|bayar\\p{L}*|santé|salud|saúde|gesundheitsfaktor|gezondheidsfactor|sağlık|kesehatan|rendement\\p{L}*|rendimiento\\p{L}*|rendimento\\p{L}*|rendite|getiri\\p{L}*|imbal\\p{L}*|staked?|stak\\p{L}*|apost\\p{L}*|actividad|atividade|activité|aktivität|activiteit|aktivite|aktivitas|transa\\p{L}*|ставк\\p{L}*|процент\\p{L}*|плач\\p{L}*|занял\\p{L}*|заём\\p{L}*|займ\\p{L}*|кредит\\p{L}*|здоровь\\p{L}*|актив\\p{L}*|сделк\\p{L}*|فائدة|معدل|أدفع|ادفع|اقترض\\p{L}*|الصحة|نشاط|معاملات|ब्याज|दर|चुका\\p{L}*|उधार|गतिविधि|लेनदेन|баланс\\p{L}*|кошел\\p{L}*|позици\\p{L}*|долг\\p{L}*|депозит\\p{L}*|вложен\\p{L}*|заработ\\p{L}*|رصيد|محفظ\\p{L}*|مركز|مراكز|قرض|دين|إيداع|أودع\\p{L}*|बैलेंस|वॉलेट|पोजीशन|जमा|ऋण|कर्ज|कमा\\p{L}*)(?![\\p{L}])|余额|钱包|仓位|持仓|存入|存了|借款|借了|债务|收益|赚|利率|利息|支付|健康因子|活动|交易|质押|贷款|残高|ウォレット|ポジション|預け|借入|借り|収益|稼|金利|利息|払|ヘルスファクター|健全性|履歴|取引|ステーク|잔액|지갑|포지션|예치|대출|부채|수익|이자|금리|지불|건강|활동|거래|스테이킹",
   "iu",
 )
 
@@ -400,19 +401,24 @@ const CHECKIN_PATTERN =
   /\b(alert|notify|remind|ping|warn|tell|text|message) me\b.{0,12}\b(when|if|once|as soon as)\b|\b(alert|notify|remind|ping|warn) me\b|\blet me know (when|if|once)\b|\bcheck[- ]?ins?\b|\bcheck in with me\b|\b(watch|monitor) (my|the|eth|btc|\w+ (price|rate))\b|\bset (up )?an? (alert|alarm|reminder|notification)\b/i
 const FOREIGN_CHECKIN_PATTERN =
   /(?<!\p{L})(?:av[ií]sa(?:me|r)?|av[ií]se(?:me)?|alértame|alertame|notifícame|pr[ée]viens|pr[ée]venez|avertis|alerte[- ]moi|notifie|benachrichtig\p{L}*|bescheid|warne mich|waarschuw|laat (?:me|mij) weten|me avis[ae]|alerta(?:-me)?|haber ver|uyar|bildirim|beri ?tahu|ingatkan|kabari|уведом\p{L}*|предупреди\p{L}*|сообщи\p{L}*|напомни\p{L}*|نبهني|نبّهني|أعلمني|أخبرني (?:عندما|إذا)|अलर्ट|सूचित)(?!\p{L})|जब.{0,60}बता|提醒|通知我|知らせ|通知して|アラート|면\s*알려|알림/iu
+/** "Tell me when my health factor drops below 5": a watch to set, in any language. Its number is a level, never an amount. */
+export const isCheckinRequest = (message: string) => {
+  const text = normalizeAskAIPrompt(message.trim())
+  return CHECKIN_PATTERN.test(text) || FOREIGN_CHECKIN_PATTERN.test(text)
+}
 const SWAP_ACTION_PATTERN = /^(please\s+)?(swap|trade|convert|exchange)\s+[\d.]/i
 const ACTION_PATTERN =
   /^(please\s+|i want to\s+|let'?s\s+|can you\s+|now\s+|ok(?:ay)?,?\s+|then\s+|and\s+)?(lend|supply|deposit|withdraw|borrow|repay|pledge|loop|stake|unstake|deleverage)\s+([\d.]+|all|my|some|max)\b/i
 const LOOP_ACTION_PATTERN =
-  /^(?:please\s+|i want to\s+|let'?s\s+|can you\s+|now\s+|ok(?:ay)?,?\s+|then\s+|and\s+)?(?:open\s+an?\s+|start\s+an?\s+)?loop\s+(?:on\s+|in\s+)?(?:my\s+)?[a-z][a-z0-9.]{1,9}\s*(?:\/|-|and)\s*[a-z][a-z0-9.]{1,9}\b.{0,60}?(?:\d+(?:\.\d+)?\s*x\b|\b(?:using|with|of)\s+\$?\d)/i
+  /^(?:please\s+|i want to\s+|let'?s\s+|can you\s+|now\s+|ok(?:ay)?,?\s+|then\s+|and\s+)?(?:open\s+an?\s+|start\s+an?\s+)?(?:loop|leverage)\s+(?:on\s+|in\s+)?(?:my\s+)?[a-z][a-z0-9.]{1,9}\s*(?:\/|-|and)\s*[a-z][a-z0-9.]{1,9}\b.{0,60}?(?:\d+(?:\.\d+)?\s*x\b|\b(?:using|with|of)\s+\$?\d)/i
 const LOOP_MULTIPLE_FIRST_PATTERN =
-  /^(?:please\s+|i want to\s+|let'?s\s+|can you\s+|now\s+|ok(?:ay)?,?\s+|then\s+|and\s+)?(?:open|start)\s+an?\s+\d+(?:\.\d+)?\s*x\s+loop\s+(?:on\s+|in\s+)?(?:my\s+)?[a-z][a-z0-9.]{1,9}\s*(?:\/|-|and)\s*[a-z][a-z0-9.]{1,9}\b/i
+  /^(?:please\s+|i want to\s+|let'?s\s+|can you\s+|now\s+|ok(?:ay)?,?\s+|then\s+|and\s+)?(?:open|start)\s+an?\s+\d+(?:\.\d+)?\s*x\s+(?:loop|leverage)\s+(?:on\s+|in\s+)?(?:my\s+)?[a-z][a-z0-9.]{1,9}\s*(?:\/|-|and)\s*[a-z][a-z0-9.]{1,9}\b/i
 const LOOP_ADD_PATTERN =
-  /^(?:please\s+|i want to\s+|let'?s\s+|can you\s+|now\s+|ok(?:ay)?,?\s+|then\s+|and\s+)?(?:add|put)\s+(?:another\s+)?\$?\d[\d.,]*\s*[a-z]{0,10}\s.{0,20}\b(?:to|into|in)\b.{0,40}\bloop\b/i
+  /^(?:please\s+|i want to\s+|let'?s\s+|can you\s+|now\s+|ok(?:ay)?,?\s+|then\s+|and\s+)?(?:add|put)\s+(?:another\s+)?\$?\d[\d.,]*\s*[a-z]{0,10}\s.{0,20}\b(?:to|into|in)\b.{0,40}\b(?:loop|leverage)\b/i
 const LOOP_PAIR_FIRST_PATTERN =
-  /^(?:please\s+|i want to\s+|let'?s\s+|can you\s+|now\s+|ok(?:ay)?,?\s+|then\s+|and\s+)?(?:open|start|create)\s+(?:an?\s+)?(?:new\s+)?(?:\d+(?:\.\d+)?\s*x\s+)?[a-z][a-z0-9.]{1,9}\s*(?:\/|-|and)\s*[a-z][a-z0-9.]{1,9}\s+loop\b/i
+  /^(?:please\s+|i want to\s+|let'?s\s+|can you\s+|now\s+|ok(?:ay)?,?\s+|then\s+|and\s+)?(?:open|start|create)\s+(?:an?\s+)?(?:new\s+)?(?:\d+(?:\.\d+)?\s*x\s+)?[a-z][a-z0-9.]{1,9}\s*(?:\/|-|and)\s*[a-z][a-z0-9.]{1,9}\s+(?:loop|leverage)\b/i
 const LOOP_SPACED_PAIR_PATTERN =
-  /^(?:please\s+|i want to\s+|let'?s\s+|can you\s+|now\s+|ok(?:ay)?,?\s+|then\s+|and\s+)?loop\s+(?:on\s+|in\s+)?(?:w?eth|w?btc|cbbtc|cbeth|reth|w?steth|weeth|usdc|usdt|gho|dai|usds|eurc|crvusd|aave|link|crv)\s+(?:w?eth|w?btc|cbbtc|cbeth|reth|w?steth|weeth|usdc|usdt|gho|dai|usds|eurc|crvusd|aave|link|crv)\b/i
+  /^(?:please\s+|i want to\s+|let'?s\s+|can you\s+|now\s+|ok(?:ay)?,?\s+|then\s+|and\s+)?(?:loop|leverage)\s+(?:on\s+|in\s+)?(?:w?eth|w?btc|cbbtc|cbeth|reth|w?steth|weeth|usdc|usdt|gho|dai|usds|eurc|crvusd|aave|link|crv)\s+(?:w?eth|w?btc|cbbtc|cbeth|reth|w?steth|weeth|usdc|usdt|gho|dai|usds|eurc|crvusd|aave|link|crv)\b/i
 /** The same request in another language ("用500 USDC循环 ETH/USDT 2x", "Haz un loop de ETH/USDT a 2x"), never a question. */
 const LOOP_FOREIGN_PATTERN =
   /循环|循環|ループ|루프|لوب|लूप|(?<!\p{L})(?:haz|abre|abrir|abra|ouvre[rz]?|fais|öffne|eröffne|starte|mach\p{L}*|open|aç|buka|buat|открой|сделай|faça|faz|افتح|أنشئ|ابدأ)(?!\p{L}).*(?<!\p{L})(?:loop|луп|boucle)|(?<!\p{L})loop\p{L}*(?!\p{L}).*(?<!\p{L})(?:aç|başlat|yap|करो|करें|खोलो|खोलें|बनाओ|öffnen|machen|openen|abrir|открыть)(?!\p{L})/iu
@@ -468,7 +474,7 @@ const ACTIVITY_PATTERN = new RegExp(
   "i",
 )
 const HELD_ACTION_PATTERN = new RegExp(
-  `^${REQUEST_OPENING}(?:close|unwind|exit|remove|unpledge|collect|claim|pay (?:back|off|down))\\s.{0,60}\\b(?:loops?|lps?|liquidity|collateral|position|fees|debts?|loans?|borrow)\\b`,
+  `^${REQUEST_OPENING}(?:close|unwind|exit|remove|unpledge|collect|claim|pay (?:back|off|down))\\s.{0,60}\\b(?:loops?|leverage|lps?|liquidity|collateral|position|fees|debts?|loans?|borrow)\\b`,
   "i",
 )
 export const UNSUPPORTED_ACTION_PATTERN =
@@ -489,6 +495,13 @@ function asksMarketTotals(text: string): boolean {
     /\b(?:earn|avana|(?:the|this) (?:app|protocol|platform))\b/i.test(text)
   )
 }
+
+const SUGGESTS_PATTERN =
+  /\b(?:suggest(?:ed|ions?)?|recommend(?:ed|ations?)?|what should i do|what (?:can|could) i do|next steps?|how (?:can|do|should) i (?:improve|lower|reduce|fix|protect))\b/i
+/** "Suggested actions for my positions", "what should I do?": advice on the asker's own positions. */
+export const asksSuggestedActions = (message: string) => SUGGESTS_PATTERN.test(message) && !EXPLAINS_PATTERN.test(message)
+
+const BORROW_WHAT_IF = /\b(?:if|would|what happens|simulat\w*)\b/i
 
 export function routeAskAITurn(message: string): AskAITurnRoute {
   const { quotes, body } = splitQuotedPrompt(message)
@@ -535,7 +548,8 @@ const asksHowItWorks = (message: string) =>
   HOW_IT_WORKS_PATTERN.test(message) && !WANTS_A_FIGURE.test(message) && !MOVE_PATTERN.test(message) && shocksFromPrompt(message).length === 0
 
 /** "Open the USDC / GHO loop details", "link to the GHO Earn page": the market's row, whose path the answer links, never "I can't open a page". */
-const OPEN_MARKET_PATTERN = /\b(?:open|go to|take me to|links?|url|details?|page)\b/i
+// "Show the USDC borrow market on Avana" asks for the market itself, as the Borrow page lists it.
+const OPEN_MARKET_PATTERN = /\b(?:open|go to|take me to|links?|url|details?|page|show|list|display)\b/i
 const MARKET_NAMED_PATTERN = /\b(?:loops?|earn|borrow|markets?|pools?|spokes?)\b|[a-z][a-z0-9.]{1,9}\s*\/\s*[a-z][a-z0-9.]{1,9}/i
 export const asksMarketPage = (message: string) =>
   OPEN_MARKET_PATTERN.test(message) && MARKET_NAMED_PATTERN.test(message) && !/\b(?:how|why|i|we|my|our|mine)\b/i.test(message) && !EXPLAINS_PATTERN.test(message)
@@ -568,7 +582,9 @@ function routeQuestion(message: string): AskAITurnRoute {
   // Requests to act or to watch: these tools only return intents and check-ins; the user still signs every action.
   if (UNSUPPORTED_ACTION_PATTERN.test(normalized) && !/\b(what is|what are|explain|how does|how do bridges)\b/i.test(normalized))
     return { ...plan([], 1, "fast"), intent: "unsupported" }
-  if (CHECKIN_PATTERN.test(normalized) || FOREIGN_CHECKIN_PATTERN.test(normalized)) return { ...plan(["create_checkin", "list_checkins", "update_checkin"], 2, "fast"), intent: "position" }
+  // "Muéstrame mis tenencias": a request to see the holdings, in any language, reads them.
+  if (portfolioCardFor(normalized).show && (intent === "unsupported" || intent === "education")) return { ...plan(["read_portfolio"], 2, "fast"), category: "avana", intent: "position" }
+  if (isCheckinRequest(normalized)) return { ...plan(["create_checkin", "list_checkins", "update_checkin"], 2, "fast"), intent: "position" }
   const namesAave = namesAaveProtocol(normalized)
   if (!namesAave && isPledgeRequest(normalized)) return { ...plan(["propose_action"], 2, "fast"), intent: "position" }
   const ask = namesAave ? null : actionAskFromPrompt(normalized)
@@ -581,6 +597,9 @@ function routeQuestion(message: string): AskAITurnRoute {
   if (SWAP_ACTION_PATTERN.test(normalized)) return { ...plan(["propose_swap"], 2, "fast"), intent: "market" }
   if (ACTION_PATTERN.test(normalized) || isLoopRequest(normalized)) return { ...plan(["propose_action"], 2, "fast"), intent: "position" }
   if (!namesAave && (asksSafestLp(normalized) || asksPremiumFigure(normalized)) && !EXPLAINS_PATTERN.test(normalized))
+    return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
+  // "What is the USDC reserve?": the token's own market figures, never "I can't pull that".
+  if (!namesAave && /\breserves?\b/i.test(normalized) && !EXPLAINS_PATTERN.test(normalized) && normalized.toLowerCase().split(/[^a-z0-9.]+/).some((word) => ASK_AI_PRICE_SYMBOLS.has(word)))
     return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
   if (!namesAave && asksMarketPage(normalized)) return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
   if (!namesAave && asksCheapestBorrow(normalized) && !MOVE_PATTERN.test(normalized))
@@ -636,6 +655,14 @@ function routeQuestion(message: string): AskAITurnRoute {
   if ((intent === "pool" || intent === "comparison") && asksAvanaSpoke(normalized))
     return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
 
+  // "What should I do about my positions?": the read first, then the card for the step suggested, so the advice can be run.
+  if ((intent === "position" || intent === "risk") && asksSuggestedActions(normalized)) {
+    const read: AskAIToolName = intent === "risk" ? "read_position_risk" : "read_portfolio"
+    return { ...plan([read, "propose_action"], 3, intent === "risk" ? "reasoning" : "fast"), toolChoice: { type: "tool", toolName: read } }
+  }
+  // "What would my health factor be if I borrow $3,000 more?": a simulation, never the model's own sum on today's figures.
+  if ((intent === "risk" || intent === "position") && BORROW_WHAT_IF.test(normalized) && borrowAskOf(normalized))
+    return { ...plan(["read_borrow_capacity", "simulate_borrow"], 3, "reasoning"), intent: "borrow_simulation" }
   switch (intent) {
     case "position":
       if (PROJECTION_PATTERN.test(normalized)) return plan(["read_engine_snapshot"], 2, "fast")

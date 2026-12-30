@@ -32,6 +32,7 @@ import {
 } from "./ask-ai-voice"
 import { LazyActionPageClient, LazySwapPageClient, LazyUmbrellaStakeCard, preloadAskAIActionForms } from "./ask-ai-lazy"
 import { cn } from "@/lib/utils"
+import { AskCard } from "./ask-ai-card"
 
 /** "replaced" is a card shown again further down the chat: this copy is gone, so one action never has two live buttons. */
 export type AskAIProposalOutcome = { status: "running" | "done" | "cancelled" | "pending" | "replaced"; at?: number; label?: string; fee?: string }
@@ -544,13 +545,16 @@ export function AskAIActionProposal({
         {showInline ? (
           <div
             ref={inlineRef}
-            className="w-full max-w-[480px] scroll-mb-56 [&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!px-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent"
+            className="w-full min-w-0 scroll-mb-56 [&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!px-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent"
             data-ask-ai-proposal-dialog=""
             data-testid="ask-ai-proposal-inline"
           >
-            <ActionInSheetContext.Provider value>
-              <AskAIProposalPreview proposal={proposal} />
-            </ActionInSheetContext.Provider>
+            {/* The same frame and width as every other card in a reply. */}
+            <AskCard label={title}>
+              <ActionInSheetContext.Provider value>
+                <AskAIProposalPreview proposal={proposal} />
+              </ActionInSheetContext.Provider>
+            </AskCard>
           </div>
         ) : (
           openButton

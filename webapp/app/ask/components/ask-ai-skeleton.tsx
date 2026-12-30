@@ -222,7 +222,7 @@ export function AskAILoadingBody() {
                       rows={1}
                       enterKeyHint="send"
                       aria-label={t("Ask Avana a question")}
-                      placeholder={resuming ? t("Ask Avana a question") : t("Ask Avana")}
+                      placeholder={t("Ask Avana")}
                       data-testid="ask-ai-loading-input"
                       className={cn(
                         "h-9 min-h-9 w-full resize-none overflow-hidden whitespace-nowrap bg-transparent py-1.5 pl-11 pr-24 text-base leading-6 outline-none",

@@ -161,7 +161,7 @@ describe("Ask AI reads Sandbox positions from the turn's snapshot", () => {
         additionalBorrowAmount: 100,
         borrowAsset: "GHO",
       }),
-    ).toMatchObject({ simulated: true, unavailable: true })
+    ).toMatchObject({ simulated: true, simulation: { current: { healthFactor: 1.62 }, projected: { healthFactor: 1.57, debtUsd: 3_100 } } })
   })
 
   it("answers the activity tool with the tab's Sandbox Activity rows", async () => {

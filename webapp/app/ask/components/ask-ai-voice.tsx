@@ -303,8 +303,6 @@ export type VoiceInput = {
   finishing: boolean
   error: VoiceError | null
   wave: number[]
-  /** The words heard but not written yet: shown grey, and replaced by the server's words for each phrase. */
-  preview: string
   /** `quiet`: opened by the app to hear a yes or no, so silence is not an error. */
   start: (options?: { quiet?: boolean }) => Promise<void>
   /**
@@ -320,8 +318,8 @@ export type VoiceInput = {
 }
 
 /**
- * Voice dictation into Ask AI's input. The browser's live words are a grey preview only; each phrase is written by
- * the server's speech model and put in at the caret, so the person can click, type, move the caret or add an image
+ * Voice dictation into Ask AI's input. The browser's live words go in the box as they are heard; each phrase is then
+ * rewritten by the server's speech model in the same place, so the person can click, type, move the caret or add an image
  * while it listens. Where the server cannot be reached the browser's words are written instead, and where the browser
  * has no speech service the recording alone is written. A spoken "yes" while an action card shows confirms that card.
  */
@@ -339,7 +337,6 @@ export function useVoiceInput({
   const [finishing, setFinishing] = useState(false)
   const [error, setError] = useState<VoiceError | null>(null)
   const [wave, setWave] = useState<number[]>([])
-  const [preview, setPreview] = useState("")
   const [capable, setCapable] = useState(false)
   const { askAiVoice } = useAppSettings()
   const supported = capable && askAiVoice
@@ -418,21 +415,68 @@ export function useVoiceInput({
     lastDictation.current = draft
     /** Words written while the page was away: the next page picks them up (live.end). */
     let away = ""
-    /** At the caret: in the middle when the person put the caret there, at the end otherwise. */
+    /** The browser's words not written yet, where they show in the box: each phrase's written words replace them. */
+    let shown: { at: number; chunk: string } | null = null
+    /** Parts whose words the person changed in the box: theirs now, so nothing written later replaces them. */
+    const owned = new Set<number>()
+    /** Where the person's caret is in `text`; null when the box on screen holds other text. */
+    const caretIn = (text: string) => {
+      const el = inputRefRef.current?.current
+      // Words written a moment ago and not on screen yet: the next go right after them.
+      return caretAfterWrite.current ?? (el && el.value === text ? (el.selectionEnd ?? text.length) : null)
+    }
+    const put = (text: string, caret: number) => {
+      if (text === valueRef.current) return
+      valueRef.current = text
+      caretAfterWrite.current = caret
+      onChangeRef.current(text)
+    }
+    /** Where the shown words are in `text` now (the person may have typed before them); -1 when they were changed. */
+    const shownAt = (text: string) => {
+      if (!shown) return -1
+      const { at, chunk } = shown
+      if (text.slice(at, at + chunk.length) === chunk) return at
+      let found = -1
+      for (let i = text.indexOf(chunk); i >= 0; i = text.indexOf(chunk, i + 1))
+        if (found < 0 || Math.abs(i - at) < Math.abs(found - at)) found = i
+      return found
+    }
+    /** The person changed the shown words: they keep them as typed. */
+    const edited = () => {
+      if (!shown || shownAt(valueRef.current) >= 0) return false
+      shown = null
+      inFlight.forEach((_, part) => owned.add(part))
+      inFlight.clear()
+      assigned = wordCount(spoken)
+      wroteAny = true
+      return true
+    }
+    /** Puts `words` where the shown words were (or at the caret), the shown words taken out. */
+    const place = (words: string) => {
+      const current = valueRef.current
+      const caret = caretIn(current)
+      const at = shownAt(current)
+      const gone = at < 0 ? 0 : shown!.chunk.length
+      shown = null
+      const text = at < 0 ? current : current.slice(0, at) + current.slice(at + gone)
+      const where = at < 0 ? (caret ?? text.length) : at
+      const next = insertAtCaret(text, where, words)
+      const added = next.text.length - text.length
+      // The caret follows the words when it was on them; elsewhere it stays where the person put it.
+      const mark = at < 0 ? where : at
+      const after = caret === null || (caret >= mark && caret <= mark + gone) ? next.caret : caret > mark + gone ? caret - gone + added : caret
+      put(next.text, after)
+      return added > 0 ? { at: Math.min(where, text.length), chunk: next.text.slice(Math.min(where, text.length), Math.min(where, text.length) + added) } : null
+    }
+    /** Written words, where the browser's words for them showed. */
     const insert = (words: string) => {
       if (!words.trim()) return
       if (!mounted.current) {
         away = joinText(away, words.trim())
         return
       }
-      const current = valueRef.current
-      const el = inputRefRef.current?.current
-      // Words written a moment ago and not on screen yet: the next go right after them.
-      const caret = caretAfterWrite.current ?? (el && el.value === current ? (el.selectionEnd ?? current.length) : current.length)
-      const next = insertAtCaret(current, caret, words)
-      valueRef.current = next.text
-      caretAfterWrite.current = next.caret
-      onChangeRef.current(next.text)
+      if (edited()) return
+      place(words)
     }
     /** A yes or no acts only in front of the person: said in another tab or on another page, it is just words. */
     const inView = () => mounted.current && document.visibilityState !== "hidden"
@@ -457,9 +501,12 @@ export function useVoiceInput({
     let recognition: Recognition | null = null
 
     const unwritten = () => wordsAfter(spoken, assigned)
-    const showPreview = () => {
-      const text = [...inFlight.values(), unwritten()].filter(Boolean).join(" ")
-      if (mounted.current) setPreview(text)
+    /** The browser's words not written yet go in the box as they are heard. */
+    const showHeard = () => {
+      if (!mounted.current || edited()) return
+      const words = [...inFlight.values(), unwritten()].filter(Boolean).join(" ")
+      if (words) shown = place(words)
+      else if (shown) place("")
     }
 
     const Speech = speechServiceDown ? null : speechRecognition()
@@ -487,7 +534,8 @@ export function useVoiceInput({
       closeMic()
       setRecording(false)
       setFinishing(false)
-      if (mounted.current) setPreview("")
+      // What still shows in the box stays there as the person's own words.
+      shown = null
       session.current = null
       done(text)
     }
@@ -495,6 +543,7 @@ export function useVoiceInput({
     const answerCard = (text: string) => {
       tape?.drop()
       if (!answerPendingProposal(text)) return false
+      if (shown && mounted.current) place("")
       // No card took it (it never showed): the words come back to the box instead of being lost.
       void proposalAnswerTaken().then((taken) => {
         if (!taken) insert(text)
@@ -565,14 +614,13 @@ export function useVoiceInput({
       },
     }
     setWave([])
-    setPreview("")
     setRecording(true)
     setLiveVoice(live)
     // Unplugged while recording: it stops as if Stop was pressed, and the words so far stay.
     mic.getTracks().forEach((track) => track.addEventListener?.("ended", () => void session.current?.stop()))
 
-    // The browser's words are a live preview only: it mishears names and drops words. Each phrase of the recording
-    // is written by the server's speech model.
+    // The browser's words go in at once, but it mishears names and drops words: each phrase of the recording is
+    // rewritten by the server's speech model.
     if (typeof MediaRecorder !== "undefined" && (!Speech || (!quiet && askAIBackendClient()))) {
       const dictation = dictationId()
       /** When each part ended: a yes in it acts only if nothing was said after it. */
@@ -589,14 +637,14 @@ export function useVoiceInput({
             const words = unwritten()
             assigned = wordCount(spoken)
             if (words) inFlight.set(part, words)
-            showPreview()
+            showHeard()
           },
           onPart: (part, text) => {
             const heard = inFlight.get(part) ?? ""
             const ended = cutAt.get(part) ?? 0
             inFlight.delete(part)
             cutAt.delete(part)
-            if (over === "dropped") return
+            if (owned.delete(part) || over === "dropped") return
             // Written after the stop gave up waiting, with no browser words standing in: they still go in the box,
             // unless the box was sent meanwhile.
             if (settled) return void (!Speech && text && !draft.sent && insert(text))
@@ -609,7 +657,7 @@ export function useVoiceInput({
               lastHeard = Date.now()
               insert(words)
             }
-            showPreview()
+            showHeard()
           },
         })
       } catch {
@@ -635,6 +683,8 @@ export function useVoiceInput({
     let shortSessions = 0
     engine.onresult = (event) => {
       if (over) return
+      // Words the person changed in the box stay theirs; only what is heard next goes in.
+      edited()
       spoken = mergeSpoken(earlier, transcriptOf(event.results))
       lastHeard = Date.now()
       shortSessions = 0
@@ -643,7 +693,7 @@ export function useVoiceInput({
       clearTimeout(answerTimer)
       // A spoken yes or no to the pending card acts on its own (no Stop, no Send) once nothing more is said.
       if (final && !wroteAny && inFlight.size === 0 && answersCard(spoken)) {
-        showPreview()
+        showHeard()
         answerTimer = setTimeout(() => void session.current?.stop(), ANSWER_SETTLE_MS)
         return
       }
@@ -661,7 +711,7 @@ export function useVoiceInput({
         }
       }
       // Never sent by itself: a pause cut people off mid-sentence. Send is always the user's.
-      showPreview()
+      showHeard()
     }
     engine.onerror = (event) => {
       failed = voiceErrorOf(event?.error)
@@ -714,7 +764,7 @@ export function useVoiceInput({
   const sent = useCallback(() => {
     if (lastDictation.current) lastDictation.current.sent = true
   }, [])
-  return { supported, recording, finishing, error, wave, preview, start, stop, takeOver, sent }
+  return { supported, recording, finishing, error, wave, start, stop, takeOver, sent }
 }
 
 /**
@@ -774,24 +824,11 @@ export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {
   const bars = [...Array<number>(Math.max(0, WAVE_SAMPLES - voice.wave.length)).fill(0), ...voice.wave.slice(-WAVE_SAMPLES)]
   return (
     <>
-      {voice.preview ? (
-        // The words as the browser hears them, newest on the right: grey until the server writes them into the box.
-        // Hidden from screen readers: it changes with every word; the box gets the written words.
-        <span
-          aria-hidden
-          data-testid="ask-ai-voice-preview"
-          className="flex min-w-0 flex-1 justify-end overflow-hidden whitespace-nowrap ps-1 text-[14px] leading-5 text-muted-foreground"
-        >
-          <span>{voice.preview}</span>
-        </span>
-      ) : null}
+      {/* Only the bars and Stop: the words go straight in the box. */}
       <div
         aria-hidden
         data-testid="ask-ai-voice-wave"
-        className={cn(
-          "flex h-8 items-center justify-end gap-1 overflow-hidden px-1 text-muted-foreground",
-          voice.preview ? "w-16 shrink-0" : "min-w-0 flex-1",
-        )}
+        className="flex h-8 min-w-0 flex-1 items-center justify-end gap-1 overflow-hidden px-1 text-muted-foreground"
       >
         {bars.map((level, i) => (
           <span

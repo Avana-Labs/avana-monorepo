@@ -39,8 +39,20 @@ function OptionsQuery({ network, onData }: { network: AskAINetwork; onData: (val
   return null
 }
 
+type HeldPin = { pinned: boolean; row?: AskAIProjectThread }
+
+/** The server's pinned chats with the pins still on their way laid over them: Pin, Unpin and a move show at once and never flicker. */
+export function withHeldPins(pinned: AskAIProjectThread[], held: ReadonlyMap<string, HeldPin>): AskAIProjectThread[] {
+  if (held.size === 0) return pinned
+  const listed = new Set(pinned.map((thread) => thread.threadId))
+  const added = [...held].flatMap(([threadId, entry]) => (entry.pinned && entry.row && !listed.has(threadId) ? [entry.row] : []))
+  const kept = pinned.map((thread) => held.get(thread.threadId)?.row ?? thread)
+  return [...added, ...kept.filter((thread) => held.get(thread.threadId)?.pinned !== false)]
+}
+
 export function useAskAIChatOptions(network: AskAINetwork) {
   const [listed, setListed] = React.useState<{ network: AskAINetwork; value: ChatOptions } | null>(null)
+  const [held, setHeld] = React.useState<ReadonlyMap<string, HeldPin>>(() => new Map())
 
   const setPinned = useMutation(api.askAIChats.setPinned)
   const share = useMutation(api.askAIChats.share)
@@ -49,6 +61,22 @@ export function useAskAIChatOptions(network: AskAINetwork) {
   const cancelRunning = useMutation(api.askAI.cancelRunningTurn)
 
   const onOptions = React.useCallback((value: ChatOptions) => setListed({ network, value }), [network])
+  const server = listed?.network === network ? listed.value : undefined
+  const options = React.useMemo(() => (server ? { ...server, pinned: withHeldPins(server.pinned, held) } : undefined), [server, held])
+  // Held until the server's answer is in: a resolved write's change is already in the list it reads.
+  const holdWhile = async <T,>(threadId: string, entry: HeldPin, write: Promise<T>): Promise<T> => {
+    setHeld((current) => new Map(current).set(threadId, entry))
+    try {
+      return await write
+    } finally {
+      setHeld((current) => {
+        if (current.get(threadId) !== entry) return current
+        const next = new Map(current)
+        next.delete(threadId)
+        return next
+      })
+    }
+  }
 
   return {
     source: (
@@ -56,8 +84,16 @@ export function useAskAIChatOptions(network: AskAINetwork) {
         <OptionsQuery network={network} onData={onOptions} />
       </ChatOptionsBoundary>
     ),
-    options: listed?.network === network ? listed.value : undefined,
-    setPinned: async (threadId: string, pinned: boolean) => void (await setPinned({ threadId, pinned })),
+    options,
+    setPinned: async (threadId: string, pinned: boolean, row?: AskAIProjectThread) =>
+      void (await holdWhile(threadId, { pinned, ...(row ? { row } : {}) }, setPinned({ threadId, pinned }))),
+    /** A pinned chat that moves stays under Pinned, in its new place, while the move is on its way. */
+    keepPinnedWhile: async <T,>(threadId: string, projectId: string | null, move: Promise<T>): Promise<T> => {
+      const row = options?.pinned.find((thread) => thread.threadId === threadId)
+      if (!row) return await move
+      const moved = { threadId, title: row.title, updatedAt: row.updatedAt, ...(projectId ? { projectId } : {}) }
+      return await holdWhile(threadId, { pinned: true, row: moved }, move)
+    },
     share: async (threadId: string): Promise<AskAIShareLink> => await share({ threadId }),
     stopSharing: async (threadId: string) => void (await stopSharing({ threadId })),
     deleteThread: async (threadId: string) => {

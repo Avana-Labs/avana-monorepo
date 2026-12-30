@@ -144,7 +144,7 @@ describe("Ask AI voice", () => {
     expect(input().value).toBe("borrow 20 GHO please")
   })
 
-  it("writes each phrase with the server's words; the browser's are only the grey preview", async () => {
+  it("puts the words heard in the box at once, then the server's words for each phrase in their place", async () => {
     vi.useFakeTimers()
     try {
       Object.assign(window, { MediaRecorder: FakeMediaRecorder })
@@ -154,21 +154,42 @@ describe("Ask AI voice", () => {
       await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
       await act(async () => void vi.advanceTimersByTime(2000))
       act(() => FakeRecognition.last.onresult?.({ results: [result("deposit one go in have", false)] }))
-      expect(screen.getByTestId("ask-ai-voice-preview").textContent).toBe("deposit one go in have")
-      // Not read out word by word.
-      expect(screen.getByTestId("ask-ai-voice-preview").getAttribute("aria-hidden")).toBe("true")
-      expect(screen.getByTestId("ask-ai-voice-preview").getAttribute("aria-live")).toBeNull()
-      expect(input().value).toBe("")
+      expect(input().value).toBe("deposit one go in have")
+      // Beside the mic: only the bars and Stop, no words.
+      expect(screen.getByTestId("ask-ai-voice-wave").textContent).toBe("")
+      expect(document.querySelector("[data-testid='ask-ai-voice-preview']")).toBeNull()
       act(() => FakeRecognition.last.onresult?.({ results: [result("deposit one go in have", true)] }))
       await flush()
       expect(backend.action).toHaveBeenCalledTimes(1)
       expect(input().value).toBe("Deposit 1 GHO in Aave.")
-      expect(screen.queryByTestId("ask-ai-voice-preview")).toBeNull()
       // Still listening after the phrase is written.
       expect(screen.getByTestId("ask-ai-voice-stop")).toBeTruthy()
+      // The next phrase goes in after it as it is heard.
+      act(() => FakeRecognition.last.onresult?.({ results: [result("deposit one go in have", true), result("right now", false)] }))
+      expect(input().value).toBe("Deposit 1 GHO in Aave. right now")
+      backend.action.mockResolvedValue({ text: "right now." })
+      await act(async () => fireEvent.click(screen.getByTestId("ask-ai-voice-stop")))
+      await act(async () => void vi.advanceTimersByTime(2000))
+      await flush()
+      expect(input().value).toBe("Deposit 1 GHO in Aave. right now.")
+      expect(screen.queryByTestId("ask-ai-voice-stop")).toBeNull()
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it("words heard go in before the person's own text when the caret is there, and the person's edits stay", async () => {
+    render(<Harness initial="GHO" />)
+    input().setSelectionRange(0, 0)
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+    act(() => FakeRecognition.last.onresult?.({ results: [result("borrow 20", false)] }))
+    expect(input().value).toBe("borrow 20 GHO")
+    // The person changes the heard words: theirs now, and the phrase's end does not write them again.
+    act(() => fireEvent.change(input(), { target: { value: "borrow 25 GHO" } }))
+    act(() => FakeRecognition.last.onresult?.({ results: [result("borrow 20", true)] }))
+    expect(input().value).toBe("borrow 25 GHO")
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-voice-stop")))
+    expect(input().value).toBe("borrow 25 GHO")
   })
 
   it("a phrase the server cannot write keeps the browser's words", async () => {

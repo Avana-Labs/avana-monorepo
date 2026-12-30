@@ -1307,20 +1307,6 @@ export default defineSchema({
     deviceHash: v.optional(v.string()),
   }).index("by_guest", ["guestSubject"]),
 
-  /** Reserved Ask AI tokens per UTC day, spread over a few shards: counted for the cost alarm, never a cap. */
-  askAIGlobalTokenDays: defineTable({
-    day: v.number(),
-    shard: v.number(),
-    tokens: v.number(),
-  }).index("by_day_shard", ["day", "shard"]),
-
-  askAIGlobalTokenAlarms: defineTable({
-    day: v.number(),
-    fraction: v.number(),
-    tokens: v.number(),
-    at: v.number(),
-  }).index("by_day_fraction", ["day", "fraction"]),
-
   askAIQuotaState: defineTable({
     ownerSubject: v.string(),
     initializedAt: v.number(),
@@ -1360,6 +1346,18 @@ export default defineSchema({
     imageStorageIds: v.optional(v.array(v.id("_storage"))),
     timeZone: v.optional(v.string()),
     failureCode: v.optional(v.literal("ASK_AI_NOT_CONFIGURED")),
+    /** What the person picked with "@" in the input (lib/askAI/mentions.ts). */
+    mentions: v.optional(
+      v.array(
+        v.object({
+          kind: v.union(v.literal("market"), v.literal("token"), v.literal("position")),
+          label: v.string(),
+          id: v.optional(v.string()),
+        }),
+      ),
+    ),
+    /** A multi-step ask's planned steps while it runs (lib/askAI/answerPlan.ts). */
+    plan: v.optional(v.array(v.object({ tool: v.string(), done: v.optional(v.boolean()) }))),
     /** A running turn's last sign of life (askAI.touchRunningTurn): its watchdog counts from it, not from the claim. */
     lastProgressAt: v.optional(v.number()),
     /** Which run of the turn this is (1, then one more per Retry): an earlier run still at work can change nothing. */

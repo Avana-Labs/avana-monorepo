@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Avana Labs
 import { tool } from "ai"
 import { z } from "zod"
-import { AAVE_MODEL_TOOLS, comparesAvanaToAave, type AaveModelTool } from "./aaveRouting"
+import { AAVE_MODEL_TOOLS, AAVE_SEED_CHAINS, comparesAvanaToAave, type AaveModelTool } from "./aaveRouting"
 import {
   AAVE_TESTNETS,
   AaveMcpClient,
@@ -17,6 +17,7 @@ import {
   type AaveChain,
   type AaveObject,
 } from "./aaveMcp"
+import { compactUsd } from "../format"
 
 const selectionSchema = z
   .object({
@@ -384,9 +385,9 @@ export function createAaveModelTools(deps: Dependencies) {
                 status: "needs_market",
                 message: "Specify one hub and chain from this list.",
               }
-            return aaveEnvelope(await client.call("get_hub_assets", { version: "v4", hubId: selected[0]!.hubId }))
+            return aaveEnvelope(withChainNames(await client.call("get_hub_assets", { version: "v4", hubId: selected[0]!.hubId }), await liveChains().catch(() => AAVE_SEED_CHAINS)))
           }
-          return aaveEnvelope(hubs)
+          return aaveEnvelope(withChainNames(hubs, await liveChains().catch(() => AAVE_SEED_CHAINS)))
         }),
     }),
     get_chains: tool({
@@ -403,6 +404,38 @@ export function createAaveModelTools(deps: Dependencies) {
         }),
     }),
   } satisfies Record<AaveModelTool, unknown>
+}
+
+/**
+ * Each hub named with its chain ("Core · Base"), the chain's name in place of its ID: three hubs read "Core" with
+ * "8453", "1" and "43114" beside them.
+ */
+export function withChainNames(data: unknown, chains: ReadonlyArray<{ chainId: number; name: string }>, depth = 0): unknown {
+  if (depth > 6 || !data || typeof data !== "object") return data
+  if (Array.isArray(data)) return data.map((row) => withChainNames(row, chains, depth + 1))
+  const row = Object.fromEntries(Object.entries(data).map(([key, value]) => [key, withChainNames(value, chains, depth + 1)]))
+  const id = typeof row.chainId === "number" ? row.chainId : typeof row.chainId === "string" && /^\d+$/.test(row.chainId) ? Number(row.chainId) : undefined
+  const chain = id === undefined ? undefined : chains.find((entry) => entry.chainId === id)?.name
+  if (!chain) return row
+  const { chainId: _chainId, ...rest } = row
+  const name = typeof rest.name === "string" && rest.name.trim() ? `${rest.name.trim()} · ${chain}` : undefined
+  return { ...rest, ...(name ? { name } : {}), chain }
+}
+
+/**
+ * The hubs read as the reply is written from it: every dollar figure of a million or more already short ("$772.28M"),
+ * as the hubs card shows it, so the reply never copies "772284739.7244" out in full.
+ */
+export function withShortDollars(data: unknown, depth = 0): unknown {
+  if (depth > 8 || !data || typeof data !== "object") return data
+  if (Array.isArray(data)) return data.map((row) => withShortDollars(row, depth + 1))
+  return Object.fromEntries(
+    Object.entries(data).map(([key, value]) => {
+      const n = typeof value === "number" ? value : typeof value === "string" && /^-?\d+(?:\.\d+)?$/.test(value.trim()) ? Number(value) : NaN
+      if (/usd$/i.test(key) && Number.isFinite(n) && Math.abs(n) >= 1_000_000) return [key, compactUsd(n)]
+      return [key, withShortDollars(value, depth + 1)]
+    }),
+  )
 }
 
 export function isAaveModelTool(name: string): name is AaveModelTool {

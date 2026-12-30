@@ -11,6 +11,8 @@ vi.mock("@/app/components/action-page/action-page-client", () => ({
 vi.mock("@/app/actions/swap/swap-page-client", () => ({ SwapPageClient: () => null }))
 const mutation = vi.fn()
 vi.mock("../ask-ai-convex-boundary", () => ({ askAIBackendClient: () => ({ mutation }) }))
+const media = vi.hoisted(() => ({ wide: false }))
+vi.mock("@/app/lib/use-media-query", () => ({ useMediaQuery: () => media.wide }))
 
 import { AskAIActionProposal, type AskAIProposal } from "../components/ask-ai-action-proposal"
 
@@ -26,6 +28,7 @@ const deposit = (outcome?: { status: "replaced" | "done"; label?: string }): Ask
 
 afterEach(() => {
   cleanup()
+  media.wide = false
   mutation.mockReset()
   document.body.innerHTML = ""
 })
@@ -59,5 +62,17 @@ describe("an Ask AI card's receipt says what ran", () => {
     expect(screen.queryByTestId("ask-ai-proposal")).toBeNull()
     expect(screen.queryByTestId("ask-ai-proposal-inline")).toBeNull()
     expect(screen.queryByTestId("action-footer-primary")).toBeNull()
+  })
+
+  it("an action card in the chat has the same full-width frame as the other cards, and no heading of its own", async () => {
+    media.wide = true
+    render(<AskAIActionProposal proposal={deposit()} />)
+    const inline = screen.getByTestId("ask-ai-proposal-inline")
+    expect(inline.className).not.toMatch(/max-w-/)
+    const frame = inline.querySelector("section")!
+    expect(frame.className).toContain("w-full")
+    expect(frame.className).toContain("rounded-radius-xl")
+    expect(frame.querySelector("[data-testid=ask-ai-result-title]")).toBeNull()
+    expect(await screen.findByTestId("action-footer-primary")).toBeInTheDocument()
   })
 })
