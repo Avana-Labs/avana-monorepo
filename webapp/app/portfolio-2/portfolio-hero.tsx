@@ -62,9 +62,7 @@ function useDisplayNameWithConvex(): DisplayName {
   const { walletId } = useAvanaIdentity()
   const asked = isAuthenticated && Boolean(walletId)
   const profile = useTabRead(api.wallet.profiles.getMine, asked ? {} : "skip") as
-    | { preferences?: { name?: string } }
-    | null
-    | undefined
+    { preferences?: { name?: string } } | null | undefined
   const loaded = asked && profile !== undefined
   const name = profile?.preferences?.name ?? null
   // The name this device last read paints at once after a refresh; the live read then replaces it.
@@ -177,10 +175,7 @@ export function PortfolioHero({
 
   return (
     <section>
-      <div
-        aria-busy={pending || undefined}
-        data-testid="portfolio2-hero-chart"
-      >
+      <div aria-busy={pending || undefined} data-testid="portfolio2-hero-chart">
         <MarketHeroChart
           feed={feed}
           defaultRange="1D"
@@ -193,7 +188,14 @@ export function PortfolioHero({
           gradientId="portfolio2HeroFill"
           balanceVariant="stat"
           height={PORTFOLIO_HERO_CHART_HEIGHT}
-          aside={<PortfolioHeroSummary figures={figures} hovered={hoverSummary} hidden={!showDollarAmounts} pending={figuresPending} />}
+          aside={
+            <PortfolioHeroSummary
+              figures={figures}
+              hovered={hoverSummary}
+              hidden={!showDollarAmounts}
+              pending={figuresPending}
+            />
+          }
           asideLabel={t("Available Balance")}
           showAxes={false}
           renderPlot={({ range, height, onScrub }) => {
@@ -213,7 +215,6 @@ export function PortfolioHero({
           }}
         />
       </div>
-
     </section>
   )
 }
@@ -258,7 +259,17 @@ export function pendingSummaryRows(): { id: SummaryRowId; label: string; value: 
   return SUMMARY_ROWS.map((row) => ({ ...row, value: null }))
 }
 
-function SummaryRow({ line, label, value, pending = false }: { line: ComboLineId; label: string; value: string; pending?: boolean }) {
+function SummaryRow({
+  line,
+  label,
+  value,
+  pending = false,
+}: {
+  line: ComboLineId
+  label: string
+  value: string
+  pending?: boolean
+}) {
   return (
     <div className="flex items-center justify-between gap-3 text-[13px] leading-5">
       {/* The label is never cut: a long amount shrinks beside it. */}
@@ -274,7 +285,11 @@ function SummaryRow({ line, label, value, pending = false }: { line: ComboLineId
       <dd className="mb-0 min-w-0 text-right text-foreground">
         {/* These follow the chart's pointer, so they swap at once as the detail page's hero figure does; rolling digits
             scrambled mid-hover. */}
-        {pending ? <Skeleton data-testid="portfolio2-summary-pending" className="h-3.5 w-16" /> : <FitFigure value={value} />}
+        {pending ? (
+          <Skeleton data-testid="portfolio2-summary-pending" className="h-3.5 w-16" />
+        ) : (
+          <FitFigure value={value} />
+        )}
       </dd>
     </div>
   )
@@ -296,21 +311,20 @@ function PortfolioHeroSummary({
   const usd = (value: number) => (hidden ? "••••" : formatChartValue("usd", value))
   const rows = pending ? pendingSummaryRows() : summaryRows(figures)
   return (
-    <dl className="mb-0" data-testid="portfolio2-hero-summary">
-      <div className="space-y-2 border-t border-border pt-4 md:mt-4">
-        {rows.map((row) => {
-          const value = hovered ? hovered[row.id] : row.value
-          return (
-            <SummaryRow
-              key={row.id}
-              line={SUMMARY_LINES[row.id]}
-              label={t(row.label)}
-              value={row.id === "healthFactor" ? formatHealthFactor(value) : usd(value ?? 0)}
-              pending={pending}
-            />
-          )
-        })}
-      </div>
+    // Each row is one div of a dt and a dd straight inside the list, as a description list allows.
+    <dl className="mb-0 space-y-2 border-t border-border pt-4 md:mt-4" data-testid="portfolio2-hero-summary">
+      {rows.map((row) => {
+        const value = hovered ? hovered[row.id] : row.value
+        return (
+          <SummaryRow
+            key={row.id}
+            line={SUMMARY_LINES[row.id]}
+            label={t(row.label)}
+            value={row.id === "healthFactor" ? formatHealthFactor(value) : usd(value ?? 0)}
+            pending={pending}
+          />
+        )
+      })}
     </dl>
   )
 }
