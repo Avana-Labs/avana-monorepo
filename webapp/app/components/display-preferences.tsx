@@ -90,6 +90,19 @@ const AmountDisplayPreferencesContext = createContext<AmountDisplayPreferences |
 const LocaleDisplayPreferencesContext = createContext<LocaleDisplayPreferences | null>(null)
 
 /** `initialLanguage` is the language the server read from the language cookie (lib/i18n/language-cookie.ts). */
+/** Longest a stored Compact numbers choice waits for the page to hydrate (ms); past it the page is taken as done. */
+const HYDRATION_WAIT_MS = 10_000
+const NOT_RENDERED_BY_REACT = new Set(["SCRIPT", "LINK", "STYLE", "TEMPLATE", "NOSCRIPT"])
+
+/** Whether every element of the page's main content is React's yet: one that hydrates later has no fiber until it does. */
+function pageHydrated(): boolean {
+  for (const element of document.querySelectorAll("main *")) {
+    if (NOT_RENDERED_BY_REACT.has(element.tagName)) continue
+    if (!Object.keys(element).some((key) => key.startsWith("__reactFiber$"))) return false
+  }
+  return true
+}
+
 export function DisplayPreferencesProvider({
   children,
   initialLanguage = "EN",
@@ -179,22 +192,19 @@ export function DisplayPreferencesProvider({
       setCompactNumbers(next)
       setRatesVersion((version) => version + 1)
     }
-    // The stored choice waits until the page has loaded and gone idle: a page's figures stream in and hydrate after
-    // this effect, and the formatters they call read this module value, so switching it here made them render full
-    // figures against the server's compact ones (a hydration error with Compact numbers off).
-    let idleId: number | undefined
-    let timerId: ReturnType<typeof setTimeout> | undefined
+    // The stored choice waits until the page has hydrated: a page's figures stream in and hydrate after this effect,
+    // and the formatters they call read this module value, so switching it earlier made them render full figures
+    // against the server's compact ones (a hydration error with Compact numbers off).
+    const timerId = { current: undefined as ReturnType<typeof setTimeout> | undefined }
+    const startedAt = Date.now()
     const settle = () => {
-      if (typeof window.requestIdleCallback === "function") idleId = window.requestIdleCallback(applyCompact, { timeout: 2_000 })
-      else timerId = setTimeout(applyCompact, 0)
+      if (pageHydrated() || Date.now() - startedAt > HYDRATION_WAIT_MS) applyCompact()
+      else timerId.current = setTimeout(settle, 50)
     }
-    if (document.readyState === "complete") settle()
-    else window.addEventListener("load", settle, { once: true })
+    settle()
     const unsubscribe = subscribeAppSettings(applyCompact)
     return () => {
-      window.removeEventListener("load", settle)
-      if (idleId !== undefined) window.cancelIdleCallback(idleId)
-      clearTimeout(timerId)
+      clearTimeout(timerId.current)
       unsubscribe()
     }
   }, [])
