@@ -46,6 +46,7 @@ type RunOptions = {
 }
 
 const usd = (value: number) => Math.round(value * 100) / 100
+const dollars = (value: number) => `$${usd(value).toLocaleString("en-US")}`
 
 export function buildRiskRun(ctx: PositionContext, options: RunOptions): AskAiRun {
   const safe = options.safeHealthFactor ?? SAFE_HEALTH_FACTOR
@@ -57,7 +58,7 @@ export function buildRiskRun(ctx: PositionContext, options: RunOptions): AskAiRu
       actions.push({
         id: "risk-repay",
         kind: "repay",
-        label: `Repay $${usd(repay)} of debt`,
+        label: `Repay ${dollars(repay)} of debt`,
         amountUsd: usd(repay),
         rationale: `Lifts your health factor to ${safe.toFixed(2)}.`,
         resultingHealthFactor: safe,
@@ -66,7 +67,7 @@ export function buildRiskRun(ctx: PositionContext, options: RunOptions): AskAiRu
       actions.push({
         id: "risk-add-collateral",
         kind: "add_collateral",
-        label: `Add $${usd(addCollateral)} of collateral`,
+        label: `Add ${dollars(addCollateral)} of collateral`,
         amountUsd: usd(addCollateral),
         rationale: `Lifts your health factor to ${safe.toFixed(2)} without repaying.`,
         resultingHealthFactor: safe,
@@ -104,7 +105,7 @@ export function buildStressRun(
       actions.push({
         id: `stress-repay-${Math.abs(worstShock)}`,
         kind: "repay",
-        label: `Repay $${usd(repay)} to survive a ${Math.abs(worstShock)}% drop`,
+        label: `Repay ${dollars(repay)} to survive a ${Math.abs(worstShock)}% drop`,
         amountUsd: usd(repay),
         rationale: `Keeps your health factor at or above 1.0 after a ${Math.abs(worstShock)}% collateral drop.`,
         resultingHealthFactor: 1,
