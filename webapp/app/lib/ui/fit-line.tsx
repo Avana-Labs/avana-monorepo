@@ -28,8 +28,9 @@ export function FitLine({ children, className }: { children: ReactNode; classNam
     if (!element || !content) return
     const measure = () => {
       const boxPx = element.getBoundingClientRect().width
-      // offsetWidth is the line's own width, untouched by its scale; a pixel more covers its rounding.
-      if (boxPx) setScale(fitLineScale(content.offsetWidth + 1, boxPx))
+      // offsetWidth is the line's own width, untouched by its scale, rounded to the pixel: a line as wide as its box
+      // (a button's word, whose box is the word) fits, and half a pixel of that rounding is never a reason to shrink.
+      if (boxPx) setScale(fitLineScale(content.offsetWidth, boxPx + 0.5))
     }
     measure()
     if (typeof ResizeObserver === "undefined") return
