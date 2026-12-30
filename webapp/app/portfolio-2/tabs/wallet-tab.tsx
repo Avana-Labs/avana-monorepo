@@ -57,6 +57,7 @@ import { cn } from "@/lib/utils"
 import { LIST_ROW_PX, walletRowsOnFirstScreen } from "../first-screen-layout"
 import { ListHeading, TAB_STATS_GRID_CLASS, TabStat, TabStatLoading, noteFigure } from "../list-primitives"
 import { useBandMarkets } from "../use-band-markets"
+import { useEarnRates } from "../use-earn-rates"
 import {
   AccountAction,
   AccountFigure,
@@ -84,7 +85,6 @@ import { readablePoolName } from "@/app/lib/pool-names"
 const RETURN_HREF = "/portfolio?tab=wallet"
 const MASK = "••••"
 const DASH = "—"
-const NO_LEND_MARKETS = {}
 type EarnMarketsBySymbol = ReturnType<typeof activeLendMarketsBySymbol>
 const WALLET_VALUE_CLASS = "text-[15px] md:text-[15px]"
 
@@ -129,8 +129,8 @@ export function WalletTab({
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { summary } = useCurrency()
   const borrowSession = useBorrowSessionContextOptional()
-  const lendMarkets = useLendSessionContextOptional()?.state.markets
-  const earnMarkets = useMemo(() => activeLendMarketsBySymbol(lendMarkets ?? NO_LEND_MARKETS), [lendMarkets])
+  const earnRates = useEarnRates(useLendSessionContextOptional()?.state.markets)
+  const earnMarkets = useMemo(() => activeLendMarketsBySymbol(earnRates.markets), [earnRates.markets])
   const live = balances === undefined ? walletId : null
   const liveBalances = useConvexProductWalletBalances(live)
   const effectiveBalances = balances ?? liveBalances ?? undefined
@@ -166,12 +166,15 @@ export function WalletTab({
     const expectsPnl =
       sandbox || trends === undefined || Object.keys(trends).length > 0 || (claimBasis != null && Object.keys(claimBasis).length > 0)
     return (
-      <ListTabLoading
-        stats={["Tokens + LPs", ...(expectsPnl ? ["Unrealized P/L"] : []), "Fee discount", "Member since"]}
-        heading="Tokens"
-        columns={tokenColumns(t)}
-        onRetry={refreshWalletBalances}
-      />
+      <>
+        {earnRates.reader}
+        <ListTabLoading
+          stats={["Tokens + LPs", ...(expectsPnl ? ["Unrealized P/L"] : []), "Fee discount", "Member since"]}
+          heading="Tokens"
+          columns={tokenColumns(t)}
+          onRetry={refreshWalletBalances}
+        />
+      </>
     )
   }
 
@@ -207,6 +210,7 @@ export function WalletTab({
 
   return (
     <section className="space-y-8" aria-label={t("Wallet balances")} data-testid="portfolio2-wallet-tab">
+      {earnRates.reader}
       {/* A wallet with no recorded cost basis has no P/L to show: the stat is left out, never "$0.00" or a bare dash.
           One with no discount reads "None". */}
       <div className={TAB_STATS_GRID_CLASS}>
@@ -232,7 +236,13 @@ export function WalletTab({
         {tokens.length === 0 ? (
           <EmptyList text={t("No wallet balances found.")} />
         ) : (
-          <TokensTable rows={tokens} basisFor={basisFor} earnMarkets={earnMarkets} firstRows={firstScreen.tokens} />
+          <TokensTable
+            rows={tokens}
+            basisFor={basisFor}
+            earnMarkets={earnMarkets}
+            ratesKnown={earnRates.ratesKnown}
+            firstRows={firstScreen.tokens}
+          />
         )}
       </section>
 
@@ -291,11 +301,14 @@ function TokensTable({
   rows,
   basisFor,
   earnMarkets,
+  ratesKnown,
   firstRows,
 }: {
   rows: readonly DashboardWalletBalanceRow[]
   basisFor: (assetId: string) => number | undefined
   earnMarkets: EarnMarketsBySymbol
+  /** Whether the Earn rates are in: until then a deposit's APY is a dash, never the catalog's. */
+  ratesKnown: boolean
   firstRows: number
 }) {
   const { t } = useTranslation()
@@ -308,7 +321,7 @@ function TokensTable({
     >
       {rows.slice(0, drawn).map((row, index) => {
         const earn = isStakeRow(row) ? undefined : earnMarkets.get(row.symbol.toUpperCase())
-        const rate = earn ? depositApyFigures(earn.market, earn.market.supplyApy * 100) : undefined
+        const rate = earn && ratesKnown ? depositApyFigures(earn.market, earn.market.supplyApy * 100) : undefined
         return (
           <TokenRow
             key={row.id}

@@ -23,6 +23,7 @@ import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { ListHeading, TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
 import { usePricesLive } from "../use-live-prices"
 import { useSteadyFigures } from "../use-steady-figures"
+import { useEarnRates } from "../use-earn-rates"
 import { AccountAction, AccountFigure, AccountTable, AccountTableRow, type AccountTableColumn } from "./account-table"
 import { ListTabLoading } from "./tab-loading"
 import { marketTokenName } from "@/app/lib/markets/token-names"
@@ -30,6 +31,7 @@ import { TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
 
 const EMPTY_LEND_TAB: PortfolioLendTabData = { investments: [], positions: [], strategyBuckets: [], history: [] }
 const MASK = "••••"
+const DASH = "—"
 const RETURN_HREF = "/portfolio?tab=lend"
 
 function depositColumns(t: (key: string) => string): AccountTableColumn[] {
@@ -40,7 +42,8 @@ function depositColumns(t: (key: string) => string): AccountTableColumn[] {
   ]
 }
 
-export function usePortfolioLendData() {
+/** `keepCopy`: whether this reader keeps the tab's copy of the figures; one valued at other prices must not. */
+export function usePortfolioLendData({ keepCopy = true }: { keepCopy?: boolean } = {}) {
   const { walletId } = useAvanaIdentity()
   const lendSession = useLendSessionContext()
   const priceFor = useCanonicalPriceFor()
@@ -55,7 +58,7 @@ export function usePortfolioLendData() {
   const read = Boolean(live) && lendSession.positionsLoaded && pricesLive
   // A Sandbox reload paints the tab's last deposits (its tab copy, as the hero's) while the Sandbox engine starts.
   const sandbox = useSandboxPage()
-  const copy = useSteadyFigures(sandbox && walletId ? `sandbox-earn:${walletId}` : null, data, read, { session: true })
+  const copy = useSteadyFigures(sandbox && walletId ? `sandbox-earn:${walletId}` : null, data, read, { session: true, keepCopy })
   const tabData = read ? data : sandbox && walletId ? copy : null
   return { data, loaded: Boolean(live), lendSession, walletId, tabData, tabReady: tabData !== null }
 }
@@ -82,22 +85,27 @@ export function EarnTab({ lend }: { lend: ReturnType<typeof usePortfolioLendData
   const ready = lend.tabReady
   const metrics = buildLendBalanceMetrics(data)
   const undeployed = useNetworkModeUndeployed()
+  const earnRates = useEarnRates(lendSession.state.markets)
   const m = (value: string) => (showDollarAmounts ? value : MASK)
 
   if (walletId && !ready && !undeployed)
     return (
-      <ListTabLoading
-        stats={["Total deposited", "Net APY", "Interest earned", "Next 30 days"]}
-        heading="My deposits"
-        columns={depositColumns(t)}
-        onRetry={requestLendPositionsRefresh}
-      />
+      <>
+        {earnRates.reader}
+        <ListTabLoading
+          stats={["Total deposited", "Net APY", "Interest earned", "Next 30 days"]}
+          heading="My deposits"
+          columns={depositColumns(t)}
+          onRetry={requestLendPositionsRefresh}
+        />
+      </>
     )
 
   const deposits = openDeposits(data.investments)
 
   return (
     <div className="space-y-8">
+      {earnRates.reader}
       <div className={TAB_STATS_GRID_CLASS}>
         <TabStat label={t("Total deposited")} value={m(summary(metrics.totalSuppliedUsd))} />
         <TabStat label={t("Net APY")} value={formatApy(metrics.netApyPct)} />
@@ -138,7 +146,7 @@ export function EarnTab({ lend }: { lend: ReturnType<typeof usePortfolioLendData
               const marketId = depositMarketId(inv, lendSession.state.markets)
               const earned = inv.interestKnown === false ? null : (inv.interestUsd ?? inv.earnedUsd)
               const href = actionPagePath("lend", "withdraw", { market: marketId, return: RETURN_HREF })
-              const rate = depositApyFigures(lendSession.state.markets[marketId], inv.apyPct)
+              const rate = earnRates.ratesKnown ? depositApyFigures(earnRates.markets[marketId], inv.apyPct) : null
               // What today has earned so far, counting up live, as the Wallet tab's change line ("▲ +$4.11").
               const today =
                 showDollarAmounts && inv.suppliedUsd * inv.apyPct > 0 ? (
@@ -166,11 +174,15 @@ export function EarnTab({ lend }: { lend: ReturnType<typeof usePortfolioLendData
                       value={m(formatTokenQuantity(inv.balance, inv.symbol))}
                       caption={m(exact(inv.suppliedUsd))}
                     />,
-                    <AccountFigure
-                      key="apy"
-                      value={formatApy(rate.baseApyPct)}
-                      caption={depositPremium(rate.premiumApyPct)}
-                    />,
+                    rate ? (
+                      <AccountFigure
+                        key="apy"
+                        value={formatApy(rate.baseApyPct)}
+                        caption={depositPremium(rate.premiumApyPct)}
+                      />
+                    ) : (
+                      <AccountFigure key="apy" value={DASH} />
+                    ),
                     // As Value on the Wallet tab: the figure to the cent, and under it today's line.
                     <AccountFigure
                       key="earned"

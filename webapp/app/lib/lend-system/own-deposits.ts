@@ -181,6 +181,29 @@ export function lendRatesOf(
   return rates
 }
 
+/** A session's Lend markets at the given rates, keyed by market id; a market with no rate keeps its own. */
+export function withLendMarketRates<M extends LendRate>(
+  markets: Readonly<Record<string, M>>,
+  rates: ReadonlyMap<string, LendRate>,
+): Readonly<Record<string, M>> {
+  if (rates.size === 0) return markets
+  const next: Record<string, M> = {}
+  for (const [id, market] of Object.entries(markets)) {
+    const rate = rates.get(id.toLowerCase())
+    if (!rate) {
+      next[id] = market
+      continue
+    }
+    const { riskPremiumApy: _own, ...rest } = market
+    next[id] = {
+      ...rest,
+      supplyApy: rate.supplyApy,
+      ...(rate.riskPremiumApy != null ? { riskPremiumApy: rate.riskPremiumApy } : {}),
+    } as M
+  }
+  return next
+}
+
 export function withLendRates(page: LendPageData, rates: ReadonlyMap<string, LendRate>): LendPageData {
   if (rates.size === 0) return page
   const assetGroups = page.assetGroups.map((group) => ({
