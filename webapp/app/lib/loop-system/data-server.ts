@@ -3,7 +3,7 @@ import { api } from "@/convex/_generated/api"
 import { publicConvexClient, isNoDeploymentError } from "@/app/lib/convex/server-client"
 import { fetchBorrowPage } from "@/app/lib/data/providers/borrow"
 import { getAssetDetailFromConvex, getPoolDetailFromConvex } from "@/app/lib/borrow-detail/convex-detail"
-import { loadPoolBandsHeroHistory } from "@/app/lib/detail-page/market-hero-history"
+import { loadMarketHeroHistory, loadPoolBandsHeroHistory } from "@/app/lib/detail-page/market-hero-history"
 import { buildCollateralBands, type CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
 import { reportServerFetchFailure } from "@/app/lib/detail-page/report-server-fetch-failure"
 import { loopMarketsFromRows, parseLoopMarketSlug, type LoopBorrowData } from "./data"
@@ -11,7 +11,8 @@ import { buildLoopMarketDetail, type LoopMarketDetail } from "./detail"
 import { buildLoopPageData, EMPTY_LOOP_PAGE } from "./read-model"
 import type { LoopMarket, LoopPageData } from "./types"
 import { isSandboxRequest } from "@/app/lib/network-mode/server"
-import { fixtureLine } from "@/app/lib/market-fixtures"
+import { fixtureLine, withUtilizationFeedFixture } from "@/app/lib/market-fixtures"
+import type { AssetDetail } from "@/app/lib/borrow-detail/types"
 
 async function fetchSandboxLoopMarkets(): Promise<LoopMarket[]> {
   const [{ sandboxServerQuery }, { sandboxLoopMarkets }] = await Promise.all([
@@ -106,9 +107,14 @@ export async function fetchLoopMarketDetail(slug: string): Promise<LoopMarketDet
     const bandDocs = docs.filter((doc): doc is NonNullable<typeof doc> => doc != null)
     if (bandDocs.length === 0) return null
     const pool = poolRaw ? { ...poolRaw, ...feeds } : null
-    const asset = pool
-      ? await getAssetDetailFromConvex(`${pool.row.spoke}:${parsed.debtSymbol}`).catch(() => null)
-      : null
+    const debtRow = pool
+      ? borrow?.borrowableAssets.find(
+          (entry) =>
+            entry.symbol.toLowerCase() === parsed.debtSymbol.toLowerCase() &&
+            entry.spokeId.toLowerCase() === pool.row.spoke.toLowerCase(),
+        )
+      : undefined
+    const asset = debtRow ? await debtAssetDetail(debtRow.id) : null
     const bands = buildCollateralBands(collateral as unknown as CollateralMarketDoc[], {
       chainId: named.chainId,
       pool: named.poolId,
@@ -141,6 +147,24 @@ export async function fetchLoopMarketDetail(slug: string): Promise<LoopMarketDet
     if (isNoDeploymentError(error)) return null
     reportServerFetchFailure("fetchLoopMarketDetail", error, { product: "loop", slug, query: "loop.market" })
     throw new Error("Market data is unavailable. Please try again.", { cause: error })
+  }
+}
+
+/** The debt asset's Borrow detail with the charts its Borrow page draws: Utilization and Draw cap read the debt's own figures. */
+async function debtAssetDetail(id: string): Promise<AssetDetail | null> {
+  const [asset, feeds] = await Promise.all([
+    getAssetDetailFromConvex(id).catch(() => null),
+    loadMarketHeroHistory("asset", id),
+  ])
+  if (!asset) return null
+  return {
+    ...asset,
+    ...feeds,
+    heroUtilizationFeed: withUtilizationFeedFixture(feeds.heroUtilizationFeed, {
+      fixture: asset.row.fixture,
+      symbol: asset.hero.symbol,
+      utilizationPct: asset.row.utilization,
+    }),
   }
 }
 
