@@ -2920,7 +2920,7 @@ const dict: TranslationDictionary = {
   "Avana can change the rate, but never above 25 bps (0.25%) without a new governance vote.": "Avana oranı değiştirebilir, ancak yeni bir yönetişim oylaması olmadan asla 25 bps'nin (%0,25) üstüne çıkmaz.",
   "Equity": "Özsermaye",
   "Loading dashboard…": "Panel yükleniyor…",
-  "Health": "Sağlık faktörü",
+  "Health": "Sağlık",
   "One more second, your last LP is on its way.": "Bir saniye daha, son LP'n yolda.",
   "Spoken like an LP, {name}. Your last {dex} position is on its way.": "Tam bir LP gibi konuştun, {name}. Son {dex} pozisyonun yolda.",
   "Spoke borrowed": "Spoke borcu",

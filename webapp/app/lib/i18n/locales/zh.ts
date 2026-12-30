@@ -2927,7 +2927,7 @@ const dict: TranslationDictionary = {
   "Avana can change the rate, but never above 25 bps (0.25%) without a new governance vote.": "Avana 可以调整费率，但未经新的治理投票，绝不会超过 25 bps（0.25%）。",
   "Equity": "净值",
   "Loading dashboard…": "正在加载总览…",
-  "Health": "健康因子",
+  "Health": "健康",
   "One more second, your last LP is on its way.": "再等一秒，你的最后一个 LP 马上就到。",
   "Spoken like an LP, {name}. Your last {dex} position is on its way.": "{name}，真不愧是 LP。你在 {dex} 的最后一个仓位马上就到。",
   "Spoke borrowed": "Spoke 借款",

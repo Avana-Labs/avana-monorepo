@@ -2913,7 +2913,7 @@ const dict: TranslationDictionary = {
   "Avana can change the rate, but never above 25 bps (0.25%) without a new governance vote.": "Avana दर बदल सकता है, लेकिन नए गवर्नेंस वोट के बिना कभी 25 bps (0.25%) से ऊपर नहीं।",
   "Equity": "इक्विटी",
   "Loading dashboard…": "डैशबोर्ड लोड हो रहा है…",
-  "Health": "हेल्थ फ़ैक्टर",
+  "Health": "हेल्थ",
   "One more second, your last LP is on its way.": "बस एक सेकंड, आपका आख़िरी LP आ रहा है।",
   "Spoken like an LP, {name}. Your last {dex} position is on its way.": "बिल्कुल LP जैसी बात, {name}। आपकी आख़िरी {dex} पोज़िशन आ रही है।",
   "Spoke borrowed": "Spoke उधार",

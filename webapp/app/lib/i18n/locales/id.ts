@@ -2923,7 +2923,7 @@ const dict: TranslationDictionary = {
   "Avana can change the rate, but never above 25 bps (0.25%) without a new governance vote.": "Avana dapat mengubah tarifnya, tetapi tidak pernah di atas 25 bps (0,25%) tanpa pemungutan suara tata kelola baru.",
   "Equity": "Ekuitas",
   "Loading dashboard…": "Memuat dasbor…",
-  "Health": "Health factor",
+  "Health": "Kesehatan",
   "One more second, your last LP is on its way.": "Sebentar lagi, LP terakhirmu sedang dalam perjalanan.",
   "Spoken like an LP, {name}. Your last {dex} position is on its way.": "Bicara seperti LP sejati, {name}. Posisi {dex} terakhirmu sedang dalam perjalanan.",
   "Spoke borrowed": "Pinjaman Spoke",

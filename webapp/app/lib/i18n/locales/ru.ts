@@ -2928,7 +2928,7 @@ const dict: TranslationDictionary = {
   "Avana can change the rate, but never above 25 bps (0.25%) without a new governance vote.": "Avana может менять ставку, но не выше 25 bps (0,25%) без нового голосования по управлению.",
   "Equity": "Капитал",
   "Loading dashboard…": "Загрузка кабинета…",
-  "Health": "Фактор здоровья",
+  "Health": "Здоровье",
   "One more second, your last LP is on its way.": "Ещё секунду, ваш последний LP уже в пути.",
   "Spoken like an LP, {name}. Your last {dex} position is on its way.": "Сказано как настоящий LP, {name}. Ваша последняя позиция {dex} уже в пути.",
   "Spoke borrowed": "Заём Spoke",

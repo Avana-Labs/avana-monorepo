@@ -2889,7 +2889,7 @@ const dict: TranslationDictionary = {
   "Avana can change the rate, but never above 25 bps (0.25%) without a new governance vote.": "يمكن لـ Avana تغيير النسبة، لكن لا تتجاوز 25 نقطة أساس (0.25%) دون تصويت حوكمة جديد.",
   "Equity": "حقوق الملكية",
   "Loading dashboard…": "جارٍ تحميل لوحة التحكم…",
-  "Health": "عامل الصحة",
+  "Health": "الصحة",
   "One more second, your last LP is on its way.": "ثانية واحدة بعد، آخر LP لديك في الطريق.",
   "Spoken like an LP, {name}. Your last {dex} position is on its way.": "كلام مزوّد سيولة حقيقي يا {name}. آخر مركز لك على {dex} في الطريق.",
   "Spoke borrowed": "اقتراض الـ Spoke",

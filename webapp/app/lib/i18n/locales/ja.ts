@@ -2946,7 +2946,7 @@ const dict: TranslationDictionary = {
   "Avana can change the rate, but never above 25 bps (0.25%) without a new governance vote.": "Avana は料率を変更できますが、新たなガバナンス投票なしに 25 bps（0.25%）を超えることはありません。",
   "Equity": "純資産",
   "Loading dashboard…": "ダッシュボードを読み込み中…",
-  "Health": "ヘルスファクター",
+  "Health": "ヘルス",
   "One more second, your last LP is on its way.": "あと1秒、最後の LP がまもなく届きます。",
   "Spoken like an LP, {name}. Your last {dex} position is on its way.": "さすが LP ですね、{name}さん。最後の {dex} ポジションがまもなく届きます。",
   "Spoke borrowed": "Spokeの借入",

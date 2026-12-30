@@ -2885,7 +2885,7 @@ const dict: TranslationDictionary = {
   "Avana can change the rate, but never above 25 bps (0.25%) without a new governance vote.": "Avana는 요율을 바꿀 수 있지만, 새 거버넌스 투표 없이 25 bps(0.25%)를 넘지 않아요.",
   "Equity": "순자산",
   "Loading dashboard…": "대시보드 로딩 중…",
-  "Health": "헬스 팩터",
+  "Health": "헬스",
   "One more second, your last LP is on its way.": "1초만요, 마지막 LP가 오고 있어요.",
   "Spoken like an LP, {name}. Your last {dex} position is on its way.": "역시 LP답네요, {name}님. 마지막 {dex} 포지션이 오고 있어요.",
   "Spoke borrowed": "Spoke 차입액",
