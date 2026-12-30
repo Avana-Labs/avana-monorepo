@@ -58,11 +58,24 @@ export function AskAICitationChip({ n }: { n: number }) {
   const { sources } = useContext(AskAIAnswerContext)
   const source = sources.find((entry) => entry.n === n)
   const [open, setOpen] = useState(false)
+  // Near the column's far edge the card opens toward the text instead, so it is never cut off.
+  const [alignEnd, setAlignEnd] = useState(false)
   const ref = useRef<HTMLSpanElement>(null)
+  const toggle = () => {
+    const chip = ref.current?.getBoundingClientRect()
+    const column = ref.current?.closest("p, li, td, div")?.getBoundingClientRect()
+    if (chip && column) setAlignEnd(document.dir === "rtl" ? chip.right - 256 < column.left : chip.left + 256 > column.right)
+    setOpen(!open)
+  }
   useEffect(() => {
     if (!open) return
     const close = (event: Event) => {
-      if (event instanceof KeyboardEvent ? event.key === "Escape" : !ref.current?.contains(event.target as Node)) setOpen(false)
+      if (event instanceof KeyboardEvent) {
+        if (event.key !== "Escape") return
+        // Esc closes the card only, not the Ask AI page behind it.
+        event.preventDefault()
+        setOpen(false)
+      } else if (!ref.current?.contains(event.target as Node)) setOpen(false)
     }
     document.addEventListener("pointerdown", close)
     document.addEventListener("keydown", close)
@@ -85,7 +98,7 @@ export function AskAICitationChip({ n }: { n: number }) {
         type="button"
         aria-label={t("Source {n}").replace("{n}", String(n))}
         aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        onClick={toggle}
         className={cn(chip, "transition-colors hover:bg-hover hover:text-foreground", open && "bg-hover text-foreground")}
         data-testid="ask-ai-citation"
       >
@@ -95,7 +108,10 @@ export function AskAICitationChip({ n }: { n: number }) {
         <span
           role="dialog"
           aria-label={source.title}
-          className="absolute start-0 top-full z-30 mt-1.5 flex w-64 max-w-[80vw] flex-col gap-1 rounded-radius-xl border border-border bg-popover p-3 text-start text-[13px] leading-5 text-popover-foreground shadow-md"
+          className={cn(
+            "absolute top-full z-30 mt-1.5 flex w-64 max-w-[80vw] flex-col gap-1 rounded-radius-xl border border-border bg-popover p-3 text-start text-[13px] leading-5 text-popover-foreground shadow-md",
+            alignEnd ? "end-0" : "start-0",
+          )}
           data-testid="ask-ai-citation-source"
         >
           <span className="truncate text-[12px] text-muted-foreground">{source.domain}</span>
