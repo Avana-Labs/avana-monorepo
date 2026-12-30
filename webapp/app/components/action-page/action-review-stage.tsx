@@ -50,7 +50,6 @@ export function ActionReviewStage({
   leadRows: leadRowsProp,
   leadBeforeAfter = false,
   contextCard,
-  previewTitle,
 }: {
   title: string
   preview: ActionPreviewUi
@@ -75,8 +74,6 @@ export function ActionReviewStage({
   leadRows?: ActionMetricRow[]
   leadBeforeAfter?: boolean
   contextCard?: ReactNode
-  /** The line over the rows; "Summary" for an action that leaves no position (a swap, a claim, a redemption). */
-  previewTitle?: string
 }) {
   const { t } = useTranslation()
   const failure = useSyncExternalStore(subscribeActionFailure, actionFailure, () => null)
@@ -189,7 +186,6 @@ export function ActionReviewStage({
 
       {/* One list, the changed facts first: two lists left a gap between them that read as something missing. */}
       <PositionPreview
-        title={previewTitle ?? (buy || isClaimReview ? "Summary" : "Position preview")}
         rows={[
           ...(leadRows ?? []),
           ...(!isClaimReview

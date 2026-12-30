@@ -22,8 +22,6 @@ describe("support topics, the swap price line and the wallet dialog's words", ()
   it.each(CODES)("%s has them all", async (code) => {
     const dict = ((await import(`../locales/${code}.ts`)) as { default: TranslationDictionary }).default
     for (const key of KEYS) expect(dict[key], key).toBeTruthy()
-    expect(dict["Quote is {pct}% above the market price"]).toContain("{pct}")
-    expect(dict["Quote is {pct}% below the market price"]).toContain("{pct}")
     expect(dict["$1,000 of {pair}"]).toContain("{pair}")
     for (const key of ["By connecting your wallet, you agree to the", "Terms of Service", "and", "Privacy Policy", "Unlimited"]) {
       expect(dict[key], key).toBeTruthy()

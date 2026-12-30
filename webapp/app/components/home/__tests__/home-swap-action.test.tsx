@@ -316,38 +316,3 @@ it("a link that names only the Buy token sells a token the wallet holds", () => 
   expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveAccessibleName(/^Buy asset:\s*ETH$/)
 })
 
-it("says in one line when the quote is far from the market price, and nothing when it is not", async () => {
-  for (const [ethPrice, shown] of [
-    [sandboxBaselinePriceUsd("ETH") * 0.9, true],
-    [sandboxBaselinePriceUsd("ETH"), false],
-  ] as const) {
-    const engine = new MockSwapProvider()
-    const quote = vi.fn((request: Record<string, unknown>) => engine.getQuote({ ...(request as never), walletId: "w" }))
-    const session = {
-      walletId: "w",
-      isHydrated: true,
-      swapsAvailable: true,
-      walletBalances: [{ id: "w:eth", walletId: "w", assetId: "eth", amount: 7.5, sourceType: "wallet" }],
-      transactionHistory: [],
-      requiresApproval: () => false,
-      approve: vi.fn(),
-      hydrateBalances: vi.fn(),
-      ...sandboxSwapCalls({ getQuote: quote, getIndicativeQuote: quote, executeSwap: vi.fn() }),
-    } as never
-    render(
-      <TokenPricesContext.Provider value={{ eth: ethPrice, usdc: sandboxBaselinePriceUsd("USDC") }}>
-        <SwapSessionContext.Provider value={session}>
-          <HomeSwapAction />
-        </SwapSessionContext.Provider>
-      </TokenPricesContext.Provider>,
-    )
-    fireEvent.click(screen.getByRole("button", { name: /^Buy asset/ }))
-    const picker = await screen.findByRole("dialog")
-    fireEvent.click(within(picker).getByRole("option", { name: "USD Coin (USDC)" }))
-    fireEvent.change(screen.getByRole("textbox", { name: "Sell" }), { target: { value: "1" } })
-    await screen.findByTestId("swap-quote-summary-toggle", undefined, { timeout: 3000 })
-    if (shown) expect(screen.getByTestId("swap-price-notice")).toHaveTextContent(/^Quote is [\d.,]+% above the market price$/)
-    else expect(screen.queryByTestId("swap-price-notice")).toBeNull()
-    cleanup()
-  }
-})

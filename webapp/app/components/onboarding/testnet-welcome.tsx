@@ -373,7 +373,7 @@ export function TestnetWelcome({
   if (screen === "complete" || screen === "finishing") {
     const done = screen === "complete"
     return (
-      <OnboardingCard data-testid="testnet-welcome" data-state={screen} className="self-center text-center">
+      <OnboardingCard data-testid="testnet-welcome" data-state={screen} className="flex min-h-[calc(100dvh-13rem)] flex-col justify-center self-center text-center">
         <div
           key="opening"
           className={cn("pb-16", reveal)}
@@ -381,8 +381,10 @@ export function TestnetWelcome({
           aria-busy={done ? undefined : true}
           data-testid={done ? "onboarding-opening" : "onboarding-finishing"}
         >
-          <LogoUnfolds once={!turning} />
-          <Headline title={done ? t("Welcome to {network}").replace("{network}", networkName) : t("Almost there…")} center />
+          <LogoUnfolds once={!turning} className="h-48 w-[341px] sm:h-60 sm:w-[427px]" />
+          <h1 className="text-[24px] font-medium leading-[1.2] tracking-[-0.02em] text-foreground md:text-[30px]">
+            {done ? t("Welcome to {network}").replace("{network}", networkName) : t("Almost there…")}
+          </h1>
         </div>
       </OnboardingCard>
     )

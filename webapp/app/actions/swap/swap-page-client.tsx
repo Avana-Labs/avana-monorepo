@@ -24,8 +24,6 @@ import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
 import { PercentChips, QuickPickIcons, fractionAmount } from "@/app/components/action-page/field-quick-chips"
 import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
-import { SwapPriceNotice } from "@/app/components/action-page/swap-price-notice"
-import { quoteDeviation } from "@/app/lib/swap-system/quote-deviation"
 import { useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
 import { useSwapWalletSteps } from "@/app/lib/swap-system/use-swap-wallet-steps"
 import { feeUsdLabel } from "@/app/lib/action-system/wallet-flow"
@@ -506,9 +504,6 @@ export function SwapPageClient({
     swap.balancesLoaded && !validation.valid && inputAsset && validation.reason && validation.reason !== "invalid_amount"
       ? swapRestrictionLabel(validation.reason, inputAsset, t, formatAmount, NATIVE_GAS_RESERVE_ETH)
       : null
-  const deviation = restriction
-    ? null
-    : quoteDeviation({ inputAmount: quoteAmount, outputAmount: steadyOutput, inputPriceUsd, outputPriceUsd, impactPct: priceImpactPct })
   const canFlip = Boolean(inputAssetId && outputAssetId) && !(noEthSells && outputAsset?.isNative)
   const flipTokens = () => {
     if (!canFlip || !inputAssetId || !outputAssetId) return
@@ -691,7 +686,6 @@ export function SwapPageClient({
               {outcome.message}
             </div>
           ) : null}
-          <SwapPriceNotice deviation={deviation} />
           {/* One action button only: the page's close (x) leaves it (decision 11). */}
           <ActionMainButton
             state={buttonState}

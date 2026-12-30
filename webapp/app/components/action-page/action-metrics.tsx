@@ -278,8 +278,8 @@ function PreviewDivider({ title }: { title: string }) {
 /** A review's rows that stay longest, the first named last to go: the health factor and what the action costs. */
 const KEPT_ROW_IDS: readonly string[] = ["hf", "health-factor", "summary-claim-total", "summary-fee", "summary-network-cost"]
 
-/** A review's facts as pro.aave.com shows them: a "Position preview" line ("Summary" for an action with no position), then one bordered card of before → after rows in its names and order (`orderPreviewRows`), the health factor a row among them and the fees last. */
-export function PositionPreview({ rows, title = "Position preview" }: { rows: ActionMetricRow[]; title?: string }) {
+/** A review's facts as pro.aave.com shows them: a "Summary" line, then one bordered card of before → after rows in its names and order (`orderPreviewRows`), the health factor a row among them and the fees last. */
+export function PositionPreview({ rows, title = "Summary" }: { rows: ActionMetricRow[]; title?: string }) {
   if (rows.length === 0) return null
   return (
     <section data-testid="action-summary">

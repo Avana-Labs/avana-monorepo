@@ -14,8 +14,6 @@ import { useCallback, useContext, useEffect, useMemo, useState, useRef } from "r
 import { preloadedComponent } from "@/app/components/preloaded-component"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
-import { SwapPriceNotice } from "@/app/components/action-page/swap-price-notice"
-import { quoteDeviation } from "@/app/lib/swap-system/quote-deviation"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
 import { PercentChips, QuickPickIcons, fractionAmount } from "@/app/components/action-page/field-quick-chips"
 import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
@@ -543,9 +541,6 @@ export function HomeSwapAction({
     !validation.valid && inputAsset && validation.reason !== "invalid_amount" && validation.reason !== "unsupported_asset"
       ? swapRestrictionLabel(validation.reason, inputAsset, t, formatAmount, NATIVE_GAS_RESERVE_ETH)
       : null
-  const deviation = restriction
-    ? null
-    : quoteDeviation({ inputAmount: quoteAmount, outputAmount: steadyOutput, inputPriceUsd, outputPriceUsd, impactPct: priceImpactPct })
 
   const buttonState = swapButtonState({
     access: accessLabel ? { label: accessLabel, href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick } : null,
@@ -705,7 +700,6 @@ export function HomeSwapAction({
             </div>
           ) : null}
 
-          <SwapPriceNotice deviation={deviation} />
           <ActionMainButton
             state={buttonState}
             vars={{ symbol: inputAsset?.symbol, pct: impactPctLabel(priceImpactPct) }}
