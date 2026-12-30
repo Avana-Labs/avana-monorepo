@@ -63,10 +63,11 @@ describe("useAskAIProjects", () => {
     rerender(<Probe network="sepolia" />)
     expect(latest?.listProps.projects?.map((project) => project.projectId)).toEqual(["p-uni"])
     expect(latest?.listProps.expandedProjectIds).toEqual(["p-uni"])
-    // The list names no network.
-    expect(state.listArgs).toContainEqual({})
-    expect(state.listArgs).not.toContainEqual({ network: "sandbox" })
-    expect(state.listArgs).not.toContainEqual({ network: "sepolia" })
+    // The read still sends the page's network: a backend from before the one list rejects a read without it,
+    // and Projects would vanish from the sidebar.
+    expect(state.listArgs).toContainEqual({ network: "sandbox" })
+    expect(state.listArgs).toContainEqual({ network: "sepolia" })
+    expect(state.listArgs).not.toContainEqual({})
   })
 
   it("creates on this network, moves a chat and opens its project, and clears a deleted project's draft", async () => {

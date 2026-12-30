@@ -22,9 +22,12 @@ class ProjectsBoundary extends React.Component<{ children: React.ReactNode }, { 
   }
 }
 
-/** One project list on every network. */
-function ProjectsQuery({ onData }: { onData: (rows: AskAIProjectSummary[]) => void }) {
-  const rows = useQuery(api.askAI.listProjects, {})
+/**
+ * One project list on every network. The network still goes along: a backend from before the one list needs it,
+ * and without it the read fails and Projects vanish from the sidebar until both are deployed.
+ */
+function ProjectsQuery({ network, onData }: { network: AskAINetwork; onData: (rows: AskAIProjectSummary[]) => void }) {
+  const rows = useQuery(api.askAI.listProjects, { network })
   React.useEffect(() => {
     if (rows) onData(rows.map((row) => ({ projectId: String(row.projectId), name: row.name })))
   }, [rows, onData])
@@ -102,7 +105,7 @@ export function useAskAIProjects(network: AskAINetwork) {
   const source = (
     <>
       <ProjectsBoundary>
-        <ProjectsQuery onData={onProjects} />
+        <ProjectsQuery network={network} onData={onProjects} />
       </ProjectsBoundary>
       {expandedIds.map((projectId) => (
         <ProjectsBoundary key={projectId}>
