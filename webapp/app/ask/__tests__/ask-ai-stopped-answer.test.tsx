@@ -169,6 +169,21 @@ describe("an answer marked helpful", () => {
     expect(window.localStorage.getItem("avana.ask-ai.helpful")).toBe("[]")
   })
 
+  it("thumbs down sends the report on one click, with no form", async () => {
+    queue.parts = [{ messageId: "a1", parts: {} }]
+    asked({ text: "Your health factor is 2.1.", status: "success" })
+    render(<AskAIPageClient />)
+    const down = screen.getByRole("button", { name: "Report a problem with this answer" })
+    await act(async () => fireEvent.click(down))
+    expect(mutation).toHaveBeenCalledWith(expect.objectContaining({ messageId: "a1", categories: ["Not helpful"] }))
+    expect(down).toHaveAttribute("aria-pressed", "true")
+    expect(screen.queryByText("What went wrong?")).toBeNull()
+    // Pressed again: nothing more is sent.
+    mutation.mockClear()
+    await act(async () => fireEvent.click(down))
+    expect(mutation).not.toHaveBeenCalled()
+  })
+
   it("the composer reads one placeholder", () => {
     asked({ text: "Your health factor is 2.1.", status: "success" })
     render(<AskAIPageClient />)

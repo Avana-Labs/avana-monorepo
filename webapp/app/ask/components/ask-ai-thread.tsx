@@ -49,7 +49,6 @@ import { ASK_AI_CONFIG } from "@/convex/lib/askAI/config"
 import { Chart } from "@/components/elements/chart"
 import { ErrorState } from "@/components/elements/error-state"
 import { AskAIPausedNote } from "./ask-ai-paused-note"
-import { FeedbackDialog } from "@/components/elements/feedback-dialog"
 import {
   Composer as ElementComposer,
   ComposerActions,
@@ -84,7 +83,6 @@ import { AskAIFinancialResultCard, type AskAIFinancialResult } from "./ask-ai-fi
 import type { AskAiRun } from "@/convex/lib/askAI/modeRun"
 import { askAIQuestionTops, askAITableUnderPill, isAskAIThreadAtBottom, previousAskAIQuestionTop } from "./ask-ai-phone-scroll"
 
-const FEEDBACK_REASONS = ["Incorrect", "Outdated data", "Not helpful", "Missing context", "Unsafe", "Other"]
 
 /** Answers marked helpful on this device: the pressed thumb's first paint on a reload, until the server's feedback (the same on every device) is read. */
 const HELPFUL_KEY = "avana.ask-ai.helpful"
@@ -527,10 +525,6 @@ function DirectAssistantMessage({
   const [mountedAt] = useState(() => Date.now())
   const live = latest && message.createdAt instanceof Date && mountedAt - message.createdAt.getTime() < LIVE_CARD_MS
   const submitFeedback = useMutation(api.askAI.submitFeedback)
-  const [feedbackOpen, setFeedbackOpen] = useState(false)
-  const [selected, setSelected] = useState<string[]>([])
-  const [note, setNote] = useState("")
-  const [sent, setSent] = useState(false)
   const [copied, setCopied] = useState(false)
   // The thumb pressed: this tab's click first, else the server's stored feedback (the same on any device), else this
   // device's note while the saved parts are still being read.
@@ -538,23 +532,11 @@ function DirectAssistantMessage({
   const [helpfulClick, setHelpfulClick] = useState<boolean | null>(null)
   const [markedHere] = useState(() => wasMarkedHelpful(message.id))
   const helpful = helpfulClick ?? (stored !== undefined ? stored === "helpful" : markedHere)
-  const reported = helpfulClick !== true && stored === "reported"
+  // This tab's thumbs-down (helpfulClick false) or the server's stored one.
+  const reported = helpfulClick === false || (helpfulClick !== true && stored === "reported")
   useEffect(() => {
     if (stored !== undefined) rememberHelpful(message.id, stored === "helpful")
   }, [message.id, stored])
-  // Esc with the report form open closes the form only: this runs before the page's own Esc (which leaves Ask AI) and
-  // marks the key as handled.
-  const formOpen = feedbackOpen && !sent
-  useEffect(() => {
-    if (!formOpen) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return
-      event.preventDefault()
-      setFeedbackOpen(false)
-    }
-    window.addEventListener("keydown", onKeyDown, true)
-    return () => window.removeEventListener("keydown", onKeyDown, true)
-  }, [formOpen])
   const [playing, setPlaying] = useState(() => message.status?.type === "running")
   const copyResetRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => void (copyResetRef.current && clearTimeout(copyResetRef.current)), [])
@@ -658,7 +640,7 @@ function DirectAssistantMessage({
         ) : null}
         {complete && persisted && !playing && responseText.trim() ? (
           <div className="-mt-2 flex flex-col items-start gap-2">
-            <div className={cn("-ms-1.5 flex items-center gap-0.5 text-muted-foreground", !feedbackOpen && !sent && ON_HOVER_CLASS)} data-testid="ask-ai-message-actions">
+            <div className={cn("-ms-1.5 flex items-center gap-0.5 text-muted-foreground", ON_HOVER_CLASS)} data-testid="ask-ai-message-actions">
               {/* The icons stay while the report form is open: the thumb that opened it closes it again. */}
               <button
                 type="button"
@@ -704,19 +686,19 @@ function DirectAssistantMessage({
                 type="button"
                 aria-label={t("Report a problem with this answer")}
                 aria-pressed={reported}
-                aria-expanded={feedbackOpen || sent}
+                disabled={!threadId}
+                // One click sends the report: no form. The team gets it as it gets the support form's requests.
                 onClick={() => {
-                  if (feedbackOpen || sent) {
-                    setFeedbackOpen(false)
-                    if (sent) {
-                      setSent(false)
-                      setSelected([])
-                      setNote("")
-                    }
-                  } else setFeedbackOpen(true)
+                  if (!threadId || reported) return
+                  setHelpfulClick(false)
+                  rememberHelpful(message.id, false)
+                  submitFeedback({ threadId, messageId: message.id, categories: ["Not helpful"] }).catch(() => {
+                    setHelpfulClick(null)
+                    rememberHelpful(message.id, stored === "helpful")
+                  })
                 }}
                 className={cn(
-                  "inline-flex size-7 items-center justify-center rounded-md hover:bg-muted hover:text-foreground",
+                  "inline-flex size-7 items-center justify-center rounded-md hover:bg-muted hover:text-foreground disabled:opacity-50",
                   reported && "text-foreground",
                 )}
               >
@@ -724,28 +706,6 @@ function DirectAssistantMessage({
               </button>
               <DirectMessageTimestamp createdAt={message.createdAt} align="inline" />
             </div>
-            {feedbackOpen || sent ? (
-              <FeedbackDialog
-                reasons={FEEDBACK_REASONS}
-                selected={selected}
-                note={note}
-                sent={sent}
-                onToggleReason={(reason) =>
-                  setSelected((current) =>
-                    current.includes(reason) ? current.filter((item) => item !== reason) : [...current, reason],
-                  )
-                }
-                onNoteChange={setNote}
-                onSubmit={async () => {
-                  if (!threadId) return
-                  await submitFeedback({ threadId, messageId: message.id, categories: selected, note })
-                  // A report replaces the answer's thumbs up on the server (one row an answer).
-                  setHelpfulClick(false)
-                  rememberHelpful(message.id, false)
-                  setSent(true)
-                }}
-              />
-            ) : null}
             {followUp && onFollowUp ? (
               <button
                 type="button"

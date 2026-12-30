@@ -6,7 +6,7 @@
 import { register as registerAgent } from "@convex-dev/agent/test"
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
 import { convexTest } from "convex-test"
-import { describe, expect, test } from "vitest"
+import { afterEach, describe, expect, test, vi } from "vitest"
 import { api } from "../../convex/_generated/api"
 import schema from "../../convex/schema"
 
@@ -36,4 +36,26 @@ describe("an answer's thumb", () => {
     const given = Object.fromEntries(rows.map((row) => [row.messageId, "feedback" in row ? row.feedback : undefined]))
     expect(given).toEqual({ a1: "helpful", a2: "reported", a3: undefined })
   })
+
+  test("a thumbs down emails the team once, as a support request does", async () => {
+    vi.stubEnv("RESEND_API_KEY", "test-key")
+    vi.stubEnv("SUPPORT_NOTIFY_EMAIL", "team@example.com")
+    const t = askAITest()
+    const owner = t.withIdentity({ subject: "ask-guest:report" })
+    const { threadId } = await owner.mutation(api.askAI.create, {})
+    await t.run((ctx) => ctx.db.insert("askAIMessageParts", { threadId, messageId: "a1", parts: {}, createdAt: 1 }))
+    const scheduled = () => t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect())
+    await owner.mutation(api.askAI.submitFeedback, { threadId, messageId: "a1", categories: ["Helpful"] })
+    expect(await scheduled()).toHaveLength(0)
+    await owner.mutation(api.askAI.submitFeedback, { threadId, messageId: "a1", categories: ["Not helpful"] })
+    await owner.mutation(api.askAI.submitFeedback, { threadId, messageId: "a1", categories: ["Not helpful"] })
+    const jobs = await scheduled()
+    expect(jobs).toHaveLength(1)
+    expect(jobs[0]?.name).toContain("notifyAnswerReport")
+    expect(jobs[0]?.args[0]).toMatchObject({ threadId, messageId: "a1", reasons: ["Not helpful"] })
+  })
+})
+
+afterEach(() => {
+  vi.unstubAllEnvs()
 })

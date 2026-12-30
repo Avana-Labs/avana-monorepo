@@ -53,6 +53,30 @@ export async function sendTeamEmail(email: { subject: string; text: string; repl
 
 const EMAIL_RE = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/
 
+/** A thumbs-down on an Ask AI answer, as the team's email: the same inbox as support requests. */
+export function answerReportEmail(r: {
+  wallet?: string
+  threadId: string
+  messageId: string
+  reasons: string[]
+  note?: string
+  answer?: string | null
+  createdAt: number
+}): { subject: string; text: string } {
+  const text = [
+    `Ask AI answer reported — ${new Date(r.createdAt).toISOString()}`,
+    "",
+    `Reason: ${r.reasons.join(", ") || "none given"}`,
+    `Wallet: ${r.wallet ?? "not signed in"}`,
+    `Chat: ${r.threadId}`,
+    `Answer: ${r.messageId}`,
+    ...(r.note ? ["", r.note] : []),
+    "",
+    r.answer ? r.answer.slice(0, 4_000) : "(The answer's words could not be read.)",
+  ].join("\n")
+  return { subject: "Avana support: Ask AI answer reported", text }
+}
+
 export function supportRequestEmail(r: {
   wallet?: string
   userEmail?: string

@@ -44,6 +44,7 @@ import { jobHasTakers, releaseGenerationSlot, shardsInUse, takeGenerationSlot, t
 import { saveTurnSnapshot, turnSnapshot } from "./lib/askAI/turnSnapshot"
 import { withoutProviderData } from "./lib/askAI/providerData"
 import { normalizeWallet, tryNormalizeWallet } from "./lib/wallet"
+import { emailSettings } from "./lib/supportEmail"
 
 type AskAICtx = QueryCtx | MutationCtx
 
@@ -647,6 +648,21 @@ export const answerTextForSpeech = internalQuery({
     const wordsId = parts?.threadId === threadId && parts.answerMessageId ? parts.answerMessageId : messageId
     const [message] = await ctx.runQuery(components.agent.messages.getMessagesByIds, { messageIds: [wordsId] }).catch(() => [null])
     if (!message || message.threadId !== threadId || message.message?.role !== "assistant") return null
+    return typeof message.text === "string" && message.text.trim() ? message.text : null
+  },
+})
+
+/** A reported answer's words for the team's email (support.notifyAnswerReport): internal, run after the owner reported it. */
+export const reportedAnswerText = internalQuery({
+  args: { threadId: v.string(), messageId: v.string() },
+  handler: async (ctx, { threadId, messageId }): Promise<string | null> => {
+    const parts = await ctx.db
+      .query("askAIMessageParts")
+      .withIndex("by_message", (q) => q.eq("messageId", messageId))
+      .unique()
+    const wordsId = parts?.threadId === threadId && parts.answerMessageId ? parts.answerMessageId : messageId
+    const [message] = await ctx.runQuery(components.agent.messages.getMessagesByIds, { messageIds: [wordsId] }).catch(() => [null])
+    if (!message || message.threadId !== threadId) return null
     return typeof message.text === "string" && message.text.trim() ? message.text : null
   },
 })
@@ -1482,6 +1498,19 @@ export const submitFeedback = mutation({
       .withIndex("by_owner_message", (q) => q.eq("ownerSubject", ownerSubject).eq("messageId", messageId))
       .unique()
     const now = Date.now()
+    // A thumbs-down reaches the team as the support form does (an email), once an answer: pressing it again sends none.
+    const reported = feedbackGiven(cleanCategories) === "reported"
+    if (reported && (!existing || feedbackGiven(existing.categories) !== "reported") && emailSettings()) {
+      const wallet = await getSessionWallet(ctx).catch(() => null)
+      await ctx.scheduler.runAfter(0, internal.support.notifyAnswerReport, {
+        ...(wallet ? { wallet: normalizeWallet(wallet) } : {}),
+        threadId,
+        messageId,
+        reasons: cleanCategories,
+        ...(cleanNote ? { note: cleanNote } : {}),
+        createdAt: now,
+      })
+    }
     if (existing) {
       await ctx.db.patch(existing._id, { categories: cleanCategories, note: cleanNote, updatedAt: now })
       return existing._id
