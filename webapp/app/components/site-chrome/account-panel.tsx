@@ -36,11 +36,11 @@ const ICON_BUTTON_CLASS =
   "inline-flex shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40"
 
 export const QUICK_ACTION_TILE_CLASS =
-  "flex min-h-[60px] w-full min-w-0 flex-col items-start justify-between gap-2 break-words rounded-radius-control bg-[hsl(var(--tile))] p-2 text-left text-[12px] leading-4 text-foreground outline-none transition-colors hover:bg-brand hover:text-white focus-visible:ring-2 focus-visible:ring-brand/40 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-[hsl(var(--brand))] [&:hover_svg]:text-white"
+  "flex min-h-[60px] w-full min-w-0 flex-col items-start justify-between gap-2 break-words rounded-radius-control bg-[hsl(var(--tile))] p-2 text-left text-[12px] leading-4 text-foreground outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-brand/40 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-foreground"
 
 export const QUICK_ACTION_ACCENT_TILE_CLASS = cn(
   QUICK_ACTION_TILE_CLASS,
-  "bg-brand text-white hover:bg-brand/90 [&_svg]:text-white",
+  "bg-foreground text-background hover:bg-foreground/90 [&_svg]:text-background",
 )
 
 function useModeBanner(sandbox: boolean): string | null {

@@ -144,7 +144,7 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
               {t(link.label)}
               {link.href === "/ask" ? <VoiceLiveDot className="end-0 top-1/2 -translate-y-[9px]" /> : null}
               {active && !underline.bar ? (
-                <span aria-hidden className="absolute inset-x-2 -bottom-px h-0.5 bg-brand [&:lang(pt)]:inset-x-1 [&:lang(fr)]:inset-x-1.5 xl:inset-x-[9px] xl:[&:lang(pt)]:inset-x-[9px] xl:[&:lang(fr)]:inset-x-[9px]" />
+                <span aria-hidden className="absolute inset-x-2 -bottom-px h-0.5 bg-foreground [&:lang(pt)]:inset-x-1 [&:lang(fr)]:inset-x-1.5 xl:inset-x-[9px] xl:[&:lang(pt)]:inset-x-[9px] xl:[&:lang(fr)]:inset-x-[9px]" />
               ) : null}
             </Link>
           )
@@ -154,7 +154,7 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
             aria-hidden
             data-nav-underline="current"
             className={cn(
-              "pointer-events-none absolute -bottom-px left-0 h-0.5 bg-brand transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+              "pointer-events-none absolute -bottom-px left-0 h-0.5 bg-foreground transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
               underline.bar.jump && "transition-none",
             )}
             style={{ width: underline.bar.width, transform: `translateX(${underline.bar.left}px)` }}
