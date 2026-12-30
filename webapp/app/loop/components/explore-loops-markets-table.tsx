@@ -106,7 +106,7 @@ export function loopRowFilterItem(row: LoopRow): FilterableItem {
 
 /** The Loop table's columns. */
 const LOOP_INDEX_COL = "w-7 sm:w-12"
-const LOOP_INDEX_PAD = "pl-1 pr-0 sm:pl-4 sm:pr-2"
+const LOOP_INDEX_PAD = "ps-1 pe-0 sm:ps-4 sm:pe-2"
 const LOOP_EVEN_COL = "lg:w-[var(--loop-col-lg)] xl:w-[var(--loop-col-xl)]"
 
 export const LOOP_COLUMN_CLASS = {
@@ -392,10 +392,10 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
                 </th>
                 {connected && shownFrom(tier, "lg") ? <th className="hidden px-3 lg:table-cell">{t("Your deposit")}</th> : null}
                 {shownFrom(tier, "sm") ? header("asset", t("Borrowable"), "hidden sm:table-cell") : null}
-                {shownFrom(tier, "sm") ? header("leverage", t("Leverage"), "hidden text-right sm:table-cell lg:text-left") : null}
+                {shownFrom(tier, "sm") ? header("leverage", t("Leverage"), "hidden text-end sm:table-cell lg:text-start") : null}
                 {/* Phones: a menu picking the one figure every row shows; Net APY first. */}
                 <th
-                  className="px-3 text-right lg:text-left max-md:rounded-e-lg max-sm:overflow-hidden max-sm:px-2"
+                  className="px-3 text-end lg:text-start max-md:rounded-e-lg max-sm:overflow-hidden max-sm:px-2"
                   aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}
                 >
                   <PhoneFigureMenu
@@ -416,7 +416,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
                 {shownFrom(tier, "md") ? header("capacityFilled", t("Utilization"), "hidden md:table-cell max-lg:rounded-e-lg") : null}
                 {/* Names the action column for screen readers (an empty <th> is not a header), as on Lend and Borrow. */}
                 {shownFrom(tier, "lg") ? (
-                  <th className="hidden rounded-e-lg pl-3 pr-4 text-right lg:table-cell">
+                  <th className="hidden rounded-e-lg ps-3 pe-4 text-end lg:table-cell">
                     <span className="sr-only">{t("Quick actions")}</span>
                   </th>
                 ) : null}
@@ -554,11 +554,11 @@ const LoopTableRow = React.memo(function LoopTableRow({
     </td>
     ) : null}
     {shownFrom(tier, "sm") ? (
-    <td className={cn("hidden p-0 text-right tabular-nums sm:table-cell lg:text-left", TABLE_ROW_HOVER_BG)}>
+    <td className={cn("hidden p-0 text-end tabular-nums sm:table-cell lg:text-start", TABLE_ROW_HOVER_BG)}>
       {cell(localizeFigureLabel(row.partnerRewards ?? "—"), "justify-end lg:justify-start")}
     </td>
     ) : null}
-    <td className={cn("p-0 text-right tabular-nums lg:text-left", TABLE_ROW_HOVER_BG)}>
+    <td className={cn("p-0 text-end tabular-nums lg:text-start", TABLE_ROW_HOVER_BG)}>
       {cell(
         <WindowFigureCell
           tier={tier}
@@ -591,7 +591,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
     {/* The row ends on its action, as Lend's Deposit and Borrow's Pledge do: Loop opens the market's Loop. */}
     {shownFrom(tier, "lg") ? (
     <td className={cn("hidden p-0 lg:table-cell", TABLE_ROW_HOVER_BG)} onClick={(event) => event.stopPropagation()}>
-      <div className={cn("flex items-center justify-end pl-3 pr-4", TABLE_BODY_ROW)}>
+      <div className={cn("flex items-center justify-end ps-3 pe-4", TABLE_BODY_ROW)}>
         <HoverActionGroup className="gap-2">
           <Button
             type="button"

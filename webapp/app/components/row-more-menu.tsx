@@ -21,7 +21,7 @@ export const PRODUCT_INFO_LINKS = {
 export type RowMoreProduct = keyof typeof PRODUCT_INFO_LINKS
 
 export const ROW_MORE_TRIGGER =
-  "ml-3 grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-hover data-[state=open]:text-foreground"
+  "ms-3 grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-hover data-[state=open]:text-foreground"
 
 const loadPanel = () => import("./row-more-menu-panel").then((mod) => mod.RowMoreMenuPanel)
 type PanelComponent = Awaited<ReturnType<typeof loadPanel>>

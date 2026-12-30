@@ -75,8 +75,8 @@ const FIT_PHONE_HIDDEN = { header: "max-sm:hidden", cell: "max-sm:hidden" }
 const INDEX_PHONE_AND_WIDE = "sm:max-md:hidden lg:max-xl:hidden"
 const FIT_INDEX: FitColumn = {
   col: cn("w-7 md:w-12", INDEX_PHONE_AND_WIDE),
-  header: cn("pl-1 pr-0 md:pl-4 md:pr-2", INDEX_PHONE_AND_WIDE),
-  cell: cn("pl-1 pr-0 md:pl-4 md:pr-2", INDEX_PHONE_AND_WIDE),
+  header: cn("ps-1 pe-0 md:ps-4 md:pe-2", INDEX_PHONE_AND_WIDE),
+  cell: cn("ps-1 pe-0 md:ps-4 md:pe-2", INDEX_PHONE_AND_WIDE),
 }
 const FIT_PHONE_FIGURE_COL = "w-[50%] sm:hidden"
 const FIT_COLUMNS: Record<DetailTransactionPreset, Partial<Record<DetailTransactionColumnId, FitColumn>>> = {

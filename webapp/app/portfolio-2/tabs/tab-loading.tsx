@@ -78,9 +78,9 @@ function AccountRowLoading({ cellCount }: { cellCount: number }) {
           </div>
         </td>
       ))}
-      <td className={cn(ACTION_CELL_PADDING_CLASS, "text-right", FULL_TABLE_ONLY)}>
+      <td className={cn(ACTION_CELL_PADDING_CLASS, "text-end", FULL_TABLE_ONLY)}>
         {/* The row's split button (label, divider, icon): about 104px, from Loop's 95 to Withdraw's 122. */}
-        <Skeleton className="ml-auto h-7 w-[104px] rounded-radius-control" />
+        <Skeleton className="ms-auto h-7 w-[104px] rounded-radius-control" />
       </td>
     </tr>
   )
@@ -95,7 +95,7 @@ function LpRowLoading({ cellCount, chevron }: { cellCount: number; chevron: bool
       )}
       data-testid="portfolio2-account-row-loading"
     >
-      <td className="py-2 pl-4 pr-3 max-md:w-full max-md:p-0">
+      <td className="py-2 ps-4 pe-3 max-md:w-full max-md:p-0">
         <div className="flex min-w-0 items-center gap-3">
           <Skeleton className="size-8 shrink-0 rounded-full" />
           <div className="min-w-0">
@@ -118,7 +118,7 @@ function LpRowLoading({ cellCount, chevron }: { cellCount: number; chevron: bool
           </div>
         </td>
       ))}
-      <td className="py-2 pl-0 pr-4 text-right max-md:hidden">
+      <td className="py-2 ps-0 pe-4 text-end max-md:hidden">
         <span className="inline-flex items-center justify-end gap-1.5">
           <Skeleton className="h-7 w-[88px] rounded-radius-control" />
           {chevron ? <Skeleton className="size-7 rounded-radius-sm" /> : null}

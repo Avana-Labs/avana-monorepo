@@ -3,7 +3,8 @@ import { evenGapColWidths, IDENTITY_FLOOR_PX, type EvenGapColumn, type EvenGapRo
 /**
  * Canonical desktop table geometry and typography: the app's one table format, the Loop markets table's rows: a
  * 34px header strip with 13px muted labels, 66px rows, 15px text over 13px muted captions, 32px icons.
- * Callers add horizontal padding (px-4 / pl-6 / pr-5) and `text-right` for numeric columns.
+ * Callers add horizontal padding (px-4 / ps-6 / pe-5) and `text-end` for numeric columns. Every side is a logical one
+ * (start/end, never left/right), so a right-to-left page mirrors the whole table, header labels over their cells.
  */
 export const TABLE_BASE = "text-[12px]"
 
@@ -13,14 +14,17 @@ export const TABLE_HEADER_CELL =
 /**
  * The one header strip every data table uses: a 34px band, 6px over and under its label, with
  * rounded ends and 13px regular sentence-case muted labels that never wrap. Header cells add
- * only their horizontal padding (the same as their body cells) and `text-right` on numeric
+ * only their horizontal padding (the same as their body cells) and `text-end` on numeric
  * columns. When a column hidden at some breakpoint leaves a middle cell at the strip's edge, that
  * cell rounds itself for that breakpoint (e.g. `max-md:rounded-e-lg`). The cells carry the
  * background (not the row) so the rounded ends stay round; the table needs
  * `border-separate border-spacing-0`, since cells of a collapsed table ignore border-radius.
+ * Its labels start at the reading side: left, and right on a right-to-left page, over their cells. The row names
+ * both sides rather than `text-start`: "start" is text-align's initial value, under which a browser centres every
+ * `<th>`.
  */
 export const TABLE_HEADER_ROW =
-  "h-[34px] text-left text-[13px] text-muted-foreground [&>th]:h-[34px] [&>th]:py-1.5 [&>th]:whitespace-nowrap [&>th]:bg-table-header [&>th]:align-middle [&>th]:text-[13px] [&>th]:font-normal [&>th]:!normal-case [&>th]:tracking-normal [&>th]:text-muted-foreground [&>th:first-child]:rounded-s-lg [&>th:last-child]:rounded-e-lg"
+  "h-[34px] text-left rtl:text-right text-[13px] text-muted-foreground [&>th]:h-[34px] [&>th]:py-1.5 [&>th]:whitespace-nowrap [&>th]:bg-table-header [&>th]:align-middle [&>th]:text-[13px] [&>th]:font-normal [&>th]:!normal-case [&>th]:tracking-normal [&>th]:text-muted-foreground [&>th:first-child]:rounded-s-lg [&>th:last-child]:rounded-e-lg"
 
 /** Sort direction of a sortable column. */
 export type TableSortDirection = "asc" | "desc"
@@ -69,40 +73,40 @@ export const TABLE_CELL_INDEX = "align-middle text-[15px] font-normal tabular-nu
  * `<th>` and `TABLE_INDEX_BODY` on each row's `<td>`.
  */
 export const TABLE_INDEX_COL = "hidden w-12 sm:table-column"
-export const TABLE_INDEX_HEADER = "hidden pl-4 pr-2 sm:table-cell"
-export const TABLE_INDEX_BODY = `hidden pl-4 pr-2 sm:table-cell ${TABLE_CELL_INDEX}`
+export const TABLE_INDEX_HEADER = "hidden ps-4 pe-2 sm:table-cell"
+export const TABLE_INDEX_BODY = `hidden ps-4 pe-2 sm:table-cell ${TABLE_CELL_INDEX}`
 
 /**
  * The `#` column of a detail or Portfolio table, phones included (those tables take the list
- * tables' phone look, `#` · name · one figure): 28px hugging the table's left edge on a phone, 48px from sm.
+ * tables' phone look, `#` · name · one figure): 28px hugging the table's starting edge on a phone, 48px from sm.
  */
 export const PHONE_INDEX_COL = "w-7 sm:w-12"
-export const PHONE_INDEX_HEADER = "pl-1 pr-0 sm:pl-4 sm:pr-2"
-export const PHONE_INDEX_BODY = `pl-1 pr-0 sm:pl-4 sm:pr-2 ${TABLE_CELL_INDEX}`
+export const PHONE_INDEX_HEADER = "ps-1 pe-0 sm:ps-4 sm:pe-2"
+export const PHONE_INDEX_BODY = `ps-1 pe-0 sm:ps-4 sm:pe-2 ${TABLE_CELL_INDEX}`
 
 /**
  * A detail or Portfolio table's phone figure column: phones only, right after the name, ending the row. Its
  * header is the figure menu (`PhoneFigureColumnHeader`), its cells the figure picked (`PhoneFigureColumnCell`); every
  * other figure column hides on phones (`max-sm:hidden`), so a phone row is `#` · name · one figure.
  */
-export const PHONE_FIGURE_HEADER = "pl-2 pr-4 text-right max-sm:rounded-e-lg sm:hidden"
+export const PHONE_FIGURE_HEADER = "ps-2 pe-4 text-end max-sm:rounded-e-lg sm:hidden"
 export const PHONE_FIGURE_BODY =
-  "overflow-hidden pl-2 pr-4 text-right align-middle bg-center bg-no-repeat bg-[length:100%_calc(100%-14px)] group-hover:[background-image:linear-gradient(hsl(var(--hover-overlay)),hsl(var(--hover-overlay)))] group-hover:rounded-e-radius-lg sm:hidden"
+  "overflow-hidden ps-2 pe-4 text-end align-middle bg-center bg-no-repeat bg-[length:100%_calc(100%-14px)] group-hover:[background-image:linear-gradient(hsl(var(--hover-overlay)),hsl(var(--hover-overlay)))] group-hover:rounded-e-radius-lg sm:hidden"
 
 /** Standard data cell padding, for a 66px row. */
 export const TABLE_CELL_PADDING = "py-2 px-4"
 
 /** First column padding when it holds row identity. */
-export const TABLE_CELL_PADDING_LEADING = "py-2 pl-6 pr-3"
+export const TABLE_CELL_PADDING_LEADING = "py-2 ps-6 pe-3"
 
 /**
  * The `#` cell and header on a phone (phones number their rows): a narrow column hugging the
- * table's left edge, the asset right after it.
+ * table's starting edge, the asset right after it.
  */
-export const TABLE_PHONE_INDEX_CELL = "max-sm:pl-1 max-sm:pr-0"
+export const TABLE_PHONE_INDEX_CELL = "max-sm:ps-1 max-sm:pe-0"
 
 /** Trailing data column padding. */
-export const TABLE_CELL_PADDING_TRAILING = "py-2 px-4 pr-5"
+export const TABLE_CELL_PADDING_TRAILING = "py-2 px-4 pe-5"
 
 /**
  * Shared table row hover for lend, borrow, and dashboard tables: a band 7px shorter than the row at top and bottom
@@ -521,10 +525,10 @@ export function fittedTableLayouts<K extends string, D extends K>(
 }
 
 /**
- * The phone figure's cell, `<th>` and `<td>` (the column phones keep beside the identity): right-aligned on phones,
+ * The phone figure's cell, `<th>` and `<td>` (the column phones keep beside the identity): end-aligned on phones,
  * flush to the identity column's own padding.
  */
-export const TABLE_PHONE_FIGURE_CELL = "max-sm:pl-0 max-sm:pr-3 max-sm:text-right"
+export const TABLE_PHONE_FIGURE_CELL = "max-sm:ps-0 max-sm:pe-3 max-sm:text-end"
 
 /** The second figure under the phone figure: a 12px muted line, on phones only (from sm it has its own column). */
 export const TABLE_PHONE_SUBLINE = "mt-0.5 text-xs font-normal tabular-nums tracking-normal text-muted-foreground sm:hidden"
@@ -564,7 +568,7 @@ export const TABLE_COLUMN_PHONE_CLASS: Record<TableColumnKind, string> = {
 export const TABLE_INDEX_PHONE_HIDDEN = "max-md:hidden"
 
 /** `#` header and body padding in an `indexCompact` column (48px: a 24px inset, room for "10"). */
-export const TABLE_DASHBOARD_INDEX_PADDING = "pl-6 pr-1"
+export const TABLE_DASHBOARD_INDEX_PADDING = "ps-6 pe-1"
 
 /**
  * A list section's sticky title bar (Borrow's Spokes, Earn's asset groups): flush under the site header (56px, 48px
@@ -593,11 +597,11 @@ const TABLE_STICKY_BODY =
 const TABLE_STICKY_HEADER = "sticky z-[2] bg-table-header"
 
 /**
- * Classes for the pinned identity cell. It sticks at the left edge: a leading `#` column
+ * Classes for the pinned identity cell. It sticks at the starting edge: a leading `#` column
  * scrolls away underneath it, then the data columns slide under it. No divider line: the
  * opaque background alone marks the edge.
  */
 export function tableStickyCell(part: "header" | "body"): string {
   // Tighter side padding on phones: the pinned column is only 204px there.
-  return `${part === "header" ? TABLE_STICKY_HEADER : TABLE_STICKY_BODY} left-0 max-md:!pl-3 max-md:!pr-2`
+  return `${part === "header" ? TABLE_STICKY_HEADER : TABLE_STICKY_BODY} start-0 max-md:!ps-3 max-md:!pe-2`
 }

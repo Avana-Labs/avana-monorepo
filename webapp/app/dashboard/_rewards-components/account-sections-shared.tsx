@@ -124,18 +124,18 @@ export function ProductAvailableCard({
         <ScrollableTable layout={action ? AVAILABLE_WITH_ACTION_LAYOUT : AVAILABLE_LAYOUT}>
           <thead>
             <tr className={TABLE_HEADER_ROW}>
-              <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-4", tableStickyCell("header"))}>
+              <th className={cn(TABLE_HEADER_CELL, "ps-6 pe-4", tableStickyCell("header"))}>
                 <TableHeaderHint hint={t("A token in your wallet you can put to work here.")}>
                   {formatTableHeaderLabel(t("Asset"))}
                 </TableHeaderHint>
               </th>
-              <th className={cn(TABLE_HEADER_CELL, action ? "px-4" : "px-4 pr-5")}>
+              <th className={cn(TABLE_HEADER_CELL, action ? "px-4" : "px-4 pe-5")}>
                 <TableHeaderHint hint={t("Your wallet balance of this token, ready to use.")}>
                   {formatTableHeaderLabel(t("Available"))}
                 </TableHeaderHint>
               </th>
               {action ? (
-                <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right")}>
+                <th className={cn(TABLE_HEADER_CELL, "px-4 pe-5 text-end")}>
                   <span className="sr-only">{action.label}</span>
                 </th>
               ) : null}
@@ -144,7 +144,7 @@ export function ProductAvailableCard({
           <tbody className="divide-y divide-border dark:divide-white/6">
             {rows.map((row) => (
               <tr key={row.id} className={`${TABLE_BODY_ROW} group`}>
-                <td className={cn(TABLE_CELL_PADDING, "pl-6", tableStickyCell("body"))}>
+                <td className={cn(TABLE_CELL_PADDING, "ps-6", tableStickyCell("body"))}>
                   <div className="flex min-w-0 items-center gap-3">
                     <TokenIcon symbol={row.symbol} size="table" />
                     <div className="min-w-0">
@@ -160,7 +160,7 @@ export function ProductAvailableCard({
                   <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{m(exact(row.valueUsd))}</div>
                 </td>
                 {action ? (
-                  <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
+                  <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-end", TABLE_ROW_HOVER_RIGHT)}>
                     <AvailableActionButton href={action.href(row)} label={action.label} icon={action.icon} />
                   </td>
                 ) : null}

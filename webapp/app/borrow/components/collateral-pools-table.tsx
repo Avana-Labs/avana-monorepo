@@ -135,7 +135,7 @@ function SectionTabs({
           type="button"
           onClick={() => onTabChange(tab.id as SectionTabId)}
           className={[
-            cn("tap-area-y relative border-b-2 pb-2 text-center transition-colors md:text-left", TAB_CLASS),
+            cn("tap-area-y relative border-b-2 pb-2 text-center transition-colors md:text-start", TAB_CLASS),
             activeTab === tab.id
               ? // The active underline in Avana cyan, as the shared underline tabs'.
                 "border-brand text-foreground"
@@ -317,7 +317,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
     ) : null}
     {drawsColumn(tier, "action") ? (
     <td
-      className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", COLLATERAL_TABLE_LAYOUT.cell.action, TABLE_ROW_HOVER_RIGHT)}
+      className={cn(TABLE_CELL_PADDING_TRAILING, "text-end", COLLATERAL_TABLE_LAYOUT.cell.action, TABLE_ROW_HOVER_RIGHT)}
     >
       <HoverActionGroup className="gap-2">
       {onUseAsCollateral ? (
@@ -454,7 +454,7 @@ function CollateralDesktopTable({
     <ScrollableTable layout={layout}>
       <thead>
         <tr className={TABLE_HEADER_ROW}>
-          <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-3", TABLE_PHONE_INDEX_CELL, COLLATERAL_TABLE_LAYOUT.header.index)}>
+          <th className={cn(TABLE_HEADER_CELL, "ps-6 pe-3", TABLE_PHONE_INDEX_CELL, COLLATERAL_TABLE_LAYOUT.header.index)}>
             #
           </th>
           <th
@@ -518,7 +518,7 @@ function CollateralDesktopTable({
           </th>
           ) : null}
           {drawsColumn(tier, "action") ? (
-          <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right", COLLATERAL_TABLE_LAYOUT.header.action)}>
+          <th className={cn(TABLE_HEADER_CELL, "px-4 pe-5 text-end", COLLATERAL_TABLE_LAYOUT.header.action)}>
             <span className="sr-only">{t("Quick actions")}</span>
           </th>
           ) : null}
@@ -543,7 +543,7 @@ function CollateralDesktopTable({
               colSpan={layout.widths.length}
             >
               {row.label}
-              <span className="ml-2 text-[12px] text-muted-foreground">· {row.subLabel}</span>
+              <span className="ms-2 text-[12px] text-muted-foreground">· {row.subLabel}</span>
             </td>
           </tr>
         ))}

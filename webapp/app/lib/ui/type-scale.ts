@@ -92,7 +92,7 @@ export const ASSET_ICON_CLASS = "size-8"
 
 export const ASSET_CELL_GAP_CLASS = "gap-3"
 
-export const ASSET_PAIR_OVERLAP_CLASS = "-ml-2"
+export const ASSET_PAIR_OVERLAP_CLASS = "-ms-2"
 
 /** The asset cell's primary line: the name or pair, in the row's 15px foreground text, on one line. */
 export const ASSET_CELL_NAME_CLASS = cn("block truncate", TABLE_CELL_CLASS)

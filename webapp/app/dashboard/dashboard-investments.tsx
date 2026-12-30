@@ -194,7 +194,7 @@ export function DashboardInvestments({
                       help={t("Current annual percentage yield on your deposit, before protocol rewards.")}
                     />
                   </th>
-                  <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right")}>
+                  <th className={cn(TABLE_HEADER_CELL, "px-4 pe-5 text-end")}>
                     <span className="sr-only">{t("Quick actions")}</span>
                   </th>
                 </tr>
@@ -254,7 +254,7 @@ export function DashboardInvestments({
                           className={cn(TABLE_CELL_SECONDARY_UNCOLORED, "text-success")}
                         />
                       </td>
-                      <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
+                      <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-end", TABLE_ROW_HOVER_RIGHT)}>
                         <HoverActionGroup className="gap-2">
                           {/* Add is phone-only: desktop rows open the market, which has Deposit. */}
                           <Button

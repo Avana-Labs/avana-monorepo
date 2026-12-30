@@ -381,7 +381,7 @@ function AssetRowView({
     </td>
 
     <td
-      className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", LEND_TABLE_LAYOUT.cell.action, TABLE_ROW_HOVER_RIGHT)}
+      className={cn(TABLE_CELL_PADDING_TRAILING, "text-end", LEND_TABLE_LAYOUT.cell.action, TABLE_ROW_HOVER_RIGHT)}
       onClick={(event) => event.stopPropagation()}
     >
       {onDeposit ? (
@@ -537,7 +537,7 @@ const AssetSection = memo(function AssetSection({
         <ScrollableTable layout={layout}>
           <thead>
             <tr className={TABLE_HEADER_ROW}>
-              <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-3", TABLE_PHONE_INDEX_CELL, LEND_TABLE_LAYOUT.header.index)}>
+              <th className={cn(TABLE_HEADER_CELL, "ps-6 pe-3", TABLE_PHONE_INDEX_CELL, LEND_TABLE_LAYOUT.header.index)}>
                 #
               </th>
               <th
@@ -600,7 +600,7 @@ const AssetSection = memo(function AssetSection({
                   t("Funds not currently borrowed, available to withdraw or borrow."),
                 )}
               </th>
-              <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right", LEND_TABLE_LAYOUT.header.action)}>
+              <th className={cn(TABLE_HEADER_CELL, "px-4 pe-5 text-end", LEND_TABLE_LAYOUT.header.action)}>
                 {/* Names the action column for screen readers (an empty <th> isn't a header). */}
                 <span className="sr-only">{t("Quick actions")}</span>
               </th>

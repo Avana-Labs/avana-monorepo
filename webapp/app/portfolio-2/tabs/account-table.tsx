@@ -42,14 +42,14 @@ export type ColumnShowFrom = "phone" | "sm"
 
 export const FULL_TABLE_ONLY = "max-xl:hidden"
 export const INDEX_CELL_SHOWN = cn("sm:max-xl:hidden", TABLE_PHONE_INDEX_CELL)
-/** The Asset header's rounded left end from sm to xl, where a # header before it is hidden. */
+/** The Asset header's rounded starting end from sm to xl, where a # header before it is hidden. */
 export const NARROW_ASSET_HEADER = "sm:max-xl:rounded-s-lg"
 
 export function columnCellClass(index: number, phoneIndex: number): string {
   return index === phoneIndex ? TABLE_PHONE_FIGURE_CELL : "max-sm:hidden"
 }
 
-/** A value column's header: its cell's widths, and the strip's rounded right end on the last column a width keeps. */
+/** A value column's header: its cell's widths, and the strip's rounded closing end on the last column a width keeps. */
 export function columnHeaderClass(columnCount: number, index: number, phoneIndex: number): string {
   return cn(
     columnCellClass(index, phoneIndex),
@@ -138,9 +138,9 @@ export function useAccountCellClass(): (index: number) => string {
   return (index) => columnCellClass(index, phoneIndex)
 }
 
-export const ASSET_CELL_PADDING_CLASS = cn(TABLE_CELL_PADDING_CLASS, "max-sm:pl-2 sm:max-xl:pl-6")
+export const ASSET_CELL_PADDING_CLASS = cn(TABLE_CELL_PADDING_CLASS, "max-sm:ps-2 sm:max-xl:ps-6")
 
-export const ACTION_CELL_PADDING_CLASS = cn(TABLE_CELL_PADDING_TRAILING_CLASS, "pl-0")
+export const ACTION_CELL_PADDING_CLASS = cn(TABLE_CELL_PADDING_TRAILING_CLASS, "ps-0")
 
 /** Its columns fit the page's main column whole, so it never scrolls inside itself. */
 export function AccountTable({
@@ -177,7 +177,7 @@ export function AccountTable({
           <th
             className={cn(
               TABLE_HEADER_CELL_CLASS,
-              "px-4 max-sm:pl-2 sm:max-xl:pl-6",
+              "px-4 max-sm:ps-2 sm:max-xl:ps-6",
               NARROW_ASSET_HEADER,
               tableStickyCell("header"),
             )}
@@ -201,7 +201,7 @@ export function AccountTable({
               )}
             </th>
           ))}
-          <th className={cn(TABLE_HEADER_CELL_CLASS, "pl-0 pr-5 text-right", FULL_TABLE_ONLY)}>
+          <th className={cn(TABLE_HEADER_CELL_CLASS, "ps-0 pe-5 text-end", FULL_TABLE_ONLY)}>
             <span className="sr-only">{actionLabel ?? t("Quick actions")}</span>
           </th>
         </tr>
@@ -295,7 +295,7 @@ export function AccountAction({
 }
 
 const IDENTITY_CLASS =
-  "flex w-full min-w-0 items-center rounded-radius-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+  "flex w-full min-w-0 items-center rounded-radius-sm text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
 /** One row: its icon and two-line name, its figures and, from xl, its button, in /lend's and /borrow's row at the page's compact scale. */
 export function AccountTableRow({
@@ -356,7 +356,7 @@ export function AccountTableRow({
         </td>
       ))}
       <td
-        className={cn(ACTION_CELL_PADDING_CLASS, "text-right", TABLE_ROW_HOVER_RIGHT, FULL_TABLE_ONLY)}
+        className={cn(ACTION_CELL_PADDING_CLASS, "text-end", TABLE_ROW_HOVER_RIGHT, FULL_TABLE_ONLY)}
         onClick={(event) => event.stopPropagation()}
       >
         {action ? <HoverActionGroup className="gap-2">{action}</HoverActionGroup> : null}

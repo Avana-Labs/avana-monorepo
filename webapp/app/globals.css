@@ -1799,6 +1799,22 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
 }
 
 /*
+ * Plaintext also turns "start" into the figure's own side: "$996.19" has no right-to-left letter, so a block figure
+ * sat at the left of its cell while the header and the Arabic captions sat at the right. A figure takes its cell's
+ * side instead ("start" and "end" as the cell reads them). No specificity, so a figure's own text-* class still wins.
+ * Two rules: the prefixed value for Chrome and Safari, the standard one where it is supported.
+ */
+:where([dir="rtl"]) :where(.tabular-nums, .font-data) {
+  text-align: -webkit-match-parent;
+}
+
+@supports (text-align: match-parent) {
+  :where([dir="rtl"]) :where(.tabular-nums, .font-data) {
+    text-align: match-parent;
+  }
+}
+
+/*
  * The network badge (network-badge.tsx: the Trade card, the account panel). Here rather than in a CSS module: a module
  * imported only by the Trade page made its own stylesheet, which every prefetch of "/" (the header's Trade link)
  * preloaded on the other pages and never used ("preloaded using link preload but not used").

@@ -118,7 +118,7 @@ export function PhoneFigureMenu<K extends string>({
           onChange={onChange}
           label={t("Figure shown")}
           testId="phone-figure-menu"
-          triggerClassName="tap-area-y relative max-w-44 shrink-0 gap-1 rounded-sm text-right text-inherit [--tap-min:32px]"
+          triggerClassName="tap-area-y relative max-w-44 shrink-0 gap-1 rounded-sm text-end text-inherit [--tap-min:32px]"
           trigger={
             <>
               <span className="min-w-0 truncate">{options.find((option) => option.id === value)?.label}</span>
@@ -233,7 +233,7 @@ export function ScrollableTable({
         className={
           fit
             ? "overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            : "overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-md:snap-x max-md:snap-mandatory max-md:scroll-pl-[204px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            : "overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-md:snap-x max-md:snap-mandatory max-md:scroll-ps-[204px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         }
       >
         {/* Phones drop the desktop min width: the per-kind px columns set the scroll width there. A fitted table

@@ -173,7 +173,7 @@ export function LoopCollateralTable({
                   )}
                 />
               </th>
-              <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5")}>
+              <th className={cn(TABLE_HEADER_CELL, "px-4 pe-5")}>
                 <MetricHeader
                   label={t("Risk")}
                   help={t(
@@ -204,7 +204,7 @@ export function LoopCollateralTable({
               </tr>
               <tr>
                 <td className={cn(TABLE_INDEX_PHONE_HIDDEN, TABLE_ROW_HOVER_BG)} />
-                <td colSpan={LOOP_DATA_COLUMNS} className={cn("px-4 pb-4 pt-0 pr-5", TABLE_ROW_HOVER_RIGHT)}>
+                <td colSpan={LOOP_DATA_COLUMNS} className={cn("px-4 pb-4 pt-0 pe-5", TABLE_ROW_HOVER_RIGHT)}>
                   <LoopPositionActions row={row} returnHref={returnHref} />
                 </td>
               </tr>
@@ -269,12 +269,12 @@ export function LoopPairedTokenIcons({
       className="relative block shrink-0"
       style={{ height: TOKEN_ICON_TABLE_PX, width: TOKEN_ICON_TABLE_PAIR_WIDTH_PX }}
     >
-      <TokenIcon symbol={collateralSymbol} size="table" className="absolute left-0 top-0" />
+      <TokenIcon symbol={collateralSymbol} size="table" className="absolute start-0 top-0" />
       <TokenIcon
         symbol={borrowSymbol}
         size="md"
         pixelSize={pairedLoopBorrowPx(TOKEN_ICON_TABLE_PX)}
-        className="absolute bottom-0 right-0 z-10"
+        className="absolute bottom-0 end-0 z-10"
       />
     </span>
   )

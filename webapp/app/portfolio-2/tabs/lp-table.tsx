@@ -46,8 +46,8 @@ const WIDE_ONLY_CLASS = "lg:max-xl:hidden"
 export const LP_ACTION_PX = { chip: 104, chipAndChevron: 180 } as const
 
 const VALUE_CELL_PADDING = "px-3 py-2"
-const ASSET_CELL_PADDING = "py-2 pl-4 pr-3"
-const ACTION_CELL_PADDING = "py-2 pl-0 pr-4"
+const ASSET_CELL_PADDING = "py-2 ps-4 pe-3"
+const ACTION_CELL_PADDING = "py-2 ps-0 pe-4"
 
 /** The longest real pair beside its icons ("WETH / WBTC / USDC"), its padding included. */
 const LP_ASSET_PX = 224
@@ -111,14 +111,14 @@ export function LpTable({
       </colgroup>
       <thead className="max-md:hidden">
         <tr className={TABLE_HEADER_ROW_CLASS}>
-          {numbered ? <th className={cn(TABLE_HEADER_CELL_CLASS, "pl-4 pr-2")}>#</th> : null}
-          <th className={cn(TABLE_HEADER_CELL_CLASS, numbered ? "px-3" : "pl-4 pr-3")}>{assetLabel ?? t("Asset")}</th>
+          {numbered ? <th className={cn(TABLE_HEADER_CELL_CLASS, "ps-4 pe-2")}>#</th> : null}
+          <th className={cn(TABLE_HEADER_CELL_CLASS, numbered ? "px-3" : "ps-4 pe-3")}>{assetLabel ?? t("Asset")}</th>
           {columns.map((column) => (
             <th key={column.id} className={cn(TABLE_HEADER_CELL_CLASS, "px-3", column.wideOnly && WIDE_ONLY_CLASS)}>
               {column.label}
             </th>
           ))}
-          <th className={cn(TABLE_HEADER_CELL_CLASS, "pl-0 pr-4 text-right")}>
+          <th className={cn(TABLE_HEADER_CELL_CLASS, "ps-0 pe-4 text-end")}>
             <span className="sr-only">{actionLabel ?? t("Quick actions")}</span>
             {/* Rows end on their button and ⋯ as /lend, /borrow and /loop do; this one chevron opens or closes every
                 account's card (a row's tap opens its own). The wallet's pools have no card to open, so none there. */}
@@ -129,7 +129,7 @@ export function LpTable({
               aria-label={expandAll.open ? t("Hide details") : t("Show details")}
               onClick={() => setExpandAll((current) => ({ open: !current.open, version: current.version + 1 }))}
               data-testid="portfolio2-lp-chevron"
-              className="ml-auto grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="ms-auto grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ChevronDown className={cn("size-5 transition-transform", expandAll.open && "rotate-180")} strokeWidth={2.2} />
             </button>
@@ -268,14 +268,14 @@ export function LpTableRow({
         data-testid={testId}
       >
         {numbered ? (
-          <td className={cn(TABLE_CELL_INDEX_CLASS, TABLE_ROW_HOVER_BG, "py-2 pl-4 pr-2 max-md:hidden")}>
+          <td className={cn(TABLE_CELL_INDEX_CLASS, TABLE_ROW_HOVER_BG, "py-2 ps-4 pe-2 max-md:hidden")}>
             {index == null ? null : index + 1}
           </td>
         ) : null}
         <td
           className={cn(
             ASSET_CELL_PADDING,
-            numbered && "pl-3",
+            numbered && "ps-3",
             TABLE_ROW_HOVER_BG,
             "max-md:min-w-0 max-md:p-0",
             expandable ? "max-md:w-[calc(100%-52px)]" : "max-md:w-full",
@@ -312,7 +312,7 @@ export function LpTableRow({
           className={cn(
             ACTION_CELL_PADDING,
             TABLE_ROW_HOVER_BG,
-            "text-right max-md:order-2 max-md:ml-auto max-md:p-0",
+            "text-end max-md:order-2 max-md:ms-auto max-md:p-0",
             !expandable && "max-md:hidden",
           )}
           onClick={(event) => event.stopPropagation()}

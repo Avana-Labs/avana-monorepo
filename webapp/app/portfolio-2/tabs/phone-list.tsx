@@ -89,7 +89,7 @@ export function PhoneListRow({
           <span className={cn("block break-words", TABLE_CELL_CLASS)}>{title}</span>
           <VenueLine venue={venue} detail={detail} />
         </span>
-        <span className="max-w-[45%] shrink-0 text-right">
+        <span className="max-w-[45%] shrink-0 text-end">
           <span className={cn("block whitespace-nowrap font-data tabular-nums", TABLE_CELL_CLASS)}>
             {figureToneClassName ? <span className={figureToneClassName}>{figure}</span> : figure}
           </span>

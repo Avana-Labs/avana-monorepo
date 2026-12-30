@@ -113,7 +113,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
       <div
         aria-hidden
         data-testid="risk-premium-pending"
-        className={cn(TABLE_CELL_SECONDARY_UNCOLORED, "ml-auto h-[14px] w-[72px] animate-pulse rounded-full bg-muted")}
+        className={cn(TABLE_CELL_SECONDARY_UNCOLORED, "ms-auto h-[14px] w-[72px] animate-pulse rounded-full bg-muted")}
       />
     ) : premiumLabel ? (
       <div className={cn(TABLE_CELL_SECONDARY_UNCOLORED, "tabular-nums text-success rtl:text-right")} data-testid="risk-premium-label">
@@ -230,7 +230,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
       </div>
       <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{compact(asset.availableUsd)}</div>
     </td>
-    <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", LOAN_TABLE_LAYOUT.cell.action, TABLE_ROW_HOVER_RIGHT)}>
+    <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-end", LOAN_TABLE_LAYOUT.cell.action, TABLE_ROW_HOVER_RIGHT)}>
       <HoverActionGroup className="gap-2">
       <Button
         type="button"
@@ -344,7 +344,7 @@ function LoanAssetsSection({
     <ScrollableTable layout={connected ? LOAN_LAYOUTS.full : LOAN_LAYOUTS.without}>
       <thead>
         <tr className={TABLE_HEADER_ROW}>
-          <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-3", TABLE_PHONE_INDEX_CELL, LOAN_TABLE_LAYOUT.header.index)}>#</th>
+          <th className={cn(TABLE_HEADER_CELL, "ps-6 pe-3", TABLE_PHONE_INDEX_CELL, LOAN_TABLE_LAYOUT.header.index)}>#</th>
           <th
             className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"), LOAN_TABLE_LAYOUT.header.asset)}
             aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}
@@ -403,7 +403,7 @@ function LoanAssetsSection({
               t("What this Spoke can still draw from the Hub. Every Spoke draws on the same Hub liquidity, so these do not add up."),
             )}
           </th>
-          <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right", LOAN_TABLE_LAYOUT.header.action)}>
+          <th className={cn(TABLE_HEADER_CELL, "px-4 pe-5 text-end", LOAN_TABLE_LAYOUT.header.action)}>
             <span className="sr-only">{t("Quick actions")}</span>
           </th>
         </tr>

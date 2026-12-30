@@ -563,7 +563,7 @@ function WalletBalanceSection({
               <th className={cn(TABLE_HEADER_CELL, "px-4")}>
                 <WalletMetricHeader label={t("Value")} help={t("The token balance valued at its live price.")} />
               </th>
-              <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right")}>
+              <th className={cn(TABLE_HEADER_CELL, "px-4 pe-5 text-end")}>
                 <span className="sr-only">{t("Swap")}</span>
               </th>
             </tr>
@@ -618,7 +618,7 @@ function WalletBalanceSection({
                     />
                   )}
                 </td>
-                <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
+                <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-end", TABLE_ROW_HOVER_RIGHT)}>
                   <SwapAction assetId={row.assetId} label={t("Swap")} />
                 </td>
               </tr>
