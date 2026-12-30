@@ -23,7 +23,6 @@ import { publishAskAIContextUsage } from "./ask-ai-environment-store"
 import { AskAIActionProposal, type AskAIProposal } from "./ask-ai-action-proposal"
 import { ASK_AI_PROPOSAL_PENDING_EVENT, AskAIVoiceBar, AskAIVoiceButton, useVoiceInput } from "./ask-ai-voice"
 import { ASK_AI_COMPOSE_EVENT, AskAIPositionChip, AskAISettingsMenu } from "./ask-ai-side-panel"
-import { AskAISpeedSwitch } from "./ask-ai-speed-switch"
 export { AskAISpeedSwitch } from "./ask-ai-speed-switch"
 import { type ThreadMessage, ThreadPrimitive } from "@assistant-ui/react"
 import { useMutation } from "convex/react"
@@ -1128,10 +1127,6 @@ export function AskAIStatusRow({
           {[model, messagesRemaining != null ? t("{count} left").replace("{count}", String(messagesRemaining)) : null]
             .filter(Boolean)
             .join(" · ")}
-        </span>
-        {/* A phone has no side panel in view: Fast/Thorough sits here, beside the model it picks. */}
-        <span className="flex sm:hidden">
-          <AskAISpeedSwitch />
         </span>
       </span>
     </div>
