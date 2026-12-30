@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { fitFigure, type FittedFigure } from "./stat-value-size"
 import { RollingNumber } from "@/app/components/motion/rolling-number"
@@ -35,6 +35,9 @@ function textWidth(text: string, style: CSSStyleDeclaration, px: number): number
   return width
 }
 
+/** Where set (the Portfolio page), a figure keeps its column's size: it goes compact ("$25.00M") before it is drawn smaller, so no figure in a column is smaller than the one beside it. */
+export const FitFigureCompactFirst = createContext(false)
+
 /** A figure that always fits its box, on one line and in full: it steps its size down, then drops its decimals, then goes compact ("$1,234,567.89", "$1,234,568", "$1.23M"). */
 export function FitFigure({
   value,
@@ -52,6 +55,7 @@ export function FitFigure({
 }) {
   const box = useRef<HTMLSpanElement>(null)
   const [fitted, setFitted] = useState<(FittedFigure & { of: string }) | null>(null)
+  const compactFirst = useContext(FitFigureCompactFirst)
 
   useIsomorphicLayoutEffect(() => {
     const element = box.current
@@ -64,7 +68,7 @@ export function FitFigure({
         const own = getComputedStyle(element)
         const basePx = parseFloat(getComputedStyle(element.parentElement).fontSize)
         // clientWidth is rounded, so half a pixel over still fits.
-        next = fitFigure(value, width + 0.5, basePx, (form) => textWidth(form, own, basePx))
+        next = fitFigure(value, width + 0.5, basePx, (form) => textWidth(form, own, basePx), compactFirst)
       }
       setFitted((current) => {
         const shown = current?.of === value ? current : null
@@ -88,7 +92,7 @@ export function FitFigure({
       live = false
       observer?.disconnect()
     }
-  }, [value])
+  }, [value, compactFirst])
 
   const shown = fitted?.of === value ? fitted : { text: value, scale: 1 }
   return (

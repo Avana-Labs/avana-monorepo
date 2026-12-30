@@ -70,9 +70,24 @@ export function figureForms(text: string): string[] {
 }
 
 /** The one rule for a figure and its box: smaller first, then no decimals, then compact; never cut, never over its neighbour. */
-export function fitFigure(text: string, boxPx: number, basePx: number, widthAt: (form: string) => number): FittedFigure {
+export function fitFigure(
+  text: string,
+  boxPx: number,
+  basePx: number,
+  widthAt: (form: string) => number,
+  /** Keep the size: the figure whole, else compact ("5.24M", never "5,242,186" beside a "5.55M"), at full size; only a compact form still too wide is drawn smaller. */
+  compactFirst = false,
+): FittedFigure {
   const forms = figureForms(text)
   const steps = FIT_STEPS.filter((step) => step === 1 || basePx * step >= FIT_MIN_PX)
+  if (compactFirst) {
+    const kept = forms.length > 2 ? [forms[0], forms[forms.length - 1]] : forms
+    for (const form of kept) if (widthAt(form) <= boxPx) return { text: form, scale: 1 }
+    const shortest = forms[forms.length - 1]
+    const width = widthAt(shortest)
+    for (const scale of steps) if (width * scale <= boxPx) return { text: shortest, scale }
+    return { text: shortest, scale: Math.min(steps[steps.length - 1], boxPx / width) }
+  }
   for (const form of forms) {
     const width = widthAt(form)
     for (const scale of steps) {
