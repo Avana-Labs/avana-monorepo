@@ -554,6 +554,13 @@ const MARKET_NAMED_PATTERN = /\b(?:loops?|earn|borrow|markets?|pools?|spokes?)\b
 export const asksMarketPage = (message: string) =>
   OPEN_MARKET_PATTERN.test(message) && MARKET_NAMED_PATTERN.test(message) && !/\b(?:how|why|i|we|my|our|mine)\b/i.test(message) && !EXPLAINS_PATTERN.test(message)
 
+/** "What markets does Avana have?": the markets the pages list, never a docs search that has no list. */
+const asksMarketList = (message: string) =>
+  /\b(?:what|which|list|show|all|see)\b[^.?!]{0,40}\bmarkets\b|\bmarket\s+list\b/i.test(message) &&
+  !/\b(?:how|why|i|we|my|our|mine)\b/i.test(message) &&
+  !/^\W*what\s+are\s+markets\b/i.test(message) &&
+  !EXPLAINS_PATTERN.test(message)
+
 /** "What is the GHO borrow risk premium", in any language: a named token's figure. With no token it asks what a premium is. */
 const asksPremiumFigure = (message: string) =>
   asksBorrowPremium(message) &&
@@ -601,7 +608,7 @@ function routeQuestion(message: string): AskAITurnRoute {
   // "What is the USDC reserve?": the token's own market figures, never "I can't pull that".
   if (!namesAave && /\breserves?\b/i.test(normalized) && !EXPLAINS_PATTERN.test(normalized) && normalized.toLowerCase().split(/[^a-z0-9.]+/).some((word) => ASK_AI_PRICE_SYMBOLS.has(word)))
     return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
-  if (!namesAave && asksMarketPage(normalized)) return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
+  if (!namesAave && (asksMarketPage(normalized) || asksMarketList(normalized))) return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
   if (!namesAave && asksCheapestBorrow(normalized) && !MOVE_PATTERN.test(normalized))
     return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
   if (!namesAave && asksMarketTotals(normalized) && !EXPLAINS_PATTERN.test(normalized.replace(/^what(?:'s| is| are)\b/i, "")))

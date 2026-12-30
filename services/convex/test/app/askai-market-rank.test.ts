@@ -4,6 +4,7 @@
 
 import { describe, expect, test } from "vitest"
 import { marketRowScore, marketsForQuestion } from "../../convex/askAITools"
+import { routeAskAITurn } from "../../convex/lib/askAI/domainGate"
 
 describe("marketRowScore", () => {
   test("puts a USDC row with a borrow APY ahead of supply-only USDC rows for a borrow question", () => {
@@ -50,5 +51,24 @@ describe("marketsForQuestion", () => {
 
   test("returns nothing for a question about neither a market nor a rate", () => {
     expect(marketsForQuestion(rows, ["hello"], { borrow: false, yield: false }, 5)).toEqual([])
+  })
+
+  // A Sepolia guest sends no page rows: "Show me the Avana market list" was answered with no list.
+  test("lists every market for a question that asks for the markets and names none", () => {
+    const picked = marketsForQuestion(rows, ["avana", "list"], { borrow: false, yield: false, list: true }, 5)
+    expect(picked.map((row) => row.slug)).toEqual(rows.map((row) => row.slug))
+  })
+})
+
+describe("routing a request for the market list", () => {
+  test.each(["Show me the Avana market list", "What markets does Avana have?", "List all markets", "Which markets are on Avana?"])(
+    "searches the markets: %s",
+    (question) => {
+      expect(routeAskAITurn(question)).toMatchObject({ intent: "market", tools: ["search_markets"] })
+    },
+  )
+
+  test.each(["What are markets?", "How do markets work on Avana?"])("still explains: %s", (question) => {
+    expect(routeAskAITurn(question).tools).not.toEqual(["search_markets"])
   })
 })

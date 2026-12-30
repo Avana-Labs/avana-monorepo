@@ -478,7 +478,7 @@ const positiveRate = (value: unknown): number | null => (typeof value === "numbe
 export function marketsForQuestion<T extends RankedMarket>(
   markets: readonly T[],
   searchTerms: readonly string[],
-  wants: { borrow: boolean; yield: boolean },
+  wants: { borrow: boolean; yield: boolean; list?: boolean },
   limit: number,
 ): T[] {
   const named = markets.filter((market) => {
@@ -493,7 +493,8 @@ export function marketsForQuestion<T extends RankedMarket>(
       // Every named row is listed (the limit cuts only the unnamed fallback): "USDC rates" listed 5 of the USDC Spokes.
       .slice(0, Math.max(limit, MARKET_ROWS_MAX))
   }
-  if (!wants.borrow && !wants.yield) return []
+  // "Show me Avana's market list" names none and asks no rate: every market, as the pages list them (a Sepolia guest's answer said there was no list).
+  if (!wants.borrow && !wants.yield) return wants.list ? markets.slice(0, Math.max(limit, MARKET_ROWS_MAX)) : []
   const rate = (market: T) => positiveRate(wants.borrow ? (market.borrowApyPct ?? market.borrowAprPct) : market.supplyApyPct)
   const size = (market: T) => (typeof market.tvlUsd === "number" && Number.isFinite(market.tvlUsd) ? market.tvlUsd : 0)
   return markets
@@ -689,6 +690,8 @@ export function labelledMarketRow<R extends { scope: string; chainId?: number; h
 
 /** How much of a question the market search reads, and how many of its words. */
 const MAX_MARKET_QUERY = 2_000
+/** A question for the markets themselves, or their list, in the app's languages. */
+const MARKET_LIST_WORDS = /\bmarkets\b|\bmarket\s+list\b|\blist\s+of\s+(?:the\s+)?markets?\b|(?<!\p{L})(?:mercados|march[ée]s|m[äa]rkte|markten|pasar-pasar)(?!\p{L})/iu
 const MAX_MARKET_TERMS = 80
 
 async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { query: string; limit?: number }) {
@@ -711,6 +714,7 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
     const wantsAaveProtocol =
       /\b(?:on|from|at)\s+aave\b/.test(queryText) ||
       /\baave(?:\s+v[34])?\s+(?:lend|lending|market|markets|pool|pools|apy|apr|rate|rates)\b/.test(queryText)
+    const wantsMarketList = MARKET_LIST_WORDS.test(queryText)
     const wantsAvanaOnly = /\bavana\b/.test(queryText) && !/\b(aave|compare|versus|vs)\b/.test(queryText)
     const wantsAaveOnly = /\baave\b/.test(queryText) && !wantsPrice && !/\b(avana|compare|versus|vs)\b/.test(queryText)
     const minimumYieldMatch = queryText.match(
@@ -829,7 +833,7 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
     const matchingMarkets =
       wantsAaveProtocol || wantsAaveOnly
         ? []
-        : marketsForQuestion(markets, searchTerms, { borrow: wantsBorrow, yield: wantsYield }, boundedLimit).map((row) =>
+        : marketsForQuestion(markets, searchTerms, { borrow: wantsBorrow, yield: wantsYield, list: wantsMarketList }, boundedLimit).map((row) =>
             labelledMarketRow(marketRows.world, row),
           )
 
