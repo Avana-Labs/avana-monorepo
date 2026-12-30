@@ -277,7 +277,7 @@ describe("notification retention", () => {
 })
 
 describe("rewards ready", () => {
-  test("notifies once when points can be redeemed, and again only once a full discount has ended", async () => {
+  test("never announces redeemable points, before or after a discount ends", async () => {
     const t = convexTest(schema, modules)
     await t.run(async (ctx) => {
       await noteFirstSeen(ctx, WALLET, Date.now() - 1000, "onchain")
@@ -285,13 +285,11 @@ describe("rewards ready", () => {
       await awardPoints(ctx, { wallet: WALLET, kind: "quest", key: "quest:b", points: 600, at: 2 })
       await awardPoints(ctx, { wallet: WALLET, kind: "quest", key: "quest:c", points: 100, at: 3 })
     })
-    expect((await notes(t)).map((r) => [r.kind, r.category])).toEqual([["rewards-ready", "rewards"]])
+    expect((await notes(t)).filter((r) => r.kind === "rewards-ready")).toHaveLength(0)
     await t.withIdentity({ subject: WALLET }).mutation(api.wallet.redemptions.redeem, { wallet: WALLET, steps: 10 })
-    // The 2 bps cap is full, so more points cannot be redeemed yet and nothing is announced.
     await t.run((ctx) => awardPoints(ctx, { wallet: WALLET, kind: "quest", key: "quest:d", points: 800, at: 4 }))
-    expect((await notes(t)).filter((r) => r.kind === "rewards-ready")).toHaveLength(1)
     await t.run((ctx) => checkRewardsReady(ctx, WALLET, Date.now() + 31 * 86_400_000))
-    expect((await notes(t)).filter((r) => r.kind === "rewards-ready")).toHaveLength(2)
+    expect((await notes(t)).filter((r) => r.kind === "rewards-ready")).toHaveLength(0)
   })
 })
 

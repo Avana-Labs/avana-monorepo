@@ -434,11 +434,6 @@ function AlertSettings() {
         onChange={(liquidationRisk) => setAppSettings({ alerts: { liquidationRisk } })}
       />
       <SwitchRow
-        label={t("Rewards ready to redeem")}
-        checked={settings.alerts.rewardsReady}
-        onChange={(rewardsReady) => setAppSettings({ alerts: { rewardsReady } })}
-      />
-      <SwitchRow
         label={t("Rate changes on my positions")}
         checked={settings.alerts.rateChanges}
         onChange={(rateChanges) => setAppSettings({ alerts: { rateChanges } })}

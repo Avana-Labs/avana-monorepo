@@ -7,7 +7,6 @@ import { firstSeenOf } from "../wallet/membership.ts";
 import { roundBps, TENURE_DISCOUNT_TIERS, tenureDiscountBps } from "./fees.ts";
 import { tenurePoints } from "./rewards.ts";
 import { DEFAULT_REDEMPTION, redeemableSteps, type RedemptionRules } from "./redemptionRules.ts";
-import { notify } from "./notifications.ts";
 
 export { DEFAULT_REDEMPTION, type RedemptionRules };
 
@@ -76,8 +75,6 @@ export async function redeemSteps(ctx: Pick<MutationCtx, "db">, wallet: string, 
   return { points, bps, endsAt };
 }
 
-const grouped = (n: number) => String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-
 export async function checkRewardsReady(ctx: Pick<MutationCtx, "db">, wallet: string, now: number): Promise<boolean> {
   const w = wallet.toLowerCase();
   const [rules, balance, active, row] = await Promise.all([
@@ -91,18 +88,6 @@ export async function checkRewardsReady(ctx: Pick<MutationCtx, "db">, wallet: st
     if (row?.notified) await ctx.db.patch(row._id, { notified: false, updatedAt: now });
     return false;
   }
-  if (row?.notified) return false;
-  if (row) await ctx.db.patch(row._id, { notified: true, updatedAt: now });
-  else await ctx.db.insert("rewardAlerts", { wallet: w, notified: true, updatedAt: now });
-  const written = await notify(ctx, {
-    wallet: w,
-    category: "rewards",
-    kind: "rewards-ready",
-    title: "Rewards ready to redeem",
-    body: `You have ${grouped(balance.available)} AVA. Each ${grouped(rules.pointsPerStep)} AVA takes ${rules.bpsPerStep} bps off your fees for ${rules.days} days.`,
-    href: "/rewards",
-    dedupeKey: `rewards-ready:${now}`,
-    at: now,
-  });
-  return written !== null;
+  // Rewards are never announced: a wallet that can redeem sees it on Rewards, with no notification or bell item.
+  return false;
 }

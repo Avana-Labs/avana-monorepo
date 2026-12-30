@@ -108,7 +108,6 @@ export const digest = query({
     }
     const { needs, watch } = positionItems(accounts);
 
-    if (rewards?.notified) needs.push({ id: "rewards-ready", kind: "rewards-ready", urgency: 35, subject: "", href: "/rewards", at: rewards.updatedAt });
     for (const i of intents) {
       const href = txReceiptHref(i.txHash);
       if (i.open && i.status === "pending" && now - i.submittedAt > STUCK_TX_MS) {

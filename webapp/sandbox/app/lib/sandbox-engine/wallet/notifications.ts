@@ -509,16 +509,6 @@ function loopHealthItems(loops: readonly FeedLoop[], names: FeedNames, alerts: F
 function starterHistory(startAt: number): FeedItem[] {
   return [
     {
-      id: `history:${startAt}:rewards`,
-      category: "rewards",
-      kind: "rewards-ready",
-      title: "Rewards ready to redeem" satisfies Phrase,
-      body: "From your Earn, Borrow and Leverage activity" satisfies Phrase,
-      href: "/rewards",
-      createdAt: startAt - 3 * HOUR_MS,
-      readByDefault: false,
-    },
-    {
       id: `history:${startAt}:fill`,
       category: "earn",
       kind: "tx",
@@ -939,14 +929,6 @@ export function buildDigest(input: DigestInputs): Digest {
       amountUsd: Number(tranche.amountUsd6) / 1_000_000,
       ...(windowEndsAt !== undefined ? { endsAt: windowEndsAt } : {}),
     })
-  }
-
-  const claimed = input.transactions.some((tx) => tx.product === "rewards" && tx.status === "success")
-  // A redemption is written to its own table, not the history, so the points balance decides when it is known: the
-  // item read "Rewards ready" after a redemption had left the wallet below one step.
-  const ready = input.rewardsRedeemable ?? !claimed
-  if (alerts.rewardsReady && ready && input.transactions.length > 0) {
-    needs.push({ id: "rewards-ready", kind: "rewards-ready", urgency: 35, subject: "", href: "/rewards", at: since })
   }
 
   needs.push(
