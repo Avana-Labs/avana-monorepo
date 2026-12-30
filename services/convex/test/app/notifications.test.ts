@@ -68,7 +68,7 @@ describe("transaction notifications", () => {
     return { t, id }
   }
 
-  test("an intent's outcome notifies once, and the wallet lists, counts, marks and clears its notifications", async () => {
+  test("an intent's outcome notifies once, and the wallet lists its notifications", async () => {
     const { t, id } = await withIntent("included")
     await t.mutation(internal.intents.apply, { id, expected: "included", next: { status: "confirmed" } })
     const rows = await notes(t)
@@ -78,15 +78,10 @@ describe("transaction notifications", () => {
     expect(await notes(t)).toHaveLength(1)
 
     const asUser = t.withIdentity({ subject: WALLET })
-    expect(await asUser.query(api.wallet.notifications.unreadCount, { wallet: WALLET })).toBe(1)
     expect(await asUser.query(api.wallet.notifications.list, { wallet: WALLET, category: "earn" })).toEqual([])
     expect((await asUser.query(api.wallet.notifications.list, { wallet: WALLET, search: "CONFIRMED" }))[0]).toMatchObject({ title: "Transaction confirmed", read: false })
-    expect(await asUser.mutation(api.wallet.notifications.markAllRead, { wallet: WALLET })).toEqual({ updated: 1 })
-    expect(await asUser.query(api.wallet.notifications.unreadCount, { wallet: WALLET })).toBe(0)
-    expect(await asUser.mutation(api.wallet.notifications.clearAll, { wallet: WALLET })).toEqual({ deleted: 1 })
-    expect(await asUser.query(api.wallet.notifications.list, { wallet: WALLET })).toEqual([])
     await expect(asUser.query(api.wallet.notifications.list, { wallet: OTHER })).rejects.toThrow(/WALLET_MISMATCH/)
-    await expect(t.query(api.wallet.notifications.unreadCount, { wallet: WALLET })).rejects.toThrow(/UNAUTHENTICATED/)
+    await expect(t.query(api.wallet.notifications.list, { wallet: WALLET })).rejects.toThrow(/UNAUTHENTICATED/)
   })
 
   test("transaction updates turned off write nothing; a dropped intent says so", async () => {

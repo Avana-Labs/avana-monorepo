@@ -23,9 +23,6 @@ export type NotificationRow = {
   read: boolean
 }
 
-/** Rows the panel and For you read: the backend's maximum, and the same arguments, so they share one subscription. */
-export const NOTIFICATION_FEED_LIMIT = 100
-
 export function relativeTime(at: number, now: number): string {
   const seconds = Math.max(0, Math.floor((now - at) / 1000))
   if (seconds < 60) return "now"
@@ -122,17 +119,4 @@ export function displayNotificationBody(body: string, options: { exact: (usd: nu
   })
   const shown = localizeFigureLabel(options.hide ? held.replace(TOKEN_AMOUNT, HIDDEN) : held)
   return shown.replace(/[\ue000-\uf8ff]/g, (mark) => amounts[mark.charCodeAt(0) - 0xe000] ?? "")
-}
-
-export function withLocalReads(rows: readonly NotificationRow[], readIds: ReadonlySet<string>): NotificationRow[] {
-  if (readIds.size === 0) return rows as NotificationRow[]
-  return rows.map((row) => (row.read || !readIds.has(row.id) ? row : { ...row, read: true }))
-}
-
-/** Read ids kept per wallet in this tab; older ones have long left the feed. */
-export const MAX_LOCAL_READS = 300
-
-export function addReadIds(current: ReadonlySet<string>, ids: readonly string[]): ReadonlySet<string> {
-  const next = [...current, ...ids.filter((id) => !current.has(id))]
-  return new Set(next.slice(-MAX_LOCAL_READS))
 }
