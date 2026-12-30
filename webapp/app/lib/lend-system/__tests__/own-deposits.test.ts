@@ -97,6 +97,15 @@ describe("a market's Earn page with the visitor's own Sandbox deposit", () => {
     expect(shown.supplyBorrow.utilization.points.at(-1)!.v).toBeCloseTo(utilization, 9)
     expect(shown.supplyBorrow.utilization.points[0]!.v).toBe(80)
   })
+
+  it("moves the Risk Module's Hub utilization with the page's utilization", () => {
+    const risk = { factors: [{ id: "debtLiquidity", label: "Hub utilization", value: "84.52%" }, { id: "capacityUsed", label: "Capacity used", value: "84.52%" }] }
+    const shown = withOwnDepositDetail({ ...detail, risk } as unknown as LendMarketDetail, 20_000, 1)
+    const factors = shown.risk.factors!
+    expect(factors[0]!.value).toBe(`${shown.utilizationPct.toFixed(2)}%`)
+    expect(factors[0]!.value).not.toBe("84.52%")
+    expect(factors[1]!.value).toBe("84.52%")
+  })
 })
 
 // Sepolia cbBTC: the Earn row read $384.45K (tokens × the live price) and its page $385.51K (the snapshot's dollars).

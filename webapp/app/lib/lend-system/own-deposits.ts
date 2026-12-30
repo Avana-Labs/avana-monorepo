@@ -4,7 +4,12 @@ import { withFeedTip } from "@/app/lib/chart-feeds"
 import type { LendPageData } from "@/app/lib/data/providers/lend/types"
 import type { LendMarketDetail } from "@/app/lib/lend-detail/types"
 import { formatPercent } from "@/app/lib/format"
-import { alignRiskPremiumYield, alignRiskSupplyApyMetric, withBaseDepositApy } from "@/app/lib/lend-detail/detail-base"
+import {
+  alignRiskPremiumYield,
+  alignRiskSupplyApyMetric,
+  moveRiskHubUtilization,
+  withBaseDepositApy,
+} from "@/app/lib/lend-detail/detail-base"
 import { earnMarketApyFigures } from "./earn-apy"
 import { formatTokenQuantity, shownAvailableUsd } from "./read-model"
 
@@ -155,6 +160,7 @@ export function withOwnDepositDetail(detail: LendMarketDetail, amount: number, p
       ? detail.quickStats.map((stat) => (stat.id === "available" ? { ...stat, value: formatCompactUsd(availableUsd) } : stat))
       : detail.quickStats,
     utilizationPct,
+    risk: moveRiskHubUtilization(detail.risk, detail.utilizationPct, utilizationPct),
     supplyBorrow: {
       ...detail.supplyBorrow,
       supplied: withLatest(detail.supplyBorrow.supplied, suppliedUsd),

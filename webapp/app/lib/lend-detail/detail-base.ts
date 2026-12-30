@@ -117,6 +117,23 @@ export function alignRiskHubUtilization(risk: RiskAssessment, utilizationPct: nu
   return changed ? { ...risk, factors } : risk
 }
 
+/** The Hub utilization row at the page's utilization once it moved (the visitor's own deposit): a row that read the page's figure reads the new one, as the chart and the rate model do. Factor values are English figures, localized where drawn. */
+export function moveRiskHubUtilization(risk: RiskAssessment, fromPct: number, toPct: number): RiskAssessment {
+  if (!risk?.factors || !Number.isFinite(fromPct) || !Number.isFinite(toPct)) return risk
+  const to = `${toPct.toFixed(2)}%`
+  const readsPage = (value: string | null | undefined) => {
+    const reported = /^(\d+(?:\.\d+)?)%$/.exec(value?.trim() ?? "")
+    return reported !== null && reported[1] === fromPct.toFixed(reported[1].split(".")[1]?.length ?? 0)
+  }
+  let changed = false
+  const factors = risk.factors.map((factor) => {
+    if (factor.id !== "debtLiquidity" || factor.value === to || !readsPage(factor.value)) return factor
+    changed = true
+    return { ...factor, value: to }
+  })
+  return changed ? { ...risk, factors } : risk
+}
+
 /** The Risk Module's premium on an Earn page, in bps of APY, read from the market row the green "+X%" reads (`earnMarketApyFigures`). services/convex prices it from the chain's own supply rate, ~0 on a fixture Hub, so Sepolia's WETH read "+0.20%" beside "0 bps (0.00%)". */
 export function alignRiskPremiumYield(risk: RiskAssessment, market: LendMarket): RiskAssessment {
   if (market.riskPremiumApy == null || risk.premiumMaxBps != null) return risk
