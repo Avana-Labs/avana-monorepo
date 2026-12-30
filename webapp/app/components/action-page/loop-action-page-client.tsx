@@ -1169,8 +1169,15 @@ export function LoopActionPageClient({
   const openUsdLabel = openingNew ? formatActionUsd(position?.collateralValueUsd ?? 0, { exact: true }) : undefined
   const addingUsdLabel = adding ? formatActionUsd(parsePositiveActionAmount(openAmount) ?? 0, { exact: true }) : undefined
   // Neutral, the ruler stands at the position's own leverage (never its 1x start): a 1.50x loop opened at 1x.
+  // A typed repayment lands a little off its target once fees are taken: the ruler then reads the quote, as the button does.
+  const repaidLeverage =
+    kind === "deleverage" && repayInput && quoteCurrent && quote?.allowed && Number.isFinite(quote.after.leverage)
+      ? String(quote.after.leverage)
+      : null
   const rulerValue = loopNeutral
     ? defaultLoopLeverage || String(leverageMin)
+    : repaidLeverage != null
+    ? repaidLeverage
     : parsePositiveActionAmount(leverage) != null
       ? leverage
       : kind === "deleverage"
