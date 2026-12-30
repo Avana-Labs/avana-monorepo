@@ -18,12 +18,12 @@ import {
   useMentionCandidates,
   type AskAIMention,
 } from "./ask-ai-mentions"
-import { setAppSettings, useAppSettings } from "@/app/lib/settings/app-settings"
 import { AskAIImageViewer, useImageViewer } from "./ask-ai-image-viewer"
 import { publishAskAIContextUsage } from "./ask-ai-environment-store"
 import { AskAIActionProposal, type AskAIProposal } from "./ask-ai-action-proposal"
 import { ASK_AI_PROPOSAL_PENDING_EVENT, AskAIVoiceBar, AskAIVoiceButton, useVoiceInput } from "./ask-ai-voice"
 import { ASK_AI_COMPOSE_EVENT, AskAIPositionChip, AskAISettingsMenu } from "./ask-ai-side-panel"
+export { AskAISpeedSwitch } from "./ask-ai-side-panel"
 import { type ThreadMessage, ThreadPrimitive } from "@assistant-ui/react"
 import { useMutation } from "convex/react"
 import Link from "next/link"
@@ -1133,7 +1133,6 @@ export function AskAIStatusRow({
         <AskAIMentionChips className="min-w-0 shrink" />
       </span>
       <span className="flex shrink-0 items-center gap-2 tabular-nums">
-        <AskAISpeedSwitch />
         <span>
           {[model, messagesRemaining != null ? t("{count} left").replace("{count}", String(messagesRemaining)) : null]
             .filter(Boolean)
@@ -1141,30 +1140,6 @@ export function AskAIStatusRow({
         </span>
       </span>
     </div>
-  )
-}
-
-/** Fast or Thorough for the next answers (neither pressed: the app picks per question); pressed again, it goes back to that. */
-export function AskAISpeedSwitch() {
-  const { t } = useTranslation()
-  const { askAiModel } = useAppSettings()
-  return (
-    <span role="group" aria-label={t("Answer speed")} className="inline-flex items-center rounded-full border border-border/70 p-px" data-testid="ask-ai-speed-switch">
-      {(["fast", "thorough"] as const).map((option) => (
-        <button
-          key={option}
-          type="button"
-          aria-pressed={askAiModel === option}
-          onClick={() => setAppSettings({ askAiModel: askAiModel === option ? "auto" : option })}
-          className={cn(
-            "h-[18px] rounded-full px-2 text-[11px] leading-none transition-colors hover:text-foreground",
-            askAiModel === option ? "bg-muted font-medium text-foreground" : "text-muted-foreground",
-          )}
-        >
-          {option === "fast" ? t("Fast") : t("Thorough")}
-        </button>
-      ))}
-    </span>
   )
 }
 

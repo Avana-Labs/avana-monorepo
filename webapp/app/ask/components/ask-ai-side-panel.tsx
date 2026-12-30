@@ -19,6 +19,7 @@ import {
   Umbrella,
   Wallet,
   X,
+  Zap,
   type LucideIcon,
 } from "lucide-react"
 import { formatChartValue } from "@/app/components/charts/format"
@@ -180,8 +181,37 @@ function EnvironmentSection() {
             />
           </div>
         </div>
+        <div className={STATIC_ROW_CLASS}>
+          <Zap aria-hidden className={ROW_ICON_CLASS} />
+          <span className="min-w-0 flex-1">{t("Answer speed")}</span>
+          <AskAISpeedSwitch />
+        </div>
       </Section>
     </>
+  )
+}
+
+/** Fast or Thorough for the next answers (neither pressed: the app picks per question); pressed again, it goes back to that. */
+export function AskAISpeedSwitch() {
+  const { t } = useTranslation()
+  const { askAiModel } = useAppSettings()
+  return (
+    <span role="group" aria-label={t("Answer speed")} className="inline-flex items-center rounded-full border border-border/70 p-px" data-testid="ask-ai-speed-switch">
+      {(["fast", "thorough"] as const).map((option) => (
+        <button
+          key={option}
+          type="button"
+          aria-pressed={askAiModel === option}
+          onClick={() => setAppSettings({ askAiModel: askAiModel === option ? "auto" : option })}
+          className={cn(
+            "h-[18px] rounded-full px-2 text-[11px] leading-none transition-colors hover:text-foreground",
+            askAiModel === option ? "bg-muted font-medium text-foreground" : "text-muted-foreground",
+          )}
+        >
+          {option === "fast" ? t("Fast") : t("Thorough")}
+        </button>
+      ))}
+    </span>
   )
 }
 
