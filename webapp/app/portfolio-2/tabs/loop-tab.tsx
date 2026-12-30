@@ -458,7 +458,9 @@ function LoopAccountRow({
           caption={
             liveDebt ? (
               // The live figure goes compact beside its words ("Debt $17.52M") rather than the whole line drawing smaller.
-              <span className="flex min-w-0">
+              // It may run into the cell's end padding (the next column keeps its own), so beside a longer word
+              // ("Schulden $10.025,80") it stays whole as its column's other rows.
+              <span className="-me-3 flex min-w-0">
                 <span className="shrink-0 whitespace-pre">{debtBefore}</span>
                 <span className="min-w-0 flex-1">{debtFigure(true)}</span>
                 {debtAfter ? <span className="shrink-0 whitespace-pre">{debtAfter}</span> : null}
