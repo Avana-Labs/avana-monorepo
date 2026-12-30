@@ -15,13 +15,13 @@ const wallet = (amount: number, usd?: number) =>
     debtIn: () => null,
   }) as unknown as DetailWalletBalances
 
-// A list table's wallet column reads none held as the market pages do: "0.00 DAI $0.00", never "—".
+// A list table's wallet column reads none held as "—", never "0.00 DAI $0.00".
 describe("a list table's wallet balance cell", () => {
-  it("shows a zero amount and $0.00 for a token the wallet holds none of", () => {
-    render(<TableWalletBalanceCell wallet={wallet(0)} symbol="DAI" />)
-    expect(screen.getByText("0.00 DAI")).toBeInTheDocument()
-    expect(screen.getByText("$0.00")).toBeInTheDocument()
-    expect(screen.queryByText("—")).not.toBeInTheDocument()
+  it("shows a dash for a token the wallet holds none of", () => {
+    render(<TableWalletBalanceCell wallet={wallet(0, 0)} symbol="DAI" />)
+    expect(screen.getByText("—")).toBeInTheDocument()
+    expect(screen.queryByText("0.00 DAI")).not.toBeInTheDocument()
+    expect(screen.queryByText("$0.00")).not.toBeInTheDocument()
   })
 
   it("still shows the amount held", () => {

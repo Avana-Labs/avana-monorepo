@@ -206,7 +206,8 @@ const HIDDEN_BALANCE = "••••"
 export function WalletBalanceCell({ amount, symbol, usd }: { amount?: number; symbol?: string; usd: number | undefined }) {
   const { exact } = useCurrency()
   const showDollarAmounts = useShowDollarAmounts()
-  const held = amount !== undefined || (usd ?? 0) > 0
+  // None held reads "—", never "0.00 DAI $0.00".
+  const held = (amount ?? 0) > 0 || (amount === undefined && (usd ?? 0) > 0)
   if (held && !showDollarAmounts) {
     return (
       <div className="flex items-center justify-end">
@@ -223,8 +224,7 @@ export function WalletBalanceCell({ amount, symbol, usd }: { amount?: number; sy
       ) : (
         <>
           <span className={DETAIL_FIGURE_CLASS}>{formatTokenAmount(amount, symbol, { display: true })}</span>
-          {/* Nothing held is worth $0.00 whatever the price, so a zero row needs no price to say so. */}
-          {usd !== undefined || amount === 0 ? <span className={DETAIL_FIGURE_MUTED_CLASS}>{exact(usd ?? 0)}</span> : null}
+          {usd !== undefined ? <span className={DETAIL_FIGURE_MUTED_CLASS}>{exact(usd)}</span> : null}
         </>
       )}
     </div>
@@ -270,17 +270,17 @@ export function TableWalletBalanceCell({
   const held = symbol ? wallet.token(symbol) : { amount: 0, usd: undefined }
   if (!symbol) return <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>—</div>
   if (!showDollarAmounts) return <div className={TABLE_CELL_NUMERIC}>{HIDDEN_BALANCE}</div>
-  // None held reads "0.00 DAI $0.00", as the market pages' wallet column does.
-  const none = held.amount <= 0
+  // None held reads "—", as the LP column and the market pages' wallet column do.
+  if (held.amount <= 0) return <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>—</div>
   return (
     <>
       {/* Drawn smaller where an 8-figure balance would run over the next column. */}
       <div className={TABLE_CELL_NUMERIC}>
-        <FitFigure value={formatTokenQuantityShort(Math.max(0, held.amount), symbol)} />
+        <FitFigure value={formatTokenQuantityShort(held.amount, symbol)} />
       </div>
-      {held.usd !== undefined || none ? (
+      {held.usd !== undefined ? (
         <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums whitespace-nowrap")}>
-          <FitFigure value={compact(none ? 0 : held.usd!)} />
+          <FitFigure value={compact(held.usd)} />
         </div>
       ) : null}
     </>
