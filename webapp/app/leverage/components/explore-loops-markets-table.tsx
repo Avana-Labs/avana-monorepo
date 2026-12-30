@@ -280,7 +280,9 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
         data-testid="loop-rows-room"
         style={{ height: drawing.room(index, end) }}
       >
-        <td colSpan={8} className="p-0" />
+        {/* One cell: the room only holds height. A span wider than the table's columns (8 for a guest's 7) made a
+            phantom column that took half the Collateral column until the rows were drawn, so the columns jumped. */}
+        <td className="p-0" />
       </tr>,
     )
     index = end - 1
