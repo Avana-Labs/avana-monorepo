@@ -3,7 +3,7 @@
 import { lazy, Suspense, useLayoutEffect, useState, type ComponentProps } from "react"
 import { HomeSwapAction } from "./home/home-swap-action"
 import { HomeWorkspaceCard } from "./home/home-workspace-card"
-import { ActionSessionLoading } from "./action-page/action-session-loading"
+import { HomeBorrowLoadingPanel } from "./home/home-borrow-loading"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 
 type HomeMode = ComponentProps<typeof HomeWorkspaceCard>["mode"]
@@ -18,8 +18,8 @@ export function HomeWorkspaceLoading({ mode, onModeChange }: { mode: HomeMode; o
       {/* No h1 here: the server's HTML holds this loading state beside the page that replaces it, and a page has one. */}
       <HomeWorkspaceCard mode={mode} onModeChange={onModeChange ?? (() => {})}>
         {/* Swap waits as the Swap form itself (it needs no wallet session), not a generic "Amount · Continue" card
-            that turned into Sell and Buy a moment later. */}
-        {mode === "swap" ? <HomeSwapAction /> : <ActionSessionLoading />}
+            that turned into Sell and Buy a moment later. The other tabs wait as their own full form, never one Amount box. */}
+        {mode === "swap" ? <HomeSwapAction /> : <HomeBorrowLoadingPanel kind={mode} />}
       </HomeWorkspaceCard>
     </main>
   )
