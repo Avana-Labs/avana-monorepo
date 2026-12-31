@@ -4,9 +4,8 @@ import { useEffect, useId, useState, type ReactNode } from "react"
 import { Check, ChevronDown, ChevronRight } from "@/app/components/icons"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
-import { CURRENCY_OPTIONS, useDisplayPreferences, type CurrencyCode } from "@/app/components/display-preferences"
-import { CurrencyFlag } from "@/app/components/currency-flag"
-import { filterPickerRows, LocalePickerRowText, useCurrencyPickerRows, type LocalePickerRow } from "@/app/components/locale-picker-rows"
+import { useDisplayPreferences } from "@/app/components/display-preferences"
+import { filterPickerRows, LocalePickerRowText, type LocalePickerRow } from "@/app/components/locale-picker-rows"
 import { PanelSearch } from "@/app/lib/ui/panel-search"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { PriceFreshnessNotice } from "@/app/components/prices/price-freshness-notice"
@@ -357,33 +356,13 @@ function VersionLine() {
 export function SettingsSections({ slim = false }: { slim?: boolean }) {
   const { t } = useTranslation()
   const settings = useAppSettings()
-  const { language, currency, setCurrency, showDollarAmounts, setShowDollarAmounts } = useDisplayPreferences()
-  const currencyId = useId()
-  const currencyRows = useCurrencyPickerRows(language, "size-4 shrink-0")
+  const { showDollarAmounts, setShowDollarAmounts } = useDisplayPreferences()
 
   return (
     <div className="divide-y divide-border">
       <PriceFreshnessNotice className="px-3 py-2" />
       <Section title={t("Account")}>
         <DisplayNameRow />
-        {/* The header's own dropdown, with each currency's flag (not a browser select). Appearance is gone:
-            the header's theme button already does it. */}
-        {slim ? null : (
-          <Row label={t("Currency")} htmlFor={currencyId}>
-            <SettingsPicker
-              id={currencyId}
-              label={t("Currency")}
-              value={currency}
-              options={CURRENCY_OPTIONS.map((option) => ({
-                value: option.code,
-                label: option.label,
-                icon: <CurrencyFlag code={option.code} className="size-4 shrink-0" />,
-              }))}
-              onSelect={(code) => setCurrency(code as CurrencyCode)}
-              searchRows={currencyRows}
-            />
-          </Row>
-        )}
         <SwitchRow label={t("Hide balances")} checked={!showDollarAmounts} onChange={(hide) => setShowDollarAmounts(!hide)} />
         <SwitchRow
           label={t("Compact numbers")}

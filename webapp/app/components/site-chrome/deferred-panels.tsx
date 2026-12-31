@@ -29,13 +29,9 @@ export function DeferredLanguageMenu() {
     <span className="relative inline-flex shrink-0">
       <IconTrigger
         label={t("Language")}
+        data-header-trigger="language"
         {...panel.triggerProps}
-        aria-haspopup="menu"
-        onKeyDown={(event) => {
-          if (event.key !== "ArrowDown") return
-          event.preventDefault()
-          panel.control.onOpenChange(true)
-        }}
+        aria-haspopup="dialog"
       >
         <GlobeOutline className="size-[18px]" />
       </IconTrigger>
