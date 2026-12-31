@@ -3397,6 +3397,7 @@ const dict: TranslationDictionary = {
   "All time": "Sempre",
   "24 hours": "24 ore",
   "7 days": "7 giorni",
+  "Borrow (portfolio tab)": "Prestiti",
   "Chart lines": "Linee del grafico",
 }
 
