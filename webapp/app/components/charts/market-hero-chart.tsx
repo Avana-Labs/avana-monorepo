@@ -13,7 +13,6 @@ import { HeroBalanceDisplay, type HeroBalanceVariant } from "./hero-balance-disp
 import type { HeroScrubSample } from "./hero-scrub"
 import { CHART_CONTROLS_ROW_CLASS, CHART_RANGE_OPTIONS, CHART_TAB_CLASS, type ChartFeed, type ChartPoint, type ChartRangeOption, type ChartValueFormat } from "./types"
 import { ChartSkeleton } from "./chart-skeleton"
-import { CHART_DOT_GRID_CLASS } from "./dot-grid"
 import { Skeleton } from "@/components/ui/skeleton"
 
 /** Masked axis characters shown when the privacy toggle hides amounts. */
@@ -84,12 +83,12 @@ type MarketHeroChartProps = {
   emptyMessage?: string
   /**
    * The chart's value axis, its dates and the value pill on the axis (HeroAreaChart `showAxes`). The detail pages keep
-   * them (the default); Portfolio 2 turns them off and keeps the ranges, the metric tabs and the hover readout.
+   * them (the default); off, the ranges, the metric tabs and the hover readout stay.
    */
   showAxes?: boolean
   /**
    * A panel for a left column (Portfolio's hero): the balance and this panel sit on the left,
-   * the chart on the right under its range menu, stacked on a phone. The balance keeps following the hover.
+   * the chart on the right in a card with its line tabs and ranges, stacked on a phone. The balance keeps following the hover.
    */
   aside?: ReactNode
   /** With an aside: the balance's own name over it ("Net value"). */
@@ -245,7 +244,6 @@ export function MarketHeroChart({
       onRangeChange={setRequestedRange}
       ranges={availableRanges}
       compactOnPhone={Boolean(metricTabs?.length)}
-      menu={Boolean(aside)}
     />
   ) : null
   const footer = showFooter ? (
@@ -313,30 +311,35 @@ export function MarketHeroChart({
   )
 
   if (aside) {
+    const controls = (
+      <div className={CHART_CONTROLS_ROW_CLASS} data-hero-chart-controls="">
+        {metricTabs?.length ? (
+          <ChartMetricSelector tabs={metricTabs} activeTab={activeMetricTab ?? metricTabs[0]} onTabChange={onMetricTabChange} />
+        ) : (
+          <span />
+        )}
+        {ranges}
+      </div>
+    )
     return (
-      // A phone reads the balance, the chart, then the panel; from md the balance and the panel
-      // stack on the chart's left. The chart sits on the detail pages' dots, with no fill, its range menu inside.
+      // A phone reads the balance, the chart, then the panel; from lg the balance and the panel run down the
+      // chart's left, as tall as its card. The card holds the line's tabs and ranges on its top row.
       <div
-        className="grid gap-y-6 max-md:gap-y-4 md:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] md:grid-rows-[auto_1fr] md:gap-x-10 md:gap-y-0"
+        className="grid gap-y-6 max-lg:gap-y-5 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-8 xl:grid-cols-[minmax(0,17.5rem)_minmax(0,1fr)] xl:gap-x-10"
         data-hero-chart-split=""
       >
-        <div className="min-w-0">
-          {asideLabel ? <div className="mb-1.5 text-[13px] leading-5 text-muted-foreground">{asideLabel}</div> : null}
+        <div className="min-w-0 lg:pt-4">
+          {asideLabel ? <div className="mb-1.5 text-[15px] leading-5 text-muted-foreground">{asideLabel}</div> : null}
           {balance}
         </div>
         <div
-          className={cn(
-            "relative min-w-0 pb-2 md:col-start-2 md:row-span-2 md:row-start-1",
-            // The menu's own line: a full-height peak never runs under it.
-            ranges ? "pt-9" : "pt-2",
-            CHART_DOT_GRID_CLASS,
-          )}
-          data-hero-chart-dots=""
+          className="min-w-0 rounded-radius-card bg-card px-3 pb-3 pt-3.5 sm:px-4 lg:col-start-2 lg:row-span-2 lg:row-start-1"
+          data-hero-chart-card=""
         >
-          {ranges ? <div className="absolute end-0 top-0 z-10 flex">{ranges}</div> : null}
-          {plot}
+          {controls}
+          <div className="mt-3">{plot}</div>
         </div>
-        <div className="min-w-0 md:col-start-1 md:row-start-2" data-hero-chart-aside="">
+        <div className="flex min-w-0 flex-col lg:col-start-1 lg:row-start-2 lg:pb-3" data-hero-chart-aside="">
           {aside}
         </div>
       </div>
