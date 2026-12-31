@@ -147,18 +147,7 @@ function BorrowTabStats({ groups, className }: { groups: readonly BorrowSpokeGro
   )
 }
 
-export function BorrowTab({
-  groups,
-  loaded,
-  loopDebtUsd = 0,
-  onOpenLoops,
-}: {
-  groups: BorrowSpokeGroup[]
-  loaded: boolean
-  /** The debt the Portfolio's Borrowed counts in loops, outside these accounts. */
-  loopDebtUsd?: number
-  onOpenLoops?: () => void
-}) {
+export function BorrowTab({ groups, loaded }: { groups: BorrowSpokeGroup[]; loaded: boolean }) {
   const { t } = useTranslation()
   const undeployed = useNetworkModeUndeployed()
   if (!loaded && !undeployed)
@@ -168,26 +157,10 @@ export function BorrowTab({
   const accountCount = groups.reduce((sum, group) => sum + group.accounts.length, 0)
   return (
     <div className="space-y-8">
-      <div className="space-y-3">
-        {/* A phone shows the totals only over two accounts or more: with one they repeat its card. */}
-        <BorrowTabStats groups={groups} className={accountCount < 2 ? "max-md:hidden" : undefined} />
-        {/* The header's Borrowed counts loop debt too: say where it is, so "No debt" here never reads as none. */}
-        {loopDebtUsd >= 0.005 ? (
-          <p className="text-[13px] leading-5 text-muted-foreground" data-testid="portfolio2-borrow-loop-debt">
-            {t("Debt inside a Leverage position is repaid from Leverage.")}
-            {onOpenLoops ? (
-              <>
-                {" "}
-                <button type="button" onClick={onOpenLoops} className="text-foreground underline-offset-2 hover:underline">
-                  {t("Go to Leverage")}
-                </button>
-              </>
-            ) : null}
-          </p>
-        ) : null}
-      </div>
-      {/* 32px between groups: a one-row group left ~50px of dead space under it at 64px. */}
-      <div className="space-y-8">
+      {/* A phone shows the totals only over two accounts or more: with one they repeat its card. */}
+      <BorrowTabStats groups={groups} className={accountCount < 2 ? "max-md:hidden" : undefined} />
+      {/* 64px between the Spokes' tables, as the Leverage tab spaces its kinds. */}
+      <div className="space-y-16 max-md:space-y-10">
         {groups.length === 0 ? (
           <EmptyList text={t("No borrow accounts yet. Pledge an LP position to borrow.")} />
         ) : null}

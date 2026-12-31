@@ -205,28 +205,16 @@ describe("borrowTabTotals", () => {
   })
 })
 
-describe("Borrow tab beside loop debt", () => {
+describe("Borrow tab and Leverage debt", () => {
   const groups = () => groupBorrowAccountsBySpoke([supply("c", 18_240, Infinity, 0)], [], (id) => placements[id])
 
-  it("says the header's other debt is in loops, and opens the Loop tab", () => {
-    const onOpenLoops = vi.fn()
-    render(
-      <DisplayPreferencesProvider>
-        <BorrowTab groups={groups()} loaded loopDebtUsd={125_000} onOpenLoops={onOpenLoops} />
-      </DisplayPreferencesProvider>,
-    )
-    const note = screen.getByTestId("portfolio2-borrow-loop-debt")
-    expect(note).toHaveTextContent("Debt inside a Leverage position is repaid from Leverage.")
-    fireEvent.click(within(note).getByRole("button", { name: "Go to Leverage" }))
-    expect(onOpenLoops).toHaveBeenCalledOnce()
-  })
-
-  it("says nothing when no loop holds debt", () => {
+  it("carries no line about the debt inside Leverage positions", () => {
     render(
       <DisplayPreferencesProvider>
         <BorrowTab groups={groups()} loaded />
       </DisplayPreferencesProvider>,
     )
-    expect(screen.queryByTestId("portfolio2-borrow-loop-debt")).toBeNull()
+    expect(screen.queryByText("Debt inside a Leverage position is repaid from Leverage.")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Go to Leverage" })).toBeNull()
   })
 })
