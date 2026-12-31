@@ -73,7 +73,7 @@ function renderTable(borrowAssetsBySpoke: Record<string, BorrowableAsset[]> = {}
   )
   const section = within(view.getByTestId("borrow-spoke-section"))
   // The Spoke's own tabs: the ones on its bar (the page's phone switch sits above every Spoke, md:hidden).
-  const tab = (name: "Collateral" | "Borrowable") => section.getByRole("button", { name })
+  const tab = (name: "Collateral" | "Borrowable") => section.getByRole("tab", { name })
   return { ...view, section, tab }
 }
 

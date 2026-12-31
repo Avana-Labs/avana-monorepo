@@ -132,7 +132,8 @@ function SectionTabs({
 }) {
   const { t } = useTranslation()
   return (
-    <div className="grid shrink-0 grid-cols-2 border-b border-border/50 md:flex md:flex-wrap md:gap-8 md:border-b-0">
+    // A switch between two tables: a screen reader hears which one is shown.
+    <div role="tablist" className="grid shrink-0 grid-cols-2 border-b border-border/50 md:flex md:flex-wrap md:gap-8 md:border-b-0">
       {[
         // The tab `id`s are the backend/routing terms and MUST stay "collateral" / "borrow": the "collateral" tab lists the LP *markets* (see CollateralDesktopTable) and the "borrow" tab lists the *borrowable* assets (see BorrowableAssetsPanel / borrowAssetsBySpoke).
         { id: "collateral", label: t("Collateral") },
@@ -141,6 +142,8 @@ function SectionTabs({
         <button
           key={tab.id}
           type="button"
+          role="tab"
+          aria-selected={activeTab === tab.id}
           onClick={() => onTabChange(tab.id as SectionTabId)}
           className={[
             cn("tap-area-y relative border-b-2 pb-2 text-center transition-colors md:text-start", TAB_CLASS),
