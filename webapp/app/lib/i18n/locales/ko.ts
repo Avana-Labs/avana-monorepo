@@ -3536,6 +3536,10 @@ const dict: TranslationDictionary = {
   "View all accounts": "모든 계정 보기",
   "View all positions": "모든 포지션 보기",
   "View all markets": "모든 마켓 보기",
+  "All types": "모든 유형",
+  "All time": "전체 기간",
+  "24 hours": "24시간",
+  "7 days": "7일",
 }
 
 export default dict

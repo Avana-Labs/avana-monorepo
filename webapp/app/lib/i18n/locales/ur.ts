@@ -3392,6 +3392,10 @@ const dict: TranslationDictionary = {
   "Every wallet gets $1M in practice funds, spread across markets so you can try every flow risk-free.": "ہر والیٹ کو $1M پریکٹس فنڈز ملتے ہیں، مارکیٹس میں تقسیم، تاکہ آپ ہر عمل رسک کے بغیر آزما سکیں۔",
   "$1M across assets, LP collateral, lending, and multiply.": "اثاثوں، LP کولیٹرل، لینڈنگ اور ملٹی پلائی میں $1M۔",
   "$1M in practice funds is now in your wallet. Jump into the dashboard to start exploring.": "$1M پریکٹس فنڈز اب آپ کے والیٹ میں ہیں۔ دریافت شروع کرنے کے لیے ڈیش بورڈ پر جائیں۔",
+  "All types": "تمام اقسام",
+  "All time": "تمام وقت",
+  "24 hours": "24 گھنٹے",
+  "7 days": "7 دن",
 }
 
 export default dict

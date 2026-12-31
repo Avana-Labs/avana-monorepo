@@ -3392,6 +3392,10 @@ const dict: TranslationDictionary = {
   "Every wallet gets $1M in practice funds, spread across markets so you can try every flow risk-free.": "Kila pochi inapata $1M za fedha za mazoezi, zilizosambazwa kwenye masoko ili ujaribu kila hatua bila hatari.",
   "$1M across assets, LP collateral, lending, and multiply.": "$1M kwenye mali, dhamana ya LP, ukopeshaji, na multiply.",
   "$1M in practice funds is now in your wallet. Jump into the dashboard to start exploring.": "$1M za fedha za mazoezi sasa ziko kwenye pochi yako. Ingia kwenye dashibodi uanze kugundua.",
+  "All types": "Aina zote",
+  "All time": "Muda wote",
+  "24 hours": "Saa 24",
+  "7 days": "Siku 7",
 }
 
 export default dict

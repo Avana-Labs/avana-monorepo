@@ -3554,6 +3554,10 @@ const dict: TranslationDictionary = {
   "View all accounts": "查看全部账户",
   "View all positions": "查看全部仓位",
   "View all markets": "查看全部市场",
+  "All types": "所有类型",
+  "All time": "全部时间",
+  "24 hours": "24 小时",
+  "7 days": "7 天",
 }
 
 export default dict

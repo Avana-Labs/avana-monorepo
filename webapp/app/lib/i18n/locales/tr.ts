@@ -3573,6 +3573,10 @@ const dict: TranslationDictionary = {
   "View all accounts": "Tüm hesapları gör",
   "View all positions": "Tüm pozisyonları gör",
   "View all markets": "Tüm piyasaları gör",
+  "All types": "Tüm türler",
+  "All time": "Tüm zamanlar",
+  "24 hours": "24 saat",
+  "7 days": "7 gün",
 }
 
 export default dict

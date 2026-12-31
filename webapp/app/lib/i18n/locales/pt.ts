@@ -3597,6 +3597,10 @@ const dict: TranslationDictionary = {
   "View all accounts": "Ver todas as contas",
   "View all positions": "Ver todas as posições",
   "View all markets": "Ver todos os mercados",
+  "All types": "Todos os tipos",
+  "All time": "Todo o período",
+  "24 hours": "24 horas",
+  "7 days": "7 dias",
 }
 
 export default dict

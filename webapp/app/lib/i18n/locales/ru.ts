@@ -3579,6 +3579,10 @@ const dict: TranslationDictionary = {
   "View all accounts": "Все счета",
   "View all positions": "Все позиции",
   "View all markets": "Все рынки",
+  "All types": "Все типы",
+  "All time": "Всё время",
+  "24 hours": "24 часа",
+  "7 days": "7 дней",
 }
 
 export default dict

@@ -3542,6 +3542,10 @@ const dict: TranslationDictionary = {
   "View all accounts": "عرض كل الحسابات",
   "View all positions": "عرض كل المراكز",
   "View all markets": "عرض كل الأسواق",
+  "All types": "كل الأنواع",
+  "All time": "كل الوقت",
+  "24 hours": "24 ساعة",
+  "7 days": "7 أيام",
 }
 
 export default dict

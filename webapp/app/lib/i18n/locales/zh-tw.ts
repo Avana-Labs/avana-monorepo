@@ -3392,6 +3392,10 @@ const dict: TranslationDictionary = {
   "Every wallet gets $1M in practice funds, spread across markets so you can try every flow risk-free.": "每個錢包都會獲得 $1M 練習資金，分散在各個市場，讓您零風險體驗所有流程。",
   "$1M across assets, LP collateral, lending, and multiply.": "$1M 分散於各類資產、LP 抵押品、借貸與槓桿。",
   "$1M in practice funds is now in your wallet. Jump into the dashboard to start exploring.": "$1M 練習資金已存入您的錢包。前往總覽開始探索吧。",
+  "All types": "所有類型",
+  "All time": "全部時間",
+  "24 hours": "24 小時",
+  "7 days": "7 天",
 }
 
 export default dict

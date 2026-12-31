@@ -3570,6 +3570,10 @@ const dict: TranslationDictionary = {
   "View all accounts": "すべてのアカウントを表示",
   "View all positions": "すべてのポジションを表示",
   "View all markets": "すべてのマーケットを表示",
+  "All types": "すべての種類",
+  "All time": "全期間",
+  "24 hours": "24時間",
+  "7 days": "7日",
 }
 
 export default dict

@@ -3574,6 +3574,10 @@ const dict: TranslationDictionary = {
   "View all accounts": "Lihat semua akun",
   "View all positions": "Lihat semua posisi",
   "View all markets": "Lihat semua pasar",
+  "All types": "Semua jenis",
+  "All time": "Semua waktu",
+  "24 hours": "24 jam",
+  "7 days": "7 hari",
 }
 
 export default dict

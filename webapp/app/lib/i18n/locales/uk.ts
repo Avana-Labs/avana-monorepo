@@ -3392,6 +3392,10 @@ const dict: TranslationDictionary = {
   "Every wallet gets $1M in practice funds, spread across markets so you can try every flow risk-free.": "Кожен гаманець отримує $1M тренувальних коштів, розподілених між ринками, щоб ви могли спробувати кожен сценарій без ризику.",
   "$1M across assets, LP collateral, lending, and multiply.": "$1M в активах, LP-заставі, кредитуванні й множенні.",
   "$1M in practice funds is now in your wallet. Jump into the dashboard to start exploring.": "$1M тренувальних коштів уже у вашому гаманці. Перейдіть до огляду, щоб почати.",
+  "All types": "Усі типи",
+  "All time": "Увесь час",
+  "24 hours": "24 години",
+  "7 days": "7 днів",
 }
 
 export default dict

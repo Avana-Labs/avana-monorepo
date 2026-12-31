@@ -3392,6 +3392,10 @@ const dict: TranslationDictionary = {
   "Every wallet gets $1M in practice funds, spread across markets so you can try every flow risk-free.": "Әр әмиян нарықтарға бөлінген $1M жаттығу қаражатын алады, сондықтан әр сценарийді тәуекелсіз сынай аласыз.",
   "$1M across assets, LP collateral, lending, and multiply.": "Активтер, LP кепілі, салым және multiply бойынша $1M.",
   "$1M in practice funds is now in your wallet. Jump into the dashboard to start exploring.": "$1M жаттығу қаражаты енді әмияныңызда. Зерттеуді бастау үшін тақтаға өтіңіз.",
+  "All types": "Барлық түрі",
+  "All time": "Барлық уақыт",
+  "24 hours": "24 сағат",
+  "7 days": "7 күн",
 }
 
 export default dict
