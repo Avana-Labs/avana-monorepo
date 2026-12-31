@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { CircleHelp } from "@/app/components/icons"
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
@@ -102,46 +102,46 @@ export function HowItWorks({ topic, className }: { topic: HowItWorksTopic; class
   const content = HOW_IT_WORKS[topic]
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        disabled={!hydrated}
-        className={cn(
-          "inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-[13px] h-9 sm:h-8 font-medium text-foreground transition-colors hover:bg-hover",
-          className,
-        )}
-      >
-        {t("How it works")}
-        <CircleHelp className="size-4 text-muted-foreground" />
-      </button>
+    <Dialog open={open} onOpenChange={setOpen}>
+      {/* The dialog's trigger, so closing it puts the focus back here. */}
+      <DialogTrigger asChild>
+        <button
+          type="button"
+          disabled={!hydrated}
+          className={cn(
+            "inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-[13px] h-9 sm:h-8 font-medium text-foreground transition-colors hover:bg-hover",
+            className,
+          )}
+        >
+          {t("How it works")}
+          <CircleHelp className="size-4 text-muted-foreground" />
+        </button>
+      </DialogTrigger>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-md:flex max-md:flex-col max-h-[min(620px,calc(100dvh-96px))] w-full max-w-[600px] gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:w-[calc(100vw-24px)] [&>button]:right-3.5 [&>button]:top-3.5 [&>button]:rounded-full">
-          <div className="border-b border-border px-5 py-4 pr-12">
-            <DialogTitle className="text-[18px] font-semibold tracking-[-0.02em] text-foreground">
-              {content.title}
-            </DialogTitle>
-            <DialogDescription className="mt-1.5 text-[14px] leading-6 text-muted-foreground">
-              {content.intro}
-            </DialogDescription>
-          </div>
+      <DialogContent className="max-md:flex max-md:flex-col max-h-[min(620px,calc(100dvh-96px))] w-full max-w-[600px] gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:w-[calc(100vw-24px)] [&>button]:right-3.5 [&>button]:top-3.5 [&>button]:rounded-full">
+        <div className="border-b border-border px-5 py-4 pr-12">
+          <DialogTitle className="text-[18px] font-semibold tracking-[-0.02em] text-foreground">
+            {content.title}
+          </DialogTitle>
+          <DialogDescription className="mt-1.5 text-[14px] leading-6 text-muted-foreground">
+            {content.intro}
+          </DialogDescription>
+        </div>
 
-          <div className="max-h-[min(460px,calc(100dvh-220px))] space-y-4 overflow-y-auto px-5 py-4 max-md:min-h-0 max-md:max-h-none max-md:flex-1">
-            {content.sections.map((section) => (
-              <div key={section.heading}>
-                <div className="text-[14px] font-semibold text-foreground">{section.heading}</div>
-                <p className="mt-1 text-[14px] leading-6 text-muted-foreground">{section.body}</p>
-              </div>
-            ))}
-            {content.footnote ? (
-              <p className="border-t border-border pt-3 text-[12px] leading-5 text-muted-foreground">
-                {content.footnote}
-              </p>
-            ) : null}
-          </div>
-        </DialogContent>
-      </Dialog>
-    </>
+        <div className="max-h-[min(460px,calc(100dvh-220px))] space-y-4 overflow-y-auto px-5 py-4 max-md:min-h-0 max-md:max-h-none max-md:flex-1">
+          {content.sections.map((section) => (
+            <div key={section.heading}>
+              <div className="text-[14px] font-semibold text-foreground">{section.heading}</div>
+              <p className="mt-1 text-[14px] leading-6 text-muted-foreground">{section.body}</p>
+            </div>
+          ))}
+          {content.footnote ? (
+            <p className="border-t border-border pt-3 text-[12px] leading-5 text-muted-foreground">
+              {content.footnote}
+            </p>
+          ) : null}
+        </div>
+      </DialogContent>
+    </Dialog>
   )
 }

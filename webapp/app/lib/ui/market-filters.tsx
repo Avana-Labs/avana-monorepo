@@ -524,8 +524,11 @@ function FiltersSheet({
   onChainsChange,
   facets,
   marketsTitle = "Markets",
+  returnFocusRef,
 }: {
   marketsTitle?: string
+  /** The button that opens the sheet: closing it puts the focus back there. */
+  returnFocusRef: React.RefObject<HTMLButtonElement | null>
   open: boolean
   onOpenChange: (open: boolean) => void
   marketOptions: ReadonlyArray<FilterOption>
@@ -566,6 +569,10 @@ function FiltersSheet({
         className="flex flex-col gap-0 bg-background p-0 sm:max-w-[420px] sm:p-0 md:max-h-[min(86dvh,calc(100dvh-2.75rem))]"
         data-testid="market-filters-sheet"
         data-sheet-facets={facets}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          returnFocusRef.current?.focus()
+        }}
       >
         <DialogTitle className="sr-only">{t("Filters")}</DialogTitle>
         {facets === "assets" ? (
@@ -780,6 +787,7 @@ export function MarketFiltersBar({
   const anyActive = activeFilterCount(value) > 0
   const rail = useRailFade<HTMLDivElement>()
   const [sheetOpen, setSheetOpen] = useState(false)
+  const sheetToggleRef = useRef<HTMLButtonElement | null>(null)
 
   const pills = (
     <>
@@ -863,6 +871,7 @@ export function MarketFiltersBar({
         chainCounts={counts.chains}
         onChainsChange={set("chains")}
         facets={sheetFacets}
+        returnFocusRef={sheetToggleRef}
       />
       <div
         className="order-first flex w-full items-center gap-2 sm:order-none sm:w-auto sm:min-w-0 sm:flex-1 sm:justify-end lg:flex-none lg:shrink-0"
@@ -877,6 +886,7 @@ export function MarketFiltersBar({
         />
         {/* Phones: one row, the search, How it works and this toggle, which opens the filters sheet. */}
         <button
+          ref={sheetToggleRef}
           type="button"
           aria-haspopup="dialog"
           aria-expanded={sheetOpen}

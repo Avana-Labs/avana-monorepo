@@ -529,6 +529,16 @@ export function SearchCommand({
 
   const [typing, setTyping] = useState(false)
   if (!open && typing) setTyping(false)
+  // What had the focus as it opened (the Search button, or where Ctrl K was pressed): closing puts the focus back there.
+  const [shownOpen, setShownOpen] = useState(false)
+  const [returnFocus, setReturnFocus] = useState<HTMLElement | null>(null)
+  if (open !== shownOpen) {
+    setShownOpen(open)
+    if (open) {
+      const active = typeof document === "undefined" ? null : document.activeElement
+      setReturnFocus(active instanceof HTMLElement && active !== document.body ? active : null)
+    }
+  }
   const keyboardInset = useSyncExternalStore(subscribeVisualViewport, searchKeyboardInset, () => "")
   const sheetStyle = open && typing ? keyboardSheetStyle(keyboardInset) : undefined
 
@@ -614,6 +624,9 @@ export function SearchCommand({
               return
             }
             overlay.onCloseAutoFocus(event)
+            if (event.defaultPrevented) return
+            event.preventDefault()
+            if (returnFocus?.isConnected) returnFocus.focus()
           }}
           {...overlay.instantProps}
         >
