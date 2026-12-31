@@ -5,6 +5,7 @@ import { formatHealthFactor } from "@/app/lib/home-view-model"
 import type { Digest, DigestItem } from "@/convex/lib/digest"
 import { dayPartFromLocalHour } from "@/app/lib/ask-ai/greeting"
 import { DEFAULT_APP_SETTINGS } from "@/app/lib/settings/app-settings"
+import { vaultTokenPair } from "@/app/lib/vault-token-pair"
 
 export type { Digest, DigestItem } from "@/convex/lib/digest"
 
@@ -51,15 +52,12 @@ export function greeting(name: string | null, hour: number, t: T): string {
 
 
 /** A position's pair as the lists name it (`formatBorrowPairLabel`: "WETH / GHO", never "ETH/GHO"), without loading the
-    lists' module into the header; a subject without a slash is left as it is. */
-export const pairLabel = (subject: string) =>
-  subject.includes("/")
-    ? subject
-        .trim()
-        .split(/\s*\/\s*/)
-        .map((part) => (part === "ETH" ? "WETH" : part))
-        .join(" / ")
-    : subject
+    lists' module into the header. A vault share symbol ("avuni-v2-USDC-GHO-F") is named by its pair too; any other subject is left as it is. */
+export const pairLabel = (subject: string) => {
+  const vault = vaultTokenPair(subject.trim())
+  const parts = vault ?? (subject.includes("/") ? subject.trim().split(/\s*\/\s*/) : null)
+  return parts ? parts.map((part) => (part === "ETH" ? "WETH" : part)).join(" / ") : subject
+}
 
 const isPositionItem = (item: DigestItem) =>
   (item.kind === "liquidation-risk" || item.kind === "health-low" || item.kind === "position") && typeof item.healthFactor === "number"
@@ -212,7 +210,8 @@ export function iconRowOf(item: DigestItem): { kind: string; category: "earn" | 
             ? "borrow"
             : "earn"
   const kind = item.kind === "liquidated" ? "liquidated" : item.kind === "liquidation-risk" ? "liquidation-risk" : item.kind === "health-low" ? "health" : item.kind === "tx-failed" ? "tx-failed" : "tx"
-  return { kind, category, body: item.subject.replace("/", " / ") }
+  const vault = vaultTokenPair(item.subject.trim())
+  return { kind, category, body: vault ? vault.join(" / ") : item.subject.replace("/", " / ") }
 }
 
 

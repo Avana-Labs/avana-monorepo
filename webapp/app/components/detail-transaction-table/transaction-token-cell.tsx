@@ -6,6 +6,7 @@ import type { DetailTransactionRow } from "@/app/lib/detail-page/transaction-his
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { cn } from "@/lib/utils"
+import { vaultTokenPair } from "@/app/lib/vault-token-pair"
 import {
   formatCompactTokenAmount,
   resolvePoolTokenAmounts,
@@ -169,12 +170,7 @@ export function useDetailTransactionPriceContext(context: Record<string, string>
   return useTransactionPriceContext(context)
 }
 
-export function vaultTokenPair(symbol: string): [string, string] | null {
-  // A venue or kind part before the pair ("avuni-v2-WBTC-USDC-F", "avuni-loop-USDC-USDT-F") is all lower case; a token symbol has a capital ("cbBTC"), so the pair is never read as "v2/WBTC" or "loop/USDC".
-  const token = "([A-Za-z0-9.]*[A-Z][A-Za-z0-9.]*)"
-  const match = symbol.match(new RegExp(`^av[a-z0-9]*-(?:[a-z][a-z0-9]*-)*${token}-${token}(?:-|$)`))
-  return match ? [match[1]!, match[2]!] : null
-}
+export { vaultTokenPair }
 
 /** The pair a page's title names: the pool's two tokens, or a Loop page's "USDC / WETH" label. */
 export function pagePairOrder(context: Record<string, string>): [string, string] | null {

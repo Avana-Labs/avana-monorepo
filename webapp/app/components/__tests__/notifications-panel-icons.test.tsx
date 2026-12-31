@@ -43,7 +43,7 @@ describe("NotificationsPanel", () => {
     render(<NotificationsPanel onClose={() => {}} />)
     expect(within(screen.getByTestId("notifications-needs")).getByRole("link", { name: "Redeem AVA" }).getAttribute("href")).toBe("/rewards")
     const rows = within(screen.getByTestId("notifications-watch")).getAllByRole("listitem")
-    expect(rows.map((row) => row.querySelector("p")?.textContent)).toEqual(["WBTC / USDT", "ETH / GHO", "USDC / USDT", "Leverage USDC/GHO up to 11.05%"])
+    expect(rows.map((row) => row.querySelector("p")?.textContent)).toEqual(["WBTC / USDT", "WETH / GHO", "USDC / USDT", "Leverage USDC/GHO up to 11.05%"])
     expect(within(rows[0]!).getByText("Health 2.34")).toBeTruthy()
     expect(within(rows[0]!).getByRole("link", { name: "View position" }).getAttribute("href")).toBe("/leverage/wbtc")
     expect(within(rows[0]!).getByRole("img", { name: "Health 2.34" })).toBeTruthy()
