@@ -30,6 +30,7 @@ import {
   LIST_TEXT_CLASS,
   LIST_TEXT_NUMERIC_CLASS,
 } from "@/app/lib/ui/type-scale"
+import { TALL_SCRIPT_LEADING_CLASS } from "@/app/lib/ui/tall-script-leading"
 import { cn } from "@/lib/utils"
 
 /** "compact" is the Rewards page's, on the shared type scale: a 16px medium section title, 13px titles over 12px descriptions, the prize a 13px row figure (so the page's points balance stays its one large figure) and an h-8 13px button. */
@@ -121,8 +122,12 @@ function AvanaQuestCard({
         <h3
           className={
             compact
-              ? cn("line-clamp-2", LIST_TEXT_CLASS, isClaimed && "text-muted-foreground dark:text-muted-foreground")
-              : cn("line-clamp-2 text-[13px] font-normal leading-4 tracking-[-0.02em]", isClaimed ? "text-muted-foreground" : "text-foreground")
+              ? cn("line-clamp-2", LIST_TEXT_CLASS, TALL_SCRIPT_LEADING_CLASS, isClaimed && "text-muted-foreground dark:text-muted-foreground")
+              : cn(
+                  "line-clamp-2 text-[13px] font-normal leading-4 tracking-[-0.02em]",
+                  TALL_SCRIPT_LEADING_CLASS,
+                  isClaimed ? "text-muted-foreground" : "text-foreground",
+                )
           }
         >
           {t(quest.title)}
@@ -132,8 +137,8 @@ function AvanaQuestCard({
         <p
           className={
             compact
-              ? cn("line-clamp-2", LIST_CAPTION_CLASS)
-              : "mt-1 line-clamp-2 text-[13px] leading-4 text-muted-foreground"
+              ? cn("line-clamp-2", LIST_CAPTION_CLASS, TALL_SCRIPT_LEADING_CLASS)
+              : cn("mt-1 line-clamp-2 text-[13px] leading-4 text-muted-foreground", TALL_SCRIPT_LEADING_CLASS)
           }
         >
           {t(metaLine)}

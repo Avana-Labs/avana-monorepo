@@ -28,6 +28,7 @@ import { usePushNotifications } from "./push-notifications"
 import { useNotificationDigest } from "./use-notification-digest"
 import { useAccountPanelSlotRef } from "./account-panel-slots"
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
+import { TALL_SCRIPT_LEADING_CLASS } from "@/app/lib/ui/tall-script-leading"
 
 function HealthSlot() {
   const ref = useAccountPanelSlotRef("health")
@@ -107,7 +108,9 @@ function Card({ icon: Icon, title, aside, testId, children }: { icon: IconCompon
     <section data-testid={testId} className={PANEL_SURFACE_CLASS}>
       <header className="mb-1 flex items-center gap-1.5 text-muted-foreground">
         <Icon aria-hidden className="size-3.5 shrink-0" />
-        <h3 className="mb-0 min-w-0 flex-1 truncate text-[12px] font-medium leading-none text-muted-foreground">{title}</h3>
+        <h3 className={cn("mb-0 min-w-0 flex-1 truncate text-[12px] font-medium leading-none text-muted-foreground", TALL_SCRIPT_LEADING_CLASS)}>
+          {title}
+        </h3>
         {aside ? <span className="shrink-0 text-[12px] leading-none">{aside}</span> : null}
       </header>
       {children}
