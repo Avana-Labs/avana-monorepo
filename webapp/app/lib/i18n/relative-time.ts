@@ -127,6 +127,58 @@ function ownFormatter(words: RelativeWords, numeric: Intl.RelativeTimeFormatOpti
   }
 }
 
+/** Arabic counts: the noun alone for 1, its dual for 2, the plural for 3–10, the singular (accusative) for 11–99. */
+function arabicCount(n: number, [one, two, few, many, hundred]: readonly [string, string, string, string, string]) {
+  if (n === 1) return one
+  if (n === 2) return two
+  const rest = n % 100
+  if (rest >= 3 && rest <= 10) return `${COUNT.format(n)} ${few}`
+  return `${COUNT.format(n)} ${rest >= 11 ? many : hundred}`
+}
+
+/**
+ * How long ago, in the few words a table's Time cell holds at full size ("5 Std.", "14 дн.", "siku 14"): the
+ * languages whose "… ago" runs past the column. The column itself says these are past times, as "5h" does on social
+ * apps in each language. Languages not listed keep their usual words.
+ */
+const COMPACT_AGO: Partial<Record<LanguageCode, (n: number, unit: Unit) => string>> = {
+  DE: (n, unit) => {
+    const count = COUNT.format(n)
+    if (unit === "second") return `${count} Sek.`
+    if (unit === "minute") return `${count} Min.`
+    if (unit === "hour") return `${count} Std.`
+    if (unit === "day") return n === 1 ? `${count} Tag` : `${count} Tage`
+    return n === 1 ? `${count} Woche` : `${count} Wochen`
+  },
+  RU: (n, unit) => `${COUNT.format(n)} ${{ second: "сек.", minute: "мин.", hour: "ч", day: "дн.", week: "нед." }[unit]}`,
+  SW: (n, unit) => `${{ second: "sek.", minute: "dak.", hour: "saa", day: "siku", week: "wiki" }[unit]} ${COUNT.format(n)}`,
+  UR: (n, unit) => {
+    const count = COUNT.format(n)
+    if (unit === "second") return `${count} سیکنڈ`
+    if (unit === "minute") return `${count} منٹ`
+    if (unit === "hour") return n === 1 ? `${count} گھنٹہ` : `${count} گھنٹے`
+    if (unit === "day") return `${count} دن`
+    return n === 1 ? `${count} ہفتہ` : `${count} ہفتے`
+  },
+  AR: (n, unit) =>
+    arabicCount(
+      n,
+      {
+        second: ["ثانية", "ثانيتان", "ثوانٍ", "ثانية", "ثانية"],
+        minute: ["دقيقة", "دقيقتان", "دقائق", "دقيقة", "دقيقة"],
+        hour: ["ساعة", "ساعتان", "ساعات", "ساعة", "ساعة"],
+        day: ["يوم", "يومان", "أيام", "يومًا", "يوم"],
+        week: ["أسبوع", "أسبوعان", "أسابيع", "أسبوعًا", "أسبوع"],
+      }[unit] as [string, string, string, string, string],
+    ),
+}
+
+/** A table cell's "how long ago" in the language's short words, or null where its usual words fit (relativeTimeFormatter). */
+export function compactAgo(language: LanguageCode, count: number, unit: Unit): string | null {
+  const words = COMPACT_AGO[language]
+  return words ? words(Math.abs(count), unit) : null
+}
+
 /** Intl.RelativeTimeFormat for the page's language, or the app's own words where browsers have none. */
 export function relativeTimeFormatter(language: LanguageCode, options: Intl.RelativeTimeFormatOptions = {}): RelativeTimeFormatter {
   const words = OWN_WORDS[language]

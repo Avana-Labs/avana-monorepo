@@ -365,7 +365,7 @@ export function OracleConfigurationSection({
   const stale = isOraclePriceStale(oracle.oracleUpdatedAt, nowMs, oracle.heartbeatSeconds)
   const age =
     oracle.oracleUpdatedAt != null
-      ? formatRelativeTime(new Date(oracle.oracleUpdatedAt * 1000).toISOString(), language, nowMs)
+      ? formatRelativeTime(new Date(oracle.oracleUpdatedAt * 1000).toISOString(), language, nowMs, { inSentence: true })
       : ""
   const contract = oracle.oracleContract
   const perThousand = lpPerThousand(oracle)
