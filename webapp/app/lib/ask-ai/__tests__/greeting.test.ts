@@ -10,7 +10,7 @@ describe("the welcome-back greeting", () => {
 
   it("greets someone with past chats", () => {
     expect(formatAskAIGreeting(null, morning, { pick: ASK_AI_RETURNING_PICK, returning: true })).toBe("Back at it again?")
-    expect(formatAskAIGreeting("Ana Lee", morning, { pick: ASK_AI_RETURNING_PICK, returning: true })).toBe("Back at it again, Ana?")
+    expect(formatAskAIGreeting("Ana Lee", morning, { pick: ASK_AI_RETURNING_PICK, returning: true })).toBe("Back at it again, Ana Lee?")
   })
 
   it("leaves the other lines as they are", () => {
