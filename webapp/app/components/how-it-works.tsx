@@ -56,7 +56,7 @@ const HOW_IT_WORKS: Record<HowItWorksTopic, HowItWorksContent> = {
     ],
   },
   lend: {
-    title: "How Lending works",
+    title: "How Earn works",
     intro:
       "Depositing an asset earns you yield paid by borrowers. Your deposit joins a shared liquidity pool and starts earning immediately.",
     sections: [
