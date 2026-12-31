@@ -1,6 +1,6 @@
 import { connection } from "next/server"
 import type { Metadata } from "next"
-import { localizedTitle } from "@/app/lib/i18n/server-title"
+import { localizedTitle, serverTitleTranslator } from "@/app/lib/i18n/server-title"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { applyLendPreloadedOverlays, getLendMarketDetailFromConvex } from "@/app/lib/lend-detail/convex-detail"
 import { loadMarketHeroHistory } from "@/app/lib/detail-page/market-hero-history"
@@ -31,8 +31,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       title: await localizedTitle("Page not found"),
       description: "Explore lend market details, supply APY, and available liquidity on Avana.",
     }
+  const t = await serverTitleTranslator()
   return buildSeoMetadata({
-    title: `${detail.hero.name} · Earn`,
+    title: `${detail.hero.name} · ${t("Earn")}`,
     description: detail.about.description,
     path: market.path,
     index: true,

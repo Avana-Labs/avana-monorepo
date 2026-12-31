@@ -1,6 +1,6 @@
 import { connection } from "next/server"
 import type { Metadata } from "next"
-import { localizedTitle } from "@/app/lib/i18n/server-title"
+import { localizedTitle, serverTitleTranslator } from "@/app/lib/i18n/server-title"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { fetchLoopMarketDetail } from "@/app/lib/loop-system/data-server"
 import type { LoopMarketDetail } from "@/app/lib/loop-system/detail"
@@ -33,8 +33,9 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   const market = await marketOfPage(props)
   const detail = market.found ? await fetchLoopMarketDetail(market.id).catch(() => null) : null
   if (!detail) return { title: await localizedTitle("Page not found"), description: FALLBACK_DESCRIPTION }
+  const t = await serverTitleTranslator()
   return buildSeoMetadata({
-    title: `${loopPageTitle(detail)} · Leverage`,
+    title: `${translateLoopMarketTitle(t, detail.market.pairLabel, detail.market.debt.symbol)} · ${t("Leverage")}`,
     description: loopAboutDescription(detail.market),
     path: market.path,
     index: true,

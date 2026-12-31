@@ -9,7 +9,10 @@ vi.mock("next/navigation", () => ({
     throw new Error("NEXT_HTTP_ERROR_FALLBACK;404")
   },
 }))
-vi.mock("@/app/lib/i18n/server-title", () => ({ localizedTitle: async (title: string) => title }))
+vi.mock("@/app/lib/i18n/server-title", () => ({
+  localizedTitle: async (title: string) => title,
+  serverTitleTranslator: async () => (key: string) => key,
+}))
 vi.mock("@/app/components/seo/schema", () => ({
   SchemaMarkup: () => null,
   buildBreadcrumbSchema: () => ({}),
