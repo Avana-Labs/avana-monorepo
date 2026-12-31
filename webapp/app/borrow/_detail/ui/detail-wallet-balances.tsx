@@ -10,6 +10,7 @@ import { TABLE_CELL_NUMERIC, TABLE_CELL_SECONDARY } from "@/app/lib/ui/table-row
 import { cn } from "@/lib/utils"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { DETAIL_FIGURE_CLASS, DETAIL_FIGURE_MUTED_CLASS } from "@/app/lib/ui/detail-table"
+import { LIST_DASH, LIST_FIGURE, LIST_FIGURE_SUB, listCents } from "@/app/lib/ui/market-list-table"
 import {
   AvanaIdentityContext,
   BorrowSessionContext,
@@ -231,55 +232,69 @@ export function WalletBalanceCell({ amount, symbol, usd }: { amount?: number; sy
   )
 }
 
+/** The default table look, and the Earn and Borrow lists' own (14px over 12px, cents muted on a full currency figure). */
+const WALLET_CELL_LOOK = {
+  table: {
+    figure: TABLE_CELL_NUMERIC,
+    sub: cn(TABLE_CELL_SECONDARY, "tabular-nums whitespace-nowrap"),
+    dash: cn(TABLE_CELL_SECONDARY, "tabular-nums"),
+    cents: undefined,
+  },
+  list: { figure: LIST_FIGURE, sub: LIST_FIGURE_SUB, dash: LIST_DASH, cents: listCents },
+} as const
+
 export function TableWalletBalanceCell({
   wallet,
   symbol,
   lpMarketIds,
+  look = "table",
 }: {
   wallet: DetailWalletBalances
   symbol?: string
   lpMarketIds?: readonly string[]
+  look?: keyof typeof WALLET_CELL_LOOK
 }) {
   const { compact } = useCurrency()
   const showDollarAmounts = useShowDollarAmounts()
+  const style = WALLET_CELL_LOOK[look]
   if (lpMarketIds === undefined ? wallet.loading : wallet.lpLoading) {
     return (
       <div aria-hidden>
-        <div className={TABLE_CELL_NUMERIC}>
+        <div className={style.figure}>
           <Skeleton className="inline-block h-3.5 w-16 align-middle" />
         </div>
         {lpMarketIds === undefined ? (
-          <div className={TABLE_CELL_SECONDARY}>
+          <div className={style.sub}>
             <Skeleton className="inline-block h-3 w-10 align-middle" />
           </div>
         ) : null}
       </div>
     )
   }
-  if (!wallet.connected) return <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>—</div>
+  if (!wallet.connected) return <div className={style.dash}>—</div>
   if (lpMarketIds !== undefined) {
     const usd = wallet.lpUsd(lpMarketIds)
     return usd > 0 ? (
-      <div className={TABLE_CELL_NUMERIC}>
-        <FitFigure value={showDollarAmounts ? compact(usd) : HIDDEN_BALANCE} />
+      <div className={style.figure}>
+        <FitFigure value={showDollarAmounts ? compact(usd) : HIDDEN_BALANCE} render={showDollarAmounts ? style.cents : undefined} />
       </div>
     ) : (
-      <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>—</div>
+      <div className={style.dash}>—</div>
     )
   }
   const held = symbol ? wallet.token(symbol) : { amount: 0, usd: undefined }
-  if (!symbol) return <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>—</div>
-  if (!showDollarAmounts) return <div className={TABLE_CELL_NUMERIC}>{HIDDEN_BALANCE}</div>
+  if (!symbol) return <div className={style.dash}>—</div>
+  if (!showDollarAmounts) return <div className={style.figure}>{HIDDEN_BALANCE}</div>
   // None held reads "—", as the LP column and the market pages' wallet column do.
-  if (held.amount <= 0) return <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>—</div>
+  if (held.amount <= 0) return <div className={style.dash}>—</div>
   return (
     <>
       {/* Drawn smaller where an 8-figure balance would run over the next column. */}
-      <div className={TABLE_CELL_NUMERIC}>
+      <div className={style.figure}>
         <FitFigure value={formatTokenQuantityShort(held.amount, symbol)} />
       </div>
       {held.usd !== undefined ? (
-        <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums whitespace-nowrap")}>
+        <div className={style.sub}>
           <FitFigure value={compact(held.usd)} />
         </div>
       ) : null}
