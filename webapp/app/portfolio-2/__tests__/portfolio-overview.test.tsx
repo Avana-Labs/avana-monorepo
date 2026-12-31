@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import type { PortfolioFigures } from "../portfolio-hero"
@@ -99,12 +99,18 @@ describe("Portfolio Overview", () => {
     ])
   })
 
-  it("draws Deposit and Borrow, then a menu of the rest, only from lg", () => {
+  it("draws Pledge, Borrow and Deposit, then a menu of eight more, only from lg", async () => {
     render(<PortfolioActionPills />)
     const bar = screen.getByRole("navigation", { name: "Quick actions" })
     expect(bar.className).toContain("hidden")
     expect(bar.className).toContain("lg:flex")
-    expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual(["Deposit", "Borrow"])
-    expect(within(bar).getByRole("button", { name: "More actions" })).toBeInTheDocument()
+    expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual(["Pledge", "Borrow", "Deposit"])
+    const more = within(bar).getByRole("button", { name: "More actions" })
+    fireEvent.pointerDown(more, { button: 0, ctrlKey: false, pointerType: "mouse" })
+    const menu = await screen.findByRole("menu")
+    await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true))
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Withdraw", "Repay", "Remove", "Collect fees", "Leverage", "Swap", "Stake", "Rewards",
+    ])
   })
 })

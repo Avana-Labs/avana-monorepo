@@ -5,6 +5,7 @@ import type { ReactNode } from "react"
 import { ActionIcon } from "@/app/components/action-icon"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { QUICK_ACTIONS } from "@/app/components/site-chrome/header-actions"
+import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { buildLendBalanceMetrics } from "@/app/dashboard/dashboard-tab-metrics"
 import { formatMemberSince, pnlDirection } from "@/app/dashboard/dashboard-wallet-tab"
 import { LiveAccruingUsd, blendedAsOfMs } from "@/app/dashboard/live-accrual"
@@ -16,8 +17,11 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { cn } from "@/lib/utils"
-import { MoreHorizontal } from "lucide-react"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
+import { ActionSheetLink } from "@/app/components/action-page/action-sheet-link"
+import { MoreHorizontal } from "@/app/components/icons"
+import { ROW_MORE_TRIGGER } from "@/app/components/row-more-menu"
+import { ROW_MENU_ITEM, ROW_MENU_PANEL } from "@/app/lib/ui/row-menu"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { PortfolioFigures } from "./portfolio-hero"
 import { openDeposits, type usePortfolioLendData } from "./tabs/earn-tab"
@@ -26,42 +30,63 @@ import { useWalletHoldings } from "./tabs/use-wallet-holdings"
 const MASK = "••••"
 const DASH = "—"
 
-/** The greeting line's actions, the account panel's own icons, words and links: Deposit and Borrow, the rest under "···". */
-const PILL_ACTIONS = ["Deposit", "Borrow"] as const
-const MENU_ACTIONS = ["Withdraw", "Repay", "Leverage", "Swap"] as const
-const actionOf = (label: string) => QUICK_ACTIONS.find((action) => action.label === label)!
+type PortfolioAction = { label: string; icon: string; href: string }
+
+const quick = (label: string): PortfolioAction => QUICK_ACTIONS.find((action) => action.label === label)!
+
+/** The greeting line's buttons, one for each kind of user: LP holders, borrowers, lenders. */
+const PILL_ACTIONS: readonly PortfolioAction[] = [
+  { ...quick("Pledge LP"), label: "Pledge" },
+  quick("Borrow"),
+  quick("Deposit"),
+]
+
+/** Under "···", every other action in product order. Deleverage, Close and Unstake act on one held position, so they stay on its row. */
+const MENU_ACTIONS: readonly PortfolioAction[] = [
+  quick("Withdraw"),
+  quick("Repay"),
+  { label: "Remove", icon: "remove", href: actionPagePath("borrow", "remove") },
+  { label: "Collect fees", icon: "collect", href: actionPagePath("borrow", "claim") },
+  quick("Leverage"),
+  quick("Swap"),
+  quick("Stake"),
+  quick("Rewards"),
+]
 
 /** The detail pages' tab at its active look: 32px, 14px medium words on the light gray fill, 8px corners. */
 const PILL_CLASS =
   "inline-flex h-8 shrink-0 items-center rounded-radius-control-secondary bg-control-secondary text-[14px] font-medium leading-5 text-foreground outline-none transition-colors hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-brand/40 [&_svg]:size-4 [&_svg]:shrink-0"
 
-/** From lg, on the greeting's line: Deposit, Borrow and a menu of the other actions. A phone has its pinned bar instead. */
+/** From lg, on the greeting's line: Pledge, Borrow, Deposit and a menu of the other actions. A phone has its pinned bar instead. */
 export function PortfolioActionPills({ className }: { className?: string }) {
   const { t } = useTranslation()
   return (
     <nav className={cn("hidden items-center gap-2 lg:flex", className)} aria-label={t("Quick actions")}>
-      {PILL_ACTIONS.map(actionOf).map((action) => (
+      {PILL_ACTIONS.map((action) => (
         <Link key={action.label} href={action.href} prefetch={false} className={cn(PILL_CLASS, "px-3")}>
           {t(action.label)}
         </Link>
       ))}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button type="button" aria-label={t("More actions")} className={cn(PILL_CLASS, "w-8 justify-center")}>
-            <MoreHorizontal aria-hidden />
+      {/* The tables' own ⋯ (the Borrow page's): its round button, panel, rows and icons. */}
+      <DropdownMenuPrimitive.Root modal={false}>
+        <DropdownMenuPrimitive.Trigger asChild>
+          <button type="button" aria-label={t("More actions")} className={cn(ROW_MORE_TRIGGER, "ms-0")}>
+            <MoreHorizontal className="size-4" strokeWidth={1.5} aria-hidden="true" />
           </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-[190px]">
-          {MENU_ACTIONS.map(actionOf).map((action) => (
-            <DropdownMenuItem key={action.label} asChild>
-              <Link href={action.href} prefetch={false} className="[&_svg]:size-[17px]">
-                <ActionIcon label={action.icon} />
-                {t(action.label)}
-              </Link>
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+        </DropdownMenuPrimitive.Trigger>
+        <DropdownMenuPrimitive.Portal>
+          <DropdownMenuPrimitive.Content align="end" sideOffset={6} collisionPadding={12} className={ROW_MENU_PANEL}>
+            {MENU_ACTIONS.map((action) => (
+              <DropdownMenuPrimitive.Item key={action.label} asChild className={ROW_MENU_ITEM}>
+                <ActionSheetLink href={action.href}>
+                  <ActionIcon label={action.icon} strokeWidth={1.5} />
+                  <span className="min-w-0 flex-1">{t(action.label)}</span>
+                </ActionSheetLink>
+              </DropdownMenuPrimitive.Item>
+            ))}
+          </DropdownMenuPrimitive.Content>
+        </DropdownMenuPrimitive.Portal>
+      </DropdownMenuPrimitive.Root>
     </nav>
   )
 }
