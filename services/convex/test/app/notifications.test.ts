@@ -125,9 +125,9 @@ describe("notification text in the reader's language", () => {
 
   test("every sentence and action the backend writes is a key every language has", () => {
     for (const key of [...NOTIFICATION_TITLES, ...NOTIFICATION_BODIES, ...Object.values(NOTIFICATION_OUTCOMES), ...NOTIFICATION_FIGURE_KEYS]) {
-      expect([key, Object.keys(NOTIFICATION_TRANSLATIONS[key] ?? {}).length]).toEqual([key, 13])
+      expect([key, Object.keys(NOTIFICATION_TRANSLATIONS[key] ?? {}).length]).toEqual([key, 25])
     }
-    expect(NOTIFICATION_ACTIONS.filter((action) => Object.keys(NOTIFICATION_TRANSLATIONS[action] ?? {}).length < 13)).toEqual([])
+    expect(NOTIFICATION_ACTIONS.filter((action) => Object.keys(NOTIFICATION_TRANSLATIONS[action] ?? {}).length < 25)).toEqual([])
   })
 
   test("the push says a notification in the wallet's language, an older row's English too, and figures as written", () => {
