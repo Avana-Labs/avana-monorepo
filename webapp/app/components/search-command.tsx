@@ -648,6 +648,7 @@ export function SearchCommand({
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={handleInputKeyDown}
               role="combobox"
+              aria-label={t("Search by name, symbol, or pool")}
               aria-expanded={flatResults.length > 0}
               aria-controls="search-command-results"
               aria-activedescendant={
