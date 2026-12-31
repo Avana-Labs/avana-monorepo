@@ -82,23 +82,145 @@ export function loopRowFilterItem(row: LoopRow): FilterableItem {
 }
 
 /**
- * The Loop table's columns, sized from their longest figures (a "$123,456,789.12" deposit, "10.00×", "123.45%",
- * "100%") at 14px; a figure still too wide for its column takes its compact form ("$123.46M"), the full one on hover.
- * Collateral takes the room left and Borrowable a share of it. Phones keep Collateral and the one figure the
- * header's menu picks.
+ * The Loop table's columns. Below lg each is sized from its longest figure ("10.00×", "123.45%", "100%") at 14px, and
+ * phones keep Collateral and the one figure the header's menu picks. From lg every pair of columns sits one even gap
+ * apart (`--loop-gap`): each column is its widest text in that group's table (`--loop-w-*`, measured by
+ * `useLoopColumnRuler`) plus that gap, and Collateral holds its own widest name. A figure still too
+ * wide for its column takes its compact form ("$123.46M"), the full one on hover.
  */
 export const LOOP_COLUMN_CLASS = {
   collateral: "",
-  debt: "hidden sm:table-column sm:w-[148px] lg:w-[21%]",
-  deposit: "hidden lg:table-column lg:w-[136px]",
-  leverage: "hidden sm:table-column sm:w-[112px] lg:w-[104px]",
-  netApy: "w-[116px] sm:w-[92px]",
-  utilization: "hidden md:table-column md:w-[96px]",
-  action: "hidden lg:table-column lg:w-[140px]",
+  debt: "hidden sm:table-column sm:w-[148px] lg:w-[calc(var(--loop-w-debt,153px)_+_var(--loop-gap))]",
+  deposit: "hidden lg:table-column lg:w-[calc(var(--loop-w-deposit,72px)_+_var(--loop-gap))]",
+  leverage: "hidden sm:table-column sm:w-[112px] lg:w-[calc(var(--loop-w-leverage,77px)_+_var(--loop-gap))]",
+  netApy: "w-[116px] sm:w-[92px] lg:w-[calc(var(--loop-w-netApy,60px)_+_var(--loop-gap))]",
+  utilization: "hidden md:table-column md:w-[96px] lg:w-[calc(var(--loop-w-utilization,56px)_+_var(--loop-gap))]",
+  action: "hidden lg:table-column lg:w-[calc(var(--loop-w-action,89px)_+_var(--loop-gap)_+_12px)]",
 } as const
 
-/** Room before Borrowable where Your deposit's figure ends beside it (from lg): the two are separate facts. */
-const BORROWABLE_GAP = "lg:ps-12"
+/**
+ * The even gap from lg: the table's width (`100cqw`) less every column's widest text and the 40px of padding at its
+ * two ends, split across the gaps between its columns, six with Your deposit and five without.
+ */
+const LOOP_GAP_CLASS = {
+  connected: "lg:[--loop-gap:max(16px,calc((100cqw_-_var(--loop-content,676px)_-_40px)_/_6))]",
+  guest: "lg:[--loop-gap:max(16px,calc((100cqw_-_var(--loop-content,604px)_-_40px)_/_5))]",
+} as const
+
+/** Borrowable starts one gap after the column before it, whose figure or name ends at its own edge. */
+const BORROWABLE_GAP = "lg:ps-[calc(var(--loop-gap)_-_12px)]"
+
+const LOOP_COLUMNS = ["collateral", "deposit", "debt", "leverage", "netApy", "utilization", "action"] as const
+
+/**
+ * A FitFigure's whole figure at full size ("$26,372.33", not "$26.37K"), on an unseen copy in its parent's font. The
+ * copy sits outside the tables, so measuring never wakes the ruler's own watch on their text.
+ */
+function fullFigureWidth(figure: HTMLElement): number {
+  const font = getComputedStyle(figure)
+  // A shrunk figure carries its scale as an em font size; the whole one is at full size.
+  const scale = figure.style.fontSize.endsWith("em") ? parseFloat(figure.style.fontSize) || 1 : 1
+  const copy = document.createElement("span")
+  copy.textContent = figure.dataset.full ?? ""
+  copy.style.cssText = "position:absolute;left:0;top:0;visibility:hidden;white-space:nowrap;pointer-events:none"
+  copy.style.fontFamily = font.fontFamily
+  copy.style.fontWeight = font.fontWeight
+  copy.style.fontSize = `${parseFloat(font.fontSize) / scale}px`
+  copy.style.fontVariantNumeric = font.fontVariantNumeric
+  copy.style.letterSpacing = font.letterSpacing
+  document.body.append(copy)
+  const width = copy.getBoundingClientRect().width
+  copy.remove()
+  return width
+}
+
+/** A cell's text and icons from their first left edge to their last right edge, on one line. */
+function cellContentWidth(cell: HTMLElement): number {
+  let left = Infinity
+  let right = -Infinity
+  const take = (rect: DOMRect) => {
+    if (rect.width <= 0 || rect.height <= 0) return
+    left = Math.min(left, rect.left)
+    right = Math.max(right, rect.right)
+  }
+  const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
+  const range = document.createRange()
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    // A screen reader's label (the action column's "Quick actions") takes no room on screen; a FitFigure is
+    // measured whole below, whichever form it shows now.
+    if (!node.textContent?.trim() || node.parentElement?.closest(".sr-only, [data-full]")) continue
+    range.selectNodeContents(node)
+    for (const rect of range.getClientRects()) take(rect)
+  }
+  const rtl = getComputedStyle(cell).direction === "rtl"
+  for (const figure of cell.querySelectorAll<HTMLElement>("[data-full]")) {
+    const shown = figure.getBoundingClientRect()
+    if (shown.width <= 0) continue
+    const full = fullFigureWidth(figure)
+    // Its whole form ends where the shown one does, at the column's end.
+    take(rtl ? new DOMRect(shown.left, shown.top, full, shown.height) : new DOMRect(shown.right - full, shown.top, full, shown.height))
+  }
+  for (const icon of cell.querySelectorAll("img, svg")) take(icon.getBoundingClientRect())
+  return right > left ? Math.ceil(right - left) : 0
+}
+
+/** Measures each group table's widest text in every column and hands the widths to that table's column sizes. */
+function measureLoopColumns(root: HTMLElement, connected: boolean) {
+  // Below lg the columns keep their own widths; a page with no layout (no text boxes to measure) keeps the defaults.
+  if (window.innerWidth < 1024 || typeof Range.prototype.getClientRects !== "function") return
+  const columns = LOOP_COLUMNS.filter((column) => connected || column !== "deposit")
+  root.dataset.ruler = "on"
+  const measured = Array.from(root.querySelectorAll("table"), (table) => {
+    const widths = columns.map(() => 0)
+    for (const row of table.rows) {
+      if (row.cells.length !== columns.length) continue
+      Array.from(row.cells).forEach((cell, index) => {
+        widths[index] = Math.max(widths[index]!, cellContentWidth(cell))
+      })
+    }
+    return { box: table.parentElement, widths }
+  })
+  delete root.dataset.ruler
+  for (const { box, widths } of measured) {
+    if (!box || widths.some((width) => width === 0)) continue
+    columns.forEach((column, index) => box.style.setProperty(`--loop-w-${column}`, `${widths[index]}px`))
+    box.style.setProperty("--loop-content", `${widths.reduce((sum, width) => sum + width, 0)}px`)
+  }
+}
+
+/**
+ * The Loop tables' ruler: it measures each group table's widest text in every column (header and rows, on one line)
+ * before each paint, and again whenever the tables' text changes without this list drawing (a translation or a figure
+ * arriving) or the font finishes loading, so each table's gaps are even for what it shows, in any network, language
+ * or currency.
+ */
+function useLoopColumnRuler(connected: boolean): (element: HTMLElement | null) => void {
+  // The list's own element, held as state: it draws a loading frame first, so the tables arrive on a later render.
+  const [root, setRoot] = React.useState<HTMLElement | null>(null)
+  React.useLayoutEffect(() => {
+    if (root) measureLoopColumns(root, connected)
+  })
+  React.useEffect(() => {
+    if (!root) return
+    // A short timer, not a frame: a tab in the background draws no frames, and its list still has to be right.
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const remeasure = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => measureLoopColumns(root, connected), 50)
+    }
+    // Text only: the ruler's own width changes are style attributes, so they never wake it.
+    const observer = new MutationObserver(remeasure)
+    observer.observe(root, { childList: true, characterData: true, subtree: true })
+    void document.fonts?.ready.then(remeasure)
+    window.addEventListener("resize", remeasure)
+    return () => {
+      clearTimeout(timer)
+      observer.disconnect()
+      window.removeEventListener("resize", remeasure)
+    }
+  }, [connected, root])
+  return setRoot
+}
 
 /** A row's cell: 62px, its content centred down the row. */
 const LOOP_CELL = "flex h-[62px] items-center px-3"
@@ -181,6 +303,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
   }, [categoryParam])
   const [search, setSearch] = React.useState("")
   const connected = useWalletConnected()
+  const rulerRef = useLoopColumnRuler(connected)
   const [sortKey, setSortKey] = React.useState<LoopSortKey>("apy")
   const [sortDirection, setSortDirection] = React.useState<"asc" | "desc">("desc")
   const [phoneFigure, setPhoneFigure] = React.useState<LoopPhoneFigure>("apy")
@@ -312,7 +435,9 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
   )
 
   const table = (groupRows: React.ReactNode[]) => (
-    <table className="w-full table-fixed border-separate border-spacing-0 text-[14px]">
+    // The table's width is the gap's measure (`100cqw`), so its wrapper is the container.
+    <div className="lg:[container-type:inline-size]">
+    <table className={cn("w-full table-fixed border-separate border-spacing-0 text-[14px]", connected ? LOOP_GAP_CLASS.connected : LOOP_GAP_CLASS.guest)}>
       {/* Separate borders: cells of a collapsed table ignore border-radius, which squared the header strip. */}
       <colgroup>
         <col className={LOOP_COLUMN_CLASS.collateral} />
@@ -399,6 +524,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
       </thead>
       <tbody>{groupRows}</tbody>
     </table>
+    </div>
   )
 
   let groupStart = 0
@@ -425,7 +551,12 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
   })
 
   return (
-    <section id="markets" className="mt-10 scroll-mt-24">
+    <section
+      ref={rulerRef}
+      id="markets"
+      // While the ruler measures, every header and figure sits on one line, so a wrapped header never reads as narrow.
+      className="mt-10 scroll-mt-24 data-[ruler=on]:[&_*]:!whitespace-nowrap"
+    >
       {/* The filter row every market list shares (Borrow's and Earn's): chains, the three Loop categories as Markets,
           assets, then "How it works" and the search, on one line; on a phone the search and a Filters button. */}
       <MarketFiltersBar
