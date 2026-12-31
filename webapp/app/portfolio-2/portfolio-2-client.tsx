@@ -9,7 +9,7 @@ import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provide
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useAfterFirstFrame } from "@/app/lib/navigation/first-screen"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
-import { TAB_CLASS, TAB_FILL_LIST_CLASS } from "@/app/lib/ui/type-scale"
+import { PORTFOLIO_TAB_CLASS, TAB_FILL_LIST_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { usePortfolioHistory } from "./chart/use-portfolio-history"
 import { railIsBelowFirstScreen, STACKED_RAIL_RESERVE_PX } from "./first-screen-layout"
@@ -152,7 +152,7 @@ export function Portfolio2Client() {
               // right, so they sit evenly over the figures below and each underline is its word's width. Words too
               // long for the five to fit (Spanish, Portuguese) keep 10px apart and the strip scrolls.
               listClassName={cn("w-max gap-6 sm:gap-7", TAB_FILL_LIST_CLASS, "max-sm:justify-between max-sm:gap-2.5")}
-              tabClassName={cn(TAB_CLASS, "max-sm:flex-none")}
+              tabClassName={cn(PORTFOLIO_TAB_CLASS, "max-sm:flex-none")}
             />
           </div>
           <div className={cn("mt-[18px] min-w-0 lg:row-start-4 lg:mt-0", walletOpen ? "lg:col-start-1" : "lg:col-span-2")}>

@@ -6,7 +6,7 @@ import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { localIconSrc } from "@/app/lib/local-asset-icons"
 import { BORROW_MARKET_OPTIONS, borrowMarketForSpoke } from "@/app/lib/markets/filters"
-import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+import { PORTFOLIO_SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
 export const BAND_FILL: Readonly<Record<string, string>> = {
@@ -119,7 +119,7 @@ export function GroupTitle({ venue, details = [], dex }: { venue: string; detail
     <div className="flex min-w-0 items-center gap-2">
       <VenueIcon venue={dex || venue} />
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-[14px]">
-        <span className={SECTION_TITLE_CLASS}>{venue}</span>
+        <span className={PORTFOLIO_SECTION_TITLE_CLASS}>{venue}</span>
         {details.filter(Boolean).map((detail) => (
           <span key={detail} className="text-muted-foreground">
             · {detail}

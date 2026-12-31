@@ -17,7 +17,7 @@ import {
   TABLE_ROW_HOVER_BG,
   TABLE_SLIDE_BOX,
 } from "@/app/lib/ui/table-row-hover"
-import { SECTION_TITLE_CLASS, TABLE_HEADER_CELL_CLASS, TABLE_HEADER_ROW_CLASS } from "@/app/lib/ui/type-scale"
+import { PORTFOLIO_SECTION_TITLE_CLASS, TABLE_HEADER_CELL_CLASS, TABLE_HEADER_ROW_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { noteFigure } from "../list-primitives"
 
@@ -60,7 +60,7 @@ export function HoldingsHeading({ title, total, count }: { title: ReactNode; tot
   return (
     <div className="mb-3 min-w-0">
       {/* The page has one h1 above it, so a section title is an h2. */}
-      <h2 className={cn(SECTION_TITLE_CLASS, "leading-[1.35]")}>
+      <h2 className={cn(PORTFOLIO_SECTION_TITLE_CLASS, "leading-[1.35]")}>
         <bdi>{title}</bdi>
         {total ? (
           <>

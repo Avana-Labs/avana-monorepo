@@ -35,11 +35,17 @@ export const HERO_LABEL_CLASS = "text-[14px] font-normal leading-5 text-muted-fo
 /** A section's title (About, Protocol parameters, Transactions, Trending, For you, Tokens, Pools): 17px, 18px from md, normal weight, in the foreground colour. */
 export const SECTION_TITLE_CLASS = "text-[17px] font-normal text-foreground md:text-[18px]"
 
-export const RAIL_TITLE_CLASS = SECTION_TITLE_CLASS
+/** Portfolio's section titles (Tokens, Pools, its venues, For you, Recent activity): 17px at every size, one step under other pages'. */
+export const PORTFOLIO_SECTION_TITLE_CLASS = "text-[17px] font-normal text-foreground"
+
+export const RAIL_TITLE_CLASS = PORTFOLIO_SECTION_TITLE_CLASS
 
 export const SECTION_COUNT_CLASS = "mt-1 text-[13px] font-normal text-muted-foreground"
 
 export const TAB_CLASS = "text-[17px] font-normal md:text-[18px]"
+
+/** Portfolio's tabs, and the globe panel's that match them: 17px at every size, as its section titles. */
+export const PORTFOLIO_TAB_CLASS = "text-[17px] font-normal"
 
 export const TAB_LIST_CLASS = "w-max min-w-full gap-6 px-2 sm:gap-7 sm:px-0"
 

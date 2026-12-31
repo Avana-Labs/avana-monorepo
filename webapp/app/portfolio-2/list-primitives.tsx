@@ -7,7 +7,7 @@ import { getActiveLocale } from "@/app/lib/currency/active-rate"
 import { isRtlLocale } from "@/app/lib/i18n/language-html-lang"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { LIST_ROW_ICON } from "@/app/lib/ui/list-row"
-import { ASSET_ICON_CLASS, SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
+import { ASSET_ICON_CLASS, PORTFOLIO_SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { AssetPairIcons } from "@/app/components/asset-cell"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
@@ -16,7 +16,7 @@ export function ListHeading({ title, note }: { title: string; note?: ReactNode }
   return (
     <div className="mb-3 flex items-baseline justify-between gap-3">
       {/* The page has one h1 above it, so a section title is an h2. */}
-      <h2 className={cn(SECTION_TITLE_CLASS, "leading-[1.35]")}>{title}</h2>
+      <h2 className={cn(PORTFOLIO_SECTION_TITLE_CLASS, "leading-[1.35]")}>{title}</h2>
       {/* A quiet note in the caption's grey. */}
       {note ? <span className="text-end text-[13px] text-muted-foreground">{note}</span> : null}
     </div>
