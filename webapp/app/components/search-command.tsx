@@ -60,6 +60,8 @@ type SearchResult = {
   metricNote?: string
   href: string
   keywords: string
+  /** An asset's own ticker: a query that is exactly it ranks the asset above the markets that hold it. */
+  symbol?: string
   visual?: BorrowAssetVisual | [BorrowAssetVisual, BorrowAssetVisual]
 }
 
@@ -181,6 +183,7 @@ function getSearchResults(
     ...borrowMetric(asset),
     href: borrowAssetDetailPath(asset.id),
     keywords: `${asset.id} ${asset.symbol} ${asset.name} borrow debt credit asset`,
+    symbol: asset.symbol,
     visual: asset.visual,
   }))
 
@@ -194,6 +197,7 @@ function getSearchResults(
     ...premiumNote(earnMarketApyFigures(market).premiumApyPct),
     href: marketHref("earn", market.marketId),
     keywords: `${market.marketId} ${market.asset.symbol} ${market.asset.name} lend deposit supply yield apy`,
+    symbol: market.asset.symbol,
     visual: tokenVisual(market.asset.symbol),
   }))
 

@@ -3,7 +3,12 @@ type RankableResult = {
   subtitle: string
   eyebrow: string
   keywords: string
+  /** An asset's own ticker, for an asset result. */
+  symbol?: string
 }
+
+/** A query that is exactly an asset's ticker ("usdc") finds that asset first, above every market that holds it. */
+const EXACT_ASSET = 1_000
 
 const scoreField = (field: string, query: string): number => {
   const value = field.toLowerCase()
@@ -25,6 +30,7 @@ const scoreAll = (result: RankableResult, query: string): number =>
 export function scoreResult(result: RankableResult, normalizedQuery: string): number {
   const query = normalizedQuery.trim().toLowerCase()
   if (!query) return 0
+  if (result.symbol && result.symbol.toLowerCase() === query) return EXACT_ASSET + scoreAll(result, query)
   const words = query.split(/[\s/,+]+/).filter(Boolean)
   if (words.length <= 1) return scoreAll(result, words[0] ?? query)
   let total = 0
