@@ -186,7 +186,7 @@ const dict: TranslationDictionary = {
   "Borrow": "Карыз алуу",
   "Lend": "Насыя берүү",
   "Dashboard": "Башкаруу панели",
-  "Rewards": "Сыйлыктар",
+  "Rewards": "Сыйлык",
   "Support center": "Колдоо борбору",
   "Language": "Тил",
   "Currency": "Валюта",
