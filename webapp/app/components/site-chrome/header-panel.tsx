@@ -10,9 +10,13 @@ import { OVERLAY_SCRIM_CLASS } from "@/app/components/card-surface-tokens"
 import { HEADER_PANEL_CLASS, ICON_PANEL_OFFSET } from "./chrome-styles"
 import { useHeaderEndAnchor } from "./header-end-anchor"
 import { useOneOverlay } from "./one-overlay"
-import { focusPanelOnOpen, type PanelControl } from "./use-deferred-panel"
+import { focusPanelOnOpen, usePanelDismiss, type PanelControl } from "./use-deferred-panel"
 
 export type HeaderPanelVariant = "popover" | "sheet"
+
+/** The desktop side panel, as Notifications and the globe draw theirs: full height at the window's end, under the header. */
+const SIDE_PANEL_CLASS =
+  "fixed bottom-8 end-0 top-12 z-40 w-[380px] max-w-[100vw] overflow-y-auto border-s border-border bg-background outline-none data-[state=open]:animate-in data-[state=open]:slide-in-from-right-4 rtl:data-[state=open]:slide-in-from-left-4 data-[state=open]:fade-in-0"
 
 const POPOVER_FRAME_CLASS = "z-50 max-h-[calc(100dvh-88px)] w-[340px] overflow-y-auto p-0 outline-none"
 
@@ -109,6 +113,13 @@ export function HeaderPanel({
     )
   }
 
+  if (control)
+    return (
+      <SidePanel control={control} open={open} onOpenChange={onOpenChange} title={title} labelledBy={labelledBy} testId={testId}>
+        {children}
+      </SidePanel>
+    )
+
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <PopoverPrimitive.Anchor virtualRef={anchor} />
@@ -138,6 +149,44 @@ export function HeaderPanel({
         </PopoverPrimitive.Content>
       </PopoverPrimitive.Portal>
     </PopoverPrimitive.Root>
+  )
+}
+
+function SidePanel({
+  control,
+  open,
+  onOpenChange,
+  title,
+  labelledBy,
+  testId,
+  children,
+}: {
+  control: PanelControl
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title: string
+  labelledBy: string
+  testId: string
+  children: ReactNode
+}) {
+  const dismiss = usePanelDismiss(control)
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange} modal={false}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Content
+          aria-describedby={undefined}
+          aria-labelledby={labelledBy}
+          onOpenAutoFocus={focusPanelOnOpen}
+          {...dismiss}
+          {...control.overlay.instantProps}
+          className={SIDE_PANEL_CLASS}
+          data-testid={testId}
+        >
+          <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
+          {children}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   )
 }
 
