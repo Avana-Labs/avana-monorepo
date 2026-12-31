@@ -118,7 +118,9 @@ function AssetHeroView({ detail, leading, actions, className, hideIdentity = fal
     if (activeMetricTab === metricTabs[0]) {
       return (
         detail.heroUtilizationFeed ??
-        buildFeedFromRangeSeries(detail.heroMetric.series.utilization, "percent", fallback)
+        (detail.heroMetric.series.utilization
+          ? buildFeedFromRangeSeries(detail.heroMetric.series.utilization, "percent", fallback)
+          : fallback)
       )
     }
     return (
