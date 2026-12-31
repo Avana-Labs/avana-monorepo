@@ -14,9 +14,9 @@ export type RowMoreItem = {
 }
 
 export const PRODUCT_INFO_LINKS = {
-  earn: "https://avana.cc/lend",
+  earn: "https://avana.cc/earn",
   borrow: "https://avana.cc/borrow",
-  loop: "https://avana.cc/multiply",
+  loop: "https://avana.cc/leverage",
   home: "https://avana.cc",
 } as const
 export type RowMoreProduct = keyof typeof PRODUCT_INFO_LINKS
