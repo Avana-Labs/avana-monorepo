@@ -22,7 +22,7 @@ export function HomeWorkspaceCard({
   children: ReactNode
 }) {
   return (
-    <section className="flex min-h-[calc(100dvh-4rem)] justify-center px-4 pb-12 pt-14 md:pb-16 md:pt-14 lg:min-h-[calc(100dvh-104px)] lg:pb-6 lg:pt-[clamp(24px,calc(100dvh-530px),128px)]">
+    <section className="flex min-h-[calc(100dvh-4rem)] justify-center px-4 pb-12 pt-14 md:pb-16 md:pt-14 lg:min-h-[calc(100dvh-104px-var(--notice-band,0px))] lg:pb-6 lg:pt-[clamp(24px,calc(100dvh-530px),128px)]">
       <div className="w-full max-w-[480px] lg:max-w-[460px]" data-testid="home-workspace-card" data-wave-surface="">
         <div className="flex items-center justify-between gap-3">
           {/* The detail pages' tabs: plain words, the active one on the light gray fill. */}

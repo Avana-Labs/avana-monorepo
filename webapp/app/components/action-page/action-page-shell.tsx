@@ -68,8 +68,8 @@ export function ActionPageShell({
     <div
       className={cn(
         "group/action flex min-h-0 w-full flex-col bg-background text-foreground",
-        // Desktop: under the site header (48px), the notice band (24px) and above the footer's room (32px), so the page fills what is between them and a page that fits never scrolls.
-        mode === "page" && !inSheet && "min-h-[100dvh] lg:min-h-[calc(100dvh-104px)] lg:pt-[clamp(0px,calc(100dvh-630px),72px)]",
+        // Desktop: under the site header (48px) and its 24px gap, minus the network strip when it shows (--notice-band), above the footer's room (32px): the page fills what is between them, so a page that fits never scrolls.
+        mode === "page" && !inSheet && "min-h-[100dvh] lg:min-h-[calc(100dvh-104px-var(--notice-band,0px))] lg:pt-[clamp(0px,calc(100dvh-630px),72px)]",
         inSheet && "bg-transparent",
         mode === "overlay" && "fixed inset-0 z-50 min-h-[100dvh]",
         mode === "embedded" && density === "sidebar" && "rounded-none border-0 bg-transparent shadow-none",
