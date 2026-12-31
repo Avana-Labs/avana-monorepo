@@ -19,7 +19,7 @@ import { useTabRead } from "@/app/lib/convex/tab-state"
 import { cn } from "@/lib/utils"
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
-import { heroGreeting, shortGreeting } from "./chart/hero-greeting"
+import { heroGreeting, heroGreetingPick, shortGreeting } from "./chart/hero-greeting"
 import { portfolioChartFeed } from "./chart/portfolio-feed"
 import { PortfolioLineChart, type PortfolioChartLine } from "./chart/portfolio-line-chart"
 import { formatChartValue } from "@/app/components/charts/format"
@@ -101,7 +101,7 @@ export function PortfolioGreeting({ pending = false, className }: { pending?: bo
   // A guest has no wallet, so the greeting never carries a name.
   const hydrated = useHydrated()
   const greeting = useMemo(
-    () => (hydrated ? heroGreeting(guest ? null : displayName.name, greetingNow, t) : "\u00a0"),
+    () => (hydrated ? heroGreeting(guest ? null : displayName.name, greetingNow, t, heroGreetingPick()) : "\u00a0"),
     [displayName.name, greetingNow, guest, hydrated, t],
   )
   const waiting = pending || (!guest && displayName.loading)
