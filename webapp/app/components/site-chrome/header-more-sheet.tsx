@@ -234,7 +234,7 @@ export function HeaderMoreSheet({ control }: { control: PanelControl }) {
                 <div aria-hidden className={PANEL_SEPARATOR_CLASS} />
               </>
             ) : null}
-            <NotificationsSheetSections onClose={close} middle={settingRows} />
+            <NotificationsSheetSections onClose={close} rows={settingRows} />
           </div>
         )
     }

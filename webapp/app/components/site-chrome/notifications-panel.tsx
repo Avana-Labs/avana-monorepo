@@ -332,19 +332,19 @@ function WatchList({ state, limit }: { state: NotificationsState; limit?: number
 
 const SHEET_SEPARATOR = <div aria-hidden className={PANEL_SEPARATOR_CLASS} />
 
-/** The phone "⋯" sheet's notifications, around the sheet's own setting rows (`middle`): with a wallet (the Sandbox always has one), the Summary and Needs you, a line, the setting rows, a line, then the health card and two Things to watch with a link to the Portfolio. */
-export function NotificationsSheetSections({ onClose, middle }: { onClose: () => void; middle: React.ReactNode }) {
+/** The phone "⋯" sheet's notifications, under the sheet's own setting rows (`rows`): the rows, then with a wallet (the Sandbox always has one) a line, the Summary and Needs you, a line, the health card and two Things to watch with a link to the Portfolio. The rows come first: the notifications grow as they load, and rows under them moved under a finger reaching for Theme. */
+export function NotificationsSheetSections({ onClose, rows }: { onClose: () => void; rows: React.ReactNode }) {
   const state = useNotificationsState(onClose)
   const { t, wallet, digest, briefPending, formatters } = state
-  if (!wallet) return <>{middle}</>
+  if (!wallet) return <>{rows}</>
   if (digest === null) {
     return (
       <>
+        {rows}
+        {SHEET_SEPARATOR}
         <p role="status" data-testid="notifications-failed" className="mb-0 px-3 py-3 text-[13px] text-muted-foreground">
           {t("Notifications did not load. Try again in a moment.")}
         </p>
-        {SHEET_SEPARATOR}
-        {middle}
       </>
     )
   }
@@ -352,6 +352,8 @@ export function NotificationsSheetSections({ onClose, middle }: { onClose: () =>
   const rowsKnown = !loading || briefPending !== null
   return (
     <>
+      {rows}
+      {SHEET_SEPARATOR}
       <div className="flex flex-col gap-2 px-1" data-sheet-notifications="" aria-busy={loading || undefined}>
         {!loading ? (
           <SummaryCard state={state} />
@@ -362,8 +364,6 @@ export function NotificationsSheetSections({ onClose, middle }: { onClose: () =>
         )}
         {rowsKnown ? <NeedsCard state={state} /> : null}
       </div>
-      {SHEET_SEPARATOR}
-      {middle}
       {SHEET_SEPARATOR}
       <div className="flex flex-col gap-2 px-1" data-sheet-watch="" aria-busy={loading || undefined}>
         <HealthSlot />
