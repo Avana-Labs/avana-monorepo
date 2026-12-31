@@ -31,8 +31,9 @@ const PILL_ACTIONS = ["Deposit", "Borrow"] as const
 const MENU_ACTIONS = ["Withdraw", "Repay", "Leverage", "Swap"] as const
 const actionOf = (label: string) => QUICK_ACTIONS.find((action) => action.label === label)!
 
+/** The detail pages' tab at its active look: 32px, 14px medium words on the light gray fill, 8px corners. */
 const PILL_CLASS =
-  "inline-flex h-[38px] items-center gap-2 rounded-full bg-[hsl(var(--tile))] text-[14px] leading-5 text-foreground outline-none transition-colors hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-brand/40 [&_svg]:size-[17px] [&_svg]:shrink-0"
+  "inline-flex h-8 shrink-0 items-center rounded-radius-control-secondary bg-control-secondary text-[14px] font-medium leading-5 text-foreground outline-none transition-colors hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-brand/40 [&_svg]:size-4 [&_svg]:shrink-0"
 
 /** From lg, on the greeting's line: Deposit, Borrow and a menu of the other actions. A phone has its pinned bar instead. */
 export function PortfolioActionPills({ className }: { className?: string }) {
@@ -40,14 +41,13 @@ export function PortfolioActionPills({ className }: { className?: string }) {
   return (
     <nav className={cn("hidden items-center gap-2 lg:flex", className)} aria-label={t("Quick actions")}>
       {PILL_ACTIONS.map(actionOf).map((action) => (
-        <Link key={action.label} href={action.href} prefetch={false} className={cn(PILL_CLASS, "px-4")}>
-          <ActionIcon label={action.icon} />
+        <Link key={action.label} href={action.href} prefetch={false} className={cn(PILL_CLASS, "px-3")}>
           {t(action.label)}
         </Link>
       ))}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button type="button" aria-label={t("More actions")} className={cn(PILL_CLASS, "w-[38px] justify-center")}>
+          <button type="button" aria-label={t("More actions")} className={cn(PILL_CLASS, "w-8 justify-center")}>
             <MoreHorizontal aria-hidden />
           </button>
         </DropdownMenuTrigger>
