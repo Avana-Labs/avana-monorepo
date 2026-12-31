@@ -2181,7 +2181,7 @@ const dict: TranslationDictionary = {
   "Exact amount, no permit": "නිශ්චිත ප්‍රමාණය, permit නැත",
   "Not needed now": "දැන් අවශ්‍ය නැත",
   "Router approvals": "Router අනුමැති",
-  "Season 1": "Season 1",
+  "Season 1": "වාරය 1",
   "Not needed while this setting is off.": "මෙම සැකසුම අක්‍රිය අතරතුර අවශ්‍ය නැත.",
   "Check": "පරීක්ෂා කරන්න",
   "None on this network.": "මෙම ජාලයේ කිසිවක් නැත.",
