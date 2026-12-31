@@ -70,6 +70,23 @@ afterEach(() => {
 })
 
 describe("Support Center", () => {
+  it("links a topic's articles to the docs page they come from, in a new tab", () => {
+    render(<SupportCenterClient />)
+    fireEvent.change(screen.getByLabelText("Category"), { target: { value: "health-liquidation" } })
+    fireEvent.change(screen.getByLabelText("Topic"), { target: { value: "health-factor" } })
+    const link = screen.getByRole("link", { name: "How to read health" })
+    expect(link).toHaveAttribute("href", "https://avana.cc/developers/architecture/health-factor")
+    expect(link).toHaveAttribute("target", "_blank")
+  })
+
+  it("keeps the articles of a topic the docs do not cover as text", () => {
+    render(<SupportCenterClient />)
+    fireEvent.change(screen.getByLabelText("Category"), { target: { value: "swap-rewards" } })
+    fireEvent.change(screen.getByLabelText("Topic"), { target: { value: "how-rewards-work" } })
+    expect(screen.getByText("AVA points")).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "AVA points" })).not.toBeInTheDocument()
+  })
+
   it("offers Loop's problems, not only how it works", () => {
     render(<SupportCenterClient />)
     fireEvent.change(screen.getByLabelText("Category"), { target: { value: "loop" } })
