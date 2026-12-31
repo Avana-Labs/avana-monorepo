@@ -538,7 +538,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
         {/* The group's title and its pools' size, pinned under the site header while its table scrolls, as Earn's are. */}
         <div className={cn(SECTION_STICKY_BAR_CLASS, "py-2")}>
           <h2 className={SECTION_TITLE_CLASS}>
-            {t(group.title)}
+            <bdi>{t(group.title)}</bdi>
             {" · "}
             <span className="tabular-nums" data-testid="loop-group-total">
               {compact(groupTvl.get(group.category) ?? 0)}

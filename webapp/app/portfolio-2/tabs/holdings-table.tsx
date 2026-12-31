@@ -49,7 +49,7 @@ export function HoldingsHeading({ title, total, count }: { title: ReactNode; tot
     <div className="mb-3 min-w-0">
       {/* The page has one h1 above it, so a section title is an h2. */}
       <h2 className={cn(SECTION_TITLE_CLASS, "leading-[1.35]")}>
-        {title}
+        <bdi>{title}</bdi>
         {total ? (
           <>
             {" · "}

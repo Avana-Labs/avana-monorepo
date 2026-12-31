@@ -705,8 +705,9 @@ function SpokeSectionOutline({ spoke, rows }: { spoke: BorrowSpoke; rows: Borrow
     <section className="mb-2" data-testid="borrow-spoke-outline">
       <div className="mt-4">
         <h3 className={cn("mb-0 h-[85px] truncate pt-3 md:h-[93px] md:text-end", SECTION_TITLE_CLASS)}>
-          {spoke.label}
-          <span className="tabular-nums">{" · "}{listCents(compact(spokePledgedUsd(rows)))}</span>
+          <bdi>{spoke.label}</bdi>
+          {" · "}
+          <span className="tabular-nums">{listCents(compact(spokePledgedUsd(rows)))}</span>
         </h3>
         {rows.map((pool) => (
           <a key={pool.id} href={borrowMarketDetailPath(pool.id)} className="flex h-[62px] items-center px-4 text-[14px]">
@@ -776,8 +777,11 @@ const SpokeDesktopSection = memo(function SpokeDesktopSection({
             <VenueIcon venue={spoke.label} />
             {/* The Spoke's name and what its pools hold in all. No "Sandbox only" chip: the banner on top already says Sandbox. */}
             <span className="min-w-0 break-words">
-              {spoke.label}
-              <span className="whitespace-nowrap tabular-nums">{" · "}{listCents(compact(spokePledgedUsd(rows)))}</span>
+              <bdi>{spoke.label}</bdi>
+              <span className="whitespace-nowrap">
+                {" · "}
+                <span className="tabular-nums">{listCents(compact(spokePledgedUsd(rows)))}</span>
+              </span>
             </span>
           </h3>
         </div>

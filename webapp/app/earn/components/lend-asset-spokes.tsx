@@ -534,8 +534,10 @@ const AssetSection = memo(function AssetSection({
           site header while its own table scrolls under it, then the next group's title takes over. */}
       <div className={cn(SECTION_STICKY_BAR_CLASS, "flex flex-col gap-3 py-2 md:flex-row md:items-end md:justify-between")}>
         <h2 className={SECTION_TITLE_CLASS}>
-          {t(title)}
-          <span className="tabular-nums">{" · "}{listCents(compact(totalUsd))}</span>
+          {/* Its own run, and the dot outside the figure, so in a right-to-left page a Latin end ("BTC") never joins the figure. */}
+          <bdi>{t(title)}</bdi>
+          {" · "}
+          <span className="tabular-nums">{listCents(compact(totalUsd))}</span>
         </h2>
       </div>
 
