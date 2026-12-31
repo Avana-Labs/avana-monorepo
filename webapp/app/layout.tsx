@@ -18,6 +18,7 @@ import { PageLoadingBar } from "./components/page-loading-bar"
 import { ScrollResetOnNavigate } from "./components/scroll-reset-on-navigate"
 import { ViewTransitionGuard } from "./lib/ui/view-transition-guard"
 import { ConditionalSiteChrome } from "./components/conditional-site-chrome"
+import { BootScript } from "./components/boot-script"
 import { OnboardingGate } from "./components/onboarding/onboarding-gate"
 import { ONBOARDED_COOKIE } from "./components/onboarding/onboarded-cookie"
 import { CurrencyDisplayBoundary } from "./components/currency-display-boundary"
@@ -138,17 +139,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             header's own `<img>` (BrandIcon), and a second copy only made the list of preloads longer. */}
         {/* Inline so theme/color-scheme apply before first paint — external src added a
             network hop and could shift scrollbar-gutter when overlays open. */}
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeBootstrapScript }} suppressHydrationWarning />
+        <BootScript nonce={nonce} html={themeBootstrapScript} />
         {/* Keeps a press on a header button made before the page's code has loaded, for the header to act on. */}
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: earlyPressScript }} suppressHydrationWarning />
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: networkNoticeClosedBootstrapScript() }} suppressHydrationWarning />
-        {networkMode ? (
-          <script
-            nonce={nonce}
-            dangerouslySetInnerHTML={{ __html: networkModeBootstrapScript() }}
-            suppressHydrationWarning
-          />
-        ) : null}
+        <BootScript nonce={nonce} html={earlyPressScript} />
+        <BootScript nonce={nonce} html={networkNoticeClosedBootstrapScript()} />
+        {networkMode ? <BootScript nonce={nonce} html={networkModeBootstrapScript()} /> : null}
         {/* Site-wide JSON-LD in <head> so it lands in the served HTML shell (static/AI crawlers
             read it) on every route, independent of the wallet gate that intercepts page bodies. */}
         <SchemaMarkup data={[buildWebSiteSchema(), buildOrganizationSchema()]} />
