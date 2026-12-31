@@ -70,6 +70,17 @@ describe("a shared chat's page", () => {
   })
 
   it("is kept out of search engines, and its address and title out of other sites", async () => {
-    expect(await generateMetadata()).toMatchObject({ title: "Shared chat", robots: { index: false, follow: false }, referrer: "no-referrer" })
+    query.mockResolvedValueOnce({ title: "LP fees", sharedAt: 1, cursor: null, messages: [] })
+    expect(await generateMetadata({ params: Promise.resolve({ token: TOKEN }) })).toMatchObject({
+      title: "Shared chat",
+      robots: { index: false, follow: false },
+      referrer: "no-referrer",
+    })
+  })
+
+  it("titles a dead or malformed link as the not-found page", async () => {
+    expect(await generateMetadata({ params: Promise.resolve({ token: "gho" }) })).toEqual({ title: "Page not found" })
+    query.mockResolvedValueOnce(null)
+    expect(await generateMetadata({ params: Promise.resolve({ token: TOKEN }) })).toEqual({ title: "Page not found" })
   })
 })
