@@ -99,10 +99,12 @@ describe("Umbrella values", () => {
     expect(positions).not.toHaveTextContent("You have no Umbrella positions yet.")
   })
 
-  it("shows a real zero as $0.00 and an empty wallet's positions with Stake", () => {
+  it("shows a real zero net value as $0.00, nothing cooling or ready as a dash, and an empty wallet's positions with Stake", () => {
     const { hero, stats, phone, positions } = renderUmbrella([entry()])
-    expect(within(stats).getAllByText("$0.00")).toHaveLength(3)
-    expect(within(phone!).getAllByText("$0.00")).toHaveLength(3)
+    expect(within(stats).getAllByText("$0.00")).toHaveLength(1)
+    expect(within(stats).getAllByText("—")).toHaveLength(2)
+    expect(within(phone!).getAllByText("$0.00")).toHaveLength(1)
+    expect(within(phone!).getAllByText("—")).toHaveLength(2)
     expect(hero).not.toHaveTextContent("Not available")
     expect(within(positions).getAllByText("You have no Umbrella positions yet.").length).toBeGreaterThan(0)
     expect(within(positions).getAllByRole("button", { name: /Stake/ }).length).toBeGreaterThan(0)
@@ -126,8 +128,10 @@ describe("Umbrella weighted APY", () => {
     const view = render(tree([entry({ market: { ...market, rewardApr: null } })]))
     const stats = () =>
       within(screen.getByRole("region", { name: "Umbrella portfolio summary" })).getByTestId("umbrella-hero-stats")
+    // Its cell alone: nothing cooling or ready reads "—" beside it.
+    const apyCell = () => within(stats()).getByText("Weighted APY").parentElement!.parentElement!
     expect(within(stats()).getByText("0.00%")).toBeInTheDocument()
-    expect(stats()).not.toHaveTextContent("—")
+    expect(apyCell()).not.toHaveTextContent("—")
     // The session's next read after the stake: the same mounted header shows the stake and its rate.
     view.rerender(tree([entry({ position: { ...emptyPosition, staked: 10n ** 19n, shares: 10n ** 19n } })]))
     expect(within(stats()).getByText("5.00%")).toBeInTheDocument()
@@ -139,7 +143,8 @@ describe("Umbrella weighted APY", () => {
     render(
       tree([entry({ market: { ...market, rewardApr: null }, position: { ...emptyPosition, staked: 10n ** 19n } })]),
     )
-    expect(within(screen.getByTestId("umbrella-hero-stats")).getByText("—")).toBeInTheDocument()
+    const apyCell = within(screen.getByTestId("umbrella-hero-stats")).getByText("Weighted APY").parentElement!.parentElement!
+    expect(within(apyCell).getByText("—")).toBeInTheDocument()
   })
 })
 
