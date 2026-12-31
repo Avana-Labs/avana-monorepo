@@ -406,7 +406,9 @@ export function actionSummaryRows(
       tooltip:
         /rate/i.test(preview.rateLabel) && /=/.test(preview.rateValue)
           ? ACTION_INFO_TOOLTIPS.fxRate
-          : ACTION_INFO_TOOLTIPS.rate,
+          : preview.rateLabel === "Deposit APY"
+            ? ACTION_INFO_TOOLTIPS.depositApy
+            : ACTION_INFO_TOOLTIPS.rate,
       priority: "detail",
     })
   }
