@@ -302,7 +302,8 @@ export function TableWalletBalanceCell({
   )
 }
 
-type MenuReturn = "/earn" | "/borrow" | "/leverage"
+/** The list a menu's action returns to: a market list, or a Portfolio tab. */
+type MenuReturn = "/earn" | "/borrow" | "/leverage" | `/portfolio?tab=${string}`
 
 export function swapFromHref(symbol: string, returnHref: MenuReturn): string | null {
   const wanted = symbol.toLowerCase()
