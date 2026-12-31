@@ -1,4 +1,5 @@
 import "./globals.css"
+import "./overlay-exit.css"
 import type { Metadata } from "next"
 import { cookies, headers } from "next/headers"
 import type React from "react"

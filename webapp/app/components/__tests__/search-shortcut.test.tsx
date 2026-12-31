@@ -18,4 +18,23 @@ describe("the search shortcut", () => {
     window.history.replaceState(null, "", "/earn")
     expect(isSearchShortcut(press({ key: "/" }))).toBe(true)
   })
+
+  it("leaves an open pop-up its keys, but not one that is closing", () => {
+    const dialog = document.createElement("div")
+    dialog.setAttribute("role", "dialog")
+    dialog.setAttribute("data-state", "open")
+    const button = dialog.appendChild(document.createElement("button"))
+    document.body.appendChild(dialog)
+    const pressIn = () => {
+      const event = press({ key: "k", ctrlKey: true, bubbles: true })
+      let result = false
+      button.addEventListener("keydown", (e) => void (result = isSearchShortcut(e as KeyboardEvent)), { once: true })
+      button.dispatchEvent(event)
+      return result
+    }
+    expect(pressIn()).toBe(false)
+    dialog.setAttribute("data-state", "closed")
+    expect(pressIn()).toBe(true)
+    dialog.remove()
+  })
 })
