@@ -111,7 +111,7 @@ describe("a send still in flight", () => {
     expect(notice.textContent).toContain("Das Ergebnis siehst du unter Aktivität.")
     // The title says it is pending; the message does not say it again.
     expect(notice.textContent?.match(/Noch ausstehend/g)).toHaveLength(1)
-    expect(notice.querySelector("a")?.getAttribute("href")).toBe("/activity")
+    expect(notice.querySelector("a")?.getAttribute("href")).toBe("/portfolio?tab=activity")
     fireEvent.click(screen.getByRole("button", { name: CONFIRM }))
     expect(onPrimary).not.toHaveBeenCalled()
 

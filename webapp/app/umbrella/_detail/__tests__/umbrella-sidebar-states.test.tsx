@@ -151,7 +151,7 @@ describe("Umbrella action card states", () => {
     // Under its "Still pending" title the message does not say it twice.
     expect(notice).toHaveTextContent("Check Activity for the result.")
     expect(notice).not.toHaveTextContent(STILL_PENDING)
-    expect(notice.querySelector("a")).toHaveAttribute("href", "/activity")
+    expect(notice.querySelector("a")).toHaveAttribute("href", "/portfolio?tab=activity")
     expect(screen.queryByRole("button", { name: /^Stake$/ })).not.toBeInTheDocument()
   })
 
