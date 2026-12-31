@@ -1,33 +1,23 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react"
-import { CHART_RANGE_LABELS } from "@/app/components/charts/chart-data"
 import { CHART_DOT_GRID_CLASS } from "@/app/components/charts/dot-grid"
-import { dateLabelSpace, monotoneLinePath } from "@/app/components/charts/hero-area-chart"
+import { monotoneLinePath } from "@/app/components/charts/hero-area-chart"
 import { HERO_CHART_FILL_OPACITY } from "@/app/components/charts/hero-chart-style"
-import type { ChartPoint, ChartRangeOption } from "@/app/components/charts/types"
+import type { ChartPoint } from "@/app/components/charts/types"
 import { formatDate } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 
 const POINT_TIME = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" } as const
-const SHORT_TIME = { hour: "numeric", minute: "2-digit" } as const
-const SHORT_DAY = { month: "short", day: "numeric" } as const
-const SHORT_MONTH = { month: "short", year: "2-digit" } as const
-
-/** A date under the plot, as the range reads it: the hour within a day, the day within weeks and months, the month beyond. */
-function dateLabel(ms: number, range: ChartRangeOption): string {
-  if (range === "1D") return formatDate(ms, SHORT_TIME)
-  if (range === "1Y" || range === "All") return formatDate(ms, SHORT_MONTH)
-  return formatDate(ms, SHORT_DAY)
-}
 
 /** A health factor above this draws at it, so one safe position does not flatten the rest of its line. */
 export const HEALTH_FACTOR_CHART_CAP = 5
 
-/** Room under the plot for the dates, and over it for the last point's dot. */
-const DATE_ROW = 26
-const TOP = 10
+/** No date row: only a little room under the plot, and over it for the last point's dot. */
+const BOTTOM = 4
+/** The lines start a little under the card's top, so the chart sits low, near its legend. */
+const TOP = 28
 /** Room right of the last point, for its dot and its pulse. */
 const RIGHT = 18
 
@@ -45,7 +35,6 @@ export type PortfolioChartLine = {
 }
 
 type Plotted = { line: PortfolioChartLine; points: { time: number; value: number; x: number; y: number }[]; path: string }
-type DateTick = { x: number; label: string; anchor: "start" | "middle" | "end" }
 
 /** The nearest point to a time, by binary search on points sorted oldest first. */
 function nearest<T extends { time: number }>(points: readonly T[], time: number): T | undefined {
@@ -74,7 +63,7 @@ export function plotPortfolioLines(lines: readonly PortfolioChartLine[], width: 
   const times = sorted.flatMap(({ points }) => points.map((point) => point.time))
   const minTime = times.length ? Math.min(...times) : 0
   const span = Math.max(1, (times.length ? Math.max(...times) : 0) - minTime)
-  const plotHeight = Math.max(1, height - TOP - DATE_ROW)
+  const plotHeight = Math.max(1, height - TOP - BOTTOM)
   const plotWidth = Math.max(1, width - RIGHT)
   const domains = new Map<string, { min: number; max: number }>()
   for (const group of new Set(sorted.map(({ line }) => heightGroup(line)))) {
@@ -99,49 +88,22 @@ export function plotPortfolioLines(lines: readonly PortfolioChartLine[], width: 
   return { plotted, minTime, span, plotBottom: TOP + plotHeight }
 }
 
-/** The date row: evenly spaced in time (the points are denser near today), as many as fit without touching. */
-function dateTicks(range: ChartRangeOption, width: number, minTime: number, span: number): DateTick[] {
-  if (span <= 1) return []
-  const plotWidth = Math.max(1, width - RIGHT)
-  const count = CHART_RANGE_LABELS[range]?.length ?? 6
-  const ticks: DateTick[] = []
-  for (let position = 0; position < count; position++) {
-    const ratio = position / (count - 1)
-    const tick: DateTick = {
-      x: ratio * plotWidth,
-      label: dateLabel(minTime + ratio * span, range),
-      anchor: position === 0 ? "start" : position === count - 1 ? "end" : "middle",
-    }
-    // Only a repeat of the date before it goes: a day's first and last hour can read the same.
-    if (!tick.label.trim() || ticks.at(-1)?.label === tick.label) continue
-    const previous = ticks.at(-1)
-    if (previous && tick.x - previous.x < dateLabelSpace(previous, tick)) {
-      if (tick.anchor === "end") ticks[ticks.length - 1] = tick
-      continue
-    }
-    ticks.push(tick)
-  }
-  return ticks
-}
-
 type Tip = { x: number; time: string; rows: { id: string; label: string; color: string; value: string; y: number }[] }
 
 /**
  * The Portfolio's chart, drawn in the page like the market pages' charts: the balance as an area and Borrowed and the
- * health factor as thin lines, over the same dot grid, with dates under it and no value axis. A legend
+ * health factor as thin lines, over the same dot grid, with no dates and no value axis (the tooltip gives the time). A legend
  * under it shows or hides each line, beside the ranges; one tooltip gives every shown line's value at the pointer, and
  * the balance's value feeds the figure beside the chart.
  */
 export function PortfolioLineChart({
   lines,
-  range,
   height,
   hideValue = false,
   controls,
   onScrub,
 }: {
   lines: readonly PortfolioChartLine[]
-  range: ChartRangeOption
   height: number
   hideValue?: boolean
   /** The ranges, on the legend's row. */
@@ -173,7 +135,6 @@ export function PortfolioLineChart({
   const plotHeight = Math.max(height, size.height)
   const { plotted, minTime, span, plotBottom } = useMemo(() => plotPortfolioLines(shown, width, plotHeight), [shown, width, plotHeight])
   const balance = drawn[0]
-  const ticks = useMemo(() => dateTicks(range, width, minTime, span), [range, width, minTime, span])
   // A new range or line set drops the pointer's old reading.
   useEffect(() => setTip(null), [plotted])
 
@@ -291,20 +252,6 @@ export function PortfolioLineChart({
               <circle cx={last.x} cy={last.y} r="3.5" fill={lead.color} stroke="hsl(var(--background))" strokeWidth="1.5" />
             </g>
           ) : null}
-          <g aria-hidden="true" data-testid="portfolio2-date-axis">
-            {ticks.map((tick) => (
-              <text
-                key={`${tick.x}-${tick.label}`}
-                suppressHydrationWarning
-                x={tick.x}
-                y={plotHeight - 6}
-                textAnchor={tick.anchor}
-                className="fill-muted-foreground font-data text-[11px] font-normal"
-              >
-                {tick.label}
-              </text>
-            ))}
-          </g>
         </svg>
         {tip && tip.rows.length ? (
           <div
@@ -329,7 +276,7 @@ export function PortfolioLineChart({
         ) : null}
       </div>
       {/* The ranges ask this row's width whether they fit as tabs or close to the dropdown. */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 [container-type:inline-size]">
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 [container-type:inline-size]">
         <ul className="mb-0 flex flex-wrap items-center gap-x-4 gap-y-1.5" aria-label={t("Chart lines")}>
           {drawn.map((line) => {
             const on = !hidden.has(line.id)

@@ -217,7 +217,6 @@ export function PortfolioHero({
           renderPlot={({ range, controls, onScrub }) => (
             <PortfolioLineChart
               lines={linesByRange[range]}
-              range={range}
               height={PORTFOLIO_CHART_HEIGHT}
               hideValue={!showDollarAmounts}
               controls={controls}

@@ -29,17 +29,16 @@ describe("Portfolio line chart", () => {
     expect(plotted[2]!.points.map((point) => point.value)).toEqual([2.1, 5, 1.9])
   })
 
-  it("has no value axis and no third-party mark, only dates under the plot", () => {
-    const { container } = render(<PortfolioLineChart lines={LINES} range="1D" height={220} onScrub={() => undefined} />)
-    const svgText = Array.from(container.querySelectorAll("svg text")).map((node) => node.textContent ?? "")
-    expect(svgText.length).toBeGreaterThan(0)
-    expect(svgText.some((text) => text.includes("$"))).toBe(false)
+  it("has no value axis, no date row and no third-party mark", () => {
+    const { container } = render(<PortfolioLineChart lines={LINES} height={220} onScrub={() => undefined} />)
+    // The tooltip gives the time and the value: the plot itself carries no words.
+    expect(container.querySelectorAll("svg text")).toHaveLength(0)
     expect(container.querySelector("a")).toBeNull()
   })
 
   it("keeps the ranges on the legend's row and one line always shown", () => {
     render(
-      <PortfolioLineChart lines={LINES} range="1D" height={220} controls={<span>ranges</span>} onScrub={() => undefined} />,
+      <PortfolioLineChart lines={LINES} height={220} controls={<span>ranges</span>} onScrub={() => undefined} />,
     )
     expect(screen.getByText("ranges")).toBeInTheDocument()
     const toggles = ["Balance", "Borrowed", "Health Factor"].map((name) => screen.getByRole("button", { name }))
