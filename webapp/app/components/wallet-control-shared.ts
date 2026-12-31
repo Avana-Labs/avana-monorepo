@@ -67,6 +67,9 @@ export function truncateAddress(address: string): string {
   return shortAddress(address)
 }
 
+/** The desktop wallet slot's least width: the Sandbox chip's and the Get Started button's, so one never shifts the header against the other. */
+export const WALLET_SLOT_MIN = "min-w-[120px]"
+
 export const WALLET_CTA_BUTTON = { variant: "outline", size: "sm" } as const
 
 export function walletButtonClasses(size: WalletControlSize) {
@@ -78,9 +81,10 @@ export function walletButtonClasses(size: WalletControlSize) {
     width,
   )
   // The pre-connect CTA ("Get Started" / "Sign in"): the shared Button's own gray secondary look (WALLET_CTA_BUTTON), made fuller: 36px tall, 14px medium words, on phones and desktop alike.
+  // On desktop it is at least as wide as the Sandbox chip, so switching networks never moves the header's icons.
   const cta = cn(
     "h-9 shrink-0 truncate !rounded-full px-4 text-[14px] font-medium",
-    size === "mobile" && "max-[359px]:px-3 max-[359px]:text-[13px]",
+    size === "mobile" ? "max-[359px]:px-3 max-[359px]:text-[13px]" : WALLET_SLOT_MIN,
     width,
   )
   // On a phone a signed-in wallet (and the Sandbox's) is its avatar alone in a round frame, like the header's other round buttons (header B); the account panel names it.
