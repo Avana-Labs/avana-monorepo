@@ -7,13 +7,12 @@ import { UnderlineTabStrip } from "@/app/components/tab-primitives"
 import { DashboardAccessNotice } from "@/app/dashboard/dashboard-access-notice"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { BelowFirstScreen, useAfterFirstFrame } from "@/app/lib/navigation/first-screen"
+import { useAfterFirstFrame } from "@/app/lib/navigation/first-screen"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { TAB_CLASS, TAB_FILL_LIST_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { usePortfolioHistory } from "./chart/use-portfolio-history"
-import { learnReservePx, railIsBelowFirstScreen, STACKED_RAIL_RESERVE_PX } from "./first-screen-layout"
-import { LearnSection } from "./learn-section"
+import { railIsBelowFirstScreen, STACKED_RAIL_RESERVE_PX } from "./first-screen-layout"
 import { PortfolioPhoneBar, PortfolioPhoneBarSpace } from "./phone-bar"
 import { PortfolioGreeting, PortfolioHero } from "./portfolio-hero"
 import { PortfolioRail } from "./portfolio-rail"
@@ -106,15 +105,13 @@ export function Portfolio2Client() {
       <DashboardAccessNotice />
       {/*
         v4's layout inside /dashboard's 1120px container: the main column, a 48px gap and the 340px rail. Below lg the
-        page is one column that reads the hero, the tabs, then the rail, then Learn; from lg Learn
-        stays under the tabs and the rail spans both rows on the right, from the top, beside the chart, as a detail
-        page's sidebar sits beside its hero chart. As there (`lg:grid-rows-[auto_1fr]`), a rail taller than the main
-        column leaves its extra height under Learn, never between the tabs and Learn.
+        page is one column that reads the hero, the tabs, then the rail; from lg the rail sits on the right, from the
+        top, beside the chart, as a detail page's sidebar sits beside its hero chart.
       */}
       {/* The greeting has the first line to itself, to the page's right edge; the net value, the chart and the rail all
           start on the next one. */}
       <PortfolioGreeting className="mb-6 md:mb-10" />
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_268px] lg:grid-rows-[auto_1fr] lg:gap-x-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-x-12">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_268px] lg:gap-x-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-x-12">
         <div className="min-w-0 space-y-14 lg:col-start-1 lg:row-start-1">
           <PortfolioHero figures={figures} history={history} historyPending={historyPending} figuresPending={figuresPending} />
 
@@ -152,17 +149,9 @@ export function Portfolio2Client() {
           </section>
         </div>
 
-        {/* The rail spans both rows on the right, so Learn stays under the tabs. */}
-        <RailSlot className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          <PortfolioRail className="lg:col-start-2 lg:row-span-2 lg:row-start-1" />
+        <RailSlot className="lg:col-start-2 lg:row-start-1">
+          <PortfolioRail className="lg:col-start-2 lg:row-start-1" />
         </RailSlot>
-
-        <div className="min-w-0 lg:col-start-1 lg:row-start-2">
-          {/* Under every list: drawn right after a click's first frame. Its cards keep what a phone opened in them. */}
-          <BelowFirstScreen reserve={learnReservePx()} keepWhileAway>
-            <LearnSection />
-          </BelowFirstScreen>
-        </div>
       </div>
       {/* A phone's one bar: the open tab's main action and Manage, pinned as on the detail pages; no row has a button. */}
       <PortfolioPhoneBarSpace />
