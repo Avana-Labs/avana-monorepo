@@ -3398,6 +3398,7 @@ const dict: TranslationDictionary = {
   "24 hours": "24 နာရီ",
   "7 days": "7 ရက်",
   "Chart lines": "ဇယားမျဉ်းများ",
+  "Target health factor": "ပစ်မှတ် ကျန်းမာရေးအညွှန်း",
 }
 
 export default dict

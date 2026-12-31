@@ -3544,6 +3544,7 @@ const dict: TranslationDictionary = {
   "24 hours": "24시간",
   "7 days": "7일",
   "Chart lines": "차트 선",
+  "Target health factor": "목표 헬스 팩터",
 }
 
 export default dict

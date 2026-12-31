@@ -3398,6 +3398,7 @@ const dict: TranslationDictionary = {
   "24 hours": "Awanni 24",
   "7 days": "Kwana 7",
   "Chart lines": "Layukan zane",
+  "Target health factor": "Matakin tsaro da ake buri",
 }
 
 export default dict

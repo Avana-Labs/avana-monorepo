@@ -3399,6 +3399,7 @@ const dict: TranslationDictionary = {
   "7 days": "7 giorni",
   "Borrow (portfolio tab)": "Prestiti",
   "Chart lines": "Linee del grafico",
+  "Target health factor": "Fattore di salute obiettivo",
 }
 
 export default dict

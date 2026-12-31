@@ -3574,6 +3574,7 @@ const dict: TranslationDictionary = {
   "24 hours": "24 घंटे",
   "7 days": "7 दिन",
   "Chart lines": "चार्ट की रेखाएँ",
+  "Target health factor": "लक्षित हेल्थ फैक्टर",
 }
 
 export default dict

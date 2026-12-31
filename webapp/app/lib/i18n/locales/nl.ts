@@ -3587,6 +3587,7 @@ const dict: TranslationDictionary = {
   "24 hours": "24 uur",
   "7 days": "7 dagen",
   "Chart lines": "Grafieklijnen",
+  "Target health factor": "Doelgezondheidsfactor",
 }
 
 export default dict

@@ -3398,6 +3398,7 @@ const dict: TranslationDictionary = {
   "24 hours": "24 години",
   "7 days": "7 днів",
   "Chart lines": "Лінії графіка",
+  "Target health factor": "Цільовий фактор здоров'я",
 }
 
 export default dict
