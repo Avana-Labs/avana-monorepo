@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest"
-import { render } from "@testing-library/react"
+import { cleanup, render } from "@testing-library/react"
 import { FeaturedGhoCard, ghoSavingsShown } from "../featured-gho-card"
 import { buildLendFeaturedGho } from "@/app/lib/lend-system/read-model"
 import type { LendMarket } from "@/app/lib/lend-system/model"
+import { AvanaIdentityContext, LendSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
+import type { AvanaIdentity, LendSession } from "@/app/lib/avana-session/avana-sessions-provider"
 
 const market = (overrides: Partial<LendMarket>) =>
   ({
@@ -44,6 +46,32 @@ describe("Featured GHO card", () => {
     for (const link of links) expect(link.getAttribute("href")).toBe("/earn/sepolia/gho?action=deposit")
     expect(links[0]).toHaveClass("max-lg:hidden", "bg-[#2EBA4A]", "text-white")
     expect(links[1]!.closest("[data-frame='mobile-bar']")).not.toBeNull()
+  })
+
+  // The phone bar, as Borrow's and Leverage's: Deposit, then what the wallet can do with what it holds.
+  it("adds Withdraw to the phone bar once the wallet holds a deposit", () => {
+    const wallet = "0x00000000000000000000000000000000000000aa"
+    const held = (amount: number) =>
+      render(
+        <AvanaIdentityContext.Provider value={{ walletId: wallet } as AvanaIdentity}>
+          <LendSessionContext.Provider
+            value={
+              {
+                state: { positions: { a: { walletId: wallet, marketId: "usdc", status: "active", currentSuppliedAmount: amount } } },
+              } as unknown as LendSession
+            }
+          >
+            <FeaturedGhoCard gho={{ marketId: "sepolia-ethereum-gho", supplyApyPct: 4, suppliedUsd: 2_500_000 }} />
+          </LendSessionContext.Provider>
+        </AvanaIdentityContext.Provider>,
+      )
+    const bar = () => held(0).container.querySelector("[data-frame='mobile-bar']")!
+    expect(bar().textContent).not.toContain("Withdraw")
+    cleanup()
+    const withdraw = held(10).getByRole("link", { name: "Withdraw" })
+    expect(withdraw.getAttribute("href")).toBe("/earn/withdraw")
+    expect(withdraw.closest("[data-frame='mobile-bar']")).not.toBeNull()
+    cleanup()
   })
 
   it("shows the market's live numbers on every network, the rate the Deposit page shows", () => {
