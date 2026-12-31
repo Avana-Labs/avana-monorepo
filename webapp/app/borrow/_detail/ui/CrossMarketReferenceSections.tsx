@@ -31,13 +31,17 @@ import {
   DETAIL_ICON_CLASS,
   DETAIL_ICON_ROW_CLASS,
   DETAIL_INDEX_CELL_CLASS,
+  DETAIL_PIN_BODY,
+  DETAIL_PIN_HEADER,
   DETAIL_ROW_CLASS,
+  DETAIL_SLIDE_BOX,
   DETAIL_TABLE_CLASS,
   DETAIL_TEXT_CLASS,
 } from "@/app/lib/ui/detail-table"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
-const INDEX_XL_ONLY = "sm:max-xl:hidden"
+/** The # hides from 1024 to 1279, beside the sidebar; below 1024 every column shows and the table slides. */
+const INDEX_XL_ONLY = "lg:max-xl:hidden"
 
 const NAME_LINK_CLASS = cn(DETAIL_TEXT_CLASS, "rounded-sm focus-visible:outline-2 focus-visible:outline-ring")
 
@@ -106,13 +110,13 @@ export function AssetsYouCanBorrowSection({
             icon, no line between rows. Every column is as wide as its content (auto widths, not the fixed ones), so a
             name is never cut and a narrow screen scrolls the table; the row (and the asset's name, a link) opens the
             asset. */}
-        <div className="overflow-x-auto">
-          <table className={cn(DETAIL_TABLE_CLASS, "table-auto")}>
+        <div className={cn("overflow-x-auto", DETAIL_SLIDE_BOX)}>
+          <table className={cn(DETAIL_TABLE_CLASS, "table-auto max-lg:min-w-[480px]")}>
             <thead>
               <tr className={TABLE_HEADER_ROW}>
                 <th className={cn(PHONE_INDEX_HEADER, INDEX_XL_ONLY)}>#</th>
                 <th
-                  className="px-2 text-left sm:max-xl:rounded-s-lg sm:max-xl:pl-4"
+                  className={cn("px-2 text-left lg:max-xl:rounded-s-lg lg:max-xl:pl-4", DETAIL_PIN_HEADER)}
                   aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}
                 >
                   <SortHeaderButton
@@ -124,7 +128,7 @@ export function AssetsYouCanBorrowSection({
                 </th>
                 <PhoneFigureColumnHeader options={phoneFigures} value={shownPhoneFigure} onChange={setPhoneFigure} />
                 <th
-                  className={cn("px-2 text-right max-sm:hidden", !wallet.connected && "pr-4")}
+                  className={cn("px-2 text-right", !wallet.connected && "pr-4")}
                   aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}
                 >
                   <SortHeaderButton
@@ -134,7 +138,7 @@ export function AssetsYouCanBorrowSection({
                     onClick={() => toggleSort("apy")}
                   />
                 </th>
-                {wallet.connected ? <th className="pl-2 pr-4 text-right max-sm:hidden">{t("Wallet balance")}</th> : null}
+                {wallet.connected ? <th className="pl-2 pr-4 text-right">{t("Wallet balance")}</th> : null}
               </tr>
             </thead>
             <tbody>
@@ -159,12 +163,13 @@ export function AssetsYouCanBorrowSection({
                     onClick={() => router.push(asset.href)}
                   >
                     <td className={cn(DETAIL_INDEX_CELL_CLASS, INDEX_XL_ONLY)}>{index + 1}</td>
-                    {/* From sm to xl the # is hidden: the asset starts the row and its hover. */}
+                    {/* From 1024 to 1279 the # is hidden: the asset starts the row and its hover. */}
                     <td
                       className={cn(
                         DETAIL_CELL_CLASS,
                         DETAIL_HOVER_CLASS,
-                        "px-2 sm:max-xl:pl-4 sm:max-xl:group-hover:rounded-s-radius-lg",
+                        "px-2 lg:max-xl:pl-4 lg:max-xl:group-hover:rounded-s-radius-lg",
+                        DETAIL_PIN_BODY,
                       )}
                     >
                       {/* One line: the 20px icon, the name, then its ticker muted (flipping to the supply on hover). The
@@ -209,14 +214,14 @@ export function AssetsYouCanBorrowSection({
                       className={cn(
                         DETAIL_CELL_CLASS,
                         DETAIL_FIGURE_CLASS,
-                        "text-right max-sm:hidden",
+                        "text-right",
                         held ? cn("px-2", DETAIL_HOVER_CLASS) : cn("pl-2 pr-4", DETAIL_HOVER_LAST_CLASS),
                       )}
                     >
                       {rateCell}
                     </td>
                     {held ? (
-                      <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_LAST_CLASS, "pl-2 pr-4 text-right max-sm:hidden")}>
+                      <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_LAST_CLASS, "pl-2 pr-4 text-right")}>
                         <WalletBalanceCell amount={held.amount} symbol={asset.symbol} usd={held.usd} />
                       </td>
                     ) : null}

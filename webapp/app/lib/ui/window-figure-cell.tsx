@@ -1,22 +1,16 @@
 import type { ReactNode } from "react"
-import { PhoneFigureCell } from "@/app/components/market-table-primitives"
 import type { WindowTier } from "@/app/lib/ui/use-window-tier"
 
+/**
+ * A figure cell that once showed, on a phone, the figure its header's menu picked. Phones now show every figure column
+ * and slide the table under its locked name, so every width shows the column's own figure (`desktop`).
+ */
 export function WindowFigureCell({
-  tier,
-  phone,
   desktop,
 }: {
-  tier: WindowTier | null
-  phone: ReactNode
+  tier?: WindowTier | null
+  phone?: ReactNode
   desktop: ReactNode
 }) {
-  if (tier === null) return <PhoneFigureCell phone={phone} desktop={desktop} />
-  return tier === "phone" ? (
-    <div className="sm:hidden" data-testid="phone-figure-value">
-      {phone}
-    </div>
-  ) : (
-    <div className="max-sm:hidden">{desktop}</div>
-  )
+  return <>{desktop}</>
 }

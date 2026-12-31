@@ -36,7 +36,7 @@ import { LOOP_CATEGORIES, type LoopCategory } from "@/app/lib/loop-system/catego
 import type { LoopMarketRow, LoopPageData } from "@/app/lib/loop-system/types"
 import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressive-reveal"
 import { useFirstPaintParts } from "@/app/lib/ui/use-first-paint-sections"
-import { shownBelow, shownFrom, useWindowTier, type WindowTier } from "@/app/lib/ui/use-window-tier"
+import { shownFrom, useWindowTier, type WindowTier } from "@/app/lib/ui/use-window-tier"
 import { WindowFigureCell } from "@/app/lib/ui/window-figure-cell"
 import { cn } from "@/lib/utils"
 import { NAV_FORWARD } from "@/app/components/page-transition"
@@ -45,7 +45,15 @@ import { chainName } from "@/app/lib/chains"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 import { formatMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { PhoneFigureMenu, SortHeaderButton } from "@/app/components/market-table-primitives"
-import { SECTION_STICKY_BAR_CLASS, TABLE_HEADER_ROW, TABLE_ROW_HOVER_BG, tableAriaSort } from "@/app/lib/ui/table-row-hover"
+import {
+  SECTION_STICKY_BAR_CLASS,
+  TABLE_HEADER_ROW,
+  TABLE_PIN_BODY,
+  TABLE_PIN_HEADER,
+  TABLE_ROW_HOVER_BG,
+  TABLE_SLIDE_BOX,
+  tableAriaSort,
+} from "@/app/lib/ui/table-row-hover"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { plainFigure } from "@/app/lib/currency/locale-digits"
 
@@ -82,19 +90,19 @@ export function loopRowFilterItem(row: LoopRow): FilterableItem {
 }
 
 /**
- * The Loop table's columns. Below lg each is sized from its longest figure ("10.00×", "123.45%", "100%") at 14px, and
- * phones keep Collateral and the one figure the header's menu picks. From lg every pair of columns sits one even gap
+ * The Loop table's columns. Below lg each is sized from its longest figure ("10.00×", "123.45%", "100%") at 14px, every
+ * one shows (the action's from lg) and the table slides under its locked Collateral column. From lg every pair of columns sits one even gap
  * apart (`--loop-gap`): each column is its widest text in that group's table (`--loop-w-*`, measured by
  * `useLoopColumnRuler`) plus that gap, and Collateral holds its own widest name. A figure still too
  * wide for its column takes its compact form ("$123.46M"), the full one on hover.
  */
 export const LOOP_COLUMN_CLASS = {
   collateral: "",
-  debt: "hidden sm:table-column sm:w-[148px] lg:w-[calc(var(--loop-w-debt,153px)_+_var(--loop-gap))]",
-  deposit: "hidden lg:table-column lg:w-[calc(var(--loop-w-deposit,72px)_+_var(--loop-gap))]",
-  leverage: "hidden sm:table-column sm:w-[112px] lg:w-[calc(var(--loop-w-leverage,77px)_+_var(--loop-gap))]",
-  netApy: "w-[116px] sm:w-[92px] lg:w-[calc(var(--loop-w-netApy,60px)_+_var(--loop-gap))]",
-  utilization: "hidden md:table-column md:w-[96px] lg:w-[calc(var(--loop-w-utilization,56px)_+_var(--loop-gap))]",
+  debt: "w-[148px] lg:w-[calc(var(--loop-w-debt,153px)_+_var(--loop-gap))]",
+  deposit: "w-[120px] lg:w-[calc(var(--loop-w-deposit,72px)_+_var(--loop-gap))]",
+  leverage: "w-[112px] lg:w-[calc(var(--loop-w-leverage,77px)_+_var(--loop-gap))]",
+  netApy: "w-[92px] lg:w-[calc(var(--loop-w-netApy,60px)_+_var(--loop-gap))]",
+  utilization: "w-[96px] lg:w-[calc(var(--loop-w-utilization,56px)_+_var(--loop-gap))]",
   action: "hidden lg:table-column lg:w-[calc(var(--loop-w-action,89px)_+_var(--loop-gap)_+_12px)]",
 } as const
 
@@ -105,6 +113,15 @@ export const LOOP_COLUMN_CLASS = {
 const LOOP_GAP_CLASS = {
   connected: "lg:[--loop-gap:max(16px,calc((100cqw_-_var(--loop-content,676px)_-_40px)_/_6))]",
   guest: "lg:[--loop-gap:max(16px,calc((100cqw_-_var(--loop-content,604px)_-_40px)_/_5))]",
+} as const
+
+/**
+ * Below lg the table's narrowest row: Collateral (locked, 168px on a phone, 220px from sm) and every figure column at its
+ * width above; a narrower box slides it.
+ */
+const LOOP_SLIDE_MIN_CLASS = {
+  connected: "max-sm:min-w-[736px] sm:max-lg:min-w-[788px]",
+  guest: "max-sm:min-w-[616px] sm:max-lg:min-w-[668px]",
 } as const
 
 /** Borrowable starts one gap after the column before it, whose figure or name ends at its own edge. */
@@ -436,8 +453,14 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
 
   const table = (groupRows: React.ReactNode[]) => (
     // The table's width is the gap's measure (`100cqw`), so its wrapper is the container.
-    <div className="lg:[container-type:inline-size]">
-    <table className={cn("w-full table-fixed border-separate border-spacing-0 text-[14px]", connected ? LOOP_GAP_CLASS.connected : LOOP_GAP_CLASS.guest)}>
+    <div className={cn("lg:[container-type:inline-size]", TABLE_SLIDE_BOX)}>
+    <table
+      className={cn(
+        "w-full table-fixed border-separate border-spacing-0 text-[14px]",
+        connected ? LOOP_GAP_CLASS.connected : LOOP_GAP_CLASS.guest,
+        connected ? LOOP_SLIDE_MIN_CLASS.connected : LOOP_SLIDE_MIN_CLASS.guest,
+      )}
+    >
       {/* Separate borders: cells of a collapsed table ignore border-radius, which squared the header strip. */}
       <colgroup>
         <col className={LOOP_COLUMN_CLASS.collateral} />
@@ -451,7 +474,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
       <thead>
         <tr className={TABLE_HEADER_ROW}>
           <th
-            className="ps-3 pe-3 sm:ps-4"
+            className={cn("ps-3 pe-3 sm:ps-4", TABLE_PIN_HEADER)}
             aria-sort={tableAriaSort(sortKey === "protocol" || sortKey === "collateralFactor", sortDirection)}
           >
             {/* Max LTV has no column: it is the Collateral sub-line's figure, so it sorts from this header. */}
@@ -480,20 +503,17 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
             </span>
           </th>
           {/* Your deposit sits by Collateral: it is the collateral the wallet already has in that pool. */}
-          {connected && shownFrom(tier, "lg") ? (
-            <th className="hidden px-3 text-end lg:table-cell">
+          {connected ? (
+            <th className="px-3 text-end">
               <span className="block truncate">{t("Your deposit")}</span>
             </th>
           ) : null}
-          {shownFrom(tier, "sm") ? (
-            <th className={cn("hidden px-3 sm:table-cell", BORROWABLE_GAP)} aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}>
-              <SortHeaderButton label={t("Borrowable")} active={sortKey === "asset"} direction={sortDirection} onClick={() => toggleSort("asset")} />
-            </th>
-          ) : null}
-          {shownFrom(tier, "sm") ? figureHeader("leverage", t("Max leverage"), "hidden sm:table-cell") : null}
-          {/* Phones: a menu picking the one figure every row shows; Net APY first. */}
+          <th className={cn("px-3", BORROWABLE_GAP)} aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}>
+            <SortHeaderButton label={t("Borrowable")} active={sortKey === "asset"} direction={sortDirection} onClick={() => toggleSort("asset")} />
+          </th>
+          {figureHeader("leverage", t("Max leverage"))}
           <th
-            className="px-3 text-end max-md:rounded-e-lg max-sm:overflow-hidden max-sm:px-2"
+            className="px-3 text-end"
             aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}
           >
             <PhoneFigureMenu
@@ -513,7 +533,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
               }
             />
           </th>
-          {shownFrom(tier, "md") ? figureHeader("capacityFilled", t("Utilization"), "hidden md:table-cell max-lg:rounded-e-lg") : null}
+          {figureHeader("capacityFilled", t("Utilization"), "max-lg:rounded-e-lg")}
           {/* Names the action column for screen readers (an empty <th> is not a header), as on Earn and Borrow. */}
           {shownFrom(tier, "lg") ? (
             <th className="hidden rounded-e-lg ps-3 pe-4 text-end lg:table-cell">
@@ -678,7 +698,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
   )
   return (
     <tr ref={rowRef} className="group cursor-pointer transition-colors">
-    <td className={cn("p-0", TABLE_ROW_HOVER_BG)}>
+    <td className={cn("p-0", TABLE_ROW_HOVER_BG, TABLE_PIN_BODY)}>
       {cell(
         <AssetCell
           className="w-full"
@@ -707,14 +727,11 @@ const LoopTableRow = React.memo(function LoopTableRow({
           caption={
             <>
               {/* The Max LTV ("73% Max LTV"): it has no column of its own. The group's title names the loop type. */}
-              {shownFrom(tier, "sm") && collateralFactorLabel ? (
-                <span className="hidden truncate sm:block" data-collateral-subline="">
+              {collateralFactorLabel ? (
+                <span className="block truncate" data-collateral-subline="">
                   {collateralFactorLabel}
                 </span>
               ) : null}
-              {/* Phones have no Borrowable or Your deposit column: the debt token takes the sub-line, and the wallet's LP in
-                  this pool joins it on that one line (a third line stacked the cell: never three lines). */}
-              {shownBelow(tier, "sm") ? <LoopDepositCell poolSlug={row.poolSlug} phone debtSymbol={row.asset} /> : null}
             </>
           }
         />,
@@ -722,13 +739,12 @@ const LoopTableRow = React.memo(function LoopTableRow({
         `${row.protocol} · ${formatTokenDisplaySymbol(row.asset)}`,
       )}
     </td>
-    {connected && shownFrom(tier, "lg") ? (
-      <td className={cn("hidden p-0 lg:table-cell", TABLE_ROW_HOVER_BG)}>
+    {connected ? (
+      <td className={cn("p-0", TABLE_ROW_HOVER_BG)}>
         {cell(<LoopDepositCell poolSlug={row.poolSlug} />, "justify-end text-end")}
       </td>
     ) : null}
-    {shownFrom(tier, "sm") ? (
-    <td className={cn("hidden p-0 sm:table-cell", TABLE_ROW_HOVER_BG)}>
+    <td className={cn("p-0", TABLE_ROW_HOVER_BG)}>
       {cell(
         <AssetCell
           className="w-full overflow-hidden"
@@ -756,12 +772,9 @@ const LoopTableRow = React.memo(function LoopTableRow({
         cn("min-w-0 overflow-hidden", BORROWABLE_GAP),
       )}
     </td>
-    ) : null}
-    {shownFrom(tier, "sm") ? (
-    <td className={cn("hidden p-0 sm:table-cell", TABLE_ROW_HOVER_BG)}>
+    <td className={cn("p-0", TABLE_ROW_HOVER_BG)}>
       {cell(<span className={LOOP_FIGURE}>{leverage}</span>, "justify-end")}
     </td>
-    ) : null}
     <td className={cn("p-0", TABLE_ROW_HOVER_BG)}>
       {cell(
         <WindowFigureCell
@@ -777,11 +790,10 @@ const LoopTableRow = React.memo(function LoopTableRow({
           }
           desktop={<span className={LOOP_FIGURE}>{apy}</span>}
         />,
-        "justify-end text-end max-sm:px-2",
+        "justify-end text-end",
       )}
     </td>
-    {shownFrom(tier, "md") ? (
-    <td className={cn("hidden p-0 md:table-cell", TABLE_ROW_HOVER_BG)}>
+    <td className={cn("p-0", TABLE_ROW_HOVER_BG)}>
       {cell(
         // A 16px ring before the percent, at the row's figure size.
         <CapacityFilled
@@ -792,7 +804,6 @@ const LoopTableRow = React.memo(function LoopTableRow({
         "justify-end",
       )}
     </td>
-    ) : null}
     {/* The row ends on its action, as Earn's Deposit and Borrow's Pledge do: Leverage opens the market's Loop. */}
     {shownFrom(tier, "lg") ? (
     <td className={cn("hidden p-0 lg:table-cell", TABLE_ROW_HOVER_BG)} onClick={(event) => event.stopPropagation()}>
@@ -834,19 +845,10 @@ function useLoopPositionItems(row: LoopRow): RowMoreItem[] {
   ]
 }
 
-function LoopDepositCell({
-  poolSlug,
-  phone = false,
-  debtSymbol = "",
-}: {
-  poolSlug?: string
-  phone?: boolean
-  debtSymbol?: string
-}) {
+function LoopDepositCell({ poolSlug }: { poolSlug?: string }) {
   const { t } = useTranslation()
-  const { compact: compactUsd, exact: exactUsd } = useCurrency()
+  const { exact: exactUsd } = useCurrency()
   const showDollarAmounts = useShowDollarAmounts()
-  const compact = (value: number) => (showDollarAmounts ? compactUsd(value) : "••••")
   const exact = (value: number) => (showDollarAmounts ? exactUsd(value) : "••••")
   const session = useLoopSessionContextOptional()
   const loading = session != null && !session.positionsLoaded
@@ -854,25 +856,6 @@ function LoopDepositCell({
   // What the user has in the loop: collateral less what it owes, the equity Portfolio and Activity show.
   const usd = held.reduce((sum, position) => sum + Math.max(0, position.collateralValueUsd - position.debtValueUsd), 0)
   const unpledged = held.length > 0 && held.every((position) => position.unpledged)
-  if (phone) {
-    const ticker = formatTokenDisplaySymbol(debtSymbol)
-    if (loading || usd <= 0) {
-      // One line only (a second would stack the cell three lines): where the word is too long for a 375px phone
-      // ("Disponível para empréstimo"), the word truncates and the ticker after it always shows.
-      return (
-        <span className="flex min-w-0 sm:hidden">
-          <span className="min-w-0 truncate">{t("Borrowable")}</span>
-          <span className="shrink-0 whitespace-pre">{` · ${ticker}`}</span>
-        </span>
-      )
-    }
-    return (
-      <span className="block truncate sm:hidden">
-        {/* The value right after the ticker: "GHO · Your deposi…" cut it off on a 375px phone (it never showed). */}
-        {`${ticker} · ${compact(usd)}${unpledged ? ` · ${t("Not pledged")}` : ""}`}
-      </span>
-    )
-  }
   if (loading) return <Skeleton className="h-3.5 w-16" aria-hidden />
   if (usd <= 0) return <span className={cn(LOOP_FIGURE, "text-muted-foreground")}>—</span>
   return (

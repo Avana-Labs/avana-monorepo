@@ -1,8 +1,7 @@
 "use client"
 
 import type * as React from "react"
-import { Fragment, useEffect, useRef, useState } from "react"
-import { PhoneFigureColumnCell, PhoneFigureColumnHeader } from "@/app/components/market-table-primitives"
+import { Fragment, useEffect, useRef } from "react"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
 import type { DetailTransactionRow } from "@/app/lib/detail-page/transaction-history"
 import { formatRelativeTime } from "@/app/lib/detail-page/transaction-history"
@@ -14,10 +13,14 @@ import {
   TABLE_INDEX_BODY,
   TABLE_INDEX_COL,
   TABLE_INDEX_HEADER,
+  TABLE_PIN_BODY,
+  TABLE_PIN_HEADER,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_LEFT,
   TABLE_ROW_HOVER_RIGHT,
+  TABLE_SLIDE_BOX,
 } from "@/app/lib/ui/table-row-hover"
+import { FitLine } from "@/app/lib/ui/fit-line"
 import { cn } from "@/lib/utils"
 import { formatDate } from "@/app/lib/format"
 import {
@@ -70,48 +73,57 @@ const FULL_TIME: Intl.DateTimeFormatOptions = { ...HOVER_TIME, weekday: "short",
 
 type FitColumn = { col: string; header: string; cell: string }
 
-const WIDE_ONLY = "max-md:hidden lg:max-xl:hidden"
+/**
+ * The fitted table: from xl every column; from 1024 to 1279 the # and the pool's Wallet hide (the wallet then sits
+ * under the value); below 1024 every column shows and the table slides inside its box at its xl widths
+ * (`FIT_SLIDE_MIN`), its Time column locked at the starting edge.
+ */
+const WIDE_ONLY = "lg:max-xl:hidden"
 
-/** The column that starts the row at sm and lg (the # is hidden there): the strip's rounded start and its inset. */
+/** The column that starts the row from 1024 to 1279 (the # is hidden there): the strip's rounded start and its inset. */
 const FIT_TIME_EDGE = {
-  header: "max-sm:hidden sm:max-md:rounded-s-lg sm:max-md:pl-4 lg:max-xl:rounded-s-lg lg:max-xl:pl-4",
-  cell: "max-sm:hidden sm:max-md:pl-4 lg:max-xl:pl-4 sm:max-md:group-hover:rounded-s-radius-lg lg:max-xl:group-hover:rounded-s-radius-lg",
+  header: "lg:max-xl:rounded-s-lg lg:max-xl:pl-4",
+  cell: "lg:max-xl:pl-4 lg:max-xl:group-hover:rounded-s-radius-lg",
 }
-const FIT_PHONE_START = { header: "", cell: "" }
-const FIT_PHONE_HIDDEN = { header: "max-sm:hidden", cell: "max-sm:hidden" }
+const FIT_PLAIN = { header: "", cell: "" }
 
-const INDEX_PHONE_AND_WIDE = "sm:max-md:hidden lg:max-xl:hidden"
 const FIT_INDEX: FitColumn = {
-  col: cn("w-7 md:w-12", INDEX_PHONE_AND_WIDE),
-  header: cn("ps-1 pe-0 md:ps-4 md:pe-2", INDEX_PHONE_AND_WIDE),
-  cell: cn("ps-1 pe-0 md:ps-4 md:pe-2", INDEX_PHONE_AND_WIDE),
+  col: cn("w-7 md:w-12", WIDE_ONLY),
+  header: cn("ps-1 pe-0 md:ps-4 md:pe-2", WIDE_ONLY),
+  cell: cn("ps-1 pe-0 md:ps-4 md:pe-2", WIDE_ONLY),
 }
-const FIT_PHONE_FIGURE_COL = "w-[50%] sm:hidden"
 const FIT_COLUMNS: Record<DetailTransactionPreset, Partial<Record<DetailTransactionColumnId, FitColumn>>> = {
   standard: {
-    time: { col: "w-[12%] max-sm:hidden sm:max-md:w-[14%] lg:max-xl:w-[14%]", ...FIT_TIME_EDGE },
-    type: { col: "w-[20%] max-sm:w-auto sm:max-md:w-[24%] lg:max-xl:w-[24%]", ...FIT_PHONE_START },
-    for: { col: "w-[24%] max-sm:hidden sm:max-md:w-[26%] lg:max-xl:w-[26%]", ...FIT_PHONE_HIDDEN },
-    usd: { col: "w-[15%] max-sm:hidden", ...FIT_PHONE_HIDDEN },
-    wallet: { col: "w-[19%] max-sm:hidden sm:max-md:w-[20%] lg:max-xl:w-[20%]", ...FIT_PHONE_HIDDEN },
+    time: { col: "w-[12%] lg:max-xl:w-[14%]", ...FIT_TIME_EDGE },
+    type: { col: "w-[20%] lg:max-xl:w-[24%]", ...FIT_PLAIN },
+    for: { col: "w-[24%] lg:max-xl:w-[26%]", ...FIT_PLAIN },
+    usd: { col: "w-[15%]", ...FIT_PLAIN },
+    wallet: { col: "w-[19%] lg:max-xl:w-[20%]", ...FIT_PLAIN },
   },
   pool: {
-    time: { col: "w-[11%] max-sm:hidden sm:max-md:w-[14%] lg:max-xl:w-[14%]", ...FIT_TIME_EDGE },
-    type: { col: "w-[14%] max-sm:w-auto sm:max-md:w-[20%] lg:max-xl:w-[20%]", ...FIT_PHONE_START },
-    usd: { col: "w-[13%] max-sm:hidden sm:max-md:w-[18%] lg:max-xl:w-[18%]", ...FIT_PHONE_HIDDEN },
-    token0: { col: "w-[17%] max-sm:hidden sm:max-md:w-[24%] lg:max-xl:w-[24%]", ...FIT_PHONE_HIDDEN },
+    time: { col: "w-[11%] lg:max-xl:w-[14%]", ...FIT_TIME_EDGE },
+    type: { col: "w-[14%] lg:max-xl:w-[20%]", ...FIT_PLAIN },
+    usd: { col: "w-[13%] lg:max-xl:w-[18%]", ...FIT_PLAIN },
+    token0: { col: "w-[17%] lg:max-xl:w-[24%]", ...FIT_PLAIN },
     token1: {
-      col: "w-[17%] max-sm:hidden sm:max-md:w-[24%] lg:max-xl:w-[24%]",
-      header: "max-sm:hidden sm:max-md:rounded-e-lg sm:max-md:pr-4 lg:max-xl:rounded-e-lg lg:max-xl:pr-4",
-      cell: "max-sm:hidden sm:max-md:pr-4 lg:max-xl:pr-4 sm:max-md:group-hover:rounded-e-radius-lg lg:max-xl:group-hover:rounded-e-radius-lg",
+      col: "w-[17%] lg:max-xl:w-[24%]",
+      header: "lg:max-xl:rounded-e-lg lg:max-xl:pr-4",
+      cell: "lg:max-xl:pr-4 lg:max-xl:group-hover:rounded-e-radius-lg",
     },
     wallet: { col: cn("w-[20%]", WIDE_ONLY), header: WIDE_ONLY, cell: WIDE_ONLY },
   },
 }
 
+/** Below 1024 the fitted table's narrowest row: a narrower box slides it. */
+const FIT_SLIDE_MIN: Record<DetailTransactionPreset, string> = {
+  standard: "max-lg:min-w-[640px]",
+  pool: "max-lg:min-w-[720px]",
+}
+
+/** Where the wallet sits under the value: only from 1024 to 1279, where its own column hides. */
 const FIT_WALLET_SUBLINE_SHOWN: Record<DetailTransactionPreset, string | null> = {
   standard: null,
-  pool: "max-sm:hidden md:max-lg:hidden xl:hidden",
+  pool: "max-lg:hidden xl:hidden",
 }
 
 const FIT_SUBLINE_CLASS = "mt-0.5 text-xs font-normal tabular-nums tracking-normal text-muted-foreground"
@@ -226,7 +238,7 @@ export function DetailTransactionRows({
   /** A narrow card: token amounts compact (about three digits), their symbols never cut. */
   compactAmounts?: boolean
   dense?: boolean
-  /** The detail pages' fitted table (`FIT_COLUMNS`): no min width and no sideways scroll; each width shows only whole columns, phones the type and the value with the time and the wallet under them. */
+  /** The detail pages' fitted table (`FIT_COLUMNS`): whole from 1024 (the # and the pool's Wallet hide from 1024 to 1279); below 1024 every column shows and it slides inside its box under its locked Time column. */
   fit?: boolean
   /** A row's time cell shows its date and clock time while the row is hovered or focused (the Portfolio's Activity). */
   fullTimeOnHover?: boolean
@@ -255,11 +267,6 @@ export function DetailTransactionRows({
     </div>
   )
   const fitColumns = fit && !shownColumns ? FIT_COLUMNS[preset] : null
-  const [phoneFigure, setPhoneFigure] = useState<DetailTransactionColumnId>("usd")
-  const phoneFigures = [
-    ...presetColumns.filter((column) => column.id === "usd"),
-    ...presetColumns.filter((column) => column.id !== "usd" && column.id !== "type"),
-  ].map((column) => ({ id: column.id, label: t(resolveColumnLabel(column, context, ctx.currency)) }))
   const walletSublineShown = fitColumns ? FIT_WALLET_SUBLINE_SHOWN[preset] : null
   const headerSuffix = (id: DetailTransactionColumnId) =>
     id === "usd" && walletSublineShown ? { label: t("Wallet"), shown: walletSublineShown } : null
@@ -268,26 +275,26 @@ export function DetailTransactionRows({
     <div
       role="region"
       aria-label={label}
-      // A fitted table never scrolls, so it needs no keyboard stop of its own.
+      // A fitted table slides only below 1024 (a touch or a trackpad slides it), so it needs no keyboard stop of its own.
       tabIndex={fitColumns ? undefined : 0}
       className={
         fitColumns
-          ? undefined
+          ? TABLE_SLIDE_BOX
           : "overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:overflow-x-visible"
       }
     >
       <table
-        className={cn("w-full table-fixed border-separate border-spacing-0 text-[13px]", !fitColumns && minWidthClassName)}
+        className={cn(
+          "w-full table-fixed border-separate border-spacing-0 text-[13px]",
+          fitColumns ? FIT_SLIDE_MIN[preset] : minWidthClassName,
+        )}
       >
         <colgroup>
           {showIndex ? <col className={fitColumns ? FIT_INDEX.col : TABLE_INDEX_COL} /> : null}
           {columns.map((column, index) => {
             const fitColumn = fitColumns?.[column.id]
             return fitColumn ? (
-              <Fragment key={column.id}>
-                <col className={fitColumn.col} />
-                {column.id === "type" ? <col className={FIT_PHONE_FIGURE_COL} /> : null}
-              </Fragment>
+              <col key={column.id} className={fitColumn.col} />
             ) : (
               <col key={column.id} style={{ width: columnWidth(index) }} />
             )
@@ -310,6 +317,7 @@ export function DetailTransactionRows({
                       (showIndex ? "max-sm:rounded-s-lg max-sm:pl-4" : dense ? "pl-3" : "pl-4"),
                     index === columns.length - 1 && (dense ? "pr-3" : "pr-4"),
                     fitColumns?.[column.id]?.header,
+                    fitColumns && index === 0 && TABLE_PIN_HEADER,
                   )}
                 >
                   {suffix ? (
@@ -322,14 +330,7 @@ export function DetailTransactionRows({
                   )}
                 </th>
               )
-              return (
-                <Fragment key={column.id}>
-                  {header}
-                  {fitColumns && column.id === "type" ? (
-                    <PhoneFigureColumnHeader options={phoneFigures} value={phoneFigure} onChange={setPhoneFigure} />
-                  ) : null}
-                </Fragment>
-              )
+              return <Fragment key={column.id}>{header}</Fragment>
             })}
           </tr>
         </thead>
@@ -357,7 +358,6 @@ export function DetailTransactionRows({
                 priceContext={priceContext}
                 poolSymbols={poolSymbols}
                 reconcileToLiveUsd={reconcileTokenToLiveUsd}
-                phoneFigure={Boolean(fitColumns)}
               />
             )
             const poolLegCell = (leg: "token0" | "token1") =>
@@ -372,34 +372,6 @@ export function DetailTransactionRows({
                   priceContext={priceContext}
                 />
               )
-            const walletLink = row.walletHref ? (
-              <a
-                href={row.walletHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block truncate font-data text-[13px] tabular-nums text-foreground underline-offset-2 hover:underline"
-              >
-                {walletText}
-              </a>
-            ) : (
-              <span className="block truncate font-data text-[13px] tabular-nums text-foreground">{walletText}</span>
-            )
-            const timeClass = "font-data text-[13px] font-medium tabular-nums text-muted-foreground"
-            const phoneFigureCell = (
-              <PhoneFigureColumnCell className="py-2.5">
-                {phoneFigure === "time" ? (
-                  <span className={timeClass}>{timeLabel}</span>
-                ) : phoneFigure === "for" ? (
-                  tokenCell
-                ) : phoneFigure === "token0" || phoneFigure === "token1" ? (
-                  poolLegCell(phoneFigure)
-                ) : phoneFigure === "wallet" ? (
-                  walletLink
-                ) : (
-                  usdCell
-                )}
-              </PhoneFigureColumnCell>
-            )
             return (
               <tr
                 key={row.id}
@@ -464,24 +436,34 @@ export function DetailTransactionRows({
                         : last
                           ? "pl-2 pr-4"
                           : "px-2"
-                  const cellClass = cn("overflow-hidden py-2.5 align-middle", padX, hoverClass, fitColumn?.cell)
+                  const cellClass = cn(
+                    "overflow-hidden py-2.5 align-middle",
+                    padX,
+                    hoverClass,
+                    fitColumn?.cell,
+                    fitColumns && first && TABLE_PIN_BODY,
+                  )
 
                   if (column.id === "time") {
                     return (
                       <td
                         key={column.id}
-                        className={cn(cellClass, "font-data text-[13px] leading-tight font-medium tabular-nums !whitespace-normal text-muted-foreground")}
+                        className={cn(cellClass, "font-data text-[13px] leading-tight font-medium tabular-nums whitespace-nowrap text-muted-foreground")}
                       >
-                        {fullTimeOnHover ? (
-                          <span title={formatDate(new Date(row.at), FULL_TIME)}>
-                            <span className="group-hover:hidden group-focus-visible:hidden">{timeLabel}</span>
-                            <span className="hidden whitespace-nowrap text-foreground group-hover:inline group-focus-visible:inline">
-                              {formatDate(new Date(row.at), HOVER_TIME)}
+                        {/* One line in every language ("قبل ساعة واحدة", "siku 14 zilizopita"): too long for its column,
+                            it is drawn smaller, never wrapped or cut. */}
+                        <FitLine>
+                          {fullTimeOnHover ? (
+                            <span title={formatDate(new Date(row.at), FULL_TIME)}>
+                              <span className="group-hover:hidden group-focus-visible:hidden">{timeLabel}</span>
+                              <span className="hidden whitespace-nowrap text-foreground group-hover:inline group-focus-visible:inline">
+                                {formatDate(new Date(row.at), HOVER_TIME)}
+                              </span>
                             </span>
-                          </span>
-                        ) : (
-                          timeLabel
-                        )}
+                          ) : (
+                            timeLabel
+                          )}
+                        </FitLine>
                       </td>
                     )
                   }
@@ -499,7 +481,6 @@ export function DetailTransactionRows({
                           {kindLabel}
                         </span>
                       </td>
-                      {fitColumns ? phoneFigureCell : null}
                       </Fragment>
                     )
                   }

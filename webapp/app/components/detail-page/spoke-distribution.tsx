@@ -20,7 +20,10 @@ import {
   DETAIL_HOVER_CLASS,
   DETAIL_HOVER_LAST_CLASS,
   DETAIL_INDEX_CELL_CLASS,
+  DETAIL_PIN_BODY,
+  DETAIL_PIN_HEADER,
   DETAIL_ROW_CLASS,
+  DETAIL_SLIDE_BOX,
   DETAIL_TABLE_CLASS,
 } from "@/app/lib/ui/detail-table"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
@@ -93,31 +96,34 @@ export function SpokeDistributionSection({
             .replace("{idle}", money(idleUsd))}
         </p>
       </div>
-      <table className={DETAIL_TABLE_CLASS}>
+      {/* Below 1024 every column shows and the table slides inside its box under its locked Spoke column; from 1024 to
+          1279, beside the sidebar, Draw cap hides. */}
+      <div className={DETAIL_SLIDE_BOX}>
+      <table className={cn(DETAIL_TABLE_CLASS, "max-lg:min-w-[520px]")}>
         <colgroup>
           <col className={PHONE_INDEX_COL} />
           <col className="w-auto" />
-          <col className="w-[30%] sm:hidden" />
+          <col className="hidden" />
           {/* The name column takes the rest: wide enough for the longest Spoke name on one line beside its logo. */}
-          <col className="hidden w-[16%] sm:table-column" />
-          <col className="hidden w-[14%] sm:table-column" />
-          <col className="hidden w-[14%] md:table-column lg:hidden xl:table-column" />
-          <col className="hidden w-[14%] sm:table-column" />
+          <col className="w-[16%]" />
+          <col className="w-[14%]" />
+          <col className="w-[14%] lg:max-xl:hidden" />
+          <col className="w-[14%]" />
         </colgroup>
         <thead>
           <tr className={TABLE_HEADER_ROW}>
             <th className={PHONE_INDEX_HEADER}>#</th>
-            <th className="px-2">{t("Spoke")}</th>
+            <th className={cn("px-2", DETAIL_PIN_HEADER)}>{t("Spoke")}</th>
             <PhoneFigureColumnHeader options={phoneFigures} value={phoneFigure} onChange={setPhoneFigure} />
-            <th className="hidden px-2 sm:table-cell">{t("Share")}</th>
-            <th className="hidden px-2 sm:table-cell">{t("Borrowed")}</th>
+            <th className="px-2">{t("Share")}</th>
+            <th className="px-2">{t("Borrowed")}</th>
             <th
-              className="hidden px-2 md:table-cell lg:hidden xl:table-cell"
+              className="px-2 lg:max-xl:hidden"
               title={t("What the Hub lets this Spoke borrow: its borrowed plus what it can still draw now.")}
             >
               {t("Draw cap")}
             </th>
-            <th className="hidden pl-2 pr-4 sm:table-cell" title={t("This Spoke's borrowed ÷ its draw cap.")}>
+            <th className="pl-2 pr-4" title={t("This Spoke's borrowed ÷ its draw cap.")}>
               {t("Utilization")}
             </th>
           </tr>
@@ -131,7 +137,7 @@ export function SpokeDistributionSection({
             return (
               <tr key={row.spoke} className={DETAIL_ROW_CLASS} data-spoke-kind={row.loop ? "loop" : "borrow"}>
                 <td className={DETAIL_INDEX_CELL_CLASS}>{index + 1}</td>
-                <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, "px-2")}>
+                <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, "px-2", DETAIL_PIN_BODY)}>
                   {/* The venue's logo before the Spoke's name, as the Borrow Spoke headers and Portfolio draw it. */}
                   <div className="flex min-w-0 items-center gap-2.5">
                     <VenueIcon venue={name} />
@@ -170,7 +176,7 @@ export function SpokeDistributionSection({
                           : money(row.owedUsd)}
                   </span>
                 </PhoneFigureColumnCell>
-                <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, "hidden px-2 sm:table-cell")}>
+                <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, "px-2")}>
                   <div className="flex items-center gap-2">
                     <div className="h-1.5 w-full max-w-[36px] overflow-hidden rounded-full bg-muted">
                       <div className="h-full rounded-full bg-brand" style={{ width: `${Math.max(2, share)}%` }} />
@@ -178,13 +184,13 @@ export function SpokeDistributionSection({
                     <span className={cn(DETAIL_FIGURE_CLASS, "shrink-0")}>{fixedDigits(share, 2)}%</span>
                   </div>
                 </td>
-                <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, "hidden px-2 sm:table-cell")}>
+                <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, "px-2")}>
                   <span className={DETAIL_FIGURE_CLASS}>{money(row.owedUsd)}</span>
                 </td>
-                <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, "hidden px-2 md:table-cell lg:hidden xl:table-cell")}>
+                <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, "px-2 lg:max-xl:hidden")}>
                   <span className={DETAIL_FIGURE_CLASS}>{money(drawCap)}</span>
                 </td>
-                <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_LAST_CLASS, "hidden pl-2 pr-4 sm:table-cell")}>
+                <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_LAST_CLASS, "pl-2 pr-4")}>
                   <span className={DETAIL_FIGURE_CLASS}>{fixedDigits(utilization, 2)}%</span>
                 </td>
               </tr>
@@ -193,7 +199,7 @@ export function SpokeDistributionSection({
           {umbrella ? (
             <tr className={DETAIL_ROW_CLASS} data-spoke-kind="umbrella">
               <td className={DETAIL_INDEX_CELL_CLASS}>{borrowers.length + 1}</td>
-              <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, "px-2")}>
+              <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, "px-2", DETAIL_PIN_BODY)}>
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span aria-hidden className="grid size-[22px] shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
                     <Umbrella className="size-3.5" />
@@ -210,11 +216,11 @@ export function SpokeDistributionSection({
               <PhoneFigureColumnCell className={DETAIL_CELL_CLASS}>
                 <span className={DETAIL_FIGURE_CLASS}>{money(umbrella.stakedUsd ?? 0)}</span>
               </PhoneFigureColumnCell>
-              <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, "hidden px-2 md:table-cell lg:hidden xl:table-cell")} />
+              <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, "px-2 lg:max-xl:hidden")} />
               {/* Umbrella borrows nothing: its cover reads across the figure columns, never as a Borrowed figure. Three
-                  columns where Draw cap shows (md, and xl beside the sidebar); elsewhere it takes the empty Share column
-                  too, so "$251.85K staked as cover" stays on one line (two columns wrapped it at 1024). */}
-              {(["hidden md:table-cell lg:hidden xl:table-cell", "hidden sm:table-cell md:hidden lg:table-cell xl:hidden"] as const).map((show) => (
+                  columns where Draw cap shows; from 1024 to 1279, where it hides, it takes the empty Share column too, so
+                  "$251.85K staked as cover" stays on one line (two columns wrapped it at 1024). */}
+              {(["lg:max-xl:hidden", "hidden lg:max-xl:table-cell"] as const).map((show) => (
                 <td
                   key={show}
                   colSpan={3}
@@ -228,6 +234,7 @@ export function SpokeDistributionSection({
           ) : null}
         </tbody>
       </table>
+      </div>
     </section>
   )
 }

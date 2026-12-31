@@ -40,7 +40,9 @@ export function FitLine({ children, className }: { children: ReactNode; classNam
     return () => observer.disconnect()
   }, [])
   return (
-    <span ref={box} className={cn("block min-w-0", className)} data-fit-line="">
+    // Its unscaled line is still laid out at full width: clipped sideways, it never widens a table that slides (a long
+    // header word made the box scroll past its last column) nor the page.
+    <span ref={box} className={cn("block min-w-0 overflow-x-clip", className)} data-fit-line="">
       <span
         ref={line}
         className="inline-block origin-left whitespace-nowrap rtl:origin-right"

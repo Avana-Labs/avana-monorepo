@@ -16,6 +16,7 @@ import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { STAT_VALUE_CLASS } from "@/app/lib/ui/stat-value-size"
 import { LIST_TEXT_CLASS, SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
+import { DETAIL_PIN_BODY, DETAIL_SLIDE_BOX } from "@/app/lib/ui/detail-table"
 
 /**
  * How a market's price reaches the protocol, as the contracts do it:
@@ -247,7 +248,9 @@ function FeedTable({ oracle, loading }: { oracle: OracleConfiguration; loading: 
 
   return (
     <div className="min-w-0" data-testid="oracle-feed-table" aria-busy={loading || undefined}>
-      <table className="hidden w-full table-fixed border-separate border-spacing-0 sm:table">
+      {/* From sm below 1024 a narrower box slides the table under its locked Feed column; phones read each feed as a card. */}
+      <div className={DETAIL_SLIDE_BOX}>
+      <table className="hidden w-full table-fixed border-separate border-spacing-0 max-lg:min-w-[560px] sm:table">
         <colgroup>
           <col className="w-[32%]" />
           <col className="w-[26%]" />
@@ -256,7 +259,7 @@ function FeedTable({ oracle, loading }: { oracle: OracleConfiguration; loading: 
         </colgroup>
         <thead>
           <tr>
-            <th className={cn(HEAD_CLASS, "pl-0")}>{t("Feed")}</th>
+            <th className={cn(HEAD_CLASS, "pl-0", DETAIL_PIN_BODY)}>{t("Feed")}</th>
             <th className={HEAD_CLASS}>{t("Provider")}</th>
             <th className={HEAD_CLASS} title={t(UPDATES_HELP)}>
               {t("Updates")}
@@ -267,7 +270,7 @@ function FeedTable({ oracle, loading }: { oracle: OracleConfiguration; loading: 
         <tbody>
           {rows.map((row, index) => (
             <tr key={`${row.feed.pair}:${index}`} data-testid="oracle-feed-row">
-              <td className={cn(CELL_CLASS, "pl-0")}>{cell(<FeedName feed={row.feed} />)}</td>
+              <td className={cn(CELL_CLASS, "pl-0", DETAIL_PIN_BODY)}>{cell(<FeedName feed={row.feed} />)}</td>
               <td className={CELL_CLASS}>{cell(<ProviderValue provider={row.provider} />)}</td>
               <td className={cn(CELL_CLASS, "tabular-nums")}>{cell(row.cadence)}</td>
               <td className={cn(CELL_CLASS, "pr-0 text-right tabular-nums")}>
@@ -277,6 +280,7 @@ function FeedTable({ oracle, loading }: { oracle: OracleConfiguration; loading: 
           ))}
         </tbody>
       </table>
+      </div>
 
       <div className="sm:hidden">
         {rows.map((row, index) => (

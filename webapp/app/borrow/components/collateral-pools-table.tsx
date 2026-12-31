@@ -49,6 +49,7 @@ import {
   tableAriaSort,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
+  fittedColumnDrawn,
   fittedTableLayouts,
   type TableColumnSpec,
   tableStickyCell,
@@ -74,7 +75,7 @@ import { ASSET_ICON_CLASS, SECTION_TITLE_CLASS, TAB_CLASS } from "@/app/lib/ui/t
 import { VenueIcon } from "@/app/portfolio-2/tabs/group-primitives"
 import { sectionsForRows, useFirstPaintParts } from "@/app/lib/ui/use-first-paint-sections"
 import { groupedRowsOnFirstScreen } from "@/app/lib/navigation/first-screen"
-import { shownFrom, useWindowTier, type WindowTier } from "@/app/lib/ui/use-window-tier"
+import { useWindowTier, type WindowTier } from "@/app/lib/ui/use-window-tier"
 import { WindowFigureCell } from "@/app/lib/ui/window-figure-cell"
 import { usePointerHold, useSteadyOrder } from "@/app/lib/ui/use-steady-order"
 
@@ -392,7 +393,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
   )
 })
 
-/** Phones keep the pair and its fee APR; sm adds Max LTV, md the Pledge action, lg Total pledged and Utilization, xl the Wallet balance. */
+/** From lg: the pair, its fee APR, Total pledged, Max LTV, Utilization and the Pledge action; xl adds the Wallet balance. Below lg every figure shows and the table slides; the action shows from md. */
 const COLLATERAL_COLUMNS = {
   asset: { kind: "identity", contentPx: 234 },
   wallet: { kind: "rate", from: "xl", contentPx: 116 },
@@ -410,7 +411,7 @@ export const COLLATERAL_TABLE_LAYOUT = COLLATERAL_LAYOUTS.full
 
 function drawsColumn(tier: WindowTier | null, column: keyof typeof COLLATERAL_COLUMNS): boolean {
   const spec: TableColumnSpec = COLLATERAL_COLUMNS[column]
-  return spec.from === undefined || shownFrom(tier, spec.from)
+  return fittedColumnDrawn(tier, spec)
 }
 
 function CollateralDesktopTable({

@@ -3,9 +3,9 @@ import { expect, test, type Page } from "@playwright/test"
 /**
  * Market tables share one column layout (`fittedTableLayout`). At desktop widths they must fit
  * their container — no horizontal scroll — and every table on a page must put the pinned
- * asset column's edge in the same place. Below xl they drop the columns that do not fit whole
- * instead of scrolling: no half-cut column and no scroll arrows, and phones keep the asset
- * and one figure.
+ * asset column's edge in the same place. From 1024 they fit whole; below it every table keeps
+ * its columns and slides inside its own box under its locked asset column, the page never
+ * scrolls sideways, and there are no scroll arrows.
  */
 
 const PATHS = ["/borrow", "/earn"] as const
@@ -25,6 +25,7 @@ async function visibleTables(page: Page) {
             ? Math.round(pinned.getBoundingClientRect().right - scroller.getBoundingClientRect().left)
             : null,
           headerCells: [...table.querySelectorAll<HTMLElement>("thead th")].filter((th) => th.offsetWidth > 0).length,
+          pinnedPosition: pinned ? getComputedStyle(pinned).position : null,
         }
       }),
   )
@@ -47,7 +48,7 @@ for (const width of [1280, 1440]) {
   }
 }
 
-for (const width of [390, 768, 900, 1024]) {
+for (const width of [1024]) {
   for (const path of PATHS) {
     test(`${path} tables show whole columns without scrolling at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 })
@@ -56,9 +57,22 @@ for (const width of [390, 768, 900, 1024]) {
       expect(tables.length).toBeGreaterThan(0)
       for (const table of tables) {
         expect(table.scrollWidth, `${path} table scrolls at ${width}px`).toBeLessThanOrEqual(table.clientWidth + 1)
-        // Phones keep two columns: the asset, and one figure with the second figure under it.
-        if (width < 640) expect(table.headerCells, `${path} phone table columns`).toBe(2)
       }
+      await expect(page.getByRole("button", { name: "Scroll table right" })).toHaveCount(0)
+    })
+  }
+}
+
+for (const width of [320, 390, 768, 900]) {
+  for (const path of PATHS) {
+    test(`${path} tables slide in their box under a locked asset column at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto(path, { waitUntil: "networkidle" })
+      const tables = await visibleTables(page)
+      expect(tables.length).toBeGreaterThan(0)
+      for (const table of tables) expect(table.pinnedPosition, `${path} asset column is locked`).toBe("sticky")
+      const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth)
+      expect(pageWidth, `${path} page scrolls sideways at ${width}px`).toBeLessThanOrEqual(width)
       await expect(page.getByRole("button", { name: "Scroll table right" })).toHaveCount(0)
     })
   }
