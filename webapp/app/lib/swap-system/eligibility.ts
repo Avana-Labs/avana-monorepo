@@ -106,12 +106,13 @@ export function validateSwapInputAmount({
   if (asset && parsed < asset.minimumSwapAmount) {
     return { valid: false, amount: parsed, maxAmount, reason: "below_minimum" }
   }
-  if (asset && parsed > asset.maximumSwapAmount) {
-    return { valid: false, amount: parsed, maxAmount, reason: "above_maximum" }
-  }
-  // More than the wallet holds is a balance problem; only an amount inside the balance that eats the gas reserve asks to keep ETH for network fees.
+  // More than the wallet holds is a balance problem, before the per-swap cap (999,999,999 ETH against 3.51 read
+  // "Maximum 500.00 ETH"); only an amount inside the balance that eats the gas reserve asks to keep ETH for network fees.
   if (parsed > eligibility.availableAmount) {
     return { valid: false, amount: parsed, maxAmount, reason: "insufficient_balance" }
+  }
+  if (asset && parsed > asset.maximumSwapAmount) {
+    return { valid: false, amount: parsed, maxAmount, reason: "above_maximum" }
   }
   if (asset?.isNative && parsed > maxAmount) {
     return { valid: false, amount: parsed, maxAmount, reason: "insufficient_native_gas" }

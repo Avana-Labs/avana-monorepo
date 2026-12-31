@@ -115,6 +115,17 @@ describe("swap amount validation", () => {
       valid: false,
       reason: "insufficient_balance",
     })
+    // More than the wallet holds and over the per-swap cap: the balance is what is short, never "Maximum 1,000,000 USDC".
+    expect(
+      validateSwapInputAmount({
+        amountText: "999999999",
+        balance: balance({ assetId: "usdc", amount: 100 }),
+        context: { ...context, outputAssetId: "eth" },
+      }),
+    ).toMatchObject({
+      valid: false,
+      reason: "insufficient_balance",
+    })
   })
 })
 
