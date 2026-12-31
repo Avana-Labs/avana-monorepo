@@ -5,8 +5,6 @@ import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 import { useRouter, useSearchParams } from "next/navigation"
 import { memo, useCallback, useEffect, useMemo, useState } from "react"
-import { Button } from "@/components/ui/button"
-import { RowActionContent } from "@/app/components/row-action-content"
 import { RowMoreMenu, type RowMoreItem } from "@/app/components/row-more-menu"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import {
@@ -18,7 +16,6 @@ import {
 } from "@/app/borrow/_detail/ui/detail-wallet-balances"
 import {
   DesktopTableSurface,
-  HoverActionGroup,
   PhoneFigureCell,
   PhoneFigureMenu,
   ScrollableTable,
@@ -29,19 +26,11 @@ import type { LendPageData } from "@/app/lib/data/providers/lend"
 import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { cn } from "@/lib/utils"
 import {
-  TABLE_ACTION_BUTTON,
-  TABLE_BODY_ROW,
-  TABLE_CELL_INDEX,
-  TABLE_CELL_NUMERIC,
   TABLE_CELL_PADDING,
-  TABLE_CELL_PADDING_LEADING,
   TABLE_CELL_PADDING_TRAILING,
-  TABLE_CELL_SECONDARY,
-  TABLE_CELL_SECONDARY_UNCOLORED,
   TABLE_HEADER_CELL,
   TABLE_HEADER_ROW,
   TABLE_PHONE_FIGURE_CELL,
-  TABLE_PHONE_INDEX_CELL,
   tableAriaSort,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
@@ -49,7 +38,22 @@ import {
   tableStickyCell,
   SECTION_STICKY_BAR_CLASS,
 } from "@/app/lib/ui/table-row-hover"
-import { TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
+import {
+  LIST_ACTION_BUTTON,
+  LIST_ACTIONS,
+  LIST_CAPTION,
+  LIST_FIGURE,
+  LIST_FIGURE_CELL,
+  LIST_FIGURE_SUB,
+  LIST_FIGURE_SUB_UNCOLORED,
+  LIST_MORE,
+  LIST_NAME,
+  LIST_RING,
+  LIST_ROW,
+  listCents,
+} from "@/app/lib/ui/market-list-table"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
+import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { formatTokenQuantity } from "@/app/lib/lend-system/read-model"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -78,7 +82,7 @@ import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
 import { chainName } from "@/app/lib/chains"
 import { AssetCell } from "@/app/components/asset-cell"
-import { ASSET_ICON_CLASS, ASSET_ICON_PX, SECTION_COUNT_CLASS, SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+import { ASSET_ICON_CLASS, ASSET_ICON_PX, SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { knownMarketHref, marketHref } from "@/app/lib/market-address/book"
 
 type AssetRow = LendPageData["assetGroups"][number]["rows"][number] & {
@@ -206,6 +210,12 @@ export function rowTokenAmounts(
   }
 }
 
+/** A row's Total Deposits in USD, at the unit price its caption shows. */
+function rowDepositsUsd(row: AssetRow, shownPriceUsd: number | undefined): number {
+  const usd = rowTokenAmounts(row, shownPriceUsd).depositsUsd ?? row.totalDepositsSortValue ?? row.totalDepositsValue
+  return Number.isFinite(usd) ? usd : 0
+}
+
 function useRowTokenAmounts(row: AssetRow) {
   const priceFor = useCanonicalPriceFor()
   return rowTokenAmounts(row, priceFor(row.symbol) ?? row.unitPriceUsd)
@@ -241,7 +251,7 @@ function AssetRowView({
       : serverCompactUsd(row.availableLiquiditySecondaryLabel ?? row.availableLiquiditySecondary, ctx)
   const premiumLabel = riskPremiumLabel(row.riskPremiumApyPct)
   const premium = premiumLabel ? (
-    <div className={cn(TABLE_CELL_SECONDARY_UNCOLORED, "tabular-nums text-success rtl:text-right")} data-testid="risk-premium-label">
+    <div className={cn(LIST_FIGURE_SUB_UNCOLORED, "text-success")} data-testid="risk-premium-label">
       {premiumLabel}
     </div>
   ) : null
@@ -256,26 +266,16 @@ function AssetRowView({
       chainLabel: row.chainId ? (chainName(row.chainId) ?? `Chain ${row.chainId}`) : "—",
     },
   })
+  const apy = localizeFigureLabel(row.supplyApyLabel ?? row.apy)
   return (
     <tr
-    className={`${TABLE_BODY_ROW} asset-swap group cursor-pointer transition-colors`}
+    className={`${LIST_ROW} asset-swap group cursor-pointer transition-colors`}
     style={{ animationDelay: `${delay}ms` }}
     {...morph.handlers}
     onClick={() => router.push(detailHref, { transitionTypes: [NAV_FORWARD] })}
     >
-    <td
-      className={cn(
-        TABLE_CELL_PADDING_LEADING,
-        TABLE_CELL_INDEX,
-        TABLE_PHONE_INDEX_CELL,
-        LEND_TABLE_LAYOUT.cell.index,
-        TABLE_ROW_HOVER_BG,
-      )}
-    >
-      {index + 1}
-    </td>
     <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
-      {/* The shared asset cell: the 32px icon, the name over the ticker (flipping to the price on hover). */}
+      {/* The shared asset cell: the 32px icon, the name over its ticker and unit price. */}
       <AssetCell
         icon={
           <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
@@ -293,19 +293,21 @@ function AssetRowView({
             </MorphPart>
           </MarketDetailLink>
         }
-        caption={<TokenTickerPriceLabel symbol={row.symbol} unitPriceUsd={row.unitPriceUsd} />}
+        caption={<TickerAndPrice symbol={row.symbol} unitPriceUsd={row.unitPriceUsd} />}
+        nameClassName={LIST_NAME}
+        captionClassName={LIST_CAPTION}
         wrap
       />
     </td>
 
     {wallet.connected ? (
-      <td className={cn(TABLE_CELL_PADDING, LEND_TABLE_LAYOUT.cell.wallet, TABLE_ROW_HOVER_BG)}>
-        <TableWalletBalanceCell wallet={wallet} symbol={row.symbol} />
+      <td className={cn(TABLE_CELL_PADDING, LIST_FIGURE_CELL, LEND_TABLE_LAYOUT.cell.wallet, TABLE_ROW_HOVER_BG)}>
+        <TableWalletBalanceCell wallet={wallet} symbol={row.symbol} look="list" />
       </td>
     ) : null}
 
     {/* The APY; a phone shows the one figure its header's menu picks instead. */}
-    <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
+    <td className={cn(TABLE_CELL_PADDING, LIST_FIGURE, LIST_FIGURE_CELL, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
       <PhoneFigureCell
         phone={
           phoneFigure === "utilization" ? (
@@ -313,10 +315,11 @@ function AssetRowView({
               value={row.utilizationValue === undefined ? undefined : row.utilizationValue * 100}
               metricLabel={t("Utilization")}
               size="sm"
+              className={LIST_RING}
             />
           ) : phoneFigure === "apy" ? (
             <>
-              {localizeFigureLabel(row.supplyApyLabel ?? row.apy)}
+              {apy}
               {premium}
             </>
           ) : phoneFigure === "available" ? (
@@ -327,57 +330,85 @@ function AssetRowView({
         }
         desktop={
           <>
-            {localizeFigureLabel(row.supplyApyLabel ?? row.apy)}
+            <FitFigure value={apy} />
             {premium}
           </>
         }
       />
     </td>
 
-    <td className={cn(TABLE_CELL_PADDING, LEND_TABLE_LAYOUT.cell.deposits, TABLE_ROW_HOVER_BG)}>
-      <div className={TABLE_CELL_NUMERIC}>{localizeFigureLabel(amounts.deposits)}</div>
+    <td className={cn(TABLE_CELL_PADDING, LIST_FIGURE_CELL, LEND_TABLE_LAYOUT.cell.deposits, TABLE_ROW_HOVER_BG)}>
+      <div className={LIST_FIGURE}>
+        <FitFigure value={localizeFigureLabel(amounts.deposits)} />
+      </div>
       <MorphPart morphKey={morph.morphKey} part="figure" on={morph.on}>
-        <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{depositsUsd}</div>
+        <div className={LIST_FIGURE_SUB}>
+          <FitFigure value={depositsUsd} />
+        </div>
       </MorphPart>
     </td>
 
-    <td className={cn(TABLE_CELL_PADDING, LEND_TABLE_LAYOUT.cell.utilization, TABLE_ROW_HOVER_BG)}>
+    <td className={cn(TABLE_CELL_PADDING, LIST_FIGURE_CELL, LEND_TABLE_LAYOUT.cell.utilization, TABLE_ROW_HOVER_BG)}>
       <CapacityFilled
         value={row.utilizationValue === undefined ? undefined : row.utilizationValue * 100}
         metricLabel={t("Utilization")}
+        className={LIST_RING}
       />
     </td>
 
-    <td className={cn(TABLE_CELL_PADDING, LEND_TABLE_LAYOUT.cell.available, TABLE_ROW_HOVER_BG)}>
-      <div className={TABLE_CELL_NUMERIC}>{localizeFigureLabel(amounts.available)}</div>
-      <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>
-        {availableUsdLabel}
+    <td className={cn(TABLE_CELL_PADDING, LIST_FIGURE_CELL, LEND_TABLE_LAYOUT.cell.available, TABLE_ROW_HOVER_BG)}>
+      <div className={LIST_FIGURE}>
+        <FitFigure value={localizeFigureLabel(amounts.available)} />
+      </div>
+      <div className={LIST_FIGURE_SUB}>
+        <FitFigure value={availableUsdLabel} />
       </div>
     </td>
 
     <td
-      className={cn(TABLE_CELL_PADDING_TRAILING, "text-end", LEND_TABLE_LAYOUT.cell.action, TABLE_ROW_HOVER_RIGHT)}
+      className={cn(TABLE_CELL_PADDING_TRAILING, LEND_TABLE_LAYOUT.cell.action, TABLE_ROW_HOVER_RIGHT)}
       onClick={(event) => event.stopPropagation()}
     >
       {onDeposit ? (
-        <HoverActionGroup className="gap-2">
-        <Button
-          type="button"
-          size="table"
-          variant="table-primary"
-          className={TABLE_ACTION_BUTTON}
-          onClick={(e) => {
-            e.stopPropagation()
-            onDeposit(marketId)
-          }}
-        >
-          <RowActionContent label={t("Deposit")} action="deposit" />
-        </Button>
-        <RowMoreMenu label={t("More actions")} product="earn" items={lendRowMenu(t, wallet, row.symbol, marketId, detailHref)} />
-        </HoverActionGroup>
+        <div className={LIST_ACTIONS}>
+          <button
+            type="button"
+            className={LIST_ACTION_BUTTON}
+            onClick={(e) => {
+              e.stopPropagation()
+              onDeposit(marketId)
+            }}
+          >
+            {t("Deposit")}
+          </button>
+          <RowMoreMenu
+            label={t("More actions")}
+            product="earn"
+            className={LIST_MORE}
+            items={lendRowMenu(t, wallet, row.symbol, marketId, detailHref)}
+          />
+        </div>
       ) : null}
     </td>
     </tr>
+  )
+}
+
+/** The row's line under its name: the ticker and its live unit price ("BTC · $51,248.46"), the price fitted to the line. */
+function TickerAndPrice({ symbol, unitPriceUsd }: { symbol: string; unitPriceUsd?: number }) {
+  const priceFor = useCanonicalPriceFor()
+  const { price: formatPrice } = useCurrency()
+  const price = priceFor(symbol) ?? unitPriceUsd
+  const ticker = formatTokenDisplaySymbol(symbol)
+  if (price === undefined) return <>{ticker}</>
+  return (
+    <span className="flex min-w-0 gap-1 whitespace-nowrap">
+      <span className="shrink-0">{ticker}</span>
+      <span aria-hidden className="shrink-0">
+        ·
+      </span>
+      <FitFigure value={formatPrice(price)} />
+    </span>
   )
 }
 
@@ -400,7 +431,6 @@ function lendRowMenu(
 
 const LEND_LAYOUTS = fittedTableLayouts(
   {
-    index: { kind: "index", phonePx: 28 },
     asset: { kind: "identityMarket", contentPx: 221 },
     wallet: { kind: "metric", from: "xl", contentPx: 122 },
     apy: { kind: "rate", phonePx: 116, contentPx: 76 },
@@ -417,11 +447,11 @@ type SectionSortKey = "asset" | "supplyApy" | "totalDeposits" | "utilization" | 
 type SectionView = { sortKey: SectionSortKey; sortDirection: "asc" | "desc"; phoneFigure: EarnPhoneFigure }
 const DEFAULT_SECTION_VIEW: SectionView = { sortKey: "asset", sortDirection: "asc", phoneFigure: "apy" }
 
-const EARN_GROUPS_LAYOUT: GroupedRowsLayout = { abovePx: 440, headPx: 101, rowPx: 66, gapPx: 56 }
+const EARN_GROUPS_LAYOUT: GroupedRowsLayout = { abovePx: 440, headPx: 101, rowPx: 62, gapPx: 56 }
 
 const AssetSection = memo(function AssetSection({
   title,
-  subtitle,
+  totalUsd,
   rows,
   limit,
   view,
@@ -429,7 +459,8 @@ const AssetSection = memo(function AssetSection({
   onDeposit,
 }: {
   title: string
-  subtitle?: string
+  /** What the group's rows hold in all (their Total Deposits), beside its title. */
+  totalUsd: number
   rows: AssetRow[]
   limit?: number
   view: SectionView
@@ -437,6 +468,7 @@ const AssetSection = memo(function AssetSection({
   onDeposit?: (marketId: string) => void
 }) {
   const { t } = useTranslation()
+  const { compact } = useCurrency()
   const { sortKey, sortDirection, phoneFigure } = view
   const setPhoneFigure = (next: EarnPhoneFigure) => onViewChange(title, { ...view, phoneFigure: next })
   const connected = useWalletConnected()
@@ -501,10 +533,10 @@ const AssetSection = memo(function AssetSection({
       {/* Sticky like the Borrow spoke headers: each asset-group title hangs flush under the
           site header while its own table scrolls under it, then the next group's title takes over. */}
       <div className={cn(SECTION_STICKY_BAR_CLASS, "flex flex-col gap-3 py-2 md:flex-row md:items-end md:justify-between")}>
-        <div>
-          <h2 className={SECTION_TITLE_CLASS}>{t(title)}</h2>
-          {subtitle ? <p className={SECTION_COUNT_CLASS}>{t(subtitle)}</p> : null}
-        </div>
+        <h2 className={SECTION_TITLE_CLASS}>
+          {t(title)}
+          <span className="tabular-nums">{" · "}{listCents(compact(totalUsd))}</span>
+        </h2>
       </div>
 
       <DesktopTableSurface className="!rounded-none">
@@ -512,9 +544,6 @@ const AssetSection = memo(function AssetSection({
         <ScrollableTable layout={layout}>
           <thead>
             <tr className={TABLE_HEADER_ROW}>
-              <th className={cn(TABLE_HEADER_CELL, "ps-6 pe-3", TABLE_PHONE_INDEX_CELL, LEND_TABLE_LAYOUT.header.index)}>
-                #
-              </th>
               <th
                 className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"), LEND_TABLE_LAYOUT.header.asset)}
                 aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}
@@ -522,12 +551,12 @@ const AssetSection = memo(function AssetSection({
                 {sortHeader("asset", t("Asset"), t("The token you can deposit to earn yield."))}
               </th>
               {connected ? (
-                <th className={cn(TABLE_HEADER_CELL, "px-4", LEND_TABLE_LAYOUT.header.wallet)}>
+                <th className={cn(TABLE_HEADER_CELL, "px-4", LIST_FIGURE_CELL, LEND_TABLE_LAYOUT.header.wallet)}>
                   {t("Wallet balance")}
                 </th>
               ) : null}
               <th
-                className={cn(TABLE_HEADER_CELL, "px-4", TABLE_PHONE_FIGURE_CELL, LEND_TABLE_LAYOUT.header.apy)}
+                className={cn(TABLE_HEADER_CELL, "px-4", LIST_FIGURE_CELL, TABLE_PHONE_FIGURE_CELL, LEND_TABLE_LAYOUT.header.apy)}
                 aria-sort={tableAriaSort(sortKey === "supplyApy", sortDirection)}
               >
                 {/* Phones: a menu picking the one figure every row shows; APY first. */}
@@ -544,7 +573,7 @@ const AssetSection = memo(function AssetSection({
                 />
               </th>
               <th
-                className={cn(TABLE_HEADER_CELL, "px-4", LEND_TABLE_LAYOUT.header.deposits)}
+                className={cn(TABLE_HEADER_CELL, "px-4", LIST_FIGURE_CELL, LEND_TABLE_LAYOUT.header.deposits)}
                 aria-sort={tableAriaSort(sortKey === "totalDeposits", sortDirection)}
               >
                 {sortHeader(
@@ -554,7 +583,7 @@ const AssetSection = memo(function AssetSection({
                 )}
               </th>
               <th
-                className={cn(TABLE_HEADER_CELL, "px-4", LEND_TABLE_LAYOUT.header.utilization)}
+                className={cn(TABLE_HEADER_CELL, "px-4", LIST_FIGURE_CELL, LEND_TABLE_LAYOUT.header.utilization)}
                 aria-sort={tableAriaSort(sortKey === "utilization", sortDirection)}
               >
                 {sortHeader(
@@ -566,7 +595,7 @@ const AssetSection = memo(function AssetSection({
                 )}
               </th>
               <th
-                className={cn(TABLE_HEADER_CELL, "px-4", LEND_TABLE_LAYOUT.header.available)}
+                className={cn(TABLE_HEADER_CELL, "px-4", LIST_FIGURE_CELL, LEND_TABLE_LAYOUT.header.available)}
                 aria-sort={tableAriaSort(sortKey === "availableLiquidity", sortDirection)}
               >
                 {sortHeader(
@@ -659,6 +688,18 @@ export function LendAssetSpokes({
     return orderLendGroupsForReveal(filtered)
   }, [groups, search, filters])
   const totalRows = filteredGroups.reduce((sum, group) => sum + group.rows.length, 0)
+  // Each group's total beside its title: the sum of the Total Deposits its rows show (at the price they show).
+  const priceFor = useCanonicalPriceFor()
+  const groupTotals = useMemo(
+    () =>
+      new Map(
+        filteredGroups.map((group) => [
+          group.title,
+          group.rows.reduce((sum, row) => sum + rowDepositsUsd(row, priceFor(row.symbol) ?? row.unitPriceUsd), 0),
+        ]),
+      ),
+    [filteredGroups, priceFor],
+  )
 
   const { visibleCount, hasMore, isRevealing, sentinelRef } = useProgressiveReveal({
     total: totalRows,
@@ -708,7 +749,7 @@ export function LendAssetSpokes({
               <div key={group.title} className="space-y-8">
                 <AssetSection
                   title={group.title}
-                  subtitle={group.subtitle}
+                  totalUsd={groupTotals.get(group.title) ?? 0}
                   rows={group.rows}
                   limit={firstFrame?.drawn[index]}
                   view={views[group.title] ?? DEFAULT_SECTION_VIEW}
