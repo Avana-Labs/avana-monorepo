@@ -57,6 +57,13 @@ const DESKTOP_QUERY = "(min-width: 1024px)"
 /** Taller than the other sheets at rest (it carries the wallet's notifications), and never under the header. */
 const MORE_SHEET_REST_MAX = "min(85dvh, calc(100dvh - 4rem))"
 
+/**
+ * The Language and Currency lists keep the sheet at its full height while a search narrows them: the sheet followed
+ * its content down, so the search field jumped and the matches sat at the screen's foot, under the page's bottom bar.
+ * The sheet's height less its padding (globals.css `.app-sheet`), a little under, so the list never scrolls for it.
+ */
+const SEARCH_VIEW_STYLE = { minHeight: "calc(var(--app-sheet-max, 60dvh) - 2.25rem - env(safe-area-inset-bottom))" }
+
 const ROW_CLASS =
   "flex h-12 w-full items-center gap-3 rounded-lg px-3 text-start text-[15px] text-foreground outline-none transition-colors hover:bg-hover focus-visible:bg-hover"
 const ICON_CLASS = "size-[18px] shrink-0 text-muted-foreground"
@@ -145,7 +152,7 @@ export function HeaderMoreSheet({ control }: { control: PanelControl }) {
   const searchList = (rows: readonly LocalePickerRow[], current: string, pick: (id: string) => void) => {
     const shown = filterPickerRows(rows, query)
     return (
-      <div className="pb-4">
+      <div className="pb-4" style={SEARCH_VIEW_STYLE}>
         {backRow}
         <PanelSearch value={query} onChange={setQuery} placeholder={t("Search")} className="mb-1 rounded-lg border-b-0 bg-hover" />
         {shown.length === 0 ? (
