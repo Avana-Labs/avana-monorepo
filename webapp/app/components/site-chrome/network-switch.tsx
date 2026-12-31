@@ -58,7 +58,11 @@ function TabIcon({ id, src }: { id: NetworkModeId; src: string }) {
         alt=""
         width={14}
         height={14}
-        className="size-3.5 shrink-0 group-aria-checked:brightness-0 group-aria-checked:invert"
+        className={cn(
+          "size-3.5 shrink-0 group-aria-checked:brightness-0 group-aria-checked:invert",
+          // Avana's mark is black: on the dark track it is drawn white, as on the active pill.
+          id === "sandbox" && "dark:invert",
+        )}
       />
     )
   }
