@@ -3,6 +3,8 @@
 import { memo, useMemo } from "react"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { TokenIcon } from "@/app/components/token-icon"
+import { ActionSheetLink } from "@/app/components/action-page/action-sheet-link"
+import { LIST_ACTION_BUTTON } from "@/app/lib/ui/market-list-table"
 import { ValueWithPnl, WalletMetricHeader, tokenPnl } from "@/app/dashboard/dashboard-wallet-tab"
 import { useLendSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
@@ -44,7 +46,6 @@ import {
   holdingAmount,
   holdingPrice,
   useFirstRows,
-  withMutedDecimals,
   type HoldingsColumn,
 } from "./holdings-table"
 import { useIsPhone } from "./phone-list"
@@ -125,7 +126,7 @@ export function WalletTab({
 
   // The wallet's P/L, discount and first day show in the Portfolio's Overview, beside the chart.
   return (
-    <section className="space-y-8" aria-label={t("Wallet balances")} data-testid="portfolio2-wallet-tab">
+    <section className="space-y-12" aria-label={t("Wallet balances")} data-testid="portfolio2-wallet-tab">
       {earnRates.reader}
       <section>
         <HoldingsHeading title={t("Tokens")} total={m(summary(figures.tokensUsd))} count={tokenCount} />
@@ -190,18 +191,18 @@ function rowName(row: DashboardWalletBalanceRow) {
   return row.sourceLabel === "Umbrella" ? row.name : marketTokenName(row.symbol, row.name)
 }
 
-/** The price on a token's second line, only where the Price column is hidden (the column's `wideOnly` widths). */
-const NARROW_PRICE_CLASS = "hidden md:max-lg:inline lg:max-xl:inline"
+/** One button's room at the row's end: Swap (Unstake for an Umbrella share). */
+const TOKEN_ROW_ACTION_PX = { lg: 88, xl: 88 } as const
 
-/** The Wallet's tokens from md: Token | Price | APY | Balance | Value | Unrealized P/L, the first five rows, then "View all tokens".
-    Under 1280 the Price column steps aside and the price joins the ticker's line, so names like "Coinbase Staked ETH" stay whole. */
+/** The Wallet's tokens from md: Asset | APY | Balance | Value | Unrealized P/L, the first five rows, then "View all tokens".
+    The price is the ticker's other face, shown on hover, as in Earn's tables. */
 function tokenHoldingColumns(t: (key: string) => string): HoldingsColumn[] {
   return [
-    { id: "price", label: t("Price"), px: 96, wideOnly: true },
     { id: "apy", label: t("APY"), px: 72 },
     { id: "balance", label: t("Balance"), px: 140 },
     { id: "value", label: t("Value"), px: 124 },
-    { id: "pnl", label: t("Unrealized P/L"), px: 112 },
+    // Wide enough for its header at full size, so it reads the same size as the Pools table's, never shrunk to fit.
+    { id: "pnl", label: t("Unrealized P/L"), px: 128 },
   ]
 }
 
@@ -247,7 +248,13 @@ function TokenHoldings({ facts }: { facts: readonly TokenRowFacts[] }) {
   const { shown, more, showAll } = useFirstRows(facts)
   return (
     <>
-      <HoldingsTable columns={tokenHoldingColumns(t)} assetLabel={t("Token")} testId="portfolio2-wallet-tokens">
+      <HoldingsTable
+        columns={tokenHoldingColumns(t)}
+        assetLabel={t("Asset")}
+        testId="portfolio2-wallet-tokens"
+        actionPx={TOKEN_ROW_ACTION_PX}
+        actionLabel={t("Quick actions")}
+      >
         {shown.map((entry) => (
           <TokenHoldingRow key={entry.row.id} {...entry} />
         ))}
@@ -265,22 +272,26 @@ const TokenHoldingRow = memo(function TokenHoldingRow({ row, unitBasis, depositM
   const action = tokenRowAction(row, t, depositMarketId)
   const ticker = rowTicker(row)
   const unitUsd = !row.priceUnavailable && row.valueUsd > 0 && row.amount > 0 ? row.valueUsd / row.amount : undefined
-  const price = unitUsd === undefined ? DASH : m(holdingPrice(unitUsd, ctx, exact))
-  // Where the Price column steps aside (under 1280), the price rides on the ticker's line so the name keeps its room.
-  const subtitle = (
-    <>
-      {ticker}
-      {unitUsd === undefined ? null : <span className={NARROW_PRICE_CLASS}> · {price}</span>}
-    </>
-  )
+  // Every token swaps from its row; an Umbrella share, which cannot, unstakes.
+  const stake = isStakeRow(row)
+  const button = stake
+    ? { href: umbrellaTabPath("unstake", row.symbol), label: t("Unstake") }
+    : { href: swapHref({ from: row.assetId, return: RETURN_HREF }), label: t("Swap") }
+  // The ticker flips to the unit price on hover, as in Earn's tables.
+  const subtitle = unitUsd === undefined ? ticker : <HoverFlip front={ticker} back={m(holdingPrice(unitUsd, ctx, exact))} />
   return (
     <HoldingsRow
       testId="portfolio2-wallet-token"
       href={action.href}
       linkLabel={`${action.label} ${ticker}`}
+      action={
+        // The small grey button Earn's rows and For you use.
+        <ActionSheetLink href={button.href} className={LIST_ACTION_BUTTON}>
+          {button.label}
+        </ActionSheetLink>
+      }
       identity={<HoldingsIdentity icon={<TokenIcon symbol={row.symbol} size="md" />} title={rowName(row)} subtitle={subtitle} />}
       cells={[
-        <HoldingsFigure key="price" value={price} render={withMutedDecimals} />,
         <HoldingsFigure key="apy" value={apyPct !== undefined ? formatApy(apyPct) : DASH} />,
         <HoldingsFigure key="balance" value={m(holdingAmount(row.amount, ticker))} />,
         // A failed or zero feed: the token's value is unknown, never "$0.00".
