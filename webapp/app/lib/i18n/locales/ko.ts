@@ -3545,6 +3545,10 @@ const dict: TranslationDictionary = {
   "Token": "토큰",
   "View all tokens": "모든 토큰 보기",
   "View all pools": "모든 풀 보기",
+  "View all deposits": "모든 예치 보기",
+  "View all accounts": "모든 계정 보기",
+  "View all positions": "모든 포지션 보기",
+  "View all markets": "모든 마켓 보기",
 }
 
 export default dict

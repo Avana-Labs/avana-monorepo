@@ -43,7 +43,7 @@ import {
 } from "@/app/lib/swap-system/wallet-balances"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { marketTokenName } from "@/app/lib/markets/token-names"
-import { withMutedCents } from "@/app/components/charts/hero-balance-display"
+import { withFigureCents } from "./figure-cents"
 import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { TABLE_CELL_NUMERIC_CLASS } from "@/app/lib/ui/type-scale"
 import { useFirstScreenCount } from "@/app/lib/navigation/first-screen"
@@ -180,6 +180,7 @@ export function WalletTab({
           stats={["Tokens + LPs", ...(expectsPnl ? ["Unrealized P/L"] : []), "Fee discount", "Member since"]}
           heading="Tokens"
           columns={tokenColumns(t)}
+          holdingColumns={tokenHoldingColumns(t)}
           onRetry={refreshWalletBalances}
         />
       </>
@@ -307,11 +308,11 @@ function rowName(row: DashboardWalletBalanceRow) {
 /** The Wallet's tokens from md: Token | Price | APY | Balance | Value | Unrealized P/L, the first five rows, then "View all tokens". */
 function tokenHoldingColumns(t: (key: string) => string): HoldingsColumn[] {
   return [
-    { id: "price", label: t("Price"), px: 88 },
+    { id: "price", label: t("Price"), px: 96 },
     { id: "apy", label: t("APY"), px: 72 },
-    { id: "balance", label: t("Balance"), px: 136 },
-    { id: "value", label: t("Value"), px: 108 },
-    { id: "pnl", label: t("Unrealized P/L"), px: 120 },
+    { id: "balance", label: t("Balance"), px: 140 },
+    { id: "value", label: t("Value"), px: 124 },
+    { id: "pnl", label: t("Unrealized P/L"), px: 112 },
   ]
 }
 
@@ -406,7 +407,7 @@ const TokenHoldingRow = memo(function TokenHoldingRow({ row, unitBasis, depositM
   )
 }, sameValue)
 
-/** A phone's tokens: the list table it always had (# · name · the figure picked), its figures in the same style. */
+/** A phone's tokens: the list table it always had (name · the figure picked), its figures in the same style. */
 function PhoneTokensTable({ facts, firstRows }: { facts: readonly TokenRowFacts[]; firstRows: number }) {
   const { t } = useTranslation()
   const drawn = useFirstScreenCount(facts.length, firstRows)
@@ -416,8 +417,8 @@ function PhoneTokensTable({ facts, firstRows }: { facts: readonly TokenRowFacts[
       assetLabel={<WalletMetricHeader label={t("Asset")} help={t("A token held directly in your connected wallet.")} />}
       assetTakesSpare
     >
-      {facts.slice(0, drawn).map((entry, index) => (
-        <TokenRow key={entry.row.id} index={index} {...entry} />
+      {facts.slice(0, drawn).map((entry) => (
+        <TokenRow key={entry.row.id} {...entry} />
       ))}
       {drawn < facts.length ? (
         <tr aria-hidden data-testid="portfolio2-rows-to-come">
@@ -430,12 +431,11 @@ function PhoneTokensTable({ facts, firstRows }: { facts: readonly TokenRowFacts[
 
 const TokenRow = memo(function TokenRow({
   row,
-  index,
   unitBasis,
   depositMarketId,
   apyPct,
   premiumApyPct,
-}: TokenRowFacts & { index: number }) {
+}: TokenRowFacts) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact, price } = useCurrency()
@@ -447,7 +447,6 @@ const TokenRow = memo(function TokenRow({
   return (
     <AccountTableRow
       testId="portfolio2-wallet-token"
-      index={index}
       href={action.href}
       linkLabel={`${action.label} ${ticker}`}
       icon={<TokenIcon symbol={row.symbol} size="md" />}
@@ -472,7 +471,7 @@ const TokenRow = memo(function TokenRow({
               exact={exact}
               showBalance={showDollarAmounts}
               valueClassName={WALLET_VALUE_CLASS}
-              valueRender={withMutedCents}
+              valueRender={withFigureCents}
               pnlClassName={WALLET_PNL_CLASS}
               className="max-sm:items-end"
             />

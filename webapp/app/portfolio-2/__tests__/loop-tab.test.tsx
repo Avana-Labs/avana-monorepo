@@ -101,11 +101,10 @@ describe("Portfolio 2 Loop tab", () => {
     expect(tables).toHaveLength(1)
     expect(screen.queryByRole("button", { name: "Collapse" })).toBeNull()
     const headers = within(tables[0]!).getAllByRole("columnheader").map((cell) => cell.textContent)
-    // Numbered from 1 under the Tokens table's # and its 34px strip.
-    expect(headers).toEqual(["#", "Asset", "Collateral", "Net APY", "Health", "Quick actions"])
+    // One fact per column, no # column.
+    expect(headers).toEqual(["Asset", "Collateral", "Debt", "Net APY", "Health", "Quick actions"])
     const rows = screen.getAllByTestId("portfolio2-account-row")
     expect(rows).toHaveLength(2)
-    expect(rows.map((row) => within(row).getByTestId("portfolio2-lp-index").textContent)).toEqual(["1", "2"])
     // Riskiest first: health 1.80 before 2.70.
     expect(rows[0]!.textContent).toContain("USDC / USDT")
     expect(rows[1]!.textContent).toContain("WETH / USDC")
@@ -114,10 +113,11 @@ describe("Portfolio 2 Loop tab", () => {
     const asset = within(rows[0]!).getByTestId("portfolio2-lp-asset")
     expect(asset.textContent).toContain("Leverage")
     expect(within(asset).getByTestId("portfolio2-venue-icon")).toBeTruthy()
-    expect(within(rows[0]!).getByText("$10,000.00")).toBeTruthy()
-    expect(rows[0]!.textContent).toContain("Debt $5,000.00")
+    // The collateral and the debt in their own columns, the leverage on the pair's second line.
+    expect(rows[0]!.textContent).toContain("$10,000.00")
+    expect(rows[0]!.textContent).toContain("$5,000.00")
+    expect(asset.textContent).toContain("2.00×")
     expect(within(rows[0]!).getByText("18.40%")).toBeTruthy()
-    expect(within(rows[0]!).getByText("at 2.00×")).toBeTruthy()
     // The row's health, so the tab's Lowest health factor can be traced to it: shown at every width.
     expect(within(rows[0]!).getByText("1.80")).toBeTruthy()
     const healthHeader = within(tables[0]!).getByRole("columnheader", { name: "Health" })
@@ -154,10 +154,10 @@ describe("Portfolio 2 Loop tab", () => {
     fireEvent.click(screen.getAllByTestId("portfolio2-account-row")[0]!)
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
     const used = () => within(screen.getByTestId("portfolio2-lp-card")).getByText("Used").closest("div")!.querySelector("dd")!
-    expect(row.textContent).toContain("Debt $5,000.00")
+    expect(row.textContent).toContain("$5,000.00")
     vi.spyOn(Date, "now").mockReturnValue(start + 365 * 24 * 60 * 60 * 1000)
     await act(() => new Promise((resolve) => setTimeout(resolve, 150)))
-    expect(row.textContent).toContain("Debt $5,250.00")
+    expect(row.textContent).toContain("$5,250.00")
     expect(used().textContent).toContain("$5,250.00")
   })
 

@@ -3579,6 +3579,10 @@ const dict: TranslationDictionary = {
   "Token": "トークン",
   "View all tokens": "すべてのトークンを表示",
   "View all pools": "すべてのプールを表示",
+  "View all deposits": "すべての預入を表示",
+  "View all accounts": "すべてのアカウントを表示",
+  "View all positions": "すべてのポジションを表示",
+  "View all markets": "すべてのマーケットを表示",
 }
 
 export default dict

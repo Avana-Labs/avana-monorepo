@@ -3563,6 +3563,10 @@ const dict: TranslationDictionary = {
   "Token": "代币",
   "View all tokens": "查看全部代币",
   "View all pools": "查看全部资金池",
+  "View all deposits": "查看全部存款",
+  "View all accounts": "查看全部账户",
+  "View all positions": "查看全部仓位",
+  "View all markets": "查看全部市场",
 }
 
 export default dict

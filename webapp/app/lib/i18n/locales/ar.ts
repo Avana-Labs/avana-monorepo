@@ -3551,6 +3551,10 @@ const dict: TranslationDictionary = {
   "Token": "الرمز",
   "View all tokens": "عرض كل الرموز",
   "View all pools": "عرض كل المجمّعات",
+  "View all deposits": "عرض كل الإيداعات",
+  "View all accounts": "عرض كل الحسابات",
+  "View all positions": "عرض كل المراكز",
+  "View all markets": "عرض كل الأسواق",
 }
 
 export default dict

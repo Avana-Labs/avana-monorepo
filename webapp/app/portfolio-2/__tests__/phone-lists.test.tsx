@@ -103,9 +103,9 @@ describe("an open Borrow position on a phone", () => {
     renderBorrow([account("a", 1_979.71, 500, 1_083.77)])
     expect(screen.queryByRole("table")).toBeNull()
     const card = screen.getByTestId("portfolio2-phone-position")
-    for (const text of ["$1,979.71", "$500.00", "$1,083.77", "Collateral", "Debt", "Available"]) {
-      expect(within(card).getAllByText(text)).toHaveLength(1)
-    }
+    // Each figure once, its cents in grey (split into their own span), so a figure is found by its whole text.
+    for (const text of ["$1,979.71", "$500.00", "$1,083.77"]) expect(card.querySelectorAll(`[data-full="${text}"]`)).toHaveLength(1)
+    for (const text of ["Collateral", "Debt", "Available"]) expect(within(card).getAllByText(text)).toHaveLength(1)
     expect(within(card).getByTestId("portfolio2-phone-health").textContent).toContain("3.48")
     expect(within(card).getAllByTestId("portfolio2-health-bar")).toHaveLength(1)
     // "Borrow | Manage" was repeated under every position. One named link, no button.
@@ -209,7 +209,8 @@ describe("Available to loop on a phone", () => {
     } as unknown as LoopPosition
     renderLoop([{ position, market, netApyPct: 11 }], [])
     const card = screen.getByTestId("portfolio2-phone-position")
-    for (const text of ["$10,000.00", "$5,000.00", "+11.00%"]) expect(within(card).getAllByText(text)).toHaveLength(1)
+    for (const text of ["$10,000.00", "$5,000.00"]) expect(card.querySelectorAll(`[data-full="${text}"]`)).toHaveLength(1)
+    expect(within(card).getAllByText("+11.00%")).toHaveLength(1)
     expect(card.textContent).toContain("GHO debt · 2.00×")
     expect(within(card).queryAllByRole("button")).toHaveLength(0)
     const links = within(card).getAllByRole("link")

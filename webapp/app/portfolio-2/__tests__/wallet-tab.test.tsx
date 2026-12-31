@@ -514,12 +514,12 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
   // With the APY column in, the Asset column still holds the longest names whole ("Coinbase Staked ETH").
   it("gives the Tokens table's Asset column the room its figures leave", () => {
     const layout = accountTableLayout(["compact", "rate", "metricWide"], { assetTakesSpare: true })
-    const assetPx = (Number.parseFloat(layout.widths[1]!) / 100) * layout.minWidth
+    const assetPx = (Number.parseFloat(layout.widths[0]!) / 100) * layout.minWidth
     expect(assetPx).toBeGreaterThanOrEqual(232)
     expect(layout.minWidth).toBeLessThanOrEqual(ACCOUNT_TABLE_REFERENCE_PX)
     // Shared evenly with the figures, the same columns never give it more.
     const even = accountTableLayout(["compact", "rate", "metricWide"])
-    expect((Number.parseFloat(even.widths[1]!) / 100) * even.minWidth).toBeLessThanOrEqual(assetPx)
+    expect((Number.parseFloat(even.widths[0]!) / 100) * even.minWidth).toBeLessThanOrEqual(assetPx)
   })
 
   // Umbrella stakes live on the Umbrella page, not in the wallet's token list.

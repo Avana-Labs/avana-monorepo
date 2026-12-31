@@ -3575,6 +3575,10 @@ const dict: TranslationDictionary = {
   "Token": "टोकन",
   "View all tokens": "सभी टोकन देखें",
   "View all pools": "सभी पूल देखें",
+  "View all deposits": "सभी जमा देखें",
+  "View all accounts": "सभी खाते देखें",
+  "View all positions": "सभी पोज़िशन देखें",
+  "View all markets": "सभी मार्केट देखें",
 }
 
 export default dict

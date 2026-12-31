@@ -3583,6 +3583,10 @@ const dict: TranslationDictionary = {
   "Token": "Token",
   "View all tokens": "Lihat semua token",
   "View all pools": "Lihat semua pool",
+  "View all deposits": "Lihat semua deposit",
+  "View all accounts": "Lihat semua akun",
+  "View all positions": "Lihat semua posisi",
+  "View all markets": "Lihat semua pasar",
 }
 
 export default dict

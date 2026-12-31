@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { useSyncExternalStore, type ReactNode } from "react"
 import { ActionSheetLink } from "@/app/components/action-page/action-sheet-link"
-import { withMutedCents } from "@/app/components/charts/hero-balance-display"
+import { withFigureCents } from "./figure-cents"
 import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
 import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -98,7 +98,7 @@ export function PhoneListRow({
             {figureToneClassName ? (
               <span className={figureToneClassName}>{figure}</span>
             ) : figureCents ? (
-              withMutedCents(figure)
+              withFigureCents(figure)
             ) : (
               figure
             )}
@@ -176,7 +176,7 @@ export function PhonePositionCard({
                 <FitFigure
                   value={figure.value}
                   className={figure.toneClassName}
-                  render={figure.cents ? withMutedCents : undefined}
+                  render={figure.cents ? withFigureCents : undefined}
                 />
               ) : (
                 <span className={cn("block min-w-0", figure.toneClassName)}>{figure.value}</span>

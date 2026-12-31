@@ -3,28 +3,27 @@
 import { Skeleton } from "@/components/ui/skeleton"
 import { DashboardLoading } from "@/app/components/dashboard-loading"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { TABLE_DASHBOARD_INDEX_PADDING, tableStickyCell } from "@/app/lib/ui/table-row-hover"
+import { tableStickyCell } from "@/app/lib/ui/table-row-hover"
 import {
   TABLE_CAPTION_CLASS,
   TABLE_CELL_CLASS,
-  TABLE_CELL_INDEX_CLASS,
   TABLE_CELL_NUMERIC_CLASS,
   TABLE_CELL_PADDING_CLASS,
   TABLE_ROW_CLASS,
 } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
-import { ListHeading, TAB_STATS_GRID_CLASS, TabStatLoading } from "../list-primitives"
+import { TAB_STATS_GRID_CLASS, TabStatLoading } from "../list-primitives"
 import {
   ACTION_CELL_PADDING_CLASS,
   ASSET_CELL_PADDING_CLASS,
   AccountTable,
   FULL_TABLE_ONLY,
-  INDEX_CELL_SHOWN,
   useAccountCellClass,
   type AccountTableColumn,
 } from "./account-table"
-import { SpokeGroupSection } from "./group-primitives"
-import { LP_ACTION_PX, LpTable, useLpIndexCellClass, type LpTableColumn } from "./lp-table"
+import { HoldingsHeading, HoldingsRow, HoldingsTable, type HoldingsColumn } from "./holdings-table"
+import { LP_ACTION_PX, LpTable, type LpTableColumn } from "./lp-table"
+import { useIsPhone } from "./phone-list"
 
 function Bar({ className }: { className?: string }) {
   return <Skeleton className={cn("inline-block h-[1em] rounded-xs align-middle", className)} />
@@ -36,18 +35,45 @@ function makeInert(node: HTMLElement | null) {
 
 function SpokeGroupLoading({ columns }: { columns: readonly LpTableColumn[] }) {
   return (
-    <SpokeGroupSection
-      header={
-        <div className="flex min-w-0 items-center gap-2">
-          <Skeleton className="size-[22px] shrink-0 rounded-full" />
-          <span className="text-[16px]">
+    <section>
+      <HoldingsHeading
+        title={
+          <span className="inline-flex items-center gap-2 align-bottom">
+            <Skeleton className="size-[22px] shrink-0 rounded-full" />
             <Bar className="w-40" />
           </span>
-        </div>
-      }
-    >
+        }
+        count={<Bar className="w-16" />}
+      />
       <LpTableLoading columns={columns} actionPx={LP_ACTION_PX.manage} />
-    </SpokeGroupSection>
+    </section>
+  )
+}
+
+/** A holdings table's row while its figures come in: the name's two lines and a bar per figure, at the row's height. */
+function HoldingsRowLoading({ cellCount }: { cellCount: number }) {
+  return (
+    <HoldingsRow
+      testId="portfolio2-account-row-loading"
+      identity={
+        <span className="flex min-w-0 items-center gap-3">
+          <Skeleton className="size-8 shrink-0 rounded-full" />
+          <span className="min-w-0">
+            <span className="block text-[14px] leading-5">
+              <Bar className="w-24" />
+            </span>
+            <span className="block text-[12px] leading-4">
+              <Bar className="w-14" />
+            </span>
+          </span>
+        </span>
+      }
+      cells={Array.from({ length: cellCount }, (_, cell) => (
+        <span key={cell} className="block text-[14px] leading-5">
+          <Bar className="w-16" />
+        </span>
+      ))}
+    />
   )
 }
 
@@ -55,9 +81,6 @@ function AccountRowLoading({ cellCount }: { cellCount: number }) {
   const cellClass = useAccountCellClass()
   return (
     <tr className={TABLE_ROW_CLASS} data-testid="portfolio2-account-row-loading">
-      <td className={cn(TABLE_DASHBOARD_INDEX_PADDING, TABLE_CELL_INDEX_CLASS, INDEX_CELL_SHOWN)}>
-        <Bar className="w-3" />
-      </td>
       <td className={cn(ASSET_CELL_PADDING_CLASS, tableStickyCell("body"))}>
         <div className="flex min-w-0 items-center gap-3">
           <Skeleton className="size-8 shrink-0 rounded-full" />
@@ -87,20 +110,14 @@ function AccountRowLoading({ cellCount }: { cellCount: number }) {
 }
 
 function LpRowLoading({ cellCount, chevron }: { cellCount: number; chevron: boolean }) {
-  const indexCellClass = useLpIndexCellClass()
   return (
     <tr
       className={cn(
-        TABLE_ROW_CLASS,
+        "h-[62px]",
         "max-md:flex max-md:h-auto max-md:flex-wrap max-md:items-center max-md:gap-x-6 max-md:gap-y-2 max-md:border-b max-md:border-border max-md:px-1 max-md:py-3",
       )}
       data-testid="portfolio2-account-row-loading"
     >
-      {indexCellClass != null ? (
-        <td className={indexCellClass}>
-          <Bar className="w-3" />
-        </td>
-      ) : null}
       <td className="py-2 ps-4 pe-3 max-md:w-full max-md:p-0">
         <div className="flex min-w-0 items-center gap-3">
           <Skeleton className="size-8 shrink-0 rounded-full" />
@@ -115,7 +132,7 @@ function LpRowLoading({ cellCount, chevron }: { cellCount: number; chevron: bool
         </div>
       </td>
       {Array.from({ length: cellCount }, (_, cell) => (
-        <td key={cell} className="px-3 py-2 max-md:p-0">
+        <td key={cell} className="px-4 py-2 md:text-end max-md:p-0">
           <div className={TABLE_CELL_CLASS}>
             <Bar className="w-20" />
           </div>
@@ -148,16 +165,21 @@ export function ListTabLoading({
   stats,
   heading,
   columns,
+  holdingColumns,
   lpColumns,
   onRetry,
 }: {
   stats: readonly string[]
   heading: string
+  /** The phone's table. */
   columns?: readonly AccountTableColumn[]
+  /** The table from md (holdings-table.tsx). */
+  holdingColumns?: readonly HoldingsColumn[]
   lpColumns?: readonly LpTableColumn[]
   onRetry: () => void
 }) {
   const { t } = useTranslation()
+  const phone = useIsPhone()
   return (
     <DashboardLoading onRetry={onRetry}>
       <div className="space-y-8" ref={makeInert} aria-hidden data-testid="portfolio2-tab-loading">
@@ -167,9 +189,15 @@ export function ListTabLoading({
           ))}
         </div>
         <section>
-          <ListHeading title={t(heading)} note={<Bar className="w-24" />} />
+          <HoldingsHeading title={t(heading)} count={<Bar className="w-16" />} />
           {lpColumns ? (
             <LpTableLoading columns={lpColumns} actionPx={LP_ACTION_PX.manage} />
+          ) : holdingColumns && !phone ? (
+            <HoldingsTable columns={holdingColumns} assetLabel={t("Asset")}>
+              {[0, 1, 2].map((index) => (
+                <HoldingsRowLoading key={index} cellCount={holdingColumns.length} />
+              ))}
+            </HoldingsTable>
           ) : (
             <AccountTable columns={columns ?? []}>
               {[0, 1, 2].map((index) => (

@@ -41,7 +41,6 @@ function renderLoopTable() {
       {[0, 1].map((index) => (
         <LpTableRow
           key={index}
-          index={index}
           asset={<LpAssetCell icon={null} pair="WETH / GHO" venue="Uniswap v4" detail="GHO debt" />}
           cells={[
             // An 8-figure collateral over an 8-figure debt.
@@ -58,23 +57,26 @@ function renderLoopTable() {
 }
 
 describe("Portfolio LP table", () => {
-  it("numbers its rows from 1 under the Tokens table's # and its thin header strip", () => {
+  it("leads with the pair under its thin header strip, its figures' headers on the right", () => {
     renderLoopTable()
     const table = screen.getByTestId("portfolio2-lp-table")
     const headerRow = table.querySelector("thead tr")!
     expect(headerRow.className).toBe(TABLE_HEADER_ROW_CLASS)
-    expect(within(table).getAllByRole("columnheader")[0]!.textContent).toBe("#")
-    const indexes = screen.getAllByTestId("portfolio2-lp-index").map((cell) => cell.textContent)
-    expect(indexes).toEqual(["1", "2"])
+    const headers = within(table).getAllByRole("columnheader")
+    expect(headers[0]!.textContent).toBe("Asset")
+    expect(headers[1]!.className).toContain("text-end")
+    expect(table.querySelectorAll("colgroup col")).toHaveLength(LOOP_COLUMNS.length + 2)
     // The chevron still opens every card, but its 32px circle no longer makes the strip taller than 34px.
     expect(screen.getByTestId("portfolio2-lp-chevron").className).toContain("-my-1.5")
   })
 
-  it("keeps the # from 1024, where one Manage button leaves the row room for it", () => {
-    expect(lpColumnWidths(LOOP_COLUMNS, LP_ACTION_PX.manage).indexAtLg).toBe(true)
-    expect(lpColumnWidths(POOL_COLUMNS, LP_ACTION_PX.chip).indexAtLg).toBe(true)
-    renderLoopTable()
-    expect(screen.getAllByTestId("portfolio2-lp-index")[0]!.className).not.toContain("lg:max-xl:hidden")
+  it("gives each figure column a width at the full row and from 1024", () => {
+    const widths = lpColumnWidths(LOOP_COLUMNS, LP_ACTION_PX.manage)
+    expect(widths).toHaveLength(LOOP_COLUMNS.length)
+    for (const width of [...widths, ...lpColumnWidths(POOL_COLUMNS, LP_ACTION_PX.chip)]) {
+      expect(width.base).toBeTruthy()
+      expect(width.lg).toBeTruthy()
+    }
   })
 
   it("holds 8-figure figures and captions whole: drawn smaller, never cut", () => {
@@ -136,16 +138,16 @@ describe("Portfolio account table widths at 1280 and up", () => {
     const earn = accountTableLayout(["metric", "compact", "metric"])
     expect(earn.minWidth).toBeLessThanOrEqual(ACCOUNT_TABLE_REFERENCE_PX)
     // "Coinbase Staked ETH" (145px at 15px) beside its 32px icon, a 12px gap and 32px of padding.
-    expect(px(earn, 1)).toBeGreaterThanOrEqual(221)
+    expect(px(earn, 0)).toBeGreaterThanOrEqual(221)
     // "52.22K frxUSD" (98px) and its 32px of padding.
-    expect(px(earn, 2)).toBeGreaterThanOrEqual(130)
+    expect(px(earn, 1)).toBeGreaterThanOrEqual(130)
   })
 
   it("gives the Tokens table's Balance room for 25,000.00 at full size", () => {
     const tokens = accountTableLayout(["compact", "rate", "metricWide"], { assetTakesSpare: true })
     // "25,000.00" is 70px at 15px, with 32px of padding.
-    expect(px(tokens, 3)).toBeGreaterThanOrEqual(102)
-    expect(px(tokens, 1)).toBeGreaterThanOrEqual(221)
+    expect(px(tokens, 2)).toBeGreaterThanOrEqual(102)
+    expect(px(tokens, 0)).toBeGreaterThanOrEqual(221)
   })
 })
 

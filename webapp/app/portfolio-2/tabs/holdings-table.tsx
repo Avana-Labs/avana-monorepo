@@ -3,7 +3,7 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from "react"
 import { ActionSheetLink } from "@/app/components/action-page/action-sheet-link"
 import { ArrowRight } from "@/app/components/icons"
-import { withMutedCents } from "@/app/components/charts/hero-balance-display"
+import { withFigureCents } from "./figure-cents"
 import { pnlDirection } from "@/app/dashboard/dashboard-wallet-tab"
 import { formatNumber, type CurrencyContext } from "@/app/lib/currency/format"
 import { fixedDigits, formatTokenAmount } from "@/app/lib/format"
@@ -30,7 +30,7 @@ export const HOLDINGS_FIRST_ROWS = 5
 export type HoldingsColumn = {
   id: string
   label: ReactNode
-  /** The column's width, its 12px sides included; the name column takes the rest. */
+  /** The column's width, its sides included; the name column takes the rest. */
   px: number
   /** Shown from 1280 only, where the row has room for it. */
   wideOnly?: boolean
@@ -39,6 +39,9 @@ export type HoldingsColumn = {
 const WIDE_ONLY_CLASS = "lg:max-xl:hidden md:max-lg:hidden"
 
 const HoldingsColumnsContext = createContext<readonly HoldingsColumn[]>([])
+
+/** A figure column's sides: 32px between two figures, 24px in a table of five figure columns or more (the Wallet's tokens), where the names need the room. */
+const figureSides = (columnCount: number) => (columnCount >= 5 ? "px-3" : "px-4")
 
 /** "Tokens · $146,245.40" (its cents in grey) over a 13px grey count. */
 export function HoldingsHeading({ title, total, count }: { title: ReactNode; total?: string | null; count?: ReactNode }) {
@@ -51,12 +54,12 @@ export function HoldingsHeading({ title, total, count }: { title: ReactNode; tot
           <>
             {" · "}
             <span className="tabular-nums" data-testid="holdings-total">
-              {withMutedCents(noteFigure(total))}
+              {withFigureCents(noteFigure(total))}
             </span>
           </>
         ) : null}
       </h2>
-      {count != null ? <p className="mt-0.5 text-[13px] leading-[18px] text-muted-foreground">{count}</p> : null}
+      {count != null ? <div className="mt-0.5 text-[13px] leading-[18px] text-muted-foreground">{count}</div> : null}
     </div>
   )
 }
@@ -89,7 +92,8 @@ export function HoldingsTable({
                 key={column.id}
                 className={cn(
                   TABLE_HEADER_CELL_CLASS,
-                  "px-3 text-end",
+                  figureSides(columns.length),
+                  "text-end",
                   index === columns.length - 1 && "pe-4",
                   column.wideOnly && WIDE_ONLY_CLASS,
                 )}
@@ -147,7 +151,8 @@ export function HoldingsRow({
         <td
           key={index}
           className={cn(
-            "px-3 py-2 text-end",
+            figureSides(columns.length),
+            "py-2 text-end",
             index === cells.length - 1 && "pe-4",
             TABLE_ROW_HOVER_BG,
             columns[index]?.wideOnly && WIDE_ONLY_CLASS,
@@ -184,6 +189,7 @@ export function HoldingsFigure({
   cents = false,
   render,
   toneClassName,
+  valueFits = false,
 }: {
   value: ReactNode
   caption?: ReactNode
@@ -191,12 +197,16 @@ export function HoldingsFigure({
   /** Colours parts of a text figure (its cents); it must not change the text. */
   render?: (text: string) => ReactNode
   toneClassName?: string
+  /** The value fits itself (a live figure drawn with FitFigure): whole, else compact, never drawn smaller as a line. */
+  valueFits?: boolean
 }) {
   return (
     <>
       <div className="whitespace-nowrap font-data text-[14px] leading-5 tabular-nums text-foreground">
         {typeof value === "string" ? (
-          <FitFigure value={value} render={render ?? (cents ? withMutedCents : undefined)} className={toneClassName} />
+          <FitFigure value={value} render={render ?? (cents ? withFigureCents : undefined)} className={toneClassName} />
+        ) : valueFits ? (
+          <span className={cn("block min-w-0", toneClassName)}>{value}</span>
         ) : (
           <FitLine className={toneClassName}>{value}</FitLine>
         )}
@@ -305,7 +315,7 @@ export function holdingPrice(usd: number, ctx: Pick<CurrencyContext, "rate" | "s
 /** A price's decimals in grey: its cents from 1, every decimal under it ("$0.999"). */
 export function withMutedDecimals(text: string): ReactNode {
   const decimals = /^\P{Nd}*0[.,\u066b]\p{Nd}+/u.test(text) ? /[.,\u066b]\p{Nd}+(?=\P{Nd}*$)/u.exec(text) : null
-  if (!decimals) return withMutedCents(text)
+  if (!decimals) return withFigureCents(text)
   const end = decimals.index + decimals[0].length
   return (
     <>

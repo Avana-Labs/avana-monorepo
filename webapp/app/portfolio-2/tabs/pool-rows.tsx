@@ -58,9 +58,9 @@ export function PoolsTable({
   const { shown, more, showAll } = useFirstRows(entries)
   const columns = useMemo<HoldingsColumn[]>(
     () => [
-      { id: "ltv", label: t("Max LTV"), px: 100 },
-      { id: "value", label: t("Value"), px: 108 },
-      { id: "pnl", label: t("Unrealized P/L"), px: 120 },
+      { id: "ltv", label: t("Max LTV"), px: 96 },
+      { id: "value", label: t("Value"), px: 148 },
+      { id: "pnl", label: t("Unrealized P/L"), px: 152 },
     ],
     [t],
   )

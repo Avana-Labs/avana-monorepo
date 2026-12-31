@@ -1,5 +1,6 @@
 import { render } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
+import { withFigureCents } from "../tabs/figure-cents"
 import { holdingAmount, holdingPrice, withMutedDecimals } from "../tabs/holdings-table"
 
 const usd = { rate: 1, symbol: "$" }
@@ -28,5 +29,15 @@ describe("holdings figures", () => {
       )
     expect(muted("$1,647.03")).toEqual([".03"])
     expect(muted("$0.999")).toEqual([".999"])
+  })
+
+  it("greys a figure's cents, never a compact figure's decimals", () => {
+    const muted = (text: string) =>
+      [...render(<span>{withFigureCents(text)}</span>).container.querySelectorAll(".text-muted-foreground")].map(
+        (part) => part.textContent,
+      )
+    expect(muted("AR$85,627,796.12")).toEqual([".12"])
+    expect(muted("AR$85.63M")).toEqual([])
+    expect(muted("$12.35K")).toEqual([])
   })
 })

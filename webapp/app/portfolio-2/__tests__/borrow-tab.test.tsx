@@ -86,13 +86,14 @@ function renderBorrowTab() {
 describe("Portfolio 2 Borrow tab", () => {
 
   // The room to borrow is collateral × collateral factor − debt: $18,240 × 70% − $8,900.
-  it("captions the collateral with what is left to borrow under its collateral factor", () => {
+  it("shows what is left to borrow under its collateral factor in its own column", () => {
     renderBorrowTab()
+    const table = screen.getAllByTestId("portfolio2-lp-table")[0]!
+    const headers = within(table).getAllByRole("columnheader").map((cell) => cell.textContent)
+    expect(headers.slice(0, 4)).toEqual(["Asset", "Collateral", "Available", "Debt"])
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
-    const caption = within(row).getByText("$3,868.00 available")
-    expect(caption.className).not.toContain("truncate")
-    expect(within(row).getByText("$18,240.00")).toBeTruthy()
-    expect(within(row).getByText("$8,900.00")).toBeTruthy()
+    // Each figure whole, its cents in grey.
+    for (const text of ["$18,240.00", "$3,868.00", "$8,900.00"]) expect(row.querySelector(`[data-full="${text}"]`)).toBeTruthy()
   })
 
   // $18,240 collateral, 70% collateral factor, 80% liquidation threshold, $8,900 GHO debt at 5%, 10% fee APR.
@@ -127,7 +128,7 @@ describe("Portfolio 2 Borrow tab", () => {
     try {
       renderBorrowTab()
       const row = screen.getAllByTestId("portfolio2-account-row")[0]!
-      expect(within(row).getByText("$8,900.00")).toBeTruthy()
+      expect(row.querySelector('[data-full="$8,900.00"]')).toBeTruthy()
       expect(screen.getByText("$15,900.00")).toBeTruthy()
       const today = row.querySelector(".text-orange-600")!
       expect(today.textContent).toMatch(/^\+\$\d\.\d{2}$/)
@@ -136,7 +137,7 @@ describe("Portfolio 2 Borrow tab", () => {
         vi.setSystemTime(new Date(2026, 11, 23, 12, 0, 0))
         vi.advanceTimersByTime(100)
       })
-      expect(within(row).getByText("$8,901.22")).toBeTruthy()
+      expect(row.querySelector('[data-full="$8,901.22"]')).toBeTruthy()
       expect(screen.getByText("$15,902.18")).toBeTruthy()
     } finally {
       vi.useRealTimers()
@@ -152,7 +153,7 @@ describe("Portfolio 2 Borrow tab", () => {
       </DisplayPreferencesProvider>,
     )
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
-    expect(within(row).getByText("$8,900.00")).toBeTruthy()
+    expect(row.querySelector('[data-full="$8,900.00"]')).toBeTruthy()
     expect(row.querySelector(".text-orange-600")).toBeNull()
     expect(row.textContent).not.toContain("+$0.00")
   })

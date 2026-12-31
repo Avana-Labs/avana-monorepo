@@ -33,12 +33,22 @@ function useAccruedUsd(anchorMs: number | null, ratePerYearUsd: number, baseUsd:
   return base + Math.max(0, (Date.now() - anchor) / YEAR_MS) * rate
 }
 
-function LiveUsd({ value, fractionDigits, fit = false }: { value: number; fractionDigits: number; fit?: boolean }) {
+function LiveUsd({
+  value,
+  fractionDigits,
+  fit = false,
+  render,
+}: {
+  value: number
+  fractionDigits: number
+  fit?: boolean
+  render?: (text: string) => React.ReactNode
+}) {
   const { ctx } = useCurrency()
   // The extra ticking decimals stop at 1,000: past it the counter reads like every other amount ("$18,464.53").
   const digits = Math.abs(value) >= 1_000 ? Math.min(fractionDigits, 2) : fractionDigits
   const text = formatFixedCurrency(value, ctx, digits)
-  if (fit) return <FitFigure value={text} className="tabular-nums" />
+  if (fit) return <FitFigure value={text} className="tabular-nums" render={render} />
   return <span className="tabular-nums">{text}</span>
 }
 
@@ -115,6 +125,7 @@ export function LiveAccruingUsd({
   monotonic = false,
   fractionDigits = 4,
   fit = false,
+  render,
 }: {
   baseUsd: number
   ratePerYearUsd: number
@@ -122,6 +133,8 @@ export function LiveAccruingUsd({
   monotonic?: boolean
   fractionDigits?: number
   fit?: boolean
+  /** With `fit`: colours parts of the figure (muted cents), as FitFigure's own. */
+  render?: (text: string) => React.ReactNode
 }) {
   const arrivedMs = React.useMemo(() => Date.now(), [baseUsd])
   // Never a time ahead of now (a clock skew would read the figure below its base).
@@ -134,7 +147,7 @@ export function LiveAccruingUsd({
     value = last && last.rate === ratePerYearUsd ? Math.max(last.value, raw) : raw
     shown.current = { rate: ratePerYearUsd, value }
   }
-  return <LiveUsd value={value} fractionDigits={fractionDigits} fit={fit} />
+  return <LiveUsd value={value} fractionDigits={fractionDigits} fit={fit} render={render} />
 }
 
 /** A "today" line's decimals: the app's two for every $ amount ("+$4.11", never "+$4.1119" or "+$0.0000"). */

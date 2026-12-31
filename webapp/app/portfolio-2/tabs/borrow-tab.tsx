@@ -25,7 +25,9 @@ import { TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
 import { useBandMarkets } from "../use-band-markets"
 import { EmptyList } from "./earn-tab"
 import { AccountAction } from "./account-table"
-import { GroupTitle, SpokeGroupSection } from "./group-primitives"
+import { withFigureCents } from "./figure-cents"
+import { VenueIcon } from "./group-primitives"
+import { HoldingsHeading, ViewAllButton, useFirstRows } from "./holdings-table"
 import {
   EARN_CLASS,
   LP_ACTION_PX,
@@ -73,11 +75,12 @@ function repayHref(debt: DebtRowContext) {
   })
 }
 
-/** Each holds a figure to the cent of $17,482,961.37 on one line (a longer one, or its caption, is drawn smaller); the Asset column keeps the rest, room for the pool's kind beside its pair from 1024 ("Slipstream · 0.05%"). */
+/** One fact per column, each a figure to the cent ("$1,234,567.89"; a longer one goes compact, "$17.48M", whole on hover); the Asset column keeps the rest, room for the pool's kind beside its pair from 1024 ("Slipstream · 0.05%"). */
 function borrowColumns(t: (key: string) => string): LpTableColumn[] {
   return [
-    { id: "collateral", label: t("Collateral"), px: 120 },
-    { id: "debt", label: t("Debt"), px: 104 },
+    { id: "collateral", label: t("Collateral"), px: 140 },
+    { id: "available", label: t("Available"), px: 128 },
+    { id: "debt", label: t("Debt"), px: 140 },
   ]
 }
 
@@ -105,7 +108,7 @@ export function debtInterest(debts: readonly DebtRowContext[]) {
 }
 
 function LiveDebtUsd({ debtUsd, perYearUsd }: { debtUsd: number; perYearUsd: number }) {
-  return <LiveAccruingUsd baseUsd={debtUsd} ratePerYearUsd={perYearUsd} fractionDigits={2} fit />
+  return <LiveAccruingUsd baseUsd={debtUsd} ratePerYearUsd={perYearUsd} fractionDigits={2} fit render={withFigureCents} />
 }
 
 function DebtToday({ perYearUsd, accruedUsd }: { perYearUsd: number; accruedUsd: number }) {
@@ -198,26 +201,49 @@ export function BorrowTab({
 
 function BorrowSpokeGroup({ group }: { group: BorrowSpokeGroup }) {
   const { t } = useTranslation()
+  const { showDollarAmounts } = useAmountDisplayPreferences()
+  const { summary } = useCurrency()
   const phone = useIsPhone()
   const bands = useBandMarkets(group.accounts.length > 0)
+  const { shown, more, showAll } = useFirstRows(group.accounts)
+  // The Spoke's name and its collateral, over how many accounts it holds.
+  const header = (
+    <HoldingsHeading
+      title={
+        <span className="inline-flex items-center gap-2 align-bottom">
+          <VenueIcon venue={group.dex || group.venue} />
+          {group.venue}
+        </span>
+      }
+      total={showDollarAmounts ? summary(group.collateralUsd) : MASK}
+      count={
+        group.accounts.length === 1
+          ? t("1 account")
+          : t("{count} accounts").replace("{count}", String(group.accounts.length))
+      }
+    />
+  )
   if (phone)
     return (
-      <SpokeGroupSection header={<GroupTitle venue={group.venue} dex={group.dex} />}>
+      <section>
+        {header}
         <ul className="divide-y divide-border">
           {group.accounts.map((block) => (
             <BorrowAccountRow key={block.accountId} block={block} bands={bands} phone />
           ))}
         </ul>
-      </SpokeGroupSection>
+      </section>
     )
   return (
-    <SpokeGroupSection header={<GroupTitle venue={group.venue} dex={group.dex} />}>
+    <section>
+      {header}
       <LpTable columns={borrowColumns(t)} actionPx={LP_ACTION_PX.manage}>
-        {group.accounts.map((block, index) => (
-          <BorrowAccountRow key={block.accountId} block={block} bands={bands} index={index} />
+        {shown.map((block) => (
+          <BorrowAccountRow key={block.accountId} block={block} bands={bands} />
         ))}
       </LpTable>
-    </SpokeGroupSection>
+      {more ? <ViewAllButton label={t("View all accounts")} onClick={showAll} /> : null}
+    </section>
   )
 }
 
@@ -225,12 +251,10 @@ function BorrowSpokeGroup({ group }: { group: BorrowSpokeGroup }) {
 function BorrowAccountRow({
   block,
   bands,
-  index,
   phone = false,
 }: {
   block: BorrowAccountBlock
   bands: readonly CollateralMarketDoc[]
-  index?: number
   phone?: boolean
 }) {
   const { t } = useTranslation()
@@ -295,9 +319,9 @@ function BorrowAccountRow({
         detail={formatLpPoolDetail(label.detail, t)}
         healthFactor={hasDebt ? block.healthFactor : null}
         figures={[
-          { label: t("Collateral"), value: unpriced ? t("Price unavailable") : m(exact(block.collateralUsd)) },
-          { label: t("Debt"), value: debtValue ?? (hasDebt ? m(exact(block.borrowedUsd)) : "—"), caption: debtCaption },
-          { label: t("Available"), value: unpriced ? "—" : m(exact(block.availableUsd)) },
+          { label: t("Collateral"), value: unpriced ? t("Price unavailable") : m(exact(block.collateralUsd)), cents: !unpriced },
+          { label: t("Debt"), value: debtValue ?? (hasDebt ? m(exact(block.borrowedUsd)) : "—"), caption: debtCaption, cents: true },
+          { label: t("Available"), value: unpriced ? "—" : m(exact(block.availableUsd)), cents: true },
         ]}
         usage={figures}
         liquidationThresholdPct={liquidationThresholdPct}
@@ -333,7 +357,6 @@ function BorrowAccountRow({
 
   return (
     <LpTableRow
-      index={index}
       asset={
         <LpAssetCell
           icon={icon}
@@ -348,14 +371,17 @@ function BorrowAccountRow({
           key="collateral"
           label={t("Collateral")}
           value={unpriced ? t("Price unavailable") : m(exact(block.collateralUsd))}
-          // The tab's and the hero's own "Available to borrow" for this account, the borrow form's Max (the row read $1,584 beside $1,260).
-          caption={unpriced ? undefined : `${m(summary(block.availableUsd))} ${t("available")}`}
+          cents={!unpriced}
         />,
+        // The tab's and the hero's own "Available to borrow" for this account, the borrow form's Max.
+        <LpFigure key="available" label={t("Available")} value={unpriced ? "—" : m(exact(block.availableUsd))} cents />,
         <LpFigure
           key="debt"
           label={t("Debt")}
           // "—" without debt, as the phone's card reads (never a dash on one width and a figure on the other).
           value={debtValue ?? (hasDebt ? m(exact(block.borrowedUsd)) : "—")}
+          valueFits={debtValue != null}
+          cents
           caption={debtCaption}
         />,
       ]}
