@@ -1,5 +1,5 @@
 import type { CurrencyCode } from "@/app/components/display-preferences"
-import { compactUnit } from "@/app/lib/compact-unit"
+import { compactSuffixValue, compactUnit, usesIndianUnits } from "@/app/lib/compact-unit"
 import { getActiveLocale, getCompactNumbers } from "@/app/lib/currency/active-rate"
 import { isRtlLocale } from "@/app/lib/i18n/language-html-lang"
 import { currencySymbolFor, exchangeRateFor, ZERO_DECIMAL_CURRENCIES } from "@/app/lib/currency/rates"
@@ -171,11 +171,27 @@ const LONE_FIGURE = /^[+\-−<>~≈]?\$?[\p{Nd}.,٫٬\u00a0\u202f]*\p{Nd}[KMB%×
 export function localizeFigureLabel(label: string): string {
   const locale = getActiveLocale()
   if (locale.startsWith("en")) return label
+  if (usesIndianUnits(locale)) label = inIndianUnits(label)
   if (isRtlLocale(locale)) {
     const figure = localizeDigits(label)
     return LONE_FIGURE.test(figure) ? bidiFigure(figure, locale) : figure
   }
   return localizeDigits(label)
+}
+
+// A compact en-US figure built on the server: "$1.06M", "68.06M GHO", "$45.2K". A dollar sign or decimals, so a "1M" range pill is never one.
+const EN_COMPACT_FIGURE = /(?<![\d.,\p{L}])(\$?)(\d{1,3}(?:,\d{3})*|\d+)(?:\.(\d+))?([KMBT])(?![\p{L}\d])/gu
+
+/** "$1.06M" as Hindi and Bengali count it, "$10.60L": the same number of decimals, in lakhs and crores. */
+function inIndianUnits(label: string): string {
+  return label.replace(EN_COMPACT_FIGURE, (token: string, dollar: string, whole: string, fraction: string | undefined, suffix: string) => {
+    if (!dollar && fraction === undefined) return token
+    const decimals = fraction?.length ?? 0
+    const value = Number(`${whole.replace(/,/g, "")}.${fraction ?? "0"}`) * compactSuffixValue(suffix)
+    const unit = compactUnit(value, decimals)
+    if (!Number.isFinite(value) || !unit) return token
+    return `${dollar}${(value / unit.divisor).toFixed(decimals)}${unit.suffix}`
+  })
 }
 
 function localizeDigits(label: string): string {
@@ -195,8 +211,8 @@ function localizeDigits(label: string): string {
   })
 }
 
-// A compact USD amount as produced by formatCompactUsd/formatCompactCurrency: optional sign, "$", digits (with optional thousands separators / decimals), and an optional B/M/K suffix.
-const COMPACT_USD_RE = /^(<?)(-?)\$([\d,]+(?:\.\d+)?)([BMK]?)$/
+// A compact USD amount as produced by formatCompactUsd/formatCompactCurrency: optional sign, "$", digits (with optional thousands separators / decimals), and an optional B/M/K (or L/Cr) suffix.
+const COMPACT_USD_RE = /^(<?)(-?)\$([\d,]+(?:\.\d+)?)(Cr|[BMKL]?)$/
 
 export function redenominateCompactUsd(value: string, ctx: CurrencyContext): string {
   if (ctx.currency === "USD") return value
@@ -206,8 +222,7 @@ export function redenominateCompactUsd(value: string, ctx: CurrencyContext): str
   if (lessThan) {
     return `<${ctx.symbol}${ZERO_DECIMAL_CURRENCIES.has(ctx.currency) ? "1" : formatNumber(0.01, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   }
-  const multiplier = suffix === "B" ? 1_000_000_000 : suffix === "M" ? 1_000_000 : suffix === "K" ? 1_000 : 1
-  const usd = Number(digits.replace(/,/g, "")) * multiplier
+  const usd = Number(digits.replace(/,/g, "")) * compactSuffixValue(suffix)
   if (!Number.isFinite(usd)) return value
   const signed = sign === "-" ? -usd : usd
   // Suffixed magnitudes stay compact; a plain sub-thousand amount (e.g. a token price "$883.74") keeps its decimals so it matches the live tooltip/axis.

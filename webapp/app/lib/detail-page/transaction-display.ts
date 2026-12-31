@@ -1,5 +1,5 @@
 import { formatNumber } from "@/app/lib/currency/format"
-import { compactUnit } from "@/app/lib/compact-unit"
+import { compactSuffixValue, compactUnit } from "@/app/lib/compact-unit"
 import type { DetailTransactionRow } from "@/app/lib/detail-page/transaction-history"
 import { canonicalPriceUsd } from "@/app/lib/prices/canonical"
 import { formatTokenAmount } from "@/app/lib/format"
@@ -34,7 +34,7 @@ export function normalizeDetailTokenAmount(label: string, priceUsd?: number): st
   return Number.isFinite(amount) ? formatDetailTokenAmount(amount, priceUsd) : label
 }
 
-const COMPACT_USD_RE = /^(<?)([+-]?)\$([\d,]+(?:\.\d+)?)([BMK]?)$/
+const COMPACT_USD_RE = /^(<?)([+-]?)\$([\d,]+(?:\.\d+)?)(Cr|[BMKL]?)$/
 
 export function parseCompactUsdLabel(label: string): number | null {
   const trimmed = plainFigure(label.trim()).replace(/^\+/, "")
@@ -42,8 +42,7 @@ export function parseCompactUsdLabel(label: string): number | null {
   if (!match) return null
   const [, lessThan, sign, digits, suffix] = match
   if (lessThan) return null
-  const multiplier = suffix === "B" ? 1_000_000_000 : suffix === "M" ? 1_000_000 : suffix === "K" ? 1_000 : 1
-  const usd = Number(digits.replace(/,/g, "")) * multiplier
+  const usd = Number(digits.replace(/,/g, "")) * compactSuffixValue(suffix)
   if (!Number.isFinite(usd)) return null
   return sign === "-" ? -usd : usd
 }
@@ -79,14 +78,13 @@ function livePriceUsdForSymbol(symbol: string, ctx?: TransactionPriceContext): n
 function parseTokenQuantity(label: string): number | null {
   const trimmed = plainFigure(label).replace(/,/g, "").trim()
   if (!trimmed || trimmed === "—") return null
-  const match = /^(-?)(\d+(?:\.\d+)?)([KMB])?$/i.exec(trimmed)
+  const match = /^(-?)(\d+(?:\.\d+)?)(Cr|[KMBL])?$/i.exec(trimmed)
   if (!match) {
     const qty = Number(trimmed)
     return Number.isFinite(qty) ? qty : null
   }
   const suffix = match[3]?.toUpperCase()
-  const multiplier = suffix === "B" ? 1_000_000_000 : suffix === "M" ? 1_000_000 : suffix === "K" ? 1_000 : 1
-  const qty = Number(match[2]) * multiplier
+  const qty = Number(match[2]) * compactSuffixValue(suffix === "CR" ? "Cr" : suffix)
   if (!Number.isFinite(qty)) return null
   return match[1] === "-" ? -qty : qty
 }
