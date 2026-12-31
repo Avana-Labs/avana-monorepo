@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import type { ReactNode } from "react"
 import * as ReactRuntime from "react"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
-import { LANGUAGE_HTML_LANG, isRtlLanguage } from "@/app/lib/i18n/language-html-lang"
+import { LANGUAGE_HTML_LANG, intlLocaleFor, isRtlLanguage } from "@/app/lib/i18n/language-html-lang"
 import { writeLanguageCookie } from "@/app/lib/i18n/language-cookie"
 import { loadLocale } from "@/app/lib/i18n/locale-loader"
 import {
@@ -23,7 +23,7 @@ const STORAGE_KEY = "avana-show-dollar-amounts"
 const LANGUAGE_STORAGE_KEY = "avana-language"
 const CURRENCY_STORAGE_KEY = "avana-currency"
 
-/** The website's languages, in its order (by number of speakers). */
+/** The website's languages, in its order (by number of speakers), then seven more in the same order. */
 export const LANGUAGE_OPTIONS = [
   { code: "EN", label: "English" },
   { code: "ZH", label: "Simplified Chinese" },
@@ -51,23 +51,121 @@ export const LANGUAGE_OPTIONS = [
   { code: "UK", label: "Ukrainian" },
   { code: "NL", label: "Dutch" },
   { code: "HE", label: "Hebrew" },
+  { code: "UZ", label: "Uzbek" },
+  { code: "MY", label: "Burmese" },
+  { code: "AZ", label: "Azerbaijani" },
+  { code: "SI", label: "Sinhala" },
+  { code: "KK", label: "Kazakh" },
+  { code: "LO", label: "Lao" },
+  { code: "KY", label: "Kyrgyz" },
 ] as const
 
 export const CURRENCY_OPTIONS = [
   { code: "USD", label: "USD", flag: "🇺🇸" },
+  { code: "AED", label: "AED", flag: "🇦🇪" },
+  { code: "AFN", label: "AFN", flag: "🇦🇫" },
+  { code: "ALL", label: "ALL", flag: "🇦🇱" },
+  { code: "AOA", label: "AOA", flag: "🇦🇴" },
   { code: "ARS", label: "ARS", flag: "🇦🇷" },
   { code: "AUD", label: "AUD", flag: "🇦🇺" },
+  { code: "AZN", label: "AZN", flag: "🇦🇿" },
+  { code: "BAM", label: "BAM", flag: "🇧🇦" },
+  { code: "BDT", label: "BDT", flag: "🇧🇩" },
+  { code: "BHD", label: "BHD", flag: "🇧🇭" },
+  { code: "BIF", label: "BIF", flag: "🇧🇮" },
+  { code: "BND", label: "BND", flag: "🇧🇳" },
+  { code: "BOB", label: "BOB", flag: "🇧🇴" },
   { code: "BRL", label: "BRL", flag: "🇧🇷" },
+  { code: "BSD", label: "BSD", flag: "🇧🇸" },
+  { code: "BWP", label: "BWP", flag: "🇧🇼" },
+  { code: "BZD", label: "BZD", flag: "🇧🇿" },
   { code: "CAD", label: "CAD", flag: "🇨🇦" },
+  { code: "CDF", label: "CDF", flag: "🇨🇩" },
+  { code: "CHF", label: "CHF", flag: "🇨🇭" },
+  { code: "CLP", label: "CLP", flag: "🇨🇱" },
   { code: "CNY", label: "CNY", flag: "🇨🇳" },
   { code: "COP", label: "COP", flag: "🇨🇴" },
+  { code: "CRC", label: "CRC", flag: "🇨🇷" },
+  { code: "CVE", label: "CVE", flag: "🇨🇻" },
+  { code: "DJF", label: "DJF", flag: "🇩🇯" },
+  { code: "DOP", label: "DOP", flag: "🇩🇴" },
+  { code: "DZD", label: "DZD", flag: "🇩🇿" },
+  { code: "EGP", label: "EGP", flag: "🇪🇬" },
+  { code: "ERN", label: "ERN", flag: "🇪🇷" },
   { code: "EUR", label: "EUR", flag: "🇪🇺" },
   { code: "GBP", label: "GBP", flag: "🇬🇧" },
+  { code: "GHS", label: "GHS", flag: "🇬🇭" },
+  { code: "GMD", label: "GMD", flag: "🇬🇲" },
+  { code: "GNF", label: "GNF", flag: "🇬🇳" },
+  { code: "GTQ", label: "GTQ", flag: "🇬🇹" },
   { code: "HKD", label: "HKD", flag: "🇭🇰" },
+  { code: "HNL", label: "HNL", flag: "🇭🇳" },
+  { code: "HTG", label: "HTG", flag: "🇭🇹" },
   { code: "IDR", label: "IDR", flag: "🇮🇩" },
+  { code: "ILS", label: "ILS", flag: "🇮🇱" },
   { code: "INR", label: "INR", flag: "🇮🇳" },
+  { code: "JMD", label: "JMD", flag: "🇯🇲" },
+  { code: "JOD", label: "JOD", flag: "🇯🇴" },
   { code: "JPY", label: "JPY", flag: "🇯🇵" },
+  { code: "KES", label: "KES", flag: "🇰🇪" },
+  { code: "KGS", label: "KGS", flag: "🇰🇬" },
+  { code: "KHR", label: "KHR", flag: "🇰🇭" },
+  { code: "KMF", label: "KMF", flag: "🇰🇲" },
   { code: "KRW", label: "KRW", flag: "🇰🇷" },
+  { code: "KWD", label: "KWD", flag: "🇰🇼" },
+  { code: "KYD", label: "KYD", flag: "🇰🇾" },
+  { code: "KZT", label: "KZT", flag: "🇰🇿" },
+  { code: "LAK", label: "LAK", flag: "🇱🇦" },
+  { code: "LKR", label: "LKR", flag: "🇱🇰" },
+  { code: "LRD", label: "LRD", flag: "🇱🇷" },
+  { code: "LYD", label: "LYD", flag: "🇱🇾" },
+  { code: "MAD", label: "MAD", flag: "🇲🇦" },
+  { code: "MDL", label: "MDL", flag: "🇲🇩" },
+  { code: "MGA", label: "MGA", flag: "🇲🇬" },
+  { code: "MKD", label: "MKD", flag: "🇲🇰" },
+  { code: "MMK", label: "MMK", flag: "🇲🇲" },
+  { code: "MNT", label: "MNT", flag: "🇲🇳" },
+  { code: "MRU", label: "MRU", flag: "🇲🇷" },
+  { code: "MWK", label: "MWK", flag: "🇲🇼" },
+  { code: "MXN", label: "MXN", flag: "🇲🇽" },
+  { code: "MZN", label: "MZN", flag: "🇲🇿" },
+  { code: "NAD", label: "NAD", flag: "🇳🇦" },
+  { code: "NGN", label: "NGN", flag: "🇳🇬" },
+  { code: "NIO", label: "NIO", flag: "🇳🇮" },
+  { code: "NPR", label: "NPR", flag: "🇳🇵" },
+  { code: "NZD", label: "NZD", flag: "🇳🇿" },
+  { code: "OMR", label: "OMR", flag: "🇴🇲" },
+  { code: "PAB", label: "PAB", flag: "🇵🇦" },
+  { code: "PEN", label: "PEN", flag: "🇵🇪" },
+  { code: "PGK", label: "PGK", flag: "🇵🇬" },
+  { code: "PHP", label: "PHP", flag: "🇵🇭" },
+  { code: "PKR", label: "PKR", flag: "🇵🇰" },
+  { code: "PLN", label: "PLN", flag: "🇵🇱" },
+  { code: "PYG", label: "PYG", flag: "🇵🇾" },
+  { code: "QAR", label: "QAR", flag: "🇶🇦" },
+  { code: "RSD", label: "RSD", flag: "🇷🇸" },
+  { code: "RUB", label: "RUB", flag: "🇷🇺" },
+  { code: "RWF", label: "RWF", flag: "🇷🇼" },
+  { code: "SAR", label: "SAR", flag: "🇸🇦" },
+  { code: "SGD", label: "SGD", flag: "🇸🇬" },
+  { code: "SOS", label: "SOS", flag: "🇸🇴" },
+  { code: "THB", label: "THB", flag: "🇹🇭" },
+  { code: "TJS", label: "TJS", flag: "🇹🇯" },
+  { code: "TMT", label: "TMT", flag: "🇹🇲" },
+  { code: "TND", label: "TND", flag: "🇹🇳" },
+  { code: "TRY", label: "TRY", flag: "🇹🇷" },
+  { code: "TTD", label: "TTD", flag: "🇹🇹" },
+  { code: "TWD", label: "TWD", flag: "🇹🇼" },
+  { code: "TZS", label: "TZS", flag: "🇹🇿" },
+  { code: "UAH", label: "UAH", flag: "🇺🇦" },
+  { code: "UGX", label: "UGX", flag: "🇺🇬" },
+  { code: "UZS", label: "UZS", flag: "🇺🇿" },
+  { code: "VND", label: "VND", flag: "🇻🇳" },
+  { code: "XAF", label: "XAF", flag: "🇨🇲" },
+  { code: "XOF", label: "XOF", flag: "🇸🇳" },
+  { code: "YER", label: "YER", flag: "🇾🇪" },
+  { code: "ZAR", label: "ZAR", flag: "🇿🇦" },
+  { code: "ZMW", label: "ZMW", flag: "🇿🇲" },
 ] as const
 
 export type LanguageCode = (typeof LANGUAGE_OPTIONS)[number]["code"]
@@ -332,7 +430,7 @@ export function DisplayPreferencesProvider({
   )
 
   return (
-    <ServerLocaleContext.Provider value={LANGUAGE_HTML_LANG[language] ?? "en-US"}>
+    <ServerLocaleContext.Provider value={intlLocaleFor(language)}>
       <AmountDisplayPreferencesContext.Provider value={amountValue}>
         <LocaleDisplayPreferencesContext.Provider value={localeValue}>
           {/* Popovers, sheets and menus open from the side their trigger is on in Arabic. */}

@@ -26,6 +26,13 @@ import TH from "./locales/th"
 import PL from "./locales/pl"
 import UK from "./locales/uk"
 import HE from "./locales/he"
+import UZ from "./locales/uz"
+import MY from "./locales/my"
+import AZ from "./locales/az"
+import SI from "./locales/si"
+import KK from "./locales/kk"
+import LO from "./locales/lo"
+import KY from "./locales/ky"
 
 export type { TranslationDictionary } from "./types"
 
@@ -62,6 +69,13 @@ export const TRANSLATIONS: Partial<Record<LanguageCode, TranslationDictionary>> 
   PL,
   UK,
   HE,
+  UZ,
+  MY,
+  AZ,
+  SI,
+  KK,
+  LO,
+  KY,
 }
 
 /** Synchronous, all-locales translator. Behaviour matches the per-locale

@@ -38,6 +38,13 @@ const LOADERS: Partial<Record<LanguageCode, () => Promise<{ default: Translation
   PL: () => import("@/app/lib/i18n/locales/pl"),
   UK: () => import("@/app/lib/i18n/locales/uk"),
   HE: () => import("@/app/lib/i18n/locales/he"),
+  UZ: () => import("@/app/lib/i18n/locales/uz"),
+  MY: () => import("@/app/lib/i18n/locales/my"),
+  AZ: () => import("@/app/lib/i18n/locales/az"),
+  SI: () => import("@/app/lib/i18n/locales/si"),
+  KK: () => import("@/app/lib/i18n/locales/kk"),
+  LO: () => import("@/app/lib/i18n/locales/lo"),
+  KY: () => import("@/app/lib/i18n/locales/ky"),
 }
 
 const loaded: Partial<Record<LanguageCode, TranslationDictionary>> = {}

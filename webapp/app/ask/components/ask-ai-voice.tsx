@@ -21,7 +21,7 @@ const SPEECH_LOCALES: Record<string, string> = {
   en: "en-US", zh: "zh-CN", es: "es-ES", ar: "ar-SA", de: "de-DE", hi: "hi-IN", tr: "tr-TR",
   nl: "nl-NL", fr: "fr-FR", id: "id-ID", ja: "ja-JP", ko: "ko-KR", pt: "pt-BR", ru: "ru-RU", bn: "bn-BD",
   ur: "ur-PK", fa: "fa-IR", sw: "sw-KE", vi: "vi-VN", ha: "ha-NG", it: "it-IT", th: "th-TH", pl: "pl-PL", uk: "uk-UA",
-  he: "he-IL",
+  he: "he-IL", uz: "uz-UZ", my: "my-MM", az: "az-AZ", si: "si-LK", kk: "kk-KZ", lo: "lo-LA", ky: "ky-KG",
 }
 export function speechLocale(htmlLang: string | undefined | null) {
   const tag = (htmlLang || "en").toLowerCase()
