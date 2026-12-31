@@ -41,6 +41,20 @@ import {
   PORTFOLIO_ACTIVITY_KIND_CONFIG,
 } from "@/app/components/detail-transaction-table/kind-configs"
 import { plainFigure } from "@/app/lib/currency/locale-digits"
+import { DetailTransactionRows } from "@/app/components/detail-transaction-table/DetailTransactionTable"
+import type { TransactionKindConfig } from "@/app/components/detail-transaction-table/kind-configs"
+import { formatWalletLabel, type DetailTransactionRow } from "@/app/lib/detail-page/transaction-history"
+
+/** The Activity table's labels: the wallet feed's own, with an LP's moves named as the list names them ("Remove"). */
+const ACTIVITY_TABLE_KINDS: TransactionKindConfig = {
+  labels: { ...PORTFOLIO_ACTIVITY_KIND_CONFIG.labels, "lp:pledge": "Pledge", "lp:withdraw": "Remove", "lp:addCollateral": "Increase" },
+  tones: {
+    ...PORTFOLIO_ACTIVITY_KIND_CONFIG.tones,
+    "lp:pledge": PORTFOLIO_ACTIVITY_KIND_CONFIG.tones.pledge!,
+    "lp:withdraw": PORTFOLIO_ACTIVITY_KIND_CONFIG.tones.withdraw!,
+    "lp:addCollateral": PORTFOLIO_ACTIVITY_KIND_CONFIG.tones.addCollateral!,
+  },
+}
 
 const MASK = "••••"
 const ACTIVITY_PAGE_SIZE = 10
@@ -363,7 +377,10 @@ export function RecentActivity({
   emptyState,
   receiptFrom,
   leadWithAction = false,
+  table = false,
 }: {
+  /** A paged feed draws as the detail pages' Activity History table (the Portfolio's Activity tab). */
+  table?: boolean
   receiptFrom?: string
   /** The Portfolio's rail from lg: each row's action in a muted line over its value and name, its age on the right;
       five rows, with no pager (the rail links to the full Activity page). */
@@ -494,6 +511,39 @@ export function RecentActivity({
         ? shortHash(item.row.txHash)
         : amount(item.row)
 
+  const walletLabel = walletId && isAddress(walletId, { strict: false }) ? formatWalletLabel(walletId) : undefined
+  /** A feed row as the detail pages' Activity History row: its kind, its token (or pair) and amount, its value, the wallet. */
+  const detailRow = (item: FeedItem): DetailTransactionRow => {
+    const row = item.type === "intent" ? intentAsActivityRow(item.row) : item.row
+    const pending = item.type === "intent" ? item.row.status === "pending" : isPending(row.txHash)
+    const state = pending ? t("Pending") : row.status === "failed" ? t("Failed") : undefined
+    // The pair as the lists name it ("WETH / GHO", never "ETH / GHO").
+    const pair = ((found) => (found ? formatBorrowPairLabel({ name: `${found[0]} / ${found[1]}` }).split(" / ") : null))(
+      inferActivityTokenSymbols(row),
+    )
+    const symbol = pair ? pair[0]! : inferActivityTokenSymbol(row)
+    const points = row.product === "rewards" || row.kind === "redeem"
+    const usd = item.type === "intent" ? receiptUsd(item.row.txHash) : points ? undefined : row.amountUsd
+    // "0.44 BTC" → "0.44": the cell puts the symbol after the amount itself.
+    const tokenAmount = points && row.amountUsd !== undefined
+      ? formatPointsValue(Math.abs(row.amountUsd))
+      : ((label) => (label?.endsWith(` ${symbol}`) ? label.slice(0, -symbol.length - 1) : label)?.trim())(row.tokenAmountLabel)
+    return {
+      id: row.id,
+      at: row.at,
+      ...(state ? { timeLabel: state } : {}),
+      kind: isLpMove(row) ? `lp:${row.kind}` : activityKindLabelKey(row.kind, row.product),
+      amountLabel: usd !== undefined ? formatUsdMagnitude(Math.abs(usd)) : "—",
+      ...(usd !== undefined ? { amountUsd: Math.abs(usd) } : {}),
+      ...(pair
+        ? { lpPair: true, tokenSymbol: pair[0], tokenSymbolSecondary: pair[1] ?? pair[0] }
+        : { tokenSymbol: points ? "AVA" : symbol, ...(tokenAmount ? { tokenAmountLabel: tokenAmount } : {}) }),
+      walletLabel: walletLabel ?? (isHash(row.txHash) ? shortHash(row.txHash) : "—"),
+      txHashShort: isHash(row.txHash) ? shortHash(row.txHash) : "—",
+      ...(row.txHash ? { txHash: row.txHash } : {}),
+    }
+  }
+
   // Sandbox rows open the in-app receipt; mined hashes open the active network's explorer in a new tab.
   const explorerBase = useActiveChainExplorerBase()
   const receiptLink = React.useCallback(
@@ -546,6 +596,28 @@ export function RecentActivity({
         </ul>
       ) : feed.length && (paged || capped) ? (
         <div className="min-w-0">
+          {table ? (
+            // The full page's history is the detail pages' Activity History table, row for row: #, Time, Type, For, the
+            // currency and Wallet; a row opens its receipt, and hovering its time shows the full date and time.
+            <div data-testid="activity-table">
+              <DetailTransactionRows
+                rows={shownItems.map(detailRow)}
+                startIndex={pagination.pageStart}
+                kindConfig={ACTIVITY_TABLE_KINDS}
+                label={t("Activity")}
+                nowMs={chainNowMs}
+                masked={!showDollarAmounts}
+                onRowSelect={(row) => {
+                  const item = shownItems.find((candidate) => candidate.row.id === row.id)
+                  if (!item) return
+                  if (item.type === "intent") openIntent(item.row)
+                  else openReceipt(item.row.txHash)
+                }}
+                fullTimeOnHover
+                fit
+              />
+            </div>
+          ) : (
           <div className={panelClassName} data-testid="activity-panel">
           {dateGroups.map((group) => (
           <div
@@ -690,7 +762,8 @@ export function RecentActivity({
           </div>
           ))}
           </div>
-          {paged && pager === "plain" ? (
+          )}
+          {paged && (pager === "plain" || table) ? (
             <TablePager
               page={pagination.page}
               pageCount={pagination.pageCount}

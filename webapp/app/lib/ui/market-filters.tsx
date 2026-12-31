@@ -573,7 +573,7 @@ const FILTER_RAIL_BLEED_CLASS = "max-md:-mx-3 max-md:px-3 max-md:scroll-px-3 max
 
 const PHONE_HIDDEN_PILLS_CLASS = "max-sm:[&>[data-facet=markets]]:hidden max-sm:[&>[data-facet=assets]]:hidden"
 
-function PageSearch({
+export function PageSearch({
   value,
   onChange,
   placeholder,

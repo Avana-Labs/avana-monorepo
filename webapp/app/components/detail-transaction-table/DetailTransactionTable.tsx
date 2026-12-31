@@ -19,6 +19,7 @@ import {
   TABLE_ROW_HOVER_RIGHT,
 } from "@/app/lib/ui/table-row-hover"
 import { cn } from "@/lib/utils"
+import { formatDate } from "@/app/lib/format"
 import {
   PRESET_COLUMNS,
   resolveColumnLabel,
@@ -62,6 +63,10 @@ const COLUMN_WIDTHS: Record<DetailTransactionPreset, string[]> = {
 const ACTIVITY_PAGE_SIZE = 10
 
 const MASK = "••••"
+
+/** A hovered row's time ("Dec 30, 7:22 PM"), short enough for the Time column; its tooltip adds the weekday and year. */
+const HOVER_TIME: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }
+const FULL_TIME: Intl.DateTimeFormatOptions = { ...HOVER_TIME, weekday: "short", year: "numeric" }
 
 type FitColumn = { col: string; header: string; cell: string }
 
@@ -202,6 +207,7 @@ export function DetailTransactionRows({
   compactAmounts = false,
   dense = false,
   fit = false,
+  fullTimeOnHover = false,
 }: {
   rows: DetailTransactionRow[]
   preset?: DetailTransactionPreset
@@ -222,6 +228,8 @@ export function DetailTransactionRows({
   dense?: boolean
   /** The detail pages' fitted table (`FIT_COLUMNS`): no min width and no sideways scroll; each width shows only whole columns, phones the type and the value with the time and the wallet under them. */
   fit?: boolean
+  /** A row's time cell shows its date and clock time while the row is hovered or focused (the Portfolio's Activity). */
+  fullTimeOnHover?: boolean
 }) {
   const { t, language } = useTranslation()
   const { ctx } = useCurrency()
@@ -464,7 +472,16 @@ export function DetailTransactionRows({
                         key={column.id}
                         className={cn(cellClass, "font-data text-[13px] leading-tight font-medium tabular-nums !whitespace-normal text-muted-foreground")}
                       >
-                        {timeLabel}
+                        {fullTimeOnHover ? (
+                          <span title={formatDate(new Date(row.at), FULL_TIME)}>
+                            <span className="group-hover:hidden group-focus-visible:hidden">{timeLabel}</span>
+                            <span className="hidden whitespace-nowrap text-foreground group-hover:inline group-focus-visible:inline">
+                              {formatDate(new Date(row.at), HOVER_TIME)}
+                            </span>
+                          </span>
+                        ) : (
+                          timeLabel
+                        )}
                       </td>
                     )
                   }
