@@ -31,7 +31,7 @@ describe("an action page's tab title", () => {
     request.mode = "sandbox"
     const metadata = await generateMetadata({
       params: Promise.resolve({ action: "open" }),
-      searchParams: Promise.resolve({ __page: "loop", __slug: "no-such-pool" }),
+      searchParams: Promise.resolve({ __page: "leverage", __slug: "no-such-pool" }),
     })
     request.mode = "sepolia"
     expect(metadata.title).toBe("Page not found")

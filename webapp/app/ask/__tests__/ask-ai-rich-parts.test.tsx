@@ -8,7 +8,8 @@ const partsMock = vi.fn<() => Array<{ messageId: string; parts: unknown }>>(() =
 vi.mock("../components/ask-ai-side-panel", () => ({ AskAISidePanel: () => null, AskAIPositionChip: () => null, AskAISettingsMenu: () => null, ASK_AI_COMPOSE_EVENT: "ask-ai:compose", ASK_AI_OPEN_SETTINGS_EVENT: "ask-ai:open-settings" }))
 vi.mock("convex/react", () => ({
   useAction: () => async () => ({ text: "Done" }),
-  useQuery: () => partsMock(),
+  // A skipped query (the closed check-ins list) has no data, as in the app.
+  useQuery: (_query: unknown, args?: unknown) => (args === "skip" ? undefined : partsMock()),
   // An active thread so the rich-parts subscriber mounts (its query is gated on a
   // resolved thread, matching production).
   usePaginatedQuery: () => ({

@@ -114,7 +114,7 @@ describe("buildSandboxSnapshot", () => {
     ] as unknown as SandboxSnapshotInput["loops"]
     const snapshot = buildSandboxSnapshot(input({ loops }))
     const loop = snapshot.loops[0]!
-    expect(loop.spoke).toBe("Uniswap v4 Loop Stable")
+    expect(loop.spoke).toBe("Uniswap v4 Leverage Stable")
     expect(loop.riskPremiumPct).toBeGreaterThan(0)
     expect(loop.borrowApyPct! + loop.riskPremiumPct!).toBeCloseTo(6.32, 6)
     for (const older of [snapshotBeforeStanding(snapshot), snapshotForOlderBackend(snapshot)])
