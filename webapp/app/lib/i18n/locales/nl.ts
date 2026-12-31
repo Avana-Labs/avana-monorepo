@@ -1174,9 +1174,9 @@ const dict: TranslationDictionary = {
     "Bedrag overschrijdt je beschikbare saldo. Maximaal {amount}.",
   "Amount exceeds outstanding debt. Maximum repay is {amount}.":
     "Bedrag overschrijdt de openstaande schuld. De maximale aflossing is {amount}.",
-  Repay: "Terugbetalen",
+  Repay: "Aflossen",
   Supply: "Storten",
-  Remove: "Verwijderen",
+  Remove: "Afhalen",
   Claim: "Opeisen",
   Deposit: "Storten",
   Withdraw: "Opnemen",
@@ -1565,6 +1565,7 @@ const dict: TranslationDictionary = {
   "Borrow cost exceeds yield — leverage is reducing your return, not increasing it.":
     "Leenkosten overtreffen het rendement — hefboom verlaagt je rendement in plaats van het te verhogen.",
   "Borrow more": "Meer lenen",
+  "Pledge more": "Meer verpanden",
   "Collateral price move": "Prijsbeweging onderpand",
   "Debt change amount": "Bedrag schuldwijziging",
   "Drop buffer": "Dalingsbuffer",

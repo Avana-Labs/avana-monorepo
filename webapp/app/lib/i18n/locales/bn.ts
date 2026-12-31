@@ -1445,6 +1445,7 @@ const dict: TranslationDictionary = {
   "Borrow Outlook": "ধারের পূর্বাভাস",
   "Borrow cost exceeds yield — leverage is reducing your return, not increasing it.": "ধারের খরচ আয়ের চেয়ে বেশি — লেভারেজ আপনার রিটার্ন বাড়াচ্ছে না, কমাচ্ছে।",
   "Borrow more": "আরও ধার নিন",
+  "Pledge more": "আরও জামানত রাখুন",
   "Collateral price move": "জামানতের দামের পরিবর্তন",
   "Debt change amount": "ঋণ পরিবর্তনের পরিমাণ",
   "Drop buffer": "পতনের বাফার",

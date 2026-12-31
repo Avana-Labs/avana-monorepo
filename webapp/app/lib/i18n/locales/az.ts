@@ -1445,6 +1445,7 @@ const dict: TranslationDictionary = {
   "Borrow Outlook": "Borc proqnozu",
   "Borrow cost exceeds yield — leverage is reducing your return, not increasing it.": "Borc xərci gəliri aşır — leverec gəlirinizi artırmır, azaldır.",
   "Borrow more": "Daha çox borc al",
+  "Pledge more": "Daha çox girov qoy",
   "Collateral price move": "Girov qiymətinin dəyişməsi",
   "Debt change amount": "Borc dəyişikliyi məbləği",
   "Drop buffer": "Düşmə ehtiyatı",

@@ -1445,6 +1445,7 @@ const dict: TranslationDictionary = {
   "Borrow Outlook": "Triển vọng vay",
   "Borrow cost exceeds yield — leverage is reducing your return, not increasing it.": "Chi phí vay cao hơn lợi suất — đòn bẩy đang làm giảm lợi nhuận thay vì tăng.",
   "Borrow more": "Vay thêm",
+  "Pledge more": "Cầm cố thêm",
   "Collateral price move": "Biến động giá tài sản thế chấp",
   "Debt change amount": "Số lượng thay đổi nợ",
   "Drop buffer": "Biên giảm giá",

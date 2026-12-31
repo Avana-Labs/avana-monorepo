@@ -1445,6 +1445,7 @@ const dict: TranslationDictionary = {
   "Borrow Outlook": "แนวโน้มการยืม",
   "Borrow cost exceeds yield — leverage is reducing your return, not increasing it.": "ต้นทุนการยืมสูงกว่าผลตอบแทน เลเวอเรจกำลังลดผลตอบแทนของคุณ ไม่ใช่เพิ่ม",
   "Borrow more": "ยืมเพิ่ม",
+  "Pledge more": "วางหลักประกันเพิ่ม",
   "Collateral price move": "การเปลี่ยนราคาหลักประกัน",
   "Debt change amount": "จำนวนหนี้ที่เปลี่ยน",
   "Drop buffer": "ส่วนเผื่อก่อนร่วง",

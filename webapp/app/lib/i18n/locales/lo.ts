@@ -1445,6 +1445,7 @@ const dict: TranslationDictionary = {
   "Borrow Outlook": "ແນວໂນ້ມການຢືມ",
   "Borrow cost exceeds yield — leverage is reducing your return, not increasing it.": "ຕົ້ນທຶນການຢືມສູງກວ່າຜົນຕອບແທນ — ເລເວີເຣດກຳລັງຫຼຸດຜົນຕອບແທນຂອງທ່ານ, ບໍ່ແມ່ນເພີ່ມ.",
   "Borrow more": "ຢືມເພີ່ມ",
+  "Pledge more": "ຄ້ຳປະກັນເພີ່ມ",
   "Collateral price move": "ການເໜັງຕີງລາຄາຫຼັກຊັບຄ້ຳປະກັນ",
   "Debt change amount": "ຈຳນວນປ່ຽນແປງໜີ້",
   "Drop buffer": "ກັນຊົນການຫຼຸດລົງ",

@@ -240,7 +240,7 @@ const dict: TranslationDictionary = {
   Transactions: "Transaksi",
   Liquidation: "Likuidasi",
   Pledge: "Jaminkan",
-  Collect: "Kumpulkan",
+  Collect: "Klaim",
   Low: "Rendah",
   High: "Tinggi",
   Share: "Porsi",
@@ -1561,6 +1561,7 @@ const dict: TranslationDictionary = {
   "Borrow cost exceeds yield — leverage is reducing your return, not increasing it.":
     "Biaya pinjaman melebihi imbal hasil — leverage justru mengurangi return Anda, bukan menambah.",
   "Borrow more": "Pinjam lagi",
+  "Pledge more": "Jaminkan lagi",
   "Collateral price move": "Pergerakan harga jaminan",
   "Debt change amount": "Jumlah perubahan utang",
   "Drop buffer": "Buffer penurunan",

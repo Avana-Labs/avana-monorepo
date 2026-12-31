@@ -1445,6 +1445,7 @@ const dict: TranslationDictionary = {
   "Borrow Outlook": "Prognoza pożyczki",
   "Borrow cost exceeds yield — leverage is reducing your return, not increasing it.": "Koszt pożyczki przewyższa zysk — dźwignia zmniejsza Twój zwrot zamiast go zwiększać.",
   "Borrow more": "Pożycz więcej",
+  "Pledge more": "Zastaw więcej",
   "Collateral price move": "Zmiana ceny zabezpieczenia",
   "Debt change amount": "Zmiana kwoty długu",
   "Drop buffer": "Zapas na spadek",

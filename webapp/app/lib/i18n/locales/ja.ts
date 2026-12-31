@@ -1598,6 +1598,7 @@ const dict: TranslationDictionary = {
   "Borrow cost exceeds yield — leverage is reducing your return, not increasing it.":
     "借入コストが利回りを上回っています — レバレッジはリターンを増やすどころか減らしています。",
   "Borrow more": "さらに借入",
+  "Pledge more": "担保を追加",
   "Collateral price move": "担保価格の変動",
   "Debt change amount": "負債変更額",
   "Drop buffer": "下落バッファ",

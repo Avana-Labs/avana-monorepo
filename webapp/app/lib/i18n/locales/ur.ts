@@ -1445,6 +1445,7 @@ const dict: TranslationDictionary = {
   "Borrow Outlook": "قرض کا جائزہ",
   "Borrow cost exceeds yield — leverage is reducing your return, not increasing it.": "قرض کی لاگت منافع سے زیادہ ہے — لیوریج آپ کا منافع بڑھا نہیں، گھٹا رہا ہے۔",
   "Borrow more": "مزید قرض لیں",
+  "Pledge more": "مزید گروی رکھیں",
   "Collateral price move": "کولیٹرل قیمت میں تبدیلی",
   "Debt change amount": "قرض میں تبدیلی کی رقم",
   "Drop buffer": "گراوٹ بفر",

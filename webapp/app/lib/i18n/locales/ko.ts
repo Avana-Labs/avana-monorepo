@@ -1533,6 +1533,7 @@ const dict: TranslationDictionary = {
   "Borrow cost exceeds yield — leverage is reducing your return, not increasing it.":
     "대출 비용이 수익률을 초과합니다 — 레버리지가 수익을 늘리는 대신 줄이고 있습니다.",
   "Borrow more": "더 대출",
+  "Pledge more": "담보 추가",
   "Collateral price move": "담보 가격 변동",
   "Debt change amount": "부채 변경 금액",
   "Drop buffer": "하락 버퍼",

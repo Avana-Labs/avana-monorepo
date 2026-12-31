@@ -1445,6 +1445,7 @@ const dict: TranslationDictionary = {
   "Borrow Outlook": "Hasashen Aro",
   "Borrow cost exceeds yield — leverage is reducing your return, not increasing it.": "Kuɗin aro ya wuce riba — leverage yana rage ribarka, ba ƙara ta ba.",
   "Borrow more": "Ƙara aro",
+  "Pledge more": "Ƙara jinginar",
   "Collateral price move": "Motsin farashin jingina",
   "Debt change amount": "Adadin sauyin bashi",
   "Drop buffer": "Tazarar faɗuwa",

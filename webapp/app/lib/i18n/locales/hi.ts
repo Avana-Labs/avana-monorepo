@@ -1551,6 +1551,7 @@ const dict: TranslationDictionary = {
   "Borrow cost exceeds yield — leverage is reducing your return, not increasing it.":
     "उधार लागत यील्ड से अधिक है — लेवरेज आपके रिटर्न को बढ़ाने के बजाय घटा रहा है।",
   "Borrow more": "और उधार लें",
+  "Pledge more": "और गिरवी रखें",
   "Collateral price move": "कोलैटरल मूल्य में बदलाव",
   "Debt change amount": "ऋण परिवर्तन राशि",
   "Drop buffer": "गिरावट बफर",

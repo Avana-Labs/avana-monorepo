@@ -1445,6 +1445,7 @@ const dict: TranslationDictionary = {
   "Borrow Outlook": "چشم‌انداز وام",
   "Borrow cost exceeds yield — leverage is reducing your return, not increasing it.": "هزینه وام از سود بیشتر است — اهرم بازده شما را کاهش می‌دهد، نه افزایش.",
   "Borrow more": "وام بیشتر",
+  "Pledge more": "تعهد بیشتر",
   "Collateral price move": "تغییر قیمت وثیقه",
   "Debt change amount": "مبلغ تغییر بدهی",
   "Drop buffer": "حاشیه افت",

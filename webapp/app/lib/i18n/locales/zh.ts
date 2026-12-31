@@ -1595,6 +1595,7 @@ const dict: TranslationDictionary = {
   "Borrow cost exceeds yield — leverage is reducing your return, not increasing it.":
     "借款成本超过收益 — 杠杆正在降低而非提高你的回报。",
   "Borrow more": "借入更多",
+  "Pledge more": "追加抵押",
   "Collateral price move": "抵押品价格变动",
   "Debt change amount": "债务变动金额",
   "Drop buffer": "下跌缓冲",
