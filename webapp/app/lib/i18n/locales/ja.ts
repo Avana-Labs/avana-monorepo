@@ -477,7 +477,7 @@ const dict: TranslationDictionary = {
   "Claim rewards": "報酬を受け取る",
   Close: "閉じる",
   "Close search": "検索を閉じる",
-  "Contact support": "サポートに問い合わせ",
+  "Contact support": "お問い合わせ",
   Deposited: "預入済み",
   "Describe the issue": "問題を記入",
   "Enter a valid amount": "有効な金額を入力してください",
