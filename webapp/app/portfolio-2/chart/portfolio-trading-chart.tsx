@@ -23,7 +23,7 @@ export type TradingLine = {
   label: string
   color: string
   points: readonly ChartPoint[]
-  /** Dollars share the value scale; the health factor rides its own, unlabelled one. */
+  /** Dollars share the value scale on the right; the health factor has its own scale on the left. */
   scale: "usd" | "ratio"
   /** The balance is the area; the others are lines over it. */
   area?: boolean
@@ -68,6 +68,10 @@ function usdSpan(lines: readonly TradingLine[], shown: ReadonlySet<string>): num
   const values = lines.filter((line) => line.scale === "usd" && shown.has(line.id)).flatMap((line) => line.points.map((p) => p.value))
   return values.length ? Math.max(...values) - Math.min(...values) : 0
 }
+
+/** The health factor's scale shows only while its line is drawn and shown. */
+const ratioShown = (lines: readonly TradingLine[], shown: ReadonlySet<string>) =>
+  lines.some((line) => line.scale === "ratio" && shown.has(line.id))
 
 function tickLabel(seconds: number, range: ChartRangeOption): string {
   const ms = seconds * 1000
@@ -143,6 +147,12 @@ export function PortfolioTradingChart({
         },
         grid: { vertLines: { visible: false }, horzLines: theme.grid.horzLines },
         rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.1, bottom: 0.08 } },
+        // The health factor's own scale ("1.79"), never read against the dollars on the right.
+        leftPriceScale: {
+          visible: ratioShown(latest.current.lines, latest.current.shown),
+          borderVisible: false,
+          scaleMargins: { top: 0.1, bottom: 0.08 },
+        },
         timeScale: {
           borderVisible: false,
           fixLeftEdge: true,
@@ -152,8 +162,6 @@ export function PortfolioTradingChart({
           tickMarkFormatter: (time: Time) => tickLabel(Number(time), latest.current.range),
         },
         localization: {
-          priceFormatter: (value: number) =>
-            latest.current.hideValue ? HIDDEN : shortAxisLabel(value, usdSpan(latest.current.lines, latest.current.shown)),
           timeFormatter: (time: Time) => formatDate(Number(time) * 1000, POINT_TIME),
         },
         crosshair: { mode: lwc.CrosshairMode.Magnet, ...theme.crosshair },
@@ -161,13 +169,21 @@ export function PortfolioTradingChart({
         handleScale: false,
       })
       const series = new Map<string, ISeriesApi<SeriesType>>()
+      // Each scale writes its own unit: dollars on the right, the health factor's plain figure on the left.
+      const usdFormat = {
+        type: "custom" as const,
+        minMove: 0.01,
+        formatter: (value: number) =>
+          latest.current.hideValue ? HIDDEN : shortAxisLabel(value, usdSpan(latest.current.lines, latest.current.shown)),
+      }
+      const ratioFormat = { type: "custom" as const, minMove: 0.01, formatter: (value: number) => fixedDigits(value, 2) }
       for (const line of latest.current.lines) {
         const common = {
           priceLineVisible: false,
           lastValueVisible: false,
           crosshairMarkerRadius: 3.5,
           crosshairMarkerBackgroundColor: line.color,
-          ...(line.scale === "ratio" ? { priceScaleId: "health" } : {}),
+          ...(line.scale === "ratio" ? { priceScaleId: "left", priceFormat: ratioFormat } : { priceFormat: usdFormat }),
         }
         const made = line.area
           ? chart.addSeries(lwc.AreaSeries, {
@@ -188,7 +204,6 @@ export function PortfolioTradingChart({
         made.setData(seriesOf(line.points, line.scale === "ratio" ? HEALTH_FACTOR_CHART_CAP : undefined))
         series.set(line.id, made)
       }
-      chart.priceScale("health").applyOptions({ scaleMargins: { top: 0.1, bottom: 0.08 } })
       chartRef.current = { chart, series }
       chart.timeScale().fitContent()
 
@@ -244,7 +259,8 @@ export function PortfolioTradingChart({
     const current = chartRef.current
     if (!current) return
     for (const [id, series] of current.series) series.applyOptions({ visible: shown.has(id) })
-  }, [shown])
+    current.chart.applyOptions({ leftPriceScale: { visible: ratioShown(drawn, shown) } })
+  }, [drawn, shown])
 
   useEffect(() => {
     // The scale re-reads its formatter when it redraws.
