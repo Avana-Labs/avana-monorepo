@@ -3180,7 +3180,7 @@ const dict: TranslationDictionary = {
   "Previous custom range": "Faixa personalizada anterior",
   "Previous full range": "Faixa completa anterior",
   "Pledge capacity": "Capacidade de garantia",
-  "Maximum total pledged collateral allowed before the cap is reached": "Total máximo de garantia depositada antes de atingir o limite",
+  "Maximum total pledged collateral allowed before the cap is reached.": "Total máximo de garantia depositada antes de atingir o limite.",
   "{amount} available": "{amount} disponível",
   "{amount} liquidity": "{amount} de liquidez",
   "Exchange rate": "Taxa de câmbio",

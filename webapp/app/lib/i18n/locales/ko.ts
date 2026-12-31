@@ -3121,7 +3121,7 @@ const dict: TranslationDictionary = {
   "Previous custom range": "이전 사용자 지정 범위",
   "Previous full range": "이전 전체 범위",
   "Pledge capacity": "담보 한도",
-  "Maximum total pledged collateral allowed before the cap is reached": "한도에 도달하기 전 허용되는 최대 담보 총액",
+  "Maximum total pledged collateral allowed before the cap is reached.": "한도에 도달하기 전 허용되는 최대 담보 총액.",
   "{amount} available": "{amount} 사용 가능",
   "{amount} liquidity": "유동성 {amount}",
   "Exchange rate": "환율",

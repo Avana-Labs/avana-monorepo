@@ -3222,7 +3222,7 @@ const dict: TranslationDictionary = {
   "Previous custom range": "Rango personalizado anterior",
   "Previous full range": "Rango completo anterior",
   "Pledge capacity": "Capacidad de pignoración",
-  "Maximum total pledged collateral allowed before the cap is reached": "Máximo de colateral pignorado permitido antes de alcanzar el límite",
+  "Maximum total pledged collateral allowed before the cap is reached.": "Máximo de colateral pignorado permitido antes de alcanzar el límite.",
   "{amount} available": "{amount} disponible",
   "{amount} liquidity": "{amount} de liquidez",
   "Exchange rate": "Tipo de cambio",

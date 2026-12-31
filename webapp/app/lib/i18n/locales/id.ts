@@ -3159,7 +3159,7 @@ const dict: TranslationDictionary = {
   "Previous custom range": "Rentang kustom sebelumnya",
   "Previous full range": "Rentang penuh sebelumnya",
   "Pledge capacity": "Kapasitas jaminan",
-  "Maximum total pledged collateral allowed before the cap is reached": "Total jaminan maksimum sebelum batas tercapai",
+  "Maximum total pledged collateral allowed before the cap is reached.": "Total jaminan maksimum sebelum batas tercapai.",
   "{amount} available": "{amount} tersedia",
   "{amount} liquidity": "Likuiditas {amount}",
   "Exchange rate": "Kurs",

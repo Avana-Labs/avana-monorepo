@@ -3185,7 +3185,7 @@ const dict: TranslationDictionary = {
   "Previous custom range": "Vorheriger benutzerdefinierter Bereich",
   "Previous full range": "Vorheriger voller Bereich",
   "Pledge capacity": "Verpfändungskapazität",
-  "Maximum total pledged collateral allowed before the cap is reached": "Maximal zulässige verpfändete Sicherheiten, bevor die Obergrenze erreicht ist",
+  "Maximum total pledged collateral allowed before the cap is reached.": "Maximal zulässige verpfändete Sicherheiten, bevor die Obergrenze erreicht ist.",
   "{amount} available": "{amount} verfügbar",
   "{amount} liquidity": "{amount} Liquidität",
   "Exchange rate": "Wechselkurs",

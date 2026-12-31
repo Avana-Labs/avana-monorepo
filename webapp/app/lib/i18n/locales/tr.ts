@@ -3156,7 +3156,7 @@ const dict: TranslationDictionary = {
   "Previous custom range": "Önceki özel aralık",
   "Previous full range": "Önceki tam aralık",
   "Pledge capacity": "Teminat kapasitesi",
-  "Maximum total pledged collateral allowed before the cap is reached": "Sınıra ulaşmadan önce izin verilen en yüksek rehinli teminat",
+  "Maximum total pledged collateral allowed before the cap is reached.": "Sınıra ulaşmadan önce izin verilen en yüksek rehinli teminat.",
   "{amount} available": "{amount} kullanılabilir",
   "{amount} liquidity": "{amount} likidite",
   "Exchange rate": "Döviz kuru",

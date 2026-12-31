@@ -3125,7 +3125,7 @@ const dict: TranslationDictionary = {
   "Previous custom range": "النطاق المخصص السابق",
   "Previous full range": "النطاق الكامل السابق",
   "Pledge capacity": "سعة الرهن",
-  "Maximum total pledged collateral allowed before the cap is reached": "أقصى إجمالي للضمانات المرهونة قبل بلوغ الحد",
+  "Maximum total pledged collateral allowed before the cap is reached.": "أقصى إجمالي للضمانات المرهونة قبل بلوغ الحد.",
   "{amount} available": "{amount} متاح",
   "{amount} liquidity": "سيولة {amount}",
   "Exchange rate": "سعر الصرف",

@@ -234,7 +234,7 @@ export function normalizeGovernanceParameters(
         ? parameter
         : { ...parameter, id: "maxLtv", value: derivedMaxLtv?.value ?? maxLtvParameterValue(parameter.value, threshold?.value) ?? parameter.value },
     )
-    .map((parameter) => (pledge && parameter.label === "Deposit capacity" ? { ...parameter, label: "Pledge capacity", description: "Maximum total pledged collateral allowed before the cap is reached" } : parameter))
+    .map((parameter) => (pledge && parameter.label === "Deposit capacity" ? { ...parameter, label: "Pledge capacity", description: "Maximum total pledged collateral allowed before the cap is reached." } : parameter))
     // The pool's borrow cap reads as Key Statistics explains it.
     .map((parameter) => (pledge && parameter.id === "borrowCapacity" ? { ...parameter, description: BORROW_CAP_STAT.tooltip } : parameter))
 

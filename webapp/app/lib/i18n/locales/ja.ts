@@ -3153,7 +3153,7 @@ const dict: TranslationDictionary = {
   "Previous custom range": "以前のカスタム範囲",
   "Previous full range": "以前のフルレンジ",
   "Pledge capacity": "担保上限",
-  "Maximum total pledged collateral allowed before the cap is reached": "上限に達するまでに担保にできる最大合計額",
+  "Maximum total pledged collateral allowed before the cap is reached.": "上限に達するまでに担保にできる最大合計額。",
   "{amount} available": "{amount} 利用可能",
   "{amount} liquidity": "流動性 {amount}",
   "Exchange rate": "交換レート",

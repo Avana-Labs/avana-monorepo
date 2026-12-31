@@ -3164,7 +3164,7 @@ const dict: TranslationDictionary = {
   "Previous custom range": "Vorig aangepast bereik",
   "Previous full range": "Vorig volledig bereik",
   "Pledge capacity": "Verpandingscapaciteit",
-  "Maximum total pledged collateral allowed before the cap is reached": "Maximaal verpand onderpand voordat de limiet is bereikt",
+  "Maximum total pledged collateral allowed before the cap is reached.": "Maximaal verpand onderpand voordat de limiet is bereikt.",
   "{amount} available": "{amount} beschikbaar",
   "{amount} liquidity": "{amount} liquiditeit",
   "Exchange rate": "Wisselkoers",

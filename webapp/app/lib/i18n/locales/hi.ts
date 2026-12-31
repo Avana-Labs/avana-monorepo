@@ -3149,7 +3149,7 @@ const dict: TranslationDictionary = {
   "Previous custom range": "पिछली कस्टम रेंज",
   "Previous full range": "पिछली पूर्ण रेंज",
   "Pledge capacity": "गिरवी क्षमता",
-  "Maximum total pledged collateral allowed before the cap is reached": "सीमा पूरी होने से पहले अधिकतम कुल गिरवी कोलैटरल",
+  "Maximum total pledged collateral allowed before the cap is reached.": "सीमा पूरी होने से पहले अधिकतम कुल गिरवी कोलैटरल।",
   "{amount} available": "{amount} उपलब्ध",
   "{amount} liquidity": "{amount} लिक्विडिटी",
   "Exchange rate": "विनिमय दर",

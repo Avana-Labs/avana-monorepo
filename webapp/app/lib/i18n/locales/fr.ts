@@ -3182,7 +3182,7 @@ const dict: TranslationDictionary = {
   "Previous custom range": "Plage personnalisée précédente",
   "Previous full range": "Plage complète précédente",
   "Pledge capacity": "Capacité de nantissement",
-  "Maximum total pledged collateral allowed before the cap is reached": "Total maximal de la garantie nantie avant d'atteindre le plafond",
+  "Maximum total pledged collateral allowed before the cap is reached.": "Total maximal de la garantie nantie avant d'atteindre le plafond.",
   "{amount} available": "{amount} disponible",
   "{amount} liquidity": "{amount} de liquidité",
   "Exchange rate": "Taux de change",

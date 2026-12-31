@@ -3133,7 +3133,7 @@ const dict: TranslationDictionary = {
   "Previous custom range": "之前的自定义区间",
   "Previous full range": "之前的全区间",
   "Pledge capacity": "抵押容量",
-  "Maximum total pledged collateral allowed before the cap is reached": "达到上限前允许的最大抵押总额",
+  "Maximum total pledged collateral allowed before the cap is reached.": "达到上限前允许的最大抵押总额。",
   "{amount} available": "{amount} 可用",
   "{amount} liquidity": "流动性 {amount}",
   "Exchange rate": "汇率",

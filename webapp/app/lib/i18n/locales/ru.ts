@@ -3164,7 +3164,7 @@ const dict: TranslationDictionary = {
   "Previous custom range": "Прежний пользовательский диапазон",
   "Previous full range": "Прежний полный диапазон",
   "Pledge capacity": "Лимит залога",
-  "Maximum total pledged collateral allowed before the cap is reached": "Максимальный объём залога до достижения лимита",
+  "Maximum total pledged collateral allowed before the cap is reached.": "Максимальный объём залога до достижения лимита.",
   "{amount} available": "{amount} доступно",
   "{amount} liquidity": "Ликвидность {amount}",
   "Exchange rate": "Обменный курс",
