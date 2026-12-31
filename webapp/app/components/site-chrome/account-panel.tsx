@@ -2,7 +2,8 @@
 
 import { shortAddress } from "@/app/lib/short-address"
 import { usePathname } from "next/navigation"
-import { lazy, Suspense, useEffect, useId, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
+import { preloadedComponent } from "@/app/components/preloaded-component"
 import { Check, Copy, Globe2, Power } from "@/app/components/icons"
 import { PANEL_SEPARATOR_CLASS } from "@/app/components/card-surface-tokens"
 import { NetworkBadge } from "@/app/components/network-badge"
@@ -27,8 +28,11 @@ export function panelAddress(address: string): string {
 
 const MAINNET_CHAIN_IDS: ReadonlySet<number> = new Set([1, 8453])
 
-const loadSettingsSections = () => import("./settings-sections")
-const SettingsSections = lazy(() => loadSettingsSections().then((mod) => ({ default: mod.SettingsSections })))
+// Fetched once the page is idle and drawn at once after that: a lazy() block would show empty for a beat on every first open.
+const SettingsSections = preloadedComponent(
+  () => import("./settings-sections").then((mod) => mod.SettingsSections),
+  () => <div className="h-40" />,
+)
 
 const ICON_BUTTON_CLASS =
   "inline-flex shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40"
@@ -69,10 +73,6 @@ export function AccountPanelMenu({
   const [ownOpen, setOwnOpen] = useState(() => initialOpen || (!control && accountPanelCarried(size)))
   const open = control?.open ?? ownOpen
   const setOpen = useCarriedAccountPanel(size, open, control?.onOpenChange ?? setOwnOpen)
-  // The Settings under the value load with the trigger, so opening the panel never shows an empty block first.
-  useEffect(() => {
-    void loadSettingsSections().catch(() => undefined)
-  }, [])
   const pathname = usePathname()
   const shownPath = useRef(pathname)
   useEffect(() => {
@@ -193,9 +193,7 @@ function AccountPanelBody({
       {/* Under the value, the app's Settings. The phone's sheet leaves out Resources, which its menu carries. */}
       <div aria-hidden className={cn(PANEL_SEPARATOR_CLASS, "mx-4 mt-4")} />
       <div data-testid="account-settings">
-        <Suspense fallback={<div className="h-40" />}>
-          <SettingsSections slim={sheet} />
-        </Suspense>
+        <SettingsSections slim={sheet} />
       </div>
     </div>
   )
