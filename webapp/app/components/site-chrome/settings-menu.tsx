@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 import { HEADER_PANEL_CLASS, ICON_PANEL_OFFSET } from "./chrome-styles"
 import { useHeaderEndAnchor } from "./header-end-anchor"
 import { SettingsSections } from "./settings-sections"
-import type { PanelControl } from "./use-deferred-panel"
+import { focusPanelOnOpen, type PanelControl } from "./use-deferred-panel"
 
 /** Header gear: the Settings panel. A popover, not a menu, because its rows hold inputs and switches. */
 export function SettingsMenu({ control }: { control: PanelControl }) {
@@ -21,7 +21,7 @@ export function SettingsMenu({ control }: { control: PanelControl }) {
           align="end"
           sideOffset={ICON_PANEL_OFFSET}
           aria-label={t("Settings")}
-          onOpenAutoFocus={(event) => event.preventDefault()}
+          onOpenAutoFocus={focusPanelOnOpen}
           {...contentProps}
           {...control.overlay.instantProps}
           className={cn(

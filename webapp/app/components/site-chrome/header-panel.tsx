@@ -10,7 +10,7 @@ import { OVERLAY_SCRIM_CLASS } from "@/app/components/card-surface-tokens"
 import { HEADER_PANEL_CLASS, ICON_PANEL_OFFSET } from "./chrome-styles"
 import { useHeaderEndAnchor } from "./header-end-anchor"
 import { useOneOverlay } from "./one-overlay"
-import type { PanelControl } from "./use-deferred-panel"
+import { focusPanelOnOpen, type PanelControl } from "./use-deferred-panel"
 
 export type HeaderPanelVariant = "popover" | "sheet"
 
@@ -72,7 +72,7 @@ export function HeaderPanel({
             aria-describedby={undefined}
             data-header-sheet=""
             {...instantProps}
-            onOpenAutoFocus={(event) => event.preventDefault()}
+            onOpenAutoFocus={focusPanelOnOpen}
             onCloseAutoFocus={(event) => {
               overlay.onCloseAutoFocus(event)
               if (event.defaultPrevented) return
@@ -121,7 +121,7 @@ export function HeaderPanel({
           align="end"
           sideOffset={ICON_PANEL_OFFSET}
           aria-labelledby={labelledBy}
-          onOpenAutoFocus={(event) => event.preventDefault()}
+          onOpenAutoFocus={focusPanelOnOpen}
           {...contentProps}
           {...instantProps}
           className={cn(HEADER_PANEL_CLASS, POPOVER_FRAME_CLASS)}

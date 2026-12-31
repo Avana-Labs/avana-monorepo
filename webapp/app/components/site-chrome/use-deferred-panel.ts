@@ -89,6 +89,12 @@ export function useDeferredPanel<P extends object>(
   }
 }
 
+/** A header panel's `onOpenAutoFocus`: the panel itself takes the focus, as a pop-up does (components/ui/dialog), so the keyboard goes on into it with Tab and a press shows no ring and raises no phone keyboard. */
+export function focusPanelOnOpen(event: Event) {
+  event.preventDefault()
+  ;(event.currentTarget as HTMLElement | null)?.focus({ preventScroll: true })
+}
+
 /** For a non-modal panel with no trigger inside it: a press on its button is the button's to handle, and closing returns the focus there unless a press elsewhere closed it. */
 export function usePanelDismiss({ triggerRef, overlay }: PanelControl) {
   const leftByPress = useRef(false)
