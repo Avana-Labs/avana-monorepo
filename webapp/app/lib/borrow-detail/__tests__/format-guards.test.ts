@@ -15,6 +15,8 @@ describe("formatter finite guards", () => {
     expect(formatOraclePrice(Number.POSITIVE_INFINITY)).toBe("—")
     // Finite values still format normally.
     expect(formatOraclePrice(3102.55)).toBe("$3,102.55")
+    expect(formatOraclePrice(0.999342)).toBe("$0.9993")
+    expect(formatOraclePrice(0.0123456)).toBe("$0.012346")
   })
 
   it("formatBpsAsPct returns — for non-finite input", () => {
