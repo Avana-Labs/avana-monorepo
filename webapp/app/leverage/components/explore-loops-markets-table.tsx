@@ -26,8 +26,8 @@ import {
 import { MarketFiltersBar } from "@/app/lib/ui/market-filters"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { nameRepeatsTicker, tokenDisplayName } from "@/app/lib/markets/token-names"
-import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
+import { TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
 import { withMutedCents } from "@/app/components/charts/hero-balance-display"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useShowDollarAmounts } from "@/app/components/display-preferences"
@@ -627,23 +627,6 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
   )
 }
 
-/** The Borrowable cell's line: the ticker and its price ("USDT · $0.999"), the price alone where the name is the ticker. */
-function BorrowableLine({ symbol, noTicker }: { symbol: string; noTicker: boolean }) {
-  const priceFor = useCanonicalPriceFor()
-  const { price } = useCurrency()
-  const usd = priceFor(symbol)
-  const ticker = formatTokenDisplaySymbol(symbol)
-  const shown = usd === undefined ? null : price(usd)
-  if (!shown) return <span className="block truncate">{ticker}</span>
-  // The price is never cut: too long for the column (a price in pesos), it takes its compact form, the whole one on hover.
-  return (
-    <span className="flex min-w-0 whitespace-nowrap">
-      {noTicker ? null : <span className="shrink-0 whitespace-pre">{`${ticker} · `}</span>}
-      <FitFigure value={shown} />
-    </span>
-  )
-}
-
 /** The row's quick action: a small grey button, then the row's ⋯ menu. */
 const LOOP_ACTION_BUTTON =
   "inline-flex max-w-full shrink-0 items-center whitespace-nowrap rounded-lg bg-muted px-2.5 py-1.5 text-[12px] leading-4 text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -751,7 +734,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
           nameClassName={LOOP_NAME}
           captionClassName={LOOP_SUBLINE}
           icon={<TokenIcon symbol={row.asset} size="md" eager={index < 4} />}
-          // Below lg the narrow column cut long names ("Wrapped …"): it names the ticker, with the price under it.
+          // Below lg the narrow column cut long names ("Wrapped …"): it names the ticker, its price under it on hover.
           name={
             <span className="block truncate">
               <span className="lg:hidden">{formatTokenDisplaySymbol(row.asset)}</span>
@@ -761,10 +744,13 @@ const LoopTableRow = React.memo(function LoopTableRow({
           caption={
             <>
               <span className="block truncate lg:hidden">
-                <BorrowableLine symbol={row.asset} noTicker />
+                <TokenTickerPriceLabel symbol={row.asset} noTicker />
               </span>
               <span className="hidden truncate lg:block">
-                <BorrowableLine symbol={row.asset} noTicker={nameRepeatsTicker(debtName, formatTokenDisplaySymbol(row.asset))} />
+                <TokenTickerPriceLabel
+                  symbol={row.asset}
+                  noTicker={nameRepeatsTicker(debtName, formatTokenDisplaySymbol(row.asset))}
+                />
               </span>
             </>
           }
