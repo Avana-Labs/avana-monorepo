@@ -94,10 +94,13 @@ export function Portfolio2Client() {
     [lend.data.investments, lendMarkets],
   )
 
+  // A language whose "Borrow" is a long verb ("Prendi in prestito") names the tab with a short noun under its own key,
+  // so the five tabs fit a phone; every other language shows its usual "Borrow".
+  const borrowTab = t("Borrow (portfolio tab)")
   const tabs: { id: TabId; label: string }[] = [
     { id: "wallet", label: t("Wallet") },
     { id: "lend", label: t("Earn") },
-    { id: "borrow", label: t("Borrow") },
+    { id: "borrow", label: borrowTab === "Borrow (portfolio tab)" ? t("Borrow") : borrowTab },
     { id: "loop", label: t("Leverage") },
     { id: "activity", label: t("Activity") },
   ]
