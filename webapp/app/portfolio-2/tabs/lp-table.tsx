@@ -369,7 +369,7 @@ export function LpTableRow({
             ACTION_CELL_PADDING,
             TABLE_ROW_HOVER_BG,
             "text-end max-md:order-2 max-md:ms-auto max-md:p-0",
-            !expandable && "max-md:hidden",
+            !expandable && "max-lg:hidden",
           )}
           onClick={(event) => event.stopPropagation()}
         >
@@ -377,7 +377,7 @@ export function LpTableRow({
               one chip in the faded-at-rest group. */}
           {action ? (
             expandable ? (
-              <div className="flex justify-end max-md:hidden">{action}</div>
+              <div className="flex justify-end max-lg:hidden">{action}</div>
             ) : (
               <HoverActionGroup className="gap-2">{action}</HoverActionGroup>
             )

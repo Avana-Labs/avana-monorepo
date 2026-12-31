@@ -104,7 +104,8 @@ export function HoldingsTable({
         className={cn(TABLE_FIXED, TABLE_BASE, "max-lg:min-w-[var(--holdings-min)]")}
         style={
           {
-            "--holdings-min": `${NAME_MIN_PX + columns.reduce((sum, column) => sum + column.px, 0) + (actionPx?.lg ?? 0)}px`,
+            // Below lg the actions column gives way to the page's bottom bar, so it takes no room there.
+            "--holdings-min": `${NAME_MIN_PX + columns.reduce((sum, column) => sum + column.px, 0)}px`,
           } as CSSProperties
         }
         data-testid={testId ?? "portfolio2-holdings-table"}
@@ -117,7 +118,7 @@ export function HoldingsTable({
           {actionPx ? (
             <col
               style={{ "--holdings-action": `${actionPx.lg}px`, "--holdings-action-xl": `${actionPx.xl}px` } as CSSProperties}
-              className="w-[var(--holdings-action)] xl:w-[var(--holdings-action-xl)]"
+              className="w-[var(--holdings-action)] max-lg:hidden xl:w-[var(--holdings-action-xl)]"
             />
           ) : null}
         </colgroup>
@@ -140,7 +141,7 @@ export function HoldingsTable({
               </th>
             ))}
             {withAction ? (
-              <th className={cn(TABLE_HEADER_CELL_CLASS, "ps-0 pe-4")}>
+              <th className={cn(TABLE_HEADER_CELL_CLASS, "ps-0 pe-4 max-lg:hidden")}>
                 <span className="sr-only">{actionLabel}</span>
               </th>
             ) : null}
@@ -210,7 +211,7 @@ export function HoldingsRow({
         </td>
       ))}
       {withAction ? (
-        <td className={cn("py-2 ps-0 pe-4 text-end", TABLE_ROW_HOVER_BG)} onClick={(event) => event.stopPropagation()}>
+        <td className={cn("py-2 ps-0 pe-4 text-end max-lg:hidden", TABLE_ROW_HOVER_BG)} onClick={(event) => event.stopPropagation()}>
           {action}
         </td>
       ) : null}

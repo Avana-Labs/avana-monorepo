@@ -36,10 +36,10 @@ import { useWindowTier } from "@/app/lib/ui/use-window-tier"
 
 // Portfolio 2's phone tables (the Wallet's tokens and Earn's deposits below md, and their loading frames), built from the /lend, /borrow and /loop tables' pieces (their header strip, rows, cells and phone figure menu) at the tables' type scale (`@/app/lib/ui/type-scale`): 15px text over 13px captions in 66px rows under the 34px header strip, 32px icons.
 
-/** A table shows only columns that fit whole and never scrolls inside itself: every desktop width keeps the row's button, as the pool tables do; below md the page's bottom bar takes it, the row's tap opening its action (or, for an account, all its actions). */
+/** A table shows only columns that fit whole: from lg the row keeps its button, as the pool tables do; below lg (phones and tablets) the page's bottom bar takes it, the row's tap opening its action (or, for an account, all its actions). */
 export type ColumnShowFrom = "phone" | "sm"
 
-export const FULL_TABLE_ONLY = "max-md:hidden"
+export const FULL_TABLE_ONLY = "max-lg:hidden"
 
 /** Every value column shows at every width: below md the table slides under its locked Asset column. */
 export function columnCellClass(_index: number, _phoneIndex: number): string {

@@ -51,7 +51,7 @@ export function PortfolioPhoneBar({
   const bar = portfolioPhoneBar(tab, input)
   const placeholder = holdSecond && bar.more.length === 0
   return (
-    <div className="md:hidden" data-testid="portfolio2-phone-bar">
+    <div className="lg:hidden" data-testid="portfolio2-phone-bar">
       {/* Keyed by tab: a Manage sheet left open never follows the visitor to another tab. */}
       <MobileDetailActionBar
         key={tab}
@@ -67,5 +67,5 @@ export function PortfolioPhoneBar({
 
 /** The room the pinned bar takes at the page's end, so it never covers the last row. */
 export function PortfolioPhoneBarSpace() {
-  return <div aria-hidden className="h-[calc(4.5rem+env(safe-area-inset-bottom))] md:hidden" />
+  return <div aria-hidden className="h-[calc(4.5rem+env(safe-area-inset-bottom))] lg:hidden" />
 }

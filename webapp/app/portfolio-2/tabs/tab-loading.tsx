@@ -142,7 +142,7 @@ function LpRowLoading({ cellCount, chevron }: { cellCount: number; chevron: bool
           </div>
         </td>
       ))}
-      <td className="py-2 ps-0 pe-4 text-end max-md:hidden">
+      <td className="py-2 ps-0 pe-4 text-end max-lg:hidden">
         <span className="inline-flex items-center justify-end gap-1.5">
           <Skeleton className="h-7 w-[88px] rounded-radius-control" />
           {chevron ? <Skeleton className="size-7 rounded-radius-sm" /> : null}
