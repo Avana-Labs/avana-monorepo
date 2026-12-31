@@ -67,9 +67,12 @@ for (const [name, viewport] of [["desktop", { width: 1440, height: 900 }]]) {
   const paint = () => page.evaluate(() => Math.round(performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? 0))
   await page.goto(`${base}/`, { waitUntil: "load" })
   console.log(`${name}: first visit painted at ${await paint()} ms`)
-  // A person moves the pointer before a click: pages warm up from the visitor's first move, never on the page's own load.
-  await page.mouse.move(720, 450)
-  await page.waitForTimeout(8_000)
+  // A person moves the pointer while reading, before a click: pages warm up from the visitor's first move, never on the page's
+  // own load. One move at load can land before the page listens, so it moves once a second, as a person does.
+  for (let second = 0; second < 8; second++) {
+    await page.mouse.move(700 + second * 5, 450)
+    await page.waitForTimeout(1_000)
+  }
   for (const round of ["first", "again"]) {
     for (const href of PAGES) {
       asked = []
