@@ -164,3 +164,35 @@ describe("Umbrella cooldown tag", () => {
     expect(within(positions).getAllByText("Ready to unstake").length).toBeGreaterThan(0)
   })
 })
+
+describe("Umbrella positions table", () => {
+  const staked = {
+    ...emptyPosition,
+    shares: 10n ** 21n,
+    staked: 1_234n * 10n ** 18n,
+    idle: 5n * 10n ** 18n,
+    rewards: [{ token: GHO, symbol: "GHO", decimals: 18, amount: 10n ** 18n, priceUsd8: 100_000_000n }],
+  }
+
+  it("has no # column, keeps figures and their headers on the right, and keeps each cell to two lines", () => {
+    const { positions } = renderUmbrella([entry({ position: staked })])
+    const table = positions.querySelector("table")!
+    const headers = [...table.querySelectorAll("thead th")]
+    expect(headers.some((th) => th.textContent === "#")).toBe(false)
+    expect(headers.map((th) => th.textContent)).toEqual(["Covered reserve", "Staked", "Rewards", ""])
+    expect(headers[1]).toHaveClass("text-end")
+    expect(headers[2]).toHaveClass("text-end")
+    const cells = [...table.querySelectorAll("tbody tr")[0]!.children]
+    expect(cells).toHaveLength(4)
+    expect(cells[1]).toHaveClass("text-end")
+    // The stake over its value; the deposit not staked yet joins that second line.
+    expect(cells[1]!.children).toHaveLength(2)
+    expect(cells[1]!.children[1]!.textContent).toContain("not staked")
+  })
+
+  it("ends a row on a small grey Claim button", () => {
+    const { positions } = renderUmbrella([entry({ position: staked })])
+    const button = within(positions.querySelector("table")!).getByRole("button", { name: "Claim" })
+    for (const name of ["bg-muted", "rounded-lg", "text-[12px]", "px-2.5", "py-1.5"]) expect(button).toHaveClass(name)
+  })
+})
