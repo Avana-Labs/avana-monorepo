@@ -12,10 +12,13 @@ type AskAINetwork = "sandbox" | "sepolia"
 const PROJECT_PAGE = 30
 
 // Projects are layered on the chat list: a backend without them (or a failed read) leaves the list as it was, never blank.
-class ProjectsBoundary extends React.Component<{ children: React.ReactNode }, { errored: boolean }> {
+class ProjectsBoundary extends React.Component<{ children: React.ReactNode; onError?: () => void }, { errored: boolean }> {
   state = { errored: false }
   static getDerivedStateFromError() {
     return { errored: true }
+  }
+  componentDidCatch() {
+    this.props.onError?.()
   }
   render() {
     return this.state.errored ? null : this.props.children
@@ -65,6 +68,8 @@ function ProjectChatsQuery({
 /** `network` is only where a new project is made: the list is the same on every network. */
 export function useAskAIProjects(network: AskAINetwork) {
   const [projects, setProjects] = React.useState<AskAIProjectSummary[] | undefined>(undefined)
+  const [projectsFailed, setProjectsFailed] = React.useState(false)
+  const onProjectsError = React.useCallback(() => setProjectsFailed(true), [])
   const [expanded, setExpanded] = React.useState<string[]>([])
   const [chats, setChats] = React.useState<Record<string, AskAIProjectChats>>({})
   const loadMoreRef = React.useRef(new Map<string, () => void>())
@@ -104,7 +109,7 @@ export function useAskAIProjects(network: AskAINetwork) {
 
   const source = (
     <>
-      <ProjectsBoundary>
+      <ProjectsBoundary onError={onProjectsError}>
         <ProjectsQuery network={network} onData={onProjects} />
       </ProjectsBoundary>
       {expandedIds.map((projectId) => (
@@ -122,6 +127,7 @@ export function useAskAIProjects(network: AskAINetwork) {
     setDraftProject: setDraft,
     listProps: {
       projects,
+      projectsLoading: projects === undefined && !projectsFailed,
       projectChats: chats,
       expandedProjectIds: expandedIds,
       draftProjectId,
