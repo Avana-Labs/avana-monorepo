@@ -46,6 +46,7 @@ const METRIC_TOOLTIPS_BY_LABEL: Record<string, string> = {
 
 export const ACTION_INFO_TOOLTIPS: Record<string, string> = {
   rate: "Estimated annual rate for this action, such as borrow APY, supply APY, or net carry.",
+  depositApy: "What this deposit earns in a year at the current rate. The rate moves as borrowing in the market changes.",
   fxRate: "Estimated exchange rate for this swap after price impact.",
   market: "The market this action applies to, including collateral and borrow assets where relevant.",
   fee: "A {bps} bps ({pct}%) upfront Avana interface fee applies to transactions initiated through the Avana platform. Interest rates, returns, and other transaction costs may vary depending on the market, position, and execution route.",
@@ -57,6 +58,8 @@ export const ACTION_INFO_TOOLTIPS: Record<string, string> = {
   feesTotal:
     "The trading fees your LP position has earned, which this collects to your wallet. Avana's fee and the network cost are on their own rows.",
   networkCost: "Estimated cost the network charges to settle this transaction. It is not an Avana fee.",
+  depositRiskPremium:
+    "What borrowers' collateral risk premiums add to the Deposit APY, in APY points on top of the base rate. 100 bps (basis points) = 1%.",
 }
 
 export function resolveMetricTooltip(id?: string, label?: string, explicit?: string) {

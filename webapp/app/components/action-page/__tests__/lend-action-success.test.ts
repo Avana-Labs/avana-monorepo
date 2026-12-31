@@ -141,7 +141,7 @@ describe("the deposit receipt", () => {
   })
 })
 
-// A first deposit: nothing held reads "—", never "0.00".
+// A first deposit: nothing held reads "—", never "0.00"; the premium row explains itself as its neighbours do.
 describe("a first deposit's review", () => {
   const preview = {
     intent: { id: "deposit" },
@@ -166,6 +166,10 @@ describe("a first deposit's review", () => {
     expect(balance.before).toBe("—")
     expect(balance.after).toContain("0.05 cbBTC")
     expect(balance.value.startsWith("— → ")).toBe(true)
+  })
+
+  it("gives the risk premium row its info text", () => {
+    expect(review.metrics.find((row) => row.id === "risk-premium")?.tooltip).toMatch(/risk premiums add to the Deposit APY/)
   })
 })
 
