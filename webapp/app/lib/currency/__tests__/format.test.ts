@@ -62,6 +62,13 @@ describe("currency formatting", () => {
     expect(formatExactCurrency(0.9996, yen)).toBe("¥150")
   })
 
+  it("writes a stablecoin just under $1 with the decimals of one just over it", () => {
+    const usd = currencyContext("USD")
+    expect(formatPriceCurrency(0.999342, usd)).toBe("$0.9993")
+    expect(formatPriceCurrency(1.000234, usd)).toBe("$1.0002")
+    expect(formatPriceCurrency(0.000123, usd)).toBe("$0.000123")
+  })
+
   it("handles negative values with a leading sign", () => {
     expect(formatCompactCurrency(-2_000_000, currencyContext("USD"))).toBe("-$2.00M")
   })

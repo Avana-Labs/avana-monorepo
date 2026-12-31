@@ -149,14 +149,14 @@ export function formatFixedCurrency(usd: number, ctx: CurrencyContext, fractionD
   })}`
 }
 
-/** Per-unit price with adaptive precision, so `amount × displayed price` reconciles with the displayed value instead of rounding a near-$1 token to a flat "$1.00" (13,349.72 USDC @ "$1.00" would read "$13,343.63"). */
+/** Per-unit price with adaptive precision, so `amount × displayed price` reconciles with the displayed value instead of rounding a near-$1 token to a flat "$1.00" (13,349.72 USDC @ "$1.00" would read "$13,343.63"). A stablecoin just under $1 reads as one just over it ("$0.9993", "$1.0002"); six decimals only for a token worth under ten cents. */
 export function formatPriceCurrency(usd: number, ctx: CurrencyContext): string {
   if (!Number.isFinite(usd)) return "—"
   const value = convertFromUsd(usd, ctx)
   const abs = Math.abs(value)
   return `${value < 0 ? "-" : ""}${ctx.symbol}${formatNumber(abs, {
     minimumFractionDigits: 2,
-    maximumFractionDigits: abs >= 100 ? 2 : abs >= 1 ? 4 : 6,
+    maximumFractionDigits: abs >= 100 ? 2 : abs >= 0.1 ? 4 : 6,
   })}`
 }
 
