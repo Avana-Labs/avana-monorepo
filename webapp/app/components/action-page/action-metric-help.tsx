@@ -6,6 +6,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { fillFeeRate, statedFeeBps } from "@/app/lib/fees/front-end-fee"
 import { useFrontendFeeRules } from "@/app/lib/fees/use-frontend-fee-rules"
+import { TOOLTIP_SURFACE } from "@/app/lib/ui/menu-surface"
+import { cn } from "@/lib/utils"
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect
 
@@ -118,7 +120,7 @@ export function ActionMetricHelp({ text, topic }: { text: string; topic?: string
                 transform: `translate(-50%, ${coords?.placement === "bottom" ? "0" : "-100%"})`,
                 visibility: coords ? "visible" : "hidden",
               }}
-              className="pointer-events-none z-[100] w-max max-w-64 rounded-radius-sm border border-border bg-background px-3 py-2 text-left text-xs font-normal leading-5 text-foreground shadow-elev-2"
+              className={cn("pointer-events-none z-[100] w-max max-w-64", TOOLTIP_SURFACE)}
             >
               {helpText}
             </span>,
