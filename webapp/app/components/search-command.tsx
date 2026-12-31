@@ -418,6 +418,10 @@ export function SearchCommand({
   const [query, setQuery] = useState("")
   const [activeTab, setActiveTab] = useState<SearchTab>("all")
   const tabPill = useSlidingIndicator<HTMLDivElement>(open ? activeTab : null)
+  // A language whose "Borrow" is a long verb names this tab with the short noun Portfolio's tab uses, so the five
+  // tabs stay on one line on a phone; every other language shows its usual "Borrow".
+  const borrowTab = t("Borrow (portfolio tab)")
+  const borrowTabLabel = borrowTab === "Borrow (portfolio tab)" ? t("Borrow") : borrowTab
   const [results, setResults] = useState<SearchResult[] | null>(() => {
     const ready = readyClientSearchIndex()
     return ready ? resultsFromIndex(ready, { borrow: borrowSession, lend: lendSession }, compact, t) : null
@@ -685,7 +689,7 @@ export function SearchCommand({
                     isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {t(tab.label)}
+                  {tab.id === "borrow" ? borrowTabLabel : t(tab.label)}
                 </button>
               )
             })}

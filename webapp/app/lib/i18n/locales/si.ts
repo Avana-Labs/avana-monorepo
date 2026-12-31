@@ -184,6 +184,7 @@ const dict: TranslationDictionary = {
   "Home": "මුල් පිටුව",
   "Express": "Express",
   "Borrow": "ණය ගන්න",
+  "Borrow (portfolio tab)": "ණය",
   "Lend": "ණය දෙන්න",
   "Dashboard": "උපකරණ පුවරුව",
   "Rewards": "ත්‍යාග",
