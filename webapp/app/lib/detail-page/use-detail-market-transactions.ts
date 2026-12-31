@@ -43,6 +43,8 @@ type OlderRows = {
 
 export type DetailMarketTransactions = {
   rows: DetailTransactionRow[]
+  /** The market's indexed rows are still being read: an empty table is not "No transactions yet" until they answer. */
+  loading: boolean
   hasMore: boolean
   loadingMore: boolean
   showMore: () => void
@@ -126,5 +128,5 @@ export function useDetailMarketTransactions({
     return mergeTransactionRows(sessionRows, [], seedRows, limit)
   }, [convexRows, keepSeedRows, limit, mapConvexRow, olderHere, seedRows, sessionRows])
 
-  return { rows, hasMore, loadingMore, showMore }
+  return { rows, loading: Boolean(slug) && convexRows === undefined, hasMore, loadingMore, showMore }
 }

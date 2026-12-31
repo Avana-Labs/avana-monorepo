@@ -62,7 +62,7 @@ function MarketTransactions({
     const hashes = new Set(sessionRows.flatMap((row) => (row.txHash ? [row.txHash.toLowerCase()] : [])))
     return [...sessionRows, ...umbrellaRows.filter((row) => !row.txHash || !hashes.has(row.txHash.toLowerCase()))]
   }, [sessionRows, umbrellaRows])
-  const { rows: transactions, hasMore, loadingMore, showMore } = useDetailMarketTransactions({
+  const { rows: transactions, loading, hasMore, loadingMore, showMore } = useDetailMarketTransactions({
     scope,
     slug,
     seedRows,
@@ -106,6 +106,7 @@ function MarketTransactions({
       nowMs={nowMs}
       reconcileTokenToLiveUsd={scope === "asset"}
       {...(hasMore ? { onShowMore: showMore } : {})}
+      loading={loading}
       loadingMore={loadingMore}
     />
   )

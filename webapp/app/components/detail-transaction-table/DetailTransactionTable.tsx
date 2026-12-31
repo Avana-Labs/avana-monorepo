@@ -36,6 +36,7 @@ import {
   useDetailTransactionPriceContext,
 } from "./transaction-token-cell"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+import { Skeleton } from "@/components/ui/skeleton"
 
 type Props = {
   transactions: DetailTransactionRow[]
@@ -47,6 +48,8 @@ type Props = {
   reconcileTokenToLiveUsd?: boolean
   nowMs?: number
   onShowMore?: () => void
+  /** The rows are still being read: the empty box holds a bar instead of "No transactions yet". */
+  loading?: boolean
   loadingMore?: boolean
 }
 
@@ -117,6 +120,7 @@ export function DetailTransactionTable({
   reconcileTokenToLiveUsd = false,
   nowMs,
   onShowMore,
+  loading = false,
   loadingMore = false,
 }: Props) {
   const { t } = useTranslation()
@@ -150,8 +154,15 @@ export function DetailTransactionTable({
       </div>
 
       {transactions.length === 0 ? (
-        <div className="rounded-radius-md border border-border px-4 py-8 text-center text-[13px] text-muted-foreground">
-          {t("No transactions yet")}
+        <div
+          className="rounded-radius-md border border-border px-4 py-8 text-center text-[13px] text-muted-foreground"
+          aria-busy={loading || undefined}
+        >
+          {loading ? (
+            <Skeleton className="mx-auto inline-block h-[1em] w-32 rounded-xs align-middle" />
+          ) : (
+            t("No transactions yet")
+          )}
         </div>
       ) : (
         <>
