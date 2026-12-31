@@ -10,6 +10,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: await localizedTitle("Rewards"),
     description: "Earn AVA, redeem it for fee discounts, invite friends and see the referral leaderboard.",
     path: "/rewards",
+    index: true,
     keywords: ["Avana rewards", "AVA", "referrals", "leaderboard"],
   })
 }

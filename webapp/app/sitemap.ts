@@ -61,6 +61,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // /ask is the one crawlable product route with real public content, but it isn't part of the perf-budget manifest, so it's added here.
   entries.push({ url: `${baseUrl}/ask`, lastModified, changeFrequency: "daily", priority: 0.9 })
+  // Umbrella is public market data too, outside the perf-budget manifest in the same way.
+  entries.push({ url: `${baseUrl}/umbrella`, lastModified, changeFrequency: "daily", priority: 0.68 })
 
   for (const path of details) {
     entries.push({ url: `${baseUrl}${path}`, lastModified, changeFrequency: "daily", priority: 0.6 })

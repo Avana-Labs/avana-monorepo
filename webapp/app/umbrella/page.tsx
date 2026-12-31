@@ -23,7 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: await localizedTitle("Umbrella"),
     description: "Review Aave V4 deficit coverage and Avana Umbrella staking.",
-    robots: { index: false },
+    robots: { index: true, follow: true },
   }
 }
 
