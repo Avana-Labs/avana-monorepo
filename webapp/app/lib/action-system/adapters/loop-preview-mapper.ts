@@ -8,6 +8,7 @@ import {
   formatActionApproxUsd,
   formatActionBeforeAfter,
   formatActionHealthFactor,
+  formatActionHeldUsd,
   formatActionRatioPercent,
   formatActionUsd,
 } from "@/app/lib/action-system/formatters"
@@ -292,7 +293,7 @@ export function mapLoopPreviewToActionUi(
     metricBeforeAfter(
       "position-debt",
       t("Position debt"),
-      formatActionUsd(preview.before.debtValueUsd),
+      formatActionHeldUsd(preview.before.debtValueUsd),
       formatActionUsd(preview.after.debtValueUsd),
     ),
     metricBeforeAfter(
@@ -314,13 +315,13 @@ export function mapLoopPreviewToActionUi(
       metricBeforeAfter(
         "net-equity",
         t("Net equity"),
-        formatActionUsd(equityUsd(preview.before)),
+        formatActionHeldUsd(equityUsd(preview.before)),
         formatActionUsd(equityUsd(preview.after)),
       ),
       metricBeforeAfter(
         "position-exposure",
         t("Position exposure"),
-        formatActionUsd(preview.before.collateralValueUsd),
+        formatActionHeldUsd(preview.before.collateralValueUsd),
         formatActionUsd(preview.after.collateralValueUsd),
       ),
       metricValue("liquidity-added", t("Liquidity added"), formatActionUsd(preview.amounts.liquidityValueChangeUsd)),

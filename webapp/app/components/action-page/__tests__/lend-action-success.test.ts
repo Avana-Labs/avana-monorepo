@@ -141,6 +141,34 @@ describe("the deposit receipt", () => {
   })
 })
 
+// A first deposit: nothing held reads "—", never "0.00".
+describe("a first deposit's review", () => {
+  const preview = {
+    intent: { id: "deposit" },
+    allowed: true,
+    before: { suppliedAmount: 0, suppliedValueUsd: 0, currentApy: 0.0284, totalEarnedUsd: 0, rewardsEarnedUsd: 0 },
+    after: { suppliedAmount: 0.05, suppliedValueUsd: 2_545, currentApy: 0.0284, totalEarnedUsd: 0, rewardsEarnedUsd: 0 },
+    validationErrors: [],
+    warnings: [],
+  } as unknown as LendTransactionPreview
+  const review = mapLendDepositPreviewToActionUi(preview, {
+    symbol: "cbBTC",
+    amount: 0.05,
+    marketLabel: "cbBTC · BTC Based",
+    balanceAmount: 0.11,
+    rewardsApy: 0,
+    riskPremiumApy: 0.0029,
+    assetPriceUsd: 50_900,
+  })
+
+  it("starts the net balance at a dash", () => {
+    const balance = review.metrics.find((row) => row.label === "Net balance")!
+    expect(balance.before).toBe("—")
+    expect(balance.after).toContain("0.05 cbBTC")
+    expect(balance.value.startsWith("— → ")).toBe(true)
+  })
+})
+
 // The fee is pulled on top of a deposit: Max on the whole balance reverted on chain.
 describe("lendDepositMax", () => {
   it("leaves the fee in the wallet", () => {

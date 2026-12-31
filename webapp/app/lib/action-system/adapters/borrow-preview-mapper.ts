@@ -18,6 +18,7 @@ import {
   formatActionAmount,
   formatActionBeforeAfter,
   formatActionHealthFactor,
+  formatActionHeldUsd,
   formatActionInputAmount,
   formatActionPercent,
   formatActionPercentBeforeAfter,
@@ -77,8 +78,8 @@ function positionRows(preview: TransactionPreview, position: PositionYield | und
   const balance: ActionMetricRow = {
     id: "net-balance",
     label: "Net balance",
-    value: formatActionUsdBeforeAfter(equity.before, equity.after),
-    before: formatActionUsd(equity.before),
+    value: formatActionBeforeAfter(formatActionHeldUsd(equity.before), formatActionUsd(equity.after)),
+    before: formatActionHeldUsd(equity.before),
     after: formatActionUsd(equity.after),
   }
   if (!position) return [balance]
@@ -278,8 +279,8 @@ export function mapBorrowTransactionPreviewToActionUi(
       {
         id: "total-debt",
         label: "Total debt",
-        value: formatActionUsdBeforeAfter(debtBefore, debtAfter),
-        before: formatActionUsd(debtBefore),
+        value: formatActionBeforeAfter(formatActionHeldUsd(debtBefore), formatActionUsd(debtAfter)),
+        before: formatActionHeldUsd(debtBefore),
         after: formatActionUsd(debtAfter),
       },
       {
@@ -325,8 +326,8 @@ export function mapBorrowTransactionPreviewToActionUi(
         {
           id: "net-collateral",
           label: "Net collateral",
-          value: formatActionUsdBeforeAfter(beforeCollateral, afterCollateral),
-          before: formatActionUsd(beforeCollateral),
+          value: formatActionBeforeAfter(formatActionHeldUsd(beforeCollateral), formatActionUsd(afterCollateral)),
+          before: formatActionHeldUsd(beforeCollateral),
           after: formatActionUsd(afterCollateral),
         },
       ]),

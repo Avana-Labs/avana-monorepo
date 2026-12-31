@@ -34,4 +34,10 @@ describe("compactBeforeAfter", () => {
     // An already compact side is written out in full too.
     expect(compactBeforeAfter("$5,555.56", "$14.13K")).toEqual({ before: "$5,555.56", after: "$14,130.00" })
   })
+
+  // Nothing held before reads "—", never "0.00": the after side alone is written in full.
+  it("keeps a dash for nothing held, and writes the after figure alone", () => {
+    expect(compactBeforeAfter("—", "0.05 cbBTC ($2,544.99)")).toEqual({ before: "—", after: "0.05 cbBTC" })
+    expect(compactBeforeAfter("—", "$14.13K")).toEqual({ before: "—", after: "$14,130.00" })
+  })
 })

@@ -20,12 +20,16 @@ function suppliedLabel(amount: number | undefined, usd: number, symbol: string):
 }
 
 function suppliedRow(id: string, preview: LendTransactionPreview, symbol: string): ActionMetricRow {
-  const before = suppliedLabel(preview.before.suppliedAmount, preview.before.suppliedValueUsd, symbol)
+  // Nothing deposited yet reads "—", never "0.00".
+  const held = preview.before.suppliedValueUsd > 0 || (preview.before.suppliedAmount ?? 0) > 0
+  const before = held ? suppliedLabel(preview.before.suppliedAmount, preview.before.suppliedValueUsd, symbol) : "—"
   const after = suppliedLabel(preview.after.suppliedAmount, preview.after.suppliedValueUsd, symbol)
   return {
     id,
     label: "Net balance",
-    value: formatActionUsdBeforeAfter(preview.before.suppliedValueUsd, preview.after.suppliedValueUsd),
+    value: held
+      ? formatActionUsdBeforeAfter(preview.before.suppliedValueUsd, preview.after.suppliedValueUsd)
+      : formatActionBeforeAfter("—", formatActionUsd(preview.after.suppliedValueUsd)),
     before,
     after,
   }

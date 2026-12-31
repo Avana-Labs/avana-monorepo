@@ -25,6 +25,11 @@ export function formatActionUsd(usdValue: number, options?: { compact?: boolean;
   return withCurrencySymbol(value, fixed(abs, zeroDecimal ? 0 : 2))
 }
 
+/** A holding's dollars, or "—" where nothing is held: a preview's "before" never reads "$0.00" for a first deposit, pledge or loan. */
+export function formatActionHeldUsd(usdValue: number) {
+  return Number.isFinite(usdValue) && Math.abs(usdValue) >= 0.005 ? formatActionUsd(usdValue) : "—"
+}
+
 export function formatActionApproxUsd(value: number) {
   return formatActionUsd(value)
 }

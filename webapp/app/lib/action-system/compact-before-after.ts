@@ -5,6 +5,7 @@ const FIGURE = /^(\$)?(-?[\d,]+(?:\.(\d+))?)([KMB])?(?:\s+([A-Za-z][\w.]*))?(?:\
 const SCALE: Record<string, number> = { K: 1e3, M: 1e6, B: 1e9 }
 /** A token figure keeps the decimals it was written with, 2 to 6: "0.0123 WBTC" must not read "0.01". */
 const MAX_TOKEN_DECIMALS = 6
+const NONE_HELD = "—"
 
 type Figure = { usd: boolean; amount: number; symbol: string | null; decimals: number }
 
@@ -34,8 +35,14 @@ export function compactFigure(amount: number): string {
 
 /** Dollars to the cent, a token in its decimals (2 to 6, the more precise side's), grouped in the viewer's locale; a token row's symbol once at the end ("25,997.04 → 26,997.04 GHO") with no "($…)". */
 export function compactBeforeAfter(before: string, after: string): { before: string; after: string } {
-  const a = parseFigure(before)
   const b = parseFigure(after)
+  // Nothing held before: "—", then the figure alone ("— → 0.05 cbBTC").
+  if (before.trim() === NONE_HELD && b && (b.usd || b.symbol)) {
+    const decimals = b.usd ? 2 : Math.min(MAX_TOKEN_DECIMALS, Math.max(2, b.decimals))
+    const figure = formatNumber(b.amount, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+    return { before: NONE_HELD, after: `${b.usd ? "$" : ""}${figure}${b.symbol ? ` ${b.symbol}` : ""}` }
+  }
+  const a = parseFigure(before)
   if (!a || !b || a.usd !== b.usd || a.symbol !== b.symbol || (!a.usd && !a.symbol)) return { before, after }
   const decimals = a.usd ? 2 : Math.min(MAX_TOKEN_DECIMALS, Math.max(2, a.decimals, b.decimals))
   const full = (figure: Figure) =>
