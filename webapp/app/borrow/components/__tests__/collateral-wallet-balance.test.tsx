@@ -64,11 +64,11 @@ function renderTable(balances: Record<string, bigint>, options: { loaded?: boole
 describe("Borrow's collateral table, wallet balance", () => {
   it("sums the wallet's LPs over every band market the row stands for", () => {
     const cells = renderTable({ "market-custom": 1_900_000_000n, "market-custom-005": 100_000_000n, other: 5_000_000n })
-    expect(cells[2]?.textContent).toContain("$2.00K")
+    expect(cells[1]?.textContent).toContain("$2.00K")
   })
 
   it("shows a dash only when the wallet holds none of them", () => {
-    expect(renderTable({ other: 5_000_000n })[2]?.textContent).toBe("—")
+    expect(renderTable({ other: 5_000_000n })[1]?.textContent).toBe("—")
   })
 
   // Opening on the row's own band, which holds no LP, made the action page pick the pair's LP of another Spoke.
