@@ -135,15 +135,19 @@ export function normalizeBorrowTokenSymbol(symbol: string): string {
   return symbol === "ETH" ? "WETH" : symbol
 }
 
+/** A pair as every desktop list writes it, a space each side of the slash ("WETH / USDC", "80/20 AURA / WETH": a weighted pool keeps its weights in front). */
 export function formatBorrowPairLabel(pool: Pick<BorrowPoolRow, "name"> & { visuals?: readonly { symbol: string }[] }): string {
-  if (/^\d+\/\d+\s/.test(pool.name)) return pool.name
+  const spaced = (name: string) =>
+    name
+      .split(/\s*\/\s*/)
+      .map((part) => normalizeBorrowTokenSymbol(part.trim()))
+      .join(" / ")
+  const weighted = /^(\d+\/\d+)\s+(.+)$/.exec(pool.name)
+  if (weighted) return `${weighted[1]} ${spaced(weighted[2]!)}`
   const name = pool.name.includes("/") || !pool.visuals?.length
     ? pool.name
     : pool.visuals.map(({ symbol }) => symbol).join(" / ")
-  return name
-    .split(/\s*\/\s*/)
-    .map((part) => normalizeBorrowTokenSymbol(part.trim()))
-    .join(" / ")
+  return spaced(name)
 }
 
 export type BorrowableAssetCategory = "stable" | "eth" | "btc" | "crypto"
