@@ -2061,6 +2061,7 @@ const dict: TranslationDictionary = {
   "Price range": "نطاق السعر",
   "Band TVL": "القيمة المقفلة في النطاق",
   "Liquidation bonus": "مكافأة التصفية",
+  "Bonus": "المكافأة",
   "Capacity used": "السعة المستخدمة",
   "Capacity left": "السعة المتبقية",
   "Current price": "السعر الحالي",

@@ -1912,6 +1912,7 @@ const dict: TranslationDictionary = {
   "Price range": "價格區間",
   "Band TVL": "區間 TVL",
   "Liquidation bonus": "清算獎勵",
+  "Bonus": "獎勵",
   "Capacity used": "已用額度",
   "Capacity left": "剩餘額度",
   "Current price": "目前價格",

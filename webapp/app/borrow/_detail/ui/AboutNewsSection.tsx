@@ -97,6 +97,55 @@ type Props = {
   className?: string
 }
 
+/** A parameter's one short word, for a tile too narrow for its whole name. */
+const SHORT_PARAMETER_LABELS: Record<string, string> = {
+  "Liquidation threshold": "LT",
+  "Liquidation at": "Liquidation",
+  "Liquidation bonus": "Bonus",
+  "Target health factor": "Health",
+  "Borrow capacity": "Borrow cap",
+  "Deposit capacity": "Deposit cap",
+  "Pledge capacity": "Pledge",
+  "Max leverage": "Leverage",
+}
+
+/** A parameter's name on one line: whole where the row has room for it beside its help icon, else its short word. */
+function ParameterLabel({ text, short, help }: { text: string; short: string; help: React.ReactNode }) {
+  const row = useRef<HTMLDivElement>(null)
+  const ruler = useRef<HTMLSpanElement>(null)
+  const helpBox = useRef<HTMLSpanElement>(null)
+  const [fits, setFits] = useState(true)
+  useIsomorphicLayoutEffect(() => {
+    const element = row.current
+    if (!element || !ruler.current) return
+    const measure = () => {
+      const room = element.getBoundingClientRect().width - (helpBox.current?.getBoundingClientRect().width ?? 0) - 4
+      if (room > 0 && ruler.current) setFits(ruler.current.getBoundingClientRect().width <= room)
+    }
+    measure()
+    if (typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [text])
+  return (
+    <div ref={row} className="relative flex min-w-0 items-center gap-1 text-[14px] font-normal leading-snug text-muted-foreground">
+      <span className="min-w-0 truncate">{fits ? text : short}</span>
+      {help ? (
+        <span ref={helpBox} className="inline-flex shrink-0">
+          {help}
+        </span>
+      ) : null}
+      <span
+        ref={ruler}
+        aria-hidden
+        data-text={text}
+        className="invisible absolute start-0 top-0 whitespace-nowrap before:content-[attr(data-text)]"
+      />
+    </div>
+  )
+}
+
 const SUFFIX_MULTIPLIER = { K: 1e3, M: 1e6, B: 1e9 } as const
 
 export function compactUsdAmount(value: string): number | null {
@@ -188,13 +237,17 @@ export function AboutNewsSection({
                   const parameterContent = (
                     <>
                       <div className="flex min-w-0 items-start justify-between gap-4">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1 text-[14px] font-normal leading-snug text-muted-foreground">
-                            {t(parameter.label)}
-                            {parameter.description ? (
-                              <ActionMetricHelp text={parameter.description} topic={parameter.label} />
-                            ) : null}
-                          </div>
+                        <div className="min-w-0 flex-1">
+                          {/* Four tiles across from 1024: a name too long for its tile takes its short word ("LT", "Health"). */}
+                          <ParameterLabel
+                            text={t(parameter.label)}
+                            short={t(SHORT_PARAMETER_LABELS[parameter.label] ?? parameter.label)}
+                            help={
+                              parameter.description ? (
+                                <ActionMetricHelp text={parameter.description} topic={parameter.label} />
+                              ) : null
+                            }
+                          />
                         </div>
                         {parameter.status ? (
                           <span className="shrink-0 rounded-full bg-surface-inset px-2.5 py-1 text-[12px] font-medium leading-none text-muted-foreground">

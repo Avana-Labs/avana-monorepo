@@ -2095,6 +2095,7 @@ const dict: TranslationDictionary = {
   "Price range": "Rentang harga",
   "Band TVL": "TVL band",
   "Liquidation bonus": "Bonus likuidasi",
+  "Bonus": "Bonus",
   "Capacity used": "Kapasitas terpakai",
   "Capacity left": "Sisa kapasitas",
   "Current price": "Harga saat ini",

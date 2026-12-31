@@ -2147,6 +2147,7 @@ const dict: TranslationDictionary = {
   "Price range": "Plage de prix",
   "Band TVL": "TVL de la bande",
   "Liquidation bonus": "Bonus de liquidation",
+  "Bonus": "Bonus",
   "Capacity used": "Capacité utilisée",
   "Capacity left": "Capacité restante",
   "Current price": "Prix actuel",

@@ -1912,6 +1912,7 @@ const dict: TranslationDictionary = {
   "Price range": "Баа диапазону",
   "Band TVL": "Тилкенин TVL'и",
   "Liquidation bonus": "Ликвидация бонусу",
+  "Bonus": "Бонус",
   "Capacity used": "Колдонулган мүмкүнчүлүк",
   "Capacity left": "Калган мүмкүнчүлүк",
   "Current price": "Учурдагы баа",

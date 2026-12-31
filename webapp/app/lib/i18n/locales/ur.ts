@@ -1912,6 +1912,7 @@ const dict: TranslationDictionary = {
   "Price range": "قیمتی رینج",
   "Band TVL": "بینڈ TVL",
   "Liquidation bonus": "لیکویڈیشن بونس",
+  "Bonus": "بونس",
   "Capacity used": "استعمال شدہ گنجائش",
   "Capacity left": "باقی گنجائش",
   "Current price": "موجودہ قیمت",

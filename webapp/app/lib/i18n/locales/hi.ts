@@ -2085,6 +2085,7 @@ const dict: TranslationDictionary = {
   "Price range": "कीमत रेंज",
   "Band TVL": "बैंड TVL",
   "Liquidation bonus": "लिक्विडेशन बोनस",
+  "Bonus": "बोनस",
   "Capacity used": "उपयोग की गई क्षमता",
   "Capacity left": "बची क्षमता",
   "Current price": "मौजूदा कीमत",

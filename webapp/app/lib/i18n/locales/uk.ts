@@ -1912,6 +1912,7 @@ const dict: TranslationDictionary = {
   "Price range": "Ціновий діапазон",
   "Band TVL": "TVL діапазону",
   "Liquidation bonus": "Бонус ліквідатора",
+  "Bonus": "Бонус",
   "Capacity used": "Використано ліміту",
   "Capacity left": "Залишок ліміту",
   "Current price": "Поточна ціна",

@@ -1913,6 +1913,7 @@ const dict: TranslationDictionary = {
   "Price range": "මිල පරාසය",
   "Band TVL": "Band TVL",
   "Liquidation bonus": "ද්‍රවීකරණ ප්‍රසාද දීමනාව",
+  "Bonus": "ප්‍රසාද",
   "Capacity used": "භාවිත කළ ධාරිතාව",
   "Capacity left": "ඉතිරි ධාරිතාව",
   "Current price": "වත්මන් මිල",

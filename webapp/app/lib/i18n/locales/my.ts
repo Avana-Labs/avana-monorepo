@@ -1912,6 +1912,7 @@ const dict: TranslationDictionary = {
   "Price range": "စျေးနှုန်း အပိုင်းအခြား",
   "Band TVL": "Band TVL",
   "Liquidation bonus": "အတင်းရောင်းချ ဆုကြေး",
+  "Bonus": "ဆုကြေး",
   "Capacity used": "သုံးပြီး ပမာဏ",
   "Capacity left": "ကျန် ပမာဏ",
   "Current price": "လက်ရှိ စျေးနှုန်း",

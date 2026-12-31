@@ -1912,6 +1912,7 @@ const dict: TranslationDictionary = {
   "Price range": "Iyakar farashi",
   "Band TVL": "TVL na band",
   "Liquidation bonus": "Ladar sayarwar tilas",
+  "Bonus": "Lada",
   "Capacity used": "Ƙarfin da aka yi amfani",
   "Capacity left": "Ragowar ƙarfi",
   "Current price": "Farashin yanzu",

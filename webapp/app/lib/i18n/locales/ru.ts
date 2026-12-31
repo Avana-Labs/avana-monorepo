@@ -2100,6 +2100,7 @@ const dict: TranslationDictionary = {
   "Price range": "Диапазон цен",
   "Band TVL": "TVL полосы",
   "Liquidation bonus": "Бонус ликвидации",
+  "Bonus": "Бонус",
   "Capacity used": "Использованная ёмкость",
   "Capacity left": "Оставшаяся ёмкость",
   "Current price": "Текущая цена",

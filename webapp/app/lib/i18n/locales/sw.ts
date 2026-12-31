@@ -1912,6 +1912,7 @@ const dict: TranslationDictionary = {
   "Price range": "Wigo wa bei",
   "Band TVL": "TVL ya wigo",
   "Liquidation bonus": "Bonasi ya ufilisi",
+  "Bonus": "Bonasi",
   "Capacity used": "Uwezo uliotumika",
   "Capacity left": "Uwezo uliobaki",
   "Current price": "Bei ya sasa",

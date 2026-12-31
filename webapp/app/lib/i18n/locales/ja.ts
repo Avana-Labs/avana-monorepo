@@ -2119,6 +2119,7 @@ const dict: TranslationDictionary = {
   "Price range": "価格範囲",
   "Band TVL": "バンドのTVL",
   "Liquidation bonus": "清算ボーナス",
+  "Bonus": "ボーナス",
   "Capacity used": "使用済み容量",
   "Capacity left": "残り容量",
   "Current price": "現在価格",

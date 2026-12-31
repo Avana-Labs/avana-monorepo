@@ -1912,6 +1912,7 @@ const dict: TranslationDictionary = {
   "Price range": "Khoảng giá",
   "Band TVL": "TVL dải",
   "Liquidation bonus": "Thưởng thanh lý",
+  "Bonus": "Thưởng",
   "Capacity used": "Hạn mức đã dùng",
   "Capacity left": "Hạn mức còn lại",
   "Current price": "Giá hiện tại",

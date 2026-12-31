@@ -1912,6 +1912,7 @@ const dict: TranslationDictionary = {
   "Price range": "ຊ່ວງລາຄາ",
   "Band TVL": "TVL ຂອງແຖບ",
   "Liquidation bonus": "ໂບນັດການຊຳລະບັນຊີ",
+  "Bonus": "ໂບນັດ",
   "Capacity used": "ວົງເງິນທີ່ໃຊ້",
   "Capacity left": "ວົງເງິນທີ່ເຫຼືອ",
   "Current price": "ລາຄາປັດຈຸບັນ",

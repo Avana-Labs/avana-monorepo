@@ -2057,6 +2057,7 @@ const dict: TranslationDictionary = {
   "Price range": "가격 범위",
   "Band TVL": "밴드 TVL",
   "Liquidation bonus": "청산 보너스",
+  "Bonus": "보너스",
   "Capacity used": "사용된 용량",
   "Capacity left": "남은 용량",
   "Current price": "현재 가격",

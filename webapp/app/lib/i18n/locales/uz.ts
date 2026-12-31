@@ -1912,6 +1912,7 @@ const dict: TranslationDictionary = {
   "Price range": "Narx diapazoni",
   "Band TVL": "Diapazon TVL",
   "Liquidation bonus": "Likvidatsiya bonusi",
+  "Bonus": "Bonus",
   "Capacity used": "Ishlatilgan hajm",
   "Capacity left": "Qolgan hajm",
   "Current price": "Joriy narx",

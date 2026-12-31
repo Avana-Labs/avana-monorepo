@@ -1912,6 +1912,7 @@ const dict: TranslationDictionary = {
   "Price range": "טווח מחירים",
   "Band TVL": "TVL ברצועה",
   "Liquidation bonus": "בונוס ליקווידציה",
+  "Bonus": "בונוס",
   "Capacity used": "קיבולת בשימוש",
   "Capacity left": "קיבולת שנותרה",
   "Current price": "מחיר נוכחי",
