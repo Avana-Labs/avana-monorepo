@@ -30,7 +30,9 @@ export function borrowSpokeLabel(label: string): string {
 
 /** The address segment of a Spoke's shown name: "Uniswap v3 Blue-Chip LPs" → "uniswap-v3-blue-chip". */
 export function spokeSegment(label: string, product: "borrow" | "loop"): string {
-  const shown = product === "borrow" ? borrowSpokeLabel(label) : label.trim();
+  // A Loop Spoke shown as "Uniswap v4 Leverage Blue-Chip" keeps the address its on-chain name gives ("…-loop-blue-chip"),
+  // so links stay the same on every network and after the rename.
+  const shown = product === "borrow" ? borrowSpokeLabel(label) : label.trim().replace(/\bLeverage\b/i, "Loop");
   return slugify(shown.replace(/\s+LPs?$/i, ""));
 }
 
