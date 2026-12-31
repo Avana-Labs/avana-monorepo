@@ -78,7 +78,7 @@ function OverviewRow({
   pending?: boolean
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 text-[15px] leading-5">
+    <div className="flex items-center justify-between gap-3 text-[13px] leading-5">
       {/* The label is never cut: a long amount shrinks beside it. */}
       <dt className="shrink-0 whitespace-nowrap text-muted-foreground">{label}</dt>
       <dd
@@ -152,7 +152,7 @@ export function PortfolioOverview({
       <h2 id="portfolio2-overview-title" className="sr-only">
         {t("Overview")}
       </h2>
-      <dl className="mb-0 mt-6 flex flex-1 flex-col justify-between gap-3.5 border-t border-border pt-5 lg:mt-7">
+      <dl className="mb-0 mt-5 space-y-2.5 border-t border-border pt-4">
         <OverviewRow
           label={t("Unrealized P/L")}
           pending={pending || pnlPending}
