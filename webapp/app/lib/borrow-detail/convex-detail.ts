@@ -397,6 +397,7 @@ async function getPoolDetailFromConvexUncached(id: string): Promise<PoolDetail |
       keyStatistics: buildPoolKeyStatistics(
         baseQuickStats.find((stat) => stat.id === "price"),
         keyStats ?? null,
+        row.dexLabel || row.venue,
       ),
       // heroFeed / heroBorrowedFeed / heroUtilizationFeed are set by the page from the cached hero series loaded by the page.
       transactions: (transactions as typeof detail.transactions | null) ?? [],
