@@ -14,6 +14,18 @@ import JA from "./locales/ja"
 import KO from "./locales/ko"
 import PT from "./locales/pt"
 import RU from "./locales/ru"
+import ZH_TW from "./locales/zh-tw"
+import BN from "./locales/bn"
+import UR from "./locales/ur"
+import FA from "./locales/fa"
+import SW from "./locales/sw"
+import VI from "./locales/vi"
+import HA from "./locales/ha"
+import IT from "./locales/it"
+import TH from "./locales/th"
+import PL from "./locales/pl"
+import UK from "./locales/uk"
+import HE from "./locales/he"
 
 export type { TranslationDictionary } from "./types"
 
@@ -38,6 +50,18 @@ export const TRANSLATIONS: Partial<Record<LanguageCode, TranslationDictionary>> 
   KO,
   PT,
   RU,
+  ZH_TW,
+  BN,
+  UR,
+  FA,
+  SW,
+  VI,
+  HA,
+  IT,
+  TH,
+  PL,
+  UK,
+  HE,
 }
 
 /** Synchronous, all-locales translator. Behaviour matches the per-locale

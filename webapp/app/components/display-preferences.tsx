@@ -23,21 +23,34 @@ const STORAGE_KEY = "avana-show-dollar-amounts"
 const LANGUAGE_STORAGE_KEY = "avana-language"
 const CURRENCY_STORAGE_KEY = "avana-currency"
 
+/** The website's languages, in its order (by number of speakers). */
 export const LANGUAGE_OPTIONS = [
   { code: "EN", label: "English" },
-  { code: "ZH", label: "Chinese" },
+  { code: "ZH", label: "Simplified Chinese" },
+  { code: "ZH_TW", label: "Traditional Chinese" },
+  { code: "HI", label: "Hindi" },
   { code: "ES", label: "Spanish" },
   { code: "AR", label: "Arabic" },
-  { code: "DE", label: "German" },
-  { code: "HI", label: "Hindi" },
-  { code: "TR", label: "Turkish" },
-  { code: "NL", label: "Dutch" },
   { code: "FR", label: "French" },
-  { code: "ID", label: "Indonesian" },
-  { code: "JA", label: "Japanese" },
-  { code: "KO", label: "Korean" },
+  { code: "BN", label: "Bengali" },
   { code: "PT", label: "Portuguese" },
   { code: "RU", label: "Russian" },
+  { code: "UR", label: "Urdu" },
+  { code: "ID", label: "Indonesian" },
+  { code: "DE", label: "German" },
+  { code: "JA", label: "Japanese" },
+  { code: "FA", label: "Persian" },
+  { code: "SW", label: "Swahili" },
+  { code: "VI", label: "Vietnamese" },
+  { code: "TR", label: "Turkish" },
+  { code: "KO", label: "Korean" },
+  { code: "HA", label: "Hausa" },
+  { code: "IT", label: "Italian" },
+  { code: "TH", label: "Thai" },
+  { code: "PL", label: "Polish" },
+  { code: "UK", label: "Ukrainian" },
+  { code: "NL", label: "Dutch" },
+  { code: "HE", label: "Hebrew" },
 ] as const
 
 export const CURRENCY_OPTIONS = [
@@ -58,6 +71,14 @@ export const CURRENCY_OPTIONS = [
 ] as const
 
 export type LanguageCode = (typeof LANGUAGE_OPTIONS)[number]["code"]
+
+/** An older stored value as today's code: "ES-MX" is Spanish, "ZH-TW" and "ZH-HK" Traditional Chinese, any other "ZH-…" Simplified. */
+function migrateLanguage<T extends string | null | undefined>(stored: T): T | "ES" | "ZH" | "ZH_TW" {
+  if (stored?.startsWith("ES-")) return "ES"
+  if (stored === "ZH-TW" || stored === "ZH-HK") return "ZH_TW"
+  if (stored?.startsWith("ZH-")) return "ZH"
+  return stored
+}
 export type CurrencyCode = (typeof CURRENCY_OPTIONS)[number]["code"]
 
 type DisplayPreferencesContextValue = {
@@ -141,11 +162,7 @@ export function DisplayPreferencesProvider({
     if (storedValue === "true") {
       setShowDollarAmountsState(true)
     }
-    const migratedLanguage = storedLanguage?.startsWith("ES-")
-      ? "ES"
-      : storedLanguage?.startsWith("ZH-")
-        ? "ZH"
-        : storedLanguage
+    const migratedLanguage = migrateLanguage(storedLanguage)
     if (migratedLanguage && LANGUAGE_OPTIONS.some((option) => option.code === migratedLanguage)) {
       // The formatters first, as for the currency below: the re-render this state change starts must already format in the stored language, or figures built in it keep English digits beside the ones built later.
       setActiveLocale(migratedLanguage as LanguageCode)
@@ -255,11 +272,7 @@ export function DisplayPreferencesProvider({
       }
 
       if (event.key === LANGUAGE_STORAGE_KEY) {
-        const migratedLanguage = event.newValue.startsWith("ES-")
-          ? "ES"
-          : event.newValue.startsWith("ZH-")
-            ? "ZH"
-            : event.newValue
+        const migratedLanguage = migrateLanguage(event.newValue)
         if (!LANGUAGE_OPTIONS.some((option) => option.code === migratedLanguage)) return
         const next = migratedLanguage as LanguageCode
         setActiveLocale(next)

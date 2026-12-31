@@ -1,4 +1,5 @@
 import { getActiveLocale } from "@/app/lib/currency/active-rate"
+import { isRtlLocale } from "@/app/lib/i18n/language-html-lang"
 
 /** A locale's thousands and decimal separators: "," and "." in English, "." and "," in German, a narrow space and "," in French. */
 export type LocaleSeparators = { group: string; decimal: string }
@@ -37,7 +38,7 @@ export function parseLocaleNumber(text: string | null | undefined, locale: strin
 
 /** A figure that starts with a sign or ends with "×", held left to right in a right-to-left page: Arabic read "+0.39%" as "0.39%+", "-$5" as "$5-" and "3.56×" as "×3.56", since the bidi algorithm moves a sign beside digits to the paragraph's side. */
 export function bidiFigure(text: string, locale: string = getActiveLocale()): string {
-  if (!locale.startsWith("ar") || !/^[+\-−<>~≈]|[×x]$/.test(text)) return text
+  if (!isRtlLocale(locale) || !/^[+\-−<>~≈]|[×x]$/.test(text)) return text
   return `\u2066${text}\u2069`
 }
 

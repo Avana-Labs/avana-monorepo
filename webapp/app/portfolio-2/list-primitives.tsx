@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 import { TokenBubble } from "@/app/borrow/components/atoms"
 import type { BorrowAssetVisual } from "@/app/lib/data/borrow-domain"
 import { getActiveLocale } from "@/app/lib/currency/active-rate"
+import { isRtlLocale } from "@/app/lib/i18n/language-html-lang"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { LIST_ROW_ICON } from "@/app/lib/ui/list-row"
 import { ASSET_ICON_CLASS, SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
@@ -23,7 +24,7 @@ export function ListHeading({ title, note }: { title: string; note?: ReactNode }
 }
 
 export function noteFigure(figure: string): string {
-  return getActiveLocale().startsWith("ar") ? `\u2066${figure}\u2069` : figure
+  return isRtlLocale(getActiveLocale()) ? `\u2066${figure}\u2069` : figure
 }
 
 export function PairIcon({ visuals }: { visuals: readonly [BorrowAssetVisual, BorrowAssetVisual] }) {

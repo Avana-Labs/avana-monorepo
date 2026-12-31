@@ -3,6 +3,7 @@
 import { Check } from "@/app/components/icons"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { LANGUAGE_OPTIONS, useLocaleDisplayPreferences } from "@/app/components/display-preferences"
+import { LANGUAGE_HTML_LANG } from "@/app/lib/i18n/language-html-lang"
 import { LANGUAGE_NATIVE_NAMES, LanguageFlag } from "@/app/components/language-flag"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
@@ -35,7 +36,7 @@ export function LanguageMenu({ control }: { control: PanelControl }) {
           >
             <span className="flex items-center gap-2.5">
               <LanguageFlag code={option.code} className="size-4 shrink-0" />
-              <span lang={option.code.toLowerCase()}>{LANGUAGE_NATIVE_NAMES[option.code]}</span>
+              <span lang={LANGUAGE_HTML_LANG[option.code]}>{LANGUAGE_NATIVE_NAMES[option.code]}</span>
             </span>
             {option.code === language ? <Check className="text-brand" aria-label={t("Selected")} /> : null}
           </DropdownMenuItem>

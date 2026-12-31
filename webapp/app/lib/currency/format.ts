@@ -1,6 +1,7 @@
 import type { CurrencyCode } from "@/app/components/display-preferences"
 import { compactUnit } from "@/app/lib/compact-unit"
 import { getActiveLocale, getCompactNumbers } from "@/app/lib/currency/active-rate"
+import { isRtlLocale } from "@/app/lib/i18n/language-html-lang"
 import { currencySymbolFor, exchangeRateFor, ZERO_DECIMAL_CURRENCIES } from "@/app/lib/currency/rates"
 import { bidiFigure } from "@/app/lib/currency/locale-digits"
 
@@ -170,7 +171,7 @@ const LONE_FIGURE = /^[+\-−<>~≈]?\$?[\p{Nd}.,٫٬\u00a0\u202f]*\p{Nd}[KMB%×
 export function localizeFigureLabel(label: string): string {
   const locale = getActiveLocale()
   if (locale.startsWith("en")) return label
-  if (locale.startsWith("ar")) {
+  if (isRtlLocale(locale)) {
     const figure = localizeDigits(label)
     return LONE_FIGURE.test(figure) ? bidiFigure(figure, locale) : figure
   }

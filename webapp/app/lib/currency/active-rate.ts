@@ -1,6 +1,6 @@
 import type { CurrencyCode, LanguageCode } from "@/app/components/display-preferences"
 import { currencySymbolFor, exchangeRateFor, ZERO_DECIMAL_CURRENCIES } from "@/app/lib/currency/rates"
-import { LANGUAGE_HTML_LANG } from "@/app/lib/i18n/language-html-lang"
+import { LANGUAGE_HTML_LANG, isRtlLocale } from "@/app/lib/i18n/language-html-lang"
 
 /**
  * Module-level "active currency" that the shared USD formatters read so a single
@@ -66,8 +66,8 @@ export function toActive(usdValue: number): number {
 export function withCurrencySymbol(value: number, formattedAbs: string): string {
   const negative = value < 0 && /[1-9]/.test(formattedAbs)
   const text = `${negative ? "-" : ""}${active.symbol}${formattedAbs}`
-  // Arabic: held left to right, never "$5-" or "7.4M$" (locale-digits bidiFigure; inlined, as that module reads this one).
-  return getActiveLocale().startsWith("ar") ? `\u2066${text}\u2069` : text
+  // Right to left (Arabic, Persian, Urdu, Hebrew): held left to right, never "$5-" or "7.4M$" (locale-digits bidiFigure; inlined, as that module reads this one).
+  return isRtlLocale(getActiveLocale()) ? `\u2066${text}\u2069` : text
 }
 
 /**

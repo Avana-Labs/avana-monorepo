@@ -15,6 +15,7 @@ import {
 import { PANEL_SEPARATOR_CLASS } from "@/app/components/card-surface-tokens"
 import { CurrencyFlag } from "@/app/components/currency-flag"
 import { CURRENCY_OPTIONS, LANGUAGE_OPTIONS, useLocaleDisplayPreferences } from "@/app/components/display-preferences"
+import { LANGUAGE_HTML_LANG } from "@/app/lib/i18n/language-html-lang"
 import { LANGUAGE_NATIVE_NAMES, LanguageFlag } from "@/app/components/language-flag"
 import { useTheme, type Theme } from "@/app/components/theme-provider"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -141,7 +142,7 @@ export function HeaderMoreSheet({ control }: { control: PanelControl }) {
           LANGUAGE_OPTIONS.map((option) => ({
             id: option.code,
             label: LANGUAGE_NATIVE_NAMES[option.code],
-            lang: option.code.toLowerCase(),
+            lang: LANGUAGE_HTML_LANG[option.code],
             icon: <LanguageFlag code={option.code} className="size-5 shrink-0" />,
           })),
           language,

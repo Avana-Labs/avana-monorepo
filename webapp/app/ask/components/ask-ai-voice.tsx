@@ -19,10 +19,14 @@ export const ASK_AI_PENDING_PROPOSAL = "__avanaAskAIPendingProposal"
 /** The speech engine's locale for the app language (`html lang`): "fr" → "fr-FR". */
 const SPEECH_LOCALES: Record<string, string> = {
   en: "en-US", zh: "zh-CN", es: "es-ES", ar: "ar-SA", de: "de-DE", hi: "hi-IN", tr: "tr-TR",
-  nl: "nl-NL", fr: "fr-FR", id: "id-ID", ja: "ja-JP", ko: "ko-KR", pt: "pt-BR", ru: "ru-RU",
+  nl: "nl-NL", fr: "fr-FR", id: "id-ID", ja: "ja-JP", ko: "ko-KR", pt: "pt-BR", ru: "ru-RU", bn: "bn-BD",
+  ur: "ur-PK", fa: "fa-IR", sw: "sw-KE", vi: "vi-VN", ha: "ha-NG", it: "it-IT", th: "th-TH", pl: "pl-PL", uk: "uk-UA",
+  he: "he-IL",
 }
 export function speechLocale(htmlLang: string | undefined | null) {
-  const base = (htmlLang || "en").toLowerCase().split("-")[0]
+  const tag = (htmlLang || "en").toLowerCase()
+  if (tag.startsWith("zh-hant")) return "zh-TW"
+  const base = tag.split("-")[0]
   return SPEECH_LOCALES[base] ?? "en-US"
 }
 
