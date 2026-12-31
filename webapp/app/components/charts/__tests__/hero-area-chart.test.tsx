@@ -1,6 +1,7 @@
 
 import { describe, expect, it } from "vitest"
 import { axisTicksUnderPill, buildHeroAreaGeometry, dateLabelSpace, HERO_Y_PILL_CLEARANCE } from "../hero-area-chart"
+import { heroAxisFormatter } from "../market-hero-chart"
 
 describe("value axis labels under the value pill", () => {
   const series = Array.from({ length: 30 }, (_, index) => ({ time: index * 86_400_000, value: 900_000 + index * 5_000, label: `d${index}` }))
@@ -37,6 +38,27 @@ describe("HeroAreaChart", () => {
     expect(new Set(labels).size).toBe(labels.length)
     expect(geometry.min).toBeLessThanOrEqual(44_200)
     expect(geometry.max).toBeGreaterThanOrEqual(44_202)
+  })
+})
+
+describe("percent axis labels", () => {
+  const percentAxis = (values: number[]) =>
+    buildHeroAreaGeometry(
+      values.map((value, index) => ({ time: index * 86_400_000, value, label: `d${index}` })),
+      1_200,
+      310,
+      "1M",
+      heroAxisFormatter("percent", false),
+    ).axisTicks.map((tick) => tick.label)
+
+  it("gives every tick one precision on an axis that crosses 10%", () => {
+    const labels = percentAxis([12, 18, 25, 31])
+    expect(labels.some((label) => /\./.test(label))).toBe(false)
+    expect(new Set(labels).size).toBe(labels.length)
+  })
+
+  it("keeps one decimal on an axis under 10%", () => {
+    expect(percentAxis([1.2, 1.8, 2.4]).every((label) => /\.\d%$/.test(label))).toBe(true)
   })
 })
 

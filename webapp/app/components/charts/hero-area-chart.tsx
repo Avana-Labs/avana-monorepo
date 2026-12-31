@@ -14,7 +14,8 @@ type HeroAreaChartProps = {
   activeRange: ChartRangeOption
   height?: number
   formatValue?: (value: number) => string
-  formatYAxis?: (value: number) => string
+  /** `ticks` is every value on the axis, so one label can take the axis' precision. */
+  formatYAxis?: (value: number, ticks?: readonly number[]) => string
   gradientId?: string
   className?: string
   tone?: "positive" | "negative" | "neutral"
@@ -108,7 +109,7 @@ export function buildHeroAreaGeometry(
   width: number,
   height: number,
   activeRange: ChartRangeOption = "1D",
-  formatYAxis: (value: number) => string = (value) => String(Math.round(value)),
+  formatYAxis: (value: number, ticks?: readonly number[]) => string = (value) => String(Math.round(value)),
   domainMin?: number,
   domainMax?: number,
   axes = true,
@@ -148,8 +149,10 @@ export function buildHeroAreaGeometry(
   const yTickCount = width < 640 ? 5 : 6
   const tickValuesOf = (low: number, high: number) =>
     Array.from({ length: yTickCount }, (_, index) => high - (Math.max(1, high - low) * index) / (yTickCount - 1))
-  const repeatsLabels = (low: number, high: number) =>
-    new Set(tickValuesOf(low, high).map(formatYAxis)).size < yTickCount
+  const repeatsLabels = (low: number, high: number) => {
+    const ticks = tickValuesOf(low, high)
+    return new Set(ticks.map((value) => formatYAxis(value, ticks))).size < yTickCount
+  }
   // A flat series of large values ($44.2K ± a few dollars) gives ticks closer together than the axis label's precision, so every label read the same.
   for (let step = 0; step < 32 && repeatsLabels(min, max) && (domainMin === undefined || !maxFixed); step++) {
     const half = Math.max(1, max - min)
@@ -164,7 +167,7 @@ export function buildHeroAreaGeometry(
     .map((value) => ({
       value,
       y: top + ((max - value) / range) * plotHeight,
-      label: formatYAxis(value),
+      label: formatYAxis(value, tickValues),
     }))
     .filter((tick, index, all) => all.findIndex((other) => other.label === tick.label) === index)
   // Position points by timestamp so a gap in the data (e.g. a stale tail) shows as real spacing rather than being evenly compressed by index.

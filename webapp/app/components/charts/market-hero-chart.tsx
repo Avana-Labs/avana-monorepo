@@ -26,9 +26,12 @@ const NO_POINTS: ChartPoint[] = []
  * axis is masked too — otherwise the chart still leaks the portfolio magnitude via
  * its "$40.7K" gridline labels while the headline reads "••••".
  */
-export function heroAxisFormatter(valueFormat: ChartValueFormat, hideValue: boolean): (value: number) => string {
+export function heroAxisFormatter(
+  valueFormat: ChartValueFormat,
+  hideValue: boolean,
+): (value: number, ticks?: readonly number[]) => string {
   if (hideValue) return () => HERO_AXIS_MASK
-  return (value: number) => formatChartAxis(valueFormat, value)
+  return (value: number, ticks?: readonly number[]) => formatChartAxis(valueFormat, value, ticks)
 }
 
 const HeroAreaChart = dynamic(() => import("./hero-area-chart").then((mod) => mod.HeroAreaChart), {
