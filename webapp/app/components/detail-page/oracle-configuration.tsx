@@ -365,6 +365,8 @@ export function OracleConfigurationSection({
       : ""
   const contract = oracle.oracleContract
   const perThousand = lpPerThousand(oracle)
+  // An LP's price reads "per $1,000 of" its pair once read; while it loads the unit already says so, under the bar.
+  const perThousandUnit = perThousand.perThousand || (loading && lp)
 
   return (
     <section aria-label={t("Oracle configuration")} className="space-y-6" data-testid="oracle-configuration">
@@ -390,7 +392,7 @@ export function OracleConfigurationSection({
           <Label text="Oracle Price" help={HELP.oraclePrice} />
           <PriceFigure
             value={perThousand.value}
-            unit={perThousand.perThousand ? t("$1,000 of {pair}").replace("{pair}", oracle.symbol) : oracle.symbol}
+            unit={perThousandUnit ? t("$1,000 of {pair}").replace("{pair}", oracle.symbol) : oracle.symbol}
             loading={loading}
             usd={perThousand.perThousand}
           />
