@@ -183,5 +183,17 @@ describe("network mode bootstrap", () => {
       run("sandbox")
       expect(replace).not.toHaveBeenCalled()
     })
+
+    it("keeps a phone on Swap", () => {
+      localStorage.setItem(LAST_VISIT_MODE_STORAGE_KEY, "sandbox")
+      openRoot("navigate")
+      const matchMedia = vi.fn((query: string) => ({ matches: query === "(max-width: 767px)" }) as MediaQueryList)
+      vi.stubGlobal("matchMedia", matchMedia)
+      run("sandbox")
+      vi.unstubAllGlobals()
+      expect(matchMedia).toHaveBeenCalled()
+      expect(replace).not.toHaveBeenCalled()
+      expect(sessionStorage.getItem(NETWORK_MODE_STORAGE_KEY)).toBe("sandbox")
+    })
   })
 })
