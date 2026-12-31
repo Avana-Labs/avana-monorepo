@@ -210,13 +210,14 @@ export function SpokeDistributionSection({
               <PhoneFigureColumnCell className={DETAIL_CELL_CLASS}>
                 <span className={DETAIL_FIGURE_CLASS}>{money(umbrella.stakedUsd ?? 0)}</span>
               </PhoneFigureColumnCell>
-              <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, "hidden px-2 sm:table-cell")} />
+              <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, "hidden px-2 md:table-cell lg:hidden xl:table-cell")} />
               {/* Umbrella borrows nothing: its cover reads across the figure columns, never as a Borrowed figure. Three
-                  columns where Draw cap shows (md, and xl beside the sidebar), two elsewhere. */}
-              {(["hidden md:table-cell lg:hidden xl:table-cell", "hidden sm:table-cell md:hidden lg:table-cell xl:hidden"] as const).map((show, i) => (
+                  columns where Draw cap shows (md, and xl beside the sidebar); elsewhere it takes the empty Share column
+                  too, so "$251.85K staked as cover" stays on one line (two columns wrapped it at 1024). */}
+              {(["hidden md:table-cell lg:hidden xl:table-cell", "hidden sm:table-cell md:hidden lg:table-cell xl:hidden"] as const).map((show) => (
                 <td
                   key={show}
-                  colSpan={i === 0 ? 3 : 2}
+                  colSpan={3}
                   className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_LAST_CLASS, "pl-2 pr-4", show)}
                 >
                   <span className={DETAIL_FIGURE_CLASS}>{money(umbrella.stakedUsd ?? 0)}</span>{" "}
