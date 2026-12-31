@@ -3649,6 +3649,9 @@ const dict: TranslationDictionary = {
   "Keep your chat from before you signed in?": "¿Conservar tu chat de antes de iniciar sesión?",
   "Keep": "Conservar",
   "Not now": "Ahora no",
+  "Token": "Token",
+  "View all tokens": "Ver todos los tokens",
+  "View all pools": "Ver todos los pools",
 }
 
 export default dict

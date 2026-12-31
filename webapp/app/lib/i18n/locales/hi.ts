@@ -3572,6 +3572,9 @@ const dict: TranslationDictionary = {
   "Keep your chat from before you signed in?": "साइन इन करने से पहले की अपनी चैट रखें?",
   "Keep": "रखें",
   "Not now": "अभी नहीं",
+  "Token": "टोकन",
+  "View all tokens": "सभी टोकन देखें",
+  "View all pools": "सभी पूल देखें",
 }
 
 export default dict

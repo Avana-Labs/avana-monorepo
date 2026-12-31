@@ -3585,6 +3585,9 @@ const dict: TranslationDictionary = {
   "Keep your chat from before you signed in?": "Сохранить ваш чат, созданный до входа?",
   "Keep": "Сохранить",
   "Not now": "Не сейчас",
+  "Token": "Токен",
+  "View all tokens": "Все токены",
+  "View all pools": "Все пулы",
 }
 
 export default dict

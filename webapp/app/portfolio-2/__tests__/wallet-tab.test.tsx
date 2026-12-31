@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { cleanup, render, screen, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import type { CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
@@ -32,6 +32,7 @@ vi.mock("@/app/lib/currency/use-currency", () => ({
       Math.abs(value) >= 1000 ? `$${Math.round(value).toLocaleString("en-US")}` : `$${value.toFixed(2)}`,
     price: (value: number) => `$${value.toFixed(2)}`,
     compact: (value: number) => `$${value}`,
+    ctx: { currency: "USD", rate: 1, symbol: "$" },
   }),
 }))
 vi.mock("@/app/lib/prices/token-prices-context", async (importOriginal) => {
@@ -106,7 +107,7 @@ import { actionLinkState } from "@/app/lib/action-system/action-links"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { depositApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { formatApy } from "@/app/lib/format"
-import { collateralPremiumApyPct, collateralPremiumLabel } from "@/app/lib/borrow-market-rows"
+import { collateralPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { installMarketAddresses } from "@/app/lib/market-address/book"
 
 // The pool the Pledge link names, so its address carries the pool's name.
@@ -175,19 +176,27 @@ function band(overrides: Partial<CollateralMarketDoc> = {}): CollateralMarketDoc
   }
 }
 
-/** The table row that holds `text`. */
+/** The table row that holds `text` (a figure's cents are drawn apart, so its whole text is read). */
 function rowWith(text: string) {
-  return screen.getAllByText(text)[0].closest("tr") as HTMLElement
+  return screen.getAllByRole("row").find((row) => row.textContent?.includes(text)) as HTMLElement
+}
+
+/** A row's Unrealized P/L: its dollar line and the arrow and percent under it. */
+function pnlOf(row: HTMLElement) {
+  const change = within(row).queryByTestId("holdings-pnl-change")
+  const cell = row.querySelector("td:last-child") as HTMLElement
+  return { amount: cell.firstElementChild?.textContent ?? "", change: change?.textContent ?? null }
 }
 
 /** The stat whose label is `label`: its label over its value. */
 function statText(label: string) {
-  return screen.getByText(label).parentElement?.textContent ?? ""
+  const stat = screen.getAllByText(label).find((node) => !node.closest("table"))
+  return stat?.parentElement?.textContent ?? ""
 }
 
 describe("Portfolio 2 WalletTab", () => {
 
-  it("lists unpledged LPs only, each with its range, LTV, risk premium, range status and Pledge", () => {
+  it("lists unpledged LPs only, each with its range, Max LTV, value and range status, opening its Pledge", () => {
     state.balances = [usdc, lp(), lp({ id: "lp-pledged", amount: 1, valueUsd: 900, sourceType: "borrow_collateral_pledged" })]
     state.markets = {
       "weth-usdc-full": {
@@ -203,39 +212,35 @@ describe("Portfolio 2 WalletTab", () => {
     }
     state.bands = [band(), band({ slug: "weth-usdc-custom", marketId: "2", kind: "custom-range", bandLower: -100, bandUpper: 100 })]
     renderTab()
-    expect(screen.getByText("Unpledged LP · $700.00")).toBeTruthy()
+    expect(screen.getByRole("heading", { name: "Pools · $700.00" })).toBeTruthy()
+    expect(screen.getByText("1 position")).toBeTruthy()
     // The band markets are read once the wallet holds an LP.
     expect(state.queryArgs).toContainEqual({})
     const row = rowWith("WETH / USDC")
-    // Two lines (lp-row-final): the pair, then the venue's logo and the pool's kind with its range, so same-pair rows
-    // read apart.
-    const asset = within(row).getByTestId("portfolio2-lp-asset")
-    expect(within(asset).getByText("v3 · Full range")).toBeTruthy()
-    expect(within(asset).getByTestId("portfolio2-venue-icon").getAttribute("src")).toContain("uni")
+    // Two lines: the pair, then the pool's kind with its range, so same-pair rows read apart.
+    expect(within(row).getByText("v3 · Full range")).toBeTruthy()
     // Max LTV is the band's safe borrow limit, as the Borrow tables read it: its 75% LTV held under its 80% liquidation
-    // threshold / 1.10 (72.7%, shown 72%), never the factor / 1.10 of the balance row (68%). The premium reads as the
-    // APY it adds to a borrow, the borrow rates' green "+X%", never its share of the rate ("Premium 35%").
+    // threshold / 1.10 (72.7%, shown 72%), never the factor / 1.10 of the balance row (68%). One fact per column: no
+    // risk premium under it.
     expect(within(row).getByText("72%")).toBeTruthy()
-    const premium = collateralPremiumLabel(3_500, 4)!
-    expect(premium.replace(/[\u2066-\u2069]/g, "")).toBe(`+${collateralPremiumApyPct(4, 3_500).toFixed(2)}%`)
-    expect(within(row).getByText(premium)).toBeTruthy()
-    expect(within(row).queryByText(/Premium/)).toBeNull()
-    expect(within(row).getByText("$700.00")).toBeTruthy()
+    expect(within(row).queryByText(collateralPremiumLabel(3_500, 4)!)).toBeNull()
+    expect(row.textContent).toContain("$700.00")
+    // No P/L to read: the range says so, in the P/L column.
     expect(within(row).getByText("In range")).toBeTruthy()
-    const pledge = within(row).getByRole("link", { name: "Pledge" }).getAttribute("href")!
+    // The whole row opens its Pledge; no button inside it.
+    expect(within(row).queryByRole("button")).toBeNull()
+    const pledge = within(row).getByRole("link", { name: /^Pledge/ }).getAttribute("href")!
     expect(pledge).toBe("/borrow/sandbox/collateral/test-full/weth-usdc?action=pledge")
     expect(actionLinkState(pledge)).toEqual({ market: "weth-usdc-full", return: "/portfolio?tab=wallet" })
     // The pledged LP belongs to the Borrow tab.
     expect(screen.queryByText("$900.00")).toBeNull()
     const tables = screen.getAllByRole("table")
     expect(tables).toHaveLength(2)
-    // The LP table numbers its rows as every table does, and reads the premium under the LTV.
     expect(within(tables[1]!).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
-      "#",
       "Pool",
-      "LTV / Risk",
+      "Max LTV",
       "Value",
-      "Quick actions",
+      "Unrealized P/L",
     ])
   })
 
@@ -265,6 +270,36 @@ describe("Portfolio 2 WalletTab", () => {
     state.balances = [lp({ id: "lp-custom", sourcePositionId: "weth-usdc-custom", assetId: "weth-usdc-custom", inRange: true })]
     renderTab()
     expect(within(rowWith("WETH / USDC")).getByText("In range")).toBeTruthy()
+  })
+
+  it("heads the Tokens table with its total and count, and lines its figures up on the right", () => {
+    state.balances = [usdc, weth]
+    renderTab()
+    expect(screen.getByRole("heading", { name: "Tokens · $4,300" })).toBeTruthy()
+    expect(screen.getByText("{count} tokens".replace("{count}", "2"))).toBeTruthy()
+    const table = screen.getAllByRole("table")[0]!
+    const headers = within(table).getAllByRole("columnheader")
+    expect(headers.map((cell) => cell.textContent)).toEqual(["Token", "Price", "APY", "Balance", "Value", "Unrealized P/L"])
+    // Every figure column and its header end on the right.
+    for (const header of headers.slice(1)) expect(header.className).toContain("text-end")
+    const wethRow = rowWith("Wrapped Ether")
+    // Its price, its balance with its symbol, and its value with the cents in grey.
+    expect(wethRow.textContent).toContain("$2000.00")
+    expect(wethRow.textContent).toContain("2.00 WETH")
+    const cents = within(wethRow).getAllByText(".00").map((node) => node.className)
+    expect(cents.some((name) => name.includes("text-muted-foreground"))).toBe(true)
+  })
+
+  it("shows the first five pools, then the rest in place from View all pools", () => {
+    state.balances = Array.from({ length: 7 }, (_, index) =>
+      lp({ id: `lp-${index}`, assetId: `pool-${index}`, sourcePositionId: `pool-${index}`, valueUsd: 700 - index }),
+    )
+    renderTab()
+    expect(screen.getAllByTestId("portfolio2-wallet-pool")).toHaveLength(5)
+    expect(screen.getByText("{count} positions".replace("{count}", "7"))).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "View all pools" }))
+    expect(screen.getAllByTestId("portfolio2-wallet-pool")).toHaveLength(7)
+    expect(screen.queryByRole("button", { name: "View all pools" })).toBeNull()
   })
 })
 
@@ -349,7 +384,8 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
     renderTab()
     expect(statText("Unrealized P/L")).toContain("+$1,000")
     const tokens = screen.getAllByTestId("portfolio2-wallet-token")
-    expect(tokens[0].textContent).toContain("▲ +$1000.00 · 33.33%")
+    // The dollar line with no "+", the arrow and percent under it.
+    expect(pnlOf(tokens[0]!)).toEqual({ amount: "$1000.00", change: "▲33.33%" })
   })
 
   // A Sandbox wallet is funded at the price of the moment it opens: its recorded basis alone reads "$0.00" on every row.
@@ -361,8 +397,8 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
     renderTab()
     const tokens = screen.getAllByTestId("portfolio2-wallet-token")
     // $4,000 now, $4,000 / 1.05 a day ago.
-    expect(tokens[0].textContent).toContain("▲ +$190.48 · 5.00%")
-    expect(tokens[1].textContent).toContain("• $0.00 · 0.00%")
+    expect(pnlOf(tokens[0]!)).toEqual({ amount: "$190.48", change: "▲5.00%" })
+    expect(pnlOf(tokens[1]!)).toEqual({ amount: "$0.00", change: "0.00%" })
     expect(statText("Unrealized P/L")).toContain("+$190.48")
   })
 
@@ -372,9 +408,9 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
     state.trends = { weth: [2_100, 2_000] }
     renderTab()
     const tokens = screen.getAllByTestId("portfolio2-wallet-token")
-    expect(tokens[0].textContent).toContain("▼ -$200.00 · 4.76%")
+    expect(pnlOf(tokens[0]!)).toEqual({ amount: "-$200.00", change: "▼4.76%" })
     // A USD stablecoin with no series and no live quote of its own reads unmoved, as its value is.
-    expect(tokens[1].textContent).toContain("• $0.00 · 0.00%")
+    expect(pnlOf(tokens[1]!)).toEqual({ amount: "$0.00", change: "0.00%" })
     expect(statText("Unrealized P/L")).toContain("-$200.00")
   })
 
@@ -383,8 +419,8 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
     state.balances = [{ ...weth, valueUsd: 4_000 }]
     state.trends = undefined
     renderTab()
-    expect(screen.getAllByTestId("portfolio2-wallet-token")[0].textContent).not.toContain("·")
-    expect(screen.getByText("Unrealized P/L")).toBeTruthy()
+    expect(pnlOf(screen.getAllByTestId("portfolio2-wallet-token")[0]!)).toEqual({ amount: "—", change: null })
+    expect(statText("Unrealized P/L")).toBeTruthy()
     expect(statText("Unrealized P/L")).not.toContain("$")
   })
 
@@ -406,7 +442,7 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
     renderTab()
     // $700 now: $350 of WETH worth $350 / 1.05 a day ago and $350 of USDC, so $16.67 up (2.44%).
     const pool = rowWith("$700.00")
-    expect(pool.textContent).toContain("▲ +$16.67 · 2.44%")
+    expect(pnlOf(pool)).toEqual({ amount: "$16.67", change: "▲2.44%" })
     expect(within(pool).queryByText("In range")).toBeNull()
     // An out-of-range LP says so, with no line.
     const out = rowWith("$500.00")
@@ -414,8 +450,8 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
     expect(out.textContent).not.toContain("▲")
     // 2 WETH now $4,000, a day ago $4,000 / 1.05: $190.48 up. With the LP's $16.67: $207.14 (the out-of-range LP has no line and adds nothing).
     const token = screen.getAllByTestId("portfolio2-wallet-token")[0]!
-    expect(token.textContent).toContain("▲ +$190.48 · 5.00%")
-    const lines = [token.textContent!, pool.textContent!].map((text) => Number(/▲ \+\$([\d.]+)/.exec(text)![1]))
+    expect(pnlOf(token)).toEqual({ amount: "$190.48", change: "▲5.00%" })
+    const lines = [token, pool].map((row) => Number(pnlOf(row).amount.replace("$", "")))
     const total = Number(/\+\$([\d.,]+)/.exec(statText("Unrealized P/L"))![1]!.replace(/,/g, ""))
     // Each figure rounds to the cent on its own: the sum of the rows' cents is within a cent of the total.
     expect(Math.abs(total - (lines[0]! + lines[1]!))).toBeLessThanOrEqual(0.01)
@@ -461,17 +497,18 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
     const headers = within(table).getAllByRole("columnheader").map((cell) => cell.textContent ?? "")
     expect(headers.findIndex((text) => text === "APY")).toBeLessThan(headers.findIndex((text) => text.startsWith("Balance")))
     const [wethRow, usdcRow] = screen.getAllByTestId("portfolio2-wallet-token")
-    // USDC: the market paying the most, its rate before the premium and the green premium under it.
+    // USDC: the market paying the most, its rate before the premium, on one line.
     const rate = depositApyFigures({ supplyApy: 0.0512, riskPremiumApy: 0.0041 }, 5.12)
     expect(usdcRow!.textContent).toContain(formatApy(rate.baseApyPct))
-    expect(within(usdcRow!).getByTestId("risk-premium-label")).toBeTruthy()
-    const deposit = within(usdcRow!).getAllByRole("link").find((link) => link.textContent?.includes("Deposit"))!
+    expect(within(usdcRow!).queryByTestId("risk-premium-label")).toBeNull()
+    // The whole row deposits it; no button inside the row.
+    const deposit = within(usdcRow!).getByRole("link", { name: /^Deposit/ })
     expect(deposit.getAttribute("href")).toBe(actionPagePath("lend", "deposit", { market: "usdc-main", return: "/portfolio?tab=wallet" }))
-    expect(within(usdcRow!).queryByText("Swap")).toBeNull()
+    expect(within(usdcRow!).queryByRole("link", { name: /^Swap/ })).toBeNull()
     // WETH's only market is paused: no APY, and its row still swaps.
     expect(wethRow!.textContent).toContain("—")
-    expect(within(wethRow!).getAllByRole("link").some((link) => link.textContent?.includes("Swap"))).toBe(true)
-    expect(within(wethRow!).queryByText("Deposit")).toBeNull()
+    expect(within(wethRow!).getByRole("link", { name: /^Swap/ })).toBeTruthy()
+    expect(within(wethRow!).queryByRole("link", { name: /^Deposit/ })).toBeNull()
   })
 
   // With the APY column in, the Asset column still holds the longest names whole ("Coinbase Staked ETH").

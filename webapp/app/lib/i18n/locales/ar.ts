@@ -3548,6 +3548,9 @@ const dict: TranslationDictionary = {
   "Keep your chat from before you signed in?": "هل تريد الاحتفاظ بمحادثتك من قبل تسجيل الدخول؟",
   "Keep": "احتفظ",
   "Not now": "ليس الآن",
+  "Token": "الرمز",
+  "View all tokens": "عرض كل الرموز",
+  "View all pools": "عرض كل المجمّعات",
 }
 
 export default dict

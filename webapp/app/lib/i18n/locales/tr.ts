@@ -3579,6 +3579,9 @@ const dict: TranslationDictionary = {
   "Keep your chat from before you signed in?": "Giriş yapmadan önceki sohbetiniz kalsın mı?",
   "Keep": "Kalsın",
   "Not now": "Şimdi değil",
+  "Token": "Token",
+  "View all tokens": "Tüm tokenları gör",
+  "View all pools": "Tüm havuzları gör",
 }
 
 export default dict

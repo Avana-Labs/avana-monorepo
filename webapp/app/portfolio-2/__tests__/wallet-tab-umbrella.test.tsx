@@ -26,6 +26,7 @@ vi.mock("@/app/lib/currency/use-currency", () => ({
       Math.abs(value) >= 1000 ? `$${Math.round(value).toLocaleString("en-US")}` : `$${value.toFixed(2)}`,
     price: (value: number) => `$${value.toFixed(2)}`,
     compact: (value: number) => `$${value}`,
+    ctx: { currency: "USD", rate: 1, symbol: "$" },
   }),
 }))
 vi.mock("@/app/lib/prices/token-prices-context", async (importOriginal) => {

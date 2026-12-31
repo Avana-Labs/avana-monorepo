@@ -9,6 +9,7 @@ import {
   formatMemberSince,
   pnlDirection,
   sumWalletPnl,
+  tokenPnl,
 } from "@/app/dashboard/dashboard-wallet-tab"
 import {
   useBorrowSessionContextOptional,
@@ -19,15 +20,9 @@ import { depositApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { activeLendMarketsBySymbol } from "../use-depositable-tokens"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { fillFeeRate } from "@/app/lib/fees/front-end-fee"
-import { formatApy, formatTokenAmount } from "@/app/lib/format"
+import { formatApy } from "@/app/lib/format"
 import { bidiFigure } from "@/app/lib/currency/locale-digits"
-import { formatNumber } from "@/app/lib/currency/format"
 
-/** A wallet balance to two decimals, as Earn's and every token amount reads ("3.65", never "3.6513"); dust keeps its digits. */
-const balanceFigure = (amount: number) =>
-  Number.isFinite(amount) && Math.abs(amount) >= 0.01
-    ? formatNumber(amount, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-    : formatTokenAmount(amount, undefined, { display: true })
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { isSandboxPage, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
@@ -48,6 +43,7 @@ import {
 } from "@/app/lib/swap-system/wallet-balances"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { marketTokenName } from "@/app/lib/markets/token-names"
+import { withMutedCents } from "@/app/components/charts/hero-balance-display"
 import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { TABLE_CELL_NUMERIC_CLASS } from "@/app/lib/ui/type-scale"
 import { useFirstScreenCount } from "@/app/lib/navigation/first-screen"
@@ -55,17 +51,31 @@ import { umbrellaTabPath } from "@/app/lib/umbrella/tab-param"
 import { useUmbrellaStakes } from "@/app/lib/umbrella/use-umbrella-stakes"
 import { cn } from "@/lib/utils"
 import { LIST_ROW_PX, walletRowsOnFirstScreen } from "../first-screen-layout"
-import { ListHeading, TAB_STATS_GRID_CLASS, TabStat, TabStatLoading, noteFigure } from "../list-primitives"
+import { TAB_STATS_GRID_CLASS, TabStat, TabStatLoading } from "../list-primitives"
 import { useBandMarkets } from "../use-band-markets"
 import { useEarnRates } from "../use-earn-rates"
 import {
-  AccountAction,
   AccountFigure,
   AccountTable,
   AccountTableRow,
   type AccountTableColumn,
 } from "./account-table"
 import { EmptyList, depositPremium } from "./earn-tab"
+import {
+  HoldingsFigure,
+  HoldingsHeading,
+  HoldingsIdentity,
+  HoldingsRow,
+  HoldingsTable,
+  PnlFigure,
+  ViewAllButton,
+  holdingAmount,
+  holdingPrice,
+  useFirstRows,
+  withMutedDecimals,
+  type HoldingsColumn,
+} from "./holdings-table"
+import { useIsPhone } from "./phone-list"
 import { PoolsTable, WALLET_PNL_CLASS } from "./pool-rows"
 import { ListTabLoading } from "./tab-loading"
 import { usePriceTrends } from "@/app/lib/prices/use-price-trends"
@@ -78,8 +88,6 @@ import {
   walletTabFigures,
 } from "./wallet-tab-model"
 import { swapHref } from "@/app/lib/action-system/swap-address"
-import { collateralPremiumLabel } from "@/app/lib/borrow-market-rows"
-import { marketDefaultBorrowBaseAprPct } from "@/app/lib/borrow-system/selectors"
 import { readablePoolName } from "@/app/lib/pool-names"
 
 const RETURN_HREF = "/portfolio?tab=wallet"
@@ -187,8 +195,6 @@ export function WalletTab({
       row,
       facts,
       unitBasis: trends === undefined ? undefined : lpDayStartUnitBasis(row, facts.marketName ?? readablePoolName(row.name), trends, facts.inRange),
-      // One figure, as the pool's Borrow row reads it: on the asset a Borrow from it opens with.
-      premiumLabel: collateralPremiumLabel(facts.riskPremiumBps, marketDefaultBorrowBaseAprPct(borrowSession?.state, facts.marketId)),
     }
   })
   // The wallet's P/L is the sum of the lines its rows show: every token's and every unpledged LP's.
@@ -232,7 +238,7 @@ export function WalletTab({
       </div>
 
       <section>
-        <ListHeading title={t("Tokens")} note={`${tokenCount} · ${noteFigure(m(summary(figures.tokensUsd)))}`} />
+        <HoldingsHeading title={t("Tokens")} total={m(summary(figures.tokensUsd))} count={tokenCount} />
         {tokens.length === 0 ? (
           <EmptyList text={t("No wallet balances found.")} />
         ) : (
@@ -247,9 +253,10 @@ export function WalletTab({
       </section>
 
       <section>
-        <ListHeading
+        <HoldingsHeading
           title={t("Pools")}
-          note={t("Unpledged LP · {value}").replace("{value}", noteFigure(m(summary(figures.poolsUsd))))}
+          total={m(summary(figures.poolsUsd))}
+          count={pools.length === 1 ? t("1 position") : t("{count} positions").replace("{count}", String(pools.length))}
         />
         {pools.length === 0 ? (
           <EmptyList text={t("No LP positions in this wallet.")} />
@@ -297,6 +304,25 @@ function rowName(row: DashboardWalletBalanceRow) {
   return row.sourceLabel === "Umbrella" ? row.name : marketTokenName(row.symbol, row.name)
 }
 
+/** The Wallet's tokens from md: Token | Price | APY | Balance | Value | Unrealized P/L, the first five rows, then "View all tokens". */
+function tokenHoldingColumns(t: (key: string) => string): HoldingsColumn[] {
+  return [
+    { id: "price", label: t("Price"), px: 88 },
+    { id: "apy", label: t("APY"), px: 72 },
+    { id: "balance", label: t("Balance"), px: 136 },
+    { id: "value", label: t("Value"), px: 108 },
+    { id: "pnl", label: t("Unrealized P/L"), px: 120 },
+  ]
+}
+
+type TokenRowFacts = {
+  row: DashboardWalletBalanceRow
+  unitBasis: number | undefined
+  depositMarketId: string | undefined
+  apyPct: number | undefined
+  premiumApyPct: number | undefined
+}
+
 function TokensTable({
   rows,
   basisFor,
@@ -311,32 +337,91 @@ function TokensTable({
   ratesKnown: boolean
   firstRows: number
 }) {
+  const phone = useIsPhone()
+  const facts = rows.map((row): TokenRowFacts => {
+    const earn = isStakeRow(row) ? undefined : earnMarkets.get(row.symbol.toUpperCase())
+    const rate = earn && ratesKnown ? depositApyFigures(earn.market, earn.market.supplyApy * 100) : undefined
+    return {
+      row,
+      unitBasis: basisFor(row.assetId),
+      depositMarketId: earn?.slug,
+      apyPct: rate?.baseApyPct,
+      premiumApyPct: rate?.premiumApyPct,
+    }
+  })
+  return phone ? <PhoneTokensTable facts={facts} firstRows={firstRows} /> : <TokenHoldings facts={facts} />
+}
+
+function TokenHoldings({ facts }: { facts: readonly TokenRowFacts[] }) {
   const { t } = useTranslation()
-  const drawn = useFirstScreenCount(rows.length, firstRows)
+  const { shown, more, showAll } = useFirstRows(facts)
+  return (
+    <>
+      <HoldingsTable columns={tokenHoldingColumns(t)} assetLabel={t("Token")} testId="portfolio2-wallet-tokens">
+        {shown.map((entry) => (
+          <TokenHoldingRow key={entry.row.id} {...entry} />
+        ))}
+      </HoldingsTable>
+      {more ? <ViewAllButton label={t("View all tokens")} onClick={showAll} /> : null}
+    </>
+  )
+}
+
+const TokenHoldingRow = memo(function TokenHoldingRow({ row, unitBasis, depositMarketId, apyPct }: TokenRowFacts) {
+  const { t } = useTranslation()
+  const { showDollarAmounts } = useAmountDisplayPreferences()
+  const { exact, ctx } = useCurrency()
+  const m = (value: string) => (showDollarAmounts ? value : MASK)
+  const action = tokenRowAction(row, t, depositMarketId)
+  const ticker = rowTicker(row)
+  const unitUsd = !row.priceUnavailable && row.valueUsd > 0 && row.amount > 0 ? row.valueUsd / row.amount : undefined
+  return (
+    <HoldingsRow
+      testId="portfolio2-wallet-token"
+      href={action.href}
+      linkLabel={`${action.label} ${ticker}`}
+      identity={<HoldingsIdentity icon={<TokenIcon symbol={row.symbol} size="md" />} title={rowName(row)} subtitle={ticker} />}
+      cells={[
+        <HoldingsFigure
+          key="price"
+          value={unitUsd === undefined ? DASH : m(holdingPrice(unitUsd, ctx, exact))}
+          render={withMutedDecimals}
+        />,
+        <HoldingsFigure key="apy" value={apyPct !== undefined ? formatApy(apyPct) : DASH} />,
+        <HoldingsFigure key="balance" value={m(holdingAmount(row.amount, ticker))} />,
+        // A failed or zero feed: the token's value is unknown, never "$0.00".
+        row.priceUnavailable ? (
+          <HoldingsFigure key="value" value={t("Price unavailable")} toneClassName="text-muted-foreground" />
+        ) : (
+          <HoldingsFigure key="value" value={m(exact(row.valueUsd))} cents />
+        ),
+        <PnlFigure
+          key="pnl"
+          pnl={row.priceUnavailable ? null : tokenPnl(row, unitBasis)}
+          exact={exact}
+          masked={!showDollarAmounts}
+        />,
+      ]}
+    />
+  )
+}, sameValue)
+
+/** A phone's tokens: the list table it always had (# · name · the figure picked), its figures in the same style. */
+function PhoneTokensTable({ facts, firstRows }: { facts: readonly TokenRowFacts[]; firstRows: number }) {
+  const { t } = useTranslation()
+  const drawn = useFirstScreenCount(facts.length, firstRows)
   return (
     <AccountTable
       columns={tokenColumns(t)}
       assetLabel={<WalletMetricHeader label={t("Asset")} help={t("A token held directly in your connected wallet.")} />}
       assetTakesSpare
     >
-      {rows.slice(0, drawn).map((row, index) => {
-        const earn = isStakeRow(row) ? undefined : earnMarkets.get(row.symbol.toUpperCase())
-        const rate = earn && ratesKnown ? depositApyFigures(earn.market, earn.market.supplyApy * 100) : undefined
-        return (
-          <TokenRow
-            key={row.id}
-            row={row}
-            index={index}
-            unitBasis={basisFor(row.assetId)}
-            depositMarketId={earn?.slug}
-            apyPct={rate?.baseApyPct}
-            premiumApyPct={rate?.premiumApyPct}
-          />
-        )
-      })}
-      {drawn < rows.length ? (
+      {facts.slice(0, drawn).map((entry, index) => (
+        <TokenRow key={entry.row.id} index={index} {...entry} />
+      ))}
+      {drawn < facts.length ? (
         <tr aria-hidden data-testid="portfolio2-rows-to-come">
-          <td colSpan={5} className="p-0" style={{ height: (rows.length - drawn) * LIST_ROW_PX }} />
+          <td colSpan={5} className="p-0" style={{ height: (facts.length - drawn) * LIST_ROW_PX }} />
         </tr>
       ) : null}
     </AccountTable>
@@ -350,15 +435,7 @@ const TokenRow = memo(function TokenRow({
   depositMarketId,
   apyPct,
   premiumApyPct,
-}: {
-  row: DashboardWalletBalanceRow
-  index: number
-  unitBasis: number | undefined
-  /** The token's Earn market, where its row and button deposit it; none for a token Earn does not take. */
-  depositMarketId: string | undefined
-  apyPct: number | undefined
-  premiumApyPct: number | undefined
-}) {
+}: TokenRowFacts & { index: number }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact, price } = useCurrency()
@@ -372,7 +449,7 @@ const TokenRow = memo(function TokenRow({
       testId="portfolio2-wallet-token"
       index={index}
       href={action.href}
-      linkLabel={`${action.label} ${rowTicker(row)}`}
+      linkLabel={`${action.label} ${ticker}`}
       icon={<TokenIcon symbol={row.symbol} size="md" />}
       // The name big, the ticker small, as on Earn (name over ticker); the ticker turns to the unit price while the row is hovered.
       title={<span title={name}>{name}</span>}
@@ -383,7 +460,7 @@ const TokenRow = memo(function TokenRow({
         ) : (
           <AccountFigure key="apy" value={DASH} />
         ),
-        <AccountFigure key="balance" value={m(balanceFigure(row.amount))} />,
+        <AccountFigure key="balance" value={m(holdingAmount(row.amount, ticker))} />,
         <div key="value">
           {row.priceUnavailable ? (
             // A failed or zero feed: the token's value is unknown, never "$0.00".
@@ -395,13 +472,13 @@ const TokenRow = memo(function TokenRow({
               exact={exact}
               showBalance={showDollarAmounts}
               valueClassName={WALLET_VALUE_CLASS}
+              valueRender={withMutedCents}
               pnlClassName={WALLET_PNL_CLASS}
               className="max-sm:items-end"
             />
           )}
         </div>,
       ]}
-      action={<AccountAction href={action.href} icon={action.icon} label={action.label} primary={action.primary} />}
     />
   )
 }, sameValue)

@@ -3560,6 +3560,9 @@ const dict: TranslationDictionary = {
   "Keep your chat from before you signed in?": "保留登录前的对话吗？",
   "Keep": "保留",
   "Not now": "暂不",
+  "Token": "代币",
+  "View all tokens": "查看全部代币",
+  "View all pools": "查看全部资金池",
 }
 
 export default dict

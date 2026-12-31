@@ -2,6 +2,7 @@
 
 import { readablePoolName } from "@/app/lib/pool-names"
 import Link from "next/link"
+import type { ReactNode } from "react"
 import { ActionIcon } from "@/app/components/action-icon"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { TableHeaderHint } from "@/app/components/table-header-hint"
@@ -118,7 +119,7 @@ const formatAssetAmount = (amount: number, symbol: string) => formatTokenAmount(
 
 const formatPoolAmount = (amount: number) => formatTokenAmount(amount, undefined, { display: true })
 
-function tokenPnl(
+export function tokenPnl(
   row: DashboardWalletBalanceRow,
   priceUsdAtClaim: number | undefined,
 ): { pnlUsd: number; pnlPct: number } | null {
@@ -379,6 +380,7 @@ export function ValueWithPnl({
   exact,
   showBalance,
   valueClassName,
+  valueRender,
   pnlClassName,
   className,
 }: {
@@ -387,13 +389,15 @@ export function ValueWithPnl({
   exact: (usd: number) => string
   showBalance: boolean
   valueClassName?: string
+  /** Colours parts of the value (its cents in grey). */
+  valueRender?: (text: string) => ReactNode
   pnlClassName?: string
   className?: string
 }) {
   return (
     <div className={cn("flex flex-col items-start gap-0.5", className)}>
       <span className={cn(TABLE_CELL_NUMERIC, "block min-w-0 max-w-full", valueClassName)}>
-        <FitFigure value={showBalance ? exact(row.valueUsd) : MASK} />
+        <FitFigure value={showBalance ? exact(row.valueUsd) : MASK} render={valueRender} />
       </span>
       <PnlLine
         row={row}

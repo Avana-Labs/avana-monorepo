@@ -3576,6 +3576,9 @@ const dict: TranslationDictionary = {
   "Keep your chat from before you signed in?": "サインイン前のチャットを残しますか？",
   "Keep": "残す",
   "Not now": "今はしない",
+  "Token": "トークン",
+  "View all tokens": "すべてのトークンを表示",
+  "View all pools": "すべてのプールを表示",
 }
 
 export default dict

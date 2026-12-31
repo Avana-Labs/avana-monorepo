@@ -3580,6 +3580,9 @@ const dict: TranslationDictionary = {
   "Keep your chat from before you signed in?": "Simpan chat Anda dari sebelum masuk?",
   "Keep": "Simpan",
   "Not now": "Nanti saja",
+  "Token": "Token",
+  "View all tokens": "Lihat semua token",
+  "View all pools": "Lihat semua pool",
 }
 
 export default dict

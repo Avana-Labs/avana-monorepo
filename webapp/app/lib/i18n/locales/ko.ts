@@ -3542,6 +3542,9 @@ const dict: TranslationDictionary = {
   "Keep your chat from before you signed in?": "로그인하기 전의 채팅을 유지할까요?",
   "Keep": "유지",
   "Not now": "나중에",
+  "Token": "토큰",
+  "View all tokens": "모든 토큰 보기",
+  "View all pools": "모든 풀 보기",
 }
 
 export default dict
