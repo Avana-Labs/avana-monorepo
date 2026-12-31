@@ -167,9 +167,11 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
       <div className="ms-auto flex shrink-[1000] items-center gap-0.5 ps-2 xl:gap-1" data-header-end>
         {/* A search field from 1440px, the icon below it: see SearchTrigger for the width it needs. */}
         <LazySearchCommand tone="header" />
-        <NotificationsButton />
+        {/* The one-press theme button first, then the three that open a side panel (globe, bell, wallet) together
+            at the end their panels slide in from, the bell's unread dot beside the account. */}
         <ThemeToggleButton />
         <DeferredLanguageMenu />
+        <NotificationsButton />
         <RouterApprovalsWarmer />
         <div className="ms-1.5 flex xl:ms-2">
           <WalletControl size="desktop" />
