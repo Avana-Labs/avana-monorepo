@@ -742,7 +742,7 @@ const dict: TranslationDictionary = {
   "Lending Positions": "Posisi Pinjaman",
   "Lending Performance": "Kinerja Pinjaman",
   "Lend Rewards": "Hadiah Pinjaman",
-  "Earn Rewards": "Hadiah setoran",
+  "Earn rewards": "Hadiah setoran",
   "Debt & Risk": "Utang & Risiko",
   "Borrowed balance, health factor, and liquidation threshold":
     "Saldo pinjaman, faktor kesehatan, dan ambang likuidasi",
@@ -1347,7 +1347,7 @@ const dict: TranslationDictionary = {
   "BORROW APY": "APY PINJAM",
   "Borrow Balance": "Saldo Pinjaman",
   "Borrow Health": "Kesehatan Pinjaman",
-  "Borrow Rewards": "Hadiah Pinjaman",
+  "Borrow rewards": "Hadiah Pinjaman",
   "Borrow TVL": "TVL Pinjaman",
   Buy: "Beli",
   CF: "CF",

@@ -69,8 +69,8 @@ function resolveTab(value: string | null): RewardsTab {
 
 const QUEST_SECTIONS: ReadonlyArray<{ id: Extract<RewardsPromoTabId, "getting-started" | "lend" | "borrow">; title: string }> = [
   { id: "getting-started", title: "Getting started" },
-  { id: "lend", title: "Earn Rewards" },
-  { id: "borrow", title: "Borrow Rewards" },
+  { id: "lend", title: "Earn rewards" },
+  { id: "borrow", title: "Borrow rewards" },
 ]
 
 const INVITEE_ACTION_LABELS: Record<string, string> = {

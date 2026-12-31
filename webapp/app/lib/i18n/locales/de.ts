@@ -748,7 +748,7 @@ const dict: TranslationDictionary = {
   "Lending Positions": "Verleihpositionen",
   "Lending Performance": "Verleih-Performance",
   "Lend Rewards": "Ertrags-Belohnungen",
-  "Earn Rewards": "Ertrags-Belohnungen",
+  "Earn rewards": "Ertrags-Belohnungen",
   "Debt & Risk": "Schulden & Risiko",
   "Borrowed balance, health factor, and liquidation threshold":
     "Geliehener Saldo, Gesundheitsfaktor und Liquidationsschwelle",
@@ -1390,7 +1390,7 @@ const dict: TranslationDictionary = {
   "BORROW APY": "KREDIT-APY",
   "Borrow Balance": "Kreditsaldo",
   "Borrow Health": "Kredit-Gesundheit",
-  "Borrow Rewards": "Kredit-Belohnungen",
+  "Borrow rewards": "Kredit-Belohnungen",
   "Borrow TVL": "Kredit-TVL",
   Buy: "Kaufen",
   "Collateral Factor": "Sicherheitenfaktor",
