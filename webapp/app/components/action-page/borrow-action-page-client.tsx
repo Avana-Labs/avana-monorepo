@@ -28,6 +28,7 @@ import { buildCollateralPicker, walletLpUsdByMarket } from "@/app/lib/borrow-sys
 import { useWalletBorrowAccounts } from "@/app/lib/borrow-system/use-wallet-borrow-accounts"
 import { borrowMarketDetailPath } from "@/app/lib/borrow-routes"
 import { useAvanaIdentity, useBorrowSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
+import { useTransactAccess } from "@/app/lib/transact-access"
 import type { ActionKind, ActionPreviewUi, ActionStage } from "@/app/lib/action-system/contracts"
 import { actionOfHref, getActionDescriptor, actionPagePath } from "@/app/lib/action-system/contracts"
 import {
@@ -239,6 +240,10 @@ export function BorrowActionPageClient({
   const isHomeBorrowZeroState = isHomeZeroState && kind === "borrow"
   const usesAllMarketPools = kind === "borrow" || kind === "supply"
   const scopeCollateralToAsset = Boolean(sidebar && initialAssetId && (kind === "borrow" || kind === "repay"))
+  // A guest holds no collateral: an asset page's card stays on "Select pool" as its first frame shows it, never a pool
+  // picked for them a few seconds later.
+  const access = useTransactAccess()
+  const guestAssetCard = scopeCollateralToAsset && access === "guest"
   const lockedToPage = Boolean(sidebar && initialMarketId && !initialAssetId)
   // Borrow, Repay, Remove and Collect fees pick one of the wallet's accounts, read as Portfolio reads them (largest first, with value and health factor), then the LP it holds unpledged; never a market it holds nothing in.
   const borrowAccounts = useWalletBorrowAccounts()
@@ -303,12 +308,13 @@ export function BorrowActionPageClient({
       : !session.collateralPools.some((pool) => pool.id === initialMarketId)),
   )
   const resolvedInitialMarket = useMemo(() => {
+    if (guestAssetCard) return undefined
     if (initialAssetId) {
       return resolveBorrowMarketForAsset(session, initialAssetId, hasInvalidInitialMarket ? undefined : initialMarketId)
     }
     if (initialMarketId && !hasInvalidInitialMarket) return initialMarketId
     return undefined
-  }, [hasInvalidInitialMarket, initialAssetId, initialMarketId, session])
+  }, [guestAssetCard, hasInvalidInitialMarket, initialAssetId, initialMarketId, session])
   const resolvedInitialAsset = useMemo(
     () => (initialAssetId ? resolveBorrowAssetId(session.state, initialAssetId, resolvedInitialMarket) : ""),
     [initialAssetId, resolvedInitialMarket, session.state],
@@ -996,7 +1002,7 @@ export function BorrowActionPageClient({
   useEffect(() => {
     // Only while the action is being set up: a removal that empties its pool, or a borrow being sent, never moves the form or the address to another market.
     if (stage !== "configure" && stage !== "select") return
-    if (!picker || !borrowAccounts.loaded || session.lpBalancesLoaded === false || isHomeZeroState || lockedToPage) return
+    if (!picker || !borrowAccounts.loaded || session.lpBalancesLoaded === false || isHomeZeroState || lockedToPage || guestAssetCard) return
     if ((kind === "remove" || kind === "claim") && initialMarketId && !linkedPoolSettledRef.current) {
       const pledgedThere =
         borrowAccounts.supplies.some((supply) => supply.pool.id === initialMarketId) ||
@@ -1013,7 +1019,7 @@ export function BorrowActionPageClient({
     if (marketHeld || !defaultMarketId || defaultMarketId === marketId) return
     if (scopeCollateralToAsset || (stage === "select" && kind !== "borrow")) setMarketId(defaultMarketId)
     else handlePoolChange(defaultMarketId)
-  }, [borrowAccounts.loaded, borrowAccounts.supplies, defaultMarketId, initialMarketId, isHomeZeroState, kind, lockedToPage, marketHeld, marketId, scopeCollateralToAsset, session.collateralPools, session.lpBalancesLoaded, session.positionsLoaded, stage])
+  }, [borrowAccounts.loaded, borrowAccounts.supplies, defaultMarketId, guestAssetCard, initialMarketId, isHomeZeroState, kind, lockedToPage, marketHeld, marketId, scopeCollateralToAsset, session.collateralPools, session.lpBalancesLoaded, session.positionsLoaded, stage])
 
   const pledgePickedRef = useRef(false)
   useEffect(() => {
