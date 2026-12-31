@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, type ReactNode } from "react"
+import { useLayoutEffect, useRef, type ReactNode } from "react"
 import { Dialog as DialogPrimitive, Popover as PopoverPrimitive, Slot } from "radix-ui"
 import { X } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -51,6 +51,11 @@ export function HeaderPanel({
   const { trigger: anchorTrigger, anchor, contentProps } = useHeaderEndAnchor(control?.triggerRef)
   const sheet = useSheetDrag(() => onOpenChange(false), { restMax, view })
   const ownSheetTrigger = useRef<HTMLButtonElement | null>(null)
+  const sheetBody = useRef<HTMLDivElement | null>(null)
+  // Another view (the "⋯" sheet's Language list) opens at its top: the body is the same element, and kept the last view's scroll.
+  useLayoutEffect(() => {
+    if (sheetBody.current) sheetBody.current.scrollTop = 0
+  }, [view])
   const sheetTrigger = control?.triggerRef ?? ownSheetTrigger
 
   const closeNow = () => onOpenChange(false)
@@ -95,7 +100,9 @@ export function HeaderPanel({
           >
             <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
             <SheetHandle className="absolute inset-x-0 top-0" {...sheet.handleProps} />
-            <div className="app-sheet-body">{children}</div>
+            <div ref={sheetBody} className="app-sheet-body">
+              {children}
+            </div>
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
