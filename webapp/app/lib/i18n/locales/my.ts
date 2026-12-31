@@ -2226,7 +2226,7 @@ const dict: TranslationDictionary = {
   "Uniswap pools": "Uniswap ပူးလ်များ",
   "CoW orders": "CoW အော်ဒါများ",
   "Referral": "ညွှန်းဆိုမှု",
-  "Leaderboard": "ဦးဆောင်သူစာရင်း",
+  "Leaderboard": "အဆင့်စာရင်း",
   "History": "မှတ်တမ်း",
   "Fees paid": "ပေးခဲ့သော အခကြေး",
   "View rewards": "ဆုလာဘ်များ ကြည့်ရန်",
