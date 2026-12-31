@@ -20,6 +20,7 @@ import { allocationVenueLabel } from "@/app/lib/borrow-detail/allocation"
 import { formatBorrowPairLabel, formatPoolMaxLtvPct, formatRiskPremium, type BorrowPoolRow } from "@/app/lib/borrow-market-rows"
 import { selectBorrowMarketSummaries } from "@/app/lib/borrow-system/selectors"
 import { buildAssetDetail, buildPoolDetail, spokeBorrowableFromRecord } from "@/app/lib/borrow-detail/detail-base"
+import { alignRiskHubUtilization } from "@/app/lib/lend-detail/detail-base"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import {
   borrowAssetDetailPath,
@@ -465,6 +466,21 @@ async function getAssetDetailFromConvexUncached(id: string): Promise<AssetDetail
     allocationRiskParameters,
   )
 
+  const rateModel: AssetDetail["interestRateModel"] = fixtureRates
+    ? { ...fixtureInterestRateModel(fixtureRates), hubLiquidityUsd: snap.hubLiquidityUsd }
+    : interestRateModel
+    ? {
+        hubLiquidityUsd: snap.hubLiquidityUsd,
+        utilizationPct: interestRateModel.utilizationPct,
+        borrowAprPct: interestRateModel.borrowAprPct,
+        optimalUtilizationPct: interestRateModel.optimalUtilizationPct,
+        slopeBelowOptimalPct: interestRateModel.slopeBelowOptimalPct,
+        slopeAboveOptimalPct: interestRateModel.slopeAboveOptimalPct,
+        baseBorrowRatePct: interestRateModel.baseBorrowRatePct,
+      }
+    : undefined
+  const assetRisk = withRiskFixture((risk as typeof detail.risk | null) ?? EMPTY_RISK_ASSESSMENT, snap.chainId, record.symbol)
+
   const hydrated = applyDetailContentOverlay(
     {
       ...detail,
@@ -474,20 +490,9 @@ async function getAssetDetailFromConvexUncached(id: string): Promise<AssetDetail
       historicalUtilization: (historicalUtilization as typeof detail.historicalUtilization | null) ?? EMPTY_SERIES,
       transactions: (transactions as typeof detail.transactions | null) ?? [],
       allocation: (allocationWithCf as typeof detail.allocation | null) ?? [],
-      risk: withRiskFixture((risk as typeof detail.risk | null) ?? EMPTY_RISK_ASSESSMENT, snap.chainId, record.symbol),
-      interestRateModel: fixtureRates
-        ? { ...fixtureInterestRateModel(fixtureRates), hubLiquidityUsd: snap.hubLiquidityUsd }
-        : interestRateModel
-        ? {
-            hubLiquidityUsd: snap.hubLiquidityUsd,
-            utilizationPct: interestRateModel.utilizationPct,
-            borrowAprPct: interestRateModel.borrowAprPct,
-            optimalUtilizationPct: interestRateModel.optimalUtilizationPct,
-            slopeBelowOptimalPct: interestRateModel.slopeBelowOptimalPct,
-            slopeAboveOptimalPct: interestRateModel.slopeAboveOptimalPct,
-            baseBorrowRatePct: interestRateModel.baseBorrowRatePct,
-          }
-        : undefined,
+      // The Risk Module's Hub utilization at the rate model's two decimals ("44.19%", never "44.2%" on the same page).
+      risk: rateModel ? alignRiskHubUtilization(assetRisk, rateModel.utilizationPct) : assetRisk,
+      interestRateModel: rateModel,
     },
     content,
     { clearWhenMissing: true },
