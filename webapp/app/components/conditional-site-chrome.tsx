@@ -58,6 +58,9 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
       className={cn(
         isActionRoute ? "min-h-[100dvh] bg-background lg:flex lg:flex-col lg:pb-8" : "flex min-h-screen flex-col lg:pb-8",
         fillsWindow && "lg:h-[100dvh]",
+        // The page never slides sideways: an info icon's invisible touch area (`tap-area`, 44px on a touch screen)
+        // at the screen's edge reached 1-2px past it. Clipped, not a scroll box, so sticky parts still stick.
+        "overflow-x-clip",
       )}
     >
       {/* The first Tab stop, seen only while it has the focus: past the header's dozen links, to the page. */}
