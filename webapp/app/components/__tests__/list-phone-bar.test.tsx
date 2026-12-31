@@ -1,5 +1,5 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import type { ReactNode } from "react"
 import { ListPhoneBar, listPhoneBar, NOTHING_HELD, type ListPhoneBarHoldings } from "../list-phone-bar"
 import { AvanaSessionsContext, LoopSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
@@ -29,6 +29,11 @@ vi.mock("@/app/lib/action-system/resolve-borrow-context", () => ({
 vi.mock("@/app/dashboard/dashboard-loop-tab", () => ({
   buildDashboardLoopRows: (positions: readonly unknown[]) => positions.map((position) => ({ position })),
 }))
+
+// The held bar is its own chunk: loaded once up front, so the first render in session shows it, not the signed-out bar, on a slow runner too.
+beforeAll(async () => {
+  await import("../list-phone-bar-holdings")
+})
 
 afterEach(() => {
   cleanup()
