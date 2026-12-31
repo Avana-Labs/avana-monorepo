@@ -1,6 +1,6 @@
 "use client"
 
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import {
   Check,
   ChevronLeft,
@@ -9,7 +9,6 @@ import {
   GlobeOutline,
   Monitor,
   Moon,
-  Settings,
   SunMedium,
 } from "@/app/components/icons"
 import { PANEL_SEPARATOR_CLASS } from "@/app/components/card-surface-tokens"
@@ -32,23 +31,19 @@ import { NetworkModeSwitch } from "./network-switch"
 import { NotificationsSheetSections, useWarmNotificationsSheet } from "./notifications-panel"
 import type { PanelControl } from "./use-deferred-panel"
 
-const loadSettingsSections = () => import("./settings-sections")
-const SettingsSections = lazy(() => loadSettingsSections().then((mod) => ({ default: mod.SettingsSections })))
-
 const THEMES: { id: Theme; label: string; Icon: typeof Monitor }[] = [
   { id: "system", label: "System", Icon: Monitor },
   { id: "light", label: "Light", Icon: SunMedium },
   { id: "dark", label: "Dark", Icon: Moon },
 ]
 
-type View = "root" | "theme" | "language" | "currency" | "settings"
+type View = "root" | "theme" | "language" | "currency"
 
 const TITLES: Record<View, string> = {
   root: "More",
   theme: "Theme",
   language: "Language",
   currency: "Currency",
-  settings: "Settings",
 }
 
 /** Where the header's "⋯" button gives way to the desktop header (header.tsx `lg:hidden`). */
@@ -95,10 +90,6 @@ export function HeaderMoreSheet({ control }: { control: PanelControl }) {
   const languageRows = useLanguagePickerRows(language, FLAG_CLASS)
   const currencyRows = useCurrencyPickerRows(language, FLAG_CLASS)
   useWarmNotificationsSheet()
-  // Settings' list too, so opening it never shows an empty block first.
-  useEffect(() => {
-    void loadSettingsSections().catch(() => undefined)
-  }, [])
 
   const close = () => control.onOpenChange(false)
   // A phone sheet: the "⋯" button is gone from 1024px, so a window widened that far closes it.
@@ -196,7 +187,6 @@ export function HeaderMoreSheet({ control }: { control: PanelControl }) {
       {openRow("theme", <currentTheme.Icon aria-hidden className={ICON_CLASS} />, t(currentTheme.label))}
       {openRow("language", <GlobeOutline aria-hidden className={ICON_CLASS} />, LANGUAGE_NATIVE_NAMES[currentLanguage.code])}
       {openRow("currency", <Coins aria-hidden className={ICON_CLASS} />, currency)}
-      {openRow("settings", <Settings aria-hidden className={ICON_CLASS} />)}
     </div>
   )
 
@@ -212,15 +202,6 @@ export function HeaderMoreSheet({ control }: { control: PanelControl }) {
         return searchList(languageRows, language, (code) => setLanguage(code as typeof language))
       case "currency":
         return searchList(currencyRows, currency, (code) => setCurrency(code as typeof currency))
-      case "settings":
-        return (
-          <div className="pb-4">
-            {backRow}
-            <Suspense fallback={<div className="h-40" />}>
-              <SettingsSections slim />
-            </Suspense>
-          </div>
-        )
       default:
         return (
           <div className="pb-4 pt-2">

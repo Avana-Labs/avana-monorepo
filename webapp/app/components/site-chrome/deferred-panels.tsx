@@ -2,7 +2,7 @@
 
 import { useEffect } from "react"
 import type { Address } from "viem"
-import { Bell, GlobeOutline, Settings } from "@/app/components/icons"
+import { Bell, GlobeOutline } from "@/app/components/icons"
 import { whenPageIdle } from "@/app/components/deferred-render"
 import { preloadedComponent } from "@/app/components/preloaded-component"
 import { chainIds } from "@/app/lib/chains"
@@ -16,7 +16,6 @@ import { useDeferredPanel } from "./use-deferred-panel"
 
 const nothing = () => null
 const Language = preloadedComponent(() => import("./language-menu").then((mod) => mod.LanguageMenu), nothing)
-const SettingsPanel = preloadedComponent(() => import("./settings-menu").then((mod) => mod.SettingsMenu), nothing)
 const Notifications = preloadedComponent(
   () => import("./notifications-drawer").then((mod) => mod.NotificationsDrawer),
   nothing,
@@ -43,7 +42,7 @@ export function DeferredLanguageMenu() {
 /** How long after the page's load the idle read of the router approvals may wait at most. */
 const APPROVALS_IDLE_TIMEOUT_MS = 4000
 
-/** Reads the signed-in wallet's router approvals once the page is idle, while Settings lists them (One approval per token off), so the list is there when Settings opens. */
+/** Reads the signed-in wallet's router approvals once the page is idle, while Settings lists them (One approval per token off), so the list is there when the wallet's panel opens. */
 function useIdleRouterApprovals() {
   const { authedWallet, isSignedIn } = useSiweAuth()
   const { oneApprovalPerToken } = useAppSettings()
@@ -59,18 +58,10 @@ function useIdleRouterApprovals() {
   }, [chainId, wallet])
 }
 
-export function DeferredSettingsMenu() {
-  const { t } = useTranslation()
-  const panel = useDeferredPanel(SettingsPanel)
+/** Keeps the wallet panel's router approvals (in its Settings) read ahead while the page is idle. */
+export function RouterApprovalsWarmer() {
   useIdleRouterApprovals()
-  return (
-    <>
-      <IconTrigger label={t("Settings")} data-header-trigger="settings" {...panel.triggerProps}>
-        <Settings className="size-[18px]" />
-      </IconTrigger>
-      {panel.used ? <SettingsPanel control={panel.control} /> : null}
-    </>
-  )
+  return null
 }
 
 /** The bell: an unread dot when the signed-in wallet has unread notifications. */

@@ -13,7 +13,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 import { cn } from "@/lib/utils"
 import { HEADER_ICON_BUTTON_CLASS } from "./chrome-styles"
-import { DeferredLanguageMenu, DeferredSettingsMenu, NotificationsButton } from "./deferred-panels"
+import { DeferredLanguageMenu, NotificationsButton, RouterApprovalsWarmer } from "./deferred-panels"
 import { NetworkModeSwitch } from "./network-switch"
 import { VoiceLiveDot } from "@/app/components/voice-live-dot"
 import { HEADER_NAV_LINKS, isNavLinkActive } from "./site-links"
@@ -170,7 +170,7 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
         <NotificationsButton />
         <ThemeToggleButton />
         <DeferredLanguageMenu />
-        <DeferredSettingsMenu />
+        <RouterApprovalsWarmer />
         <div className="ms-1.5 flex xl:ms-2">
           <WalletControl size="desktop" />
         </div>
