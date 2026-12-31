@@ -1950,7 +1950,7 @@ const dict: TranslationDictionary = {
   "Simulated wallet. All activity is simulated.": "စမ်းသပ် ပိုက်ဆံအိတ်။ လှုပ်ရှားမှုအားလုံးသည် စမ်းသပ်မှုသာ ဖြစ်သည်။",
   "This is taking longer than expected.": "မျှော်မှန်းထားသည်ထက် ကြာနေသည်။",
   "You're in Practice Mode on the Sandbox.": "Sandbox ပေါ်တွင် လေ့ကျင့်နေပါသည်။",
-  "Practice Mode": "လေ့ကျင့်ရေးမုဒ်",
+  "Practice Mode": "လေ့ကျင့်ရေး",
   "Redeem at {points} pts": "{points} မှတ်ဖြင့် လဲယူရန်",
   "{name} ({symbol}) is a Hub asset you can borrow on Avana against approved LP collateral. The borrow rate follows the asset's utilization plus each collateral's risk premium, and you can repay anytime.": "{name} ({symbol}) သည် အတည်ပြုထားသော LP အပေါင်ဖြင့် Avana တွင် ချေးယူနိုင်သော Hub ပိုင်ဆိုင်မှုဖြစ်သည်။ ချေးယူနှုန်းသည် ပိုင်ဆိုင်မှု၏ အသုံးပြုနှုန်းနှင့် အပေါင်တစ်ခုစီ၏ အန္တရာယ်ပရီမီယံကို လိုက်ပြီး အချိန်မရွေး ပြန်ဆပ်နိုင်သည်။",
   "Earn yield on GHO, paid by LP borrowers.": "LP ချေးယူသူများ ပေးသော GHO ဝင်ငွေ ရယူပါ။",
