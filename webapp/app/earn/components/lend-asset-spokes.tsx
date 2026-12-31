@@ -12,7 +12,6 @@ import {
   repayDebtHref,
   swapFromHref,
   useDetailWalletBalances,
-  useWalletConnected,
 } from "@/app/borrow/_detail/ui/detail-wallet-balances"
 import {
   DesktopTableSurface,
@@ -443,7 +442,7 @@ const LEND_LAYOUTS = fittedTableLayouts(
 )
 export const LEND_TABLE_LAYOUT = LEND_LAYOUTS.full
 
-type SectionSortKey = "asset" | "supplyApy" | "totalDeposits" | "utilization" | "availableLiquidity"
+type SectionSortKey = "asset" | "wallet" | "supplyApy" | "totalDeposits" | "utilization" | "availableLiquidity"
 type SectionView = { sortKey: SectionSortKey; sortDirection: "asc" | "desc"; phoneFigure: EarnPhoneFigure }
 const DEFAULT_SECTION_VIEW: SectionView = { sortKey: "asset", sortDirection: "asc", phoneFigure: "apy" }
 
@@ -471,7 +470,8 @@ const AssetSection = memo(function AssetSection({
   const { compact } = useCurrency()
   const { sortKey, sortDirection, phoneFigure } = view
   const setPhoneFigure = (next: EarnPhoneFigure) => onViewChange(title, { ...view, phoneFigure: next })
-  const connected = useWalletConnected()
+  const wallet = useDetailWalletBalances()
+  const connected = wallet.connected
   const layout = connected ? LEND_LAYOUTS.full : LEND_LAYOUTS.without
   const phoneFigures = [
     { id: "apy", label: t("APY") },
@@ -503,6 +503,10 @@ const AssetSection = memo(function AssetSection({
           )
         case "utilization":
           return ((a.utilizationValue ?? 0) - (b.utilizationValue ?? 0)) * direction
+        case "wallet":
+          // A wallet that left takes the column with it: the rows fall back to their names.
+          if (!wallet.connected) return a.name.localeCompare(b.name) * direction
+          return ((wallet.token(a.symbol).usd ?? 0) - (wallet.token(b.symbol).usd ?? 0)) * direction
         case "availableLiquidity":
           return (
             ((a.availableLiquiditySortValue ?? a.availableLiquidityValue ?? 0) -
@@ -514,7 +518,7 @@ const AssetSection = memo(function AssetSection({
           return a.name.localeCompare(b.name) * direction
       }
     })
-  }, [rows, sortDirection, sortKey])
+  }, [rows, sortDirection, sortKey, wallet])
 
   const sortHeader = (key: typeof sortKey, label: string, hint?: string, truncate?: boolean) => (
     <SortHeaderButton
@@ -553,8 +557,11 @@ const AssetSection = memo(function AssetSection({
                 {sortHeader("asset", t("Asset"), t("The token you can deposit to earn yield."))}
               </th>
               {connected ? (
-                <th className={cn(TABLE_HEADER_CELL, "px-4", LIST_FIGURE_CELL, LEND_TABLE_LAYOUT.header.wallet)}>
-                  {t("Wallet balance")}
+                <th
+                  className={cn(TABLE_HEADER_CELL, "px-4", LIST_FIGURE_CELL, LEND_TABLE_LAYOUT.header.wallet)}
+                  aria-sort={tableAriaSort(sortKey === "wallet", sortDirection)}
+                >
+                  {sortHeader("wallet", t("Wallet balance"))}
                 </th>
               ) : null}
               <th
