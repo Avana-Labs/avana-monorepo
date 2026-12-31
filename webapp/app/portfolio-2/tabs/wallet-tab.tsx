@@ -305,10 +305,14 @@ function rowName(row: DashboardWalletBalanceRow) {
   return row.sourceLabel === "Umbrella" ? row.name : marketTokenName(row.symbol, row.name)
 }
 
-/** The Wallet's tokens from md: Token | Price | APY | Balance | Value | Unrealized P/L, the first five rows, then "View all tokens". */
+/** The price on a token's second line, only where the Price column is hidden (the column's `wideOnly` widths). */
+const NARROW_PRICE_CLASS = "hidden md:max-lg:inline lg:max-xl:inline"
+
+/** The Wallet's tokens from md: Token | Price | APY | Balance | Value | Unrealized P/L, the first five rows, then "View all tokens".
+    Under 1280 the Price column steps aside and the price joins the ticker's line, so names like "Coinbase Staked ETH" stay whole. */
 function tokenHoldingColumns(t: (key: string) => string): HoldingsColumn[] {
   return [
-    { id: "price", label: t("Price"), px: 96 },
+    { id: "price", label: t("Price"), px: 96, wideOnly: true },
     { id: "apy", label: t("APY"), px: 72 },
     { id: "balance", label: t("Balance"), px: 140 },
     { id: "value", label: t("Value"), px: 124 },
@@ -376,18 +380,22 @@ const TokenHoldingRow = memo(function TokenHoldingRow({ row, unitBasis, depositM
   const action = tokenRowAction(row, t, depositMarketId)
   const ticker = rowTicker(row)
   const unitUsd = !row.priceUnavailable && row.valueUsd > 0 && row.amount > 0 ? row.valueUsd / row.amount : undefined
+  const price = unitUsd === undefined ? DASH : m(holdingPrice(unitUsd, ctx, exact))
+  // Where the Price column steps aside (under 1280), the price rides on the ticker's line so the name keeps its room.
+  const subtitle = (
+    <>
+      {ticker}
+      {unitUsd === undefined ? null : <span className={NARROW_PRICE_CLASS}> · {price}</span>}
+    </>
+  )
   return (
     <HoldingsRow
       testId="portfolio2-wallet-token"
       href={action.href}
       linkLabel={`${action.label} ${ticker}`}
-      identity={<HoldingsIdentity icon={<TokenIcon symbol={row.symbol} size="md" />} title={rowName(row)} subtitle={ticker} />}
+      identity={<HoldingsIdentity icon={<TokenIcon symbol={row.symbol} size="md" />} title={rowName(row)} subtitle={subtitle} />}
       cells={[
-        <HoldingsFigure
-          key="price"
-          value={unitUsd === undefined ? DASH : m(holdingPrice(unitUsd, ctx, exact))}
-          render={withMutedDecimals}
-        />,
+        <HoldingsFigure key="price" value={price} render={withMutedDecimals} />,
         <HoldingsFigure key="apy" value={apyPct !== undefined ? formatApy(apyPct) : DASH} />,
         <HoldingsFigure key="balance" value={m(holdingAmount(row.amount, ticker))} />,
         // A failed or zero feed: the token's value is unknown, never "$0.00".
