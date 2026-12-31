@@ -21,6 +21,11 @@ function formatPoints(amount: number, template: string): string {
   return template.replace("{points}", formatPointsValue(amount))
 }
 
+/** A balance of none reads "—", never "0 AVA". */
+function heldPoints(amount: number, template: string): string {
+  return amount > 0 ? formatPoints(amount, template) : "—"
+}
+
 const CLAIM_BUTTON_CLASS = "w-auto shrink-0 gap-2 font-normal [&_svg]:size-4"
 
 /** On the Rewards page (the shared type scale): "hero" is the page's one large figure under its 14px muted label, with the action under the figure so a long figure keeps the card's width, and "stat" a 12px muted stat label over the figure. */
@@ -129,7 +134,7 @@ export function PortfolioRewardsCards({
   const earnedCard = (
     <FeeCard
       label={t("Total earned")}
-      value={formatPoints(earnedAmount, t("{points} AVA"))}
+      value={heldPoints(earnedAmount, t("{points} AVA"))}
       hidden={!showDollarAmounts}
       help={t("Total AVA you've earned from quests, membership time and fees paid.")}
       size={hero ? "stat" : "default"}
@@ -139,7 +144,7 @@ export function PortfolioRewardsCards({
   const claimableCard = (
     <FeeCard
       label={t("Redeemable AVA")}
-      value={formatPoints(claimableAmount, t("{points} AVA"))}
+      value={heldPoints(claimableAmount, t("{points} AVA"))}
       hidden={!showDollarAmounts}
       help={t("AVA you can redeem for a temporary fee discount.")}
       size={hero ? "hero" : "default"}
