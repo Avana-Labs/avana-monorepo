@@ -23,7 +23,7 @@ import { assertPageMarketsBounds, assertSandboxSnapshotBounds, knownTimeZone, pa
 import { priceChartWidgetValidator } from "./lib/askAI/widgets"
 import { askAIMentionsValidator, cleanMentions } from "./lib/askAI/mentions"
 import { answerPlanValidator } from "./lib/askAI/answerPlan"
-import { titleFromPrompt } from "./lib/askAI/threadTitle"
+import { titleFromPrompt, UNNAMED_THREAD } from "./lib/askAI/threadTitle"
 import { nextProposalOutcome, type ProposalOutcome } from "./lib/askAI/cardPolicy"
 import { getAuthedWallet, getSessionIdentity, getSessionWallet } from "./walletAuth"
 import { consumeWriteBudget } from "./writeRateLimit"
@@ -441,7 +441,7 @@ type NewThread = { network?: AskAINetwork; projectId?: Id<"askAIProjects"> }
 async function openThread(ctx: MutationCtx, ownerSubject: string, { network, projectId }: NewThread) {
   if (projectId) await requireOwnedProject(ctx, ownerSubject, projectId)
   // No cap on chats, per person or app-wide: only the 50 messages a day limit Ask AI.
-  const title = "New Chat"
+  const title = UNNAMED_THREAD
   const threadId = await createThread(ctx, components.agent, { userId: ownerSubject, title })
   const now = Date.now()
   const rowId = await ctx.db.insert("askAIThreads", {
@@ -777,7 +777,7 @@ export const enqueueTurn = mutation({
       : { model: "auto" as const, aaveData: true }
     const turnModel = model ?? savedChoice.model
     const turnAaveData = aaveData ?? savedChoice.aaveData
-    const firstTitle = thread.title === "New Chat" ? titleFromPrompt(text) : undefined
+    const firstTitle = thread.title === UNNAMED_THREAD ? titleFromPrompt(text) : undefined
     const turnId = await ctx.db.insert("askAITurns", {
       threadId,
       ownerSubject,
@@ -818,7 +818,8 @@ export const enqueueTurn = mutation({
         createdAt: now,
       })
     }
-    if (firstTitle) await ctx.db.patch(thread._id, { title: firstTitle, updatedAt: now })
+    // The chat keeps "New Chat" (shown as no title) until its final title is written: the model's, or this one if that fails.
+    if (firstTitle) await ctx.db.patch(thread._id, { updatedAt: now })
     await ctx.scheduler.runAfter(0, internal.askAIAgent.generateTurn, { turnId })
     return { turnId, promptMessageId: saved.messageId, threadId, duplicate: false }
   },

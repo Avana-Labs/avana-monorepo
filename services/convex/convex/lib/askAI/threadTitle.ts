@@ -2,6 +2,9 @@
 // Copyright (c) 2026 Avana Labs
 // A chat's title in the Recents list: a few words that say what the chat is about and fit the list on one line, never a sentence cut with "…" (S7-106).
 
+/** A chat's title until its final one is written; the app shows it as no title. */
+export const UNNAMED_THREAD = "New Chat";
+
 /** What fits one line of the chat list beside its two buttons. */
 export const THREAD_TITLE_MAX = 28;
 

@@ -75,7 +75,7 @@ import {
   snapshotPriceUsd,
   type AskAINetworkName,
 } from "./lib/askAI/sandboxSnapshot"
-import { THREAD_TITLE_INSTRUCTIONS, titleFromModel } from "./lib/askAI/threadTitle"
+import { THREAD_TITLE_INSTRUCTIONS, titleFromModel, UNNAMED_THREAD } from "./lib/askAI/threadTitle"
 import { DEFAULT_FEE_RULES, type FeeRules } from "./lib/fees"
 import { api, components, internal } from "./_generated/api"
 import { internalAction, type ActionCtx } from "./_generated/server"
@@ -663,9 +663,18 @@ type GeneratedTurn = {
   usage: { inputTokens: number; outputTokens: number; totalTokens: number }
 }
 
-/** Names a chat after its first message, once per chat, beside the answer and never in its way: any failure leaves the title the message gave it. */
+/**
+ * Names a chat after its first message, once per chat, beside the answer and never in its way. The title is written
+ * once, when it is final, so the chat never shows a first guess that then changes: the model's title, or on any
+ * failure the one the message gave it (`title`).
+ */
 async function nameThread(ctx: ActionCtx, { threadId, prompt, title }: { threadId: string; prompt: string; title: string }): Promise<void> {
-  if (!process.env.OPENAI_API_KEY) return
+  const settle = (next: string) => ctx.runMutation(internal.askAI.setThreadTitle, { threadId, from: UNNAMED_THREAD, title: next })
+  if (!process.env.OPENAI_API_KEY) {
+    await settle(title)
+    return
+  }
+  let named: string | null = null
   try {
     const { text } = await generateText({
       model: openai(FAST_MODEL),
@@ -676,8 +685,12 @@ async function nameThread(ctx: ActionCtx, { threadId, prompt, title }: { threadI
       abortSignal: AbortSignal.timeout(20_000),
       providerOptions: { openai: { ...askAIRequestPolicy(process.env, "fast") } },
     })
-    const next = titleFromModel(text)
-    if (next) await ctx.runMutation(internal.askAI.setThreadTitle, { threadId, from: title, title: next })
+    named = titleFromModel(text)
+  } catch (error) {
+    console.warn(`chat title: ${error instanceof Error ? error.name : "failed"}`)
+  }
+  try {
+    await settle(named ?? title)
   } catch (error) {
     console.warn(`chat title: ${error instanceof Error ? error.name : "failed"}`)
   }
