@@ -9,7 +9,6 @@ import { evenGapWidths, type EvenGapColumn } from "@/app/lib/ui/even-column-gaps
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { FitLine } from "@/app/lib/ui/fit-line"
 import {
-  TABLE_PHONE_FIGURE_CELL,
   TABLE_COLUMN_MIN_PX,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
@@ -27,11 +26,13 @@ import {
   TABLE_HEADER_ROW_CLASS,
   TABLE_ROW_CLASS,
 } from "@/app/lib/ui/type-scale"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { AssetCell } from "@/app/components/asset-cell"
 import { RowActionContent } from "@/app/components/row-action-content"
-import { RowMoreMenu, type RowMoreItem } from "@/app/components/row-more-menu"
+import { RowMoreMenu, type RowMoreItem, type RowMoreProduct } from "@/app/components/row-more-menu"
+import { LIST_ACTION_BUTTON, LIST_ACTIONS, LIST_MORE } from "@/app/lib/ui/market-list-table"
+import { useWindowTier } from "@/app/lib/ui/use-window-tier"
 
 // Portfolio 2's phone tables (the Wallet's tokens and Earn's deposits below md, and their loading frames), built from the /lend, /borrow and /loop tables' pieces (their header strip, rows, cells and phone figure menu) at the tables' type scale (`@/app/lib/ui/type-scale`): 15px text over 13px captions in 66px rows under the 34px header strip, 32px icons.
 
@@ -40,42 +41,26 @@ export type ColumnShowFrom = "phone" | "sm"
 
 export const FULL_TABLE_ONLY = "max-md:hidden"
 
-export function columnCellClass(index: number, phoneIndex: number): string {
-  return index === phoneIndex ? TABLE_PHONE_FIGURE_CELL : "max-sm:hidden"
+/** Every value column shows at every width: below md the table slides under its locked Asset column. */
+export function columnCellClass(_index: number, _phoneIndex: number): string {
+  return ""
 }
 
-/** A value column's header: its cell's widths, and the strip's rounded closing end on the last column a width keeps. */
-export function columnHeaderClass(columnCount: number, index: number, phoneIndex: number): string {
-  return cn(
-    columnCellClass(index, phoneIndex),
-    index === phoneIndex && "max-sm:rounded-e-lg",
-    index === columnCount - 1 && "sm:max-md:rounded-e-lg",
-  )
+/** A value column's header: the strip's rounded closing end on the last one below md, where the action column hides. */
+export function columnHeaderClass(columnCount: number, index: number, _phoneIndex: number): string {
+  return cn(index === columnCount - 1 && "max-md:rounded-e-lg")
 }
 
 export function defaultPhoneIndex(showFrom: readonly ColumnShowFrom[]): number {
   return Math.max(0, showFrom.indexOf("phone"))
 }
 
-const COL_HIDDEN_BELOW_SM: Readonly<Record<number, string>> = {
-  2: "max-sm:[&_col:nth-child(2)]:hidden",
-  3: "max-sm:[&_col:nth-child(3)]:hidden",
-  4: "max-sm:[&_col:nth-child(4)]:hidden",
-  5: "max-sm:[&_col:nth-child(5)]:hidden",
-  6: "max-sm:[&_col:nth-child(6)]:hidden",
-}
-/** The Asset column (the first) on phones, where the columns kept split the width: 56%. From md every column keeps its reference proportion. */
-const ASSET_COL_WIDTH = "max-sm:[&_col:first-child]:!w-[56%]"
+/** The Asset column (the first) on phones: locked at the starting edge while the value columns slide beside it. */
+const ASSET_COL_WIDTH = "max-sm:[&_col:first-child]:!w-[168px]"
 
-/** It drops the table's min width, so it never scrolls inside itself or draws arrows; the hidden columns' `<col>`s go with their cells (below md the actions, on phones every value column but one); from sm to md ScrollableTable's phone widths already fit them. */
-export function narrowTableClass(columnCount: number, phoneIndex: number) {
-  return cn(
-    "!min-w-0 max-md:[&_col:last-child]:hidden max-sm:[&_col]:!w-auto",
-    ASSET_COL_WIDTH,
-    Array.from({ length: columnCount }, (_, index) =>
-      index === phoneIndex ? undefined : COL_HIDDEN_BELOW_SM[2 + index],
-    ),
-  )
+/** It drops the table's min width: below md each column takes its phone width (`TABLE_COLUMN_PHONE_CLASS`) and a row wider than the screen slides under the locked Asset column; the action's `<col>` hides with its cells below md. */
+export function narrowTableClass(_columnCount: number, _phoneIndex: number) {
+  return cn("!min-w-0 max-md:[&_col:last-child]:hidden", ASSET_COL_WIDTH)
 }
 
 /** Portfolio 2's main column at the page's full width (1120 - 340 rail - 48 gap): every table's columns are sized to fit it whole, from xl. */
@@ -270,6 +255,7 @@ export function AccountAction({
   primary = false,
   menu,
   menuLabel,
+  product,
 }: {
   href: string
   /** The action's English name in ActionIcon ("borrow", "repay", "loop", "deleverage", "swap", "withdraw"...), never the translated label: the icon the button ends on, after the divider. */
@@ -278,8 +264,8 @@ export function AccountAction({
   primary?: boolean
   menu?: readonly RowMoreItem[]
   menuLabel?: string
+  product?: RowMoreProduct
 }) {
-  const { t } = useTranslation()
   const button = (
     <Button
       asChild
@@ -293,14 +279,46 @@ export function AccountAction({
     </Button>
   )
   if (!menu?.length) return button
-  // As the phone's bar: one "⋯ Manage" holds the row's main action first, then the rest, and leaves the row its room.
+  return <AccountRowActions href={href} label={label} menu={menu} menuLabel={menuLabel ?? label} product={product} />
+}
+
+/**
+ * A full-width row's actions as the market tables draw theirs: its main action as a small button, then a ⋯ menu with
+ * the rest. From 1280, where the row has the room, the first of the rest is a second button and the ⋯ holds the others,
+ * so no action shows twice.
+ */
+export function AccountRowActions({
+  href,
+  label,
+  menu,
+  menuLabel,
+  product,
+}: {
+  href: string
+  label: string
+  menu: readonly RowMoreItem[]
+  menuLabel: string
+  product?: RowMoreProduct
+}) {
+  const tier = useWindowTier()
+  const [second, ...rest] = menu
+  const twoButtons = tier === "xl" && second != null
   return (
-    <RowMoreMenu
-      items={[{ label, icon, href }, ...menu]}
-      label={menuLabel ?? label}
-      text={t("Manage")}
-      className={cn(buttonVariants({ variant: "table-secondary", size: "table" }), ROW_BUTTON_CLASS)}
-    />
+    <div className={LIST_ACTIONS}>
+      <ActionSheetLink href={href} className={LIST_ACTION_BUTTON} onClick={(event) => event.stopPropagation()}>
+        {label}
+      </ActionSheetLink>
+      {twoButtons ? (
+        <ActionSheetLink
+          href={second.href}
+          className={cn(LIST_ACTION_BUTTON, "ms-1")}
+          onClick={(event) => event.stopPropagation()}
+        >
+          {second.label}
+        </ActionSheetLink>
+      ) : null}
+      <RowMoreMenu items={twoButtons ? rest : menu} label={menuLabel} product={product} className={LIST_MORE} />
+    </div>
   )
 }
 

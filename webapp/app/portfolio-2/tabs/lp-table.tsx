@@ -37,8 +37,28 @@ const LpColumnsContext = createContext<readonly LpTableColumn[]>([])
 
 const WIDE_ONLY_CLASS = "lg:max-xl:hidden"
 
+/**
+ * From md to lg the table slides inside its box (its row at least the full one, `LP_ROW_PX.full`), under its locked
+ * pair column with a thin line after it; below md it is the stacked list and from lg it fits whole.
+ */
+const LP_SLIDE_BOX = "md:max-lg:relative md:max-lg:overflow-x-auto md:max-lg:overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+const LP_PIN_HEADER =
+  "md:max-lg:sticky md:max-lg:start-0 md:max-lg:z-[2] md:max-lg:shadow-[inset_-1px_0_0_hsl(var(--border))] md:max-lg:rtl:shadow-[inset_1px_0_0_hsl(var(--border))]"
+const LP_PIN_BODY =
+  "md:max-lg:sticky md:max-lg:start-0 md:max-lg:z-[1] md:max-lg:bg-[hsl(var(--table-pin-bg,var(--background)))] md:max-lg:shadow-[inset_-1px_0_0_hsl(var(--border))] md:max-lg:rtl:shadow-[inset_1px_0_0_hsl(var(--border))]"
+
 /** The row's button and its 16px end: one action ("Pledge"), or one "⋯ Manage" holding an account's actions (about 89px, a longer translation drawn smaller), as the phone's bar. */
 export const LP_ACTION_PX = { chip: 104, manage: 120 } as const
+
+/**
+ * A full-width tab's row actions (Borrow's accounts, Leverage's loops): the main button and its ⋯ from 1024 to 1279,
+ * and two buttons and the ⋯ from 1280 (`AccountRowActions`), as the market tables' button-and-⋯ column.
+ */
+export const LP_ROW_ACTIONS_PX = { lg: 176, xl: 272 } as const
+export type LpActionWidth = number | { lg: number; xl: number }
+
+/** The row when the tab has the page's full width (no sidebar beside it): 1120 from 1280 up, 983 at 1024. */
+export const LP_FULL_ROW_PX = { full: 1120, lg: 983 } as const
 
 /** 32px between two figures, as the holdings tables'. */
 const VALUE_CELL_PADDING = "px-4 py-2 md:text-end"
@@ -59,21 +79,23 @@ const LP_ROW_PX = { full: 732, lg: 700 } as const
  */
 export function lpColumnWidths(
   columns: readonly LpTableColumn[],
-  actionPx: number,
+  actionPx: LpActionWidth,
   assetTakesSpare = false,
   assetPx: number = LP_ASSET_PX,
+  rowPx: { full: number; lg: number } = LP_ROW_PX,
 ): { base: string; lg: string }[] {
   const kept = columns.filter((column) => !column.wideOnly)
-  const widthsAt = (shown: readonly LpTableColumn[], rowPx: number) => {
+  const action = typeof actionPx === "number" ? { lg: actionPx, xl: actionPx } : actionPx
+  const widthsAt = (shown: readonly LpTableColumn[], row: number, actionWidth: number) => {
     const sized: EvenGapColumn[] = [
       { role: "identity", width: assetPx },
       ...shown.map((column): EvenGapColumn => ({ role: assetTakesSpare ? "fixed" : "figure", width: column.px })),
-      { role: "fixed", width: actionPx },
+      { role: "fixed", width: actionWidth },
     ]
-    return evenGapColWidths(sized, rowPx)
+    return evenGapColWidths(sized, row)
   }
-  const base = widthsAt(columns, LP_ROW_PX.full)
-  const lg = widthsAt(kept, LP_ROW_PX.lg)
+  const base = widthsAt(columns, rowPx.full, action.xl)
+  const lg = widthsAt(kept, rowPx.lg, action.lg)
   return columns.map((column, index) => ({ base: base[index + 1], lg: lg[kept.indexOf(column) + 1] }))
 }
 
@@ -84,25 +106,41 @@ export function LpTable({
   actionPx,
   assetTakesSpare = false,
   assetPx,
+  rowPx,
   children,
 }: {
   columns: readonly LpTableColumn[]
   assetLabel?: ReactNode
   actionLabel?: string
-  actionPx: number
+  /** One width, or the row actions' at 1024 to 1279 (and below) and from 1280 (`LP_ROW_ACTIONS_PX`). */
+  actionPx: LpActionWidth
   /** The Asset column takes the row's spare width, the figures their content's (`lpColumnWidths`). */
   assetTakesSpare?: boolean
   /** The pair column's content width where its names are shorter than the three-token pools' (a loop's pair). */
   assetPx?: number
+  /** The row the columns are sized for: beside the sidebar by default, or the page's full width (`LP_FULL_ROW_PX`). */
+  rowPx?: { full: number; lg: number }
   children: ReactNode
 }) {
   const { t } = useTranslation()
   const [expandAll, setExpandAll] = useState({ open: false, version: 0 })
-  const widths = lpColumnWidths(columns, actionPx, assetTakesSpare, assetPx)
+  const widths = lpColumnWidths(columns, actionPx, assetTakesSpare, assetPx, rowPx)
+  const action = typeof actionPx === "number" ? { lg: actionPx, xl: actionPx } : actionPx
+  // From md to lg the row is at least the full one, and wide enough for the pair whole beside every figure and the
+  // actions, so a longer row slides rather than cutting the pair.
+  const slideMinPx = Math.max(
+    LP_ROW_PX.full,
+    (assetPx ?? LP_ASSET_PX) + columns.reduce((sum, column) => sum + column.px, 0) + action.lg,
+  )
   return (
     <LpExpandAllContext.Provider value={expandAll}>
     <LpColumnsContext.Provider value={columns}>
-    <table className={cn(TABLE_FIXED, TABLE_BASE, "max-md:block")} data-testid="portfolio2-lp-table">
+    <div className={LP_SLIDE_BOX}>
+    <table
+      className={cn(TABLE_FIXED, TABLE_BASE, "max-md:block md:max-lg:min-w-[var(--lp-min)]")}
+      style={{ "--lp-min": `${slideMinPx}px` } as CSSProperties}
+      data-testid="portfolio2-lp-table"
+    >
       <colgroup className="max-md:hidden">
         <col />
         {columns.map((column, index) => (
@@ -112,11 +150,14 @@ export function LpTable({
             className={cn("w-[var(--lp-col)] lg:max-xl:w-[var(--lp-col-lg)]", column.wideOnly && WIDE_ONLY_CLASS)}
           />
         ))}
-        <col style={{ width: actionPx }} />
+        <col
+          style={{ "--lp-action": `${action.lg}px`, "--lp-action-xl": `${action.xl}px` } as CSSProperties}
+          className="w-[var(--lp-action)] xl:w-[var(--lp-action-xl)]"
+        />
       </colgroup>
       <thead className="max-md:hidden">
         <tr className={TABLE_HEADER_ROW_CLASS}>
-          <th className={cn(TABLE_HEADER_CELL_CLASS, "ps-4 pe-3")}>{assetLabel ?? t("Asset")}</th>
+          <th className={cn(TABLE_HEADER_CELL_CLASS, "ps-4 pe-3", LP_PIN_HEADER)}>{assetLabel ?? t("Asset")}</th>
           {columns.map((column) => (
             // Every figure and its header end on the right, so the figures line up.
             <th key={column.id} className={cn(TABLE_HEADER_CELL_CLASS, "px-4 text-end", column.wideOnly && WIDE_ONLY_CLASS)}>
@@ -145,6 +186,7 @@ export function LpTable({
       </thead>
       <tbody className="max-md:block">{children}</tbody>
     </table>
+    </div>
     </LpColumnsContext.Provider>
     </LpExpandAllContext.Provider>
   )
@@ -290,6 +332,7 @@ export function LpTableRow({
           className={cn(
             ASSET_CELL_PADDING,
             TABLE_ROW_HOVER_BG,
+            LP_PIN_BODY,
             "max-md:min-w-0 max-md:p-0",
             expandable ? "max-md:w-[calc(100%-52px)]" : "max-md:w-full",
           )}
@@ -330,9 +373,14 @@ export function LpTableRow({
           )}
           onClick={(event) => event.stopPropagation()}
         >
-          {/* Stacked, an account's button sits in its card. The same faded-at-rest group as the market tables. */}
+          {/* An account's button and ⋯ as the market tables draw theirs (stacked, they sit in its card); a wallet pool's
+              one chip in the faded-at-rest group. */}
           {action ? (
-            <HoverActionGroup className={cn("gap-2", expandable && "max-md:hidden")}>{action}</HoverActionGroup>
+            expandable ? (
+              <div className="flex justify-end max-md:hidden">{action}</div>
+            ) : (
+              <HoverActionGroup className="gap-2">{action}</HoverActionGroup>
+            )
           ) : null}
         </td>
       </tr>

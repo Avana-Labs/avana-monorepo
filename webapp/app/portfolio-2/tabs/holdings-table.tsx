@@ -1,6 +1,6 @@
 "use client"
 
-import { createContext, useContext, useRef, useState, type ReactNode } from "react"
+import { createContext, useContext, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { ActionSheetLink } from "@/app/components/action-page/action-sheet-link"
 import { ArrowRight } from "@/app/components/icons"
 import { withFigureCents } from "./figure-cents"
@@ -9,7 +9,14 @@ import { formatNumber, type CurrencyContext } from "@/app/lib/currency/format"
 import { fixedDigits, formatTokenAmount } from "@/app/lib/format"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { FitLine } from "@/app/lib/ui/fit-line"
-import { TABLE_BASE, TABLE_FIXED, TABLE_ROW_HOVER_BG } from "@/app/lib/ui/table-row-hover"
+import {
+  TABLE_BASE,
+  TABLE_FIXED,
+  TABLE_PIN_BODY,
+  TABLE_PIN_HEADER,
+  TABLE_ROW_HOVER_BG,
+  TABLE_SLIDE_BOX,
+} from "@/app/lib/ui/table-row-hover"
 import { SECTION_TITLE_CLASS, TABLE_HEADER_CELL_CLASS, TABLE_HEADER_ROW_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { noteFigure } from "../list-primitives"
@@ -32,13 +39,18 @@ export type HoldingsColumn = {
   label: ReactNode
   /** The column's width, its sides included; the name column takes the rest. */
   px: number
-  /** Shown from 1280 only, where the row has room for it. */
+  /** Hidden from 1024 to 1279, where the row has no room for it; below 1024 the table slides, so it shows. */
   wideOnly?: boolean
 }
 
-const WIDE_ONLY_CLASS = "lg:max-xl:hidden md:max-lg:hidden"
+const WIDE_ONLY_CLASS = "lg:max-xl:hidden"
 
 const HoldingsColumnsContext = createContext<readonly HoldingsColumn[]>([])
+/** Whether the table ends on a row-actions column (`HoldingsTable`'s `actionPx`). */
+const HoldingsActionContext = createContext(false)
+
+/** The name column's narrowest width below lg (an icon and a token's name), the figures sliding past it. */
+const NAME_MIN_PX = 200
 
 /** A figure column's sides: 32px between two figures, 24px in a table of five figure columns or more (the Wallet's tokens), where the names need the room. */
 const figureSides = (columnCount: number) => (columnCount >= 5 ? "px-3" : "px-4")
@@ -68,25 +80,50 @@ export function HoldingsTable({
   columns,
   assetLabel,
   testId,
+  actionPx,
+  actionLabel,
   children,
 }: {
   columns: readonly HoldingsColumn[]
   assetLabel: ReactNode
   testId?: string
+  /** A last column for the rows' actions (`AccountRowActions`): its width up to 1279, and from 1280. */
+  actionPx?: { lg: number; xl: number }
+  /** The actions column's name for screen readers. */
+  actionLabel?: string
   children: ReactNode
 }) {
+  const withAction = actionPx != null
   return (
+    <HoldingsActionContext.Provider value={withAction}>
     <HoldingsColumnsContext.Provider value={columns}>
-      <table className={cn(TABLE_FIXED, TABLE_BASE)} data-testid={testId ?? "portfolio2-holdings-table"}>
+      {/* Below lg its row never grows past its box: a row wider than the box (a long translated header) slides inside
+          it under the locked name column, and the page never scrolls sideways. */}
+      <div className={TABLE_SLIDE_BOX}>
+      <table
+        className={cn(TABLE_FIXED, TABLE_BASE, "max-lg:min-w-[var(--holdings-min)]")}
+        style={
+          {
+            "--holdings-min": `${NAME_MIN_PX + columns.reduce((sum, column) => sum + column.px, 0) + (actionPx?.lg ?? 0)}px`,
+          } as CSSProperties
+        }
+        data-testid={testId ?? "portfolio2-holdings-table"}
+      >
         <colgroup>
           <col />
           {columns.map((column) => (
             <col key={column.id} style={{ width: column.px }} className={cn(column.wideOnly && WIDE_ONLY_CLASS)} />
           ))}
+          {actionPx ? (
+            <col
+              style={{ "--holdings-action": `${actionPx.lg}px`, "--holdings-action-xl": `${actionPx.xl}px` } as CSSProperties}
+              className="w-[var(--holdings-action)] xl:w-[var(--holdings-action-xl)]"
+            />
+          ) : null}
         </colgroup>
         <thead>
           <tr className={TABLE_HEADER_ROW_CLASS}>
-            <th className={cn(TABLE_HEADER_CELL_CLASS, "ps-4 pe-3")}>{assetLabel}</th>
+            <th className={cn(TABLE_HEADER_CELL_CLASS, "ps-4 pe-3", TABLE_PIN_HEADER)}>{assetLabel}</th>
             {columns.map((column, index) => (
               <th
                 key={column.id}
@@ -94,7 +131,7 @@ export function HoldingsTable({
                   TABLE_HEADER_CELL_CLASS,
                   figureSides(columns.length),
                   "text-end",
-                  index === columns.length - 1 && "pe-4",
+                  index === columns.length - 1 && !withAction && "pe-4",
                   column.wideOnly && WIDE_ONLY_CLASS,
                 )}
               >
@@ -102,11 +139,18 @@ export function HoldingsTable({
                 <FitLine>{column.label}</FitLine>
               </th>
             ))}
+            {withAction ? (
+              <th className={cn(TABLE_HEADER_CELL_CLASS, "ps-0 pe-4")}>
+                <span className="sr-only">{actionLabel}</span>
+              </th>
+            ) : null}
           </tr>
         </thead>
         <tbody>{children}</tbody>
       </table>
+      </div>
     </HoldingsColumnsContext.Provider>
+    </HoldingsActionContext.Provider>
   )
 }
 
@@ -117,22 +161,26 @@ export function HoldingsRow({
   href,
   linkLabel,
   testId,
+  action,
 }: {
   identity: ReactNode
   cells: readonly ReactNode[]
   href?: string
   linkLabel?: string
   testId?: string
+  /** The row's actions, in the table's actions column. */
+  action?: ReactNode
 }) {
   const linkRef = useRef<HTMLAnchorElement | null>(null)
   const columns = useContext(HoldingsColumnsContext)
+  const withAction = useContext(HoldingsActionContext)
   return (
     <tr
       className={cn("group h-[62px] transition-colors", href && "cursor-pointer")}
       onClick={href ? () => linkRef.current?.click() : undefined}
       data-testid={testId}
     >
-      <td className={cn("py-2 ps-4 pe-3", TABLE_ROW_HOVER_BG)}>
+      <td className={cn("py-2 ps-4 pe-3", TABLE_ROW_HOVER_BG, TABLE_PIN_BODY)}>
         {href ? (
           <ActionSheetLink
             ref={linkRef}
@@ -153,7 +201,7 @@ export function HoldingsRow({
           className={cn(
             figureSides(columns.length),
             "py-2 text-end",
-            index === cells.length - 1 && "pe-4",
+            index === cells.length - 1 && !withAction && "pe-4",
             TABLE_ROW_HOVER_BG,
             columns[index]?.wideOnly && WIDE_ONLY_CLASS,
           )}
@@ -161,6 +209,11 @@ export function HoldingsRow({
           {cell}
         </td>
       ))}
+      {withAction ? (
+        <td className={cn("py-2 ps-0 pe-4 text-end", TABLE_ROW_HOVER_BG)} onClick={(event) => event.stopPropagation()}>
+          {action}
+        </td>
+      ) : null}
     </tr>
   )
 }

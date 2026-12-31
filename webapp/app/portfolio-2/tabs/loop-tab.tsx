@@ -43,7 +43,8 @@ import { EmptyList } from "./earn-tab"
 import { AccountAction } from "./account-table"
 import {
   EARN_CLASS,
-  LP_ACTION_PX,
+  LP_FULL_ROW_PX,
+  LP_ROW_ACTIONS_PX,
   LpAccountCard,
   LpAssetCell,
   LpCardCell,
@@ -239,7 +240,7 @@ function LoopKindGroup({ group, phone }: { group: ReturnType<typeof loopKindGrou
         </ul>
       ) : (
         <>
-          <LpTable columns={loopColumns(t)} actionPx={LP_ACTION_PX.manage}>
+          <LpTable columns={loopColumns(t)} actionPx={LP_ROW_ACTIONS_PX} rowPx={LP_FULL_ROW_PX}>
             {shown.map((row) => (
               <LoopAccountRow key={row.position.id} row={row} kindInHeading={group.category !== "other"} />
             ))}
@@ -466,6 +467,7 @@ function LoopAccountRow({
       label={t("Leverage")}
       primary
       menuLabel={t("Manage {name}").replace("{name}", pair)}
+      product="loop"
       menu={[
         { label: t("Deleverage"), icon: "deleverage", href: loopPositionActionHref(row, "deleverage", RETURN_HREF) },
         { label: t("Close"), icon: "close", href: loopPositionActionHref(row, "close", RETURN_HREF) },

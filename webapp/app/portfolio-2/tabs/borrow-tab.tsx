@@ -30,7 +30,8 @@ import { VenueIcon } from "./group-primitives"
 import { HoldingsHeading, ViewAllButton, useFirstRows } from "./holdings-table"
 import {
   EARN_CLASS,
-  LP_ACTION_PX,
+  LP_FULL_ROW_PX,
+  LP_ROW_ACTIONS_PX,
   LpAccountCard,
   LpAssetCell,
   LpCardCell,
@@ -210,7 +211,7 @@ function BorrowSpokeGroup({ group }: { group: BorrowSpokeGroup }) {
   return (
     <section>
       {header}
-      <LpTable columns={borrowColumns(t)} actionPx={LP_ACTION_PX.manage}>
+      <LpTable columns={borrowColumns(t)} actionPx={LP_ROW_ACTIONS_PX} rowPx={LP_FULL_ROW_PX}>
         {shown.map((block) => (
           <BorrowAccountRow key={block.accountId} block={block} bands={bands} />
         ))}
@@ -309,6 +310,7 @@ function BorrowAccountRow({
       label={t("Borrow")}
       primary
       menuLabel={t("Manage {name}").replace("{name}", label.pair)}
+      product="borrow"
       menu={[
         ...(debt ? [{ label: t("Repay"), icon: "repay", href: repayHref(debt) }] : []),
         { label: t("Pledge"), icon: "pledge", href: menuHrefs.pledge },

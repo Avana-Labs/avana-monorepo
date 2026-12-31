@@ -23,7 +23,10 @@ import { TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
 import { usePricesLive } from "../use-live-prices"
 import { useSteadyFigures } from "../use-steady-figures"
 import { useEarnRates } from "../use-earn-rates"
-import { AccountFigure, AccountTable, AccountTableRow, type AccountTableColumn } from "./account-table"
+import { AccountFigure, AccountRowActions, AccountTable, AccountTableRow, type AccountTableColumn } from "./account-table"
+import { LP_ROW_ACTIONS_PX } from "./lp-table"
+import { swapFromHref } from "@/app/borrow/_detail/ui/detail-wallet-balances"
+import { marketHref } from "@/app/lib/market-address/book"
 import {
   HoldingsFigure,
   HoldingsHeading,
@@ -118,6 +121,7 @@ export function EarnTab({ lend }: { lend: ReturnType<typeof usePortfolioLendData
           heading="My deposits"
           columns={depositColumns(t)}
           holdingColumns={depositHoldingColumns(t)}
+          holdingActions
           onRetry={requestLendPositionsRefresh}
         />
       </>
@@ -176,6 +180,7 @@ export function EarnTab({ lend }: { lend: ReturnType<typeof usePortfolioLendData
 
 type DepositFacts = {
   inv: LendInvestment
+  marketId: string
   href: string
   earned: number | null
   rate: ReturnType<typeof depositApyFigures> | null
@@ -196,6 +201,7 @@ function DepositsTable({
     const marketId = depositMarketId(inv, markets)
     return {
       inv,
+      marketId,
       href: actionPagePath("lend", "withdraw", { market: marketId, return: RETURN_HREF }),
       earned: inv.interestKnown === false ? null : (inv.interestUsd ?? inv.earnedUsd),
       rate: earnRates.ratesKnown ? depositApyFigures(earnRates.markets[marketId], inv.apyPct) : null,
@@ -212,7 +218,13 @@ function DepositsTable({
     )
   return (
     <>
-      <HoldingsTable columns={depositHoldingColumns(t)} assetLabel={t("Asset")} testId="portfolio2-earn-deposits">
+      <HoldingsTable
+        columns={depositHoldingColumns(t)}
+        assetLabel={t("Asset")}
+        testId="portfolio2-earn-deposits"
+        actionPx={LP_ROW_ACTIONS_PX}
+        actionLabel={t("Quick actions")}
+      >
         {shown.map((entry) => (
           <DepositRow key={entry.inv.id} {...entry} />
         ))}
@@ -238,17 +250,32 @@ function useEarnedFigures({ inv, earned }: Pick<DepositFacts, "inv" | "earned">)
   return { total, today }
 }
 
-function DepositRow({ inv, href, earned, rate }: DepositFacts) {
+function DepositRow({ inv, marketId, href, earned, rate }: DepositFacts) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact } = useCurrency()
   const m = (value: string) => (showDollarAmounts ? value : MASK)
   const { total, today } = useEarnedFigures({ inv, earned })
+  const swap = swapFromHref(inv.symbol, RETURN_HREF)
   return (
     <HoldingsRow
       testId="portfolio2-earn-deposit"
       href={href}
       linkLabel={`${t("Withdraw")} ${inv.symbol}`}
+      // As the Earn page's rows: Deposit, then Withdraw, the market's page and a swap of the token.
+      action={
+        <AccountRowActions
+          href={actionPagePath("lend", "deposit", { market: marketId, return: RETURN_HREF })}
+          label={t("Deposit")}
+          menuLabel={t("More actions")}
+          product="earn"
+          menu={[
+            { label: t("Withdraw"), icon: "withdraw", href },
+            { label: t("View details"), icon: "view", href: marketHref("earn", marketId), group: "navigate" },
+            ...(swap ? [{ label: `${t("Swap")} ${inv.symbol}`, icon: "swap", group: "navigate" as const, href: swap }] : []),
+          ]}
+        />
+      }
       // As the Earn page: the token's name over its ticker.
       identity={
         <HoldingsIdentity icon={<TokenIcon symbol={inv.symbol} size="md" />} title={marketTokenName(inv.symbol)} subtitle={inv.symbol} />

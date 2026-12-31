@@ -22,7 +22,7 @@ import {
   type AccountTableColumn,
 } from "./account-table"
 import { HoldingsHeading, HoldingsRow, HoldingsTable, type HoldingsColumn } from "./holdings-table"
-import { LP_ACTION_PX, LpTable, type LpTableColumn } from "./lp-table"
+import { LP_FULL_ROW_PX, LP_ROW_ACTIONS_PX, LpTable, type LpTableColumn } from "./lp-table"
 import { useIsPhone } from "./phone-list"
 
 function Bar({ className }: { className?: string }) {
@@ -45,16 +45,17 @@ function SpokeGroupLoading({ columns }: { columns: readonly LpTableColumn[] }) {
         }
         count={<Bar className="w-16" />}
       />
-      <LpTableLoading columns={columns} actionPx={LP_ACTION_PX.manage} />
+      <LpTableLoading columns={columns} />
     </section>
   )
 }
 
 /** A holdings table's row while its figures come in: the name's two lines and a bar per figure, at the row's height. */
-function HoldingsRowLoading({ cellCount }: { cellCount: number }) {
+function HoldingsRowLoading({ cellCount, action = false }: { cellCount: number; action?: boolean }) {
   return (
     <HoldingsRow
       testId="portfolio2-account-row-loading"
+      action={action ? <Skeleton className="ms-auto h-7 w-[88px] rounded-radius-control" /> : undefined}
       identity={
         <span className="flex min-w-0 items-center gap-3">
           <Skeleton className="size-8 shrink-0 rounded-full" />
@@ -151,11 +152,12 @@ function LpRowLoading({ cellCount, chevron }: { cellCount: number; chevron: bool
   )
 }
 
-function LpTableLoading({ columns, actionPx }: { columns: readonly LpTableColumn[]; actionPx: number }) {
+/** Borrow's and Leverage's full-width tables while they load, at their loaded columns. */
+function LpTableLoading({ columns }: { columns: readonly LpTableColumn[] }) {
   return (
-    <LpTable columns={columns} actionPx={actionPx}>
+    <LpTable columns={columns} actionPx={LP_ROW_ACTIONS_PX} rowPx={LP_FULL_ROW_PX}>
       {[0, 1].map((index) => (
-        <LpRowLoading key={index} cellCount={columns.length} chevron={actionPx !== LP_ACTION_PX.chip} />
+        <LpRowLoading key={index} cellCount={columns.length} chevron />
       ))}
     </LpTable>
   )
@@ -166,6 +168,7 @@ export function ListTabLoading({
   heading,
   columns,
   holdingColumns,
+  holdingActions = false,
   lpColumns,
   onRetry,
 }: {
@@ -175,6 +178,8 @@ export function ListTabLoading({
   columns?: readonly AccountTableColumn[]
   /** The table from md (holdings-table.tsx). */
   holdingColumns?: readonly HoldingsColumn[]
+  /** The holdings table ends on its rows' actions, as Earn's deposits do. */
+  holdingActions?: boolean
   lpColumns?: readonly LpTableColumn[]
   onRetry: () => void
 }) {
@@ -193,11 +198,15 @@ export function ListTabLoading({
         <section>
           <HoldingsHeading title={t(heading)} count={<Bar className="w-16" />} />
           {lpColumns ? (
-            <LpTableLoading columns={lpColumns} actionPx={LP_ACTION_PX.manage} />
+            <LpTableLoading columns={lpColumns} />
           ) : holdingColumns && !phone ? (
-            <HoldingsTable columns={holdingColumns} assetLabel={t("Asset")}>
+            <HoldingsTable
+              columns={holdingColumns}
+              assetLabel={t("Asset")}
+              actionPx={holdingActions ? LP_ROW_ACTIONS_PX : undefined}
+            >
               {[0, 1, 2].map((index) => (
-                <HoldingsRowLoading key={index} cellCount={holdingColumns.length} />
+                <HoldingsRowLoading key={index} cellCount={holdingColumns.length} action={holdingActions} />
               ))}
             </HoldingsTable>
           ) : (
