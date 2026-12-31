@@ -97,6 +97,9 @@ export const LOOP_COLUMN_CLASS = {
   action: "hidden lg:table-column lg:w-[140px]",
 } as const
 
+/** Room before Borrowable where Your deposit's figure ends beside it (from lg): the two are separate facts. */
+const BORROWABLE_GAP = "lg:ps-12"
+
 /** A row's cell: 62px, its content centred down the row. */
 const LOOP_CELL = "flex h-[62px] items-center px-3"
 const LOOP_NAME = "text-[14px] leading-5"
@@ -313,8 +316,8 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
       {/* Separate borders: cells of a collapsed table ignore border-radius, which squared the header strip. */}
       <colgroup>
         <col className={LOOP_COLUMN_CLASS.collateral} />
-        <col className={LOOP_COLUMN_CLASS.debt} />
         {connected ? <col className={LOOP_COLUMN_CLASS.deposit} /> : null}
+        <col className={LOOP_COLUMN_CLASS.debt} />
         <col className={LOOP_COLUMN_CLASS.leverage} />
         <col className={LOOP_COLUMN_CLASS.netApy} />
         <col className={LOOP_COLUMN_CLASS.utilization} />
@@ -351,14 +354,15 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
               ) : null}
             </span>
           </th>
-          {shownFrom(tier, "sm") ? (
-            <th className="hidden px-3 sm:table-cell" aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}>
-              <SortHeaderButton label={t("Borrowable")} active={sortKey === "asset"} direction={sortDirection} onClick={() => toggleSort("asset")} />
-            </th>
-          ) : null}
+          {/* Your deposit sits by Collateral: it is the collateral the wallet already has in that pool. */}
           {connected && shownFrom(tier, "lg") ? (
             <th className="hidden px-3 text-end lg:table-cell">
               <span className="block truncate">{t("Your deposit")}</span>
+            </th>
+          ) : null}
+          {shownFrom(tier, "sm") ? (
+            <th className={cn("hidden px-3 sm:table-cell", BORROWABLE_GAP)} aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}>
+              <SortHeaderButton label={t("Borrowable")} active={sortKey === "asset"} direction={sortDirection} onClick={() => toggleSort("asset")} />
             </th>
           ) : null}
           {shownFrom(tier, "sm") ? figureHeader("leverage", t("Max leverage"), "hidden sm:table-cell") : null}
@@ -587,6 +591,11 @@ const LoopTableRow = React.memo(function LoopTableRow({
         `${row.protocol} · ${formatTokenDisplaySymbol(row.asset)}`,
       )}
     </td>
+    {connected && shownFrom(tier, "lg") ? (
+      <td className={cn("hidden p-0 lg:table-cell", TABLE_ROW_HOVER_BG)}>
+        {cell(<LoopDepositCell poolSlug={row.poolSlug} />, "justify-end text-end")}
+      </td>
+    ) : null}
     {shownFrom(tier, "sm") ? (
     <td className={cn("hidden p-0 sm:table-cell", TABLE_ROW_HOVER_BG)}>
       {cell(
@@ -613,14 +622,9 @@ const LoopTableRow = React.memo(function LoopTableRow({
             </>
           }
         />,
-        "min-w-0 overflow-hidden",
+        cn("min-w-0 overflow-hidden", BORROWABLE_GAP),
       )}
     </td>
-    ) : null}
-    {connected && shownFrom(tier, "lg") ? (
-      <td className={cn("hidden p-0 lg:table-cell", TABLE_ROW_HOVER_BG)}>
-        {cell(<LoopDepositCell poolSlug={row.poolSlug} />, "justify-end text-end")}
-      </td>
     ) : null}
     {shownFrom(tier, "sm") ? (
     <td className={cn("hidden p-0 sm:table-cell", TABLE_ROW_HOVER_BG)}>
