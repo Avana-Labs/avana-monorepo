@@ -85,8 +85,37 @@ describe("Activity rail rows as v4's compact list", () => {
     expect(supplyRow).toHaveTextContent("Deposit USDC")
     expect(supplyRow).toHaveTextContent("$1")
     expect(withdrawRow).toHaveTextContent("Withdraw WBTC")
-    expect(pledgeRow).toHaveTextContent("Pledge WETH/USDC")
+    expect(pledgeRow).toHaveTextContent("Pledge WETH / USDC LP")
     fireEvent.click(supplyRow!)
     expect(nav.push).toHaveBeenCalledWith(expect.stringContaining("sim-usdc"))
+  })
+
+  // Portfolio's rail from lg: the action in a muted line over the value and what it acted on; six rows stay for a phone's
+  // pager, the sixth hidden from lg; the feed's size reaches the rail for its count.
+  it("leads each row with its action over its value and name, and reports the feed's size", () => {
+    const rows: PortfolioActivityRow[] = Array.from({ length: 7 }, (_, index) => ({
+      id: `sim-lp-${index}`,
+      txHash: `sim-lp-${index}`,
+      at: new Date(Date.now() - index * 60_000).toISOString(),
+      product: "pool",
+      kind: "pledge",
+      status: "confirmed",
+      amountUsd: 20_050,
+      primaryLabel: "WETH / GHO",
+      secondaryLabel: "Pledge",
+    }))
+    const onFeedRows = vi.fn()
+    const { container } = render(
+      <DisplayPreferencesProvider>
+        <RecentActivity rows={rows} pageSize={6} pager="plain" leadWithAction onFeedRows={onFeedRows} />
+      </DisplayPreferencesProvider>,
+    )
+    const leads = within(container).getAllByTestId("activity-row-lead")
+    expect(leads).toHaveLength(6)
+    expect(leads[0]!.children[0]).toHaveTextContent("Pledge")
+    expect(leads[0]!.children[1]).toHaveTextContent("$20.05K · WETH / GHO LP")
+    expect(container.querySelector("ul[aria-label]")?.className).toContain("lg:[&>li:nth-child(n+6)]:hidden")
+    expect(onFeedRows).toHaveBeenLastCalledWith(expect.arrayContaining([expect.objectContaining({ id: "sim-lp-0" })]), false)
+    expect(onFeedRows.mock.lastCall?.[0]).toHaveLength(7)
   })
 })

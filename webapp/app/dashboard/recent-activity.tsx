@@ -362,13 +362,15 @@ export function RecentActivity({
   onFeedRows,
   emptyState,
   receiptFrom,
-  splitNarrow = false,
+  leadWithAction = false,
 }: {
   receiptFrom?: string
-  /** The Portfolio's rail, 268px from 1024 to 1279: there a row's name and action take a line each. */
-  splitNarrow?: boolean
+  /** The Portfolio's rail from lg: each row's action in a muted line over its value and name, its age on the right;
+      five rows, with no pager (the rail links to the full Activity page). */
+  leadWithAction?: boolean
   groupByDate?: boolean
-  onFeedRows?: (rows: readonly PortfolioActivityRow[]) => void
+  /** Every row the feed holds, and whether older rows are still to load. */
+  onFeedRows?: (rows: readonly PortfolioActivityRow[], more: boolean) => void
   emptyState?: React.ReactNode
   /** Only the rows this keeps (the full Activity page's product filter), in-flight rows included. */
   filter?: (row: PortfolioActivityRow) => boolean
@@ -384,7 +386,11 @@ export function RecentActivity({
   panelClassName?: string
 }) {
   const panel = variant === "panel"
-  const listClass = panel ? "flex flex-col" : "divide-y divide-border"
+  const lead = leadWithAction && !panel
+  const listClass = cn(
+    panel ? "flex flex-col" : "divide-y divide-border",
+    lead && "lg:divide-y-0 lg:[&>li:nth-child(n+6)]:hidden",
+  )
   const listRow = LIST_ROW_SIZES[rowSize]
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { t } = useTranslation()
@@ -424,8 +430,9 @@ export function RecentActivity({
   // Swaps, Umbrella actions and anything the indexer has not stored yet are in-flight rows: they belong to a tab too.
   const intentActivity = React.useMemo(() => intentRows.map((row) => ({ row, as: intentAsActivityRow(row) })), [intentRows])
   React.useEffect(
-    () => onFeedRows?.(intentActivity.length ? [...mergedRows, ...intentActivity.map((item) => item.as)] : mergedRows),
-    [intentActivity, mergedRows, onFeedRows],
+    () =>
+      onFeedRows?.(intentActivity.length ? [...mergedRows, ...intentActivity.map((item) => item.as)] : mergedRows, hasMore),
+    [hasMore, intentActivity, mergedRows, onFeedRows],
   )
   const feed = React.useMemo<FeedItem[]>(() => {
     const items: FeedItem[] = [
@@ -525,7 +532,7 @@ export function RecentActivity({
             <li key={index}>
               <div
                 data-testid="activity-rail-row-loading"
-                className={cn("grid items-center gap-3", listRow.row, panel ? "px-4 py-2" : "px-3")}
+                className={cn("grid items-center gap-3", listRow.row, panel ? "px-4 py-2" : "px-3", lead && "lg:py-2")}
               >
                 <Skeleton className={cn("shrink-0 rounded-full", listRow.icon)} />
                 <div className="min-w-0 space-y-1.5">
@@ -575,9 +582,7 @@ export function RecentActivity({
                 item.type === "intent"
                   ? { action: t(item.row.label), name: intentName(item.row) }
                   : activityRowParts(item.row, t)
-              // From 1024 to 1279 the rail is 268px: the name has the first line and the action leads the second
-              // ("CRV/crvUSD" over "Leverage · 4h"), so neither is cut. Elsewhere the title is one line as before.
-              const split = splitNarrow && !panel && Boolean(parts.name)
+              const state = pending ? t("Pending") : failed ? t("Failed") : null
               return (
                 <li key={item.row.id}>
                   <div
@@ -596,6 +601,7 @@ export function RecentActivity({
                       "grid cursor-pointer items-center gap-3 transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:outline-none",
                       listRow.row,
                       panel ? "px-4 py-2" : "px-3",
+                      lead && "lg:rounded-lg lg:py-2",
                     )}
                   >
                     {pair ? (
@@ -624,7 +630,7 @@ export function RecentActivity({
                         pairClassName={listRow.pairIcon}
                       />
                     )}
-                    <div className="min-w-0">
+                    <div className={cn("min-w-0", lead && "lg:hidden")}>
                       {/* One line, so the row is never more than two; the full title shows on hover and in the link's name. */}
                       <div
                         data-testid="activity-row-title"
@@ -634,14 +640,7 @@ export function RecentActivity({
                           panel ? "text-[13px] leading-[18px]" : "text-[14px] leading-5",
                         )}
                       >
-                        {split ? (
-                          <>
-                            <span className="lg:max-xl:hidden">{title}</span>
-                            <span className="hidden lg:max-xl:inline">{parts.name}</span>
-                          </>
-                        ) : (
-                          title
-                        )}
+                        {title}
                       </div>
                       <div
                         className={cn(
@@ -651,16 +650,38 @@ export function RecentActivity({
                       >
                         {pending && (item.type === "activity" || item.row.token) ? <PendingDot /> : null}
                         <span className="truncate">
-                          {split ? <span className="hidden lg:max-xl:inline">{parts.action} · </span> : null}
                           {pending ? t("Pending") : failed ? `${t("Failed")} · ${age}` : panel ? value(item) : age}
                         </span>
                       </div>
                     </div>
+                    {lead ? (
+                      // From lg: what happened over its value and what it acted on ("$20.05K · WETH / GHO").
+                      <div className="hidden min-w-0 lg:block" data-testid="activity-row-lead">
+                        <div className="flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-muted-foreground">
+                          {pending && (item.type === "activity" || item.row.token) ? <PendingDot /> : null}
+                          <span className="truncate">{state ? `${parts.action} · ${state}` : parts.action}</span>
+                        </div>
+                        <div title={title} className="truncate text-[14px] leading-5 text-foreground">
+                          <span className="font-data tabular-nums">{value(item)}</span>
+                          {parts.name ? ` · ${parts.name}` : null}
+                        </div>
+                      </div>
+                    ) : null}
                     {panel ? (
                       <span className="whitespace-nowrap text-[12px] text-muted-foreground">{age}</span>
                     ) : (
-                      <span className="whitespace-nowrap font-data text-[14px] tabular-nums text-foreground">{value(item)}</span>
+                      <span
+                        className={cn(
+                          "whitespace-nowrap font-data text-[14px] tabular-nums text-foreground",
+                          lead && "lg:hidden",
+                        )}
+                      >
+                        {value(item)}
+                      </span>
                     )}
+                    {lead ? (
+                      <span className="hidden whitespace-nowrap text-[13px] text-muted-foreground lg:inline">{age}</span>
+                    ) : null}
                   </div>
                 </li>
               )
@@ -675,6 +696,7 @@ export function RecentActivity({
               pageCount={pagination.pageCount}
               onPageChange={pagination.setPage}
               label={t("Activity pages")}
+              className={lead ? "lg:hidden" : undefined}
             />
           ) : paged ? (
             <TablePager
