@@ -3294,6 +3294,9 @@ const dict: TranslationDictionary = {
   "Test the whole platform with risk-free test tokens, as many transactions as you like. If you have any feedback, let us know.":
     "使用零风险的测试代币体验整个平台，交易次数不限。如有任何反馈，请告诉我们。",
   "Recent activities": "最近活动",
+  "Picked from your holdings": "根据你的持仓挑选",
+  "1 transaction": "1 笔交易",
+  "{count} transactions": "{count} 笔交易",
   "Native": "原生",
   "Wrapped": "封装",
   "Liquid Staking": "流动性质押",

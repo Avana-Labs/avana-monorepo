@@ -3286,6 +3286,9 @@ const dict: TranslationDictionary = {
   "Test the whole platform with risk-free test tokens, as many transactions as you like. If you have any feedback, let us know.":
     "اختبر المنصة بالكامل برموز تجريبية دون أي مخاطرة، وبأي عدد من المعاملات تريده. وإن كانت لديك ملاحظات، فأخبرنا.",
   "Recent activities": "أحدث الأنشطة",
+  "Picked from your holdings": "مختارة من مقتنياتك",
+  "1 transaction": "معاملة واحدة",
+  "{count} transactions": "المعاملات: {count}",
   "Native": "أصلي",
   "Wrapped": "مغلّف",
   "Liquid Staking": "تكديس سائل",

@@ -3343,6 +3343,9 @@ const dict: TranslationDictionary = {
   "Test the whole platform with risk-free test tokens, as many transactions as you like. If you have any feedback, let us know.":
     "Testez toute la plateforme avec des jetons de test sans risque, avec autant de transactions que vous le souhaitez. Si vous avez des remarques, dites-le-nous.",
   "Recent activities": "Activités récentes",
+  "Picked from your holdings": "Choisis selon vos avoirs",
+  "1 transaction": "1 transaction",
+  "{count} transactions": "{count} transactions",
   "Native": "Natif",
   "Wrapped": "Enveloppé",
   "Liquid Staking": "Staking liquide",

@@ -3314,6 +3314,9 @@ const dict: TranslationDictionary = {
   "Test the whole platform with risk-free test tokens, as many transactions as you like. If you have any feedback, let us know.":
     "リスクのないテスト用トークンで、プラットフォーム全体を好きなだけ試せます。ご意見があれば、ぜひお聞かせください。",
   "Recent activities": "最近のアクティビティ",
+  "Picked from your holdings": "保有資産から選んでいます",
+  "1 transaction": "1 件の取引",
+  "{count} transactions": "{count} 件の取引",
   "Native": "ネイティブ",
   "Wrapped": "ラップド",
   "Liquid Staking": "リキッドステーキング",

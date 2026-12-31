@@ -3325,6 +3325,9 @@ const dict: TranslationDictionary = {
   "Test the whole platform with risk-free test tokens, as many transactions as you like. If you have any feedback, let us know.":
     "Test het hele platform met risicovrije testtokens, met zoveel transacties als je wilt. Heb je feedback? Laat het ons weten.",
   "Recent activities": "Recente activiteiten",
+  "Picked from your holdings": "Gekozen op basis van je bezit",
+  "1 transaction": "1 transactie",
+  "{count} transactions": "{count} transacties",
   "Native": "Native",
   "Wrapped": "Wrapped",
   "Liquid Staking": "Liquid staking",

@@ -3317,6 +3317,9 @@ const dict: TranslationDictionary = {
   "Test the whole platform with risk-free test tokens, as many transactions as you like. If you have any feedback, let us know.":
     "Risksiz test tokenlarıyla tüm platformu, istediğin kadar işlemle test et. Geri bildirimin varsa bize bildir.",
   "Recent activities": "Son etkinlikler",
+  "Picked from your holdings": "Varlıklarına göre seçildi",
+  "1 transaction": "1 işlem",
+  "{count} transactions": "{count} işlem",
   "Native": "Yerel",
   "Wrapped": "Sarılmış",
   "Liquid Staking": "Likit staking",

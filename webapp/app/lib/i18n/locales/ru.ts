@@ -3325,6 +3325,9 @@ const dict: TranslationDictionary = {
   "Test the whole platform with risk-free test tokens, as many transactions as you like. If you have any feedback, let us know.":
     "Протестируйте всю платформу с тестовыми токенами без риска и с любым числом транзакций. Если есть отзывы, напишите нам.",
   "Recent activities": "Последние действия",
+  "Picked from your holdings": "Подобрано по вашим активам",
+  "1 transaction": "1 транзакция",
+  "{count} transactions": "Транзакций: {count}",
   "Native": "Нативный",
   "Wrapped": "Обёрнутый",
   "Liquid Staking": "Ликвидный стейкинг",

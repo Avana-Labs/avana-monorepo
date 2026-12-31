@@ -3282,6 +3282,9 @@ const dict: TranslationDictionary = {
   "Test the whole platform with risk-free test tokens, as many transactions as you like. If you have any feedback, let us know.":
     "위험 부담 없는 테스트 토큰으로 플랫폼 전체를 원하는 만큼 사용해 보세요. 의견이 있으면 알려 주세요.",
   "Recent activities": "최근 활동",
+  "Picked from your holdings": "보유 자산 기준 추천",
+  "1 transaction": "트랜잭션 1건",
+  "{count} transactions": "트랜잭션 {count}건",
   "Native": "네이티브",
   "Wrapped": "래핑됨",
   "Liquid Staking": "리퀴드 스테이킹",
