@@ -4,7 +4,7 @@ import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
-import { Activity, AlertTriangle, Sparkles, type IconComponent } from "@/app/components/icons"
+import { Activity, AlertTriangle, Eye, Sparkles, type IconComponent } from "@/app/components/icons"
 import { NotificationIcon } from "@/app/components/notification-icon"
 import { PANEL_END_LINK_CLASS, PANEL_SEPARATOR_CLASS, PANEL_SURFACE_CLASS } from "@/app/components/card-surface-tokens"
 import { useOptionalDisplayPreferences, useOptionalLocaleDisplayPreferences } from "@/app/components/display-preferences"
@@ -217,7 +217,7 @@ function WatchRow({ item, t, formatters, onNavigate, onSetAlert, expanded = fals
   const isPosition = isPositionOf(item)
   const level = alertLevelOf(item, formatters.alertBelow)
   return (
-    <li className="px-1 py-3">
+    <li className="py-3 first:pt-1 last:pb-0">
       <div className="flex gap-3">
         <NotificationIcon row={iconRowOf(item)} className="mt-0.5" />
         <div className="min-w-0 flex-1">
@@ -332,14 +332,13 @@ function WatchList({ state, limit }: { state: NotificationsState; limit?: number
   const rows = limit === undefined ? watch : watch.slice(0, limit)
   if (rows.length === 0) return null
   return (
-    <section data-testid="notifications-watch">
-      <h3 className="mb-0 px-1 pb-1 pt-3 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{t("Things to watch")}</h3>
+    <Card icon={Eye} title={t("Things to watch")} testId="notifications-watch">
       <ul className="mb-0 divide-y divide-border">
         {rows.map((item) => (
           <WatchRow key={item.id} item={item} {...rowProps} expanded={openAlert === item.id} onToggle={() => toggle(item.id)} />
         ))}
       </ul>
-    </section>
+    </Card>
   )
 }
 
@@ -410,8 +409,7 @@ function SummaryPlaceholder({ t, sentence }: { t: T; sentence?: string }) {
 
 function WatchPlaceholder({ t }: { t: T }) {
   return (
-    <section data-testid="notifications-watch-placeholder">
-      <h3 className="mb-0 px-1 pb-1 pt-3 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{t("Things to watch")}</h3>
+    <Card icon={Eye} title={t("Things to watch")} testId="notifications-watch-placeholder">
       <ul className="mb-0 divide-y divide-border">
         {[0, 1].map((row) => (
           <li key={row} className="px-1 py-3">
@@ -428,7 +426,7 @@ function WatchPlaceholder({ t }: { t: T }) {
           </li>
         ))}
       </ul>
-    </section>
+    </Card>
   )
 }
 
