@@ -15,7 +15,7 @@ import { NewsCard } from "./NewsCard"
 import { buildNewsItems } from "@/app/borrow/_detail/lib/news"
 import { normalizeGovernanceParameters } from "@/app/borrow/_detail/lib/governance-parameters"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { LANGUAGE_HTML_LANG } from "@/app/lib/i18n/language-html-lang"
+import { intlLocaleFor } from "@/app/lib/i18n/language-html-lang"
 import { localizeFigureLabel, redenominateCompactUsd } from "@/app/lib/currency/format"
 import { useExactCompact } from "@/app/lib/currency/use-exact-compact"
 import { useCurrency } from "@/app/lib/currency/use-currency"
@@ -90,7 +90,7 @@ export function AboutNewsSection({
   className,
 }: Props) {
   const { t, language } = useTranslation()
-  const locale = LANGUAGE_HTML_LANG[language] ?? "en"
+  const locale = intlLocaleFor(language)
   const { ctx } = useCurrency()
   const sandbox = useNetworkMode() === "sandbox"
   const exactCompact = useExactCompact()

@@ -8,7 +8,7 @@ import { AlertTriangle, Sparkles, type IconComponent } from "@/app/components/ic
 import { NotificationIcon } from "@/app/components/notification-icon"
 import { PANEL_END_LINK_CLASS, PANEL_SEPARATOR_CLASS, PANEL_SURFACE_CLASS } from "@/app/components/card-surface-tokens"
 import { useOptionalDisplayPreferences, useOptionalLocaleDisplayPreferences } from "@/app/components/display-preferences"
-import { LANGUAGE_HTML_LANG } from "@/app/lib/i18n/language-html-lang"
+import { intlLocaleFor } from "@/app/lib/i18n/language-html-lang"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useAppSettings, type HealthFactorAlert } from "@/app/lib/settings/app-settings"
 import {
@@ -46,8 +46,8 @@ export function useDigestFormatters() {
   // The wallet's own Settings level, for a position the digest names no level for (never a fixed 2.00).
   const alertBelow = useAppSettings().alerts.healthFactorBelow
   return useMemo(() => {
-    const relative = new Intl.RelativeTimeFormat(LANGUAGE_HTML_LANG[language] ?? "en", { numeric: "auto" })
-    const narrow = new Intl.RelativeTimeFormat(LANGUAGE_HTML_LANG[language] ?? "en", { numeric: "auto", style: "narrow" })
+    const relative = new Intl.RelativeTimeFormat(intlLocaleFor(language), { numeric: "auto" })
+    const narrow = new Intl.RelativeTimeFormat(intlLocaleFor(language), { numeric: "auto", style: "narrow" })
     return {
       alertBelow,
       money: (usd: number) => (hide ? "••••" : exact(usd)),

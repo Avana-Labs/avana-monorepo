@@ -7,7 +7,7 @@ import { TokenIcon } from "@/app/components/token-icon"
 import { AddressChip, aboutChipIconSrc } from "@/app/borrow/_detail/pool-sections/AboutCard"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { LANGUAGE_HTML_LANG } from "@/app/lib/i18n/language-html-lang"
+import { intlLocaleFor } from "@/app/lib/i18n/language-html-lang"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { getActiveLocale } from "@/app/lib/currency/active-rate"
 import { useCurrency } from "@/app/lib/currency/use-currency"
@@ -219,7 +219,7 @@ type Row = { feed: OracleFeed; provider: string; cadence: string; latest: string
 function FeedTable({ oracle, loading }: { oracle: OracleConfiguration; loading: boolean }) {
   const { t, language } = useTranslation()
   const { price } = useCurrency()
-  const locale = LANGUAGE_HTML_LANG[language] ?? "en"
+  const locale = intlLocaleFor(language)
   const rows: Row[] = oracle.feeds.map((feed) => {
     const source = feed.source ?? "feed"
     const cadence =

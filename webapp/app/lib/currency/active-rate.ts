@@ -1,6 +1,6 @@
 import type { CurrencyCode, LanguageCode } from "@/app/components/display-preferences"
 import { currencySymbolFor, exchangeRateFor, ZERO_DECIMAL_CURRENCIES } from "@/app/lib/currency/rates"
-import { LANGUAGE_HTML_LANG, isRtlLocale } from "@/app/lib/i18n/language-html-lang"
+import { intlLocaleFor, isRtlLocale } from "@/app/lib/i18n/language-html-lang"
 
 /**
  * Module-level "active currency" that the shared USD formatters read so a single
@@ -43,7 +43,7 @@ export function getActiveCurrency(): ActiveCurrency {
 let activeLocale = "en-US"
 
 export function setActiveLocale(language: LanguageCode): void {
-  activeLocale = LANGUAGE_HTML_LANG[language] ?? "en-US"
+  activeLocale = intlLocaleFor(language)
 }
 
 /** Where no provider module is loaded (Server Components, which never set the module value, and plain unit tests) and in the browser, where there is one page, it is the module value. */

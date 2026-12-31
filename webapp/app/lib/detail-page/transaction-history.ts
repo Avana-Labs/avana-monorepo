@@ -1,5 +1,5 @@
 import { shortAddress } from "@/app/lib/short-address"
-import { LANGUAGE_HTML_LANG } from "@/app/lib/i18n/language-html-lang"
+import { intlLocaleFor } from "@/app/lib/i18n/language-html-lang"
 import type { LanguageCode } from "@/app/components/display-preferences"
 import { formatCompactUsd } from "@/app/lib/format"
 import { formatShortUnit } from "@/app/lib/currency/format"
@@ -65,7 +65,7 @@ export function scopedAssetKeysMatch(left: string | undefined, right: string | u
 }
 
 export function formatRelativeTime(iso: string, language: LanguageCode = "EN", nowMs: number = Date.now()) {
-  const locale = LANGUAGE_HTML_LANG[language] ?? "en"
+  const locale = intlLocaleFor(language)
   const elapsedMs = Math.max(0, nowMs - new Date(iso).getTime())
   const totalSeconds = Math.max(1, Math.floor(elapsedMs / 1000))
   // French and Russian write the narrow style as "-38 s", which reads as a negative number: they take the short one.
