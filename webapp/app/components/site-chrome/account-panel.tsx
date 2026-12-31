@@ -23,13 +23,14 @@ import { QUICK_ACTIONS } from "./header-actions"
 import { accountPanelCarried, useCarriedAccountPanel } from "./account-panel-carry"
 import { HeaderPanel, HeaderPanelClose, type HeaderPanelVariant } from "./header-panel"
 import type { PanelControl } from "./use-deferred-panel"
+import { ACTIVITY_HREF } from "@/app/lib/activity/activity-href"
 
 /** The address in the app's one short form ("0x0000…0a11"), as every other screen shows it. */
 export function panelAddress(address: string): string {
   return shortAddress(address)
 }
 
-export const ACCOUNT_ACTIVITY_HREF = "/activity"
+export const ACCOUNT_ACTIVITY_HREF = ACTIVITY_HREF
 const MAINNET_CHAIN_IDS: ReadonlySet<number> = new Set([1, 8453])
 
 const ICON_BUTTON_CLASS =

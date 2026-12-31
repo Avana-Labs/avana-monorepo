@@ -48,6 +48,7 @@ import {
 import { cooldownPlan, cooldownStartedPreview, cooldownView } from "./cooldown"
 import { duration, formatCompactUsd, formatPct, formatUsd, tokenAmount } from "./format"
 import { swapHref } from "@/app/lib/action-system/swap-address"
+import { ACTIVITY_HREF } from "@/app/lib/activity/activity-href"
 
 const tabs = [
   { id: "stake", label: "Stake" },
@@ -502,7 +503,7 @@ export function UmbrellaSidebar({
               tone="pending"
               title="Still pending"
               message={currentTransaction.hash ? STILL_PENDING : STILL_PENDING_UNTRACKED}
-              {...(currentTransaction.hash ? { href: "/activity" } : {})}
+              {...(currentTransaction.hash ? { href: ACTIVITY_HREF } : {})}
             />
           </div>
         ) : null}

@@ -96,25 +96,7 @@ export function scaleX(time: number, domain: { min: number; max: number }, box: 
   return box.left + ((time - domain.min) / span) * box.width
 }
 
-export function stepPath(
-  points: readonly ChartPoint[],
-  domain: { min: number; max: number },
-  yDomain: { min: number; max: number },
-  box: PlotBox,
-): string {
-  if (points.length === 0) return ""
-  let path = ""
-  let lastY = 0
-  points.forEach((point, index) => {
-    const x = scaleX(point.time, domain, box)
-    const y = scaleY(point.value, yDomain.min, yDomain.max, box)
-    path += index === 0 ? `M ${x} ${y}` : ` H ${x} V ${y}`
-    lastY = y
-  })
-  return `${path} H ${box.left + box.width} V ${lastY}`
-}
-
-/** A straight polyline through the points; used for the dashed health factor line. */
+/** A straight polyline through the points. */
 export function linePath(
   points: readonly ChartPoint[],
   domain: { min: number; max: number },
@@ -128,30 +110,6 @@ export function linePath(
       return `${index === 0 ? "M" : "L"} ${x} ${y}`
     })
     .join(" ")
-}
-
-/** One $ scale for the Supplied and Borrowed band: from 0 to the larger of the two, so they compare directly. */
-export function sharedUsdDomain(...series: readonly (readonly ChartPoint[])[]): { min: number; max: number } {
-  let max = 0
-  for (const points of series) for (const point of points) if (point.value > max) max = point.value
-  return { min: 0, max: max > 0 ? max * 1.08 : 1 }
-}
-
-/** The health factor's y domain: always shows 1.0 (liquidation) and caps a debt-free ∞ so the line stays readable. */
-export const HEALTH_FACTOR_CHART_CAP = 5
-export function healthFactorDomain(points: readonly ChartPoint[]): { min: number; max: number } {
-  const values = points.map((point) => Math.min(point.value, HEALTH_FACTOR_CHART_CAP))
-  const max = Math.max(1.5, ...values)
-  return { min: 1, max: max + (max - 1) * 0.15 }
-}
-
-export function valueAt(points: readonly ChartPoint[], time: number): number | null {
-  let found: number | null = null
-  for (const point of points) {
-    if (point.time <= time) found = point.value
-    else break
-  }
-  return found ?? points[0]?.value ?? null
 }
 
 /** The value on a straight polyline (`linePath`) at a time: interpolated between the two points around it, so a crosshair dot sits on the drawn line. */

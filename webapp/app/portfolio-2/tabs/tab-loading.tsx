@@ -183,11 +183,13 @@ export function ListTabLoading({
   return (
     <DashboardLoading onRetry={onRetry}>
       <div className="space-y-8" ref={makeInert} aria-hidden data-testid="portfolio2-tab-loading">
-        <div className={TAB_STATS_GRID_CLASS}>
-          {stats.map((label) => (
-            <TabStatLoading key={label} label={t(label)} />
-          ))}
-        </div>
+        {stats.length > 0 ? (
+          <div className={TAB_STATS_GRID_CLASS}>
+            {stats.map((label) => (
+              <TabStatLoading key={label} label={t(label)} />
+            ))}
+          </div>
+        ) : null}
         <section>
           <HoldingsHeading title={t(heading)} count={<Bar className="w-16" />} />
           {lpColumns ? (

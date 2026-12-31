@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
+import { PortfolioOverview } from "../portfolio-overview"
 import type { CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
 import type { UserAssetBalance } from "@/app/lib/swap-system/contracts"
 import type { DashboardWalletBalanceRow } from "@/app/lib/swap-system/wallet-balances"
@@ -189,9 +190,33 @@ function pnlOf(row: HTMLElement) {
 }
 
 /** The stat whose label is `label`: its label over its value. */
+/** The wallet's P/L total now shows in the Portfolio's Overview, which reads the same holdings as the tab. */
+function renderTabWithOverview() {
+  const lend = { data: { investments: [] }, tabData: { investments: [] }, tabReady: true } as never
+  return renderTab(
+    <>
+      <WalletTab walletId={WALLET} />
+      <PortfolioOverview walletId={WALLET} figures={OVERVIEW_FIGURES} lend={lend} />
+    </>,
+  )
+}
+
+const OVERVIEW_FIGURES = {
+  netValueUsd: 0,
+  netApyPct: null,
+  suppliedUsd: 0,
+  suppliedApyPct: null,
+  borrowedUsd: 0,
+  borrowedCaption: null,
+  lowestHealthFactor: null,
+  lowestHealthWhere: null,
+  availableToBorrowUsd: 0,
+  spokeCount: 0,
+}
+
 function statText(label: string) {
-  const stat = screen.getAllByText(label).find((node) => !node.closest("table"))
-  return stat?.parentElement?.textContent ?? ""
+  const term = within(screen.getByTestId("portfolio2-overview")).getByText(label)
+  return term.parentElement?.textContent ?? ""
 }
 
 describe("Portfolio 2 WalletTab", () => {
@@ -381,7 +406,7 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
     state.sandbox = true
     // 2 WETH recorded at $1,500 each, worth $2,000 each now.
     state.balances = [{ ...weth, valueUsd: 3_000 }, { ...usdc, valueUsd: 300 }]
-    renderTab()
+    renderTabWithOverview()
     expect(statText("Unrealized P/L")).toContain("+$1,000")
     const tokens = screen.getAllByTestId("portfolio2-wallet-token")
     // The dollar line with no "+", the arrow and percent under it.
@@ -394,7 +419,7 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
     state.balances = [{ ...weth, valueUsd: 4_000 }, { ...usdc, valueUsd: 300 }]
     // WETH rose 2,000 → 2,100 over the day (5%); USDC held its peg.
     state.trends = { weth: [2_000, 2_050, 2_100], usdc: [1, 1] }
-    renderTab()
+    renderTabWithOverview()
     const tokens = screen.getAllByTestId("portfolio2-wallet-token")
     // $4,000 now, $4,000 / 1.05 a day ago.
     expect(pnlOf(tokens[0]!)).toEqual({ amount: "$190.48", change: "▲5.00%" })
@@ -406,7 +431,7 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
     state.sandbox = false
     state.balances = [weth, usdc]
     state.trends = { weth: [2_100, 2_000] }
-    renderTab()
+    renderTabWithOverview()
     const tokens = screen.getAllByTestId("portfolio2-wallet-token")
     expect(pnlOf(tokens[0]!)).toEqual({ amount: "-$200.00", change: "▼4.76%" })
     // A USD stablecoin with no series and no live quote of its own reads unmoved, as its value is.
@@ -414,11 +439,11 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
     expect(statText("Unrealized P/L")).toContain("-$200.00")
   })
 
-  it("draws no P/L line until the series is in, the stat waiting in its loading frame", () => {
+  it("draws no P/L line until the series is in, the Overview's figure waiting in its loading frame", () => {
     state.sandbox = true
     state.balances = [{ ...weth, valueUsd: 4_000 }]
     state.trends = undefined
-    renderTab()
+    renderTabWithOverview()
     expect(pnlOf(screen.getAllByTestId("portfolio2-wallet-token")[0]!)).toEqual({ amount: "—", change: null })
     expect(statText("Unrealized P/L")).toBeTruthy()
     expect(statText("Unrealized P/L")).not.toContain("$")
@@ -439,7 +464,7 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
     state.balances = [weth, lp(), lp({ id: "lp-out", assetId: "weth-usdc-out", sourcePositionId: "weth-usdc-out", valueUsd: 500, inRange: false })]
     // WETH rose 5% over the day; USDC held its peg.
     state.trends = { weth: [2_000, 2_100], usdc: [1, 1] }
-    renderTab()
+    renderTabWithOverview()
     // $700 now: $350 of WETH worth $350 / 1.05 a day ago and $350 of USDC, so $16.67 up (2.44%).
     const pool = rowWith("$700.00")
     expect(pnlOf(pool)).toEqual({ amount: "$16.67", change: "▲2.44%" })

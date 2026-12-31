@@ -11,6 +11,7 @@ import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-provide
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { RAIL_TITLE_CLASS, SECTION_COUNT_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
+import { ACTIVITY_HREF } from "@/app/lib/activity/activity-href"
 
 const RAIL_PAGE_ROWS = 6
 
@@ -50,7 +51,7 @@ export function ActivityRail() {
         </div>
         {/* No "⋯" menu to open first: it goes straight to the Activity page. */}
         <Link
-          href="/activity"
+          href={ACTIVITY_HREF}
           className="tap-area-y group relative inline-flex items-center gap-1.5 text-[14px] text-brand [--tap-min:32px] lg:hidden"
         >
           {t("More")}
@@ -75,7 +76,7 @@ export function ActivityRail() {
       />
       {count ? (
         <Link
-          href="/activity"
+          href={ACTIVITY_HREF}
           className="group mx-3 mt-3 hidden items-center gap-1 rounded-full border border-border px-3.5 py-1.5 text-[13px] text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:inline-flex"
         >
           {t("View all activity")}

@@ -46,6 +46,7 @@ import type { SearchIndex, SearchPoolRow } from "@/app/lib/search/search-index-s
 import { marketHref } from "@/app/lib/market-address/book"
 import { RECENT_KEY, readRecentIds, rememberRecent } from "@/app/lib/search/recent-markets"
 import { SWAP_HREF } from "@/app/lib/action-system/swap-address"
+import { ACTIVITY_HREF } from "@/app/lib/activity/activity-href"
 
 type SearchTab = "all" | "pools" | "borrow" | "lend" | "loops"
 
@@ -71,7 +72,7 @@ export const SEARCH_PAGES: ReadonlyArray<{ id: string; name: string; href: strin
   { id: "portfolio", name: "Portfolio", href: "/portfolio", keywords: ["dashboard"] },
   { id: "rewards", name: "Rewards", href: "/rewards", keywords: ["ava", "points"] },
   { id: "umbrella", name: "Umbrella", href: "/umbrella", keywords: ["stake", "safety"] },
-  { id: "activity", name: "Activity", href: "/activity", keywords: ["history"] },
+  { id: "activity", name: "Activity", href: ACTIVITY_HREF, keywords: ["history"] },
   { id: "ask", name: "Ask AI", href: "/ask", keywords: ["chat", "assistant"] },
   { id: "support", name: "Support Center", href: "/support-center", keywords: ["help", "faq"] },
 ]

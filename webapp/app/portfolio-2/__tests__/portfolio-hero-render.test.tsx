@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import type { ChartFeed } from "@/app/components/charts/types"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import type { ComboSeries } from "../chart/combo-chart-model"
-import type { ReactElement } from "react"
 import {
   PortfolioGreeting,
   PortfolioHero,
@@ -78,20 +77,35 @@ describe("Portfolio 2 hero", () => {
     expect(chart.props?.defaultRange).toBe("1D")
   })
 
-  it("drops the health factor line without debt", () => {
-    renderHero(EMPTY)
-    const renderPlot = chart.props?.renderPlot as (p: Record<string, unknown>) => ReactElement
-    cleanup()
-    const view = render(renderPlot({ range: "1M", height: 190, onScrub: () => {} }))
-    expect(view.getByTestId("portfolio2-combo-chart").getAttribute("data-shown")).toBe("netValue,supplied,borrowed")
+  it("draws its lines in its own chart, with the overview beside it", () => {
+    renderHero(EMPTY, {}, {})
+    expect(chart.props?.height).toBe(300)
+    expect(chart.props?.balanceVariant).toBe("strong")
+    expect(chart.props?.asideLabel).toBe("Balance")
+    expect(chart.props?.aside).toBeDefined()
+    expect(typeof chart.props?.renderPlot).toBe("function")
+    expect(chart.props?.metricTabs).toBeUndefined()
   })
 
-  function renderSummary(overrides: Partial<PortfolioFigures> = {}) {
-    renderHero(EMPTY, overrides)
-    const aside = chart.props?.aside as ReactElement
-    cleanup()
-    return render(<DisplayPreferencesProvider>{aside}</DisplayPreferencesProvider>)
-  }
+  it("draws Balance, Deposited, Borrowed and Health Factor in one chart, each ending on today's figure", () => {
+    const now = Date.now()
+    renderHero(
+      {
+        ...EMPTY,
+        netValue: [{ time: now - 2 * DAY, value: 1_000, label: "" }],
+        supplied: [{ time: now - 2 * DAY, value: 350, label: "" }],
+        borrowed: [{ time: now - 2 * DAY, value: 80, label: "" }],
+        healthFactor: [{ time: now - 2 * DAY, value: 2.1, label: "" }],
+      },
+      { lowestHealthFactor: 1.9 },
+    )
+    const renderPlot = chart.props?.renderPlot as (args: { range: string; onScrub: () => void }) => {
+      props: { lines: Array<{ label: string; points: Array<{ value: number }> }> }
+    }
+    const { lines } = renderPlot({ range: "1D", onScrub: () => undefined }).props
+    expect(lines.map((line) => line.label)).toEqual(["Balance", "Deposited", "Borrowed", "Health Factor"])
+    expect(lines.map((line) => line.points.at(-1)?.value)).toEqual([1_100, 400, 100, 1.9])
+  })
 
   it("shows the known net value while only the chart's history loads", () => {
     renderHero(EMPTY, {}, { historyPending: true })
@@ -99,8 +113,9 @@ describe("Portfolio 2 hero", () => {
     expect(chart.props?.valuePending).toBe(false)
   })
 
-  it("shows the health factor while something is owed", () => {
-    const view = renderSummary({ lowestHealthFactor: 1.95 })
-    expect(view.getByTestId("portfolio2-hero-summary")).toHaveTextContent("Health1.95")
+  it("puts the wallet's own mark before the greeting", () => {
+    renderHero(EMPTY)
+    const greeting = screen.getByTestId("portfolio2-greeting")
+    expect(greeting.querySelector("[data-testid=wallet-avatar]")).not.toBeNull()
   })
 })

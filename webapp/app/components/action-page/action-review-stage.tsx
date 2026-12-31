@@ -23,9 +23,9 @@ import { FIT_ROOT_ATTRIBUTE, overflowPastScreen } from "@/app/components/action-
 import { useEthShortfall, useLiveGasUnits, useNetworkCostLabel, type LiveGasEstimate, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { CLAIM_FEES_TOTAL_LABEL } from "@/app/lib/action-system/adapters/claim-fees-preview-mapper"
+import { ACTIVITY_HREF } from "@/app/lib/activity/activity-href"
 
 /** Where a send still in flight can be followed. */
-const ACTIVITY_HREF = "/activity"
 
 const figure = (text: string) => Number(text.replace(/[$,\s]/g, ""))
 function amountRepeatsUsd(amount: { amount: string; borrowSymbol?: string }, usdLabel: string): boolean {

@@ -3,44 +3,19 @@
 import { memo, useMemo } from "react"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { TokenIcon } from "@/app/components/token-icon"
-import {
-  ValueWithPnl,
-  WalletMetricHeader,
-  formatMemberSince,
-  pnlDirection,
-  sumWalletPnl,
-  tokenPnl,
-} from "@/app/dashboard/dashboard-wallet-tab"
-import {
-  useBorrowSessionContextOptional,
-  useLendSessionContextOptional,
-} from "@/app/lib/avana-session/avana-sessions-context"
+import { ValueWithPnl, WalletMetricHeader, tokenPnl } from "@/app/dashboard/dashboard-wallet-tab"
+import { useLendSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { depositApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { activeLendMarketsBySymbol } from "../use-depositable-tokens"
 import { useCurrency } from "@/app/lib/currency/use-currency"
-import { fillFeeRate } from "@/app/lib/fees/front-end-fee"
 import { formatApy } from "@/app/lib/format"
-import { bidiFigure } from "@/app/lib/currency/locale-digits"
-
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { useTransactAccess } from "@/app/lib/transact-access"
-import { isSandboxPage, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
-import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
+import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { sameValue } from "@/app/lib/same-value"
-import { umbrellaStakeWalletRow } from "@/app/lib/sandbox-mode/umbrella-stake-rows"
 import type { UserAssetBalance } from "@/app/lib/swap-system/contracts"
-import {
-  refreshWalletBalances,
-  useConvexClaimBasis,
-  useConvexProductWalletBalances,
-  useConvexWalletOnboardingSummary,
-} from "@/app/lib/swap-system/use-convex-wallet-balances"
-import {
-  buildDashboardWalletBalanceRows,
-  selectDashboardWalletValueRows,
-  type DashboardWalletBalanceRow,
-} from "@/app/lib/swap-system/wallet-balances"
+import { refreshWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
+import type { DashboardWalletBalanceRow } from "@/app/lib/swap-system/wallet-balances"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { marketTokenName } from "@/app/lib/markets/token-names"
 import { withFigureCents } from "./figure-cents"
@@ -48,11 +23,8 @@ import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { TABLE_CELL_NUMERIC_CLASS } from "@/app/lib/ui/type-scale"
 import { useFirstScreenCount } from "@/app/lib/navigation/first-screen"
 import { umbrellaTabPath } from "@/app/lib/umbrella/tab-param"
-import { useUmbrellaStakes } from "@/app/lib/umbrella/use-umbrella-stakes"
 import { cn } from "@/lib/utils"
 import { LIST_ROW_PX, walletRowsOnFirstScreen } from "../first-screen-layout"
-import { TAB_STATS_GRID_CLASS, TabStat, TabStatLoading } from "../list-primitives"
-import { useBandMarkets } from "../use-band-markets"
 import { useEarnRates } from "../use-earn-rates"
 import {
   AccountFigure,
@@ -78,17 +50,9 @@ import {
 import { useIsPhone } from "./phone-list"
 import { PoolsTable, WALLET_PNL_CLASS } from "./pool-rows"
 import { ListTabLoading } from "./tab-loading"
-import { usePriceTrends } from "@/app/lib/prices/use-price-trends"
-import {
-  dayStartUnitBasis,
-  livePriceByAssetId,
-  lpDayStartUnitBasis,
-  recordedUnitBasis,
-  walletPoolFacts,
-  walletTabFigures,
-} from "./wallet-tab-model"
+import { isStakeRow, useWalletHoldings } from "./use-wallet-holdings"
+import { walletTabFigures } from "./wallet-tab-model"
 import { swapHref } from "@/app/lib/action-system/swap-address"
-import { readablePoolName } from "@/app/lib/pool-names"
 
 const RETURN_HREF = "/portfolio?tab=wallet"
 const MASK = "••••"
@@ -131,53 +95,19 @@ export function WalletTab({
   /** The page itself is in its first frame (it starts at its top); otherwise the tab is drawn where the page is scrolled to. */
   pageOpening?: boolean
 }) {
-  const { t, language } = useTranslation()
-  // Signed out: no dash, the figure reads None.
-  const guest = useTransactAccess() === "guest"
+  const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { summary } = useCurrency()
-  const borrowSession = useBorrowSessionContextOptional()
   const earnRates = useEarnRates(useLendSessionContextOptional()?.state.markets)
   const earnMarkets = useMemo(() => activeLendMarketsBySymbol(earnRates.markets), [earnRates.markets])
-  const live = balances === undefined ? walletId : null
-  const liveBalances = useConvexProductWalletBalances(live)
-  const effectiveBalances = balances ?? liveBalances ?? undefined
-  const claimBasis = useConvexClaimBasis(live)
-  const sandbox = isSandboxPage()
-  const priceFor = useCanonicalPriceFor()
-  const recordedBasis = useMemo(
-    () => (sandbox ? recordedUnitBasis(effectiveBalances, livePriceByAssetId(priceFor)) : undefined),
-    [effectiveBalances, sandbox, priceFor],
-  )
-  const rows = selectDashboardWalletValueRows(
-    buildDashboardWalletBalanceRows({ walletId, balances: effectiveBalances, priceFor }),
-  )
-  // The P/L reads the day's real price move (DefiLlama's series) on both networks: a Sandbox wallet is funded at the
-  // price of the moment it opens, and a chain wallet has no recorded basis, so either alone read "$0.00" or nothing.
-  // A token with no series keeps its recorded basis. Until the series is in, no line is drawn rather than a "$0.00" one.
-  const trends = usePriceTrends(true)
-  const dayBasis = dayStartUnitBasis(rows, trends)
-  const basisFor = (assetId: string) =>
-    trends === undefined
-      ? undefined
-      : (dayBasis[assetId.toLowerCase()] ?? recordedBasis?.[assetId.toLowerCase()] ?? claimBasis?.[assetId.toLowerCase()])
-  const stakes = useUmbrellaStakes()
-  const stakeIds = new Set(
-    stakes.rows.map((stake) => umbrellaStakeWalletRow({ ...stake, id: sandbox ? stake.id : `umbrella-stake:${stake.id}` }).assetId),
-  )
-  const tokens = rows.filter((row) => !row.isLpToken && !isStakeRow(row) && !stakeIds.has(row.assetId.toLowerCase()))
-  const pools = rows.filter((row) => row.isLpToken)
-  const bands = useBandMarkets(pools.length > 0)
-  const onboarding = useConvexWalletOnboardingSummary(live)
+  const { effectiveBalances, tokens, pools, poolEntries, basisFor } = useWalletHoldings(walletId, balances)
   const undeployed = useNetworkModeUndeployed()
   if (walletId && (pending || effectiveBalances === undefined) && !undeployed) {
-    const expectsPnl =
-      sandbox || trends === undefined || Object.keys(trends).length > 0 || (claimBasis != null && Object.keys(claimBasis).length > 0)
     return (
       <>
         {earnRates.reader}
         <ListTabLoading
-          stats={["Tokens + LPs", ...(expectsPnl ? ["Unrealized P/L"] : []), "Fee discount", "Member since"]}
+          stats={[]}
           heading="Tokens"
           columns={tokenColumns(t)}
           holdingColumns={tokenHoldingColumns(t)}
@@ -190,54 +120,13 @@ export function WalletTab({
   const m = (value: string) => (showDollarAmounts ? value : MASK)
   const firstScreen = walletRowsOnFirstScreen(tokens.length, pageOpening || typeof window === "undefined" ? 0 : window.scrollY)
   const figures = walletTabFigures(tokens, pools)
-  const poolEntries = pools.map((row) => {
-    const facts = walletPoolFacts(row, { markets: borrowSession?.state.markets, bands })
-    return {
-      row,
-      facts,
-      unitBasis: trends === undefined ? undefined : lpDayStartUnitBasis(row, facts.marketName ?? readablePoolName(row.name), trends, facts.inRange),
-    }
-  })
-  // The wallet's P/L is the sum of the lines its rows show: every token's and every unpledged LP's.
-  const poolBasis = new Map(poolEntries.map((entry) => [entry.row.assetId.toLowerCase(), entry.unitBasis]))
-  const pnlBasisFor = (assetId: string) => {
-    const id = assetId.toLowerCase()
-    return poolBasis.has(id) ? poolBasis.get(id) : basisFor(assetId)
-  }
-  const walletPnl = sumWalletPnl([...tokens, ...pools], pnlBasisFor)
-  // Its sign as shown: a figure that rounds to "$0.00" is neutral, never "-$0.00" in red (pnlDirection).
-  const pnlDir = walletPnl ? pnlDirection(walletPnl.pnlUsd, summary) : 0
-  // A hidden P/L stays neutral: its color would give its sign away.
-  const pnlTone = !showDollarAmounts || pnlDir === 0 ? "default" : pnlDir > 0 ? "positive" : "negative"
-  const pnlSign = pnlDir > 0 ? "+" : pnlDir < 0 ? "-" : ""
-  const discountBps = typeof onboarding?.discountBps === "number" ? onboarding.discountBps : null
-  const memberSince = typeof onboarding?.sinceMs === "number" ? formatMemberSince(onboarding.sinceMs) : null
   const tokenCount =
     tokens.length === 1 ? t("1 token") : t("{count} tokens").replace("{count}", String(tokens.length))
 
+  // The wallet's P/L, discount and first day show in the Portfolio's Overview, beside the chart.
   return (
     <section className="space-y-8" aria-label={t("Wallet balances")} data-testid="portfolio2-wallet-tab">
       {earnRates.reader}
-      {/* A wallet with no recorded cost basis has no P/L to show: the stat is left out, never "$0.00" or a bare dash.
-          One with no discount reads "None". */}
-      <div className={TAB_STATS_GRID_CLASS}>
-        <TabStat label={t("Tokens + LPs")} value={m(summary(figures.balanceUsd))} />
-        {trends === undefined && tokens.length + pools.length > 0 ? (
-          <TabStatLoading label={t("Unrealized P/L")} />
-        ) : walletPnl ? (
-          <TabStat
-            label={t("Unrealized P/L")}
-            value={m(bidiFigure(`${pnlSign}${summary(pnlDir === 0 ? 0 : Math.abs(walletPnl.pnlUsd))}`))}
-            tone={pnlTone}
-          />
-        ) : null}
-        <TabStat
-          label={t("Fee discount")}
-          value={discountBps ? fillFeeRate(t("{bps} bps off"), discountBps, language) : t("None")}
-        />
-        <TabStat label={t("Member since")} value={memberSince ?? (guest ? t("None") : DASH)} />
-      </div>
-
       <section>
         <HoldingsHeading title={t("Tokens")} total={m(summary(figures.tokensUsd))} count={tokenCount} />
         {tokens.length === 0 ? (
@@ -271,10 +160,6 @@ export function WalletTab({
       </section>
     </section>
   )
-}
-
-function isStakeRow(row: DashboardWalletBalanceRow) {
-  return row.sourceLabel === "Umbrella"
 }
 
 function tokenRowAction(row: DashboardWalletBalanceRow, t: (key: string) => string, depositMarketId?: string) {

@@ -8,7 +8,8 @@ import { currentHref } from "@/app/lib/stored-links"
 describe("links saved with an old address", () => {
   it.each([
     ["/transactions/0xabc", "/activity/0xabc"],
-    ["/transactions", "/activity"],
+    ["/transactions", "/portfolio?tab=activity"],
+    ["/activity", "/portfolio?tab=activity"],
     ["/transactions/0xabc?from=%2Fearn#top", "/activity/0xabc?from=%2Fearn#top"],
     ["/lend/markets/usdc", "/earn/sandbox/usdc"],
     ["/hub/assets/usdc", "/earn/sandbox/usdc"],
