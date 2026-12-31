@@ -4,7 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useCallback, useLayoutEffect, useRef, useState } from "react"
 import { Moon, SunMedium } from "@/app/components/icons"
-import { BrandIcon, BrandLogo } from "@/app/components/brand-logo"
+import { BrandIcon } from "@/app/components/brand-logo"
 import { LazySearchCommand } from "@/app/components/lazy-search-command"
 import { useTheme } from "@/app/components/theme-provider"
 import { WalletControl } from "@/app/components/wallet-control"
@@ -13,14 +13,14 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 import { cn } from "@/lib/utils"
 import { HEADER_ICON_BUTTON_CLASS } from "./chrome-styles"
-import { DeferredLanguageMenu, DeferredSettingsMenu, NotificationsButton } from "./deferred-panels"
+import { DeferredLanguageMenu, NotificationsButton, RouterApprovalsWarmer } from "./deferred-panels"
 import { NetworkModeSwitch } from "./network-switch"
 import { VoiceLiveDot } from "@/app/components/voice-live-dot"
 import { HEADER_NAV_LINKS, isNavLinkActive } from "./site-links"
 
-// Under 1280px the links get 8px each side; at 1024px the longest labels only fit with less: 6px in French, 4px in Portuguese.
+// Under 1280px the links get 8px each side; at 1024px the longest labels (French, Portuguese, Spanish) only fit beside the Sandbox chip with 4px.
 const NAV_LINK_CLASS =
-  "relative inline-flex h-full shrink-0 items-center whitespace-nowrap px-2 text-[13px] leading-5 [&:lang(pt)]:px-1 [&:lang(fr)]:px-1.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 xl:px-[9px] xl:text-[14px] xl:[&:lang(pt)]:px-[9px] xl:[&:lang(fr)]:px-[9px]"
+  "relative inline-flex h-full shrink-0 items-center whitespace-nowrap px-2 text-[13px] leading-5 [&:lang(pt)]:px-1 [&:lang(fr)]:px-1 [&:lang(es)]:px-1 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 xl:px-[9px] xl:text-[14px] xl:[&:lang(pt)]:px-[9px] xl:[&:lang(fr)]:px-[9px] xl:[&:lang(es)]:px-[9px]"
 
 export function ThemeToggleButton() {
   const { t } = useTranslation()
@@ -117,8 +117,7 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
         title={t("Home")}
         className="inline-flex shrink-0 items-center pe-2 xl:pe-3 [&_img]:h-[30px] [&_img]:w-auto"
       >
-        <BrandLogo className="hidden xl:inline-flex" visibleFrom="xl" />
-        <BrandIcon className="xl:hidden" />
+        <BrandIcon />
       </Link>
 
       {/* Sandbox | chain mode. Its size is fixed (see NetworkModeSwitch), so a switch never moves what follows. */}
@@ -145,7 +144,7 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
               {t(link.label)}
               {link.href === "/ask" ? <VoiceLiveDot className="end-0 top-1/2 -translate-y-[9px]" /> : null}
               {active && !underline.bar ? (
-                <span aria-hidden className="absolute inset-x-2 -bottom-px h-0.5 bg-brand [&:lang(pt)]:inset-x-1 [&:lang(fr)]:inset-x-1.5 xl:inset-x-[9px] xl:[&:lang(pt)]:inset-x-[9px] xl:[&:lang(fr)]:inset-x-[9px]" />
+                <span aria-hidden className="absolute inset-x-2 -bottom-px h-0.5 bg-brand [&:lang(pt)]:inset-x-1 [&:lang(fr)]:inset-x-1 [&:lang(es)]:inset-x-1 xl:inset-x-[9px] xl:[&:lang(pt)]:inset-x-[9px] xl:[&:lang(fr)]:inset-x-[9px] xl:[&:lang(es)]:inset-x-[9px]" />
               ) : null}
             </Link>
           )
@@ -163,14 +162,18 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
         ) : null}
       </nav>
 
-      <div className="ms-auto flex shrink-0 items-center gap-0.5 ps-2 xl:gap-1" data-header-end>
+      {/* When a language leaves the row short of room, this side gives way first, before the links: the Sandbox's chip
+          takes its words onto two lines (see AccountTrigger). */}
+      <div className="ms-auto flex shrink-[1000] items-center gap-0.5 ps-2 xl:gap-1" data-header-end>
         {/* A search field from 1440px, the icon below it: see SearchTrigger for the width it needs. */}
         <LazySearchCommand tone="header" />
-        <NotificationsButton />
+        {/* The one-press theme button first, then the three that open a side panel (globe, bell, wallet) together
+            at the end their panels slide in from, the bell's unread dot beside the account. */}
         <ThemeToggleButton />
         <DeferredLanguageMenu />
-        <DeferredSettingsMenu />
-        <div className="ms-1.5 flex shrink-0 xl:ms-2">
+        <NotificationsButton />
+        <RouterApprovalsWarmer />
+        <div className="ms-1.5 flex xl:ms-2">
           <WalletControl size="desktop" />
         </div>
       </div>

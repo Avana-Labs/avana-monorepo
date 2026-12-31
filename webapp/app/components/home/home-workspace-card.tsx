@@ -2,8 +2,7 @@
 
 import { type ReactNode } from "react"
 import type { HomeMode } from "@/app/lib/home-view-model"
-import { ActionWorkspaceTabs } from "@/app/components/action-page/action-workspace-tabs"
-import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { DetailActionTabs } from "@/app/components/detail-action-tabs"
 
 export const HOME_MODE_ITEMS: Array<{ value: HomeMode; label: string }> = [
   { value: "swap", label: "Swap" },
@@ -22,20 +21,19 @@ export function HomeWorkspaceCard({
   onModeChange: (mode: HomeMode) => void
   children: ReactNode
 }) {
-  const { t } = useTranslation()
-
   return (
-    <section className="flex min-h-[calc(100dvh-4rem)] justify-center px-4 pb-12 pt-14 md:pb-16 md:pt-14 lg:min-h-[calc(100dvh-104px)] lg:pb-6 lg:pt-[clamp(24px,calc(100dvh-530px),128px)]">
+    <section className="flex min-h-[calc(100dvh-4rem)] justify-center px-4 pb-12 pt-14 md:pb-16 md:pt-14 lg:min-h-[calc(100dvh-104px-var(--notice-band,0px))] lg:pb-6 lg:pt-[clamp(24px,calc(100dvh-530px),128px)]">
       <div className="w-full max-w-[480px] lg:max-w-[460px]" data-testid="home-workspace-card" data-wave-surface="">
         <div className="flex items-center justify-between gap-3">
-          <ActionWorkspaceTabs
+          {/* The detail pages' tabs: plain words, the active one on the light gray fill. */}
+          <DetailActionTabs
             className="min-w-0 flex-1"
             items={HOME_MODE_ITEMS.map((item) => ({ id: item.value, label: item.label }))}
             value={mode}
-            onChange={(value) => onModeChange(value as HomeMode)}
-            ariaLabel={t("Swap actions")}
-            withIcons
-            revealLabels
+            onChange={(value) => onModeChange(value)}
+            ariaLabel="Swap actions"
+            // Five tabs fit a 375px phone at 10px sides.
+            tabClassName="max-sm:px-2.5"
           />
         </div>
 

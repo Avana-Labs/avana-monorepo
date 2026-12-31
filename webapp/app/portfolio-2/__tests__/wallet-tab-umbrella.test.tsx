@@ -26,6 +26,7 @@ vi.mock("@/app/lib/currency/use-currency", () => ({
       Math.abs(value) >= 1000 ? `$${Math.round(value).toLocaleString("en-US")}` : `$${value.toFixed(2)}`,
     price: (value: number) => `$${value.toFixed(2)}`,
     compact: (value: number) => `$${value}`,
+    ctx: { currency: "USD", rate: 1, symbol: "$" },
   }),
 }))
 vi.mock("@/app/lib/prices/token-prices-context", async (importOriginal) => {
@@ -100,34 +101,26 @@ function renderTab(node: ReactNode = <WalletTab walletId={WALLET} />) {
 
 const usdc: UserAssetBalance = { id: "free-usdc", walletId: WALLET, assetId: "usdc", amount: 300, sourceType: "wallet" }
 
-describe("Wallet tab names the Umbrella stake", () => {
-  it("lists a chain wallet's stake as one Umbrella line, never as token rows", () => {
+// The stake lives on the Umbrella page: the Wallet tab lists neither its rows nor a line for it.
+describe("Wallet tab and the Umbrella stake", () => {
+  it("never lists a chain wallet's stake on the tab", () => {
     state.balances = [usdc]
     state.chainStakes = [
       { id: "11155111:0xstake", symbol: "USDC", amount: 247.5, inCooldown: false, valueUsd: 247.48, priceUnavailable: false },
     ]
     renderTab()
-    const line = screen.getByTestId("portfolio2-wallet-umbrella")
-    expect(line.textContent).toContain("Umbrella")
-    expect(line.textContent).toContain("Staked · $247.48")
     expect(screen.getAllByTestId("portfolio2-wallet-token").some((row) => row.textContent?.includes("stkUSDC"))).toBe(false)
     expect(screen.queryByRole("link", { name: /^Unstake/ })).toBeNull()
+    expect(screen.getByTestId("portfolio2-wallet-tab").textContent).not.toContain("Staked")
   })
 
-  it("shows a Sandbox stake the same way", () => {
+  it("never lists a Sandbox stake on the tab", () => {
     state.sandbox = true
     state.balances = [usdc]
     state.sandboxSessions = {
       umbrella: { markets: { gho: { symbol: "GHO", priceUsd: 1 } }, positions: { gho: { amount: 500 } } },
     }
     renderTab()
-    expect(screen.getByTestId("portfolio2-wallet-umbrella").textContent).toContain("Staked")
-  })
-
-  it("adds no line for a wallet with no stake", () => {
-    state.balances = [usdc]
-    state.chainStakes = []
-    renderTab()
-    expect(screen.queryByTestId("portfolio2-wallet-umbrella")).toBeNull()
+    expect(screen.getByTestId("portfolio2-wallet-tab").textContent).not.toContain("Staked")
   })
 })

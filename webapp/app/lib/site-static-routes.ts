@@ -10,9 +10,9 @@ export const SITE_STATIC_ROUTES: SiteRoute[] = [
   { route: "", priority: 1.0, indexable: true },
   { route: "/borrow", priority: 0.9, indexable: true },
   { route: "/earn", priority: 0.85, indexable: true },
-  { route: "/loop", priority: 0.84, indexable: true },
+  { route: "/leverage", priority: 0.84, indexable: true },
   { route: "/actions/swap", priority: 0.82 },
-  { route: "/portfolio", priority: 0.72 },
-  { route: "/rewards", priority: 0.7 },
+  { route: "/portfolio", priority: 0.72, indexable: true },
+  { route: "/rewards", priority: 0.7, indexable: true },
   { route: "/support-center", priority: 0.45 },
 ]

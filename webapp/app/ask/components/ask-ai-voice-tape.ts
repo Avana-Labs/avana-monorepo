@@ -65,15 +65,15 @@ export function recordTape(
   {
     transcribe,
     measured,
-    softCuts = false,
+    softCuts = () => false,
     eager,
     onCut,
     onPart,
   }: {
     transcribe: (part: Blob) => Promise<string | null>
     measured: boolean
-    /** Parts also end at short pauses (no live words from the browser to wait for). */
-    softCuts?: boolean
+    /** Parts also end at short pauses (no live words from the browser to wait for); asked each time, as the browser can stop mid-way. */
+    softCuts?: () => boolean
     /** With soft cuts: true while a yes or no is awaited, so a short answer is written at once. */
     eager?: () => boolean
     /** A part just ended (before it is written): its number. */
@@ -150,7 +150,7 @@ export function recordTape(
       else quietSince ??= Date.now()
       const long = Date.now() - began
       if (level < SILENCE && long >= PART_MS) cutNow()
-      else if (softCuts && spoke && quietSince !== null && Date.now() - quietSince >= SOFT_PAUSE_MS && long >= (eager?.() ? EAGER_PART_MS : SOFT_PART_MS)) cutNow()
+      else if (softCuts() && spoke && quietSince !== null && Date.now() - quietSince >= SOFT_PAUSE_MS && long >= (eager?.() ? EAGER_PART_MS : SOFT_PART_MS)) cutNow()
     },
     heard: () => {
       spoke = true

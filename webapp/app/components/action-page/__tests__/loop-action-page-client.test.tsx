@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   previewTransaction: vi.fn(),
   session: null as unknown,
   borrowSession: null as unknown,
+  translate: (value: string) => value,
 }))
 
 vi.mock("next/navigation", () => ({
@@ -28,11 +29,12 @@ vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
   isSandboxPage: () => false,
 }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({
-  useTranslation: () => ({ t: (value: string) => value, language: "EN" }),
+  useTranslation: () => ({ t: state.translate, language: "EN" }),
 }))
 vi.mock("@/app/components/action-page/action-flow-header", () => ({ ActionFlowHeader: () => null, ActionFlowSteps: () => null }))
 
 import { LoopActionPageClient, loopReviewLeadRows } from "@/app/components/action-page/loop-action-page-client"
+import { loopOpeningLeverage } from "@/app/lib/loop-system/leverage-limits"
 import { resetAppSettingsForTests, setAppSettings } from "@/app/lib/settings/app-settings"
 
 const token = (symbol: string, address: string) => ({
@@ -155,7 +157,7 @@ describe("Loop action page", () => {
   // A link to a market that does not list (…3-104--usdc) names the problem above the markets that do.
   it("says Market not found for an unknown market in the link, with the Loop markets to pick from", () => {
     state.session = sessionWith([])
-    render(<LoopActionPageClient kind="loop" initialMarketId="sepolia-market-3-104--usdc" closeHref="/loop" />)
+    render(<LoopActionPageClient kind="loop" initialMarketId="sepolia-market-3-104--usdc" closeHref="/leverage" />)
     expect(screen.getByText("Market not found")).toBeInTheDocument()
     expect(screen.getByPlaceholderText("Search markets")).toBeInTheDocument()
     expect(screen.queryByTestId("action-footer-primary")).toBeNull()
@@ -310,6 +312,28 @@ describe("Loop quotes answer the inputs on screen (no stale quotes)", () => {
     expect(screen.getByTestId("action-success-stage")).toHaveTextContent(`Leverage${fresh.after.leverage.toFixed(2)}×`)
   })
 
+  it.each(["You rejected the transaction.", "Cancelled in your wallet."])("reads %s as cancelled in another language", async (error) => {
+    state.translate = (value) => `~${value}`
+    try {
+      const quotes = controlledQuotes()
+      const execute = vi.fn(async (intent: LoopIntent) => ({ ...executedAs(intent), status: "failed" as const, error }))
+      state.session = { ...sessionWith([position]), executeTransaction: execute }
+      render(<LoopActionPageClient kind="deleverage" embedded sidebar initialMarketId={market.id} onRequestClose={() => undefined} />)
+      fireEvent.change(screen.getByRole("textbox", { name: /Debt to repay/ }), { target: { value: "500" } })
+      const first = await quotes.next()
+      await act(async () => first.resolve(quoteFor(first.intent, position)))
+      const primary = () => screen.getByTestId("action-footer-primary")
+      await waitFor(() => expect(primary()).toHaveAttribute("data-look", "ready"))
+      fireEvent.click(primary())
+      await screen.findByTestId("action-review-stage")
+      fireEvent.click(primary())
+      expect(await screen.findByTestId("action-cancelled-notice")).toHaveTextContent("~Transaction cancelled")
+      expect(screen.queryByTestId("action-failure-notice")).toBeNull()
+    } finally {
+      state.translate = (value) => value
+    }
+  })
+
   it("Loop: moving the ruler after a quote disables Review until the new target's quote lands", async () => {
     const quotes = controlledQuotes()
     const levered: LoopPosition = { ...position, debtValueUsd: 5_000, leverage: 2, healthFactor: 1.8 }
@@ -334,8 +358,93 @@ describe("Loop quotes answer the inputs on screen (no stale quotes)", () => {
   })
 })
 
+// At the ruler's end the slider, the review and the signed call are one leverage: the position's own band's maximum.
+describe("Loop at the maximum leverage", () => {
+  const band = (marketId: string, collateralFactor: number, maxLeverage: number) => ({
+    slug: `band-${marketId}`,
+    marketId,
+    integrationId: 1,
+    range: { kind: "custom" as const, lowerPct: 1, upperPct: 1 },
+    tickLower: -10,
+    tickUpper: 10,
+    collateralFactor,
+    maxLeverage,
+    swapFeeApr: 0.0079,
+    tvlUsd: 0,
+  })
+  // The position sits in the weaker band; the pool's best band allows more.
+  const twoBands: LoopMarket = { ...market, bands: [band("3", 0.8, 3.66), band("9", 0.9, 10)] }
+  const levered: LoopPosition = { ...position, debtValueUsd: 5_000, leverage: 2, healthFactor: 1.8, collateralFactor: 0.8 }
+
+  it("stops the ruler at the band's maximum, quotes it, reviews it and signs that quote", async () => {
+    const quotes = controlledQuotes()
+    const execute = vi.fn(async (intent: LoopIntent) => executedAs(intent))
+    state.session = { ...sessionWith([levered]), markets: [twoBands], executeTransaction: execute }
+    render(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
+    const { loopMarketForBand } = await import("@/app/lib/loop-system/data")
+    const { loopRulerMax } = await import("@/app/lib/loop-system/leverage-limits")
+    const max = loopRulerMax(loopMarketForBand(twoBands, "3")!)
+    expect(max).toBeLessThan(loopRulerMax(twoBands))
+
+    fireEvent.change(screen.getByRole("slider"), { target: { value: "10" } })
+    await waitFor(() => expect(screen.getByTestId("action-leverage-thumb").textContent).toBe(`${max.toFixed(2)}×`))
+    let request = await quotes.next()
+    while (request.intent.targetLeverage !== max) request = await quotes.next()
+    // The chain's simulation lands a hair under the target.
+    const quoted = quoteFor(request.intent, levered)
+    const reviewed = { ...quoted, after: { ...quoted.after, leverage: max - 0.002 } }
+    await act(async () => request.resolve(reviewed))
+    const primary = () => screen.getByTestId("action-footer-primary")
+    await waitFor(() => expect(["ready", "warning"]).toContain(primary().getAttribute("data-look")))
+    fireEvent.click(primary())
+
+    const review = await screen.findByTestId("action-review-stage")
+    fireEvent.click(within(review).getByTestId("action-summary-more-toggle"))
+    expect(within(review).getByTestId("metric-leverage")).toHaveTextContent(`${max.toFixed(2)}×`)
+    fireEvent.click(within(review).getByRole("button", { name: "Increase leverage" }))
+
+    await waitFor(() => expect(execute).toHaveBeenCalledTimes(1))
+    expect(execute.mock.calls[0]![0]).toMatchObject({ targetLeverage: max })
+    expect(execute.mock.calls[0]![1]).toBe(reviewed.reviewed)
+    expect(await screen.findByTestId("action-success-stage")).toHaveTextContent(`Leverage${max.toFixed(2)}×`)
+  })
+})
+
 // Loop's Review showed the Collateral alone. It names the Debt, in its token as the form's Debt field
 // reads it, and the Leverage the quote runs at, above the health factor.
+describe("Loop on an LP held at 1x", () => {
+  const unlooped: LoopPosition = { ...position, debtValueUsd: 0, leverage: 1, healthFactor: null, debtReserveIds: [] }
+  const at85: LoopMarket = { ...market, collateralFactor: 0.85, targetLeverage: 5 }
+  const primary = () => screen.getByTestId("action-footer-primary")
+
+  it("opens at the market's opening leverage, quoted, with Review ready", async () => {
+    const quotes = controlledQuotes()
+    state.session = { ...sessionWith([unlooped]), markets: [at85] }
+    render(<LoopActionPageClient kind="loop" initialMarketId={market.id} />)
+
+    const opening = loopOpeningLeverage(at85)
+    expect(opening).toBe(2.17)
+    expect(screen.getByTestId("action-leverage-thumb").textContent).toBe("2.17×")
+    expect(primary()).not.toHaveTextContent("Adjust leverage")
+
+    const first = await quotes.next()
+    expect(first.intent).toMatchObject({ actionType: "loop", positionId: unlooped.id, targetLeverage: opening })
+    await act(async () => first.resolve(quoteFor(first.intent, unlooped)))
+    await waitFor(() => expect(primary()).toHaveAttribute("data-look", "ready"))
+    fireEvent.click(primary())
+    expect(await screen.findByTestId("action-review-stage")).toBeInTheDocument()
+  })
+
+  it("opens an embedded card at the leverage it was asked for", async () => {
+    const quotes = controlledQuotes()
+    state.session = { ...sessionWith([unlooped]), markets: [at85] }
+    render(<LoopActionPageClient kind="loop" embedded initialMarketId={market.id} initialLeverage="1.8" />)
+
+    expect(screen.getByTestId("action-leverage-thumb").textContent).toBe("1.80×")
+    expect((await quotes.next()).intent.targetLeverage).toBe(1.8)
+  })
+})
+
 describe("Loop Review states the debt and the leverage", () => {
   it("lists them in its one summary, under the health factor", async () => {
     const quotes = controlledQuotes()
@@ -356,7 +465,7 @@ describe("Loop Review states the debt and the leverage", () => {
     const debt = within(review).getByTestId("metric-debt")
     expect(debt).toHaveTextContent("6,666.67 GHO")
     expect(within(review).getByTestId("metric-leverage")).toHaveTextContent("3.00×")
-    // Each row reads before → after (pro.aave.com's position preview): the debt, the leverage and the net equity.
+    // Each row reads before → after: the debt, the leverage and the net equity.
     // One line: the symbol once, no dollars.
     expect(debt).toHaveTextContent("5,000.00→6,666.67 GHO")
     // One Debt row (token and dollars): the older "Position debt" dollar row is not in the review.

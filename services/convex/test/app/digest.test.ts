@@ -8,7 +8,7 @@ import { convexTest } from "convex-test"
 import { describe, expect, test } from "vitest"
 import { api } from "../../convex/_generated/api"
 import schema from "../../convex/schema"
-import { criticalOf, positionItems, rateMoveOf, supplyBrief } from "../../convex/lib/digest"
+import { criticalOf, digestAccounts, positionItems, rateMoveOf, supplyBrief } from "../../convex/lib/digest"
 import { positionAlertBelow, sanitizePositionAlerts, DEFAULT_ALERTS } from "../../convex/lib/preferences"
 
 const modules = import.meta.glob("../../convex/**/*.*s")
@@ -46,6 +46,17 @@ describe("digest helpers", () => {
     expect(brief.best).toEqual({ subject: "USDC", apyPct: 4, href: "/earn/assets/usdc" })
   })
 
+  test("the digest's accounts: debt at the last closed day, or watched by the keeper now", () => {
+    const rows = [
+      { key: "owes", debtUsd: 10 },
+      { key: "repaid", debtUsd: 0 },
+      { key: "borrowed-today", debtUsd: 0 },
+    ]
+    const { listed, unlisted } = digestAccounts(rows, new Set(["borrowed-today", "opened-today"]))
+    expect(listed.map((p) => p.key)).toEqual(["owes", "borrowed-today"])
+    expect(unlisted).toEqual(["opened-today"])
+  })
+
   test("per-position levels are bounded and fall back to the wallet's", () => {
     const kept = sanitizePositionAlerts([{ key: " a ", below: 1.3 }, { key: "", below: 2 }, { key: "a", below: 1.9 }])
     expect(kept).toEqual([{ key: "a", below: 2 }])
@@ -68,11 +79,33 @@ describe("wallet/notifications:digest", () => {
     })
     const d = await t.withIdentity({ subject: WALLET }).query(api.wallet.notifications.digest, { wallet: WALLET })
     expect(d.name).toBe("Maya")
-    expect(d.needs.map((n) => n.kind)).toEqual(["liquidation-risk", "tx-pending", "rewards-ready"])
+    expect(d.needs.map((n) => n.kind)).toEqual(["liquidation-risk", "tx-pending"])
     expect(d.needs[1]?.href).toBe(`/activity/${HASH}`)
     expect(d.critical?.kind).toBe("liquidation-risk")
     expect(d.brief.rateMoves[0]).toMatchObject({ subject: "GHO", ratePct: 6.5 })
     await expect(t.query(api.wallet.notifications.digest, { wallet: WALLET })).rejects.toThrow()
+  })
+
+  test("an account the keeper watches is named before its first day closes", async () => {
+    const t = convexTest(schema, modules)
+    const now = Date.now()
+    const OTHER = `0x${"8".repeat(40)}`
+    await t.run(async (ctx) => {
+      // Opened today: the account is known, its closed-day position row is not written yet.
+      await ctx.db.insert("accounts", { chainId: 1, spoke: SPOKE, proxy: PROXY, wallet: WALLET, integrationId: 1, marketId: "1", blockNumber: "1" })
+      await ctx.db.insert("healthWatch", { chainId: 1, spoke: SPOKE, proxy: PROXY, wallet: WALLET, healthFactor: 1.06, healthNotified: true, riskNotified: false, block: "1", updatedAt: now })
+      // Pledged yesterday, borrowed against today: its row says no debt yet.
+      await ctx.db.insert("positions", { chainId: 1, spoke: SPOKE, proxy: OTHER, wallet: WALLET, integrationId: 1, marketId: "2", collateralUnits: "1", collateralUsd8: "100000000000", debtUsd8: "0", blockNumber: "1", updatedAt: now })
+      await ctx.db.insert("healthWatch", { chainId: 1, spoke: SPOKE, proxy: OTHER, wallet: WALLET, healthFactor: 1.4, healthNotified: true, riskNotified: false, block: "1", updatedAt: now })
+    })
+    const d = await t.withIdentity({ subject: WALLET }).query(api.wallet.notifications.digest, { wallet: WALLET })
+    const opened = `1:${SPOKE}:${PROXY}`
+    const borrowed = `1:${SPOKE}:${OTHER}`
+    expect(d.needs.map((n) => [n.kind, n.positionKey, n.healthFactor])).toEqual([
+      ["health-low", opened, 1.06],
+      ["health-low", borrowed, 1.4],
+    ])
+    expect(d.critical).toMatchObject({ positionKey: opened, healthFactor: 1.06 })
   })
 
   test("a liquidation is listed even when no debt is left", async () => {

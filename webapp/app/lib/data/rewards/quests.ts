@@ -1,4 +1,5 @@
 import { imageForTask, type RewardsPromoTabId, type RewardsQuest } from "./catalog"
+import { SWAP_HREF } from "@/app/lib/action-system/swap-address"
 
 // Quests of the Rewards screens. Points are granted by Convex (services/convex lib/rewards.ts, `QUEST_POINTS`) for
 // every quest here; each has a source (an on-chain action, a client event or a referral) and an action.
@@ -101,10 +102,10 @@ const QUESTS: Record<RewardsPromoTabId, PlaceholderQuest[]> = {
     },
     {
       id: "first-loop",
-      title: "Open your first loop",
-      description: "Loop an LP position from the Loop page.",
+      title: "Open your first Leverage position",
+      description: "Leverage an LP position from the Leverage page.",
       reward: "300 AVA",
-      category: "Loop",
+      category: "Leverage",
       iconId: "layers3",
     },
   ],
@@ -151,9 +152,9 @@ const QUEST_ACTIONS: Record<string, { href?: string; dialog?: QuestDialog; cta: 
   "first-borrow": { href: "/borrow", cta: "Borrow" },
   "first-repay": { href: "/borrow", cta: "Repay" },
   "pledge-uniswap-v3-position": { href: "/borrow", cta: "Pledge" },
-  "first-swap": { href: "/actions/swap", cta: "Swap" },
+  "first-swap": { href: SWAP_HREF, cta: "Swap" },
   "stake-umbrella": { href: "/umbrella", cta: "Stake" },
-  "first-loop": { href: "/loop", cta: "Loop" },
+  "first-loop": { href: "/leverage", cta: "Leverage" },
 }
 
 export function questTitle(questId: string): string | undefined {

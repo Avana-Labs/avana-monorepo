@@ -21,7 +21,7 @@ export const PILL_BASE =
 export const PILL_OPEN = "bg-hover border-foreground/25 dark:border-white/25"
 
 export const PILL_SELECTED =
-  "border-brand/35 bg-brand-soft hover:bg-brand-soft dark:border-brand/40 dark:bg-brand/15 dark:hover:bg-brand/20"
+  "border-brand-light bg-brand-soft hover:bg-brand-soft dark:border-brand/40 dark:bg-brand/15 dark:hover:bg-brand/20"
 
 export const FACET_TITLES: Record<FacetId, string> = {
   chains: "Chains",

@@ -31,21 +31,21 @@ describe("the Portfolio's phone bar, by tab", () => {
     expect(labels(bar("borrow", {}))).toEqual(["Borrow"])
     const withLp = bar("borrow", { pledgeable: [POOL] })
     expect(labels(withLp)).toEqual(["Borrow", "Pledge"])
-    expect(withLp.more[0]!.href).toBe("/borrow/gho-usdc/pledge")
+    expect(withLp.more[0]!.href).toBe("/borrow/sepolia/collateral/uniswap-v4-dynamic-stable/gho-usdc?action=pledge")
     expect(query(withLp.more[0]!.href).get("market")).toBe(POOL)
   })
 
   it("Borrow: no Repay without debt; with one account every action opens on it and comes back to the tab", () => {
     const free = bar("borrow", { accounts: [{ marketId: ACCOUNT_A }] })
-    expect(labels(free)).toEqual(["Borrow", "Pledge", "Remove", "Collect"])
+    expect(labels(free)).toEqual(["Borrow", "Pledge more", "Remove", "Collect fees"])
     for (const action of [free.main, ...free.more]) {
       expect(query(action.href).get("market")).toBe(ACCOUNT_A)
       expect(query(action.href).get("return")).toBe("/portfolio?tab=borrow")
     }
     const owing = bar("borrow", { accounts: [{ marketId: ACCOUNT_A, debt: { marketId: ACCOUNT_A, debtId: "a:debt" } }] })
-    expect(labels(owing)).toEqual(["Borrow", "Repay", "Pledge", "Remove", "Collect"])
+    expect(labels(owing)).toEqual(["Borrow", "Repay", "Pledge more", "Remove", "Collect fees"])
     // 3-118 is the third band of its pool.
-    expect(owing.more[0]!.href).toBe("/borrow/gho-usdc-0.01/repay/3")
+    expect(owing.more[0]!.href).toBe("/borrow/sepolia/collateral/uniswap-v4-stable/gho-usdc-0.01?action=repay&range=custom-0.99-1.01")
     expect(query(owing.more[0]!.href).get("debt")).toBe("a:debt")
   })
 
@@ -62,13 +62,13 @@ describe("the Portfolio's phone bar, by tab", () => {
   })
 
   it("Loop: no Deleverage or Close without a loop; one loop opens them on it", () => {
-    expect(labels(bar("loop", {}))).toEqual(["Loop"])
+    expect(labels(bar("loop", {}))).toEqual(["Leverage"])
     const fresh = bar("loop", { loopable: [LOOP_A] })
-    expect(labels(fresh)).toEqual(["Loop"])
-    expect(fresh.main.href).toBe("/loop/usdc-weth/open")
+    expect(labels(fresh)).toEqual(["Leverage"])
+    expect(fresh.main.href).toBe("/leverage/sepolia/uniswap-v4-loop-blue-chip/usdc-weth?borrow=gho&action=open")
     expect(query(fresh.main.href).get("market")).toBe(LOOP_A)
     const one = bar("loop", { loops: [{ marketId: LOOP_A, positionId: "l1" }], loopable: [LOOP_B, "sepolia-market-3-103--usdc"] })
-    expect(labels(one)).toEqual(["Loop", "Deleverage", "Close"])
+    expect(labels(one)).toEqual(["Leverage", "Deleverage", "Close"])
     for (const action of [one.main, ...one.more]) {
       expect(query(action.href).get("position")).toBe("l1")
       expect(query(action.href).get("return")).toBe("/portfolio?tab=loop")
@@ -81,7 +81,7 @@ describe("the Portfolio's phone bar, by tab", () => {
     expect(labels(bar("lend", { depositable: ["usdc", "gho"] }))).toEqual(["Deposit"])
     const one = bar("lend", { deposits: ["usdc"] })
     expect(labels(one)).toEqual(["Deposit", "Withdraw"])
-    expect(one.more[0]!.href).toBe("/earn/usdc/withdraw")
+    expect(one.more[0]!.href).toBe("/earn/sandbox/usdc?action=withdraw")
     expect(query(one.more[0]!.href).get("market")).toBe("usdc")
     expect(query(bar("lend", { deposits: ["usdc", "gho"] }).more[0]!.href).get("market")).toBeNull()
   })
@@ -90,7 +90,7 @@ describe("the Portfolio's phone bar, by tab", () => {
     expect(labels(bar("wallet", {}))).toEqual(["Swap"])
     const model = bar("wallet", { depositable: ["usdc", "gho"] })
     expect(labels(model)).toEqual(["Swap", "Deposit"])
-    expect(model.main.href).toBe("/actions/swap")
+    expect(model.main.href).toBe("/?action=swap")
     expect(query(model.more[0]!.href).get("return")).toBe("/portfolio?tab=wallet")
   })
 })

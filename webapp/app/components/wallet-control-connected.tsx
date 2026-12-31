@@ -41,7 +41,7 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
   const siwe = useSIWE()
   const isSignedIn = Boolean(siwe?.isSignedIn)
   const signingIn = Boolean(siwe?.isLoading)
-  const { isWrongNetwork } = useWrongNetwork()
+  const { isWrongNetwork, switchToTargetChain } = useWrongNetwork()
   const { consumeAutoOpen, openRequest } = useWalletGate()
   const { address: accountAddress, status: accountStatus } = useAccount()
   const { disconnect } = useDisconnect()
@@ -120,13 +120,27 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
     if (!pendingOpenRef.current) return
     if (accountStatus === "connected") {
       pendingOpenRef.current = false
+      // Get Started on a wallet that is connected but not signed in (its signature turned down earlier, or its
+      // connection restored on reload): it asks for the sign-in, as the header's Sign in does, after a network switch
+      // when the wallet is on another chain (the auto prompt above then asks). A signed-in wallet asks nothing.
+      const key = accountAddress?.toLowerCase()
+      const current = siweRef.current
+      if (!key || sessionWallet || !current?.signIn || current.isSignedIn || current.isLoading) return
+      userConnectedRef.current = true
+      autoSignInPrompted.delete(key)
+      if (isWrongNetwork) {
+        void switchToTargetChain()
+        return
+      }
+      autoSignInPrompted.add(key)
+      void Promise.resolve(current.signIn()).catch(() => undefined)
       return
     }
     if (accountStatus === "reconnecting") return
     pendingOpenRef.current = false
     openTriesRef.current = 1
     setModalOpen(true)
-  }, [openRequest, accountStatus, consumeAutoOpen, size, setModalOpen])
+  }, [openRequest, accountStatus, accountAddress, sessionWallet, isWrongNetwork, switchToTargetChain, consumeAutoOpen, size, setModalOpen])
 
   // An open asked for while the SDK is still starting (the first tap of a visit) is dropped by ConnectKit: wagmi's first connect check runs after it and the modal never shows, so the phone needed a second tap.
   const openTriesRef = useRef(0)

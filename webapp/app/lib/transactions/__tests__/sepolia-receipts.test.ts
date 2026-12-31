@@ -121,8 +121,8 @@ describe("Sepolia receipts: a batch of several actions (row 1)", () => {
   it("shows the Loop's receipt with the debt, the pledge and the 3.17 USDC fee", async () => {
     const data = await receiptOf("0x7127bb66")
     expect(data).toMatchObject({
-      title: "Loop successful",
-      amountRowLabel: "Loop",
+      title: "Leverage successful",
+      amountRowLabel: "Leverage",
       amountLabel: "1,979.82 USDC",
       marketValue: "USDC / USDT",
       platformFeeTokens: "3.17 USDC",

@@ -30,6 +30,7 @@ import {
   LIST_TEXT_CLASS,
   LIST_TEXT_NUMERIC_CLASS,
 } from "@/app/lib/ui/type-scale"
+import { TALL_SCRIPT_LEADING_CLASS } from "@/app/lib/ui/tall-script-leading"
 import { cn } from "@/lib/utils"
 
 /** "compact" is the Rewards page's, on the shared type scale: a 16px medium section title, 13px titles over 12px descriptions, the prize a 13px row figure (so the page's points balance stays its one large figure) and an h-8 13px button. */
@@ -112,7 +113,7 @@ function AvanaQuestCard({
           />
         ) : (
           <div className="flex h-24 w-24 items-center justify-center">
-            <Icon className="h-14 w-14 text-brand" strokeWidth={1.3} />
+            <Icon className="h-14 w-14 text-[hsl(var(--brand))]" strokeWidth={1.3} />
           </div>
         )}
       </div>
@@ -121,18 +122,23 @@ function AvanaQuestCard({
         <h3
           className={
             compact
-              ? cn("line-clamp-2", LIST_TEXT_CLASS, isClaimed && "opacity-55")
-              : `line-clamp-2 text-[13px] font-normal leading-4 tracking-[-0.02em] text-foreground ${isClaimed ? "opacity-55" : ""}`
+              ? cn("line-clamp-2", LIST_TEXT_CLASS, TALL_SCRIPT_LEADING_CLASS, isClaimed && "text-muted-foreground dark:text-muted-foreground")
+              : cn(
+                  "line-clamp-2 text-[13px] font-normal leading-4 tracking-[-0.02em]",
+                  TALL_SCRIPT_LEADING_CLASS,
+                  isClaimed ? "text-muted-foreground" : "text-foreground",
+                )
           }
         >
           {t(quest.title)}
         </h3>
-        {/* Two lines at most (never three), and an earned quest's hint faded as designed. */}
+        {/* Two lines at most (never three). An earned quest reads as done in the app's muted text, never faded
+            under it: an opacity on the muted hint left it at 2.1:1, under the 4.5:1 small text needs. */}
         <p
           className={
             compact
-              ? cn("line-clamp-2", LIST_CAPTION_CLASS, isClaimed && "opacity-55")
-              : `mt-1 line-clamp-2 text-[13px] leading-4 text-muted-foreground ${isClaimed ? "opacity-55" : ""}`
+              ? cn("line-clamp-2", LIST_CAPTION_CLASS, TALL_SCRIPT_LEADING_CLASS)
+              : cn("mt-1 line-clamp-2 text-[13px] leading-4 text-muted-foreground", TALL_SCRIPT_LEADING_CLASS)
           }
         >
           {t(metaLine)}
@@ -140,13 +146,15 @@ function AvanaQuestCard({
 
         {/* The prize — coin + amount, the hero of the card. Pinned to the card's foot so the prizes and buttons of a
             row line up whether a description takes one line or two. */}
-        <div className={`mt-auto flex items-center justify-center gap-1.5 pt-2.5 ${isClaimed ? "opacity-55" : ""}`}>
-          <PointsIcon size={compact ? 16 : 22} />
+        <div className="mt-auto flex items-center justify-center gap-1.5 pt-2.5">
+          <span className={cn("inline-flex", isClaimed && "opacity-55 grayscale")}>
+            <PointsIcon size={compact ? 16 : 22} />
+          </span>
           <span
             className={
               compact
-                ? cn("font-data", LIST_TEXT_NUMERIC_CLASS)
-                : "font-data text-[20px] font-normal leading-none tracking-tight text-foreground"
+                ? cn("font-data", LIST_TEXT_NUMERIC_CLASS, isClaimed && "text-muted-foreground dark:text-muted-foreground")
+                : cn("font-data text-[20px] font-normal leading-none tracking-tight", isClaimed ? "text-muted-foreground" : "text-foreground")
             }
           >
             {rewardValue}
@@ -165,7 +173,7 @@ function AvanaQuestCard({
           className={cn(
             "mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 px-3 text-[13px] font-normal transition-colors [&_svg]:size-4",
             compact && cn(ROW_BUTTON_CLASS, "w-full"),
-            // An open quest's button is the shared gray secondary look, never a cyan tint; only Claim is brand.
+            // An open quest's button is the shared gray secondary look, never a purple tint; only Claim is brand.
             loading
               ? "animate-pulse rounded-radius-sm bg-muted/60 text-transparent"
               : isClaimable

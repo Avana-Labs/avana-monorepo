@@ -5,7 +5,7 @@ import { PANEL_SURFACE_CLASS } from "@/app/components/card-surface-tokens"
 import { useOptionalDisplayPreferences } from "@/app/components/display-preferences"
 import { formatChartValue } from "@/app/components/charts/format"
 import { healthFactorBarTone } from "@/app/lib/action-system/health-factor-ui"
-import { fixedDigits } from "@/app/lib/format"
+import { formatHealthFactor } from "@/app/lib/home-view-model"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { DUST_USD, usePositionSummary } from "@/app/portfolio-2/use-position-summary"
@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 
 const MASK = "••••"
-const hfText = (hf: number | null) => (hf != null && Number.isFinite(hf) ? fixedDigits(hf, 2) : "∞")
+const hfText = (hf: number | null) => (hf != null && Number.isFinite(hf) ? formatHealthFactor(hf) : "∞")
 
 /** The wallet's health at a glance: the lowest health factor large over its bar (only with debt), then Net value, Deposited and Borrowed. */
 export function PositionHealthCard({ className }: { className?: string }) {

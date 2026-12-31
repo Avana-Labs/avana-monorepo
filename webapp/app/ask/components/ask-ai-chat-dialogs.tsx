@@ -234,6 +234,9 @@ export function AskAIChatDialogs({
 
 export type AskAIChatNotice = { text: string; tone?: "error" }
 const NOTICE_MS = 5_000
+/** Where Ask AI's short notices sit: under the header, at the right from sm up. */
+export const ASK_AI_NOTICE_CLASS =
+  "toast-in fixed inset-x-4 top-20 z-[60] flex items-center gap-3 rounded-radius-xl border border-border bg-background px-4 py-3 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:inset-x-auto sm:right-6 sm:top-24 sm:w-[380px]"
 
 export function AskAIChatToast({ notice, onDone }: { notice: AskAIChatNotice | null; onDone: () => void }) {
   useEffect(() => {
@@ -247,7 +250,7 @@ export function AskAIChatToast({ notice, onDone }: { notice: AskAIChatNotice | n
     <div
       role="status"
       data-testid="ask-ai-chat-toast"
-      className="toast-in fixed inset-x-4 top-20 z-[60] flex items-center gap-3 rounded-radius-xl border border-border bg-background px-4 py-3 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:inset-x-auto sm:right-6 sm:top-24 sm:w-[380px]"
+      className={ASK_AI_NOTICE_CLASS}
     >
       <Icon
         aria-hidden

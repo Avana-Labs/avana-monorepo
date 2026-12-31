@@ -1,6 +1,6 @@
-import { renderHook } from "@testing-library/react"
+import { render, renderHook, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
-import { useTablePagination } from "@/app/components/table-pager"
+import { TablePager, useTablePagination } from "@/app/components/table-pager"
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({
   useTranslation: () => ({ t: (key: string) => key, language: "EN" }),
@@ -25,5 +25,17 @@ describe("useTablePagination", () => {
     rerender()
     expect(result.current.page).toBe(0)
     expect(result.current.pageItems).toHaveLength(5)
+  })
+})
+
+describe("TablePager", () => {
+  it("reads the page alone by default", () => {
+    render(<TablePager page={0} pageCount={4} onPageChange={() => undefined} label="Pages" />)
+    expect(screen.getByText("1")).toHaveAttribute("aria-current", "page")
+  })
+
+  it("reads the page of the total with showTotal", () => {
+    render(<TablePager page={1} pageCount={4} onPageChange={() => undefined} label="Pages" showTotal />)
+    expect(screen.getByText("2 of 4")).toHaveAttribute("aria-current", "page")
   })
 })

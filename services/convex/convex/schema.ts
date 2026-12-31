@@ -1098,6 +1098,8 @@ export default defineSchema({
     blockNumber: v.optional(dec),
     blockHash: v.optional(hex),
     finalizedAt: v.optional(v.number()),
+    /** The hash the wallet sent in its place (a speed-up): this one was dropped for it (`intents.replace`). */
+    replacedBy: v.optional(hex),
     observations: v.optional(v.array(v.object({
       status: v.string(),
       at: v.number(),
@@ -1265,6 +1267,8 @@ export default defineSchema({
   askAIMessageParts: defineTable({
     threadId: v.string(),
     messageId: v.string(),
+    /** The answer's last message, where its words are, when it is not `messageId` (an answer that used tools). */
+    answerMessageId: v.optional(v.string()),
     parts: v.any(),
     createdAt: v.number(),
   })
@@ -1307,20 +1311,6 @@ export default defineSchema({
     deviceHash: v.optional(v.string()),
   }).index("by_guest", ["guestSubject"]),
 
-  /** Reserved Ask AI tokens per UTC day, spread over a few shards: counted for the cost alarm, never a cap. */
-  askAIGlobalTokenDays: defineTable({
-    day: v.number(),
-    shard: v.number(),
-    tokens: v.number(),
-  }).index("by_day_shard", ["day", "shard"]),
-
-  askAIGlobalTokenAlarms: defineTable({
-    day: v.number(),
-    fraction: v.number(),
-    tokens: v.number(),
-    at: v.number(),
-  }).index("by_day_fraction", ["day", "fraction"]),
-
   askAIQuotaState: defineTable({
     ownerSubject: v.string(),
     initializedAt: v.number(),
@@ -1351,6 +1341,8 @@ export default defineSchema({
     wallet: v.optional(address),
     promptMessageId: v.string(),
     prompt: v.string(),
+    /** The network the message was asked from (absent on older turns: the chat's own network then). */
+    network: v.optional(v.union(v.literal("sandbox"), v.literal("sepolia"))),
     model: v.optional(v.union(v.literal("auto"), v.literal("fast"), v.literal("thorough"))),
     aaveData: v.optional(v.boolean()),
     sandboxSnapshot: v.optional(sandboxSnapshotValidator),
@@ -1360,6 +1352,18 @@ export default defineSchema({
     imageStorageIds: v.optional(v.array(v.id("_storage"))),
     timeZone: v.optional(v.string()),
     failureCode: v.optional(v.literal("ASK_AI_NOT_CONFIGURED")),
+    /** What the person picked with "@" in the input (lib/askAI/mentions.ts). */
+    mentions: v.optional(
+      v.array(
+        v.object({
+          kind: v.union(v.literal("market"), v.literal("token"), v.literal("position")),
+          label: v.string(),
+          id: v.optional(v.string()),
+        }),
+      ),
+    ),
+    /** A multi-step ask's planned steps while it runs (lib/askAI/answerPlan.ts). */
+    plan: v.optional(v.array(v.object({ tool: v.string(), done: v.optional(v.boolean()) }))),
     /** A running turn's last sign of life (askAI.touchRunningTurn): its watchdog counts from it, not from the claim. */
     lastProgressAt: v.optional(v.number()),
     /** Which run of the turn this is (1, then one more per Retry): an earlier run still at work can change nothing. */

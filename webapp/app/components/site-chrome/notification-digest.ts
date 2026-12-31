@@ -1,9 +1,11 @@
 /** Every sentence is one translation key with named slots, so word order can change per language; names, pairs and amounts fill the slots and are never translated. */
 
 import { fixedDigits, localizeFigureLabel } from "@/app/lib/format"
+import { formatHealthFactor } from "@/app/lib/home-view-model"
 import type { Digest, DigestItem } from "@/convex/lib/digest"
 import { dayPartFromLocalHour } from "@/app/lib/ask-ai/greeting"
 import { DEFAULT_APP_SETTINGS } from "@/app/lib/settings/app-settings"
+import { vaultTokenPair } from "@/app/lib/vault-token-pair"
 
 export type { Digest, DigestItem } from "@/convex/lib/digest"
 
@@ -24,8 +26,8 @@ export function fill(sentence: string, slots: Record<string, string>): string {
 }
 
 export const pct = (value: number) => `${fixedDigits(value, 2)}%`
-// A health factor in the viewer's digits ("1,85" in German), as every figure beside it.
-export const hf = (value: number) => fixedDigits(value, 2)
+// A health factor as every other place writes it (`formatHealthFactor`): the viewer's digits ("1,85" in German), never rounded up onto 1.00 or 1.10.
+export const hf = (value: number) => formatHealthFactor(value)
 
 export const POSITION_ALERT_PRESETS = [
   { below: 2, label: "Safe" },
@@ -49,7 +51,13 @@ export function greeting(name: string | null, hour: number, t: T): string {
 }
 
 
-export const pairLabel = (subject: string) => subject.replace(/\s*\/\s*/g, " / ")
+/** A position's pair as the lists name it (`formatBorrowPairLabel`: "WETH / GHO", never "ETH/GHO"), without loading the
+    lists' module into the header. A vault share symbol ("avuni-v2-USDC-GHO-F") is named by its pair too; any other subject is left as it is. */
+export const pairLabel = (subject: string) => {
+  const vault = vaultTokenPair(subject.trim())
+  const parts = vault ?? (subject.includes("/") ? subject.trim().split(/\s*\/\s*/) : null)
+  return parts ? parts.map((part) => (part === "ETH" ? "WETH" : part)).join(" / ") : subject
+}
 
 const isPositionItem = (item: DigestItem) =>
   (item.kind === "liquidation-risk" || item.kind === "health-low" || item.kind === "position") && typeof item.healthFactor === "number"
@@ -127,14 +135,14 @@ export function itemCopy(item: DigestItem, t: T, f: Formatters): ItemCopy {
     case "liquidation-risk":
       return {
         title: t("Close to liquidation"),
-        body: fill(localizeFigureLabel(t("{subject} is at {hf} health. Liquidation starts at 1.00.")), { subject: item.subject, hf: health }),
+        body: fill(localizeFigureLabel(t("{subject} is at {hf} health. Liquidation starts at 1.00.")), { subject: pairLabel(item.subject), hf: health }),
         button: t(isLoop(item) ? "Deleverage" : "Repay now"),
         tone: "danger",
       }
     case "health-low":
       return {
         title: t("Below your alert level"),
-        body: fill(t("{subject} is at {hf} health, under your {level} alert."), { subject: item.subject, hf: health, level: hf(alertLevelOf(item, f.alertBelow)) }),
+        body: fill(t("{subject} is at {hf} health, under your {level} alert."), { subject: pairLabel(item.subject), hf: health, level: hf(alertLevelOf(item, f.alertBelow)) }),
         button: t(isLoop(item) ? "Deleverage" : "Repay now"),
         tone: "warning",
       }
@@ -163,9 +171,9 @@ export function itemCopy(item: DigestItem, t: T, f: Formatters): ItemCopy {
       }
     case "loop-fit":
       return {
-        title: fill(t("Loop {subject} up to {rate}"), { subject: item.subject, rate: pct(item.ratePct ?? 0) }),
-        body: t("You already hold the collateral for this loop."),
-        button: t("View loop"),
+        title: fill(t("Leverage {subject} up to {rate}"), { subject: item.subject, rate: pct(item.ratePct ?? 0) }),
+        body: t("You already hold the collateral for this market."),
+        button: t("View market"),
         tone: "neutral",
       }
     case "rate-move":
@@ -174,15 +182,15 @@ export function itemCopy(item: DigestItem, t: T, f: Formatters): ItemCopy {
       return { title: item.subject, body: item.detail ?? t("Check-in reached"), button: t("Open chat"), tone: "neutral" }
     case "position":
     default:
-      return { title: item.subject, body: fill(t("Health {hf}"), { hf: health }), button: t("View position"), tone: "neutral" }
+      return { title: pairLabel(item.subject), body: fill(t("Health {hf}"), { hf: health }), button: t("View position"), tone: "neutral" }
   }
 }
 
 export function criticalLine(item: DigestItem, name: string | null, t: T): string {
   const health = typeof item.healthFactor === "number" ? hf(item.healthFactor) : "—"
   return name
-    ? fill(t("{name}, can you look at this? Your {subject} position is at {hf} health."), { name, subject: item.subject, hf: health })
-    : fill(t("Can you look at this? Your {subject} position is at {hf} health."), { subject: item.subject, hf: health })
+    ? fill(t("{name}, can you look at this? Your {subject} position is at {hf} health."), { name, subject: pairLabel(item.subject), hf: health })
+    : fill(t("Can you look at this? Your {subject} position is at {hf} health."), { subject: pairLabel(item.subject), hf: health })
 }
 
 /** Where a health factor sits on the bar: 1.00 at the left, 3.00 and above at the right. */
@@ -202,7 +210,8 @@ export function iconRowOf(item: DigestItem): { kind: string; category: "earn" | 
             ? "borrow"
             : "earn"
   const kind = item.kind === "liquidated" ? "liquidated" : item.kind === "liquidation-risk" ? "liquidation-risk" : item.kind === "health-low" ? "health" : item.kind === "tx-failed" ? "tx-failed" : "tx"
-  return { kind, category, body: item.subject.replace("/", " / ") }
+  const vault = vaultTokenPair(item.subject.trim())
+  return { kind, category, body: vault ? vault.join(" / ") : item.subject.replace("/", " / ") }
 }
 
 

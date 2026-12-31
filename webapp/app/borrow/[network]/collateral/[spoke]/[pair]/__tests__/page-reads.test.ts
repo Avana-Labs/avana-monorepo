@@ -6,7 +6,10 @@ let releaseDetail: (value: unknown) => void = () => {}
 vi.mock("server-only", () => ({}))
 vi.mock("next/server", () => ({ connection: async () => {} }))
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("not found") } }))
-vi.mock("@/app/lib/i18n/server-title", () => ({ localizedTitle: async (title: string) => title }))
+vi.mock("@/app/lib/i18n/server-title", () => ({
+  localizedTitle: async (title: string) => title,
+  serverTitleTranslator: async () => (key: string) => key,
+}))
 vi.mock("@/app/components/seo/schema", () => ({
   SchemaMarkup: () => null,
   buildBreadcrumbSchema: () => ({}),

@@ -70,7 +70,6 @@ describe("cron budget", () => {
       144 + // rate-change notifications, every 10 minutes
       144 + // Ask AI check-ins, every 10 minutes
       1440 + // Ask AI messages that lost their start, every minute: one indexed read of an empty range when none did
-      1 + // rewards-ready sweep
       1 + // notification retention prune
       1 / 7; // team weekly report email
     // The weekly job is a fraction of a run a day, so the sum is compared to float precision.

@@ -20,7 +20,7 @@ vi.mock("@/app/components/lazy-search-command", () => ({ LazySearchCommand: () =
 vi.mock("@/app/components/wallet-control", () => ({ WalletControl: () => null }))
 vi.mock("@/app/components/site-chrome/deferred-panels", () => ({
   DeferredLanguageMenu: () => null,
-  DeferredSettingsMenu: () => null,
+  RouterApprovalsWarmer: () => null,
   NotificationsButton: () => null,
 }))
 vi.mock("@/app/components/theme-provider", () => ({ useTheme: () => ({ resolvedTheme: "light", setTheme: vi.fn() }) }))

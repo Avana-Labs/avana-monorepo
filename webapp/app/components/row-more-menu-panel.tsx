@@ -7,10 +7,10 @@ import { ActionSheetLink } from "@/app/components/action-page/action-sheet-link"
 import { ActionIcon } from "@/app/components/action-icon"
 import { ArrowUpRight, MoreHorizontal } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { FitLine } from "@/app/lib/ui/fit-line"
 import { ROW_MENU_DIVIDER, ROW_MENU_ITEM, ROW_MENU_PANEL } from "@/app/lib/ui/row-menu"
-import { cn } from "@/lib/utils"
 
-import { PRODUCT_INFO_LINKS, ROW_MORE_TRIGGER, type RowMoreItem, type RowMoreProduct } from "@/app/components/row-more-menu"
+import { PRODUCT_INFO_LINKS, rowMoreTriggerClass, type RowMoreItem, type RowMoreProduct } from "@/app/components/row-more-menu"
 
 function ItemLink({ item }: { item: RowMoreItem }) {
   const body = (
@@ -38,12 +38,14 @@ export function RowMoreMenuPanel({
   label,
   product = "home",
   className,
+  text,
   defaultOpen,
 }: {
   items: readonly RowMoreItem[]
   label: string
   product?: RowMoreProduct
   className?: string
+  text?: string
   defaultOpen?: boolean
 }) {
   const { t } = useTranslation()
@@ -67,9 +69,10 @@ export function RowMoreMenuPanel({
           aria-label={label}
           data-testid="row-more-menu"
           onClick={(event) => event.stopPropagation()}
-          className={cn(ROW_MORE_TRIGGER, className)}
+          className={rowMoreTriggerClass(text, className)}
         >
-          <MoreHorizontal className="size-4" strokeWidth={1.5} aria-hidden="true" />
+          <MoreHorizontal className={text ? "size-3.5" : "size-4"} strokeWidth={1.5} aria-hidden="true" />
+          {text ? <FitLine className="min-w-0">{text}</FitLine> : null}
         </button>
       </DropdownMenuPrimitive.Trigger>
       <DropdownMenuPrimitive.Portal>

@@ -32,6 +32,33 @@ export const recordSubmittedIntent: IntentRecorder = async ({ chainId, wallet, t
   }
 }
 
+/**
+ * Tells Convex the wallet sent another transaction in place of `txHash` (`intents.replace`): a speed-up (`by`, its new
+ * hash) or a cancel. The first hash will never land, so its intent stops reading as Pending (and an hour later as
+ * failed). Best effort, for the signed-in wallet only, as `recordSubmittedIntent`.
+ */
+export async function recordReplacedIntent({ chainId, txHash, by }: { chainId: number; txHash: Hex; by?: Hex }): Promise<void> {
+  try {
+    if (!hasConvexClient) return
+    const session = getSiweSession()
+    if (!session) return
+    const { getSiweConvexClient } = await import("@/app/lib/convex/siwe-convex-provider")
+    const client = getSiweConvexClient()
+    if (!client) return
+    await retryIntentRecording(async () => {
+      if (getSiweSession()?.wallet !== session.wallet) return
+      await client.mutation(api.intents.replace, {
+        wallet: session.wallet,
+        chainId,
+        txHash: txHash.toLowerCase(),
+        ...(by ? { by: by.toLowerCase() } : {}),
+      })
+    })
+  } catch {
+    // Progress tracking is optional.
+  }
+}
+
 /** Records each hash of a sent action without waiting for it: the action's result never depends on the recording. */
 export function recordSentHashes(
   record: IntentRecorder,

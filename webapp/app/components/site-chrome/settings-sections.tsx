@@ -4,8 +4,9 @@ import { useEffect, useId, useState, type ReactNode } from "react"
 import { Check, ChevronDown, ChevronRight } from "@/app/components/icons"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
-import { CURRENCY_OPTIONS, useDisplayPreferences, type CurrencyCode } from "@/app/components/display-preferences"
-import { CurrencyFlag } from "@/app/components/currency-flag"
+import { useDisplayPreferences } from "@/app/components/display-preferences"
+import { filterPickerRows, LocalePickerRowText, type LocalePickerRow } from "@/app/components/locale-picker-rows"
+import { PanelSearch } from "@/app/lib/ui/panel-search"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { PriceFreshnessNotice } from "@/app/components/prices/price-freshness-notice"
 import { api } from "@/convex/_generated/api"
@@ -29,6 +30,7 @@ import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { fixedDigits, formatPercent } from "@/app/lib/format"
 import { decimalDraft, localizeDecimalInput, readDecimalDraft } from "@/app/lib/action-system/amount-input"
 import { cn } from "@/lib/utils"
+import { checkinLabel } from "@/app/lib/ask-ai/checkin-label"
 import type { Address } from "viem"
 import { ResourceLinkRows } from "./resource-links"
 import { RouterApprovals } from "./router-approvals"
@@ -46,7 +48,7 @@ export function AskAiCheckinRows() {
   return (
     <div data-testid="ask-ai-checkins">
       {checkins.map((checkin) => (
-        <Row key={checkin.id} label={checkin.description}>
+        <Row key={checkin.id} label={checkinLabel(checkin.description)}>
           <button type="button" className="px-2 text-[12px] text-muted-foreground hover:text-foreground" onClick={() => update(checkin.id, checkin.paused ? "resume" : "pause")}>
             {checkin.paused ? t("Resume") : t("Pause")}
           </button>
@@ -354,31 +356,13 @@ function VersionLine() {
 export function SettingsSections({ slim = false }: { slim?: boolean }) {
   const { t } = useTranslation()
   const settings = useAppSettings()
-  const { currency, setCurrency, showDollarAmounts, setShowDollarAmounts } = useDisplayPreferences()
-  const currencyId = useId()
+  const { showDollarAmounts, setShowDollarAmounts } = useDisplayPreferences()
 
   return (
     <div className="divide-y divide-border">
       <PriceFreshnessNotice className="px-3 py-2" />
       <Section title={t("Account")}>
         <DisplayNameRow />
-        {/* The header's own dropdown, with each currency's flag (not a browser select). Appearance is gone:
-            the header's theme button already does it. */}
-        {slim ? null : (
-          <Row label={t("Currency")} htmlFor={currencyId}>
-            <SettingsPicker
-              id={currencyId}
-              label={t("Currency")}
-              value={currency}
-              options={CURRENCY_OPTIONS.map((option) => ({
-                value: option.code,
-                label: option.label,
-                icon: <CurrencyFlag code={option.code} className="size-4 shrink-0" />,
-              }))}
-              onSelect={(code) => setCurrency(code as CurrencyCode)}
-            />
-          </Row>
-        )}
         <SwitchRow label={t("Hide balances")} checked={!showDollarAmounts} onChange={(hide) => setShowDollarAmounts(!hide)} />
         <SwitchRow
           label={t("Compact numbers")}
@@ -434,11 +418,6 @@ function AlertSettings() {
         onChange={(liquidationRisk) => setAppSettings({ alerts: { liquidationRisk } })}
       />
       <SwitchRow
-        label={t("Rewards ready to redeem")}
-        checked={settings.alerts.rewardsReady}
-        onChange={(rewardsReady) => setAppSettings({ alerts: { rewardsReady } })}
-      />
-      <SwitchRow
         label={t("Rate changes on my positions")}
         checked={settings.alerts.rateChanges}
         onChange={(rateChanges) => setAppSettings({ alerts: { rateChanges } })}
@@ -459,17 +438,22 @@ function SettingsPicker({
   value,
   options,
   onSelect,
+  searchRows,
 }: {
   id: string
   label: string
   value: string
   options: ReadonlyArray<{ value: string; label: string; icon?: ReactNode }>
   onSelect: (value: string) => void
+  /** A long list (currencies): a search row, and each row's code, sign and name. */
+  searchRows?: readonly LocalePickerRow[]
 }) {
   const { t } = useTranslation()
+  const [query, setQuery] = useState("")
   const current = options.find((option) => option.value === value) ?? options[0]
+  const shown = searchRows ? filterPickerRows(searchRows, query) : null
   return (
-    <DropdownMenu modal={false}>
+    <DropdownMenu modal={false} onOpenChange={(open) => (open ? setQuery("") : undefined)}>
       <DropdownMenuTrigger asChild>
         <button
           id={id}
@@ -489,9 +473,33 @@ function SettingsPicker({
       <DropdownMenuContent
         align="end"
         sideOffset={6}
-        className="max-h-[min(360px,var(--radix-dropdown-menu-content-available-height))] w-40 overflow-y-auto rounded-lg border border-border bg-background p-1 text-foreground shadow-lg"
+        className={cn(
+          "max-h-[min(360px,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto rounded-lg border border-border bg-background p-1 text-foreground shadow-lg",
+          shown ? "w-72" : "w-40",
+        )}
       >
-        {options.map((option) => (
+        {shown ? (
+          <>
+            <div className="sticky -top-1 z-10 -mx-1 -mt-1 mb-1 bg-background">
+              <PanelSearch value={query} onChange={setQuery} placeholder={t("Search")} autoFocus />
+            </div>
+            {shown.length === 0 ? (
+              <p className="px-3 py-4 text-center text-[13px] text-muted-foreground">{t("No results found")}</p>
+            ) : null}
+            {shown.map((row) => (
+              <DropdownMenuItem
+                key={row.id}
+                onSelect={() => onSelect(row.id)}
+                className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-[14px] text-foreground outline-none data-[highlighted]:bg-hover focus:bg-hover"
+              >
+                {row.icon}
+                <LocalePickerRowText row={row} />
+                {row.id === value ? <Check className="size-4 shrink-0 text-brand" aria-label={t("Selected")} /> : null}
+              </DropdownMenuItem>
+            ))}
+          </>
+        ) : null}
+        {shown ? null : options.map((option) => (
           <DropdownMenuItem
             key={option.value}
             onSelect={() => onSelect(option.value)}

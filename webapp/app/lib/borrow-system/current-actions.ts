@@ -249,6 +249,15 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
     ...metrics(collateralBefore, debtBefore),
     healthFactorWad: !data || data.healthFactor === maxUint256 ? null : data.healthFactor,
   }
+  /**
+   * The chain's own health factor moved by the change in collateral and debt, so the review and receipt read what the
+   * account reads after: re-deriving it from cent values and an average factor read 4.49 where the account read 4.48.
+   */
+  const fromChain = (next: ReturnType<typeof metrics>): ReturnType<typeof metrics> => {
+    const hf = before.healthFactorWad
+    if (hf === null || next.healthFactorWad === null || collateralBefore <= 0n || debtBefore <= 0n) return next
+    return { ...next, healthFactorWad: (hf * next.collateralValueUsd6 * debtBefore) / (collateralBefore * next.totalBorrowedUsd6) }
+  }
   let after = before
   let feeAction: FeeAction
   let call: BorrowRouterCall
@@ -338,7 +347,9 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
           room.availableBorrowCapacityUsd6 = liquidity
         if (intent.amountUsd6 > room.availableBorrowCapacityUsd6)
           throw new CurrentActionError("Exceeds available borrowing power.", room)
-        after = metrics(collateralUsd6, debtBefore + valueOf(amount, reserve))
+        const borrowed = metrics(collateralUsd6, debtBefore + valueOf(amount, reserve))
+        // A pledge in the same batch changes the collateral mix, so its factor is the Spoke's average, not the chain's figure.
+        after = pledged ? borrowed : fromChain(borrowed)
         feeAction = "borrow"
         call = { kind: "borrow", marketId, reserveId, amount, fee: feeOn("borrow", amount) }
       } else {
@@ -361,7 +372,7 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
         const fee = feeOn("repay", requested)
         if (balance < requested + fee) throw new CurrentActionError("The amount exceeds your wallet balance.", before)
         const repaidUsd6 = valueOf(requested, reserve)
-        after = metrics(collateralBefore, debtBefore > repaidUsd6 ? debtBefore - repaidUsd6 : 0n)
+        after = fromChain(metrics(collateralBefore, debtBefore > repaidUsd6 ? debtBefore - repaidUsd6 : 0n))
         feeAction = "repay"
         // What the debt does not take goes back to the wallet; the fee is pulled on top.
         const repayLimit = approval < balance - fee ? approval : balance - fee
@@ -399,7 +410,7 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
       }
       const credit = records.reduce((sum, r) => sum + r.record.credit, 0n)
       const remaining = credit > 0n ? collateralBefore - (collateralBefore * creditRemoved) / credit : 0n
-      after = metrics(remaining, debtBefore)
+      after = fromChain(metrics(remaining, debtBefore))
       if (after.healthFactorWad !== null && after.healthFactorWad < wad) {
         throw new CurrentActionError("Repay the debt before withdrawing this position.", before)
       }

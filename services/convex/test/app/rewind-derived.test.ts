@@ -90,8 +90,6 @@ describe("rewind of derived rows", () => {
     await t.mutation(internal.intents.awardFee, { wallet: WALLET, chainId: 1, txHash: tx(2), transfers: [{ token: asset.underlying, amount: "5000000" }] });
     const ingested = await state();
     expect(ingested.notifications.map((n) => `${n.wallet}:${n.kind}:${n.dedupeKey.replace(/:\d+$/, "")}`).sort()).toEqual([
-      `${OWNER}:rewards-ready:rewards-ready`,
-      `${WALLET}:rewards-ready:rewards-ready`,
       `${WALLET}:tx:tx:${tx(1)}:confirmed`,
       `${WALLET}:tx:tx:${tx(2)}:confirmed`,
     ].sort());

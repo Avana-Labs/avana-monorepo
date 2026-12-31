@@ -47,6 +47,7 @@ export function TablePager({
   className,
   variant = "default",
   rangeLabel,
+  showTotal = false,
 }: {
   page: number
   pageCount: number
@@ -55,6 +56,8 @@ export function TablePager({
   className?: string
   variant?: "default" | "numbered"
   rangeLabel?: string
+  /** The page box reads "1 of 4" rather than "1". */
+  showTotal?: boolean
 }) {
   const { t } = useTranslation()
   if (variant === "numbered") {
@@ -121,7 +124,7 @@ export function TablePager({
         aria-current="page"
         className="inline-flex h-9 min-w-9 items-center justify-center rounded-radius-md bg-table-header px-3 font-data text-[13px] font-medium tabular-nums text-foreground"
       >
-        {page + 1}
+        {showTotal ? t("{page} of {count}").replace("{page}", String(page + 1)).replace("{count}", String(pageCount)) : page + 1}
       </span>
       <button
         type="button"

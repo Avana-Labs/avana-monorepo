@@ -4,7 +4,7 @@ import { loopMarketHref } from "@/app/lib/loop-system/read-model"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { normalizeBorrowTokenSymbol } from "@/app/lib/borrow-market-rows"
-import { compactPairLabel, hasDepeggedToken, pairName, type HotMarketCandidate } from "./hot-markets-model"
+import { spacedPairLabel, hasDepeggedToken, pairName, type HotMarketCandidate } from "./hot-markets-model"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import { marketHref } from "@/app/lib/market-address/book"
 
@@ -73,7 +73,7 @@ export function snapshotCandidates(rows: readonly MarketSnapshotRowLike[], price
           name:
             symbols.length >= 2
               ? pairName(symbols.map(borrowPairSymbol))
-              : compactPairLabel(row.name?.trim() || row.symbol || row.slug),
+              : spacedPairLabel(row.name?.trim() || row.symbol || row.slug),
           apyPct: aprToApyPct(finite(row.supplyApyPct) ?? 0),
           tvlUsd: row.tvlUsd,
           active: true,
@@ -132,7 +132,7 @@ export function poolSessionCandidate(pool: PoolSummaryLike, priceFor: PriceFor):
   return {
     id: pool.id,
     product: "borrow",
-    name: symbols.length >= 2 ? pairName(symbols.map(borrowPairSymbol)) : compactPairLabel(pool.name),
+    name: symbols.length >= 2 ? pairName(symbols.map(borrowPairSymbol)) : spacedPairLabel(pool.name),
     apyPct: pool.aprMax,
     tvlUsd: pool.tvlUsd,
     active: true,
@@ -147,7 +147,7 @@ export function loopCandidate(market: LoopMarket, priceFor: PriceFor): HotMarket
   return {
     id: market.id,
     product: "loop",
-    name: compactPairLabel(market.pairLabel),
+    name: spacedPairLabel(market.pairLabel),
     apyPct: market.netApyAtMax * 100,
     tvlUsd: market.tvlUsd,
     active: market.status === "active",

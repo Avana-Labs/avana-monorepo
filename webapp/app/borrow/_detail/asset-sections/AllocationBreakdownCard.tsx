@@ -33,7 +33,10 @@ import {
   DETAIL_ICON_CLASS,
   DETAIL_ICON_ROW_CLASS,
   DETAIL_INDEX_CELL_CLASS,
+  DETAIL_PIN_BODY,
+  DETAIL_PIN_HEADER,
   DETAIL_ROW_CLASS,
+  DETAIL_SLIDE_BOX,
   DETAIL_TABLE_CLASS,
   DETAIL_TEXT_CLASS,
 } from "@/app/lib/ui/detail-table"
@@ -41,7 +44,8 @@ import {
 type Props = { detail: AssetDetail; id?: string }
 type SortKey = "pool" | "cf" | "allocation"
 
-const INDEX_XL_ONLY = "sm:max-xl:hidden"
+/** The # hides from 1024 to 1279, beside the sidebar; below 1024 every column shows and the table slides. */
+const INDEX_XL_ONLY = "lg:max-xl:hidden"
 
 const NAME_LINK_CLASS = cn(DETAIL_TEXT_CLASS, "rounded-sm focus-visible:outline-2 focus-visible:outline-ring")
 
@@ -223,13 +227,13 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
               icons, no line between rows. Every column is as wide as its content (auto widths, not the fixed ones), so
               a pair's name is never cut and a narrow screen scrolls the table; the row (and the pair's name, a link)
               opens the market. */}
-          <div className="overflow-x-auto">
-            <table className={cn(DETAIL_TABLE_CLASS, "table-auto")}>
+          <div className={cn("overflow-x-auto", DETAIL_SLIDE_BOX)}>
+            <table className={cn(DETAIL_TABLE_CLASS, "table-auto max-lg:min-w-[520px]")}>
               <thead>
                 <tr className={TABLE_HEADER_ROW}>
                   <th className={cn(PHONE_INDEX_HEADER, INDEX_XL_ONLY)}>#</th>
                   <th
-                    className="px-2 text-left sm:max-xl:rounded-s-lg sm:max-xl:pl-4"
+                    className={cn("px-2 text-left lg:max-xl:rounded-s-lg lg:max-xl:pl-4", DETAIL_PIN_HEADER)}
                     aria-sort={tableAriaSort(sortKey === "pool", sortDirection)}
                   >
                     <SortHeaderButton
@@ -241,7 +245,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                   </th>
                   <PhoneFigureColumnHeader options={phoneFigures} value={shownPhoneFigure} onChange={setPhoneFigure} />
                   <th
-                    className="px-2 text-right max-sm:hidden"
+                    className="px-2 text-right"
                     aria-sort={tableAriaSort(sortKey === "cf", sortDirection)}
                   >
                     <SortHeaderButton
@@ -252,7 +256,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                     />
                   </th>
                   <th
-                    className={cn("px-2 text-right max-sm:hidden", !wallet.connected && "pr-4")}
+                    className={cn("px-2 text-right", !wallet.connected && "pr-4")}
                     aria-sort={tableAriaSort(sortKey === "allocation", sortDirection)}
                   >
                     <SortHeaderButton
@@ -262,7 +266,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                       onClick={() => toggleSort("allocation")}
                     />
                   </th>
-                  {wallet.connected ? <th className="pl-2 pr-4 text-right max-sm:hidden">{t("Wallet balance")}</th> : null}
+                  {wallet.connected ? <th className="pl-2 pr-4 text-right">{t("Wallet balance")}</th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -275,12 +279,13 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                       onClick={() => router.push(row.href)}
                     >
                       <td className={cn(DETAIL_INDEX_CELL_CLASS, INDEX_XL_ONLY)}>{index + 1}</td>
-                      {/* From sm to xl the # is hidden: the pair starts the row and its hover. */}
+                      {/* From 1024 to 1279 the # is hidden: the pair starts the row and its hover. */}
                       <td
                         className={cn(
                           DETAIL_CELL_CLASS,
                           DETAIL_HOVER_CLASS,
-                          "px-2 sm:max-xl:pl-4 sm:max-xl:group-hover:rounded-s-radius-lg",
+                          "px-2 lg:max-xl:pl-4 lg:max-xl:group-hover:rounded-s-radius-lg",
+                          DETAIL_PIN_BODY,
                         )}
                       >
                         {/* One line: the pair's two 20px icons (the second over the first, as the Activity History draws
@@ -302,7 +307,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                           >
                             {row.poolName}
                           </MarketDetailLink>
-                          {/* A phone leaves the protocol out, as the list tables' phone rows: # · pair · one figure. */}
+                          {/* A phone leaves the protocol out, so the locked pair column stays narrow beside the sliding figures. */}
                           {caption ? <span className={cn(DETAIL_CAPTION_CLASS, "max-sm:hidden")}>{caption}</span> : null}
                         </div>
                       </td>
@@ -322,7 +327,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                           DETAIL_CELL_CLASS,
                           DETAIL_FIGURE_CLASS,
                           DETAIL_HOVER_CLASS,
-                          "px-2 text-right max-sm:hidden",
+                          "px-2 text-right",
                         )}
                       >
                         {maxLtvLabel(row.maxLtvPct)}
@@ -331,14 +336,14 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                         className={cn(
                           DETAIL_CELL_CLASS,
                           DETAIL_FIGURE_CLASS,
-                          "text-right max-sm:hidden",
+                          "text-right",
                           wallet.connected ? cn("px-2", DETAIL_HOVER_CLASS) : cn("pl-2 pr-4", DETAIL_HOVER_LAST_CLASS),
                         )}
                       >
                         {fixedDigits(row.sharePct, 2)}%
                       </td>
                       {wallet.connected ? (
-                        <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_LAST_CLASS, "pl-2 pr-4 text-right max-sm:hidden")}>
+                        <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_LAST_CLASS, "pl-2 pr-4 text-right")}>
                           <WalletBalanceCell usd={wallet.lpUsd(row.poolIds)} />
                         </td>
                       ) : null}

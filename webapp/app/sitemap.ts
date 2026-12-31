@@ -41,7 +41,7 @@ async function detailPaths(): Promise<string[]> {
   for (const market of loop?.markets ?? []) paths.add(marketHref("loop", market.id))
 
   // A market the address book does not know links its list page, which the route list already has.
-  const list = [...paths].filter((path) => /^\/(earn|borrow|loop)\/[^/]+\/./.test(path))
+  const list = [...paths].filter((path) => /^\/(earn|borrow|leverage)\/[^/]+\/./.test(path))
   if (lend && borrow && loop && list.length > 0) detailPathsCache.set(mode, { at: Date.now(), paths: list })
   return list
 }
@@ -61,6 +61,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // /ask is the one crawlable product route with real public content, but it isn't part of the perf-budget manifest, so it's added here.
   entries.push({ url: `${baseUrl}/ask`, lastModified, changeFrequency: "daily", priority: 0.9 })
+  // Umbrella is public market data too, outside the perf-budget manifest in the same way.
+  entries.push({ url: `${baseUrl}/umbrella`, lastModified, changeFrequency: "daily", priority: 0.68 })
 
   for (const path of details) {
     entries.push({ url: `${baseUrl}${path}`, lastModified, changeFrequency: "daily", priority: 0.6 })

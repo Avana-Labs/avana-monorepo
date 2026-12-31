@@ -1,5 +1,5 @@
 import { shortAddress } from "@/app/lib/short-address"
-import { LANGUAGE_HTML_LANG } from "@/app/lib/i18n/language-html-lang"
+import { compactAgo, relativeTimeFormatter } from "@/app/lib/i18n/relative-time"
 import type { LanguageCode } from "@/app/components/display-preferences"
 import { formatCompactUsd } from "@/app/lib/format"
 import { formatShortUnit } from "@/app/lib/currency/format"
@@ -64,22 +64,37 @@ export function scopedAssetKeysMatch(left: string | undefined, right: string | u
   return a.slice(a.lastIndexOf(":") + 1) === b.slice(b.lastIndexOf(":") + 1)
 }
 
-export function formatRelativeTime(iso: string, language: LanguageCode = "EN", nowMs: number = Date.now()) {
-  const locale = LANGUAGE_HTML_LANG[language] ?? "en"
+/**
+ * How long ago `iso` was. By default the short form a table's Time cell holds at full size (compactAgo); a label
+ * that puts it in a sentence ("Last price {age}") passes `inSentence` for the language's full "… ago" words.
+ */
+export function formatRelativeTime(
+  iso: string,
+  language: LanguageCode = "EN",
+  nowMs: number = Date.now(),
+  { inSentence = false }: { inSentence?: boolean } = {},
+) {
   const elapsedMs = Math.max(0, nowMs - new Date(iso).getTime())
   const totalSeconds = Math.max(1, Math.floor(elapsedMs / 1000))
-  // French and Russian write the narrow style as "-38 s", which reads as a negative number: they take the short one.
-  const narrow = new Intl.RelativeTimeFormat(locale, { numeric: "always", style: "narrow" })
-  const rtf = /^[-−]/.test(narrow.format(-1, "second"))
-    ? new Intl.RelativeTimeFormat(locale, { numeric: "always", style: "short" })
-    : narrow
-
-  if (totalSeconds < 60) return rtf.format(-totalSeconds, "second")
   const totalMinutes = Math.floor(totalSeconds / 60)
-  if (totalMinutes < 60) return rtf.format(-totalMinutes, "minute")
   const totalHours = Math.floor(totalMinutes / 60)
-  if (totalHours < 24) return rtf.format(-totalHours, "hour")
-  return rtf.format(-Math.floor(totalHours / 24), "day")
+  const [count, unit] =
+    totalSeconds < 60
+      ? ([totalSeconds, "second"] as const)
+      : totalMinutes < 60
+        ? ([totalMinutes, "minute"] as const)
+        : totalHours < 24
+          ? ([totalHours, "hour"] as const)
+          : ([Math.floor(totalHours / 24), "day"] as const)
+
+  const compact = inSentence ? null : compactAgo(language, count, unit)
+  if (compact) return compact
+  // French and Russian write the narrow style as "-38 s", which reads as a negative number: they take the short one.
+  const narrow = relativeTimeFormatter(language, { numeric: "always", style: "narrow" })
+  const rtf = /^[-−]/.test(narrow.format(-1, "second"))
+    ? relativeTimeFormatter(language, { numeric: "always", style: "short" })
+    : narrow
+  return rtf.format(-count, unit)
 }
 
 function formatRelativeAge(elapsedMs: number) {

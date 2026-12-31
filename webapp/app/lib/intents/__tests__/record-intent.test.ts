@@ -17,7 +17,7 @@ vi.mock("@/app/lib/convex/siwe-convex-provider", () => ({
   getSiweConvexClient: () => (state.client ? { mutation: state.mutation } : null),
 }))
 
-import { recordSentHashes, recordSubmittedIntent } from "@/app/lib/intents/record-intent"
+import { recordReplacedIntent, recordSentHashes, recordSubmittedIntent } from "@/app/lib/intents/record-intent"
 
 const WALLET = "0x00000000000000000000000000000000000000Aa"
 const HASH = `0x${"AB".repeat(32)}` as const
@@ -90,5 +90,30 @@ describe("recording the hashes of a sent action", () => {
     ).not.toThrow()
     expect(record).toHaveBeenCalledTimes(2)
     expect(record).toHaveBeenCalledWith({ chainId: 1, wallet: WALLET, txHash: HASH, kind: "swap" })
+  })
+})
+
+describe("recording a transaction the wallet replaced", () => {
+  const FASTER = `0x${"CD".repeat(32)}` as const
+
+  it("names the first hash and the one in its place, in lower case, for the signed-in wallet", async () => {
+    await recordReplacedIntent({ chainId: 31337, txHash: HASH, by: FASTER })
+    expect(state.mutation.mock.calls[0]![1]).toEqual({
+      wallet: WALLET.toLowerCase(),
+      chainId: 31337,
+      txHash: HASH.toLowerCase(),
+      by: FASTER.toLowerCase(),
+    })
+    await recordReplacedIntent({ chainId: 31337, txHash: HASH })
+    expect(state.mutation.mock.calls[1]![1]).toEqual({ wallet: WALLET.toLowerCase(), chainId: 31337, txHash: HASH.toLowerCase() })
+  })
+
+  it("sends nothing without a sign-in session and never throws", async () => {
+    state.session = null
+    await recordReplacedIntent({ chainId: 31337, txHash: HASH })
+    state.session = { wallet: WALLET.toLowerCase() }
+    state.mutation.mockRejectedValueOnce(new Error("down"))
+    await expect(recordReplacedIntent({ chainId: 31337, txHash: HASH })).resolves.toBeUndefined()
+    expect(state.mutation).toHaveBeenCalledTimes(1)
   })
 })

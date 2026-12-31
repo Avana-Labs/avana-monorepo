@@ -80,12 +80,20 @@ export function formatChartValue(format: ChartValueFormat, value: number): strin
   }
 }
 
-export function formatChartAxis(format: ChartValueFormat, value: number): string {
+/** Decimals for a percent or ratio tick: none from 10 up, one below. On an axis that crosses 10, every tick takes the same count ("38% … 5%", never "38% … 5.4%"), whole numbers unless two ticks would then read the same. */
+function axisDigits(value: number, ticks?: readonly number[]): number {
+  if (!ticks?.length) return value >= 10 ? 0 : 1
+  if (ticks.every((tick) => tick >= 10)) return 0
+  if (ticks.every((tick) => tick < 10)) return 1
+  return new Set(ticks.map((tick) => unsignedZero(tick, 0))).size === ticks.length ? 0 : 1
+}
+
+export function formatChartAxis(format: ChartValueFormat, value: number, ticks?: readonly number[]): string {
   switch (format) {
     case "percent":
-      return `${unsignedZero(value, value >= 10 ? 0 : 1)}%`
+      return `${unsignedZero(value, axisDigits(value, ticks))}%`
     case "ratio":
-      return unsignedZero(value, value >= 10 ? 0 : 1)
+      return unsignedZero(value, axisDigits(value, ticks))
     case "usdCompact":
       return formatCompactAxis(value)
     case "price":

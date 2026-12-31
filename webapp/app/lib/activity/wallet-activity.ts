@@ -34,6 +34,9 @@ type MarketDisplayLookup = Record<string, { display?: { visuals?: Array<{ symbol
 
 const BORROW_KINDS: Record<string, PortfolioActivityRow["kind"]> = {
   supply: "pledge",
+  // Liquidity added to a pledged LP (`AaveAdapter.LiquidityAdded`): the Increase its intent row showed until it was
+  // indexed, then dropped.
+  add: "addCollateral",
   withdraw: "withdraw",
   reduce: "withdraw",
   borrow: "borrow",

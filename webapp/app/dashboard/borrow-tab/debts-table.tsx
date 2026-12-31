@@ -166,7 +166,7 @@ export function DebtsPanel({
                       )}
                     />
                   </th>
-                  <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right")}>
+                  <th className={cn(TABLE_HEADER_CELL, "px-4 pe-5 text-end")}>
                     <span className="sr-only">{t("Repay")}</span>
                   </th>
                 </tr>
@@ -234,7 +234,7 @@ export function DebtsPanel({
                         <div className={TABLE_CELL_NUMERIC}>{fixedDigits(aprToApyPct(row.borrowApr), 2)}%</div>
                         <OwedCell row={row} show={showBalance} className={cn(TABLE_CELL_SECONDARY, "text-rose-500")} />
                       </td>
-                      <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
+                      <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-end", TABLE_ROW_HOVER_RIGHT)}>
                         <HoverActionGroup className="gap-2">
                           <Button
                             type="button"

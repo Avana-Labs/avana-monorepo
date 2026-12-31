@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { TokenPricesContext } from "@/app/lib/prices/token-prices-context"
 import { QuickStatsGrid } from "../QuickStatsGrid"
@@ -23,6 +23,21 @@ describe("QuickStatsGrid words", () => {
     render(<QuickStatsGrid detail={{ quickStats: [{ id: "depositCapacity", label: "Deposit capacity", value: "Unlimited" }] }} />)
     expect(screen.getByText("無制限")).toBeInTheDocument()
     expect(screen.queryByText("Unlimited")).toBeNull()
+  })
+})
+
+// Earn's Deposit APY has its (i) like the stats beside it; the help names the green risk premium under it.
+describe("QuickStatsGrid help", () => {
+  it("explains the Deposit APY and its risk premium", () => {
+    render(
+      <QuickStatsGrid
+        detail={{ quickStats: [{ id: "supplyApy", label: "Deposit APY", value: "4.05%", riskPremiumLabel: "+0.99%" }] }}
+        product="lend"
+      />,
+    )
+    const help = screen.getByRole("button", { name: "More information about Deposit APY" })
+    fireEvent.click(help)
+    expect(screen.getByRole("tooltip")).toHaveTextContent("The green figure under it is the risk premium, paid on top.")
   })
 })
 

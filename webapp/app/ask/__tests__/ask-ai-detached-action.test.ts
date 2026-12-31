@@ -8,10 +8,12 @@ vi.mock("convex/browser", () => ({
   },
 }))
 vi.mock("@/app/lib/convex/siwe-convex-provider", () => ({ getSiweConvexClient: () => null }))
-const siwe = vi.hoisted(() => ({ session: null as object | null, token: null as string | null }))
+const siwe = vi.hoisted(() => ({ session: null as object | null, token: null as string | null, lapsed: false }))
 vi.mock("@/app/lib/siwe/auth-store", () => ({
   getSiweSession: () => siwe.session,
   fetchSiweAccessToken: async () => siwe.token,
+  siweSessionLapsed: () => siwe.lapsed,
+  subscribeSiwe: () => () => {},
 }))
 vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useLiveSiweToken: () => null }))
 const guest = vi.hoisted(() => ({ token: null as { jwt: string } | null, refreshed: null as string | null }))
@@ -33,6 +35,7 @@ describe("Ask AI's calls made from another page", () => {
     vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", "https://example.convex.cloud")
     http.action.mockResolvedValue({ text: "hello" })
     siwe.session = siwe.token = null
+    siwe.lapsed = false
     guest.token = { jwt: "guest-jwt" }
     guest.refreshed = null
   })
@@ -51,6 +54,22 @@ describe("Ask AI's calls made from another page", () => {
     siwe.token = "wallet-jwt"
     await (await load())(action, {})
     expect(http.auth).toHaveBeenCalledWith("wallet-jwt")
+  })
+
+  it("a wallet whose token cannot be fetched never asks as the guest", async () => {
+    siwe.session = {}
+    siwe.token = null
+    guest.refreshed = "fresh-jwt"
+    expect(await (await load())(action, {})).toBeNull()
+    expect(http.auth).not.toHaveBeenCalled()
+    expect(http.action).not.toHaveBeenCalled()
+  })
+
+  it("a sign-in that ended on the server never turns into the guest", async () => {
+    siwe.lapsed = true
+    guest.refreshed = "fresh-jwt"
+    expect(await (await load())(action, {})).toBeNull()
+    expect(http.action).not.toHaveBeenCalled()
   })
 
   it("mints the guest's session again when it has run out, and makes no call without one", async () => {

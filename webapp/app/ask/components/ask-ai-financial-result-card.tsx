@@ -2,11 +2,13 @@
 
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { useContext, useState } from "react"
-import { formatDate } from "@/app/lib/format"
+import { fixedDigits } from "@/app/lib/format"
+import { useAppSettings } from "@/app/lib/settings/app-settings"
+import { HealthBar } from "@/app/components/site-chrome/notifications-panel"
 import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { cn } from "@/lib/utils"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { AskCard, AskCardRow, HealthMeter } from "./ask-ai-card"
+import { AskCard, AskCardIcons, AskCardRow, HealthMeter } from "./ask-ai-card"
 import { AskAIProposalPanelContext } from "./ask-ai-action-proposal"
 import { currentHref } from "@/app/lib/stored-links"
 
@@ -38,6 +40,39 @@ export type AskAIFinancialResult = {
   rows?: AskAIResultRow[]
   /** The same card at other sizes of the price move asked about, smallest first. */
   steps?: Array<{ pct: number; label: string; metrics: AskAIFinancialResult["metrics"]; rows: AskAIResultRow[] }>
+  /** The one position the figures are about, named above them with its health factor. */
+  position?: { icons?: string[]; title: string; tag?: string; subtitle?: string; healthFactor: number | null }
+}
+
+/** One position: its pair, version and health factor, on the notifications' health bar. */
+function PositionHealth({ position }: { position: NonNullable<AskAIFinancialResult["position"]> }) {
+  const { t } = useTranslation()
+  const alertBelow = useAppSettings().alerts.healthFactorBelow
+  const hf = position.healthFactor
+  return (
+    <div className="mb-2 border-b border-border px-0 pb-3" data-testid="ask-ai-risk-position">
+      {/* Plain text, never a button: the venue line stays on one line and opens nothing. */}
+      <div className="flex w-full min-w-0 items-center gap-3 px-2 py-2 max-sm:gap-2">
+        <AskCardIcons symbols={position.icons} />
+        <span className="min-w-0 flex-1">
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="min-w-0 truncate text-[14px] font-medium leading-5 text-foreground max-sm:text-[13px]">{position.title}</span>
+            {position.tag ? (
+              <span className="shrink-0 rounded-full bg-field-bottom px-2 py-0.5 text-[10px] font-medium leading-4 text-muted-foreground">{position.tag}</span>
+            ) : null}
+          </span>
+          {position.subtitle ? <span className="block truncate text-[12px] leading-5 text-muted-foreground">{position.subtitle}</span> : null}
+        </span>
+        <span className="flex shrink-0 flex-col items-end text-[13px] font-medium leading-5 tabular-nums text-foreground">
+          {hf === null ? "∞" : fixedDigits(hf, 2)}
+          <span className="text-[11px] font-normal leading-4 text-muted-foreground">{t("Health factor")}</span>
+        </span>
+      </div>
+      <div className="px-2">
+        <HealthBar value={hf} alertBelow={alertBelow} t={t} />
+      </div>
+    </div>
+  )
 }
 
 export const ASK_AI_AMOUNT_MASK = "••••"
@@ -83,7 +118,8 @@ function ResultRows({ columns, rows }: { columns: string[]; rows: AskAIResultRow
             title={name}
             wrapTitle={/^proposal$/i.test(columns[0] ?? "")}
             tag={row.tag}
-            subtitle={[...rest, ...quiet].join(" / ")}
+            // Each fact apart, so a phone's first one is a whole pair ("WETH / wstETH"), never its first token.
+            subtitle={[...rest, ...quiet]}
             metric={figure}
             note={
               health ? (
@@ -120,7 +156,6 @@ export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialRes
   const table = result.columns?.length && rows?.length ? { columns: result.columns, rows } : null
   const notes = [
     ...(result.badges ?? []),
-    ...(result.asOf ? [t("As of {date}").replace("{date}", formatDate(new Date(result.asOf), { dateStyle: "medium", timeStyle: "short" }))] : []),
     ...(result.freshness === "stale" ? [t("Stale")] : result.freshness === "unavailable" ? [t("Unavailable")] : []),
   ]
   return (
@@ -167,10 +202,11 @@ export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialRes
           data-testid="ask-ai-price-slider"
         />
       ) : null}
+      {result.position ? <PositionHealth position={result.position} /> : null}
       {metrics.length ? (
         <dl className={cn("grid grid-cols-2 gap-x-4 gap-y-3 px-2 py-1 sm:grid-cols-3", table && "mb-2 border-b border-border pb-3")}>
           {metrics.map((metric) => (
-            <div key={metric.label} className="min-w-0" data-testid="ask-ai-stat">
+            <div key={metric.label} className="min-w-0" data-testid="ask-ai-stat" data-ask-row="">
               <dt className="text-[12px] leading-5 text-muted-foreground">
                 {label(metric.label)}
               </dt>

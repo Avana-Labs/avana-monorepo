@@ -8,6 +8,7 @@ import type { TransactionReceiptData } from "@/app/components/action-page/transa
 import { formatDate } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
+import { ACTIVITY_HREF } from "@/app/lib/activity/activity-href"
 
 export function withReceiptDate(data: TransactionReceiptData): TransactionReceiptData {
   if (!data.compact || data.dateMs == null || !Number.isFinite(data.dateMs)) return data
@@ -64,7 +65,7 @@ export function ReceiptPageLayout({
           </a>
         ) : null}
         <Link
-          href={toActivity ? "/activity" : "/portfolio"}
+          href={toActivity ? ACTIVITY_HREF : "/portfolio"}
           className={
             explorer
               ? secondaryCtaClass({ size: "compact", className: "w-full sm:flex-1" })

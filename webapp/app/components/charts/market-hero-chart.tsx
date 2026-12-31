@@ -13,7 +13,6 @@ import { HeroBalanceDisplay, type HeroBalanceVariant } from "./hero-balance-disp
 import type { HeroScrubSample } from "./hero-scrub"
 import { CHART_CONTROLS_ROW_CLASS, CHART_RANGE_OPTIONS, CHART_TAB_CLASS, type ChartFeed, type ChartPoint, type ChartRangeOption, type ChartValueFormat } from "./types"
 import { ChartSkeleton } from "./chart-skeleton"
-import { CHART_DOT_GRID_CLASS } from "./dot-grid"
 import { Skeleton } from "@/components/ui/skeleton"
 
 /** Masked axis characters shown when the privacy toggle hides amounts. */
@@ -26,9 +25,12 @@ const NO_POINTS: ChartPoint[] = []
  * axis is masked too — otherwise the chart still leaks the portfolio magnitude via
  * its "$40.7K" gridline labels while the headline reads "••••".
  */
-export function heroAxisFormatter(valueFormat: ChartValueFormat, hideValue: boolean): (value: number) => string {
+export function heroAxisFormatter(
+  valueFormat: ChartValueFormat,
+  hideValue: boolean,
+): (value: number, ticks?: readonly number[]) => string {
   if (hideValue) return () => HERO_AXIS_MASK
-  return (value: number) => formatChartAxis(valueFormat, value)
+  return (value: number, ticks?: readonly number[]) => formatChartAxis(valueFormat, value, ticks)
 }
 
 const HeroAreaChart = dynamic(() => import("./hero-area-chart").then((mod) => mod.HeroAreaChart), {
@@ -81,12 +83,12 @@ type MarketHeroChartProps = {
   emptyMessage?: string
   /**
    * The chart's value axis, its dates and the value pill on the axis (HeroAreaChart `showAxes`). The detail pages keep
-   * them (the default); Portfolio 2 turns them off and keeps the ranges, the metric tabs and the hover readout.
+   * them (the default); off, the ranges, the metric tabs and the hover readout stay.
    */
   showAxes?: boolean
   /**
-   * A panel for a left column (Portfolio's hero as Aave Pro's home): the balance and this panel sit on the left,
-   * the chart on the right under its range menu, stacked on a phone. The balance keeps following the hover.
+   * A panel for a left column (Portfolio's hero): the balance and this panel sit on the left,
+   * the chart on the right in a card with its line tabs and ranges, stacked on a phone. The balance keeps following the hover.
    */
   aside?: ReactNode
   /** With an aside: the balance's own name over it ("Net value"). */
@@ -105,11 +107,12 @@ type MarketHeroChartProps = {
   valuePending?: boolean
   /**
    * Draws the plot in place of the single-line HeroAreaChart (Portfolio's combined chart), for the active range. It
-   * reports hover with `onScrub` so the balance still follows it.
+   * reports hover with `onScrub` so the balance still follows it, and places the ranges (`controls`) under itself.
    */
   renderPlot?: (plot: {
     range: ChartRangeOption
     height: number | undefined
+    controls: ReactNode
     onScrub: (sample: { value: number; label: string } | null) => void
   }) => ReactNode
 }
@@ -241,8 +244,8 @@ export function MarketHeroChart({
       activeRange={activeRange}
       onRangeChange={setRequestedRange}
       ranges={availableRanges}
-      compactOnPhone={Boolean(metricTabs?.length)}
-      menu={Boolean(aside)}
+      // A drawn plot (Portfolio) carries its ranges beside its legend: the dropdown on a phone, as the line tabs do.
+      compactOnPhone={Boolean(metricTabs?.length) || Boolean(renderPlot)}
     />
   ) : null
   const footer = showFooter ? (
@@ -268,7 +271,12 @@ export function MarketHeroChart({
     <>
       {/* A custom height is reserved here so the 210/240px loading placeholder doesn't make the
           page jump when the chart chunk arrives (detail heroes render at 310px). */}
-      <div data-hero-chart-slot className="relative" style={height ? { minHeight: height } : undefined}>
+      <div
+        data-hero-chart-slot
+        // A drawn plot grows with its card, so the card never holds empty room under it.
+        className={cn("relative", renderPlot && "flex flex-1 flex-col")}
+        style={height ? { minHeight: height } : undefined}
+      >
       {loading ? (
         <div aria-hidden className="relative h-[210px] sm:h-[240px]" style={height ? { height } : undefined}>
           {loadingLook === "skeleton" ? (
@@ -282,6 +290,7 @@ export function MarketHeroChart({
         renderPlot({
           range: activeRange,
           height,
+          controls: ranges,
           onScrub: (sample) =>
             setScrub(sample ? { x: 0, y: 0, time: 0, indexFloor: 0, progress: 0, ...sample } : null),
         })
@@ -310,30 +319,47 @@ export function MarketHeroChart({
   )
 
   if (aside) {
+    const controls = (
+      <div className={CHART_CONTROLS_ROW_CLASS} data-hero-chart-controls="">
+        {metricTabs?.length ? (
+          <ChartMetricSelector tabs={metricTabs} activeTab={activeMetricTab ?? metricTabs[0]} onTabChange={onMetricTabChange} />
+        ) : (
+          <span />
+        )}
+        {ranges}
+      </div>
+    )
     return (
-      // A phone reads the balance, the chart, then the panel; from md the balance and the panel
-      // stack on the chart's left. The chart sits on the detail pages' dots, with no fill, its range menu inside.
+      // A phone reads the balance, the chart, then the panel; from lg the balance and the panel run down the
+      // chart's left, as tall as its card. The card holds the line's tabs and ranges on its top row.
       <div
-        className="grid gap-y-6 max-md:gap-y-4 md:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] md:grid-rows-[auto_1fr] md:gap-x-10 md:gap-y-0"
+        className="grid gap-y-6 max-lg:gap-y-5 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-8 xl:grid-cols-[minmax(0,17.5rem)_minmax(0,1fr)] xl:gap-x-10"
         data-hero-chart-split=""
       >
-        <div className="min-w-0">
-          {asideLabel ? <div className="mb-1.5 text-[13px] leading-5 text-muted-foreground">{asideLabel}</div> : null}
+        <div className="min-w-0 lg:pt-4">
+          {asideLabel ? <div className="mb-1.5 text-[15px] leading-5 text-muted-foreground">{asideLabel}</div> : null}
           {balance}
         </div>
         <div
           className={cn(
-            "relative min-w-0 pb-2 md:col-start-2 md:row-span-2 md:row-start-1",
-            // The menu's own line: a full-height peak never runs under it.
-            ranges ? "pt-9" : "pt-2",
-            CHART_DOT_GRID_CLASS,
+            "min-w-0 rounded-radius-card px-3 pb-3 sm:px-4 lg:col-start-2 lg:row-span-2 lg:row-start-1",
+            renderPlot && "flex flex-col",
+            // A drawn plot carries the ranges under itself, on a lighter card that fades in from its left and top and
+            // a little toward its bottom and right (no hard edge or corner); the line chart keeps them on top.
+            renderPlot
+              ? "relative pt-3 before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:bg-card/60 before:content-[''] before:[mask-image:linear-gradient(to_bottom,transparent,black_30%,black_75%,rgba(0,0,0,0.3)),linear-gradient(to_right,transparent,black_15%,black_85%,rgba(0,0,0,0.45))] before:[mask-composite:intersect] before:[-webkit-mask-composite:source-in]"
+              : "bg-card pt-3.5",
           )}
-          data-hero-chart-dots=""
+          data-hero-chart-card=""
         >
-          {ranges ? <div className="absolute end-0 top-0 z-10 flex">{ranges}</div> : null}
-          {plot}
+          {renderPlot ? plot : (
+            <>
+              {controls}
+              <div className="mt-3">{plot}</div>
+            </>
+          )}
         </div>
-        <div className="min-w-0 md:col-start-1 md:row-start-2" data-hero-chart-aside="">
+        <div className="flex min-w-0 flex-col lg:col-start-1 lg:row-start-2 lg:pb-3" data-hero-chart-aside="">
           {aside}
         </div>
       </div>

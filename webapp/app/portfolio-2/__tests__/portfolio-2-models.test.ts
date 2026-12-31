@@ -4,7 +4,6 @@ import { groupBorrowAccountsBySpoke, weakestAccount, type MarketPlacement } from
 import {
   valueOnLine,
 } from "../chart/combo-chart-model"
-import { yearlyEarningsUsd } from "../tabs/earn-tab"
 
 function pool(id: string, collateralUsd: number) {
   return {
@@ -90,12 +89,6 @@ describe("groupBorrowAccountsBySpoke", () => {
   })
 })
 
-describe("yearly earnings", () => {
-  it("computes yearly earnings", () => {
-    expect(yearlyEarningsUsd(12_000, 5.22)).toBeCloseTo(626.4)
-    expect(yearlyEarningsUsd(-1, 5)).toBe(0)
-  })
-})
 
 describe("crosshair on a straight line", () => {
   it("reads the value on the drawn line between points, not the previous point's", () => {

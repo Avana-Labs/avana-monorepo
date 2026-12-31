@@ -7,8 +7,10 @@ import { marketAddressEntries, type MarketAddressKind } from "@/app/lib/market-a
 import { actionOfHref, actionPagePath } from "@/app/lib/action-system/contracts"
 import { ACTION_WORDS, readActionAddress } from "@/app/lib/action-system/action-words"
 import {
-  actionBandAt,
+  actionBandOfRange,
   actionLinkState,
+  actionMarketPage,
+  actionRangeOf,
   actionSlugOf,
   actionSlugTarget,
   keepActionLinkState,
@@ -18,6 +20,7 @@ import {
   resolveActionLink,
   setActionLinkScope,
   subscribeActionLinkScope,
+  todayActionHref,
 } from "@/app/lib/action-system/action-links"
 import { openedActionsHere } from "@/app/lib/action-system/opened-from-app"
 import { currentHref } from "@/app/lib/stored-links"
@@ -79,25 +82,31 @@ describe("pool names in action addresses", () => {
   })
 })
 
+const GHO_USDC = "/borrow/sepolia/collateral/uniswap-v4-dynamic-stable/gho-usdc"
+const GHO_USDC_001 = "/borrow/sepolia/collateral/uniswap-v4-stable/gho-usdc-0.01"
+const USDC_WETH_LOOP = "/leverage/sepolia/uniswap-v4-loop-blue-chip/usdc-weth?borrow=gho"
+const GHO_V4 = "/borrow/sepolia/borrowable/uniswap-v4-stable/gho"
+
 describe("action addresses", () => {
   it.each([
-    ["borrow", "supply", { market: "sepolia-market-3-37" }, "/borrow/gho-usdc/pledge"],
-    ["borrow", "pledge", { market: "sepolia-market-3-37" }, "/borrow/gho-usdc/pledge"],
-    ["borrow", "borrow", { market: "sepolia-market-3-37" }, "/borrow/gho-usdc/borrow"],
-    ["borrow", "repay", { market: "sepolia-market-3-118", debt: "debt:11155111:3:118:0" }, "/borrow/gho-usdc-0.01/repay/3"],
-    ["borrow", "remove", { market: "sepolia-market-3-37" }, "/borrow/gho-usdc/remove"],
-    ["borrow", "claim", { market: "sepolia-market-3-37" }, "/borrow/gho-usdc/collect"],
-    ["borrow", "borrow", { asset: "sepolia-uniswap-v4-stable-ethereum-gho" }, "/borrow/gho-v4-stable/borrow"],
-    ["lend", "deposit", { market: "sepolia-ethereum-usdc" }, "/earn/usdc/deposit"],
-    ["lend", "withdraw", { market: "sepolia-ethereum-usdc", amount: "5" }, "/earn/usdc/withdraw?amount=5"],
-    ["loop", "loop", { market: "sepolia-market-3-39--gho" }, "/loop/usdc-weth/open"],
-    ["loop", "loop", { market: "sepolia-market-3-39--gho", position: "loop:11155111:40:0xaa63" }, "/loop/usdc-weth/increase"],
-    ["loop", "deleverage", { market: "sepolia-market-3-39--gho", position: "loop:11155111:40:0xaa63" }, "/loop/usdc-weth/deleverage"],
-    ["loop", "close", { market: "sepolia-market-3-39--gho", position: "loop:11155111:40:0xaa63" }, "/loop/usdc-weth/close"],
+    ["borrow", "supply", { market: "sepolia-market-3-37" }, `${GHO_USDC}?action=pledge`],
+    ["borrow", "pledge", { market: "sepolia-market-3-37" }, `${GHO_USDC}?action=pledge`],
+    ["borrow", "borrow", { market: "sepolia-market-3-37" }, `${GHO_USDC}?action=borrow`],
+    ["borrow", "repay", { market: "sepolia-market-3-118", debt: "debt:11155111:3:118:0" }, `${GHO_USDC_001}?action=repay&range=custom-0.99-1.01`],
+    ["borrow", "remove", { market: "sepolia-market-3-37" }, `${GHO_USDC}?action=remove`],
+    ["borrow", "claim", { market: "sepolia-market-3-37" }, `${GHO_USDC}?action=collect`],
+    ["borrow", "borrow", { asset: "sepolia-uniswap-v4-stable-ethereum-gho" }, `${GHO_V4}?action=borrow`],
+    ["lend", "deposit", { market: "sepolia-ethereum-usdc" }, "/earn/sepolia/usdc?action=deposit"],
+    ["lend", "withdraw", { market: "sepolia-ethereum-usdc", amount: "5" }, "/earn/sepolia/usdc?action=withdraw&amount=5"],
+    ["loop", "loop", { market: "sepolia-market-3-39--gho" }, `${USDC_WETH_LOOP}&action=open`],
+    ["loop", "loop", { market: "sepolia-market-3-39--gho", position: "loop:11155111:40:0xaa63" }, `${USDC_WETH_LOOP}&action=increase`],
+    ["loop", "deleverage", { market: "sepolia-market-3-39--gho", position: "loop:11155111:40:0xaa63" }, `${USDC_WETH_LOOP}&action=deleverage`],
+    ["loop", "close", { market: "sepolia-market-3-39--gho", position: "loop:11155111:40:0xaa63" }, `${USDC_WETH_LOOP}&action=close`],
+    ["lend", "deposit", { market: "usdc" }, "/earn/sandbox/usdc?action=deposit"],
     ["rewards", "claim", { return: "/rewards?tab=quests" }, "/rewards/redeem"],
     ["lend", "deposit", {}, "/earn/deposit"],
     ["borrow", "supply", {}, "/borrow/pledge"],
-    ["loop", "loop", {}, "/loop/open"],
+    ["loop", "loop", {}, "/leverage/open"],
   ] as const)("%s/%s %j opens at %s, and reads back to that action", (product, kind, params, href) => {
     expect(actionPagePath(product, kind, { ...params })).toBe(href)
     expect(actionOfHref(href)).toEqual({ product, kind: kind === "pledge" ? "supply" : kind })
@@ -106,135 +115,145 @@ describe("action addresses", () => {
 
   it("keeps the ids and the page it came from out of the address, for the page it opens", () => {
     const href = actionPagePath("loop", "close", { market: "sepolia-market-3-39--gho", position: "loop:11155111:40:0xaa63", return: "/portfolio?tab=loop" })
-    expect(href).toBe("/loop/usdc-weth/close")
+    expect(href).toBe(`${USDC_WETH_LOOP}&action=close`)
     expect(actionLinkState(href)).toEqual({ market: "sepolia-market-3-39--gho", position: "loop:11155111:40:0xaa63", return: "/portfolio?tab=loop" })
     const opened = resolveActionLink(href, "sepolia")
     expect(opened && Object.fromEntries(opened.query)).toEqual({ market: "sepolia-market-3-39--gho", position: "loop:11155111:40:0xaa63", return: "/portfolio?tab=loop" })
   })
 
-  it("adds an ordinal only for a second position on one pool", () => {
+  it("adds position=2 only for a second position on one band", () => {
     const close = (position: string) => actionPagePath("loop", "close", { market: "sepolia-market-3-39--gho", position })
-    expect(close("p-a")).toBe("/loop/usdc-weth/close")
-    expect(close("p-b")).toBe("/loop/usdc-weth/close/2")
-    expect(close("p-a")).toBe("/loop/usdc-weth/close")
-    expect(actionLinkState("/loop/usdc-weth/close/2")?.position).toBe("p-b")
-    expect(readActionAddress("/loop/usdc-weth/close/2")).toMatchObject({ slug: "usdc-weth", ordinal: 2, kind: "close" })
+    expect(close("p-a")).toBe(`${USDC_WETH_LOOP}&action=close`)
+    expect(close("p-b")).toBe(`${USDC_WETH_LOOP}&action=close&position=2`)
+    expect(close("p-a")).toBe(`${USDC_WETH_LOOP}&action=close`)
+    expect(actionLinkState(`${USDC_WETH_LOOP}&action=close&position=2`)?.position).toBe("p-b")
+    expect(readActionAddress(`${USDC_WETH_LOOP}&action=close&position=2`)).toMatchObject({ kind: "close", position: 2, market: { kind: "loop", path: USDC_WETH_LOOP } })
     // A link to the pool alone opens the position already linked there.
-    expect(actionPagePath("loop", "close", { market: "sepolia-market-3-39--gho", return: "/loop" })).toBe("/loop/usdc-weth/close")
-    expect(actionLinkState("/loop/usdc-weth/close")).toMatchObject({ position: "p-a", return: "/loop" })
+    expect(actionPagePath("loop", "close", { market: "sepolia-market-3-39--gho", return: "/leverage" })).toBe(`${USDC_WETH_LOOP}&action=close`)
+    expect(actionLinkState(`${USDC_WETH_LOOP}&action=close`)).toMatchObject({ position: "p-a", return: "/leverage" })
   })
 
-  it("opens a pool from its name on the network the switch is on when no link names it", () => {
-    expect(Object.fromEntries(resolveActionLink("/earn/usdc/deposit?amount=10", "sepolia")!.query)).toEqual({ market: "sepolia-ethereum-usdc", amount: "10" })
-    expect(Object.fromEntries(resolveActionLink("/earn/usdc/deposit", "sandbox")!.query)).toEqual({ market: "usdc" })
-    expect(Object.fromEntries(resolveActionLink("/borrow/gho-v4-stable/borrow", "sepolia")!.query)).toEqual({ asset: "sepolia-uniswap-v4-stable-ethereum-gho" })
-    expect(Object.fromEntries(resolveActionLink("/loop/eth-usdt/close", "sandbox")!.query)).toEqual({ market: "eth-usdt--usdt" })
+  it("opens a market page's band when no link names it", () => {
+    expect(Object.fromEntries(resolveActionLink("/earn/sepolia/usdc?action=deposit&amount=10", "sepolia")!.query)).toEqual({ market: "sepolia-ethereum-usdc", amount: "10" })
+    expect(Object.fromEntries(resolveActionLink("/earn/sandbox/usdc?action=deposit", "sandbox")!.query)).toEqual({ market: "usdc" })
+    expect(Object.fromEntries(resolveActionLink(`${GHO_V4}?action=borrow`, "sepolia")!.query)).toEqual({ asset: "sepolia-uniswap-v4-stable-ethereum-gho" })
+    expect(Object.fromEntries(resolveActionLink("/leverage/sandbox/uniswap-v4-loop-blue-chip/eth-usdt?borrow=usdt&action=close", "sandbox")!.query)).toEqual({ market: "eth-usdt--usdt" })
+    // Another network's page opens on no market: the action page itself is not found there.
+    expect(Object.fromEntries(resolveActionLink("/earn/sepolia/usdc?action=deposit", "sandbox")!.query)).toEqual({})
   })
 
   it("opens again after a reload on the ids the tab kept", () => {
-    keepActionLinkState("/borrow/gho-usdc-0.01/repay", { market: "sepolia-market-3-118", debt: "d1" })
+    const href = `${GHO_USDC_001}?action=repay`
+    keepActionLinkState(href, { market: "sepolia-market-3-15", debt: "d1" })
     resetActionLinksForTests()
-    expect(actionLinkState("/borrow/gho-usdc-0.01/repay")).toEqual({ market: "sepolia-market-3-118", debt: "d1" })
+    expect(actionLinkState(href)).toEqual({ market: "sepolia-market-3-15", debt: "d1" })
   })
 
   it("reads no action from a market page or any other address", () => {
     for (const href of [
       "/earn/sepolia/usdc",
-      "/borrow/sepolia/collateral/uniswap-v4-stable/gho-usdc-0.01",
-      "/borrow/sepolia/borrowable/uniswap-v4-stable/gho",
-      "/loop/sepolia/uniswap-v4-loop-blue-chip/usdc-weth?borrow=gho",
+      GHO_USDC_001,
+      GHO_V4,
+      USDC_WETH_LOOP,
       "/borrow",
       "/rewards",
       "/rewards/x/redeem",
-      "/loop/usdc-weth/close/1",
-      "/loop/usdc-weth/close/x",
+      "/leverage/usdc-weth/close/1",
+      "/leverage/usdc-weth/close/x",
       "/earn/usdc/repay",
       "/umbrella/gho/stake",
+      "/earn/sepolia/usdc?action=repay",
+      "/earn/mainnet/usdc?action=deposit",
+      `${GHO_USDC_001}?action=pledge&position=1`,
+      `${GHO_USDC_001}?action=pledge&range=Full%20range`,
+      "/leverage/sepolia/uniswap-v4-loop-blue-chip/usdc-weth?action=close",
     ])
       expect(readActionAddress(href), href).toBeNull()
   })
 })
 
 describe("links to one pool's bands, nameless markets, and other wallets", () => {
-  // sepolia-market-3-15, 3-16 and 3-118 are three bands of the v4 GHO / USDC 0.01 pool; its page opens on 3-15.
+  // sepolia-market-3-15, 3-16 and 3-118 are three bands of the v4 GHO / USDC 0.01 pool: Full range, a wide and a
+  // narrow Custom range. Its page opens on 3-15.
+  it("names a band by its range in words, never a number, and the band the page opens on by none", () => {
+    expect(actionRangeOf("pool", "sepolia-market-3-15")).toBe("full")
+    expect(actionRangeOf("pool", "sepolia-market-3-16")).toBe("custom-0.34-2.9")
+    expect(actionRangeOf("pool", "sepolia-market-3-118")).toBe("custom-0.99-1.01")
+    // A pool of one Custom range band names it `custom`.
+    expect(actionRangeOf("pool", "sepolia-market-1-6")).toBe("custom")
+    expect(actionPagePath("borrow", "supply", { market: "sepolia-market-1-6" })).toBe(
+      "/borrow/sepolia/collateral/uniswap-v3-blue-chip/usdc-weth-0.05?action=pledge&range=custom",
+    )
+    expect(actionRangeOf("pool", "sepolia-market-4-1")).toBeNull()
+    for (const { kind, id } of marketAddressEntries()) {
+      const range = actionRangeOf(kind, id)
+      if (range) expect(range, id).toMatch(/^(full|custom)(-[0-9.]+-[0-9.]+)?$/)
+    }
+  })
+
   it("gives each band of a pool its own address, each opening its own band", () => {
     const first = actionPagePath("borrow", "supply", { market: "sepolia-market-3-15" })
     const third = actionPagePath("borrow", "supply", { market: "sepolia-market-3-118" })
-    expect(first).toBe("/borrow/gho-usdc-0.01/pledge")
-    expect(third).toBe("/borrow/gho-usdc-0.01/pledge/3")
+    expect(first).toBe(`${GHO_USDC_001}?action=pledge`)
+    expect(third).toBe(`${GHO_USDC_001}?action=pledge&range=custom-0.99-1.01`)
     expect(actionLinkState(first)?.market).toBe("sepolia-market-3-15")
     expect(actionLinkState(third)?.market).toBe("sepolia-market-3-118")
-    // Written again in the same order, each keeps its address.
     expect(actionPagePath("borrow", "supply", { market: "sepolia-market-3-15" })).toBe(first)
-  })
-
-  it("gives one band the same ordinal in every tab, whatever order its links are met in", () => {
-    const pledge = (market: string) => actionPagePath("borrow", "supply", { market })
-    const once = ["sepolia-market-3-118", "sepolia-market-3-16", "sepolia-market-3-15"].map(pledge)
+    // Opened in a new tab, the range names its band.
     resetActionLinksForTests()
-    const again = ["sepolia-market-3-15", "sepolia-market-3-118", "sepolia-market-3-16"].map(pledge)
-    expect(once).toEqual(["/borrow/gho-usdc-0.01/pledge/3", "/borrow/gho-usdc-0.01/pledge/2", "/borrow/gho-usdc-0.01/pledge"])
-    expect(again).toEqual(["/borrow/gho-usdc-0.01/pledge", "/borrow/gho-usdc-0.01/pledge/3", "/borrow/gho-usdc-0.01/pledge/2"])
-    expect(actionSlugTarget("borrow", "sepolia", "gho-usdc-0.01")?.ids).toEqual(["sepolia-market-3-15", "sepolia-market-3-16", "sepolia-market-3-118"])
+    expect(resolveActionLink(third, "sepolia")!.query.get("market")).toBe("sepolia-market-3-118")
+    expect(resolveActionLink(`${GHO_USDC_001}?action=pledge&range=custom-0.34-2.9`, "sepolia")!.query.get("market")).toBe("sepolia-market-3-16")
+    expect(resolveActionLink(`${GHO_USDC_001}?action=pledge&range=full`, "sepolia")!.query.get("market")).toBe("sepolia-market-3-15")
+    const page = actionMarketPage("pool", GHO_USDC_001)!
+    expect(page.ids).toEqual(["sepolia-market-3-15", "sepolia-market-3-16", "sepolia-market-3-118"])
+    expect(actionBandOfRange(page, "custom-0.99-1.01")).toBe("sepolia-market-3-118")
+    expect(actionBandOfRange(page, "custom")).toBeNull()
   })
 
-  it("opens a wallet's one position on a band at that band's address, never under a second ordinal", () => {
+  it("opens a wallet's one position on a band at that band's address, a second one at position=2", () => {
     const remove = (market: string, position?: string) =>
       actionPagePath("borrow", "remove", { market, ...(position ? { position } : {}), return: "/portfolio" })
-    // The pool's own link first, then the position's: one position, one address.
-    expect(remove("sepolia-market-3-15")).toBe("/borrow/gho-usdc-0.01/remove")
-    expect(remove("sepolia-market-3-15", "nft-1")).toBe("/borrow/gho-usdc-0.01/remove")
-    expect(actionLinkState("/borrow/gho-usdc-0.01/remove")).toMatchObject({ market: "sepolia-market-3-15", position: "nft-1" })
-    expect(remove("sepolia-market-3-118")).toBe("/borrow/gho-usdc-0.01/remove/3")
-    expect(remove("sepolia-market-3-118", "nft-2")).toBe("/borrow/gho-usdc-0.01/remove/3")
-    // A second position on one band comes after every band's ordinal.
-    expect(remove("sepolia-market-3-15", "nft-3")).toBe("/borrow/gho-usdc-0.01/remove/4")
-    expect(actionLinkState("/borrow/gho-usdc-0.01/remove/4")?.position).toBe("nft-3")
-    expect(actionLinkState("/borrow/gho-usdc-0.01/remove/3")?.position).toBe("nft-2")
+    const full = `${GHO_USDC_001}?action=remove`
+    const narrow = `${GHO_USDC_001}?action=remove&range=custom-0.99-1.01`
+    expect(remove("sepolia-market-3-15")).toBe(full)
+    expect(remove("sepolia-market-3-15", "nft-1")).toBe(full)
+    expect(actionLinkState(full)).toMatchObject({ market: "sepolia-market-3-15", position: "nft-1" })
+    expect(remove("sepolia-market-3-118")).toBe(narrow)
+    expect(remove("sepolia-market-3-118", "nft-2")).toBe(narrow)
+    expect(remove("sepolia-market-3-15", "nft-3")).toBe(`${full}&position=2`)
+    expect(remove("sepolia-market-3-118", "nft-4")).toBe(`${narrow}&position=2`)
+    expect(actionLinkState(`${full}&position=2`)?.position).toBe("nft-3")
+    expect(actionLinkState(narrow)?.position).toBe("nft-2")
   })
 
-  it("opens a band's ordinal in a new tab on that band, and an ordinal past the bands on no position", () => {
-    expect(Object.fromEntries(resolveActionLink("/borrow/gho-usdc-0.01/pledge/2", "sepolia")!.query)).toEqual({ market: "sepolia-market-3-16" })
-    expect(Object.fromEntries(resolveActionLink("/borrow/gho-usdc-0.01/pledge/3", "sepolia")!.query)).toEqual({ market: "sepolia-market-3-118" })
-    expect(Object.fromEntries(resolveActionLink("/borrow/gho-usdc-0.01/remove/4", "sepolia")!.query)).toEqual({})
-    const target = actionSlugTarget("borrow", "sepolia", "gho-usdc-0.01")!
-    expect([1, 2, 3, 4].map((n) => actionBandAt(target, n))).toEqual(["sepolia-market-3-15", "sepolia-market-3-16", "sepolia-market-3-118", null])
-    expect(actionBandAt(actionSlugTarget("loop", "sepolia", "usdc-weth")!, 2)).toBeNull()
+  it("never opens a position, or a band the pool does not list, from an address this tab did not link", () => {
+    expect(Object.fromEntries(resolveActionLink(`${USDC_WETH_LOOP}&action=close&position=2`, "sepolia")!.query)).toEqual({})
+    expect(Object.fromEntries(resolveActionLink(`${GHO_USDC_001}?action=pledge&range=custom-0.5-2`, "sepolia")!.query)).toEqual({})
   })
 
-  it("keeps a market the book cannot name in the query, never as an ordinal no route serves", () => {
+  it("keeps a market the book cannot name in the query, on the action's short address", () => {
     const one = actionPagePath("borrow", "supply", { market: "sepolia-market-9-1" })
     const two = actionPagePath("borrow", "supply", { market: "sepolia-market-9-2" })
     expect(one).toBe("/borrow/pledge?market=sepolia-market-9-1")
     expect(two).toBe("/borrow/pledge?market=sepolia-market-9-2")
-    expect(readActionAddress(two)).toMatchObject({ product: "borrow", kind: "supply", slug: null, ordinal: null })
+    expect(readActionAddress(two)).toMatchObject({ product: "borrow", kind: "supply", market: null, slug: null })
     resetActionLinksForTests()
-    // Opened in a new tab, the query still names it.
     expect(resolveActionLink(two, "sepolia")!.query.get("market")).toBe("sepolia-market-9-2")
   })
 
-  it("never opens a position under an ordinal this tab did not link", () => {
-    expect(Object.fromEntries(resolveActionLink("/loop/usdc-weth/close/2", "sepolia")!.query)).toEqual({})
-  })
-
-  it("opens a pool by the name with its own version too", () => {
-    expect(actionSlugTarget("borrow", "sepolia", "gho-usdc-v4")?.path).toBe(actionSlugTarget("borrow", "sepolia", "gho-usdc")?.path)
-    expect(actionSlugTarget("borrow", "sepolia", "gho-usdc-v2")?.path).toBe("/borrow/sepolia/collateral/uniswap-v2-stable/gho-usdc")
-  })
-
-  it("reads a link kept for another wallet or network as no link, and forgets the ordinals on a wallet switch", () => {
+  it("reads a link kept for another wallet or network as no link, and forgets the positions on a wallet switch", () => {
+    const close = `${USDC_WETH_LOOP}&action=close`
     setActionLinkScope("ethereum-sepolia:0xaa")
-    expect(actionPagePath("loop", "close", { market: "sepolia-market-3-39--gho", position: "p-a" })).toBe("/loop/usdc-weth/close")
-    expect(actionPagePath("loop", "close", { market: "sepolia-market-3-39--gho", position: "p-b" })).toBe("/loop/usdc-weth/close/2")
-    keepActionLinkState("/loop/usdc-weth/close/2", { market: "sepolia-market-3-39--gho", position: "p-b" })
+    expect(actionPagePath("loop", "close", { market: "sepolia-market-3-39--gho", position: "p-a" })).toBe(close)
+    expect(actionPagePath("loop", "close", { market: "sepolia-market-3-39--gho", position: "p-b" })).toBe(`${close}&position=2`)
+    keepActionLinkState(`${close}&position=2`, { market: "sepolia-market-3-39--gho", position: "p-b" })
     setActionLinkScope("ethereum-sepolia:0xbb")
-    expect(actionLinkState("/loop/usdc-weth/close/2")).toBeNull()
-    // The new wallet's first position is its first.
-    expect(actionPagePath("loop", "close", { market: "sepolia-market-3-39--gho", position: "p-c" })).toBe("/loop/usdc-weth/close")
+    expect(actionLinkState(`${close}&position=2`)).toBeNull()
+    expect(actionPagePath("loop", "close", { market: "sepolia-market-3-39--gho", position: "p-c" })).toBe(close)
     setActionLinkScope("sandbox:0xaa")
-    expect(actionLinkState("/loop/usdc-weth/close/2")).toBeNull()
+    expect(actionLinkState(`${close}&position=2`)).toBeNull()
     setActionLinkScope("ethereum-sepolia:0xaa")
-    expect(actionLinkState("/loop/usdc-weth/close/2")?.position).toBe("p-b")
+    expect(actionLinkState(`${close}&position=2`)?.position).toBe("p-b")
   })
 
   it("keeps a pool's link drawn before a sign-in on the same network, never one to a position or on another network", async () => {
@@ -254,13 +273,38 @@ describe("links to one pool's bands, nameless markets, and other wallets", () =>
   })
 
   it("keeps the address a form writes in place, for a reload, as one opened in this tab", () => {
-    window.history.replaceState(null, "", "/borrow/gho-usdc-0.01/remove")
+    window.history.replaceState(null, "", `${GHO_USDC_001}?action=remove`)
     const next = actionPagePath("borrow", "remove", { market: "sepolia-market-3-118", return: "/portfolio" })
     replaceActionAddress(next)
-    expect(window.location.pathname).toBe("/borrow/gho-usdc-0.01/remove/3")
+    expect(`${window.location.pathname}${window.location.search}`).toBe(`${GHO_USDC_001}?action=remove&range=custom-0.99-1.01`)
     resetActionLinksForTests()
     expect(actionLinkState(next)).toEqual({ market: "sepolia-market-3-118", return: "/portfolio" })
-    expect(openedActionsHere()).toContain("/borrow/gho-usdc-0.01/remove/3")
+    expect(openedActionsHere()).toContain(`${GHO_USDC_001}?action=remove&range=custom-0.99-1.01`)
+  })
+})
+
+describe("older short addresses", () => {
+  it("still read as their action, and open today's address on the network the switch is on", () => {
+    expect(readActionAddress("/borrow/gho-usdc-0.01/pledge/3")).toMatchObject({ kind: "supply", slug: "gho-usdc-0.01", ordinal: 3, market: null })
+    expect(todayActionHref("/borrow/gho-usdc/pledge", "sepolia")).toBe(`${GHO_USDC}?action=pledge`)
+    expect(todayActionHref("/borrow/gho-usdc-0.01/pledge/2", "sepolia")).toBe(`${GHO_USDC_001}?action=pledge&range=custom-0.34-2.9`)
+    expect(todayActionHref("/borrow/gho-usdc-0.01/pledge/3", "sepolia")).toBe(`${GHO_USDC_001}?action=pledge&range=custom-0.99-1.01`)
+    expect(todayActionHref("/earn/usdc/deposit?amount=10", "sepolia")).toBe("/earn/sepolia/usdc?action=deposit&amount=10")
+    expect(todayActionHref("/earn/usdc/deposit", "sandbox")).toBe("/earn/sandbox/usdc?action=deposit")
+    expect(todayActionHref("/borrow/gho-v4-stable/borrow", "sepolia")).toBe(`${GHO_V4}?action=borrow`)
+    expect(todayActionHref("/borrow/no-such-pool/pledge", "sepolia")).toBeNull()
+    expect(todayActionHref("/borrow/pledge", "sepolia")).toBeNull()
+  })
+
+  it("open a position this tab linked to with its ids, and one it did not as a question of which", () => {
+    keepActionLinkState("/leverage/usdc-weth/close/2", { market: "sepolia-market-3-39--gho", position: "p-b" })
+    expect(todayActionHref("/leverage/usdc-weth/close/2", "sepolia")).toBe(`${USDC_WETH_LOOP}&action=close`)
+    expect(actionLinkState(`${USDC_WETH_LOOP}&action=close`)?.position).toBe("p-b")
+    resetActionLinksForTests()
+    window.sessionStorage.clear()
+    // An ordinal past the pool's bands named a position: without its link the page asks which.
+    expect(todayActionHref("/borrow/gho-usdc-0.01/remove/4", "sepolia")).toBe(`${GHO_USDC_001}?action=remove&position=2`)
+    expect(Object.fromEntries(resolveActionLink(`${GHO_USDC_001}?action=remove&position=2`, "sepolia")!.query)).toEqual({})
   })
 })
 
@@ -269,17 +313,17 @@ describe("old action links", () => {
     [
       "deleverage",
       "?market=sepolia-market-3-39--gho&position=loop%3A11155111%3A40%3A0xaa63&return=%2Fportfolio%3Ftab%3Dloop",
-      "/loop/usdc-weth/deleverage",
+      `${USDC_WETH_LOOP}&action=deleverage`,
       { market: "sepolia-market-3-39--gho", position: "loop:11155111:40:0xaa63", return: "/portfolio?tab=loop" },
     ],
     [
       "repay",
       "?market=sepolia-market-3-118&debt=debt%3A11155111%3A3%3A118%3A0&return=%2Fportfolio",
-      "/borrow/gho-usdc-0.01/repay/3",
+      `${GHO_USDC_001}?action=repay&range=custom-0.99-1.01`,
       { market: "sepolia-market-3-118", debt: "debt:11155111:3:118:0", return: "/portfolio" },
     ],
-    ["deposit", "?market=sepolia-ethereum-usdc&amount=100", "/earn/usdc/deposit?amount=100", { market: "sepolia-ethereum-usdc" }],
-    ["deposit", "?asset=usdc&amount=100", "/earn/usdc/deposit?amount=100", { asset: "usdc" }],
+    ["deposit", "?market=sepolia-ethereum-usdc&amount=100", "/earn/sepolia/usdc?action=deposit&amount=100", { market: "sepolia-ethereum-usdc" }],
+    ["deposit", "?asset=usdc&amount=100", "/earn/sandbox/usdc?action=deposit&amount=100", { asset: "usdc" }],
     ["redeem", "?return=%2Frewards", "/rewards/redeem", { return: "/rewards" }],
     ["pledge", "", "/borrow/pledge", null],
   ] as const)("/actions/%s%s opens at %s", (word, query, href, state) => {
@@ -295,8 +339,23 @@ describe("old action links", () => {
 describe("the routes that serve action addresses", () => {
   it("match each page's action words", () => {
     const config = readFileSync(resolve(__dirname, "../../../../next.config.mjs"), "utf8")
-    const words = { borrow: ACTION_WORDS.borrow, earn: ACTION_WORDS.lend, loop: ACTION_WORDS.loop }
+    const words = { borrow: ACTION_WORDS.borrow, earn: ACTION_WORDS.lend, leverage: ACTION_WORDS.loop }
     for (const [page, table] of Object.entries(words)) expect(config).toContain(`${page}: "${Object.keys(table).join("|")}"`)
     expect(config).toContain(`"/rewards/:word(${Object.keys(ACTION_WORDS.rewards).join("|")})"`)
+  })
+
+  it("serve an action at each market page's address only with ?action=, so the page itself stays the market's", () => {
+    const config = readFileSync(resolve(__dirname, "../../../../next.config.mjs"), "utf8")
+    const block = config.slice(config.indexOf("const ACTION_MARKET_PAGES"), config.indexOf("const nextConfig"))
+    const sources = [...block.matchAll(/^\s+"(\/[^"]+)": "/gm)].map(([, source]) => source!)
+    expect(sources).toEqual([
+      "/earn/:network(sandbox|sepolia)/:token",
+      "/borrow/:network(sandbox|sepolia)/collateral/:spoke/:pair",
+      "/borrow/:network(sandbox|sepolia)/borrowable/:spoke/:token",
+      "/leverage/:network(sandbox|sepolia)/:spoke/:pair",
+    ])
+    expect(config).toContain('has: [{ type: "query", key: "action", value: `(?<word>${ACTION_ROUTE_WORDS[page.split("&")[0]]})` }]')
+    expect(config).toContain('destination: `/actions/:word?__page=${page}`')
+    expect(config).toContain('{ source: "/", has: [{ type: "query", key: "action", value: "swap" }], destination: "/actions/swap" }')
   })
 })

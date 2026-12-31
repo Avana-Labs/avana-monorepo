@@ -14,7 +14,7 @@ export const STATUS_LINES = {
   nothingToPledge: "Nothing to pledge",
   noDeposit: "No deposit yet",
   noDebt: "No debt yet",
-  noLoop: "No loop yet",
+  noLoop: "No position yet",
   noStake: "No stake yet",
   stakeCooling: "{amount} cooling",
   readyToUnstake: "Ready to unstake",

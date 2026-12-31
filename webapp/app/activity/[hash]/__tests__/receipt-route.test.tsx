@@ -161,8 +161,8 @@ describe("/activity/[hash] in Sandbox", () => {
 
   it("opens the very receipt the action showed when this browser kept it, without asking the engine", async () => {
     rememberReceipt("sim-multiply-multiply-abc", {
-      title: "Loop successful",
-      description: "Your loop on USDC / GHO now runs at 3.00x.",
+      title: "Leverage successful",
+      description: "Your position on USDC / GHO now runs at 3.00x.",
       symbol: "GHO",
       amountRowLabel: "Debt added",
       amountLabel: "1,234.5 GHO",
@@ -173,7 +173,7 @@ describe("/activity/[hash] in Sandbox", () => {
       compact: true,
     })
     await renderPage("sim-multiply-multiply-abc")
-    expect(screen.getByText("Loop successful")).toBeInTheDocument()
+    expect(screen.getByText("Leverage successful")).toBeInTheDocument()
     expect(screen.getByText("Debt added")).toBeInTheDocument()
     expect(screen.getByText("Borrow APY")).toBeInTheDocument()
     expect(screen.queryByTestId("receipt-loading")).toBeNull()
@@ -219,7 +219,7 @@ describe("/activity/[hash] on a chain", () => {
     state.deployments = [{ chainId: 11155111, explorerUrl: "https://sepolia.etherscan.io" }]
     state.client = chainClient({ minedAt: () => 100n })
     rememberReceipt(HASH.toUpperCase().replace("0X", "0x"), {
-      title: "Loop successful",
+      title: "Leverage successful",
       symbol: "GHO",
       amountRowLabel: "Debt added",
       amountLabel: "500 GHO",
@@ -227,7 +227,7 @@ describe("/activity/[hash] on a chain", () => {
       compact: true,
     })
     await renderPage(HASH)
-    expect(screen.getByText("Loop successful")).toBeInTheDocument()
+    expect(screen.getByText("Leverage successful")).toBeInTheDocument()
     expect(screen.getByText("Debt added")).toBeInTheDocument()
     expectEtherscanButton()
   })

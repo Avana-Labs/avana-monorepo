@@ -20,7 +20,7 @@ describe("injectPoolOraclePrice", () => {
     // cbBTC / WETH: the rate is ~33.7 WETH per cbBTC. It must read "33.71 WETH", never "$33.75".
     const out = injectPoolOraclePrice(stats("$33.60"), { cbbtc: 64251.57, weth: 1905.92 }, "cbBTC", "WETH")
     expect(out.find((s) => s.id === "price")?.value).toBe("1 cbBTC = 33.71 WETH")
-    // The Uniswap-style tooltip carries the USD value of the base leg.
+    // The tooltip carries the USD value of the base leg.
     expect(out.find((s) => s.id === "price")?.tooltip).toContain("1 cbBTC = 33.71 WETH ($64,251.57)")
   })
 

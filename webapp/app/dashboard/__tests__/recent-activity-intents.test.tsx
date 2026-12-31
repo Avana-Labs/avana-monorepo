@@ -6,7 +6,7 @@ import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio"
 import type { WalletIntent } from "@/app/lib/activity/intent-rows"
 import { rememberIntentToken, resetIntentTokenHintsForTests } from "@/app/lib/activity/intent-token-hints"
 import { resetRememberedReceiptsForTests } from "@/app/lib/activity/receipt-snapshots"
-import { activityRowMatches } from "@/app/activity/activity-page-client"
+import { activityRowMatches } from "@/app/portfolio-2/tabs/activity-tab"
 
 const state = vi.hoisted(() => ({
   intents: undefined as WalletIntent[] | undefined,

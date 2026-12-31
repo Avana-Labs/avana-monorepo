@@ -37,7 +37,8 @@ export function HeroMarketCard({
     <section
       data-carousel-card
       className={cn(
-        "min-w-[18.5rem] max-w-[18.5rem] shrink-0 rounded-radius-md border-0 bg-card p-3.5 shadow-none md:p-4",
+        // Wide enough for a pair and its venue ("cbBTC / WETH · Uniswap v3") beside the icons, on a phone and in three columns at 1024.
+        "w-[max(18.5rem,min(21rem,calc(100vw-2rem)))] shrink-0 rounded-radius-md border-0 bg-card p-3.5 shadow-none md:w-auto md:p-4 lg:max-xl:p-3.5",
         className,
       )}
     >
@@ -70,7 +71,7 @@ function HeroMarketRowLink({ row, eager }: { row: HeroMarketRow; eager: boolean 
   return (
     <MarketDetailLink
       href={row.href}
-      className="flex h-14 items-center gap-3 rounded-xs px-1 py-1 transition-colors hover:bg-hover"
+      className="flex h-14 items-center gap-2.5 rounded-xs px-1 py-1 transition-colors hover:bg-hover"
     >
       <div className="flex shrink-0 items-center">
         <TokenBubble visual={row.pool.visuals[0]} size="table" eager={eager} />

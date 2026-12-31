@@ -1,4 +1,5 @@
 /** Lend landing hero aggregates — the same math the UI uses, so tests need no React mount. */
+import { compactSuffixValue } from "@/app/lib/compact-unit"
 
 type LendHeroMarketInput = {
   soon?: boolean
@@ -19,14 +20,11 @@ type LendHeroAggregates = {
 
 function parseMarketUsd(value: string) {
   const normalized = value.trim().replace(/[$,]/g, "")
-  const suffix = normalized.slice(-1).toUpperCase()
-  const numericPortion = suffix >= "A" && suffix <= "Z" ? normalized.slice(0, -1) : normalized
+  const suffix = /(Cr|[A-Za-z])$/.exec(normalized)?.[1]
+  const numericPortion = suffix ? normalized.slice(0, -suffix.length) : normalized
   const amount = Number.parseFloat(numericPortion)
   if (!Number.isFinite(amount)) return 0
-  if (suffix === "B") return amount * 1_000_000_000
-  if (suffix === "M") return amount * 1_000_000
-  if (suffix === "K") return amount * 1_000
-  return amount
+  return amount * compactSuffixValue(suffix === "Cr" ? suffix : suffix?.toUpperCase())
 }
 
 export function aggregateLendHeroFromMarkets(markets: ReadonlyArray<LendHeroMarketInput>): LendHeroAggregates {

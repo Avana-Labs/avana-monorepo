@@ -49,10 +49,6 @@ const PoolAnalyticsStack = dynamic(() => import("./pool-analytics-stack").then((
   ssr: false,
   loading: () => <DeferredDetailPlaceholder />,
 })
-const UniswapV2PositionActions = preloadedComponent(
-  () => import("@/app/borrow/_detail/sidebars/UniswapV2PositionActions").then((mod) => mod.UniswapV2PositionActions),
-  () => null,
-)
 
 function poolKeyStatistics(detail: PoolDetail, about: AboutCard) {
   return poolPageKeyStatistics(detail.keyStatistics ?? detail.quickStats, {
@@ -156,8 +152,6 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs, pageSlug }: Pr
       }
     >
       <PoolHero detail={detail} hideIdentity className="mb-12" />
-      {/* Wraps and unwraps real Uniswap v2 LP on chain: not part of the Sandbox. */}
-      {authedWallet && !sandbox ? <UniswapV2PositionActions marketId={detail.id} wallet={authedWallet} /> : null}
 
       <AboutNewsSection
         collateralRiskPct={collateralRiskPctOf(detail.risk)}

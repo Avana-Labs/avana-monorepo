@@ -5,7 +5,7 @@ import { lendSessionCandidate, loopCandidate, snapshotCandidates, type MarketSna
 
 installMarketAddresses([
   { kind: "pool", id: "weth-usdc-slipstream", path: "/borrow/sepolia/collateral/aerodrome-slipstream/weth-usdc" },
-  { kind: "loop", id: "weth-usdc--gho", path: "/loop/sepolia/uniswap-v4-loop-blue-chip/weth-usdc?borrow=gho" },
+  { kind: "loop", id: "weth-usdc--gho", path: "/leverage/sepolia/uniswap-v4-loop-blue-chip/weth-usdc?borrow=gho" },
 ])
 
 const noPrice = () => undefined
@@ -61,7 +61,7 @@ describe("snapshotCandidates", () => {
     )
     expect(pool).toMatchObject({
       product: "borrow",
-      name: "WETH/USDC",
+      name: "WETH / USDC",
       apyPct: expect.closeTo(Math.expm1(0.142) * 100, 10),
       tvlUsd: 2_000_000,
       href: "/borrow/sepolia/collateral/aerodrome-slipstream/weth-usdc",
@@ -90,8 +90,8 @@ describe("loop and Umbrella candidates", () => {
     } as unknown as LoopMarket
     expect(loopCandidate(market, noPrice)).toMatchObject({
       product: "loop",
-      name: "WETH/USDC",
-      href: "/loop/sepolia/uniswap-v4-loop-blue-chip/weth-usdc?borrow=gho",
+      name: "WETH / USDC",
+      href: "/leverage/sepolia/uniswap-v4-loop-blue-chip/weth-usdc?borrow=gho",
       active: true,
     })
     expect(loopCandidate(market, noPrice).apyPct).toBeCloseTo(18.6)

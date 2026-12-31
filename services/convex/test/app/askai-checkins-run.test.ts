@@ -4,8 +4,9 @@ import { convexTest } from "convex-test"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { internal } from "../../convex/_generated/api"
 import schema from "../../convex/schema"
-import { sameActiveCheckin, sandboxCheckin, watchedPosition } from "../../convex/lib/askAI/actionTools"
+import { alreadyCrossed, sameActiveCheckin, sandboxCheckin, watchedPosition } from "../../convex/lib/askAI/actionTools"
 import { ammProtocolOf } from "../../convex/ingest/apply"
+import { readLiveHealth } from "../../convex/askAICheckins"
 import { watchablePositions, type SandboxSnapshot } from "../../convex/lib/askAI/sandboxSnapshot"
 import { fixtureMarkets } from "@avana/services-common/fixtures"
 
@@ -122,6 +123,46 @@ describe("Ask AI check-ins: made in the chat, fired by the cron", () => {
     expect((await notes(t))[0]).toMatchObject({ title: "Stable · USDC / GHO loop health factor below 2.5", body: "Now 2.40." })
   })
 
+  // The stored position sample is the day's first: a borrow made after it never reached the watch.
+  test("a health watch on one loan reads the chain head, not the day's first sample", async () => {
+    const t = newT()
+    const owner = WALLET.toLowerCase()
+    const proxy = "0x00000000000000000000000000000000000000bb"
+    const m = fixtureMarkets[0]!
+    await t.run(async (ctx) => {
+      await ctx.db.insert("markets", { ...m, tickLower: m.bandLower, tickUpper: m.bandUpper, ammProtocol: ammProtocolOf("uniswap-v3"), slug: "usdc-usdt-v3", collateralFactorBps: 8_000, updatedAt: 0 } as never)
+      const key = { chainId: m.chainId, spoke: m.spoke, proxy, wallet: owner, integrationId: m.integrationId, marketId: m.marketId }
+      await ctx.db.insert("accounts", { ...key, blockNumber: "1" } as never)
+      // The morning sample: health factor 4.80.
+      await ctx.db.insert("positions", { ...key, collateralUnits: "1", collateralUsd8: "600000000000", debtUsd8: "100000000000", blockNumber: "1", updatedAt: 1 } as never)
+    })
+    const position = { product: "borrow" as const, marketId: "usdc-usdt-v3", label: "USDC / USDT loan" }
+    await t.mutation(internal.askAICheckins.createForWallet, { wallet: WALLET, kind: "health", direction: "below", threshold: 3, position })
+    await t.mutation(internal.askAICheckins.createForWallet, { wallet: WALLET, kind: "health", direction: "below", threshold: 2.95 })
+    expect(await t.mutation(internal.askAICheckins.run, {})).toEqual({ checked: 2, fired: 0 })
+
+    const page = await t.query(internal.askAICheckins.healthAccounts, {})
+    expect(page.accounts).toEqual([{ wallet: owner, chainId: m.chainId, spoke: m.spoke, proxy, venue: "usdc-usdt-v3" }])
+    const wad = (hf: number) => BigInt(Math.round(hf * 10_000)) * 10n ** 14n
+    const client = { readContract: vi.fn(async () => ({ healthFactor: wad(2.89), totalDebtValueRay: 1n })) }
+    const live = await readLiveHealth(page.accounts, () => client as never)
+    expect(live).toEqual([{ wallet: owner, venue: "usdc-usdt-v3", healthFactor: 2.89 }])
+
+    expect(await t.mutation(internal.askAICheckins.run, { live })).toEqual({ checked: 2, fired: 2 })
+    await settle(t)
+    const titles = (await notes(t)).map((n) => [n.title, n.body]).sort()
+    expect(titles).toEqual([
+      ["Lowest health factor of all positions below 2.95", "Now 2.89."],
+      ["USDC / USDT loan health factor below 3", "Now 2.89."],
+    ])
+  })
+
+  test("an account the chain cannot answer keeps its stored sample", async () => {
+    const failing = { readContract: vi.fn(async () => Promise.reject(new Error("rpc down"))) }
+    expect(await readLiveHealth([{ wallet: "0xa", chainId: 1, spoke: "0xb", proxy: "0xc", venue: "v" }], () => failing as never)).toEqual([])
+    expect(await readLiveHealth([{ wallet: "0xa", chainId: 1, spoke: "0xb", proxy: "0xc", venue: "v" }], () => { throw new Error("no rpc") })).toEqual([])
+  })
+
   test("a rate watch reads the best Aave supply APY for the token", async () => {
     const t = newT()
     await t.run(async (ctx) => {
@@ -144,19 +185,39 @@ describe("Ask AI check-ins in the Sandbox", () => {
         { venue: "Uniswap", marketId: "no-debt", pair: "A / B", collateralUsd: 3, debtUsd: 0, availableUsd: 1, debts: [] },
       ],
     } as unknown as SandboxSnapshot)
-    expect(held.map((row) => row.label)).toEqual(["Stable · USDC / GHO loop", "WETH / USDC loan"])
+    expect(held.map((row) => row.label)).toEqual(["Stable · USDC / GHO Leverage position", "WETH / USDC loan"])
     const input = { kind: "health" as const, direction: "below" as const, threshold: 1.5 }
     const loop = watchedPosition({ ...input, position: "my GHO/USDC loop" }, held)
     expect(sandboxCheckin(input, loop!.position)).toMatchObject({
       checkin: { kind: "health", position: { product: "loop", marketId: "usdc-gho" } },
-      description: "Stable · USDC / GHO loop health factor below 1.5",
+      description: "Stable · USDC / GHO Leverage position health factor below 1.5",
     })
     const named = (position: string) => watchedPosition({ ...input, position }, held)
     for (const words of ["usdc-gho", "my loop", "USDC loop"]) expect(named(words)?.position?.product, words).toBe("loop")
     for (const words of ["my WETH loan", "ETH", "mon emprunt USDC"]) expect(named(words)?.position?.marketId, words).toBe("weth-usdc")
-    expect(named("USDC")?.refused?.message).toMatch(/^More than one position fits: .*loop; .*loan\. Ask which one/)
+    expect(named("USDC")?.refused?.message).toMatch(/^More than one position fits: .*Leverage position; .*loan\. Ask which one/)
     expect(named("my ETH/USDT loop")?.refused?.message).toContain("They hold no such position")
     expect(watchedPosition(input, held)).toBeUndefined()
+  })
+
+  test("my health factor watches the lowest of all, and a level already passed is said plainly with a lower one", () => {
+    const held = watchablePositions({
+      loops: [{ pair: "Stable · USDC / GHO", collateralUsd: 3, debtUsd: 1, debtSymbol: "GHO", marketId: "usdc-gho", healthFactor: 4.2 }],
+      borrow: [{ venue: "Uniswap", marketId: "weth-usdc", pair: "WETH / USDC", collateralUsd: 3, debtUsd: 1, availableUsd: 1, healthFactor: 1.8, debts: [] }],
+    } as unknown as SandboxSnapshot)
+    const input = { kind: "health" as const, direction: "below" as const, threshold: 5 }
+    for (const words of ["my health factor", "all my positions", "the lowest one", "my positions"]) expect(watchedPosition({ ...input, position: words }, held), words).toBeUndefined()
+    expect(watchedPosition({ ...input, position: "my ETH/USDT loop" }, held)?.refused).toBeDefined()
+    const health = { lowest: 1.8, positions: [{ marketId: "usdc-gho", healthFactor: 4.2 }, { marketId: "weth-usdc", healthFactor: 1.8 }] }
+    const crossed = alreadyCrossed(input, health)
+    expect(crossed).toMatchObject({ ok: false, alreadyCrossed: true, healthFactorNow: 1.8, suggestedThreshold: 1.5 })
+    expect(crossed?.say).toContain("Never say the alert cannot be created")
+    expect(crossed?.say).not.toMatch(/can't create|from this chat right now/)
+    expect(alreadyCrossed({ ...input, threshold: 1.5 }, health)).toBeNull()
+    // One loop at 4.2 under a watch at 5: crossed for that loop alone.
+    expect(alreadyCrossed(input, health, held[0])).toMatchObject({ healthFactorNow: 4.2, suggestedThreshold: 3 })
+    expect(alreadyCrossed({ ...input, threshold: 3 }, health, held[0])).toBeNull()
+    expect(alreadyCrossed({ kind: "price", direction: "below", threshold: 5 }, health)).toBeNull()
   })
 
   test("the tool hands the check-in to the Sandbox tab instead of asking for a wallet", async () => {

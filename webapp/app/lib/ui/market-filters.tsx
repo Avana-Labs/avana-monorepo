@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { localIconSrc } from "@/app/lib/local-asset-icons"
 import { MENU_DIVIDER, MENU_ROW_TEXT } from "@/app/lib/ui/menu-surface"
+import { PanelSearch, SearchIcon } from "@/app/lib/ui/panel-search"
 import { RAIL_FADE_CLASS, useRailFade } from "@/app/lib/ui/use-rail-fade"
 import { TokenIcon } from "@/app/components/token-icon"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
@@ -42,15 +43,6 @@ import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { networkModeFor } from "@/app/lib/network-mode/modes"
 
 // ----- Icons (inline so they stay crisp at 16–18px and inherit currentColor) ------------------
-
-function SearchIcon({ className, strokeWidth = 1.8 }: { className?: string; strokeWidth?: number }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={cn("size-[18px] shrink-0", className)}>
-      <path d="m20 20-3.6-3.6" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" />
-      <circle cx="10.75" cy="10.75" r="6.25" stroke="currentColor" strokeWidth={strokeWidth} />
-    </svg>
-  )
-}
 
 function OptionIcon({ option, size }: { option: FilterOption; size: number }) {
   if (!option.iconSrc) {
@@ -92,43 +84,6 @@ function ChainCluster({ chains }: { chains: ReadonlyArray<FilterOption> }) {
 function useLabel() {
   const { t } = useTranslation()
   return (option: { label: string; brand?: boolean }) => (option.brand ? option.label : t(option.label))
-}
-
-function PanelSearch({
-  value,
-  onChange,
-  placeholder,
-  inputRef,
-}: {
-  value: string
-  onChange: (value: string) => void
-  placeholder: string
-  inputRef: React.MutableRefObject<HTMLInputElement | null>
-}) {
-  const { t } = useTranslation()
-  return (
-    <label className={cn("flex h-9 shrink-0 items-center gap-2.5 border-b px-3.5 text-muted-foreground", MENU_DIVIDER)}>
-      <SearchIcon className="size-[15px]" strokeWidth={1.5} />
-      <input
-        ref={inputRef}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        aria-label={placeholder}
-        className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground max-md:text-[16px]"
-      />
-      {value ? (
-        <button
-          type="button"
-          aria-label={t("Clear search")}
-          onClick={() => onChange("")}
-          className="inline-flex size-5 items-center justify-center rounded-full text-muted-foreground hover:bg-hover hover:text-foreground"
-        >
-          <CloseIcon className="size-3.5" />
-        </button>
-      ) : null}
-    </label>
-  )
 }
 
 function SectionHeader({ label, canClear, onClear }: { label: string; canClear: boolean; onClear: () => void }) {
@@ -524,8 +479,11 @@ function FiltersSheet({
   onChainsChange,
   facets,
   marketsTitle = "Markets",
+  returnFocusRef,
 }: {
   marketsTitle?: string
+  /** The button that opens the sheet: closing it puts the focus back there. */
+  returnFocusRef: React.RefObject<HTMLButtonElement | null>
   open: boolean
   onOpenChange: (open: boolean) => void
   marketOptions: ReadonlyArray<FilterOption>
@@ -566,6 +524,10 @@ function FiltersSheet({
         className="flex flex-col gap-0 bg-background p-0 sm:max-w-[420px] sm:p-0 md:max-h-[min(86dvh,calc(100dvh-2.75rem))]"
         data-testid="market-filters-sheet"
         data-sheet-facets={facets}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          returnFocusRef.current?.focus()
+        }}
       >
         <DialogTitle className="sr-only">{t("Filters")}</DialogTitle>
         {facets === "assets" ? (
@@ -611,7 +573,7 @@ const FILTER_RAIL_BLEED_CLASS = "max-md:-mx-3 max-md:px-3 max-md:scroll-px-3 max
 
 const PHONE_HIDDEN_PILLS_CLASS = "max-sm:[&>[data-facet=markets]]:hidden max-sm:[&>[data-facet=assets]]:hidden"
 
-function PageSearch({
+export function PageSearch({
   value,
   onChange,
   placeholder,
@@ -633,7 +595,7 @@ function PageSearch({
     <label
       className={cn(
         "group/search flex h-9 items-center sm:h-8 gap-2.5 rounded-full border px-3.5 text-muted-foreground transition-[border-color,box-shadow,background-color] duration-200",
-        "border-border bg-card focus-within:border-brand/50 focus-within:shadow-[0_0_0_4px_hsl(var(--brand)/0.12)] dark:border-white/[0.07] dark:bg-transparent dark:focus-within:border-brand/50",
+        "border-border bg-card focus-within:border-brand/50 focus-within:shadow-[0_0_0_4px_hsl(var(--brand-light)/0.45)] dark:border-white/[0.07] dark:bg-transparent dark:focus-within:border-brand/50",
         className,
       )}
     >
@@ -780,6 +742,7 @@ export function MarketFiltersBar({
   const anyActive = activeFilterCount(value) > 0
   const rail = useRailFade<HTMLDivElement>()
   const [sheetOpen, setSheetOpen] = useState(false)
+  const sheetToggleRef = useRef<HTMLButtonElement | null>(null)
 
   const pills = (
     <>
@@ -863,6 +826,7 @@ export function MarketFiltersBar({
         chainCounts={counts.chains}
         onChainsChange={set("chains")}
         facets={sheetFacets}
+        returnFocusRef={sheetToggleRef}
       />
       <div
         className="order-first flex w-full items-center gap-2 sm:order-none sm:w-auto sm:min-w-0 sm:flex-1 sm:justify-end lg:flex-none lg:shrink-0"
@@ -877,6 +841,7 @@ export function MarketFiltersBar({
         />
         {/* Phones: one row, the search, How it works and this toggle, which opens the filters sheet. */}
         <button
+          ref={sheetToggleRef}
           type="button"
           aria-haspopup="dialog"
           aria-expanded={sheetOpen}

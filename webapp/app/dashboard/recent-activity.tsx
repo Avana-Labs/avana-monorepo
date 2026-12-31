@@ -21,7 +21,7 @@ import { TokenIcon } from "@/app/components/token-icon"
 import { Skeleton } from "@/components/ui/skeleton"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio"
-import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
+import { formatBorrowPairLabel, formatCompactUsd } from "@/app/lib/borrow-market-rows"
 import { formatShortUnit } from "@/app/lib/currency/format"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -41,6 +41,20 @@ import {
   PORTFOLIO_ACTIVITY_KIND_CONFIG,
 } from "@/app/components/detail-transaction-table/kind-configs"
 import { plainFigure } from "@/app/lib/currency/locale-digits"
+import { DetailTransactionRows } from "@/app/components/detail-transaction-table/DetailTransactionTable"
+import type { TransactionKindConfig } from "@/app/components/detail-transaction-table/kind-configs"
+import { formatWalletLabel, type DetailTransactionRow } from "@/app/lib/detail-page/transaction-history"
+
+/** The Activity table's labels: the wallet feed's own, with an LP's moves named as the list names them ("Remove"). */
+const ACTIVITY_TABLE_KINDS: TransactionKindConfig = {
+  labels: { ...PORTFOLIO_ACTIVITY_KIND_CONFIG.labels, "lp:pledge": "Pledge", "lp:withdraw": "Remove", "lp:addCollateral": "Increase" },
+  tones: {
+    ...PORTFOLIO_ACTIVITY_KIND_CONFIG.tones,
+    "lp:pledge": PORTFOLIO_ACTIVITY_KIND_CONFIG.tones.pledge!,
+    "lp:withdraw": PORTFOLIO_ACTIVITY_KIND_CONFIG.tones.withdraw!,
+    "lp:addCollateral": PORTFOLIO_ACTIVITY_KIND_CONFIG.tones.addCollateral!,
+  },
+}
 
 const MASK = "••••"
 const ACTIVITY_PAGE_SIZE = 10
@@ -57,14 +71,21 @@ export function kindLabel(row: Pick<PortfolioActivityRow, "kind" | "product">): 
 }
 
 /** A faucet grant names what it sent, never a guess. */
-export function activityRowTitle(row: PortfolioActivityRow, t: (key: string) => string): string {
+/** A row's action ("Leverage") and what it acted on ("CRV / crvUSD"): its title is the two together. The pair is named as
+    the lists name it ("WETH / GHO", never "ETH/GHO"). */
+export function activityRowParts(row: PortfolioActivityRow, t: (key: string) => string): { action: string; name: string } {
   const pair = inferActivityTokenSymbols(row)
   const name = pair
-    ? `${pair[0]}/${pair[1]}${isLpMove(row) || row.kind === "grant" ? " LP" : ""}`
+    ? `${formatBorrowPairLabel({ name: `${pair[0]} / ${pair[1]}` })}${isLpMove(row) || row.kind === "grant" ? " LP" : ""}`
     : row.kind === "grant"
       ? row.primaryLabel
       : inferActivityTokenSymbol(row)
-  return `${t(kindLabel(row))} ${name}`
+  return { action: t(kindLabel(row)), name: name ?? "" }
+}
+
+export function activityRowTitle(row: PortfolioActivityRow, t: (key: string) => string): string {
+  const { action, name } = activityRowParts(row, t)
+  return `${action} ${name}`
 }
 
 function resolvesToLogo(symbol: string | undefined): symbol is string {
@@ -246,11 +267,17 @@ type FeedItem = { type: "activity"; row: PortfolioActivityRow } | { type: "inten
 const shortHash = (hash: string) => `${hash.slice(0, 6)}…${hash.slice(-4)}`
 const isHash = (value: string) => /^0x[0-9a-fA-F]{64}$/.test(value)
 
+/** An in-flight row's token ("GHO", "WETH/USDC LP"), or nothing. */
+function intentName(row: IntentActivityRow): string {
+  if (!row.token) return ""
+  if (!row.token.pairSymbol) return row.token.symbol
+  return `${row.token.symbol}/${row.token.pairSymbol}${LP_INTENT_KINDS.has(row.kind) ? " LP" : ""}`
+}
+
 /** An in-flight row's title: its action and token ("Supply GHO", "Supply WETH/USDC"), or the action alone. */
 function intentTitle(row: IntentActivityRow, label: string) {
-  if (!row.token) return label
-  if (!row.token.pairSymbol) return `${label} ${row.token.symbol}`
-  return `${label} ${row.token.symbol}/${row.token.pairSymbol}${LP_INTENT_KINDS.has(row.kind) ? " LP" : ""}`
+  const name = intentName(row)
+  return name ? `${label} ${name}` : label
 }
 
 /** An in-flight row's icon: its token's (a pair's two), else a plain dot (the ping dot while pending). */
@@ -349,10 +376,18 @@ export function RecentActivity({
   onFeedRows,
   emptyState,
   receiptFrom,
+  leadWithAction = false,
+  table = false,
 }: {
+  /** A paged feed draws as the detail pages' Activity History table (the Portfolio's Activity tab). */
+  table?: boolean
   receiptFrom?: string
+  /** The Portfolio's rail from lg: each row's action in a muted line over its value and name, its age on the right;
+      five rows, with no pager (the rail links to the full Activity page). */
+  leadWithAction?: boolean
   groupByDate?: boolean
-  onFeedRows?: (rows: readonly PortfolioActivityRow[]) => void
+  /** Every row the feed holds, and whether older rows are still to load. */
+  onFeedRows?: (rows: readonly PortfolioActivityRow[], more: boolean) => void
   emptyState?: React.ReactNode
   /** Only the rows this keeps (the full Activity page's product filter), in-flight rows included. */
   filter?: (row: PortfolioActivityRow) => boolean
@@ -368,7 +403,11 @@ export function RecentActivity({
   panelClassName?: string
 }) {
   const panel = variant === "panel"
-  const listClass = panel ? "flex flex-col" : "divide-y divide-border"
+  const lead = leadWithAction && !panel
+  const listClass = cn(
+    panel ? "flex flex-col" : "divide-y divide-border",
+    lead && "lg:divide-y-0 lg:[&>li:nth-child(n+6)]:hidden",
+  )
   const listRow = LIST_ROW_SIZES[rowSize]
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { t } = useTranslation()
@@ -408,8 +447,9 @@ export function RecentActivity({
   // Swaps, Umbrella actions and anything the indexer has not stored yet are in-flight rows: they belong to a tab too.
   const intentActivity = React.useMemo(() => intentRows.map((row) => ({ row, as: intentAsActivityRow(row) })), [intentRows])
   React.useEffect(
-    () => onFeedRows?.(intentActivity.length ? [...mergedRows, ...intentActivity.map((item) => item.as)] : mergedRows),
-    [intentActivity, mergedRows, onFeedRows],
+    () =>
+      onFeedRows?.(intentActivity.length ? [...mergedRows, ...intentActivity.map((item) => item.as)] : mergedRows, hasMore),
+    [hasMore, intentActivity, mergedRows, onFeedRows],
   )
   const feed = React.useMemo<FeedItem[]>(() => {
     const items: FeedItem[] = [
@@ -471,6 +511,39 @@ export function RecentActivity({
         ? shortHash(item.row.txHash)
         : amount(item.row)
 
+  const walletLabel = walletId && isAddress(walletId, { strict: false }) ? formatWalletLabel(walletId) : undefined
+  /** A feed row as the detail pages' Activity History row: its kind, its token (or pair) and amount, its value, the wallet. */
+  const detailRow = (item: FeedItem): DetailTransactionRow => {
+    const row = item.type === "intent" ? intentAsActivityRow(item.row) : item.row
+    const pending = item.type === "intent" ? item.row.status === "pending" : isPending(row.txHash)
+    const state = pending ? t("Pending") : row.status === "failed" ? t("Failed") : undefined
+    // The pair as the lists name it ("WETH / GHO", never "ETH / GHO").
+    const pair = ((found) => (found ? formatBorrowPairLabel({ name: `${found[0]} / ${found[1]}` }).split(" / ") : null))(
+      inferActivityTokenSymbols(row),
+    )
+    const symbol = pair ? pair[0]! : inferActivityTokenSymbol(row)
+    const points = row.product === "rewards" || row.kind === "redeem"
+    const usd = item.type === "intent" ? receiptUsd(item.row.txHash) : points ? undefined : row.amountUsd
+    // "0.44 BTC" → "0.44": the cell puts the symbol after the amount itself.
+    const tokenAmount = points && row.amountUsd !== undefined
+      ? formatPointsValue(Math.abs(row.amountUsd))
+      : ((label) => (label?.endsWith(` ${symbol}`) ? label.slice(0, -symbol.length - 1) : label)?.trim())(row.tokenAmountLabel)
+    return {
+      id: row.id,
+      at: row.at,
+      ...(state ? { timeLabel: state } : {}),
+      kind: isLpMove(row) ? `lp:${row.kind}` : activityKindLabelKey(row.kind, row.product),
+      amountLabel: usd !== undefined ? formatUsdMagnitude(Math.abs(usd)) : "—",
+      ...(usd !== undefined ? { amountUsd: Math.abs(usd) } : {}),
+      ...(pair
+        ? { lpPair: true, tokenSymbol: pair[0], tokenSymbolSecondary: pair[1] ?? pair[0] }
+        : { tokenSymbol: points ? "AVA" : symbol, ...(tokenAmount ? { tokenAmountLabel: tokenAmount } : {}) }),
+      walletLabel: walletLabel ?? (isHash(row.txHash) ? shortHash(row.txHash) : "—"),
+      txHashShort: isHash(row.txHash) ? shortHash(row.txHash) : "—",
+      ...(row.txHash ? { txHash: row.txHash } : {}),
+    }
+  }
+
   // Sandbox rows open the in-app receipt; mined hashes open the active network's explorer in a new tab.
   const explorerBase = useActiveChainExplorerBase()
   const receiptLink = React.useCallback(
@@ -509,7 +582,7 @@ export function RecentActivity({
             <li key={index}>
               <div
                 data-testid="activity-rail-row-loading"
-                className={cn("grid items-center gap-3", listRow.row, panel ? "px-4 py-2" : "px-3")}
+                className={cn("grid items-center gap-3", listRow.row, panel ? "px-4 py-2" : "px-3", lead && "lg:py-2")}
               >
                 <Skeleton className={cn("shrink-0 rounded-full", listRow.icon)} />
                 <div className="min-w-0 space-y-1.5">
@@ -523,6 +596,28 @@ export function RecentActivity({
         </ul>
       ) : feed.length && (paged || capped) ? (
         <div className="min-w-0">
+          {table ? (
+            // The full page's history is the detail pages' Activity History table, row for row: #, Time, Type, For, the
+            // currency and Wallet; a row opens its receipt, and hovering its time shows the full date and time.
+            <div data-testid="activity-table">
+              <DetailTransactionRows
+                rows={shownItems.map(detailRow)}
+                startIndex={pagination.pageStart}
+                kindConfig={ACTIVITY_TABLE_KINDS}
+                label={t("Activity")}
+                nowMs={chainNowMs}
+                masked={!showDollarAmounts}
+                onRowSelect={(row) => {
+                  const item = shownItems.find((candidate) => candidate.row.id === row.id)
+                  if (!item) return
+                  if (item.type === "intent") openIntent(item.row)
+                  else openReceipt(item.row.txHash)
+                }}
+                fullTimeOnHover
+                fit
+              />
+            </div>
+          ) : (
           <div className={panelClassName} data-testid="activity-panel">
           {dateGroups.map((group) => (
           <div
@@ -555,6 +650,11 @@ export function RecentActivity({
                 item.type === "intent"
                   ? intentTitle(item.row, t(item.row.label))
                   : activityRowTitle(item.row, t)
+              const parts =
+                item.type === "intent"
+                  ? { action: t(item.row.label), name: intentName(item.row) }
+                  : activityRowParts(item.row, t)
+              const state = pending ? t("Pending") : failed ? t("Failed") : null
               return (
                 <li key={item.row.id}>
                   <div
@@ -573,6 +673,7 @@ export function RecentActivity({
                       "grid cursor-pointer items-center gap-3 transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:outline-none",
                       listRow.row,
                       panel ? "px-4 py-2" : "px-3",
+                      lead && "lg:rounded-lg lg:py-2",
                     )}
                   >
                     {pair ? (
@@ -601,7 +702,7 @@ export function RecentActivity({
                         pairClassName={listRow.pairIcon}
                       />
                     )}
-                    <div className="min-w-0">
+                    <div className={cn("min-w-0", lead && "lg:hidden")}>
                       {/* One line, so the row is never more than two; the full title shows on hover and in the link's name. */}
                       <div
                         data-testid="activity-row-title"
@@ -625,11 +726,34 @@ export function RecentActivity({
                         </span>
                       </div>
                     </div>
+                    {lead ? (
+                      // From lg: what happened over its value and what it acted on ("$20.05K · WETH / GHO").
+                      <div className="hidden min-w-0 lg:block" data-testid="activity-row-lead">
+                        <div className="flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-muted-foreground">
+                          {pending && (item.type === "activity" || item.row.token) ? <PendingDot /> : null}
+                          <span className="truncate">{state ? `${parts.action} · ${state}` : parts.action}</span>
+                        </div>
+                        <div title={title} className="truncate text-[14px] leading-5 text-foreground">
+                          <span className="font-data tabular-nums">{value(item)}</span>
+                          {parts.name ? ` · ${parts.name}` : null}
+                        </div>
+                      </div>
+                    ) : null}
                     {panel ? (
                       <span className="whitespace-nowrap text-[12px] text-muted-foreground">{age}</span>
                     ) : (
-                      <span className="whitespace-nowrap font-data text-[14px] tabular-nums text-foreground">{value(item)}</span>
+                      <span
+                        className={cn(
+                          "whitespace-nowrap font-data text-[14px] tabular-nums text-foreground",
+                          lead && "lg:hidden",
+                        )}
+                      >
+                        {value(item)}
+                      </span>
                     )}
+                    {lead ? (
+                      <span className="hidden whitespace-nowrap text-[13px] text-muted-foreground lg:inline">{age}</span>
+                    ) : null}
                   </div>
                 </li>
               )
@@ -638,12 +762,14 @@ export function RecentActivity({
           </div>
           ))}
           </div>
-          {paged && pager === "plain" ? (
+          )}
+          {paged && (pager === "plain" || table) ? (
             <TablePager
               page={pagination.page}
               pageCount={pagination.pageCount}
               onPageChange={pagination.setPage}
               label={t("Activity pages")}
+              className={lead ? "lg:hidden" : undefined}
             />
           ) : paged ? (
             <TablePager

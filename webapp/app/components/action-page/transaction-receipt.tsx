@@ -155,9 +155,11 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
   const amount = data.amountLabel?.trim()
   const states = (flow: string | null | undefined) => Boolean(flow && amount) && ` ${flow}`.replace("(", " ").includes(` ${amount}`)
   const moved = amount ? [data.walletSends, data.walletReceives].find((flow) => states(flow)) : undefined
+  // What a close gives back is received; "Close" names the action, never the assets.
+  const returned = data.amountRowLabel === "Close" && moved !== undefined && moved === data.walletReceives
   const rows: ReceiptRow[] = [
     ...(data.amountLabel
-      ? [{ id: "amount", label: data.amountRowLabel ?? "Amount", value: moved ?? data.amountLabel, tooltip: "amount" }]
+      ? [{ id: "amount", label: returned ? "You received" : (data.amountRowLabel ?? "Amount"), value: moved ?? data.amountLabel, tooltip: "amount" }]
       : []),
     ...(bought ? rate : []),
     ...(data.walletSends && data.walletSends !== moved ? [{ id: "sent", label: "You sent", value: data.walletSends }] : []),

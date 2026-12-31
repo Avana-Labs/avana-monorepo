@@ -26,12 +26,12 @@ const loopRow = (name: string, debt: string, netApyPct: number, category: string
 
 /** The Sepolia Loop list as its page groups it: four Stable Loops, a Smart loop on two stablecoins, a Blue-chip loop. */
 const LOOPS: Row[] = [
-  loopRow("ETH / GHO", "GHO", 41.2, "Blue-chip Loops"),
-  loopRow("USDC / GHO", "GHO", 22.81, "Stable Loops", "/loop/sepolia/uniswap-v4-loop-stable/usdc-gho?borrow=gho"),
-  loopRow("USDC / USDT", "USDT", 28.4, "Smart Loops"),
-  loopRow("USDC / USDT", "GHO", 26.23, "Stable Loops", "/loop/sepolia/uniswap-v4-loop-stable/usdc-usdt?borrow=gho"),
-  loopRow("DAI / GHO", "GHO", 19.4, "Stable Loops"),
-  loopRow("EURC / GHO", "GHO", 12.05, "Stable Loops"),
+  loopRow("ETH / GHO", "GHO", 41.2, "Blue-chip Leverage"),
+  loopRow("USDC / GHO", "GHO", 22.81, "Stable Leverage", "/leverage/sepolia/uniswap-v4-loop-stable/usdc-gho?borrow=gho"),
+  loopRow("USDC / USDT", "USDT", 28.4, "Smart Leverage"),
+  loopRow("USDC / USDT", "GHO", 26.23, "Stable Leverage", "/leverage/sepolia/uniswap-v4-loop-stable/usdc-usdt?borrow=gho"),
+  loopRow("DAI / GHO", "GHO", 19.4, "Stable Leverage"),
+  loopRow("EURC / GHO", "GHO", 12.05, "Stable Leverage"),
 ]
 
 const SNAPSHOT: SandboxSnapshot = {
@@ -95,7 +95,7 @@ describe("an action request gets one or two everyday sentences, never a paragrap
     expect(SANDBOX_DATA_NOTE).toMatch(/never tell the user these figures are simulated, practice or not real money/)
     expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/never write a "Source:" line and never name the doc/)
     expect(ASK_AI_AGENT_INSTRUCTIONS).not.toMatch(/cite a returned source/)
-    expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/ask it as a short question naming at most three choices/)
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/ask it as one short question \("Which one did you mean\?"\), then put the two to four choices in an options block/)
     expect(CHECKIN_NOTE).toMatch(/Nothing about where the alert shows/)
   })
 
@@ -122,13 +122,13 @@ describe("the best stablecoin loop is read over every loop, whatever token it bo
       "EURC / GHO GHO",
       "USDC / USDT USDT",
     ])
-    expect(answer.markets[0]).toMatchObject({ netApyPct: 26.23, category: "Stable Loops" })
-    expect(answer.note.join(" ")).toMatch(/The best stablecoin loop is the first row/)
+    expect(answer.markets[0]).toMatchObject({ netApyPct: 26.23, category: "Stable Leverage" })
+    expect(answer.note.join(" ")).toMatch(/The best stablecoin Leverage market is the first row/)
   })
 
   it("names all four Stable Loops when asked which are stablecoin loops", () => {
     const which = pageMarketsAnswer(LOOPS, "which of these are stablecoin loops? is this rate current?")
-    expect(which.markets.filter((row) => (row as { category?: string }).category === "Stable Loops").map((row) => row.name)).toEqual(["USDC / USDT", "USDC / GHO", "DAI / GHO", "EURC / GHO"])
+    expect(which.markets.filter((row) => (row as { category?: string }).category === "Stable Leverage").map((row) => row.name)).toEqual(["USDC / USDT", "USDC / GHO", "DAI / GHO", "EURC / GHO"])
   })
 
   it("tells a stablecoin loop by its tokens when a row carries no section", () => {
@@ -138,7 +138,7 @@ describe("the best stablecoin loop is read over every loop, whatever token it bo
 
   it("keeps the section and the borrowed token in what the model reads", () => {
     const context = compactMarketContext(answer) as { markets: Array<Record<string, unknown>> }
-    expect(context.markets[0]).toMatchObject({ category: "Stable Loops", debt: "GHO", path: "/loop/sepolia/uniswap-v4-loop-stable/usdc-usdt?borrow=gho" })
+    expect(context.markets[0]).toMatchObject({ category: "Stable Leverage", debt: "GHO", path: "/leverage/sepolia/uniswap-v4-loop-stable/usdc-usdt?borrow=gho" })
   })
 })
 
@@ -146,7 +146,7 @@ describe("a loop row links to its page in the new address form", () => {
   it("carries the path, and the note says to link every market named", () => {
     const answer = pageMarketsAnswer(LOOPS, "USDC / GHO loop rate")
     const row = answer.markets.find((entry) => entry.name === "USDC / GHO")
-    expect(row).toMatchObject({ path: "/loop/sepolia/uniswap-v4-loop-stable/usdc-gho?borrow=gho" })
+    expect(row).toMatchObject({ path: "/leverage/sepolia/uniswap-v4-loop-stable/usdc-gho?borrow=gho" })
     expect(answer.note.join(" ")).toMatch(/markdown link: \[USDC \/ USDT\]\(its path\)/)
     expect(answer.note.join(" ")).toMatch(/never say you cannot open a page/)
   })

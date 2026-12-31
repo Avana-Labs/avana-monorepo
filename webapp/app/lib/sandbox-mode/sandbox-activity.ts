@@ -5,6 +5,7 @@ import { useQuery } from "convex/react"
 import { makeFunctionReference } from "convex/server"
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio/types"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
+import { useSteadyFigures } from "@/app/portfolio-2/use-steady-figures"
 import { SANDBOX_WALLET_ADDRESS } from "./identity"
 
 const sandboxActivityRef = makeFunctionReference<"query">("sandbox/transactions:getActivity")
@@ -103,9 +104,15 @@ export function mapSandboxActivityRows(items: readonly SandboxActivityItem[]): P
 }
 
 export function useSandboxActivity(sandbox: boolean): { rows: PortfolioActivityRow[]; loading: boolean } {
-  const items = useQuery(sandboxActivityRef, sandbox ? { wallet: SANDBOX_WALLET_ADDRESS, limit: SANDBOX_ACTIVITY_LIMIT } : "skip") as
+  const read = useQuery(sandboxActivityRef, sandbox ? { wallet: SANDBOX_WALLET_ADDRESS, limit: SANDBOX_ACTIVITY_LIMIT } : "skip") as
     | SandboxActivityItem[]
     | undefined
+  // A reload paints the tab's last activity (the Portfolio hero's tab copy) while the Sandbox engine starts.
+  const live = useMemo(() => ({ items: read ?? NO_ITEMS }), [read])
+  const copy = useSteadyFigures(sandbox ? "sandbox-activity" : null, live, read !== undefined, { session: true })
+  const items = read ?? (sandbox ? copy?.items : undefined)
   const rows = useMemo(() => (sandbox && items ? mapSandboxActivityRows(items) : NO_ROWS), [items, sandbox])
   return { rows, loading: sandbox && items === undefined }
 }
+
+const NO_ITEMS: SandboxActivityItem[] = []

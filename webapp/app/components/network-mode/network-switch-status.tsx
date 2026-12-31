@@ -107,7 +107,7 @@ function NetworkSwitchProgress({ loading, arrived }: { loading: boolean; arrived
     <div
       data-testid="network-switch-progress"
       className={cn(
-        "pointer-events-none fixed inset-x-0 top-0 z-[80] h-[3px] overflow-hidden bg-[hsl(var(--brand)/0.12)] transition-opacity duration-200",
+        "pointer-events-none fixed inset-x-0 top-0 z-[80] h-[2px] overflow-hidden bg-[hsl(var(--brand-light)/0.45)] transition-opacity duration-200",
         shown ? "opacity-100" : "opacity-0",
       )}
       aria-hidden="true"

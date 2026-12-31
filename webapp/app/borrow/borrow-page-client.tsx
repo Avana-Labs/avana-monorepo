@@ -4,6 +4,8 @@ import { PHONE_PAGE_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { useContext, useState } from "react"
 import { BorrowPageHero } from "./borrow-page-hero"
 import { BorrowWorkspaceShell } from "./borrow-workspace-shell"
+import { ListPhoneBar } from "@/app/components/list-phone-bar"
+import { PortfolioPhoneBarSpace } from "@/app/portfolio-2/phone-bar"
 import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
 import type { BorrowCatalogData, BorrowWorkspaceData } from "@/app/lib/data/providers/borrow"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -33,6 +35,9 @@ export function BorrowPageClient({
       <h1 className={PHONE_PAGE_TITLE_CLASS}>{t("Borrow")}</h1>
       <BorrowPageHero pageData={pageData} chains={chains} />
       <BorrowWorkspaceShell pageData={workspaceData} initialIsDesktop={initialIsDesktop} onChainsChange={setChains} />
+      {/* A phone's one bar, pinned: Pledge and Manage. */}
+      <PortfolioPhoneBarSpace />
+      <ListPhoneBar page="borrow" />
     </>
   )
 }

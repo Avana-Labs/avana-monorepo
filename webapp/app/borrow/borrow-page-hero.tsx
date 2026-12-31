@@ -30,6 +30,12 @@ type HeroCardLabels = {
   feeApr: string
 }
 
+/** A venue's exchange: its name and Uniswap-style version ("Uniswap v3 Blue-Chip" → "Uniswap v3", "Raydium Concentrated" → "Raydium"). */
+function exchangeOf(venue: string): string {
+  const [name = "", next] = venue.split(/\s+/)
+  return next && /^v\d+$/i.test(next) ? `${name} ${next}` : name
+}
+
 function buildHeroCards(
   pageData: BorrowCatalogData,
   labels: HeroCardLabels,
@@ -40,14 +46,21 @@ function buildHeroCards(
     ? pageData.poolCatalog.filter((pool) => borrowPoolFilterItem(pool).chains.includes(onlyChain))
     : pageData.poolCatalog
   const byTvl = [...catalog].sort((a, b) => b.tvlUsd - a.tvlUsd)
-  // A pair listed at more than one venue (WBTC / USDC on Uniswap v3 and v2) names its venue, so the two cards tell apart.
-  const pairCounts = new Map<string, number>()
+  // A pair listed at more than one venue (WBTC / USDC on Uniswap v3 and v2) names its venue, so the two cards tell apart:
+  // the exchange alone ("Uniswap v3"), the full venue only where the exchange alone would read the same twice.
+  const fullVenue = (pool: ExplorePool) => heroVenueLabel(pool.venue.split(" · ")[0], pool.spokeLabel, pool.dexLabel)
+  const venuesOfPair = new Map<string, string[]>()
   for (const pool of catalog) {
     const pair = formatBorrowPairLabel(pool)
-    pairCounts.set(pair, (pairCounts.get(pair) ?? 0) + 1)
+    venuesOfPair.set(pair, [...(venuesOfPair.get(pair) ?? []), fullVenue(pool) ?? ""])
   }
-  const venueOf = (pool: ExplorePool, pair: string) =>
-    (pairCounts.get(pair) ?? 0) > 1 ? (heroVenueLabel(pool.venue.split(" · ")[0], pool.spokeLabel, pool.dexLabel) ?? undefined) : undefined
+  const venueOf = (pool: ExplorePool, pair: string) => {
+    const venues = venuesOfPair.get(pair) ?? []
+    const full = fullVenue(pool)
+    if (venues.length < 2 || !full) return undefined
+    const short = exchangeOf(full)
+    return venues.filter((venue) => exchangeOf(venue) === short).length > 1 ? full : short
+  }
 
   const used = new Set<string>()
   const take = (pool: ExplorePool | null | undefined): ExplorePool | null => {

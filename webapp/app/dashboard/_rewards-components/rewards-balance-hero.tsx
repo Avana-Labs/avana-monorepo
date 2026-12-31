@@ -1,11 +1,12 @@
 "use client"
 
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 import type { ReactNode } from "react"
 import Link from "next/link"
 import { CircleDollarSign } from "@/app/components/icons"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { Button } from "@/components/ui/button"
-import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
+import { STAT_VALUE_CLASS } from "@/app/lib/ui/stat-value-size"
 import { HERO_FIGURE_CLASS, HERO_LABEL_CLASS, STAT_CARD_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { formatPointsValue } from "@/app/lib/format"
@@ -18,6 +19,11 @@ import { PhoneActionPair } from "@/app/components/phone-action-pair"
 
 function formatPoints(amount: number, template: string): string {
   return template.replace("{points}", formatPointsValue(amount))
+}
+
+/** A balance of none reads "—", never "0 AVA". */
+function heldPoints(amount: number, template: string): string {
+  return amount > 0 ? formatPoints(amount, template) : "—"
 }
 
 const CLAIM_BUTTON_CLASS = "w-auto shrink-0 gap-2 font-normal [&_svg]:size-4"
@@ -77,8 +83,8 @@ function FeeCard({
           <PointsIcon />
           <span
             className={cn(
-              "truncate text-foreground",
-              hero ? cn("leading-none tabular-nums", HERO_FIGURE_CLASS) : cn(STAT_VALUE_CLASS, statValueSizeClass(value)),
+              "min-w-0 text-foreground",
+              hero ? cn("leading-none tabular-nums", HERO_FIGURE_CLASS) : cn(STAT_VALUE_CLASS, "text-[20px]"),
             )}
           >
             {loading ? (
@@ -86,7 +92,8 @@ function FeeCard({
             ) : hidden ? (
               "••••"
             ) : (
-              value
+              // Never cut and never smaller: a balance too long for the card goes compact.
+              <FitFigure value={value} />
             )}
           </span>
         </div>
@@ -122,12 +129,12 @@ export function PortfolioRewardsCards({
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const hero = variant === "hero"
-  // The Claim keeps its brand style (Avana cyan, white text) on the scale's 13px.
+  // The Claim keeps its brand style (Avana purple, white text) on the scale's 13px.
   const claimClassName = cn(CLAIM_BUTTON_CLASS, hero && "text-[13px]")
   const earnedCard = (
     <FeeCard
       label={t("Total earned")}
-      value={formatPoints(earnedAmount, t("{points} AVA"))}
+      value={heldPoints(earnedAmount, t("{points} AVA"))}
       hidden={!showDollarAmounts}
       help={t("Total AVA you've earned from quests, membership time and fees paid.")}
       size={hero ? "stat" : "default"}
@@ -137,7 +144,7 @@ export function PortfolioRewardsCards({
   const claimableCard = (
     <FeeCard
       label={t("Redeemable AVA")}
-      value={formatPoints(claimableAmount, t("{points} AVA"))}
+      value={heldPoints(claimableAmount, t("{points} AVA"))}
       hidden={!showDollarAmounts}
       help={t("AVA you can redeem for a temporary fee discount.")}
       size={hero ? "hero" : "default"}

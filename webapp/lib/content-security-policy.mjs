@@ -69,7 +69,7 @@ export function buildContentSecurityPolicy({ nonce, isDev = false } = {}) {
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     `connect-src ${connectSrc}`,
-    "media-src 'self'",
+    "media-src 'self' blob:",
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",

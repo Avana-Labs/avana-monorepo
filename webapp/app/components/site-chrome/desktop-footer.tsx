@@ -10,6 +10,7 @@ import type { SiteHealth } from "@/app/lib/site-health"
 import { useStatusPageHealth, worseHealth } from "@/app/lib/status-page"
 import { useMediaQuery } from "@/app/lib/use-media-query"
 import { scheduleIdle } from "@/app/lib/web3/schedule-idle"
+import { TALL_SCRIPT_LEADING_CLASS } from "@/app/lib/ui/tall-script-leading"
 import { cn } from "@/lib/utils"
 import { SITE_LINKS } from "./site-links"
 
@@ -109,7 +110,7 @@ export function DesktopFooter() {
         <Divider />
         {/* One flex row (a div: the global p rule adds a margin) so the sentence and its link share the icons' centre line. */}
         <div className="flex h-full min-w-0 items-center gap-1.5 text-muted-foreground">
-          <span className="min-w-0 truncate">
+          <span className={cn("min-w-0 truncate", TALL_SCRIPT_LEADING_CLASS)}>
             {t("This site is operated by Avana Labs. Contracts are open source.")}
           </span>
           {/* The contract addresses live on the docs site, so the link opens a new tab and keeps the app open. */}
@@ -120,6 +121,8 @@ export function DesktopFooter() {
             className="tap-area relative inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-brand hover:text-brand/80"
           >
             {t("Learn more")}
+            {/* Search engines and screen readers get where the link goes; the eye sees "Learn more" beside the sentence. */}
+            <span className="sr-only">: {t("Contract addresses")}</span>
             <ArrowUpRight className="size-3" aria-hidden />
           </a>
         </div>

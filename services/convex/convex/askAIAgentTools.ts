@@ -106,11 +106,12 @@ export function createAskAITurnTools(turnId: Id<"askAITurns">, prompt: string) {
     }),
     simulate_borrow: createTool({
       description:
-        "Run Avana's deterministic read-only borrow simulation for an open position. Returns the projected health factor and risk level, plus separately labelled interest on the additional borrow and interest on the full post-borrow debt over projectionDays (default 365). Never merge those two figures.",
+        "Run Avana's deterministic read-only borrow simulation on one Borrow position: its health factor and LTV now and after borrowing more, the risk level, plus separately labelled interest on the additional borrow and interest on the full post-borrow debt over projectionDays (default 365). Never merge those two figures, and never work out a health factor yourself. positionId is optional: without it the position the question names, or the one already owing that token, is used. Set usd when the amount is in dollars.",
       inputSchema: z.object({
-        positionId: z.string().min(1),
+        positionId: z.string().min(1).max(160).optional(),
         additionalBorrowAmount: z.number().positive().max(1_000_000_000),
-        borrowAsset: z.string().min(1).max(32),
+        borrowAsset: z.string().min(1).max(32).optional(),
+        usd: z.boolean().optional(),
         projectionDays: z.number().int().positive().max(3_650).optional(),
       }),
       execute: (ctx, input): Promise<unknown> =>

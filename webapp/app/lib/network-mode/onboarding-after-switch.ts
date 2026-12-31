@@ -3,12 +3,10 @@
 import { useEffect, useSyncExternalStore } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { onboardingPath } from "@/app/lib/route-access"
-import { getSiweSession } from "@/app/lib/siwe/auth-store"
-import { IS_DEV_SHORTCUT_MODE } from "@/app/lib/test-mode"
 import { isNetworkModeConnected, useNetworkMode, useNetworkSwitch } from "./client"
 import type { NetworkModeId } from "./modes"
 
-/** Switching to a chain mode opens its onboarding page for a viewer who has not entered it yet: a guest, or a signed-in wallet the gate finds still onboarding. */
+/** Switching to a chain mode opens its onboarding page for a signed-in wallet the gate finds still onboarding. A guest stays on the page, which shows what a page load shows a guest there (Portfolio and Umbrella draw the onboarding card in place). */
 
 export type OnboardingSwitchStatus = "guest" | "blocked" | "done" | "unknown"
 
@@ -46,7 +44,7 @@ export function requestOnboardingAfterSwitch(mode: NetworkModeId | null) {
   setRequest(mode)
 }
 
-/** Once a requested switch has landed, opens the onboarding page for a guest or a wallet still onboarding and drops the request for one that finished; while the wallet's verdict is unknown it waits, so a wallet that already entered never passes through onboarding. */
+/** Once a requested switch has landed, opens the onboarding page for a wallet still onboarding and drops the request for a guest or one that finished; while the wallet's verdict is unknown it waits, so a wallet that already entered never passes through onboarding. */
 export function useOnboardingAfterSwitch(status: OnboardingSwitchStatus | null) {
   const mode = useNetworkMode()
   const pending = useNetworkSwitch()
@@ -61,7 +59,7 @@ export function useOnboardingAfterSwitch(status: OnboardingSwitchStatus | null) 
     if (!requested || pending || mode !== requested) return
     if (status === null || status === "unknown") return
     setRequest(null)
-    if (status === "done") return
+    if (status === "done" || status === "guest") return
     if (!isNetworkModeConnected(requested)) return
     const path = onboardingPath()
     if (pathname === path) return
@@ -76,13 +74,9 @@ export function useOnboardingAfterSwitch(status: OnboardingSwitchStatus | null) 
   }, [pathname])
 }
 
+/** True while the onboarding page is on its way, so the page it leaves is not shown under it. */
 export function useOnboardingSwitchHold(): boolean {
-  const mode = useNetworkMode()
-  const requested = useSyncExternalStore(subscribe, () => request, () => null)
-  const holding = useSyncExternalStore(subscribe, () => redirecting, () => false)
-  if (holding) return true
-  if (!requested || mode !== requested || IS_DEV_SHORTCUT_MODE || getSiweSession() != null) return false
-  return isNetworkModeConnected(requested)
+  return useSyncExternalStore(subscribe, () => redirecting, () => false)
 }
 
 const RETURN_KEY = "avana.onboarding.return.v1"

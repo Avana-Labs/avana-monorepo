@@ -15,11 +15,11 @@ const subscribeReducedMotion = (onChange: () => void) => {
   return () => query?.removeEventListener("change", onChange)
 }
 
-/** Avana's cyan, for the orb's ink. */
-const ORB_INK = "#01AAD0"
+/** Avana's purple, for the orb's ink. */
+const ORB_INK = "#978EFF"
 
 // assistant-ui "Thinking indicator" element: a live status line naming what the agent is doing,
-// with an optional elapsed time. A small dotted orb in Avana's cyan turns beside a shimmering
+// with an optional elapsed time. A small dotted orb in Avana's purple turns beside a shimmering
 // label; each new label rises in out of a blur.
 export function ThinkingIndicator({
   label,

@@ -23,7 +23,7 @@ import {
 } from "@/app/components/detail-page-primitives"
 import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
-import { ownDepositTokens, withLendRateDetail, withOwnDepositDetail } from "@/app/lib/lend-system/own-deposits"
+import { ownDepositTokens, withLendRateDetail, withOwnDepositDetail, withShownAvailableDetail } from "@/app/lib/lend-system/own-deposits"
 import { NO_SANDBOX_LEND_FIGURES, SandboxLendFiguresReader, useSandboxLendFigures } from "@/app/lib/sandbox-mode/sandbox-own-deposits"
 import { mainnetFeedFor } from "@/app/lib/sandbox-mode/oracle"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
@@ -76,7 +76,7 @@ export function LendMarketDetailClient({ detail: served }: Props) {
   }, [livePriceUsd, marketId, ownDeposits, served.row.assetPriceUsd])
   const rate = sandboxRates.get(marketId.toLowerCase())
   const detail = React.useMemo(
-    () => withLendRateDetail(withOwnDepositDetail(served, ownDeposit, livePriceUsd), rate),
+    () => withLendRateDetail(withOwnDepositDetail(withShownAvailableDetail(served, livePriceUsd), ownDeposit, livePriceUsd), rate),
     [livePriceUsd, ownDeposit, rate, served],
   )
   const offChainPrice = isSandbox && mainnetFeedFor(detail.hero.symbol, detail.hero.chain).source === "sandbox"

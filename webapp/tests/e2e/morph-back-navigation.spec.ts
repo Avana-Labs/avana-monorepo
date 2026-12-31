@@ -11,7 +11,7 @@ const flows: Flow[] = [
   { name: "Borrow asset", list: "/borrow", detailPrefix: "/borrow/sandbox/borrowable/", reveal: /^Borrowable/ },
   { name: "Borrow pool", list: "/borrow", detailPrefix: "/borrow/sandbox/collateral/" },
   { name: "Lend", list: "/earn", detailPrefix: "/earn/sandbox/" },
-  { name: "Loop", list: "/loop", detailPrefix: "/loop/sandbox/" },
+  { name: "Leverage", list: "/leverage", detailPrefix: "/leverage/sandbox/" },
 ]
 
 /** Records every view-transition pseudo-element that animates in the next few seconds. */

@@ -54,6 +54,7 @@ import {
 import { truncateAddress } from "@/app/components/wallet-control-shared"
 import { SECONDARY_BUTTON_LOOK_CLASS } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { TABLE_PIN_BODY, TABLE_PIN_HEADER, TABLE_SLIDE_BOX } from "@/app/lib/ui/table-row-hover"
 
 const REWARDS_TABS = ["rewards", "referral", "leaderboard"] as const
 type RewardsTab = (typeof REWARDS_TABS)[number]
@@ -69,8 +70,8 @@ function resolveTab(value: string | null): RewardsTab {
 
 const QUEST_SECTIONS: ReadonlyArray<{ id: Extract<RewardsPromoTabId, "getting-started" | "lend" | "borrow">; title: string }> = [
   { id: "getting-started", title: "Getting started" },
-  { id: "lend", title: "Earn Rewards" },
-  { id: "borrow", title: "Borrow Rewards" },
+  { id: "lend", title: "Earn rewards" },
+  { id: "borrow", title: "Borrow rewards" },
 ]
 
 const INVITEE_ACTION_LABELS: Record<string, string> = {
@@ -241,7 +242,7 @@ export function PointsLeaderboardPanel({ wallet }: { wallet: string | null }) {
       {me ? (
         <div
           className={cn(
-            "flex min-h-12 items-center justify-between gap-3 rounded-md border border-brand/40 px-4 py-1.5",
+            "flex min-h-12 items-center justify-between gap-3 rounded-md border border-brand-light px-4 py-1.5",
             LIST_TEXT_CLASS,
           )}
         >
@@ -254,15 +255,16 @@ export function PointsLeaderboardPanel({ wallet }: { wallet: string | null }) {
       {rows.length === 0 ? (
         <p className={NOTE_CLASS}>{t("Connect a wallet to see your rank.")}</p>
       ) : (
-        <table className={cn("w-full", TABLE_CLASS)}>
+        // Every column at every width: a phone slides the table inside its box under the locked Wallet column.
+        <div className={TABLE_SLIDE_BOX}>
+        <table className={cn("w-full max-sm:min-w-[480px]", TABLE_CLASS)}>
           <thead>
             <tr className={TABLE_HEADER_ROW_CLASS}>
               <th className="px-3 text-start">{t("Rank")}</th>
-              <th className="px-3 text-start">{t("Wallet")}</th>
+              <th className={cn("px-3 text-start", TABLE_PIN_HEADER)}>{t("Wallet")}</th>
               <th className="px-3 text-end">{t("AVA earned")}</th>
-              {/* A phone keeps rank, wallet and AVA: five columns ran past its edge. */}
-              <th className="hidden px-3 text-end sm:table-cell">{t("Quests done")}</th>
-              <th className="hidden px-3 text-end sm:table-cell">{t("Invited")}</th>
+              <th className="px-3 text-end">{t("Quests done")}</th>
+              <th className="px-3 text-end">{t("Invited")}</th>
             </tr>
           </thead>
           <tbody>
@@ -271,18 +273,19 @@ export function PointsLeaderboardPanel({ wallet }: { wallet: string | null }) {
               return (
                 <tr key={`${row.rank}-${row.wallet}`} data-mine={mine || undefined} className={cn(BODY_ROW_CLASS, mine && "text-brand")}>
                   <td className={cn(CELL_CLASS, "tabular-nums")}>#{row.rank}</td>
-                  <td className={cn(CELL_CLASS, "whitespace-nowrap font-data")}>
+                  <td className={cn(CELL_CLASS, "whitespace-nowrap font-data", TABLE_PIN_BODY)}>
                     {boardAddress(row.wallet)}
                     {mine ? <span className="ms-2 text-[12px]"><span className="sr-only"> </span>({t("You")})</span> : null}
                   </td>
                   <td className={cn(CELL_CLASS, "text-end tabular-nums")}>{formatPointsValue(row.points)}</td>
-                  <td className={cn(CELL_CLASS, "hidden text-end tabular-nums sm:table-cell")}>{row.quests}</td>
-                  <td className={cn(CELL_CLASS, "hidden text-end tabular-nums sm:table-cell")}>{row.invited}</td>
+                  <td className={cn(CELL_CLASS, "text-end tabular-nums")}>{row.quests}</td>
+                  <td className={cn(CELL_CLASS, "text-end tabular-nums")}>{row.invited}</td>
                 </tr>
               )
             })}
           </tbody>
         </table>
+        </div>
       )}
     </div>
   )
@@ -304,7 +307,7 @@ function LeaderboardPanel({ wallet }: { wallet: string | null }) {
       {board?.me ? (
         <div
           className={cn(
-            "flex min-h-12 items-center justify-between gap-3 rounded-md border border-brand/40 px-4 py-1.5",
+            "flex min-h-12 items-center justify-between gap-3 rounded-md border border-brand-light px-4 py-1.5",
             LIST_TEXT_CLASS,
           )}
         >

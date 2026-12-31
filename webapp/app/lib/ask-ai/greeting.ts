@@ -10,11 +10,10 @@ export function dayPartFromLocalHour(hour: number): AskAIDayPart {
   return "late"
 }
 
-export function firstNameFromDisplayName(name: string | null | undefined): string | null {
-  const trimmed = name?.trim()
-  if (!trimmed) return null
-  const first = trimmed.split(/\s+/)[0]?.trim()
-  return first || null
+/** The whole saved name ("Jose phine" stays two words), its runs of spaces made one. */
+export function greetingName(name: string | null | undefined): string | null {
+  const whole = name?.trim().replace(/\s+/g, " ")
+  return whole || null
 }
 
 /** Past this many characters a name is cut ("Maximilian…"), so the greeting never runs past two lines on a phone. */
@@ -66,7 +65,7 @@ export function formatAskAIGreeting(
   const valid = Number.isInteger(pick) && pick > 0 && pick < ASK_AI_GREETING_COUNT ? pick : 0
   const index = valid === ASK_AI_RETURNING_PICK && !returning ? 0 : valid
   const [plain, named] = index === 0 ? dayLine(dayPartFromLocalHour(now.getHours()), t) : anytimeLines(t)[index - 1]!
-  const first = guest ? null : firstNameFromDisplayName(name)
+  const first = guest ? null : greetingName(name)
   return first ? named.replace("{name}", shortName(first)) : plain
 }
 

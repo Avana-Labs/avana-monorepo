@@ -22,7 +22,10 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { formatChartValue } from "@/app/components/charts/format"
-import { fixedDigits, formatPointsValue, formatTokenAmount } from "@/app/lib/format"
+import { fixedDigits, formatPointsValue } from "@/app/lib/format"
+import { compactUnit } from "@/app/lib/compact-unit"
+import { formatNumber } from "@/app/lib/currency/format"
+import { ASK_AI_CONFIG } from "@/convex/lib/askAI/config"
 import { AskAiCheckinRows } from "@/app/components/site-chrome/settings-sections"
 import { healthFactorBarTone } from "@/app/lib/action-system/health-factor-ui"
 import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
@@ -39,6 +42,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { AskAIProposalPreview, type AskAIProposal } from "./ask-ai-action-proposal"
 import { useAskAIContextUsage } from "./ask-ai-environment-store"
+import { AskAISpeedSwitch } from "./ask-ai-speed-switch"
 import { ASK_AI_AMOUNT_MASK } from "./ask-ai-financial-result-card"
 import { AskAIQuotaCard, readAskAIQuota, type AskAIQuota } from "./ask-ai-quota-card"
 import { useOptionalDisplayPreferences } from "@/app/components/display-preferences"
@@ -109,9 +113,10 @@ const SOURCES = [
   { name: "Avana docs", note: "Knowledge", icon: BookOpen },
 ] as const
 
-/** "12.3K" tokens: the Context row reads real use, which rounds to "0%" for most chats. */
+/** "12.8K" tokens, "50K" for the window: the Context row reads real use, which rounds to "0%" for most chats. */
 function compactTokens(n: number) {
-  return n >= 1_000 ? formatTokenAmount(n, undefined, { compact: true }) : formatPointsValue(n)
+  const unit = compactUnit(Math.abs(n), 1)
+  return unit ? `${formatNumber(n / unit.divisor, { maximumFractionDigits: 1 })}${unit.suffix}` : formatPointsValue(n)
 }
 
 function EnvironmentSection() {
@@ -167,10 +172,16 @@ function EnvironmentSection() {
           />
         </div>
         <div data-testid="ask-ai-context">
+          {/* Fast/Thorough sits beside the figure, a setting of the chat's context, not a row of its own. */}
           <PanelRow
             icon={Gauge}
             label={t("Context")}
-            value={usage ? `${compactTokens(used)} / ${compactTokens(usage.total)}` : "0"}
+            value={
+              <span className="inline-flex items-center gap-2">
+                <span className="whitespace-nowrap">{`${compactTokens(used)} / ${compactTokens(usage?.total ?? ASK_AI_CONFIG.contextWindowTokens)}`}</span>
+                <AskAISpeedSwitch />
+              </span>
+            }
           />
           {/* Lined up under the label, not the icon. */}
           <div className="mb-1 ml-[34px] mr-2 h-1 overflow-hidden rounded-full bg-foreground/[0.06]">
@@ -184,6 +195,8 @@ function EnvironmentSection() {
     </>
   )
 }
+
+export { AskAISpeedSwitch }
 
 /** The day's messages left, when they reset and Need Help?, at the top of the right panel so the limit is in plain sight. */
 function UsageSection({ quota }: { quota?: AskAIQuota | null }) {

@@ -10,13 +10,13 @@ import {
   TABLE_HEADER_ROW,
 } from "./table-row-hover"
 
-export { STAT_VALUE_CLASS, statValueSizeClass } from "./stat-value-size"
+export { STAT_VALUE_CLASS } from "./stat-value-size"
 
 /**
  * The app's one type scale, taken from the Rewards page, so nothing competes with a page's one large figure: a
  * 22/24px page title, 17/18px regular section titles and tabs (a notch over the 15/16px body text) over a 13px muted
  * count, one hero figure under its
- * 14px muted label, 20px stat figures under 12px muted labels (`STAT_VALUE_CLASS` and `statValueSizeClass`, re-exported
+ * 14px muted label, 20px stat figures under 12px muted labels (`STAT_VALUE_CLASS`, re-exported
  * here), every table in the Loop table's format (15px text over 13px muted captions in 66px rows, 32px icons, a 34px
  * header strip), lists and cards in 13px text over 12px captions, and h-7 13px row buttons.
  * Primary values are in the foreground colour, secondary and derived values (USD under an amount, captions) muted.
@@ -35,11 +35,17 @@ export const HERO_LABEL_CLASS = "text-[14px] font-normal leading-5 text-muted-fo
 /** A section's title (About, Protocol parameters, Transactions, Trending, For you, Tokens, Pools): 17px, 18px from md, normal weight, in the foreground colour. */
 export const SECTION_TITLE_CLASS = "text-[17px] font-normal text-foreground md:text-[18px]"
 
-export const RAIL_TITLE_CLASS = SECTION_TITLE_CLASS
+/** Portfolio's section titles (Tokens, Pools, its venues, For you, Recent activity): 17px at every size, one step under other pages'. */
+export const PORTFOLIO_SECTION_TITLE_CLASS = "text-[17px] font-normal text-foreground"
+
+export const RAIL_TITLE_CLASS = PORTFOLIO_SECTION_TITLE_CLASS
 
 export const SECTION_COUNT_CLASS = "mt-1 text-[13px] font-normal text-muted-foreground"
 
 export const TAB_CLASS = "text-[17px] font-normal md:text-[18px]"
+
+/** Portfolio's tabs, and the globe panel's that match them: 17px at every size, as its section titles. */
+export const PORTFOLIO_TAB_CLASS = "text-[17px] font-normal"
 
 export const TAB_LIST_CLASS = "w-max min-w-full gap-6 px-2 sm:gap-7 sm:px-0"
 
@@ -83,7 +89,7 @@ export const LIST_CAPTION_CLASS = "mt-0.5 text-[12px] leading-4 tracking-normal 
 
 /** A row's button: the shared button's 28px control size (h-7, 13px), with one minimum width so the buttons of a list line up. */
 // 28px tall, so a touch screen gets a 44px touch area around it (globals.css `tap-area-y`).
-export const ROW_BUTTON_CLASS = cn(TABLE_ACTION_BUTTON, BUTTON_CONTROL_SIZE_CLASS, "tap-area-y relative min-w-[88px]")
+export const ROW_BUTTON_CLASS = cn(TABLE_ACTION_BUTTON, BUTTON_CONTROL_SIZE_CLASS, "tap-area-y relative min-w-[88px] max-w-full")
 
 /** A table's asset icon: 32px (the Loop table's), single or in an overlapped pair. */
 export const ASSET_ICON_PX = 32
@@ -92,7 +98,7 @@ export const ASSET_ICON_CLASS = "size-8"
 
 export const ASSET_CELL_GAP_CLASS = "gap-3"
 
-export const ASSET_PAIR_OVERLAP_CLASS = "-ml-2"
+export const ASSET_PAIR_OVERLAP_CLASS = "-ms-2"
 
 /** The asset cell's primary line: the name or pair, in the row's 15px foreground text, on one line. */
 export const ASSET_CELL_NAME_CLASS = cn("block truncate", TABLE_CELL_CLASS)

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 import { AskAIFinancialResultCard } from "../components/ask-ai-financial-result-card"
+import { buildFinancialCard } from "../ask-ai-page-client"
 
 afterEach(cleanup)
 
@@ -86,5 +87,73 @@ describe("Ask AI financial result card", () => {
       />,
     )
     expect(screen.getByText("Stale")).toBeInTheDocument()
+  })
+})
+
+describe("Ask AI position risk card", () => {
+  const risk = {
+    engine: { borrow: { healthFactor: 1.8, currentLtv: 0.4, collateralValueUsd: 50_000, totalBorrowedUsd: 20_000, availableBorrowCapacityUsd: 9_000 } },
+    closestToLiquidation: { product: "borrow", pair: "WETH / USDC", healthFactor: 1.8 },
+    borrowPositions: [
+      { venue: "Uniswap v3", pair: "WETH / USDC", collateralUsd: 22_500, debtUsd: 10_000, availableUsd: 6_000, healthFactor: 1.8 },
+      { venue: "Curve Stable", pair: "USDC / USDT", collateralUsd: 27_500, debtUsd: 10_000, availableUsd: 3_000, healthFactor: 2.4 },
+      { venue: "Uniswap v2", pair: "GHO / USDC", collateralUsd: 5_000, debtUsd: 0, availableUsd: 2_000, healthFactor: null },
+    ],
+    loops: [],
+  }
+
+  it("is about one named position: its pair, version, health factor and own figures", () => {
+    const card = buildFinancialCard("position_risk", risk, "What is the risk on my USDC/USDT loan?")!
+    expect(card.position).toMatchObject({ title: "USDC / USDT", subtitle: "Curve Stable", healthFactor: 2.4 })
+    expect(card.metrics.map((metric) => [metric.label, metric.value])).toEqual([
+      ["Collateral", "$27,500.00"],
+      ["Debt", "$10,000.00"],
+      ["Available to borrow", "$3,000.00"],
+    ])
+    render(<AskAIFinancialResultCard result={card} />)
+    const position = screen.getByTestId("ask-ai-risk-position")
+    expect(position).toHaveTextContent("USDC / USDT")
+    expect(position).toHaveTextContent("2.40")
+    expect(screen.getByRole("img", { name: /2\.40/ })).toBeInTheDocument()
+    expect(position).toHaveTextContent("Your alert")
+    // The venue line is plain text: nothing in the card is a button.
+    expect(position.querySelector("button")).toBeNull()
+    expect(position).toHaveTextContent("Curve Stable")
+  })
+
+  it("without a name it is the position closest to liquidation, with its version tag", () => {
+    const card = buildFinancialCard("position_risk", risk, "Am I at risk of liquidation?")!
+    expect(card.position).toMatchObject({ title: "WETH / USDC", tag: "v3", subtitle: "Uniswap", healthFactor: 1.8 })
+    expect(card.metrics.find((metric) => metric.label === "Collateral")?.value).toBe("$22,500.00")
+  })
+
+  it("with no position to name, the figures are labelled as the account's totals", () => {
+    const card = buildFinancialCard("position_risk", { engine: risk.engine }, "Am I at risk?")!
+    expect(card.position).toBeUndefined()
+    expect(card.metrics.map((metric) => metric.label)).toEqual(["Lowest health factor", "Current LTV", "Total collateral", "Total debt", "Available to borrow"])
+  })
+})
+
+describe("the portfolio card's Rate column", () => {
+  it("gives a debt its borrow APY", () => {
+    const card = buildFinancialCard("portfolio", {
+      simulated: true,
+      totals: { netValueUsd: 900 },
+      lend: [{ symbol: "GHO", valueUsd: 1_000, apyPct: 4.06 }],
+      borrow: [{ symbol: "USDC", valueUsd: 100, state: "debt", borrowApyPct: 7.02, venue: "Avana" }],
+    }, "Show my positions")!
+    expect(card.columns).toContain("Rate")
+    expect(card.rows.find((row) => row.cells[0] === "USDC")?.cells).toContain("7.02% APY")
+  })
+
+  it("is left out when most rows have no rate", () => {
+    const card = buildFinancialCard("portfolio", {
+      simulated: true,
+      totals: { netValueUsd: 1_300 },
+      lend: [{ symbol: "GHO", valueUsd: 1_000, apyPct: 4.06 }],
+      liquid: [{ symbol: "ETH", valueUsd: 100 }, { symbol: "USDC", valueUsd: 100 }, { symbol: "WBTC", valueUsd: 100 }],
+    }, "Show my positions")!
+    expect(card.columns).not.toContain("Rate")
+    expect(card.rows.every((row) => !row.cells.includes("—"))).toBe(true)
   })
 })

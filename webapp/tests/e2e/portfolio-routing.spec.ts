@@ -18,7 +18,7 @@ test("the Portfolio page renders its tabs and opens one from the strip", async (
   await page.goto("/portfolio", { waitUntil: "domcontentloaded", timeout: 60_000 })
   const tabs = portfolioTabs(page)
   await expect(tabs).toBeVisible({ timeout: 60_000 })
-  for (const name of ["Wallet", "Earn", "Borrow", "Loop"]) {
+  for (const name of ["Wallet", "Earn", "Borrow", "Leverage"]) {
     await expect(tabs.getByRole("tab", { name: new RegExp(`^${name}\\b`) })).toBeVisible()
   }
 
@@ -26,13 +26,4 @@ test("the Portfolio page renders its tabs and opens one from the strip", async (
   await borrowTab.click()
   await expect(borrowTab).toHaveAttribute("aria-selected", "true")
   await expect(page).toHaveURL(/\/portfolio\?tab=borrow$/, { timeout: 30_000 })
-})
-
-// A rewrite, not a redirect: browsers may hold the old permanent /portfolio → /dashboard redirect.
-test("/dashboard serves the Portfolio at its own address", async ({ page }) => {
-  if (process.env.PLAYWRIGHT_CONVEX_URL) await onboardLocalWallet(page)
-  const response = await page.goto("/dashboard", { waitUntil: "domcontentloaded", timeout: 60_000 })
-  expect(response?.status()).toBe(200)
-  await expect(page).toHaveURL(/\/dashboard$/)
-  await expect(portfolioTabs(page)).toBeVisible({ timeout: 60_000 })
 })

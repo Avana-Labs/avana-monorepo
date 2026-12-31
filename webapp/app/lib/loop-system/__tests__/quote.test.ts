@@ -96,7 +96,7 @@ describe("quoteLoop", () => {
     const quote = quoteLoop({ position, pool, prices, targetLeverage: 6.95, minHealthFactor: 1.05, maxLeverage: 7 })
     expect(quote.reachedTarget).toBe(false)
     expect(quote.steps).toHaveLength(LOOP_MAX_STEPS)
-    expect(quote.errors).toContain("This leverage needs more than 8 loop steps. Lower the target.")
+    expect(quote.errors).toContain("This leverage needs more than 8 steps. Lower the target.")
   })
 
   it("tops up an out-of-range NFT with one token: no swap when it holds only the debt token", () => {

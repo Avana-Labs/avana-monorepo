@@ -84,7 +84,7 @@ const DETAIL_TYPES: readonly DetailType[] = [
   { name: "Lend", list: "/earn", detailPrefix: "/earn/sandbox/" },
   { name: "Borrow pool", list: "/borrow", detailPrefix: "/borrow/sandbox/collateral/" },
   { name: "Borrow asset", list: "/borrow", detailPrefix: "/borrow/sandbox/borrowable/", reveal: /^Borrowable/ },
-  { name: "Loop", list: "/loop", detailPrefix: "/loop/sandbox/" },
+  { name: "Leverage", list: "/leverage", detailPrefix: "/leverage/sandbox/" },
 ]
 
 const SCREENS = [

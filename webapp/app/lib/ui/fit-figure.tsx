@@ -35,7 +35,7 @@ function textWidth(text: string, style: CSSStyleDeclaration, px: number): number
   return width
 }
 
-/** A figure that always fits its box, on one line and in full: it steps its size down, then drops its decimals, then goes compact ("$1,234,567.89", "$1,234,568", "$1.23M"). */
+/** A figure that always fits its box, on one line, at its size: whole ("$1,234,567.89"), else compact ("$1.23M"). */
 export function FitFigure({
   value,
   className,

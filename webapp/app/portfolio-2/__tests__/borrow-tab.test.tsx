@@ -86,13 +86,14 @@ function renderBorrowTab() {
 describe("Portfolio 2 Borrow tab", () => {
 
   // The room to borrow is collateral × collateral factor − debt: $18,240 × 70% − $8,900.
-  it("captions the collateral with what is left to borrow under its collateral factor", () => {
+  it("shows what is left to borrow under its collateral factor in its own column", () => {
     renderBorrowTab()
+    const table = screen.getAllByTestId("portfolio2-lp-table")[0]!
+    const headers = within(table).getAllByRole("columnheader").map((cell) => cell.textContent)
+    expect(headers.slice(0, 4)).toEqual(["Asset", "Collateral", "Available", "Debt"])
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
-    const caption = within(row).getByText("$3,868.00 available")
-    expect(caption.className).not.toContain("truncate")
-    expect(within(row).getByText("$18,240.00")).toBeTruthy()
-    expect(within(row).getByText("$8,900.00")).toBeTruthy()
+    // Each figure whole, its cents in grey.
+    for (const text of ["$18,240.00", "$3,868.00", "$8,900.00"]) expect(row.querySelector(`[data-full="${text}"]`)).toBeTruthy()
   })
 
   // $18,240 collateral, 70% collateral factor, 80% liquidation threshold, $8,900 GHO debt at 5%, 10% fee APR.
@@ -127,20 +128,34 @@ describe("Portfolio 2 Borrow tab", () => {
     try {
       renderBorrowTab()
       const row = screen.getAllByTestId("portfolio2-account-row")[0]!
-      expect(within(row).getByText("$8,900.00")).toBeTruthy()
+      expect(row.querySelector('[data-full="$8,900.00"]')).toBeTruthy()
       expect(screen.getByText("$15,900.00")).toBeTruthy()
-      const today = within(row).getByText(/today$/)
-      expect(today.textContent).toMatch(/^\+\$\d\.\d{2} today$/)
-      expect(today.querySelector("span")!.className).toContain("text-orange-600")
+      const today = row.querySelector(".text-orange-600")!
+      expect(today.textContent).toMatch(/^\+\$\d\.\d{2}$/)
+      expect(row.textContent).not.toContain("today")
       act(() => {
         vi.setSystemTime(new Date(2026, 11, 23, 12, 0, 0))
         vi.advanceTimersByTime(100)
       })
-      expect(within(row).getByText("$8,901.22")).toBeTruthy()
+      expect(row.querySelector('[data-full="$8,901.22"]')).toBeTruthy()
       expect(screen.getByText("$15,902.18")).toBeTruthy()
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it("shows no today line under a debt just borrowed, before it has accrued half a cent", () => {
+    const fresh = { ...debt("c", 18_240, 8_900, 1.74), accruedInterestUsd: 0 }
+    const groups = groupBorrowAccountsBySpoke([supply("c", 18_240, 1.74, 8_900)], [fresh], (id) => placements[id])
+    render(
+      <DisplayPreferencesProvider>
+        <BorrowTab groups={groups} loaded />
+      </DisplayPreferencesProvider>,
+    )
+    const row = screen.getAllByTestId("portfolio2-account-row")[0]!
+    expect(row.querySelector('[data-full="$8,900.00"]')).toBeTruthy()
+    expect(row.querySelector(".text-orange-600")).toBeNull()
+    expect(row.textContent).not.toContain("+$0.00")
   })
 
   it("greys an account's quoted borrow APY and drops the interest from its sentence when it owes nothing", () => {
@@ -190,28 +205,16 @@ describe("borrowTabTotals", () => {
   })
 })
 
-describe("Borrow tab beside loop debt", () => {
+describe("Borrow tab and Leverage debt", () => {
   const groups = () => groupBorrowAccountsBySpoke([supply("c", 18_240, Infinity, 0)], [], (id) => placements[id])
 
-  it("says the header's other debt is in loops, and opens the Loop tab", () => {
-    const onOpenLoops = vi.fn()
-    render(
-      <DisplayPreferencesProvider>
-        <BorrowTab groups={groups()} loaded loopDebtUsd={125_000} onOpenLoops={onOpenLoops} />
-      </DisplayPreferencesProvider>,
-    )
-    const note = screen.getByTestId("portfolio2-borrow-loop-debt")
-    expect(note).toHaveTextContent("Debt inside a loop is repaid from Loop.")
-    fireEvent.click(within(note).getByRole("button", { name: "Go to Loop" }))
-    expect(onOpenLoops).toHaveBeenCalledOnce()
-  })
-
-  it("says nothing when no loop holds debt", () => {
+  it("carries no line about the debt inside Leverage positions", () => {
     render(
       <DisplayPreferencesProvider>
         <BorrowTab groups={groups()} loaded />
       </DisplayPreferencesProvider>,
     )
-    expect(screen.queryByTestId("portfolio2-borrow-loop-debt")).toBeNull()
+    expect(screen.queryByText("Debt inside a Leverage position is repaid from Leverage.")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Go to Leverage" })).toBeNull()
   })
 })

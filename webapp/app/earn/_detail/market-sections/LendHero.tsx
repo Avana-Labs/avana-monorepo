@@ -93,7 +93,7 @@ export function LendHero(props: LendHeroProps) {
 
 function LendHeroView({ detail, leading, actions, className, hideIdentity = false }: LendHeroProps) {
   const { t } = useTranslation()
-  const metricTabs = React.useMemo(() => [t("Deposited"), t("Borrowed"), t("Utilization")], [t])
+  const metricTabs = React.useMemo(() => [t("Utilization"), t("Deposited"), t("Borrowed")], [t])
   const [activeMetricTab, setActiveMetricTab] = React.useState(metricTabs[0])
   React.useEffect(() => {
     setActiveMetricTab(metricTabs[0])
@@ -114,10 +114,10 @@ function LendHeroView({ detail, leading, actions, className, hideIdentity = fals
     const sampledFeed = detail.heroFeed ?? getLendMarketHeroFeed(detail.id)
     const suppliedFeed =
       liveSuppliedUsd !== undefined && liveSuppliedUsd > 0 ? withLiveTip(sampledFeed, liveSuppliedUsd) : sampledFeed
-    if (activeMetricTab === metricTabs[1]) {
+    if (activeMetricTab === metricTabs[2]) {
       return buildLendMetricFeed(detail.supplyBorrow.borrowed, "usdCompact", suppliedFeed)
     }
-    if (activeMetricTab === metricTabs[2]) {
+    if (activeMetricTab === metricTabs[0]) {
       return buildLendMetricFeed(detail.supplyBorrow.utilization, "percent", suppliedFeed, {
         headlineValue: `${fixedDigits(detail.supplyBorrow.utilization.aggregate ?? latestValue(detail.supplyBorrow.utilization.points) ?? 0, 2)}%`,
         valueFormat: "percent",
@@ -146,7 +146,7 @@ function LendHeroView({ detail, leading, actions, className, hideIdentity = fals
           height={310}
           showMeta={false}
           showEmptyRanges
-          hideIntradayRange={activeMetricTab !== metricTabs[0]}
+          hideIntradayRange={activeMetricTab !== metricTabs[1]}
           metricTabs={metricTabs}
           activeMetricTab={activeMetricTab}
           onMetricTabChange={setActiveMetricTab}

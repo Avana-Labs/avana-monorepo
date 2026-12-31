@@ -1,6 +1,12 @@
 "use client"
 
 import type { HTMLAttributes, ReactNode } from "react"
+import {
+  ASSET_CELL_GAP_CLASS,
+  TABLE_CAPTION_CLASS,
+  TABLE_CELL_CLASS,
+  TABLE_CELL_NUMERIC_CLASS,
+} from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
 export function MarketMobileCard({
@@ -28,19 +34,40 @@ export function MarketMobileCard({
   )
 }
 
+/**
+ * A phone card's head, the table's asset cell on the same scale: the 32px icon, then two lines, each shared between
+ * the asset (left) and the card's figure (right): name and value, caption and the value's caption. Each line splits its
+ * own width, so a long caption on the right ("Taux annuel des récompenses") sits beside a short one on the left and
+ * never cuts the name above it.
+ */
 export function MarketMobileCardHeader({
-  identity,
-  metric,
+  icon,
+  name,
+  caption,
+  value,
+  valueCaption,
   className,
 }: {
-  identity: ReactNode
-  metric?: ReactNode
+  icon: ReactNode
+  name: ReactNode
+  caption?: ReactNode
+  value: ReactNode
+  valueCaption: ReactNode
   className?: string
 }) {
   return (
-    <div className={cn("flex items-start justify-between gap-3", className)}>
-      <div className="min-w-0">{identity}</div>
-      {metric ? <div className="shrink-0 text-right">{metric}</div> : null}
+    <div className={cn("flex min-w-0 items-center", ASSET_CELL_GAP_CLASS, className)}>
+      <span className="flex shrink-0 items-center">{icon}</span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start justify-between gap-3">
+          <span className={cn("block min-w-0 truncate", TABLE_CELL_CLASS)}>{name}</span>
+          <span className={cn("shrink-0 text-right", TABLE_CELL_NUMERIC_CLASS)}>{value}</span>
+        </div>
+        <div className="flex items-start justify-between gap-3">
+          <span className={cn("block min-w-0 truncate", TABLE_CAPTION_CLASS)}>{caption}</span>
+          <span className={cn("shrink-0 text-right", TABLE_CAPTION_CLASS)}>{valueCaption}</span>
+        </div>
+      </div>
     </div>
   )
 }

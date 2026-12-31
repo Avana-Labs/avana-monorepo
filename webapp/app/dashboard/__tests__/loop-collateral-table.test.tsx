@@ -57,8 +57,8 @@ describe("LoopCollateralTable", () => {
   })
 
   it("builds the action hrefs from the market, the position and the return page", () => {
-    expect(loopPositionActionHref(rows[0]!, "deleverage", "/portfolio?tab=loop")).toBe("/loop/eth-usdt/deleverage")
-    expect(actionLinkState("/loop/eth-usdt/deleverage")).toEqual({ market: "eth-usdt--usdt", position: "demo-wallet:eth-usdt", return: "/portfolio?tab=loop" })
+    expect(loopPositionActionHref(rows[0]!, "deleverage", "/portfolio?tab=loop")).toBe("/leverage/sandbox/uniswap-v4-loop-blue-chip/eth-usdt?borrow=usdt&action=deleverage")
+    expect(actionLinkState("/leverage/sandbox/uniswap-v4-loop-blue-chip/eth-usdt?borrow=usdt&action=deleverage")).toEqual({ market: "eth-usdt--usdt", position: "demo-wallet:eth-usdt", return: "/portfolio?tab=loop" })
   })
 
   it("renders per-loop Net APY and live carry when apy terms are supplied", () => {

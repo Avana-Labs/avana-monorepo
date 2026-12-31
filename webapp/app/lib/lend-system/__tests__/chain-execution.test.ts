@@ -7,6 +7,7 @@ import type { LendHubAssetRef } from "@/app/lib/lend-system/chain-lend-refs"
 import type { LendTransactionIntent } from "@/app/lib/lend-system/contracts"
 import { emptyLendSystemState } from "@/app/lib/lend-system/market-hydration"
 import { DEFAULT_FEE_RULES } from "@/convex/lib/fees"
+import { BATCH_OVERHEAD_GAS_UNITS, TRANSACTION_BASE_GAS, liveActionGasUnits } from "@/app/lib/routers/live-gas"
 
 const WALLET = getAddress("0x00000000000000000000000000000000000000c1")
 const USDC = getAddress("0x00000000000000000000000000000000000000e1")
@@ -252,6 +253,34 @@ describe("executeLendOnChain from a wallet with a call queue", () => {
     expect(batches[0]!.map((c) => c.to)).toEqual([SPOKE_A, USDC, ACTION_ROUTER, SPOKE_A])
     const supply = decodeFunctionData({ abi: avanaActionRouterAbi, data: batches[0]![2]!.data })
     expect((supply.args[4] as { signature: Hex }).signature).toBe("0x")
+  })
+
+  it("reads the review's network fee from the very batch the wallet is sent, sending and signing nothing", async () => {
+    const h = harness({}, { managerApproved: false })
+    h.deps.hubAssets = () => [{ ...asset, lendReserves: [asset.lendReserves[0]!] }]
+    const { deps, batches } = queued(h.deps, "atomic")
+    await executeLendOnChain(deps, deposit)
+
+    const simulated: (readonly { to: Address; data: Hex }[])[] = []
+    const chain = {
+      ...h.deps.chain(),
+      simulateCalls: vi.fn(async ({ calls }: { calls: readonly { to: Address; data: Hex }[] }) => {
+        simulated.push(calls)
+        return { ok: true as const, data: "0x" as const, gasUsed: 0n, gasUsedByCall: calls.map(() => 100_000n) }
+      }),
+    }
+    const units = await liveActionGasUnits({
+      account: WALLET,
+      run: (wallet) => executeLendOnChain({ ...h.deps, chain: () => chain, wallet }, deposit),
+      chain: () => chain,
+      callMode: async () => "atomic",
+    })
+    expect(simulated).toEqual([batches[0]!.map(({ to, data }) => ({ to, data }))])
+    expect(units).toBe(4 * 100_000 - 3 * TRANSACTION_BASE_GAS + BATCH_OVERHEAD_GAS_UNITS)
+    // Only the send above reached the wallet.
+    expect(batches).toHaveLength(1)
+    expect(h.signed).toEqual([])
+    expect(h.sent).toEqual([])
   })
 
   it("withdraws in one window with no signature, the manager set and revoked in the same batch", async () => {

@@ -4,9 +4,14 @@ import { withFeedTip } from "@/app/lib/chart-feeds"
 import type { LendPageData } from "@/app/lib/data/providers/lend/types"
 import type { LendMarketDetail } from "@/app/lib/lend-detail/types"
 import { formatPercent } from "@/app/lib/format"
-import { alignRiskPremiumYield, alignRiskSupplyApyMetric, withBaseDepositApy } from "@/app/lib/lend-detail/detail-base"
+import {
+  alignRiskPremiumYield,
+  alignRiskSupplyApyMetric,
+  moveRiskHubUtilization,
+  withBaseDepositApy,
+} from "@/app/lib/lend-detail/detail-base"
 import { earnMarketApyFigures } from "./earn-apy"
-import { formatTokenQuantity } from "./read-model"
+import { formatTokenQuantity, shownAvailableUsd } from "./read-model"
 
 /** `amountUsd` states a deposit in dollars where its tokens are not read yet; the row's own price turns it into tokens. */
 export type OwnDeposit = { marketId: string; amount: number; amountUsd?: number }
@@ -118,6 +123,17 @@ function withLatest(series: Series, value: number): Series {
 
 const finite = (value: number | null | undefined): value is number => typeof value === "number" && Number.isFinite(value)
 
+/** Available Liquidity at the price the page shows, as the Earn row reprices it, so the two never differ. */
+export function withShownAvailableDetail(detail: LendMarketDetail, priceUsd: number | undefined): LendMarketDetail {
+  const availableUsd = shownAvailableUsd(detail.row, priceUsd)
+  if (!finite(availableUsd)) return detail
+  return {
+    ...detail,
+    row: { ...detail.row, availableLiquidityUsd: availableUsd },
+    quickStats: detail.quickStats.map((stat) => (stat.id === "available" ? { ...stat, value: formatCompactUsd(availableUsd) } : stat)),
+  }
+}
+
 export function withOwnDepositDetail(detail: LendMarketDetail, amount: number, priceUsd: number | undefined): LendMarketDetail {
   const row = detail.row
   const price = finite(priceUsd) && priceUsd > 0 ? priceUsd : finite(row.assetPriceUsd) && row.assetPriceUsd > 0 ? row.assetPriceUsd : 0
@@ -144,6 +160,7 @@ export function withOwnDepositDetail(detail: LendMarketDetail, amount: number, p
       ? detail.quickStats.map((stat) => (stat.id === "available" ? { ...stat, value: formatCompactUsd(availableUsd) } : stat))
       : detail.quickStats,
     utilizationPct,
+    risk: moveRiskHubUtilization(detail.risk, detail.utilizationPct, utilizationPct),
     supplyBorrow: {
       ...detail.supplyBorrow,
       supplied: withLatest(detail.supplyBorrow.supplied, suppliedUsd),
@@ -168,6 +185,29 @@ export function lendRatesOf(
     })
   }
   return rates
+}
+
+/** A session's Lend markets at the given rates, keyed by market id; a market with no rate keeps its own. */
+export function withLendMarketRates<M extends LendRate>(
+  markets: Readonly<Record<string, M>>,
+  rates: ReadonlyMap<string, LendRate>,
+): Readonly<Record<string, M>> {
+  if (rates.size === 0) return markets
+  const next: Record<string, M> = {}
+  for (const [id, market] of Object.entries(markets)) {
+    const rate = rates.get(id.toLowerCase())
+    if (!rate) {
+      next[id] = market
+      continue
+    }
+    const { riskPremiumApy: _own, ...rest } = market
+    next[id] = {
+      ...rest,
+      supplyApy: rate.supplyApy,
+      ...(rate.riskPremiumApy != null ? { riskPremiumApy: rate.riskPremiumApy } : {}),
+    } as M
+  }
+  return next
 }
 
 export function withLendRates(page: LendPageData, rates: ReadonlyMap<string, LendRate>): LendPageData {

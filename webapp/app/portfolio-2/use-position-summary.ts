@@ -76,7 +76,7 @@ export function usePositionSummary() {
     { key: "borrow", label: "Borrow", count: pledged.length, usd: borrowValueUsd },
     {
       key: "loop",
-      label: "Loop",
+      label: "Leverage",
       count: loopRows.length,
       usd: sum(loopRows.map((row) => row.position.collateralValueUsd - row.position.debtValueUsd)),
     },

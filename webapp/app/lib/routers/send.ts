@@ -41,6 +41,14 @@ export class AtomicBatchRefusedError extends Error {
   }
 }
 
+/** A wallet that sends nothing was handed the action's calls (`RouterWallet.capture`): nothing went to the wallet. */
+export class CallsCapturedError extends Error {
+  constructor() {
+    super("The calls were read, not sent.")
+    this.name = "CallsCapturedError"
+  }
+}
+
 /** The plain call of a queued one, as the wallet and the node take it. */
 function plain({ to, data, value, gas }: QueuedCall): RouterCall {
   return { to, data, ...(value !== undefined ? { value } : {}), ...(gas !== undefined ? { gas } : {}) }
@@ -58,6 +66,11 @@ export async function sendRouterCall(args: SendArgs): Promise<SentRouterCall> {
   // Drained here, so a queue never outlives its action.
   const queued = batch ? batch.queued.splice(0) : []
   const after = batch ? batch.after.splice(0) : []
+  // The review's network fee: the same calls this send would put in front of the wallet, and nothing sent.
+  if (args.wallet.capture) {
+    args.wallet.capture([...queued.map(plain), args.call, ...after])
+    throw new CallsCapturedError()
+  }
   // Another transaction of this wallet still pending (a swap sent from a second tab) changes what this one lands on:
   // wait for it, so the simulation right below runs on that state and a call that would revert is never sent.
   await args.chain.settlePending?.(args.wallet.account)

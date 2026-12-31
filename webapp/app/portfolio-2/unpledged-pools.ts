@@ -3,7 +3,8 @@
 import { useMemo } from "react"
 import { poolIdForRow } from "@/app/dashboard/dashboard-wallet-tab"
 import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
-import { borrowLimits } from "@/app/lib/borrow-system/borrow-limits"
+import { shownMaxLtvPct } from "@/app/lib/borrow-market-rows"
+import { borrowLimits, maxBorrowLtv } from "@/app/lib/borrow-system/borrow-limits"
 import { availableToBorrowUsd } from "@/app/lib/borrow-system/dashboard-selectors"
 import type { BorrowSystemState } from "@/app/lib/borrow-system/model/types"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
@@ -19,7 +20,7 @@ export type UnpledgedPool = { row: DashboardWalletBalanceRow; marketId: string; 
 const usd6 = (value: number) => BigInt(Math.max(0, Math.round(value * 1_000_000)))
 const wadToNumber = (value: bigint) => Number(value) / 1e18
 
-/** What pledging `valueUsd` of LP into a market adds to "Available to borrow": the borrow form's own limits (a health factor of 1.10, within the borrowing power), so this figure, the form's Max and the pledged account agree. */
+/** What pledging `valueUsd` of LP into a market adds to "Available to borrow": the borrow form's own limits (a health factor of 1.10, within the borrowing power), never above the shown Max LTV × the value. */
 export function pledgeBorrowUsd(
   state: BorrowSystemState | undefined,
   walletId: string,
@@ -28,17 +29,23 @@ export function pledgeBorrowUsd(
 ): number | null {
   const market = state?.markets[marketId]
   if (!state || !market || !(valueUsd > 0)) return null
+  const { collateralFactorWad, liquidationThresholdWad } = market.riskConfig
+  // Never above the Max LTV the row shows (rounded down) × the value.
+  const capUsd =
+    (shownMaxLtvPct(maxBorrowLtv(wadToNumber(collateralFactorWad) * 100, wadToNumber(liquidationThresholdWad) * 100)) / 100) * valueUsd
   if (state.accounts[walletId]) {
     const now = availableToBorrowUsd(state, walletId, marketId)
-    return Math.max(0, availableToBorrowUsd(state, walletId, marketId, usd6(valueUsd)) - now)
+    return Math.min(capUsd, Math.max(0, availableToBorrowUsd(state, walletId, marketId, usd6(valueUsd)) - now))
   }
-  const { collateralFactorWad, liquidationThresholdWad } = market.riskConfig
-  return borrowLimits({
-    liquidationValueUsd: valueUsd * wadToNumber(liquidationThresholdWad),
-    debtUsd: 0,
-    borrowPowerUsd: valueUsd * wadToNumber(collateralFactorWad),
-    liquidityUsd: null,
-  }).safeUsd
+  return Math.min(
+    capUsd,
+    borrowLimits({
+      liquidationValueUsd: valueUsd * wadToNumber(liquidationThresholdWad),
+      debtUsd: 0,
+      borrowPowerUsd: valueUsd * wadToNumber(collateralFactorWad),
+      liquidityUsd: null,
+    }).safeUsd,
+  )
 }
 
 export function unpledgedPools(

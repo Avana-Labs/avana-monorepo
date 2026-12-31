@@ -216,8 +216,8 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
         >
           <defs>
             <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="hsl(var(--brand))" stopOpacity={0.18} />
-              <stop offset="100%" stopColor="hsl(var(--brand))" stopOpacity={0} />
+              <stop offset="0%" stopColor="hsl(var(--brand-light))" stopOpacity={0.4} />
+              <stop offset="100%" stopColor="hsl(var(--brand-light))" stopOpacity={0} />
             </linearGradient>
           </defs>
 

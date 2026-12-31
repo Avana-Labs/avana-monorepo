@@ -5,8 +5,6 @@ import Image from "next/image"
 import Link from "next/link"
 import { TokenIcon } from "@/app/components/token-icon"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
-import { MobileDetailActionBar } from "@/app/components/detail-page-primitives"
-import { PhoneActionPair } from "@/app/components/phone-action-pair"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { NetworkModeId } from "@/app/lib/network-mode/modes"
@@ -15,6 +13,7 @@ import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { STAT_LABEL_CLASS, STAT_VALUE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
+import { EarnPhoneBar } from "./earn-phone-bar"
 
 export function ghoSavingsShown(gho: LendFeaturedGho, _mode?: NetworkModeId | null): LendFeaturedGho {
   return gho
@@ -99,7 +98,7 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
             </div>
           </dl>
         </div>
-        {/* The primary CTA in brand cyan with white text, as every other primary button (it was GHO green).
+        {/* The primary CTA in brand purple with white text, as every other primary button (it was GHO green).
             Below lg it is the pinned bottom bar's (the phone rule: no buttons in cards). */}
         <Link
           href={depositHref}
@@ -109,10 +108,9 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
         </Link>
       </div>
     </section>
-    {/* Phones and tablets: the page's main action, GHO's deposit, in the one pinned bottom bar. */}
-    <MobileDetailActionBar>
-      <PhoneActionPair main={{ key: "deposit", label: "Deposit", href: depositHref }} more={[]} />
-    </MobileDetailActionBar>
+    {/* Phones and tablets: the page's main action, GHO's deposit, in the one pinned bottom bar, with Withdraw once
+        the wallet holds a deposit. */}
+    <EarnPhoneBar depositHref={depositHref} />
     </>
   )
 }

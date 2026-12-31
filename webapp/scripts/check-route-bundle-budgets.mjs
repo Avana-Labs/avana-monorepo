@@ -21,9 +21,9 @@ export const ROUTE_BUDGETS = {
   "borrow/[network]/borrowable/[spoke]/[token]/page": 495 * KiB, // 480
   // 560 on CI (was 451); back toward 465 is open work.
   "actions/[action]/page": 580 * KiB,
-  // Loop: not measured yet (no baseline build yet); set at the Lend/Borrow equivalents, lower after the first build.
-  "loop/page": 430 * KiB,
-  "loop/[network]/[spoke]/[pair]/page": 490 * KiB,
+  // Leverage: not measured yet (no baseline build yet); set at the Lend/Borrow equivalents, lower after the first build.
+  "leverage/page": 430 * KiB,
+  "leverage/[network]/[spoke]/[pair]/page": 490 * KiB,
   // First measured on CI on 3 Dec 2026 (485 and 546), over the 455 and 460 first guesses; back toward those is open work.
   "umbrella/page": 500 * KiB,
   "rewards/page": 565 * KiB,

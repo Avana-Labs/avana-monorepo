@@ -3,6 +3,12 @@ import type { ProtocolParameterRow } from "@/app/lib/borrow-detail/protocol-para
 import { formatMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { plainFigure } from "@/app/lib/currency/locale-digits"
 import { reserveChangeName } from "@/app/lib/detail-page/governance-display"
+import { LIQUIDATION_BONUS_HELP } from "./metric-help"
+import { BORROW_CAP_STAT } from "./pool-key-stats"
+import {
+  LIQUIDATION_THRESHOLD_CAP_PCT,
+  liquidationThresholdPctFromMaxLtvPct as sandboxLiquidationThresholdPct,
+} from "@sandbox/app/lib/borrow-system/liquidation-threshold"
 
 type ParameterInput = Pick<ProtocolParameterRow, "id" | "label" | "value"> | Pick<QuickStat, "id" | "label" | "value">
 type GovernanceParameters = NonNullable<AboutCard["governanceParameters"]>
@@ -63,7 +69,7 @@ const LEND_RISK_PARAMETERS = [
     id: "collateralFactor",
     label: MAX_LTV_LABEL,
     aliases: ["collateral factor", "max ltv", "ltv"],
-    description: "Maximum percentage of an asset's value that can be borrowed against",
+    description: "Maximum percentage of an asset's value that can be borrowed against.",
     fallback: "—",
   },
   {
@@ -71,22 +77,21 @@ const LEND_RISK_PARAMETERS = [
     id: "liquidationPenalty",
     label: LIQUIDATION_BONUS_LABEL,
     aliases: ["liquidation bonus", "liquidation penalty", "max liquidation bonus"],
-    description:
-      "The bonus a liquidator receives. A range runs from the bonus near a health factor of 1.00 up to the max bonus set by governance.",
+    description: LIQUIDATION_BONUS_HELP,
     fallback: "—",
   },
   {
     id: "depositCapacity",
     label: "Deposit capacity",
     aliases: ["deposit capacity", "supply cap"],
-    description: "Maximum total deposits allowed before the cap is reached",
+    description: "Maximum total deposits allowed before the cap is reached.",
     fallback: "—",
   },
   {
     id: "borrowCapacity",
     label: "Borrow capacity",
     aliases: ["borrow capacity", "borrow cap"],
-    description: "Maximum total borrows allowed before the cap is reached",
+    description: "Maximum total borrows allowed before the cap is reached.",
     fallback: "—",
   },
 ] as const
@@ -145,7 +150,8 @@ function pickParameter(
       id: spec.id,
       label: spec.label,
       value: found.value,
-      description: found.description ?? spec.description,
+      // The page's own explanation, never the one a source reports: a term reads the same everywhere on the page.
+      description: spec.description,
       href: found.href,
       status: found.status,
     }
@@ -156,6 +162,41 @@ function pickParameter(
     value: spec.fallback,
     description: spec.description,
   }
+}
+
+type ChangelogEntry = GovernanceParameters["changelog"][number]
+
+const newestFirst = (a: ChangelogEntry, b: ChangelogEntry) => (b.at ?? 0) - (a.at ?? 0) || b.date.localeCompare(a.date)
+
+/**
+ * The Sandbox's liquidation line follows its collateral factor (10 points above it, capped): its recorded "Liquidation
+ * threshold" changes move by the same step, so the newest reads where the page says liquidation starts ("Liquidation
+ * at 86.50%"), never an older line beside it. `shown` and `recorded` are the same changes in the same order.
+ */
+function sandboxLiquidationOnPageScale(
+  shown: ChangelogEntry[],
+  recorded: readonly ChangelogEntry[],
+  naming: GovernanceNaming,
+): ChangelogEntry[] {
+  if (!naming.collateralFactorApart) return shown
+  const fresh = (name: Set<string> | string) => (entry: ChangelogEntry) => {
+    const key = entry.parameter.trim().toLowerCase()
+    return !entry.onPageScale && (typeof name === "string" ? key === name : name.has(key))
+  }
+  const factor = percentOf(recorded.filter(fresh(COLLATERAL_FACTOR_ALIASES)).sort(newestFirst)[0]?.current)
+  const thresholds = recorded.filter(fresh("liquidation threshold"))
+  const newest = percentOf([...thresholds].sort(newestFirst)[0]?.current)
+  if (factor == null || newest == null) return shown
+  const step = sandboxLiquidationThresholdPct(factor) - newest
+  const moved = (value: string) => {
+    const pct = percentOf(value)
+    return pct == null ? value : `${Math.min(Math.max(pct + step, 0), LIQUIDATION_THRESHOLD_CAP_PCT).toFixed(2)}%`
+  }
+  return shown.map((entry, index) =>
+    thresholds.includes(recorded[index]!)
+      ? { ...entry, previous: moved(entry.previous), current: moved(entry.current), onPageScale: true }
+      : entry,
+  )
 }
 
 export function normalizeGovernanceParameters(
@@ -193,19 +234,29 @@ export function normalizeGovernanceParameters(
         ? parameter
         : { ...parameter, id: "maxLtv", value: derivedMaxLtv?.value ?? maxLtvParameterValue(parameter.value, threshold?.value) ?? parameter.value },
     )
-    .map((parameter) => (pledge && parameter.label === "Deposit capacity" ? { ...parameter, label: "Pledge capacity", description: "Maximum total pledged collateral allowed before the cap is reached" } : parameter))
+    .map((parameter) => (pledge && parameter.label === "Deposit capacity" ? { ...parameter, label: "Pledge capacity", description: "Maximum total pledged collateral allowed before the cap is reached." } : parameter))
+    // The pool's borrow cap reads as Key Statistics explains it.
+    .map((parameter) => (pledge && parameter.id === "borrowCapacity" ? { ...parameter, description: BORROW_CAP_STAT.tooltip } : parameter))
 
   // The rich governance changelog (services/convex `parameterChanges`): real previous → current transitions with source/executor/category. This is the authoritative changelog and drives the paginated detail table.
-  const fromGovernance =
-    about.governanceParameters?.changelog
-      .filter((entry) => !isIrmLabel(entry.parameter))
-      .map((entry) => {
+  const recorded = about.governanceParameters?.changelog.filter((entry) => !isIrmLabel(entry.parameter)) ?? []
+  const fromGovernance = sandboxLiquidationOnPageScale(
+    recorded.map((entry) => {
+        // Already shown (a page normalizes the list twice): a collateral factor is never divided by 1.10 again (75% → 68% → 61%).
+        if (entry.onPageScale) return entry
         const parameter = pledgeName(changelogParameterName(entry.parameter, naming), set)
-        // A chain listing records its ltv, the collateral factor, as "Max LTV": show the borrow limit the page shows.
+        // A chain listing records its ltv, the collateral factor, as "Max LTV", and the Sandbox's collateral factor
+        // changes are its Max LTV's: both show the borrow limit the page shows (76.50% reads "69%", as Max LTV does).
         const listed = parameter === MAX_LTV_LABEL && !naming.collateralFactorApart
+        const sandboxFactor = naming.collateralFactorApart && COLLATERAL_FACTOR_ALIASES.has(entry.parameter.trim().toLowerCase())
         const shown = (value: string) => maxLtvParameterValue(value) ?? value
-        return listed ? { ...entry, parameter, previous: shown(entry.previous), current: shown(entry.current) } : { ...entry, parameter }
-      }) ?? []
+        return listed || sandboxFactor
+          ? { ...entry, parameter: MAX_LTV_LABEL, previous: shown(entry.previous), current: shown(entry.current), onPageScale: true }
+          : { ...entry, parameter }
+    }),
+    recorded,
+    naming,
+  )
 
   const fromHistory = about.history.map((entry, index) => ({
     id: `${entry.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${index}`,

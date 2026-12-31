@@ -3,19 +3,34 @@
 export { ASK_AI_SUGGESTIONS, askAISuggestionsFor } from "./ask-ai-suggestions"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { canFocusTypingOnOpen } from "@/app/lib/ui/typing-focus"
-import { AskAIToolActivity, type AskAIToolStep } from "./ask-ai-tool-activity"
+import { AskAIPlanChecklist, AskAIToolActivity, type AskAIPlanStep, type AskAIToolStep } from "./ask-ai-tool-activity"
+import { AskAIReasoningRow, type AskAIReasoning } from "./ask-ai-reasoning"
+import { AskAIAnswerContext, type AskAICitedSource } from "./ask-ai-answer-blocks"
+import { AskAIAnswerChartCard } from "./ask-ai-answer-chart"
+import type { AskAIAnswerChart } from "../answer-charts"
+import { AskAIReadAloudButton } from "./ask-ai-read-aloud"
+import {
+  addAskAIMention,
+  AskAIMentionChips,
+  AskAIMentionPicker,
+  matchMentions,
+  mentionQueryAt,
+  useMentionCandidates,
+  type AskAIMention,
+} from "./ask-ai-mentions"
 import { AskAIImageViewer, useImageViewer } from "./ask-ai-image-viewer"
 import { publishAskAIContextUsage } from "./ask-ai-environment-store"
 import { AskAIActionProposal, type AskAIProposal } from "./ask-ai-action-proposal"
 import { ASK_AI_PROPOSAL_PENDING_EVENT, AskAIVoiceBar, AskAIVoiceButton, useVoiceInput } from "./ask-ai-voice"
 import { ASK_AI_COMPOSE_EVENT, AskAIPositionChip, AskAISettingsMenu } from "./ask-ai-side-panel"
+export { AskAISpeedSwitch } from "./ask-ai-speed-switch"
 import { type ThreadMessage, ThreadPrimitive } from "@assistant-ui/react"
 import { useMutation } from "convex/react"
 import Link from "next/link"
 import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, FileText, MoreHorizontal, RefreshCw, Square, ThumbsDown, ThumbsUp, X } from "lucide-react"
 import { AskAIChatMenu, type AskAIChatActions, type AskAIChatRef } from "./ask-ai-chat-menu"
 import { splitAskAIFollowUp } from "../follow-up"
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react"
 import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
@@ -33,7 +48,6 @@ import { ASK_AI_CONFIG } from "@/convex/lib/askAI/config"
 import { Chart } from "@/components/elements/chart"
 import { ErrorState } from "@/components/elements/error-state"
 import { AskAIPausedNote } from "./ask-ai-paused-note"
-import { FeedbackDialog } from "@/components/elements/feedback-dialog"
 import {
   Composer as ElementComposer,
   ComposerActions,
@@ -41,6 +55,7 @@ import {
   ComposerToolbar,
 } from "@/components/elements/composer"
 import { ThinkingIndicator } from "@/components/elements/thinking-indicator"
+import { KEYBOARD_FIELD_RING_CLASS, keyboardFieldRingProps } from "@/app/lib/ui/keyboard-field-ring"
 import { AskAIThreadSkeleton } from "./ask-ai-skeleton"
 import { readAskAIEarlyText, resumeAskAIEarlyInput, takenAskAIEarlyText } from "./ask-ai-early-text"
 import { ASK_AI_GREETING_CLASS, ASK_AI_WELCOME_CLASS } from "./ask-ai-frame"
@@ -61,13 +76,35 @@ import { cn } from "@/lib/utils"
 import { AskAIStarterRows } from "./ask-ai-starter-rows"
 import { ASK_AI_ANSWER_ATTR, ASK_AI_QUOTE_EVENT, AskAIQuoteBlock, AskAIQuoteButton, formatAskAIQuotes, splitAskAIQuotes } from "./ask-ai-quote"
 import { AskAISidebarGlyph } from "./ask-ai-rail"
-import { MARKDOWN_TABLE, UNFINISHED_TABLE } from "./ask-ai-markdown-table"
+import { WRITTEN_TABLE, cardMayTakeTable } from "./ask-ai-markdown-table"
+import { AskAIEnter, askAIPartKeys } from "./ask-ai-enter"
 import { AskCardIcons, marketIcons } from "./ask-ai-card"
 import { AskAIFinancialResultCard, type AskAIFinancialResult } from "./ask-ai-financial-result-card"
 import type { AskAiRun } from "@/convex/lib/askAI/modeRun"
 import { askAIQuestionTops, askAITableUnderPill, isAskAIThreadAtBottom, previousAskAIQuestionTop } from "./ask-ai-phone-scroll"
 
-const FEEDBACK_REASONS = ["Incorrect", "Outdated data", "Not helpful", "Missing context", "Unsafe", "Other"]
+
+/** Answers marked helpful on this device: the pressed thumb's first paint on a reload, until the server's feedback (the same on every device) is read. */
+const HELPFUL_KEY = "avana.ask-ai.helpful"
+function readHelpful(): string[] {
+  try {
+    const ids: unknown = JSON.parse(window.localStorage.getItem(HELPFUL_KEY) ?? "[]")
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : []
+  } catch {
+    return []
+  }
+}
+function wasMarkedHelpful(messageId: string): boolean {
+  return typeof window !== "undefined" && readHelpful().includes(messageId)
+}
+function rememberHelpful(messageId: string, helpful: boolean) {
+  try {
+    const rest = readHelpful().filter((id) => id !== messageId)
+    window.localStorage.setItem(HELPFUL_KEY, JSON.stringify(helpful ? [...rest, messageId].slice(-200) : rest))
+  } catch {
+    // Storage off: the thumb stays pressed until the page reloads.
+  }
+}
 
 
 // User-facing error copy, keyed by the ConvexError `code` thrown server-side. Never surface raw error text (it can leak function paths / request ids).
@@ -322,15 +359,6 @@ export function DirectUserMessage({ message }: { message: ThreadMessage }) {
   )
 }
 
-function UnverifiedFigures({ figures }: { figures: string[] }) {
-  const { t } = useTranslation()
-  return (
-    <p className="text-[12px] leading-4 text-muted-foreground" data-testid="ask-ai-unverified">
-      {t("Not found in your data, check before relying on it: {figures}").replace("{figures}", figures.join(", "))}
-    </p>
-  )
-}
-
 function SourcesPart({ sources }: { sources: Source[] }) {
   const [open, setOpen] = useState(false)
   return <Sources sources={sanitizeAskAISources(sources)} open={open} onOpenChange={setOpen} className="max-w-none" />
@@ -373,6 +401,9 @@ function DirectAssistantPart({
   if (part.type === "text")
     return <StreamingText text={part.text} streaming={Boolean(streaming)} revealKey={revealKey} onPlayingChange={onPlayingChange} />
   if (part.type !== "data") return null
+  if (part.name === "reasoning") return <AskAIReasoningRow reasoning={part.data as AskAIReasoning} streaming={Boolean(streaming)} />
+  if (part.name === "plan") return <AskAIPlanChecklist steps={part.data as AskAIPlanStep[]} streaming={Boolean(streaming)} />
+  if (part.name === "answer-chart") return <AskAIAnswerChartCard chart={part.data as AskAIAnswerChart} />
   if (part.name === "tool-activity")
     return <AskAIToolActivity steps={part.data as AskAIToolStep[]} streaming={Boolean(streaming)} />
   if (part.name === "financial-result") return <AskAIFinancialResultCard result={part.data as AskAIFinancialResult} />
@@ -395,7 +426,6 @@ function DirectAssistantPart({
     )
   }
   if (part.name === "sources") return <SourcesPart sources={part.data as Source[]} />
-  if (part.name === "unverified") return <UnverifiedFigures figures={part.data as string[]} />
   if (part.name === "retrieval") {
     const data = part.data as { query: string; chunks: RetrievalChunk[] }
     return (
@@ -422,7 +452,7 @@ function Choices({ choices, onPick }: { choices: string[]; onPick: (choice: stri
           className="inline-flex h-9 max-w-full items-center gap-2 rounded-full border border-border pe-3 ps-2 text-[13px] font-medium text-foreground transition-colors hover:bg-hover"
         >
           <span className="flex shrink-0 scale-75 empty:hidden">
-            <AskCardIcons symbols={marketIcons(choice)} />
+            <AskCardIcons symbols={marketIcons(choice)} hug />
           </span>
           <span className="truncate">{choice}</span>
         </button>
@@ -434,7 +464,7 @@ function Choices({ choices, onPick }: { choices: string[]; onPick: (choice: stri
 function isRenderableAssistantPart(part: ThreadMessage["content"][number]) {
   if (part.type === "text") return part.text.trim().length > 0
   if (part.type !== "data") return false
-  return ["tool-activity", "financial-result", "action-proposal", "mode-run", "chart", "aave-apy", "price-chart", "sources", "retrieval", "unverified"].includes(part.name)
+  return ["reasoning", "plan", "tool-activity", "financial-result", "action-proposal", "mode-run", "chart", "answer-chart", "aave-apy", "price-chart", "sources", "retrieval"].includes(part.name)
 }
 
 function waitsInLine(message: ThreadMessage): boolean {
@@ -495,12 +525,18 @@ function DirectAssistantMessage({
   const [mountedAt] = useState(() => Date.now())
   const live = latest && message.createdAt instanceof Date && mountedAt - message.createdAt.getTime() < LIVE_CARD_MS
   const submitFeedback = useMutation(api.askAI.submitFeedback)
-  const [feedbackOpen, setFeedbackOpen] = useState(false)
-  const [selected, setSelected] = useState<string[]>([])
-  const [note, setNote] = useState("")
-  const [sent, setSent] = useState(false)
   const [copied, setCopied] = useState(false)
-  const [helpful, setHelpful] = useState(false)
+  // The thumb pressed: this tab's click first, else the server's stored feedback (the same on any device), else this
+  // device's note while the saved parts are still being read.
+  const stored = (message.metadata?.custom as { feedback?: "helpful" | "reported" | null } | undefined)?.feedback
+  const [helpfulClick, setHelpfulClick] = useState<boolean | null>(null)
+  const [markedHere] = useState(() => wasMarkedHelpful(message.id))
+  const helpful = helpfulClick ?? (stored !== undefined ? stored === "helpful" : markedHere)
+  // This tab's thumbs-down (helpfulClick false) or the server's stored one.
+  const reported = helpfulClick === false || (helpfulClick !== true && stored === "reported")
+  useEffect(() => {
+    if (stored !== undefined) rememberHelpful(message.id, stored === "helpful")
+  }, [message.id, stored])
   const [playing, setPlaying] = useState(() => message.status?.type === "running")
   const copyResetRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => void (copyResetRef.current && clearTimeout(copyResetRef.current)), [])
@@ -527,36 +563,69 @@ function DirectAssistantMessage({
   const tableReplaced = content.some(
     (part) => part.type === "data" && part.name === "financial-result" && (part.data as { replacesTable?: boolean }).replacesTable,
   )
-  // A card may take a table's place when the answer is saved, so no table is drawn before then.
   const unsaved = status?.type === "running" || (message.metadata?.custom as { saving?: boolean } | undefined)?.saving === true
-  const tables = unsaved ? UNFINISHED_TABLE : tableReplaced ? MARKDOWN_TABLE : null
+  // A table fills in row by row as it is written (ask-ai-reveal.ts settleMarkdown draws its whole rows). One a card
+  // may take the place of once the answer is saved (its rows lead with markets, or it lists proposals) waits until
+  // then, so it is never drawn and then swapped for the card.
+  const dropTable = tableReplaced
+    ? () => ""
+    : unsaved
+      ? (block: string) => (cardMayTakeTable(block, (name) => marketIcons(name).length > 0) ? "" : block)
+      : null
+  // Cards arrive gently only in a reply this page saw written; history shows as it is.
+  const [entering] = useState(unsaved)
   const renderableContent = (
-    tables
-      ? content.map((part) => (part.type === "text" ? { ...part, text: part.text.replace(tables, "").trim() } : part))
+    dropTable
+      ? content.map((part) => {
+          if (part.type !== "text") return part
+          const text = part.text.replace(WRITTEN_TABLE, dropTable)
+          return text === part.text ? part : { ...part, text: text.trim() }
+        })
       : content
   ).filter(isRenderableAssistantPart)
   // Cards and tables under the reply wait for its words to reach them.
   const textAt = renderableContent.findLastIndex((part) => part.type === "text")
   const shownContent = playing && textAt >= 0 ? renderableContent.slice(0, textAt + 1) : renderableContent
+  const partKeys = askAIPartKeys(shownContent)
+  // Only a plan so far: the live indicator stays under it until the first step or word.
+  const planOnly =
+    status?.type === "running" && renderableContent.length > 0 && renderableContent.every((part) => part.type === "data" && part.name === "plan")
+  const citedSources = useMemo(
+    () =>
+      content.flatMap((part) =>
+        part.type === "data" && part.name === "sources" ? (sanitizeAskAISources(part.data as unknown[]) as AskAICitedSource[]) : [],
+      ),
+    [content],
+  )
+  const answerContext = useMemo(() => ({ sources: citedSources, ...(onFollowUp ? { onPick: onFollowUp } : {}) }), [citedSources, onFollowUp])
   return (
     <div className="group/msg px-2 text-[15px] leading-[25px] tracking-normal text-foreground md:text-[16px] md:leading-[26px]" {...{ [ASK_AI_ANSWER_ATTR]: "" }}>
+      <AskAIAnswerContext.Provider value={answerContext}>
       <div className="flex flex-col gap-4" aria-live="polite" aria-atomic="false">
         {renderableContent.length === 0 && !failed ? (
           // Keep the live indicator for all of them so the chat never shows a blank turn.
           <ThinkingIndicatorLive since={thinkingSince} label={waitsInLine(message) ? "One moment." : undefined} />
         ) : (
-          shownContent.map((part, index) => (
-            <DirectAssistantPart
-              key={`${part.type}-${index}`}
-              part={part}
-              streaming={message.status?.type === "running"}
-              live={live}
-              onPick={onFollowUp}
-              revealKey={`${messageRenderKey(message)}:${index}`}
-              onPlayingChange={part.type === "text" ? setPlaying : undefined}
-            />
-          ))
+          shownContent.map((part, index) => {
+            const drawn = (
+              <DirectAssistantPart
+                part={part}
+                streaming={message.status?.type === "running"}
+                live={live}
+                onPick={onFollowUp}
+                revealKey={`${messageRenderKey(message)}:${partKeys[index]}`}
+                onPlayingChange={part.type === "text" ? setPlaying : undefined}
+              />
+            )
+            if (part.type === "text") return <Fragment key={partKeys[index]}>{drawn}</Fragment>
+            return (
+              <AskAIEnter key={partKeys[index]} live={entering} order={index > textAt ? index - textAt - 1 : 0}>
+                {drawn}
+              </AskAIEnter>
+            )
+          })
         )}
+        {planOnly ? <ThinkingIndicatorLive since={thinkingSince} /> : null}
         {failed && pausedUntil !== null ? (
           <AskAIPausedNote until={pausedUntil} />
         ) : stopped ? (
@@ -571,71 +640,72 @@ function DirectAssistantMessage({
         ) : null}
         {complete && persisted && !playing && responseText.trim() ? (
           <div className="-mt-2 flex flex-col items-start gap-2">
-            <div className={cn("-ms-1.5 flex items-center gap-0.5 text-muted-foreground", !feedbackOpen && !sent && ON_HOVER_CLASS)} data-testid="ask-ai-message-actions">
-              {!feedbackOpen && !sent ? (
-                <>
-                  <button
-                    type="button"
-                    aria-label={t("Copy answer")}
-                    onClick={() => {
-                      // As the app's other Copy buttons: a browser that refuses the clipboard (NotAllowedError, an unfocused tab) leaves the icon as it was, never an uncaught error.
-                      void navigator.clipboard
-                        ?.writeText(responseText)
-                        .then(() => {
-                          setCopied(true)
-                          if (copyResetRef.current) clearTimeout(copyResetRef.current)
-                          copyResetRef.current = setTimeout(() => setCopied(false), 2000)
-                        })
-                        .catch(() => {})
-                    }}
-                    className="inline-flex size-7 items-center justify-center rounded-md hover:bg-muted hover:text-foreground"
-                  >
-                    {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={t("Mark answer as helpful")}
-                    disabled={helpful || !threadId}
-                    onClick={async () => {
-                      if (!threadId) return
-                      await submitFeedback({ threadId, messageId: message.id, categories: ["Helpful"] })
-                      setHelpful(true)
-                    }}
-                    className="inline-flex size-7 items-center justify-center rounded-md hover:bg-muted hover:text-foreground disabled:opacity-50"
-                  >
-                    <ThumbsUp className="size-4" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={t("Report a problem with this answer")}
-                    onClick={() => setFeedbackOpen(true)}
-                    className="inline-flex size-7 items-center justify-center rounded-md hover:bg-muted hover:text-foreground"
-                  >
-                    <ThumbsDown className="size-4" />
-                  </button>
-                </>
-              ) : null}
+            <div className={cn("-ms-1.5 flex items-center gap-0.5 text-muted-foreground", ON_HOVER_CLASS)} data-testid="ask-ai-message-actions">
+              {/* The icons stay while the report form is open: the thumb that opened it closes it again. */}
+              <button
+                type="button"
+                aria-label={t("Copy answer")}
+                onClick={() => {
+                  // As the app's other Copy buttons: a browser that refuses the clipboard (NotAllowedError, an unfocused tab) leaves the icon as it was, never an uncaught error.
+                  void navigator.clipboard
+                    ?.writeText(responseText)
+                    .then(() => {
+                      setCopied(true)
+                      if (copyResetRef.current) clearTimeout(copyResetRef.current)
+                      copyResetRef.current = setTimeout(() => setCopied(false), 2000)
+                    })
+                    .catch(() => {})
+                }}
+                className="inline-flex size-7 items-center justify-center rounded-md hover:bg-muted hover:text-foreground"
+              >
+                {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+              </button>
+              <AskAIReadAloudButton threadId={threadId} messageId={message.id} text={responseText} />
+              <button
+                type="button"
+                aria-label={t("Mark answer as helpful")}
+                aria-pressed={helpful}
+                disabled={!threadId}
+                onClick={() => {
+                  if (!threadId || helpful) return
+                  setHelpfulClick(true)
+                  rememberHelpful(message.id, true)
+                  submitFeedback({ threadId, messageId: message.id, categories: ["Helpful"] }).catch(() => {
+                    setHelpfulClick(null)
+                    rememberHelpful(message.id, stored === "helpful")
+                  })
+                }}
+                className={cn(
+                  "inline-flex size-7 items-center justify-center rounded-md hover:bg-muted hover:text-foreground disabled:opacity-50",
+                  helpful && "text-foreground",
+                )}
+              >
+                <ThumbsUp className={cn("size-4", helpful && "fill-current")} />
+              </button>
+              <button
+                type="button"
+                aria-label={t("Report a problem with this answer")}
+                aria-pressed={reported}
+                disabled={!threadId}
+                // One click sends the report: no form. The team gets it as it gets the support form's requests.
+                onClick={() => {
+                  if (!threadId || reported) return
+                  setHelpfulClick(false)
+                  rememberHelpful(message.id, false)
+                  submitFeedback({ threadId, messageId: message.id, categories: ["Not helpful"] }).catch(() => {
+                    setHelpfulClick(null)
+                    rememberHelpful(message.id, stored === "helpful")
+                  })
+                }}
+                className={cn(
+                  "inline-flex size-7 items-center justify-center rounded-md hover:bg-muted hover:text-foreground disabled:opacity-50",
+                  reported && "text-foreground",
+                )}
+              >
+                <ThumbsDown className={cn("size-4", reported && "fill-current")} />
+              </button>
               <DirectMessageTimestamp createdAt={message.createdAt} align="inline" />
             </div>
-            {feedbackOpen || sent ? (
-              <FeedbackDialog
-                reasons={FEEDBACK_REASONS}
-                selected={selected}
-                note={note}
-                sent={sent}
-                onToggleReason={(reason) =>
-                  setSelected((current) =>
-                    current.includes(reason) ? current.filter((item) => item !== reason) : [...current, reason],
-                  )
-                }
-                onNoteChange={setNote}
-                onSubmit={async () => {
-                  if (!threadId) return
-                  await submitFeedback({ threadId, messageId: message.id, categories: selected, note })
-                  setSent(true)
-                }}
-              />
-            ) : null}
             {followUp && onFollowUp ? (
               <button
                 type="button"
@@ -650,6 +720,7 @@ function DirectAssistantMessage({
           </div>
         ) : null}
       </div>
+      </AskAIAnswerContext.Provider>
     </div>
   )
 }
@@ -792,7 +863,9 @@ export function Composer({
   const [opened, setOpened] = useState(false)
   const hadWordsRef = useRef(false)
   const mustOpen = quotes.length > 0 || attachments.drafts.length > 0 || voice.recording || Boolean(voice.error)
-  const line = pill && !thin && !opened && !mustOpen && !dragging
+  // Focus alone never changes the box's height: a focused empty box in a chat stays one line, as on the welcome, and
+  // opens to its two rows only once the words wrap.
+  const line = (pill || compact) && !thin && !opened && !mustOpen && !dragging
   useLayoutEffect(() => {
     const cleared = hadWordsRef.current && !value
     hadWordsRef.current = Boolean(value)
@@ -801,6 +874,30 @@ export function Composer({
     const el = textareaRef.current
     if (line && el && value && el.scrollHeight > ONE_LINE_PX) setOpened(true)
   }, [line, mustOpen, value])
+  // "@" opens a picker of the person's positions, the network's markets and tokens; a pick becomes a chip under the box.
+  const [mentionAt, setMentionAt] = useState<{ start: number; query: string } | null>(null)
+  const [mentionActive, setMentionActive] = useState(0)
+  const mentionCandidates = useMentionCandidates(mentionAt !== null)
+  const mentionOptions = mentionAt ? matchMentions(mentionCandidates, mentionAt.query).slice(0, 8) : []
+  const readMention = (el: HTMLTextAreaElement) => {
+    const at = el.selectionStart === el.selectionEnd ? mentionQueryAt(el.value, el.selectionEnd) : null
+    setMentionAt(at)
+    if (at?.query !== mentionAt?.query) setMentionActive(0)
+  }
+  const pickMention = (mention: AskAIMention) => {
+    const el = textareaRef.current
+    if (!mentionAt || !el) return
+    const caret = el.selectionEnd
+    const words = `${mention.label} `
+    onChange(value.slice(0, mentionAt.start) + words + value.slice(caret))
+    addAskAIMention(mention)
+    setMentionAt(null)
+    requestAnimationFrame(() => {
+      const at = mentionAt.start + words.length
+      el.focus()
+      el.setSelectionRange(at, at)
+    })
+  }
   const focusComposer = (event: ReactMouseEvent<HTMLElement>) => {
     const target = event.target as HTMLElement
     if (target.closest("button, a, textarea, input, [role='button']")) return
@@ -840,11 +937,13 @@ export function Composer({
           </span>
         </div>
       ) : null}
+      {mentionAt ? <AskAIMentionPicker options={mentionOptions} active={mentionActive} onPick={pickMention} onHover={setMentionActive} /> : null}
       <ElementComposer className="max-w-none">
-        {/* While an answer is being written, a soft cyan light runs round the box (globals.css `.beam-border`). */}
+        {/* While an answer is being written, a soft purple light runs round the box (globals.css `.beam-border`). */}
         {/* Images can be dropped anywhere on the box. */}
         <ComposerBar
-          className={`beam-border relative cursor-text bg-card focus-within:border-border ${thin || line ? "py-1.5" : ""}`}
+          className={`beam-border relative cursor-text bg-card focus-within:border-border ${KEYBOARD_FIELD_RING_CLASS} ${thin || line ? "py-1.5" : ""}`}
+          {...keyboardFieldRingProps}
           data-beam={running ? "on" : undefined}
           dragActive={dragging}
           onClick={focusComposer}
@@ -888,8 +987,26 @@ export function Composer({
             data-ask-ai-composer
             value={value}
             // Typing, clicking or moving the caret while it listens is fine: the next words go where the caret is.
-            onChange={(event) => onChange(event.currentTarget.value)}
+            onChange={(event) => {
+              onChange(event.currentTarget.value)
+              readMention(event.currentTarget)
+            }}
+            onSelect={(event) => {
+              if (mentionAt) readMention(event.currentTarget)
+            }}
             onKeyDown={(event) => {
+              if (mentionAt && mentionOptions.length && ["ArrowDown", "ArrowUp", "Enter", "Tab"].includes(event.key)) {
+                event.preventDefault()
+                if (event.key === "ArrowDown") setMentionActive((mentionActive + 1) % mentionOptions.length)
+                else if (event.key === "ArrowUp") setMentionActive((mentionActive - 1 + mentionOptions.length) % mentionOptions.length)
+                else pickMention(mentionOptions[Math.min(mentionActive, mentionOptions.length - 1)]!)
+                return
+              }
+              if (mentionAt && event.key === "Escape") {
+                event.preventDefault()
+                setMentionAt(null)
+                return
+              }
               if (event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault()
                 void submit()
@@ -902,6 +1019,8 @@ export function Composer({
               attachments.add(files)
             }}
             aria-label={t("Ask Avana a question")}
+            aria-autocomplete="list"
+            onBlur={() => setMentionAt(null)}
             placeholder={
               disabled
                 ? resetLine(t, resetsAt)
@@ -909,9 +1028,7 @@ export function Composer({
                   ? t("Ask about your file…")
                   : attachments.drafts.length
                   ? t("Ask about your image…")
-                  : thin
-                    ? t("Ask Avana a question")
-                    : t("Ask Avana")
+                  : t("Ask Avana")
             }
             rows={1}
             disabled={disabled}
@@ -1000,14 +1117,18 @@ export function AskAIStatusRow({
   const who = address && /^0x[0-9a-fA-F]{40}$/.test(address) ? `${address.slice(0, 6)}…${address.slice(-4)}` : t("Guest")
   return (
     <div
-      className={cn("mt-2 flex items-center justify-between gap-3 px-3 text-[12px] leading-4 text-muted-foreground", className)}
+      className={cn("mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-3 text-[12px] leading-4 text-muted-foreground", className)}
       data-testid="ask-ai-status-row"
     >
-      <span className="min-w-0 truncate">{[network ? t(network) : null, who].filter(Boolean).join(" · ")}</span>
-      <span className="shrink-0 tabular-nums">
-        {[model, messagesRemaining != null ? t("{count} left").replace("{count}", String(messagesRemaining)) : null]
-          .filter(Boolean)
-          .join(" · ")}
+      <span className="min-w-0 shrink truncate">{[network ? t(network) : null, who].filter(Boolean).join(" · ")}</span>
+      {/* A phone gives the chips a line of their own above the row, so neither they nor the wallet are cut. */}
+      <AskAIMentionChips className="min-w-0 shrink max-sm:order-first max-sm:basis-full" />
+      <span className="ms-auto flex shrink-0 items-center gap-2 ps-1 tabular-nums">
+        <span>
+          {[model, messagesRemaining != null ? t("{count} left").replace("{count}", String(messagesRemaining)) : null]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
       </span>
     </div>
   )
@@ -1145,6 +1266,40 @@ export function AskAIThread({
     setShowPreviousMessage(false)
   }, [])
 
+  // While a reply grows, the thread glides down to its end rather than jumping a line or a card at a time.
+  const followRef = useRef<{ frame: number; top: number } | null>(null)
+  const lastTopRef = useRef({ top: 0, height: 0 })
+  const stopFollowing = useCallback(() => {
+    if (followRef.current) cancelAnimationFrame(followRef.current.frame)
+    followRef.current = null
+  }, [])
+  const followLatest = useCallback(() => {
+    const viewport = viewportRef.current
+    if (!viewport || followRef.current) return
+    const gap = viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop
+    if (gap <= 1) return
+    if (gap > viewport.clientHeight * 0.75 || typeof requestAnimationFrame !== "function" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
+      return scrollToLatest(false)
+    const step = () => {
+      const left = viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop
+      if (!stickToBottomRef.current || left <= 1) {
+        followRef.current = null
+        return
+      }
+      viewport.scrollTop += Math.ceil(Math.max(2, left * 0.18))
+      followRef.current = { frame: requestAnimationFrame(step), top: viewport.scrollTop }
+    }
+    followRef.current = { frame: requestAnimationFrame(step), top: viewport.scrollTop }
+  }, [scrollToLatest])
+  useEffect(() => stopFollowing, [stopFollowing])
+  // A wheel or finger moving the thread up: the reader wants to stay where they are.
+  const touchYRef = useRef<number | null>(null)
+  const letGoOfEnd = () => {
+    stopFollowing()
+    // Nothing above to scroll to: the thread still follows what comes next.
+    if ((viewportRef.current?.scrollTop ?? 0) > 0) stickToBottomRef.current = false
+  }
+
   const scrollToPreviousMessage = () => {
     const viewport = viewportRef.current
     if (!viewport) return
@@ -1161,11 +1316,16 @@ export function AskAIThread({
     return images ? onSend(prompt, images) : onSend(prompt)
   }
 
+  // A new turn or chat lands at its end at once; the same reply growing glides there.
+  const turnSignature = `${messages.length}:${messages.at(-1)?.id ?? ""}:${runningPrompt ?? ""}:${queue.length}`
+  const lastTurnRef = useRef(turnSignature)
   useLayoutEffect(() => {
     if (!stickToBottomRef.current) return
-    const frame = requestAnimationFrame(() => scrollToLatest(false))
+    const newTurn = lastTurnRef.current !== turnSignature
+    lastTurnRef.current = turnSignature
+    const frame = requestAnimationFrame(() => (newTurn ? scrollToLatest(false) : followLatest()))
     return () => cancelAnimationFrame(frame)
-  }, [scrollSignature, runningPrompt, queue.length, scrollToLatest])
+  }, [scrollSignature, turnSignature, scrollToLatest, followLatest])
 
   // A card that grows after its answer landed (form → review → receipt) keeps the thread at the bottom, so its buttons never end up under the composer.
   const contentRef = useRef<HTMLDivElement>(null)
@@ -1173,13 +1333,15 @@ export function AskAIThread({
     const content = contentRef.current
     const viewport = viewportRef.current
     if (!content || typeof ResizeObserver === "undefined") return
-    const observer = new ResizeObserver(() => {
-      if (stickToBottomRef.current) scrollToLatest(false)
+    const observer = new ResizeObserver((entries) => {
+      if (!stickToBottomRef.current) return
+      if (entries.some((entry) => entry.target === viewport)) scrollToLatest(false)
+      else followLatest()
     })
     observer.observe(content)
     if (viewport) observer.observe(viewport)
     return () => observer.disconnect()
-  }, [scrollToLatest])
+  }, [scrollToLatest, followLatest])
 
   return (
     <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
@@ -1302,11 +1464,30 @@ export function AskAIThread({
         )}
         <div
           ref={viewportRef}
+          onWheel={(event) => {
+            if (event.deltaY < 0) letGoOfEnd()
+          }}
+          onTouchStart={(event) => {
+            stopFollowing()
+            touchYRef.current = event.touches[0]?.clientY ?? null
+          }}
+          onTouchMove={(event) => {
+            const y = event.touches[0]?.clientY
+            if (touchYRef.current !== null && y !== undefined && y > touchYRef.current + 4) letGoOfEnd()
+          }}
           onScroll={(event) => {
             const viewport = event.currentTarget
+            // Up with the page the same height: the reader's own scroll, not the browser keeping its place as content changed.
+            const movedUp = viewport.scrollTop < lastTopRef.current.top - 2 && viewport.scrollHeight === lastTopRef.current.height
+            lastTopRef.current = { top: viewport.scrollTop, height: viewport.scrollHeight }
+            // The thread's own glide to the end: the reader is still at the bottom.
+            if (followRef.current && viewport.scrollTop >= followRef.current.top - 2) return
             const atBottom = isAskAIThreadAtBottom(viewport.scrollHeight, viewport.scrollTop, viewport.clientHeight)
-            stickToBottomRef.current = atBottom
-            setShowScrollToLatest(!atBottom)
+            // Only scrolling up lets go of the end; new content landing below never does.
+            if (movedUp) stopFollowing()
+            if (atBottom) stickToBottomRef.current = true
+            else if (movedUp) stickToBottomRef.current = false
+            setShowScrollToLatest(!stickToBottomRef.current)
             setShowPreviousMessage(
               !atBottom &&
                 previousAskAIQuestionTop(askAIQuestionTops(viewport), viewport.scrollTop) !== null &&

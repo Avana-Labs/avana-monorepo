@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 describe("Loop runtime scope", () => {
   it("opens the wallet session and the Loop markets on Loop pages, actions and the Portfolio only", async () => {
     const { resolveProductRuntimeScope } = await import("../product-runtime-scope")
-    for (const path of ["/loop", "/loop/markets/usdc-usdt", "/actions/loop", "/actions/close", "/loop/usdc-weth/close", "/loop/open", "/portfolio"]) {
+    for (const path of ["/leverage", "/leverage/markets/usdc-usdt", "/actions/loop", "/actions/close", "/leverage/usdc-weth/close", "/leverage/open", "/portfolio"]) {
       expect(resolveProductRuntimeScope(path)).toMatchObject({
         walletSession: true,
         loopMarkets: true,
@@ -23,11 +23,11 @@ describe("action page scope", () => {
         ? await import("../product-runtime-scope")
         : await import("../../../../sandbox/app/lib/avana-session/product-runtime-scope")
     const { ACTION_ADDRESSES } = await import("@/app/lib/action-system/contracts")
-    const PRODUCT_PAGES = { borrow: "/borrow", lend: "/earn", loop: "/loop", rewards: "/rewards" }
+    const PRODUCT_PAGES = { borrow: "/borrow", lend: "/earn", loop: "/leverage", rewards: "/rewards" }
     for (const [word, { product }] of Object.entries(ACTION_ADDRESSES)) {
       expect(scopes.resolveProductRuntimeScope(`/actions/${word}`), word).toEqual(scopes.resolveProductRuntimeScope(PRODUCT_PAGES[product]))
     }
-    for (const [path, product] of [["/borrow/gho-usdc/repay", "borrow"], ["/earn/usdc/deposit", "lend"], ["/loop/usdc-weth/close/2", "loop"], ["/rewards/redeem", "rewards"]] as const)
+    for (const [path, product] of [["/borrow/gho-usdc/repay", "borrow"], ["/earn/usdc/deposit", "lend"], ["/leverage/usdc-weth/close/2", "loop"], ["/rewards/redeem", "rewards"]] as const)
       expect(scopes.resolveProductRuntimeScope(path), path).toEqual(scopes.resolveProductRuntimeScope(PRODUCT_PAGES[product]))
     expect((scopes.resolveProductRuntimeScope("/actions/unknown") as Record<string, boolean>).walletSession).toBe(false)
   })
@@ -52,7 +52,7 @@ describe("Portfolio lend market scope", () => {
       kind === "chain"
         ? await import("../product-runtime-scope")
         : await import("../../../../sandbox/app/lib/avana-session/product-runtime-scope")
-    for (const path of ["/portfolio", "/dashboard", "/earn", "/earn/assets/usdc", "/actions/deposit", "/earn/usdc/deposit"]) {
+    for (const path of ["/portfolio", "/earn", "/earn/assets/usdc", "/actions/deposit", "/earn/usdc/deposit"]) {
       expect((scopes.resolveProductRuntimeScope(path) as Record<string, boolean>).hydrateLendMarkets, path).toBe(true)
     }
   })
@@ -61,7 +61,7 @@ describe("Portfolio lend market scope", () => {
 // While the account panel is open, every page opens at least Portfolio's subscriptions (chain and Sandbox), so
 // the panel's total and Activity read the same sessions everywhere; a closed panel leaves the route's scope alone.
 describe("account panel scope", () => {
-  const ROUTES = ["/portfolio", "/earn", "/umbrella", "/borrow", "/loop", "/actions/swap", "/rewards", "/", "/ask"]
+  const ROUTES = ["/portfolio", "/earn", "/umbrella", "/borrow", "/leverage", "/actions/swap", "/rewards", "/", "/ask"]
 
   it.each(["chain", "sandbox"] as const)("widens every route to Portfolio's scope while the panel is open (%s)", async (kind) => {
     const scopes =

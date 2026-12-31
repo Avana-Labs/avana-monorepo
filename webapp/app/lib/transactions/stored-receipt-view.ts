@@ -1,6 +1,7 @@
 import type { TransactionReceiptData } from "@/app/components/action-page/transaction-receipt"
 import { inferActivityTokenSymbol, inferActivityTokenSymbols } from "@/app/dashboard/recent-activity"
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
+import { formatBorrowPairLabel } from "@/app/lib/borrow-market-rows"
 import { syntheticBlockFromTime } from "@/app/lib/action-system/synthetic-receipt"
 import { tokenFigure, walletFlowUi } from "@/app/lib/action-system/wallet-flow"
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
@@ -53,7 +54,7 @@ const VERBS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     addLiquidity: "Get LP",
     liquidate: "Liquidation",
   },
-  multiply: { multiply: "Loop", deleverage: "Deleverage", close: "Close", liquidate: "Liquidation" },
+  multiply: { multiply: "Leverage", deleverage: "Deleverage", close: "Close", liquidate: "Liquidation" },
   umbrella: { stake: "Stake", unstake: "Unstake", claim: "Claim", startCooldown: "Cooldown", withdraw: "Withdraw" },
   rewards: { claim: "Claim", redeem: "Redeem" },
   onboarding: { starterAssetGrant: "Grant" },
@@ -241,7 +242,8 @@ export function storedReceiptData(
 
   const verb = receiptVerb(product, kind)
   const { symbol, pairSymbol } = receiptIcons(receipt, product, kind)
-  const pairLabel = pairSymbol ? `${symbol} / ${pairSymbol}` : null
+  // The pair as the Activity list names it ("WETH / GHO", never "ETH / GHO").
+  const pairLabel = pairSymbol ? formatBorrowPairLabel({ name: `${symbol} / ${pairSymbol}` }) : null
   const usd = Math.abs(receipt.amountUsd)
   const failed = receipt.status === "failed"
   const common = {
@@ -278,7 +280,9 @@ export function storedReceiptData(
     ]
     return {
       ...common,
-      amountRowLabel: kind === "deleverage" ? "Debt repaid" : verb,
+      // Never "Leverage" twice: the Leverage row is the multiple. A new position's amount is the collateral put in; a
+      // change to an open one is collateral or debt added, which the stored row does not tell apart.
+      amountRowLabel: kind === "deleverage" ? "Debt repaid" : kind === "multiply" ? (opened ? "Collateral" : "Amount") : verb,
       platformFeeUsd: feeAction && feeBasisUsd > 0 ? frontendFeeUsd(feeAction, feeBasisUsd) : 0,
       amountLabel: formatActionUsd(usd, { exact: true }),
       ...(kind !== "close" && isLeverage(leverage) ? { rateLabel: "Leverage", rateValue: formatMultiple(leverage) } : {}),

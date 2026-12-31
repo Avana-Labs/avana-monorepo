@@ -3,7 +3,10 @@
 import type { ReactNode } from "react"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { useOptionalDisplayPreferences } from "@/app/components/display-preferences"
-import { DesktopTableSurface, HoverActionGroup, SilentActionHeader } from "@/app/components/market-table-primitives"
+import { DesktopTableSurface, SilentActionHeader } from "@/app/components/market-table-primitives"
+import { withMutedCents } from "@/app/components/charts/hero-balance-display"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
+import { FitLine } from "@/app/lib/ui/fit-line"
 import {
   MarketMobileCard,
   MarketMobileCardHeader,
@@ -22,23 +25,13 @@ import {
   type UmbrellaActionKind,
   type UmbrellaEntry,
 } from "@/app/lib/umbrella/session"
-import {
-  TABLE_INDEX_BODY,
-  TABLE_INDEX_HEADER,
-  TABLE_ROW_HOVER_BG,
-  TABLE_ROW_HOVER_LEFT,
-  TABLE_ROW_HOVER_RIGHT,
-} from "@/app/lib/ui/table-row-hover"
+import { TABLE_ROW_HOVER_BG } from "@/app/lib/ui/table-row-hover"
 import {
   ROW_BUTTON_CLASS,
   SECTION_TITLE_CLASS,
-  TABLE_CAPTION_CLASS,
-  TABLE_CELL_INDEX_CLASS,
   TABLE_CELL_NUMERIC_CLASS,
-  TABLE_CELL_PADDING_CLASS,
   TABLE_HEADER_CELL_CLASS,
   TABLE_HEADER_ROW_CLASS,
-  TABLE_ROW_CLASS,
 } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { cooldownStatus } from "./cooldown"
@@ -54,15 +47,27 @@ export function reserveCaption(assetName: string | null | undefined): string | n
   return assetName?.replace(/^Test\s+/i, "") || null
 }
 
-/** Each column's narrowest whole width at the type scale, padding included: the #; the reserve's 32px icon by "WETH reserve"; Deposited's "99,999.99 USDC"; In cooldown's and Rewards' headers with their help icons; the h-8 Claim button. */
-export const POSITION_COLUMN_MIN_PX = [40, 295, 124, 107, 108] as const
+/**
+ * Each column's width at the type scale, padding included, from its longest case: the reserve's 32px icon by
+ * "WETH reserve" and its cooldown tag; Staked's "123,456,789.12 USDC" over its value; Rewards' "$123,456.78" and its
+ * header with its help icon; the Claim button. A figure still too wide takes its compact form, the whole one on hover.
+ */
+export const POSITION_COLUMN_MIN_PX = [262, 178, 124, 96] as const
 
 const CELL_X = "px-3"
 
 /** The narrowest section the table draws whole in, the sum of those columns. */
-export const POSITIONS_TABLE_MIN_PX = 674
-const TABLE_VIEW_CLASS = "hidden [@container_(min-width:674px)]:block"
-const CARDS_VIEW_CLASS = "space-y-4 [@container_(min-width:674px)]:hidden"
+export const POSITIONS_TABLE_MIN_PX = 660
+const TABLE_VIEW_CLASS = "hidden [@container_(min-width:660px)]:block"
+const CARDS_VIEW_CLASS = "space-y-4 [@container_(min-width:660px)]:hidden"
+
+/** A row: 62px, a 14px figure over its 12px grey line. */
+const ROW_CELL = "h-[62px] py-2 align-middle"
+const FIGURE = "whitespace-nowrap font-data text-[14px] leading-5 tabular-nums text-foreground"
+const FIGURE_LINE = "whitespace-nowrap text-[12px] leading-4 tabular-nums text-muted-foreground"
+/** The row's quick action: a small grey button. */
+const ROW_ACTION_CLASS =
+  "inline-flex max-w-full shrink-0 items-center whitespace-nowrap rounded-radius-control-secondary bg-muted px-2.5 py-1.5 text-[12px] leading-4 text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
 
 const HEADER_ROW_CLASS = cn(TABLE_HEADER_ROW_CLASS, "[&>th]:whitespace-normal [&>th]:leading-4")
 
@@ -126,45 +131,39 @@ export function UmbrellaPositions({
       </div>
       <div className={TABLE_VIEW_CLASS}>
         <DesktopTableSurface className="!rounded-none">
-          <table className="w-full min-w-[674px] table-fixed border-separate border-spacing-0 text-[13px]">
+          <table className="w-full min-w-[660px] table-fixed border-separate border-spacing-0 text-[14px]">
             <colgroup>
               {POSITION_COLUMN_MIN_PX.map((px, index) => (
-                <col
-                  key={index}
-                  className={index === 0 ? "hidden sm:table-column" : undefined}
-                  style={{ width: columnShare(px) }}
-                />
+                <col key={index} style={{ width: columnShare(px) }} />
               ))}
             </colgroup>
             <thead>
               {/* A longer translation of a heading wraps inside the 40px strip rather than running into the next. */}
               <tr className={HEADER_ROW_CLASS}>
-                <th className={TABLE_INDEX_HEADER}>#</th>
-                <th className={cn(TABLE_HEADER_CELL_CLASS, CELL_X)}>
+                <th className={cn(TABLE_HEADER_CELL_CLASS, "ps-4 pe-3")}>
                   {header("Covered reserve", "The Hub asset and eligible Spokes this stake protects.")}
                 </th>
-                <th className={cn(TABLE_HEADER_CELL_CLASS, CELL_X, "text-right")}>
+                <th className={cn(TABLE_HEADER_CELL_CLASS, CELL_X, "text-end")}>
                   {header("Staked", "Your staked assets, including any stake in cooldown.")}
                 </th>
-                <th className={cn(TABLE_HEADER_CELL_CLASS, CELL_X, "text-right")}>
+                <th className={cn(TABLE_HEADER_CELL_CLASS, CELL_X, "text-end")}>
                   {header("Rewards", "Rewards you can claim now, read from the contracts.")}
                 </th>
-                <SilentActionHeader className="pr-5" />
+                <SilentActionHeader className="pe-4" />
               </tr>
             </thead>
             <tbody>
               {!rows.length ? (
                 <tr>
-                  <td colSpan={5} className="py-8 pl-5 pr-5 text-center">
+                  <td colSpan={4} className="py-8 pl-5 pr-5 text-center">
                     {emptyContent}
                   </td>
                 </tr>
               ) : (
-                rows.map((entry, index) => (
+                rows.map((entry) => (
                   <UmbrellaPositionRow
                     key={entry.id}
                     entry={entry}
-                    index={index}
                     masked={masked}
                     onSelectMarket={onSelectMarket}
                     onAction={onAction}
@@ -208,26 +207,18 @@ function UmbrellaPositionCard({
   const status = cooldownStatus(position)
   return (
     <MarketMobileCard onClick={() => onSelectMarket(entry.id)}>
-      {/* The table's row on a phone, on the same scale: the shared asset cell. */}
+      {/* The table's row on a phone, on the same scale as the asset cell. */}
       <MarketMobileCardHeader
-        identity={
-          <AssetCell
-            icon={<TokenIcon symbol={market.symbol} size="md" />}
-            name={
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className="truncate">{`${market.symbol} ${t("reserve")}`}</span>
-                <CooldownTag status={status} />
-              </span>
-            }
-            caption={reserveCaption(market.assetName)}
-          />
+        icon={<TokenIcon symbol={market.symbol} size="md" />}
+        name={
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate">{`${market.symbol} ${t("reserve")}`}</span>
+            <CooldownTag status={status} />
+          </span>
         }
-        metric={
-          <>
-            <div className={TABLE_CELL_NUMERIC_CLASS}>{masked(formatPct(market.rewardApr))}</div>
-            <div className={TABLE_CAPTION_CLASS}>{t("Reward APY")}</div>
-          </>
-        }
+        caption={reserveCaption(market.assetName)}
+        value={masked(formatPct(market.rewardApr))}
+        valueCaption={t("Reward APY")}
       />
       <MarketMobileStatList>
         <MarketMobileStatRow
@@ -271,13 +262,11 @@ function CooldownTag({ status }: { status: ReturnType<typeof cooldownStatus> }) 
 
 function UmbrellaPositionRow({
   entry,
-  index,
   masked,
   onSelectMarket,
   onAction,
 }: {
   entry: UmbrellaEntry
-  index: number
   masked: (value: string) => string
   onSelectMarket: (id: string) => void
   onAction: SelectAction
@@ -288,17 +277,17 @@ function UmbrellaPositionRow({
   const price = Number(market.priceUsd8) / 1e8
   const status = cooldownStatus(position)
   const claimable = rewardValueUsd(entry)
+  const stakedUsd = masked(formatUsd(assetAmount(position.staked, market.decimals) * price))
   return (
-    <tr
-      className={cn(TABLE_ROW_CLASS, "group cursor-pointer transition-colors")}
-      onClick={() => onSelectMarket(entry.id)}
-    >
-      <td className={cn(TABLE_INDEX_BODY, TABLE_CELL_INDEX_CLASS, TABLE_ROW_HOVER_LEFT)}>{index + 1}</td>
-      <td className={cn(TABLE_CELL_PADDING_CLASS, CELL_X, TABLE_ROW_HOVER_BG)}>
+    <tr className="group cursor-pointer transition-colors" onClick={() => onSelectMarket(entry.id)}>
+      <td className={cn(ROW_CELL, "ps-4 pe-3", TABLE_ROW_HOVER_BG)}>
         {/* As wide as its column, so a long name ("GHO fundo de reserva") truncates instead of running under Staked. */}
-        <button type="button" className="flex w-full min-w-0 max-w-full text-left" onClick={() => onSelectMarket(entry.id)}>
-          {/* The reserve's reward APR under its name: the Rewards column holds dollars only, one unit per column. */}
+        <button type="button" className="flex w-full min-w-0 max-w-full text-start" onClick={() => onSelectMarket(entry.id)}>
+          {/* The reserve's reward APY under its name: the Rewards column holds dollars only, one unit per column. */}
           <AssetCell
+            className="w-full"
+            nameClassName="text-[14px] leading-5"
+            captionClassName="mt-0 text-[12px] leading-4"
             icon={<TokenIcon symbol={market.symbol} size="md" />}
             name={
               <span className="flex min-w-0 items-center gap-1.5">
@@ -310,43 +299,44 @@ function UmbrellaPositionRow({
           />
         </button>
       </td>
-      <td className={cn(TABLE_CELL_PADDING_CLASS, CELL_X, "text-right", TABLE_ROW_HOVER_BG)}>
-        <div className="flex flex-col items-end">
-          <span className={TABLE_CELL_NUMERIC_CLASS}>
-            {masked(tokenFigure(position.staked, market.decimals, market.symbol))}
-          </span>
-          <span className={TABLE_CAPTION_CLASS}>
-            {masked(formatUsd(assetAmount(position.staked, market.decimals) * price))}
-          </span>
+      <td className={cn(ROW_CELL, CELL_X, "text-end", TABLE_ROW_HOVER_BG)}>
+        {/* The stake over its value; a deposit not staked yet joins that line, so the cell keeps to two lines. */}
+        <div className={FIGURE}>
+          <FitFigure value={masked(tokenFigure(position.staked, market.decimals, market.symbol))} />
+        </div>
+        <div className={FIGURE_LINE}>
           {position.idle > 0n ? (
-            <span className={TABLE_CAPTION_CLASS}>
+            <FitLine>
+              {stakedUsd}
+              {" · "}
               <Toned tone="text-warning">
                 {t("{amount} not staked").replace(
                   "{amount}",
                   masked(tokenFigure(position.idle, market.decimals, market.symbol)),
                 )}
               </Toned>
-            </span>
-          ) : null}
+            </FitLine>
+          ) : (
+            <FitFigure value={stakedUsd} />
+          )}
         </div>
       </td>
-      <td className={cn(TABLE_CELL_PADDING_CLASS, CELL_X, "text-right", TABLE_ROW_HOVER_BG)}>
-        <span className={TABLE_CELL_NUMERIC_CLASS}>
-          <Toned tone="text-success">{masked(formatUsd(claimable))}</Toned>
-        </span>
+      <td className={cn(ROW_CELL, CELL_X, "text-end", TABLE_ROW_HOVER_BG)}>
+        <div className={cn(FIGURE, "text-success")}>
+          <FitFigure value={masked(formatUsd(claimable))} render={withMutedCents} />
+        </div>
       </td>
-      <td className={cn("py-1.5 pr-5", TABLE_ROW_HOVER_RIGHT)} onClick={(event) => event.stopPropagation()}>
-        <HoverActionGroup className="justify-end">
-          <Button
-            size="table"
-            variant="table-secondary"
-            className={cn(ROW_BUTTON_CLASS, "max-lg:hidden")}
+      <td className={cn(ROW_CELL, "ps-3 pe-4", TABLE_ROW_HOVER_BG)} onClick={(event) => event.stopPropagation()}>
+        <div className="flex justify-end">
+          <button
+            type="button"
+            className={cn(ROW_ACTION_CLASS, "max-lg:hidden")}
             disabled={!position.rewards.some((reward) => reward.amount > 0n)}
             onClick={() => onAction(entry.id, "claim")}
           >
-            {t("Claim")}
-          </Button>
-        </HoverActionGroup>
+            <span className="min-w-0 truncate">{t("Claim")}</span>
+          </button>
+        </div>
       </td>
     </tr>
   )

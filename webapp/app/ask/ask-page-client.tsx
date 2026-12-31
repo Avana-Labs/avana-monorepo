@@ -19,6 +19,8 @@ const OVERLAY_SELECTOR = '[role="dialog"], [role="alertdialog"], [role="menu"], 
 
 /** Whether an overlay is on screen. Visited pages stay in the document while hidden (display: none), so a dialog left open on one of them was found by Esc here and /ask never closed. */
 function overlayShown(element: Element) {
+  // One that is fading out has closed already.
+  if (element.getAttribute("data-state") === "closed" || element.querySelector(':scope > [data-state="closed"]')) return false
   if (typeof element.checkVisibility === "function") return element.checkVisibility()
   for (let node: Element | null = element; node; node = node.parentElement) {
     if (getComputedStyle(node).display === "none") return false

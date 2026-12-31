@@ -4,11 +4,11 @@ import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
-import { AlertTriangle, Sparkles, type IconComponent } from "@/app/components/icons"
+import { Activity, AlertTriangle, Eye, Sparkles, type IconComponent } from "@/app/components/icons"
 import { NotificationIcon } from "@/app/components/notification-icon"
 import { PANEL_END_LINK_CLASS, PANEL_SEPARATOR_CLASS, PANEL_SURFACE_CLASS } from "@/app/components/card-surface-tokens"
 import { useOptionalDisplayPreferences, useOptionalLocaleDisplayPreferences } from "@/app/components/display-preferences"
-import { LANGUAGE_HTML_LANG } from "@/app/lib/i18n/language-html-lang"
+import { relativeTimeFormatter } from "@/app/lib/i18n/relative-time"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useAppSettings, type HealthFactorAlert } from "@/app/lib/settings/app-settings"
 import {
@@ -28,11 +28,25 @@ import { usePushNotifications } from "./push-notifications"
 import { useNotificationDigest } from "./use-notification-digest"
 import { useAccountPanelSlotRef } from "./account-panel-slots"
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
+import { TALL_SCRIPT_LEADING_CLASS } from "@/app/lib/ui/tall-script-leading"
 
 function HealthSlot() {
   const ref = useAccountPanelSlotRef("health")
   return <div ref={ref} data-testid="notifications-health" className="empty:hidden" />
 }
+
+/** The wallet's last few actions, under Needs you: the page tree draws them into this slot, as it does the health card. */
+function ActivityCard({ t }: { t: T }) {
+  const ref = useAccountPanelSlotRef("activity")
+  return (
+    <Card icon={Activity} title={t("Recent activity")} testId="notifications-activity">
+      <div ref={ref} data-account-slot="activity" className="-mx-3" />
+    </Card>
+  )
+}
+
+/** Things to watch: three at most, the ones that matter most first. */
+const WATCH_LIMIT = 3
 
 export type { NotificationRow } from "./notification-feed"
 export { relativeTime } from "./notification-feed"
@@ -46,8 +60,8 @@ export function useDigestFormatters() {
   // The wallet's own Settings level, for a position the digest names no level for (never a fixed 2.00).
   const alertBelow = useAppSettings().alerts.healthFactorBelow
   return useMemo(() => {
-    const relative = new Intl.RelativeTimeFormat(LANGUAGE_HTML_LANG[language] ?? "en", { numeric: "auto" })
-    const narrow = new Intl.RelativeTimeFormat(LANGUAGE_HTML_LANG[language] ?? "en", { numeric: "auto", style: "narrow" })
+    const relative = relativeTimeFormatter(language, { numeric: "auto" })
+    const narrow = relativeTimeFormatter(language, { numeric: "auto", style: "narrow" })
     return {
       alertBelow,
       money: (usd: number) => (hide ? "••••" : exact(usd)),
@@ -107,7 +121,9 @@ function Card({ icon: Icon, title, aside, testId, children }: { icon: IconCompon
     <section data-testid={testId} className={PANEL_SURFACE_CLASS}>
       <header className="mb-1 flex items-center gap-1.5 text-muted-foreground">
         <Icon aria-hidden className="size-3.5 shrink-0" />
-        <h3 className="mb-0 min-w-0 flex-1 truncate text-[12px] font-medium leading-none text-muted-foreground">{title}</h3>
+        <h3 className={cn("mb-0 min-w-0 flex-1 truncate text-[12px] font-medium leading-none text-muted-foreground", TALL_SCRIPT_LEADING_CLASS)}>
+          {title}
+        </h3>
         {aside ? <span className="shrink-0 text-[12px] leading-none">{aside}</span> : null}
       </header>
       {children}
@@ -201,7 +217,7 @@ function WatchRow({ item, t, formatters, onNavigate, onSetAlert, expanded = fals
   const isPosition = isPositionOf(item)
   const level = alertLevelOf(item, formatters.alertBelow)
   return (
-    <li className="px-1 py-3">
+    <li className="py-3 first:pt-1 last:pb-0">
       <div className="flex gap-3">
         <NotificationIcon row={iconRowOf(item)} className="mt-0.5" />
         <div className="min-w-0 flex-1">
@@ -310,38 +326,37 @@ function NeedsCard({ state }: { state: NotificationsState }) {
   )
 }
 
-/** Things to watch, `limit` rows at most (the drawer shows them all). */
+/** Things to watch, `limit` rows at most. */
 function WatchList({ state, limit }: { state: NotificationsState; limit?: number }) {
   const { t, watch, rowProps, openAlert, toggle } = state
   const rows = limit === undefined ? watch : watch.slice(0, limit)
   if (rows.length === 0) return null
   return (
-    <section data-testid="notifications-watch">
-      <h3 className="mb-0 px-1 pb-1 pt-3 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{t("Things to watch")}</h3>
+    <Card icon={Eye} title={t("Things to watch")} testId="notifications-watch">
       <ul className="mb-0 divide-y divide-border">
         {rows.map((item) => (
           <WatchRow key={item.id} item={item} {...rowProps} expanded={openAlert === item.id} onToggle={() => toggle(item.id)} />
         ))}
       </ul>
-    </section>
+    </Card>
   )
 }
 
 const SHEET_SEPARATOR = <div aria-hidden className={PANEL_SEPARATOR_CLASS} />
 
-/** The phone "⋯" sheet's notifications, around the sheet's own setting rows (`middle`): with a wallet (the Sandbox always has one), the Summary and Needs you, a line, the setting rows, a line, then the health card and two Things to watch with a link to the Portfolio. */
-export function NotificationsSheetSections({ onClose, middle }: { onClose: () => void; middle: React.ReactNode }) {
+/** The phone "⋯" sheet's notifications, under the sheet's own setting rows (`rows`): the rows, then with a wallet (the Sandbox always has one) a line, the Summary and Needs you, a line, the health card and two Things to watch with a link to the Portfolio. The rows come first: the notifications grow as they load, and rows under them moved under a finger reaching for Theme. */
+export function NotificationsSheetSections({ onClose, rows }: { onClose: () => void; rows: React.ReactNode }) {
   const state = useNotificationsState(onClose)
   const { t, wallet, digest, briefPending, formatters } = state
-  if (!wallet) return <>{middle}</>
+  if (!wallet) return <>{rows}</>
   if (digest === null) {
     return (
       <>
+        {rows}
+        {SHEET_SEPARATOR}
         <p role="status" data-testid="notifications-failed" className="mb-0 px-3 py-3 text-[13px] text-muted-foreground">
           {t("Notifications did not load. Try again in a moment.")}
         </p>
-        {SHEET_SEPARATOR}
-        {middle}
       </>
     )
   }
@@ -349,6 +364,8 @@ export function NotificationsSheetSections({ onClose, middle }: { onClose: () =>
   const rowsKnown = !loading || briefPending !== null
   return (
     <>
+      {rows}
+      {SHEET_SEPARATOR}
       <div className="flex flex-col gap-2 px-1" data-sheet-notifications="" aria-busy={loading || undefined}>
         {!loading ? (
           <SummaryCard state={state} />
@@ -358,9 +375,8 @@ export function NotificationsSheetSections({ onClose, middle }: { onClose: () =>
           <SummaryPlaceholder t={t} />
         )}
         {rowsKnown ? <NeedsCard state={state} /> : null}
+        {rowsKnown ? <ActivityCard t={t} /> : null}
       </div>
-      {SHEET_SEPARATOR}
-      {middle}
       {SHEET_SEPARATOR}
       <div className="flex flex-col gap-2 px-1" data-sheet-watch="" aria-busy={loading || undefined}>
         <HealthSlot />
@@ -393,8 +409,7 @@ function SummaryPlaceholder({ t, sentence }: { t: T; sentence?: string }) {
 
 function WatchPlaceholder({ t }: { t: T }) {
   return (
-    <section data-testid="notifications-watch-placeholder">
-      <h3 className="mb-0 px-1 pb-1 pt-3 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{t("Things to watch")}</h3>
+    <Card icon={Eye} title={t("Things to watch")} testId="notifications-watch-placeholder">
       <ul className="mb-0 divide-y divide-border">
         {[0, 1].map((row) => (
           <li key={row} className="px-1 py-3">
@@ -411,7 +426,7 @@ function WatchPlaceholder({ t }: { t: T }) {
           </li>
         ))}
       </ul>
-    </section>
+    </Card>
   )
 }
 
@@ -454,10 +469,11 @@ export function NotificationsPanel({
           <div className={cn("flex flex-col gap-2 px-3 pb-3", showHeader ? "pt-1" : "pt-2")}>
             <SummaryCard state={state} />
             <NeedsCard state={state} />
-            {/* The wallet's health card, under Needs you (moved from Ask AI). It reads the page's Portfolio
-                figures, which sit below the header, so the page tree draws it into this slot (account-panel-slots.ts). */}
+            <ActivityCard t={t} />
+            {/* The wallet's health card. It reads the page's Portfolio figures, which sit below the header, so the page
+                tree draws it into this slot (account-panel-slots.ts). */}
             <HealthSlot />
-            <WatchList state={state} />
+            <WatchList state={state} limit={WATCH_LIMIT} />
           </div>
         )}
       </div>

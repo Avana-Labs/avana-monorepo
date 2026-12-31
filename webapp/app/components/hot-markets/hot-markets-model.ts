@@ -25,16 +25,17 @@ export type HotMarket = HotMarketCandidate & {
   changePct: number | null
 }
 
-/** A pair's short name, "WETH/USDC": its first two symbols with no spaces round the slash. */
+/** A pair's name as every list writes it, "WETH / USDC": its first two symbols, a space each side of the slash. */
 export function pairName(symbols: readonly string[]): string {
   return symbols
     .slice(0, 2)
     .map((symbol) => symbol.trim())
-    .join("/")
+    .join(" / ")
 }
 
-export function compactPairLabel(label: string): string {
-  return label.trim().replace(/\s*\/\s*/g, "/")
+/** A pair label in the same form ("WETH/USDT" and "WETH / USDT" read as one name). */
+export function spacedPairLabel(label: string): string {
+  return label.trim().replace(/\s*\/\s*/g, " / ")
 }
 
 /** Markets below this TVL are too thin for their APY to mean much. */

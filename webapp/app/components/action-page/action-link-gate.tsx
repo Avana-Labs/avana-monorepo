@@ -14,7 +14,7 @@ export function RememberActionLink() {
     const path = window.location.pathname
     // The address the page opened at, or the one its form wrote in its place (a pool picked there).
     const keep = () => {
-      if (window.location.pathname === path || readActionAddress(window.location.pathname)) rememberOpenedAction(currentHref())
+      if (window.location.pathname === path || readActionAddress(currentHref())) rememberOpenedAction(currentHref())
     }
     keep()
     window.addEventListener("pagehide", keep)

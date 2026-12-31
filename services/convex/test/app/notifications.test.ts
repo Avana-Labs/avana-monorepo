@@ -123,12 +123,11 @@ describe("notification text in the reader's language", () => {
     expect(intentNotice({ ...at, kind: "something-new" }, "indexed")?.body).toBe("Transaction: confirmed on chain.")
   })
 
-  test("every sentence and action the backend writes is a key every language has, but Loop", () => {
+  test("every sentence and action the backend writes is a key every language has", () => {
     for (const key of [...NOTIFICATION_TITLES, ...NOTIFICATION_BODIES, ...Object.values(NOTIFICATION_OUTCOMES), ...NOTIFICATION_FIGURE_KEYS]) {
-      expect([key, Object.keys(NOTIFICATION_TRANSLATIONS[key] ?? {}).length]).toEqual([key, 13])
+      expect([key, Object.keys(NOTIFICATION_TRANSLATIONS[key] ?? {}).length]).toEqual([key, 32])
     }
-    // "Loop" is the product's name in every language, so no dictionary lists it.
-    expect(NOTIFICATION_ACTIONS.filter((action) => Object.keys(NOTIFICATION_TRANSLATIONS[action] ?? {}).length < 13)).toEqual(["Loop"])
+    expect(NOTIFICATION_ACTIONS.filter((action) => Object.keys(NOTIFICATION_TRANSLATIONS[action] ?? {}).length < 32)).toEqual([])
   })
 
   test("the push says a notification in the wallet's language, an older row's English too, and figures as written", () => {
@@ -145,9 +144,11 @@ describe("notification text in the reader's language", () => {
     const es = notificationInLanguage({ title: "Transaction failed", body: "Collateral withdrawal reverted on chain. No funds moved except the gas fee." }, "es")
     expect(es.body).toBe(NOTIFICATION_TRANSLATIONS["{action}: reverted on chain. No funds moved except the gas fee."]!.ES!.replace("{action}", NOTIFICATION_TRANSLATIONS.Remove!.ES!))
     expect(es.body).not.toMatch(/Remove|reverted/)
+    // A row saved while the product was named Loop reads under its name today, Leverage.
     expect(notificationInLanguage({ title: "Loop confirmed", body: "Loop: confirmed on chain." }, "DE").body).toBe(
-      NOTIFICATION_TRANSLATIONS["{action}: confirmed on chain."]!.DE!.replace("{action}", "Loop"),
+      NOTIFICATION_TRANSLATIONS["{action}: confirmed on chain."]!.DE!.replace("{action}", NOTIFICATION_TRANSLATIONS.Leverage!.DE!),
     )
+    expect(notificationInLanguage({ title: "Transaction confirmed", body: "Leverage: confirmed on chain." }, undefined).body).toBe("Leverage: confirmed on chain.")
     // Sentences with figures translate around them, a rate alert in the app's "deposit rate" words.
     const fr = (key: string) => NOTIFICATION_TRANSLATIONS[key]!.FR!
     expect(notificationInLanguage({ title: "USDC supply rate rose", body: "USDC supply rate rose from 1.62% to 3.00%." }, "FR")).toEqual({
@@ -276,7 +277,7 @@ describe("notification retention", () => {
 })
 
 describe("rewards ready", () => {
-  test("notifies once when points can be redeemed, and again only once a full discount has ended", async () => {
+  test("never announces redeemable points, before or after a discount ends", async () => {
     const t = convexTest(schema, modules)
     await t.run(async (ctx) => {
       await noteFirstSeen(ctx, WALLET, Date.now() - 1000, "onchain")
@@ -284,13 +285,11 @@ describe("rewards ready", () => {
       await awardPoints(ctx, { wallet: WALLET, kind: "quest", key: "quest:b", points: 600, at: 2 })
       await awardPoints(ctx, { wallet: WALLET, kind: "quest", key: "quest:c", points: 100, at: 3 })
     })
-    expect((await notes(t)).map((r) => [r.kind, r.category])).toEqual([["rewards-ready", "rewards"]])
+    expect((await notes(t)).filter((r) => r.kind === "rewards-ready")).toHaveLength(0)
     await t.withIdentity({ subject: WALLET }).mutation(api.wallet.redemptions.redeem, { wallet: WALLET, steps: 10 })
-    // The 2 bps cap is full, so more points cannot be redeemed yet and nothing is announced.
     await t.run((ctx) => awardPoints(ctx, { wallet: WALLET, kind: "quest", key: "quest:d", points: 800, at: 4 }))
-    expect((await notes(t)).filter((r) => r.kind === "rewards-ready")).toHaveLength(1)
     await t.run((ctx) => checkRewardsReady(ctx, WALLET, Date.now() + 31 * 86_400_000))
-    expect((await notes(t)).filter((r) => r.kind === "rewards-ready")).toHaveLength(2)
+    expect((await notes(t)).filter((r) => r.kind === "rewards-ready")).toHaveLength(0)
   })
 })
 

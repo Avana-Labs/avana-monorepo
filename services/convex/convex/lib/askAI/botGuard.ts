@@ -73,7 +73,7 @@ function textHash(text: string): string {
   return hash.toString(16)
 }
 
-type Trip = "burst" | "repeat" | "voice" | "stops"
+type Trip = "burst" | "repeat" | "voice"
 
 async function pause(
   ctx: MutationCtx,
@@ -154,16 +154,6 @@ export async function recordAskAIVoice(
   if (sent < GUARD.voiceBurstRecordings && spoken * 1_000 <= GUARD.voiceWindowMs * GUARD.voiceSpeechPerWindow) return true
   await pauseSender(ctx, subject, "voice", now)
   return false
-}
-
-/** Counts a Stop that gave its message back: a script that stops every answer never used up its day. No person does 20 an hour. */
-export async function recordAskAIEarlyStop(ctx: MutationCtx, subject: string, now = Date.now()): Promise<void> {
-  const key = `x:${subject}`
-  const row = await guardRow(ctx, key)
-  const recent = [...(row?.recent ?? []).filter((event) => event.at > now - GUARD.earlyStopWindowMs), { at: now }].slice(-GUARD.earlyStops)
-  if (row) await ctx.db.patch(row._id, { recent, updatedAt: now })
-  else await ctx.db.insert("askAIBotGuard", { key, recent, updatedAt: now })
-  if (recent.length >= GUARD.earlyStops) await pauseSender(ctx, subject, "stops", now)
 }
 
 /** Counts one message a sender got through with (call once every other check passed) and pauses Ask AI for a sender that just crossed a rule. The message that crosses a rule still goes; the pause refuses the next ones. */

@@ -71,6 +71,8 @@ export function UmbrellaHero() {
         ) / value
       : null
   const weightedApr = value > 0 ? stakedApr : 0
+  // Nothing cooling or ready reads "—", never "$0.00".
+  const heldUsd = (usd: number) => (usd >= 0.005 ? formatUsd(usd) : "—")
   const stats: Tile[] = [
     { label: "Net value", hint: "Includes your stake during cooldown.", value: formatUsd(value) },
     {
@@ -81,12 +83,12 @@ export function UmbrellaHero() {
     {
       label: "In cooldown",
       hint: "Your cooling stake continues to earn rewards and remains slashable.",
-      value: formatUsd(cooling),
+      value: heldUsd(cooling),
     },
     {
       label: "Ready to unstake",
       hint: "Stake inside an open unstake window. You can unstake it now.",
-      value: formatUsd(ready),
+      value: heldUsd(ready),
     },
   ]
 

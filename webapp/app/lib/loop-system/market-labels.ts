@@ -42,7 +42,7 @@ export function formatLoopActivityMarketLabel(
   resolve?: (id: string) => { pairLabel: string; debtSymbol: string } | null,
 ) {
   const symbols = getLoopActivityMarketSymbols(marketId, resolve)
-  return symbols ? formatLoopPairLabel(symbols.collateralSymbol, symbols.borrowSymbol) : "Loop"
+  return symbols ? formatLoopPairLabel(symbols.collateralSymbol, symbols.borrowSymbol) : "Leverage"
 }
 
 function translateLoopRoleLabel(
@@ -67,8 +67,17 @@ export function translateLoopBorrowLabel(t: (key: string) => string, borrowSymbo
   return translateLoopRoleLabel(t, LOOP_BORROW_LABEL, LOOP_BORROW_VERB, "{borrow}", displaySymbol(borrowSymbol))
 }
 
+// Arabic, Hebrew, Persian and Urdu letters: a title in a right-to-left language.
+const RTL_LETTERS = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/
+
 export function translateLoopMarketTitle(t: (key: string) => string, pairLabel: string, debtSymbol: string) {
-  return `${displaySymbol(pairLabel)} · ${translateLoopBorrowLabel(t, debtSymbol)}`
+  const borrow = translateLoopBorrowLabel(t, debtSymbol)
+  if (!RTL_LETTERS.test(borrow)) return `${displaySymbol(pairLabel)} · ${borrow}`
+  // Right to left, the pair and the symbol are each held left to right on their own (U+2066…U+2069), so the title
+  // reads pair, then "borrow USDT", and never runs "USDC / USDT · USDT" together as one left-to-right stretch.
+  const held = (text: string) => `\u2066${text}\u2069`
+  const symbol = displaySymbol(debtSymbol)
+  return `${held(displaySymbol(pairLabel))} · ${borrow.replace(symbol, held(symbol))}`
 }
 
 export function translateLoopMarketLabel(t: (key: string) => string, collateralSymbol: string, borrowSymbol: string) {

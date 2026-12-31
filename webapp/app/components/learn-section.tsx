@@ -39,7 +39,7 @@ function LearnCardView({ card }: { card: LearnCard }) {
   const [expanded, setExpanded] = useState(false)
   return (
     <article className="w-[260px] shrink-0 snap-start bg-card px-4 py-4 sm:w-auto">
-      <card.icon className="h-6 w-6 text-brand" strokeWidth={1.75} />
+      <card.icon className="h-6 w-6 text-[hsl(var(--brand))]" strokeWidth={1.75} />
       <h3 className="mt-3 text-[14px] font-medium">{card.title}</h3>
       <p className={cn("mt-1.5 text-[13px] leading-5 text-muted-foreground sm:line-clamp-none", !expanded && "line-clamp-1")}>
         {card.body}

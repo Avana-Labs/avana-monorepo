@@ -13,10 +13,9 @@ vi.mock("@/app/lib/currency/use-currency", () => ({
 
 afterEach(() => cleanup())
 
-// 10 ETH read "Insufficient ETH · 1 ETH = 4.44 AAPL · Avana fee $15.25 · ~$0.24" once its
-// quote landed. A refused amount charges nothing: the line keeps the resting $0.00 fee on every branch, while the last
-// valid quote is held, and after the refused amount's own quote lands.
-it("past the balance the /actions/swap line reads the resting $0.00 fee, before and after the quote", async () => {
+// A refused amount charges nothing: the line states no fee while the last valid quote is held and after the refused
+// amount's own quote lands, neither its fee ("Avana fee $15.25") nor a $0.00 beside "Insufficient ETH".
+it("past the balance the /actions/swap line states no fee, before and after the quote", async () => {
   const engine = new MockSwapProvider()
   const asked: Array<Promise<unknown>> = []
   const quote = vi.fn((request: Omit<SwapQuoteRequest, "walletId">) => {
@@ -55,7 +54,7 @@ it("past the balance the /actions/swap line reads the resting $0.00 fee, before 
   // While the 10 ETH quote loads, the 1 ETH quote's line is not held with its fee.
   expect(button).toHaveTextContent("Insufficient ETH")
   expect(screen.queryByTestId("swap-quote-summary")).toBeNull()
-  expect(line()).toHaveTextContent("Avana fee $0.00")
+  expect(line()).not.toHaveTextContent("Avana fee")
 
   await waitFor(() => expect(quote).toHaveBeenCalledWith(expect.objectContaining({ inputAmount: 10 })), { timeout: 3000 })
   await act(async () => {
@@ -64,5 +63,5 @@ it("past the balance the /actions/swap line reads the resting $0.00 fee, before 
   expect(button).toHaveTextContent("Insufficient ETH")
   expect(screen.queryByTestId("swap-quote-summary")).toBeNull()
   expect(line()).toHaveTextContent(/^1 ETH = [\d.,]+ USDC/)
-  expect(line()).toHaveTextContent("Avana fee $0.00")
+  expect(line()).not.toHaveTextContent("Avana fee")
 })

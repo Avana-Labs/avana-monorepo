@@ -70,8 +70,8 @@ const { small, large } = CHAIN_MARKETS
 beforeAll(() => {
   // Two of the wallet's pledged markets as two bands of one pool, its page opening on the first.
   installMarketAddresses([
-    { kind: "pool", id: small.slug, path: POOL_PAGE },
-    { kind: "pool", id: large.slug, path: POOL_PAGE },
+    { kind: "pool", id: small.slug, path: POOL_PAGE, range: "full" },
+    { kind: "pool", id: large.slug, path: POOL_PAGE, range: "custom-0.99-1.01" },
   ])
 })
 
@@ -86,7 +86,7 @@ describe("a pool picked in the form of an action page", () => {
   it("is kept under the address the form writes, so a reload opens that band", async () => {
     state.session = sessionFor(chainBorrowState())
     const href = actionPagePath("borrow", "remove", { market: small.slug, return: "/portfolio" })
-    expect(href).toBe("/borrow/band-pool/remove")
+    expect(href).toBe(`${POOL_PAGE}?action=remove`)
     window.history.replaceState(null, "", href)
     render(<ReadableActionPage product="borrow" kind="remove" href={href} moves={{}} initialMarketId={small.slug} />)
     await act(async () => undefined)
@@ -99,11 +99,12 @@ describe("a pool picked in the form of an action page", () => {
       .find((button) => button.textContent?.includes(large.name))!
     await act(async () => fireEvent.click(row))
 
-    expect(window.location.pathname).toBe("/borrow/band-pool/remove/2")
-    expect(openedActionsHere()).toContain("/borrow/band-pool/remove/2")
+    const written = `${POOL_PAGE}?action=remove&range=custom`
+    expect(`${window.location.pathname}${window.location.search}`).toBe(written)
+    expect(openedActionsHere()).toContain(written)
     // A reload: this tab's links are gone, the kept ones are read.
     resetActionLinksForTests()
-    expect(actionLinkState("/borrow/band-pool/remove/2")).toMatchObject({ market: large.slug, return: "/portfolio" })
+    expect(actionLinkState(written)).toMatchObject({ market: large.slug, return: "/portfolio" })
     expect(actionLinkState(href)?.market).toBe(small.slug)
   })
 })

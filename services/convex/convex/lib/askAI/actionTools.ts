@@ -4,9 +4,10 @@ import { createTool } from "@convex-dev/agent"
 import { z } from "zod"
 import type { Id } from "../../_generated/dataModel"
 import { internal } from "../../_generated/api"
-import { healthWatchName, positionsNamed, type WatchablePosition } from "./sandboxSnapshot"
+import { healthWatchName, namesNoPosition, positionsNamed, type WatchablePosition } from "./sandboxSnapshot"
 import { ASK_AI_PRICE_SYMBOLS } from "./symbols"
-import { CONNECT_FIRST_GUIDANCE } from "./actionIntent"
+import { CONNECT_FIRST_GUIDANCE, ETH_SELL_REFUSED, LOOP_WHOLE_LP_NOTE, loopCardOn } from "./actionIntent"
+import { sellsGasEth } from "./cardPolicy"
 
 /**
  * Ask AI's action tools. A proposal is structured intent only (what, which asset, how much, where): never calldata,
@@ -65,6 +66,8 @@ export function watchedPosition(input: { kind: string; position?: string }, posi
   if (input.kind !== "health" || !input.position) return undefined
   const fits = positionsNamed(input.position, positions)
   if (fits.length === 1) return { position: fits[0]! }
+  // "my health factor" names no one position: the lowest of them all is watched, without asking which.
+  if (!fits.length && namesNoPosition(input.position, positions)) return undefined
   const names = (fits.length ? fits : positions).map((row) => row.label)
   return {
     refused: {
@@ -73,7 +76,7 @@ export function watchedPosition(input: { kind: string; position?: string }, posi
         ? `More than one position fits: ${names.join("; ")}. Ask which one.`
         : names.length
           ? `They hold no such position. Theirs are: ${names.join("; ")}.`
-          : "They have no open loop or loan to watch.",
+          : "They have no open Leverage position or loan to watch.",
     },
   }
 }
@@ -97,9 +100,40 @@ export function sandboxCheckin(input: z.infer<typeof checkinInput>, position?: W
 
 const CHECKIN_SET = "The check-in IS set. Confirm it in one sentence, with what it watches. Never say it could not be set."
 
+/** Health levels offered in place of one already crossed. */
+const HEALTH_LEVELS = [5, 4, 3, 2.5, 2, 1.75, 1.5, 1.25, 1.1]
+
+type WatchHealth = { lowest: number | null; positions: Array<{ marketId: string; healthFactor: number | null }> }
+
+/** A health watch whose line is already crossed would go off at once: it is not set, and a level past today's is offered. */
+export function alreadyCrossed(input: { kind: string; direction: "above" | "below"; threshold: number }, health: WatchHealth | undefined, position?: WatchablePosition) {
+  if (input.kind !== "health" || !health) return null
+  const now = position ? (health.positions.find((row) => row.marketId === position.marketId)?.healthFactor ?? null) : health.lowest
+  if (now === null || !(input.direction === "below" ? now < input.threshold : now > input.threshold)) return null
+  const shown = Math.round(now * 100) / 100
+  const suggested = input.direction === "below" ? HEALTH_LEVELS.find((level) => level < now * 0.9) : undefined
+  const what = healthWatchName(position)
+  return {
+    ok: false as const,
+    alreadyCrossed: true as const,
+    healthFactorNow: shown,
+    threshold: input.threshold,
+    ...(suggested !== undefined ? { suggestedThreshold: suggested } : {}),
+    say: `Nothing was set: ${what} is ${shown} now, already ${input.direction} ${input.threshold}, so the alert would go off at once. Say that plainly in one sentence${suggested !== undefined ? ` and offer to set it at ${suggested} instead` : ""}. Never say the alert cannot be created from this chat.`,
+  }
+}
+
 /** A proposal for a chain visitor with no wallet signed in: its card asks them to connect one first, and the reply says so. */
 export function forVisitor<T extends { proposed: boolean }>(proposal: T, owner: { sandbox: boolean; wallet?: string | null }): T | (T & { walletConnected: false; say: string }) {
   return proposal.proposed && !owner.sandbox && !owner.wallet ? { ...proposal, walletConnected: false as const, say: CONNECT_FIRST_GUIDANCE } : proposal
+}
+
+/** A proposal as its network's form can run it: no ETH sell and no dollar Loop amount off the Sandbox. */
+export function forNetwork<T extends { proposed: boolean; type?: unknown }>(proposal: T, sandbox: boolean): T | { proposed: false; message: string } | (T & { amountNote: string }) {
+  if (!proposal.proposed) return proposal
+  if (sellsGasEth(proposal, sandbox)) return { proposed: false as const, message: ETH_SELL_REFUSED }
+  const card = loopCardOn(proposal, sandbox)
+  return card === proposal ? proposal : { ...card, amountNote: LOOP_WHOLE_LP_NOTE }
 }
 
 export function sameActiveCheckin(description: string, rows: ReadonlyArray<{ description: string; paused: boolean }>) {
@@ -109,31 +143,39 @@ export function sameActiveCheckin(description: string, rows: ReadonlyArray<{ des
 }
 
 export function createAskAIActionTools(turnId: Id<"askAITurns">) {
-  type Owner = { positions: WatchablePosition[] } & ({ sandbox: true; checkins: { id: string; description: string; paused: boolean }[] } | { sandbox: false; wallet: string | null })
+  type Owner = { positions: WatchablePosition[]; health?: WatchHealth } & ({ sandbox: true; checkins: { id: string; description: string; paused: boolean }[] } | { sandbox: false; wallet: string | null })
   const ownerOf = (ctx: { runQuery: (q: typeof internal.askAITools.checkinOwnerForTurn, a: { turnId: Id<"askAITurns"> }) => Promise<Owner> }) =>
     ctx.runQuery(internal.askAITools.checkinOwnerForTurn, { turnId })
   return {
     propose_action: createTool({
       description:
-        "Propose an action on Avana's own contracts (Lend deposit/withdraw, Borrow supply/borrow/repay/remove/claim, Loop loop/deleverage/close, Umbrella stake/cooldown/unstake/claim). Returns intent only; the app shows its action card prefilled and the user confirms in their wallet. Use asset and market ids from search_markets or the portfolio.",
+        "Propose an action on Avana's own contracts (Lend deposit/withdraw, Borrow supply/borrow/repay/remove/claim, Leverage (product loop) loop/deleverage/close, Umbrella stake/cooldown/unstake/claim). Returns intent only; the app shows its action card prefilled and the user confirms in their wallet. Use asset and market ids from search_markets or the portfolio.",
       inputSchema: proposeActionInput,
-      execute: async (ctx, input): Promise<unknown> => forVisitor(proposeAction(input), await ownerOf(ctx)),
+      execute: async (ctx, input): Promise<unknown> => {
+        const owner = await ownerOf(ctx)
+        return forVisitor(forNetwork(proposeAction(input), owner.sandbox), owner)
+      },
     }),
     propose_swap: createTool({
       description:
         "Propose a token swap. Returns intent only; the app shows its Swap form prefilled (best route for the network) and the user confirms in their wallet. Token ids are lowercase symbols like eth, usdc.",
       inputSchema: proposeSwapInput,
-      execute: async (ctx, input): Promise<unknown> => forVisitor(proposeSwap(input), await ownerOf(ctx)),
+      execute: async (ctx, input): Promise<unknown> => {
+        const owner = await ownerOf(ctx)
+        return forVisitor(forNetwork(proposeSwap(input), owner.sandbox), owner)
+      },
     }),
     create_checkin: createTool({
       description:
-        "Create a read-only check-in that alerts the user in the app: a token price above/below a USD value, a health factor below a value (their lowest of all positions, or one loop or loan when they name it: pass their words for it as position), or a token's lending rate (percent) above/below a value. Never trades.",
+        "Create a read-only check-in that alerts the user in the app: a token price above/below a USD value, a health factor below a value (their lowest of all positions: leave position out for 'my health factor' or all positions; or one Leverage position or loan when they name it: pass their words for it as position), or a token's lending rate (percent) above/below a value. Never trades.",
       inputSchema: checkinInput,
       execute: async (ctx, input): Promise<unknown> => {
         const owner = await ownerOf(ctx)
         const watched = watchedPosition(input, owner.positions)
         if (watched?.refused) return watched.refused
         const position = watched?.position
+        const crossedNow = alreadyCrossed(input, owner.health, position)
+        if (crossedNow) return crossedNow
         if (owner.sandbox) {
           const made = sandboxCheckin(input, position)
           return (made.ok && sameActiveCheckin(made.description, owner.checkins)) || made

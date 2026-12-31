@@ -24,8 +24,16 @@ export const BORROW_CAP_STAT = {
     "The most this market lets borrowers draw in total. It is a ceiling, so it can exceed Total Pledged: what can be borrowed is also limited by the collateral pledged.",
 } as const
 
+/** Total Liquidity's tip names the market's own venue (a Uniswap market never reads "Uniswap or Aerodrome"), else just the pool. */
+export function poolTvlTooltip(venue?: string | null): string {
+  const key = venue?.toLowerCase() ?? ""
+  if (key.includes("uniswap")) return "Total value of the tokens in the Uniswap pool, in USD."
+  if (key.includes("aerodrome")) return "Total value of the tokens in the Aerodrome pool, in USD."
+  return "Total value of the tokens in the pool, in USD."
+}
+
 export const POOL_KEY_STAT_TOOLTIPS: Readonly<Record<Exclude<PoolKeyStatId, "price">, string>> = {
-  poolTvl: "Total value of the tokens in the Uniswap or Aerodrome pool, in USD.",
+  poolTvl: poolTvlTooltip(),
   feeApr24h:
     "Estimated annual swap fees of a full-range position in this pool.",
   totalPledged: "USD value of the LP collateral pledged in this market, across its bands.",
@@ -41,7 +49,12 @@ const usdOrUnavailable = (value: number | null | undefined) =>
 const pctOrUnavailable = (value: number | null | undefined) =>
   value != null && Number.isFinite(value) ? formatPct(value, 2) : UNAVAILABLE
 
-export function buildPoolKeyStatistics(price: QuickStat | undefined, source: PoolKeyStatsSource | null | undefined): QuickStat[] {
+export function buildPoolKeyStatistics(
+  price: QuickStat | undefined,
+  source: PoolKeyStatsSource | null | undefined,
+  /** The market's venue ("Uniswap"), named in Total Liquidity's tip. */
+  venue?: string | null,
+): QuickStat[] {
   const capacity: QuickStat = source?.uncapped
     ? { id: "capacityUsed", label: CAPACITY_LABEL, value: "No cap", translateValue: true }
     : source?.capacityUsedPct != null && Number.isFinite(source.capacityUsedPct)
@@ -57,7 +70,7 @@ export function buildPoolKeyStatistics(price: QuickStat | undefined, source: Poo
       : { id: "capacityUsed", label: CAPACITY_LABEL, value: UNAVAILABLE }
   return [
     price ?? { id: "price", label: "Price", value: UNAVAILABLE },
-    { id: "poolTvl", label: "Total Liquidity", value: usdOrUnavailable(source?.poolTvlUsd) },
+    { id: "poolTvl", label: "Total Liquidity", value: usdOrUnavailable(source?.poolTvlUsd), tooltip: poolTvlTooltip(venue) },
     { id: "feeApr24h", label: "Fee APY", value: pctOrUnavailable(source?.feeApr24hPct == null ? source?.feeApr24hPct : aprToApyPct(source.feeApr24hPct)) },
     { id: "totalPledged", label: "Total Pledged", value: usdOrUnavailable(source?.pledgedUsd) },
     { id: "totalBorrowed", label: "Total Borrowed", value: usdOrUnavailable(source?.borrowedUsd) },

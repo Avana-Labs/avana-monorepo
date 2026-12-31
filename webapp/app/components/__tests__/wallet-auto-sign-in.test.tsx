@@ -10,6 +10,11 @@ const state = vi.hoisted(() => ({
   signIn: vi.fn(async () => undefined),
   reset: vi.fn(),
   disconnect: vi.fn(),
+  /** A Get Started click (the wallet gate's connect) the controls have not taken yet. */
+  autoOpen: false,
+  openRequest: 0,
+  sessionWallet: null as string | null,
+  switchChain: vi.fn(async () => true),
 }))
 
 vi.mock("wagmi", () => ({
@@ -26,10 +31,21 @@ vi.mock("@/app/lib/web3/use-wrong-network", () => ({
     isWrongNetwork: state.wrongNetwork,
     targetChainName: "Ethereum",
     isSwitching: false,
-    switchToTargetChain: vi.fn(),
+    switchToTargetChain: state.switchChain,
   }),
 }))
-vi.mock("@/app/lib/web3/wallet-gate", () => ({ useWalletGate: () => ({ consumeAutoOpen: () => false, peekAutoOpen: () => false }) }))
+vi.mock("@/app/lib/web3/wallet-gate", () => ({
+  useWalletGate: () => ({
+    openRequest: state.openRequest,
+    consumeAutoOpen: () => {
+      const asked = state.autoOpen
+      state.autoOpen = false
+      return asked
+    },
+    peekAutoOpen: () => state.autoOpen,
+  }),
+}))
+vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweToken: () => (state.sessionWallet ? { wallet: state.sessionWallet } : null) }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
 async function mount() {
@@ -47,8 +63,9 @@ async function mount() {
 describe("wallet auto sign-in", () => {
   beforeEach(() => {
     vi.resetModules()
-    Object.assign(state, { status: "disconnected", address: undefined, isSignedIn: false, isLoading: false, wrongNetwork: false })
+    Object.assign(state, { status: "disconnected", address: undefined, isSignedIn: false, isLoading: false, wrongNetwork: false, autoOpen: false, openRequest: 0, sessionWallet: null })
     state.signIn.mockClear()
+    state.switchChain.mockClear()
     state.reset.mockClear()
     state.disconnect.mockClear()
   })
@@ -119,5 +136,57 @@ describe("wallet auto sign-in", () => {
     })
     expect(state.reset).toHaveBeenCalledTimes(1)
     expect(state.disconnect).not.toHaveBeenCalled()
+  })
+
+  describe("Get Started on a wallet connected but not signed in", () => {
+    /** A Get Started click: the wallet gate's connect, which bumps its open request. */
+    const getStarted = (view: { rerender: () => void }) => {
+      state.autoOpen = true
+      state.openRequest += 1
+      view.rerender()
+    }
+
+    it("asks for the sign-in once, for a connection restored on reload", async () => {
+      state.status = "reconnecting"
+      const view = await mount()
+      Object.assign(state, { status: "connected", address: "0xAbC" })
+      view.rerender()
+      expect(state.signIn).not.toHaveBeenCalled()
+      getStarted(view)
+      view.rerender()
+      expect(state.signIn).toHaveBeenCalledTimes(1)
+    })
+
+    it("asks again after the first signature was turned down", async () => {
+      const view = await mount()
+      state.status = "connecting"
+      view.rerender()
+      Object.assign(state, { status: "connected", address: "0xAbC" })
+      view.rerender()
+      expect(state.signIn).toHaveBeenCalledTimes(1)
+      getStarted(view)
+      expect(state.signIn).toHaveBeenCalledTimes(2)
+    })
+
+    it("switches a wallet on another chain first, then asks for the sign-in", async () => {
+      Object.assign(state, { status: "connected", address: "0xAbC", wrongNetwork: true })
+      const view = await mount()
+      getStarted(view)
+      expect(state.switchChain).toHaveBeenCalledTimes(1)
+      expect(state.signIn).not.toHaveBeenCalled()
+      state.wrongNetwork = false
+      view.rerender()
+      expect(state.signIn).toHaveBeenCalledTimes(1)
+    })
+
+    it("asks nothing of a wallet already signed in, or while its signature waits", async () => {
+      Object.assign(state, { status: "connected", address: "0xAbC", sessionWallet: "0xabc" })
+      const view = await mount()
+      getStarted(view)
+      Object.assign(state, { sessionWallet: null, isLoading: true })
+      getStarted(view)
+      expect(state.signIn).not.toHaveBeenCalled()
+      expect(state.switchChain).not.toHaveBeenCalled()
+    })
   })
 })

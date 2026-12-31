@@ -14,3 +14,12 @@ export async function localizedTitle(title: string): Promise<string> {
   await loadLocale(language)
   return translateWith(loadedDictionary(language), title)
 }
+
+/** A `t` in the viewer's language for a title built from several words ("Bitcoin · Earn", "GHO / USDC · Borrow"). */
+export async function serverTitleTranslator(): Promise<(key: string) => string> {
+  const language = languageFromCookie((await cookies()).get(LANGUAGE_COOKIE)?.value)
+  if (language === "EN") return (key) => key
+  await loadLocale(language)
+  const dict = loadedDictionary(language)
+  return (key) => translateWith(dict, key)
+}

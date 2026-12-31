@@ -250,7 +250,7 @@ export function HeroChartPlaceholder({
         <ChartFramePlaceholder />
       </div>
       <div className={cn("mt-3", CHART_CONTROLS_ROW_CLASS)}>
-        <MetricTabsCopy tabs={(metricTabs ?? ["Deposited", "Borrowed", "Utilization"]).map((tab) => t(tab))} />
+        <MetricTabsCopy tabs={(metricTabs ?? ["Utilization", "Deposited", "Borrowed"]).map((tab) => t(tab))} />
         <ChartRangeSelector activeRange={activeRange} onRangeChange={noop} ranges={ranges} compactOnPhone />
       </div>
     </div>

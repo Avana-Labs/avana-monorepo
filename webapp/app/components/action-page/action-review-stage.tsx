@@ -1,13 +1,14 @@
 "use client"
 
 import { type ReactNode, useEffect, useRef, useSyncExternalStore } from "react"
-import { actionFailure, actionFailurePending, reportActionFailure, subscribeActionFailure } from "@/app/lib/routers/wallet-steps"
+import { CANCELLED_REASON, actionFailure, actionFailurePending, reportActionFailure, subscribeActionFailure } from "@/app/lib/routers/wallet-steps"
 import { useHeldSendHere } from "@/app/lib/routers/use-held-send"
 import { STILL_PENDING, STILL_PENDING_UNTRACKED } from "@/app/lib/routers/send-messages"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { resolveActionAmountCardProps } from "@/app/lib/action-system/action-amount-display"
 import { ActionOutcomeBanner, ActionRiskBanner } from "@/app/components/action-page/action-banners"
 import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
+import { ActionReceiveCard } from "@/app/components/action-page/action-receive-card"
 import { SwapStyleFieldStack } from "@/app/components/action-page/swap-style-field"
 import {
   ActionInfoRow,
@@ -19,11 +20,12 @@ import {
 import { ActionFooter } from "@/app/components/action-page/action-amount-card"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { FIT_ROOT_ATTRIBUTE, overflowPastScreen } from "@/app/components/action-page/use-fits-screen"
-import { useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
+import { useEthShortfall, useLiveGasUnits, useNetworkCostLabel, type LiveGasEstimate, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
+import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { CLAIM_FEES_TOTAL_LABEL } from "@/app/lib/action-system/adapters/claim-fees-preview-mapper"
+import { ACTIVITY_HREF } from "@/app/lib/activity/activity-href"
 
 /** Where a send still in flight can be followed. */
-const ACTIVITY_HREF = "/activity"
 
 const figure = (text: string) => Number(text.replace(/[$,\s]/g, ""))
 function amountRepeatsUsd(amount: { amount: string; borrowSymbol?: string }, usdLabel: string): boolean {
@@ -46,11 +48,12 @@ export function ActionReviewStage({
   amountVariant = "raised",
   amountLabel,
   networkCost,
+  liveGas,
+  ethValue,
   buy,
   leadRows: leadRowsProp,
   leadBeforeAfter = false,
   contextCard,
-  previewTitle,
 }: {
   title: string
   preview: ActionPreviewUi
@@ -70,13 +73,15 @@ export function ActionReviewStage({
   amountVariant?: "card" | "inset" | "raised"
   amountLabel?: string
   networkCost?: NetworkCostAction
+  /** Reads the gas of the calls this review sends, live; the preview's own (`ActionPreviewUi.liveGas`) when not given. */
+  liveGas?: LiveGasEstimate
+  /** ETH the action sends with its call (a swap of ETH), on top of its gas. */
+  ethValue?: number
   buy?: { label: string; amount: string; assetSymbol: string; approxUsdLabel: string }
   /** What the form showed under its amount card (Loop's Debt and Leverage), as rows above the health factor. */
   leadRows?: ActionMetricRow[]
   leadBeforeAfter?: boolean
   contextCard?: ReactNode
-  /** The line over the rows; "Summary" for an action that leaves no position (a swap, a claim, a redemption). */
-  previewTitle?: string
 }) {
   const { t } = useTranslation()
   const failure = useSyncExternalStore(subscribeActionFailure, actionFailure, () => null)
@@ -97,7 +102,12 @@ export function ActionReviewStage({
     })
     return () => window.cancelAnimationFrame(frame)
   }, [])
-  const networkCostLabel = useNetworkCostLabel(networkCost, { gasUnits: preview.gasUnits, walletSteps: preview.walletSteps })
+  // The gas of the exact calls the wallet will be sent, read from the chain; the action's usual gas shows until then.
+  const liveGasUnits = useLiveGasUnits(networkCost ? (liveGas ?? preview.liveGas) : undefined)
+  const costOptions = { gasUnits: preview.gasUnits, walletSteps: preview.walletSteps, liveGasUnits }
+  const networkCostLabel = useNetworkCostLabel(networkCost, costOptions)
+  // Too little ETH for the gas: the wallet would refuse, so Confirm reads as the Swap form does and opens nothing.
+  const gasShort = useEthShortfall(preview.allowed ? networkCost : undefined, { ...costOptions, ethValue })
   const costed =
     networkCostLabel !== undefined && preview.networkCostLabel === undefined ? { ...preview, networkCostLabel } : preview
   const split = leadBeforeAfter && !leadRowsProp ? splitBeforeAfterRows(costed.metrics) : null
@@ -149,7 +159,15 @@ export function ActionReviewStage({
       }
     />
   )
-  const amountCards = isClaimReview && contextCard ? null : buy ? (
+  const receiveCard = preview.receiveCard
+  const amountCards = isClaimReview && contextCard ? null : receiveCard ? (
+    <ActionReceiveCard
+      tokens={receiveCard.tokens}
+      sharePct={receiveCard.sharePct}
+      usdLabel={preview.amountUsd != null && Number.isFinite(preview.amountUsd) ? preview.amountUsdLabel : undefined}
+      tone={amountVariant === "inset" ? "inset" : "raised"}
+    />
+  ) : buy ? (
     <SwapStyleFieldStack>
       {sellCard}
       <div data-testid="action-review-buy">
@@ -189,11 +207,11 @@ export function ActionReviewStage({
 
       {/* One list, the changed facts first: two lists left a gap between them that read as something missing. */}
       <PositionPreview
-        title={previewTitle ?? (buy || isClaimReview ? "Summary" : "Position preview")}
         rows={[
           ...(leadRows ?? []),
           ...(!isClaimReview
-            ? actionSummaryRows(previewRows)
+            ? // The receive box above is the "You receive" line.
+              actionSummaryRows(previewRows).filter((row) => !(receiveCard && row.id === "wallet-receives"))
             : contextCard
               ? claimSummaryRows({ ...summaryPreview, marketValue: "" })
               : // The amount's card above already states the total.
@@ -224,7 +242,8 @@ export function ActionReviewStage({
       ) : null}
 
       <ActionFooter
-        primaryLabel={primaryLabel}
+        primaryLabel={gasShort ? STATUS_LINES.insufficient : primaryLabel}
+        {...(gasShort ? { primaryLabelSymbol: "ETH" } : {})}
         secondaryLabel={secondaryLabel}
         onPrimary={onPrimary}
         onSecondary={onSecondary}
@@ -233,14 +252,15 @@ export function ActionReviewStage({
           (!preview.allowed && Boolean(preview.blockedReason)) ||
           Boolean(blockedReason) ||
           Boolean(confirmationGate && !confirmationGate.checked) ||
-          Boolean(held)
+          Boolean(held) ||
+          gasShort
         }
         primaryPending={primaryPending && !held}
         sticky
         hold
       />
 
-      {/* The one failure notice, under the buttons: a cancel in the wallet, a revert or an error, amounts kept. */}
+      {/* The one notice under the buttons, amounts kept: a cancel in the wallet (calm), a revert or an error. */}
       {held ? (
         <div role="status" data-testid="action-pending-notice" ref={(node) => node?.scrollIntoView?.({ block: "nearest" })}>
           <ActionOutcomeBanner
@@ -249,6 +269,10 @@ export function ActionReviewStage({
             message={held.hash ? STILL_PENDING : STILL_PENDING_UNTRACKED}
             {...(held.hash ? { href: ACTIVITY_HREF } : {})}
           />
+        </div>
+      ) : failure === CANCELLED_REASON ? (
+        <div role="status" data-testid="action-cancelled-notice" ref={(node) => node?.scrollIntoView?.({ block: "nearest" })}>
+          <ActionOutcomeBanner tone="cancelled" title={CANCELLED_REASON} />
         </div>
       ) : failure ? (
         <div role="alert" data-testid="action-failure-notice" ref={(node) => node?.scrollIntoView?.({ block: "nearest" })}>

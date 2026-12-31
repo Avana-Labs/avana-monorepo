@@ -12,7 +12,7 @@ export function useIntentPrefetch() {
   }
 }
 
-const HEAVY_PRODUCT_ROUTES = new Set(["/borrow", "/earn", "/loop"])
+const HEAVY_PRODUCT_ROUTES = new Set(["/borrow", "/earn", "/leverage"])
 
 /** Avoid eager RSC/Convex hydration for product catalogs. */
 export function shouldPrefetchNavigation(href: string, isSignedIn: boolean) {

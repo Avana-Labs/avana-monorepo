@@ -15,7 +15,7 @@ const ABOUT_CONTRACT_ADDRESS_LABEL_BY_SALT: Record<AboutContractAddressSalt, str
   oracleRouter: "Oracle Router Address",
 }
 
-/** Lending-market explanations for the About (i) affordance — Aave-style roles. */
+/** Lending-market explanations for the About (i) affordance, one per contract role. */
 export const ABOUT_CONTRACT_ADDRESS_HELP: Record<string, string> = {
   "Vault Contract Address":
     "The market vault that holds deposits and handles deposits, withdrawals, and position accounting for this lending market.",

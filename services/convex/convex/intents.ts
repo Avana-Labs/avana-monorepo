@@ -16,7 +16,7 @@ import { INTENT_KINDS, type IntentState, type IntentStatus, isFinal, nextIntentS
 import { explorerLinks } from "./lib/explorer.ts";
 import { awardFeePoints, feesPaid, topicOf, type ReceiptLog } from "./lib/feePoints.ts";
 import { FEE_ACTIONS } from "./lib/fees.ts";
-import { isQuestCall, isQuestFee } from "./lib/questCalls.ts";
+import { isBatchedSwap, isQuestCall, isQuestFee } from "./lib/questCalls.ts";
 import { QUEST_OF_INTENT_KIND, awardQuestForIntent } from "./lib/rewards.ts";
 import { intentNotice, notify } from "./lib/notifications.ts";
 import { rpcClient } from "./lib/rpc.ts";
@@ -91,6 +91,40 @@ export const submit = mutation({
     const id = await ctx.db.insert("intents", { wallet: w, chainId, txHash: hash, kind, ...(page ? { page } : {}), status: "pending", submittedAt: now, open: true, checkedAt: 0, updatedAt: now });
     await wakeTracker(ctx, chainId);
     return { id, status: "pending" as const };
+  },
+});
+
+/**
+ * The wallet sent another transaction in place of one it had sent (a speed-up, `by`, or a cancel): the first hash will
+ * never land. Its intent, while still pending, is closed as dropped with no notice (nothing failed), so Activity no
+ * longer lists it as Pending and an hour later as failed; a speed-up's hash is followed in its place, under the same
+ * kind. A hash the chain already mined is left alone.
+ */
+export const replace = mutation({
+  args: { wallet: v.string(), chainId: v.number(), txHash: v.string(), by: v.optional(v.string()) },
+  handler: async (ctx, { wallet, chainId, txHash, by }) => {
+    const w = await requireWalletSession(ctx, wallet);
+    const hash = txHash.toLowerCase();
+    const next = by?.toLowerCase();
+    if (!TX_HASH.test(hash) || (next !== undefined && (!TX_HASH.test(next) || next === hash))) throw codedError("INVALID_INTENT: txHash is a 32-byte hash");
+    const row = await ctx.db.query("intents").withIndex("by_wallet_tx", (q) => q.eq("wallet", w).eq("chainId", chainId).eq("txHash", hash)).unique();
+    if (!row || row.status !== "pending") return { replaced: false };
+    await consumeWriteBudget(ctx, `wallet:${w}`);
+    const now = Date.now();
+    const history = row.observations ?? [observation(row, row.updatedAt)];
+    await ctx.db.patch(row._id, {
+      status: "dropped",
+      open: false,
+      ...(next ? { replacedBy: next } : {}),
+      observations: [...history, observation({ status: "dropped" }, now)].slice(-MAX_OBSERVATIONS),
+      checkedAt: now,
+      updatedAt: now,
+    });
+    if (next && !(await ctx.db.query("intents").withIndex("by_wallet_tx", (q) => q.eq("wallet", w).eq("chainId", chainId).eq("txHash", next)).unique())) {
+      await ctx.db.insert("intents", { wallet: w, chainId, txHash: next, kind: row.kind, ...(row.page ? { page: row.page } : {}), status: "pending", submittedAt: now, open: true, checkedAt: 0, updatedAt: now });
+      await wakeTracker(ctx, chainId);
+    }
+    return { replaced: true };
   },
 });
 
@@ -324,12 +358,14 @@ async function trackOnce(ctx: ActionCtx, chainId: number, intents: readonly Open
     const credit = receipt?.success && attributed && (mined || next.status === "confirmed" || next.status === "indexed");
     // A confirmed borrow, repay, deposit or pledge completes its quest: the router's calls emit Spoke events the log
     // quests do not name, so the intent is the record (else borrow and repay quests are never credited). The kind is
-    // the client's word: the wallet's own transaction must have made that call. A smart wallet's is sent by its bundler,
-    // to a contract of its own, and counts by the router's event that names the wallet and the call.
+    // the client's word: the wallet's own transaction must have made that call. A batch goes to the wallet itself, or
+    // through a bundler, and counts by the events of the contracts it called.
     if (credit && deployment && Object.hasOwn(QUEST_OF_INTENT_KIND, i.kind)) {
       try {
-        const call = sender === i.wallet ? await client.getTransaction({ hash: i.txHash as `0x${string}` }) : null;
-        if (call ? isQuestCall(deployment, i.kind, call, logs) : isQuestFee(deployment, i.kind, i.wallet, logs)) await ctx.runMutation(internal.intents.awardQuest, { wallet: i.wallet, kind: i.kind });
+        const stated = isQuestFee(deployment, i.kind, i.wallet, logs);
+        const call = !stated && sender === i.wallet ? await client.getTransaction({ hash: i.txHash as `0x${string}` }) : null;
+        const called = call !== null && (isQuestCall(deployment, i.kind, call, logs) || (i.kind === "swap" && isBatchedSwap(deployment, i.wallet, call, logs)));
+        if (stated || called) await ctx.runMutation(internal.intents.awardQuest, { wallet: i.wallet, kind: i.kind });
       } catch (e) {
         console.error(`quest ${chainId} ${i.txHash}: ${e instanceof Error ? e.message : String(e)}`);
       }

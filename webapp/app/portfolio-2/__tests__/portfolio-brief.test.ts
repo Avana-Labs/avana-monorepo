@@ -7,8 +7,8 @@ import { portfolioBrief, withPortfolioBrief } from "../portfolio-brief"
 describe("portfolioBrief", () => {
   const supplies = [{ subject: "USDT", valueUsd: 300_000, apyPct: 4.82, href: "/earn/assets/usdt" }]
   const loops = [
-    { subject: "AAVE / GHO", equityUsd: 100_000, netApyPct: 25.59, href: "/loop/markets/aave-gho" },
-    { subject: "ETH / GHO", equityUsd: 150_000, netApyPct: 44.79, href: "/loop/markets/eth-gho" },
+    { subject: "AAVE / GHO", equityUsd: 100_000, netApyPct: 25.59, href: "/leverage/markets/aave-gho" },
+    { subject: "ETH / GHO", equityUsd: 150_000, netApyPct: 44.79, href: "/leverage/markets/eth-gho" },
   ]
 
   it("earns a day of the Portfolio's own rates, loops included", () => {
@@ -19,7 +19,7 @@ describe("portfolioBrief", () => {
   })
 
   it("names the best paying position at the rate its tab shows", () => {
-    expect(portfolioBrief(supplies, loops).best).toEqual({ subject: "ETH / GHO", apyPct: 44.79, href: "/loop/markets/eth-gho" })
+    expect(portfolioBrief(supplies, loops).best).toEqual({ subject: "ETH / GHO", apyPct: 44.79, href: "/leverage/markets/eth-gho" })
   })
 
   it("knows nothing without a deposit or a loop, and never counts a losing loop as earnings", () => {

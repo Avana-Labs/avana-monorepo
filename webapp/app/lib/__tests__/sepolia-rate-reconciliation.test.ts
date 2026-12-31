@@ -255,15 +255,15 @@ describe("Sepolia's fixture Hubs reconcile on Aave's curve", () => {
     })
   }
 
-  it("USDT reads as on Aave: 70.92% usage, 3.62% borrow APY (3.69% APY), 2.34% supply APY +0.47% premium", () => {
+  it("USDT reads on Aave's curve, raised to its 2.4% lowest supply APY: 71.83% usage, 3.67% borrow APY (3.74% APY), 2.40% supply APY +0.49% premium", () => {
     const hub = withLendFixture(lendRow("USDT", { borrowAprPct: 5.22 }))
-    expect(hub.utilizationPct).toBe(70.92)
-    expect(hub.borrowAprPct!.toFixed(2)).toBe("3.62")
-    expect((Math.expm1(hub.borrowAprPct! / 100) * 100).toFixed(2)).toBe("3.69")
+    expect(hub.utilizationPct).toBe(71.83)
+    expect(hub.borrowAprPct!.toFixed(2)).toBe("3.67")
+    expect((Math.expm1(hub.borrowAprPct! / 100) * 100).toFixed(2)).toBe("3.74")
     // The headline is the base Deposit APY; the green "+X%" is what borrowers' risk premiums add.
     const figures = earnMarketApyFigures(lendMarketFromSnapshot(lendRow("USDT", { borrowAprPct: 5.22 }), 1, 0))
-    expect(figures.baseApyPct.toFixed(2)).toBe("2.34")
-    expect(figures.premiumApyPct.toFixed(2)).toBe("0.47")
+    expect(figures.baseApyPct.toFixed(2)).toBe("2.40")
+    expect(figures.premiumApyPct.toFixed(2)).toBe("0.49")
   })
 })
 

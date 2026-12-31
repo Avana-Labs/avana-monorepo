@@ -69,6 +69,8 @@ export type ActionPreviewUi = {
   borrowSymbol?: string
   amountUsd?: number
   amountUsdLabel: string
+  /** Remove's review box: the pool tokens a part removal pays out (none when unknown) and the share of the position. */
+  receiveCard?: { tokens: Array<{ symbol: string; amount: number }>; sharePct: number }
   rateLabel: string
   rateValue: string
   marketLabel: string
@@ -88,6 +90,8 @@ export type ActionPreviewUi = {
   walletReceives?: string
   /** Gas the preview's own simulation used, for the network cost row. */
   gasUnits?: number
+  /** Reads the gas of every call this action sends, from the chain, for the review's network cost row (network-cost.ts). */
+  liveGas?: () => Promise<number | null>
   /** The "Network cost" row, when the action has an estimate of it (a swap quote does). */
   networkCostLabel?: string
   risk: {
@@ -189,8 +193,8 @@ export const ACTION_DESCRIPTORS: Record<ActionProduct, Partial<Record<ActionKind
     loop: {
       product: "loop",
       kind: "loop",
-      title: "Loop",
-      primaryVerb: "Loop",
+      title: "Leverage",
+      primaryVerb: "Leverage",
     },
     deleverage: {
       product: "loop",
@@ -260,7 +264,7 @@ export function actionOfWord(word: string): ActionRef | null {
   return Object.hasOwn(ACTION_ADDRESSES, word) ? (ACTION_ADDRESSES[word] ?? null) : null
 }
 
-/** The action at an address: today's readable one (/borrow/gho-usdc/repay) or an old one (/actions/repay). */
+/** The action at an address (path and query): a market page's with `?action=repay`, a short or older one, or /actions/repay. */
 export function actionOfHref(href: string | null | undefined): ActionRef | null {
   const address = readActionAddress(href)
   if (address) return { product: address.product, kind: address.kind }
@@ -268,7 +272,7 @@ export function actionOfHref(href: string | null | undefined): ActionRef | null 
   return word ? actionOfWord(word) : null
 }
 
-/** An action's address: page, pool, action (/borrow/gho-usdc/repay, /earn/usdc/deposit); the ids a link names stay out of it. */
+/** An action's address: its market page with the action in the query (/earn/sepolia/usdc?action=deposit); the ids a link names stay out of it. */
 export function actionPagePath(product: ActionProduct, kind: ActionKind, params?: Record<string, string>) {
   return readableActionPath(product, kind, params)
 }
@@ -276,7 +280,7 @@ export function actionPagePath(product: ActionProduct, kind: ActionKind, params?
 const ACTION_CLOSE_HREF: Record<ActionProduct, string> = {
   borrow: "/borrow",
   lend: "/earn",
-  loop: "/loop",
+  loop: "/leverage",
   rewards: "/rewards",
 }
 

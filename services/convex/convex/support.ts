@@ -8,7 +8,7 @@ import { v } from "convex/values"
 import { components, internal } from "./_generated/api"
 import { type MutationCtx, internalAction, internalQuery, mutation } from "./_generated/server"
 import { hmacHex, sameText } from "./lib/keeperHealth"
-import { emailSettings, sendTeamEmail, supportRequestEmail } from "./lib/supportEmail"
+import { answerReportEmail, emailSettings, sendTeamEmail, supportRequestEmail, type SendResult } from "./lib/supportEmail"
 import { getSessionWallet } from "./walletAuth"
 import { normalizeWallet } from "./lib/wallet"
 
@@ -150,6 +150,22 @@ export const notifySupportRequest = internalAction({
   },
   handler: async (_ctx, args) => {
     return await sendTeamEmail(supportRequestEmail(args))
+  },
+})
+
+/** Emails the team a thumbs-down on an Ask AI answer, with the answer's words. Never throws, as notifySupportRequest. */
+export const notifyAnswerReport = internalAction({
+  args: {
+    wallet: v.optional(v.string()),
+    threadId: v.string(),
+    messageId: v.string(),
+    reasons: v.array(v.string()),
+    note: v.optional(v.string()),
+    createdAt: v.number(),
+  },
+  handler: async (ctx, args): Promise<SendResult> => {
+    const answer: string | null = await ctx.runQuery(internal.askAI.reportedAnswerText, { threadId: args.threadId, messageId: args.messageId }).catch(() => null)
+    return await sendTeamEmail(answerReportEmail({ ...args, answer }))
   },
 })
 

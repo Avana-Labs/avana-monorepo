@@ -10,7 +10,7 @@ import {
   normalizeAaveMarkets,
   sanitizeAaveData,
 } from "../../convex/lib/askAI/aaveMcp"
-import { createAaveModelTools } from "../../convex/lib/askAI/aaveTools"
+import { createAaveModelTools, withShortDollars } from "../../convex/lib/askAI/aaveTools"
 import { routeAskAITurn, toolChoiceForAskAIStep } from "../../convex/lib/askAI/domainGate"
 import { aaveToolArgsFromPrompt } from "../../convex/lib/askAI/aaveRouting"
 import { AaveProvider } from "../../convex/lib/askAI/providers/liveAdapters"
@@ -186,6 +186,22 @@ describe("Aave read-only MCP boundary", () => {
     expect(JSON.stringify(output)).toContain("516")
   })
 
+  it("gives a proposal's vote counts and quorum in whole AAVE", async () => {
+    const fetcher = vi.fn(async () =>
+      response({ proposalId: "516", state: "active", votesFor: "383239.0629184", votesAgainst: 1204.5, quorum: "320000.4", quorumMet: true }),
+    )
+    const tools = createAaveModelTools({
+      client: new AaveMcpClient(fetcher),
+      allowedTool: "get_governance_proposal",
+      prompt: "Aave proposal #516",
+      wallet: async () => undefined,
+      avanaPortfolio: async () => ({}),
+      knowledge: async () => ({ text: "" }),
+    })
+    const output = (await tools.get_governance_proposal.execute!({ proposalId: "516" }, options)) as { data: Record<string, unknown> }
+    expect(output.data).toMatchObject({ proposalId: "516", votesFor: "383239", votesAgainst: 1205, quorum: "320000", quorumMet: true })
+  })
+
   it("labels hostile text, drops tx/link/address payloads, and prevents another model tool call", async () => {
     const { tools, fetcher } = setup("get_aave_guide", "Explain Aave")
     const result = await tools.get_aave_guide.execute!({ topic: "overview" }, options)
@@ -342,5 +358,20 @@ describe("Aave deterministic routing", () => {
     const route = routeAskAITurn(prompt)
     expect(route.tools).toEqual([tool])
     expect(route.intent).not.toBe("unsupported")
+  })
+})
+
+describe("the hubs as the reply reads them", () => {
+  it("gets every dollar figure of a million or more already short, so it never writes one in full", () => {
+    const hubs = aaveEnvelope([
+      { name: "Core · Ethereum", suppliedUsd: "772284739.7244", supplyCapUsd: "1402873828.7459", borrowedUsd: "999.5", utilizationPct: "40.903" },
+      { symbol: "AAVE", supplied: { value: "78646.31", usd: "7432920.4413" } },
+      { date: "2026-12-01", depositsUsd: "1697630877.6961" },
+    ])
+    const read = withShortDollars(hubs) as { data: Array<Record<string, unknown>> }
+    expect(read.data[0]).toMatchObject({ suppliedUsd: "$772.28M", supplyCapUsd: "$1.40B", borrowedUsd: "999.5", utilizationPct: "40.903" })
+    expect(read.data[1]).toMatchObject({ supplied: { value: "78646.31", usd: "$7.43M" } })
+    expect(read.data[2]).toMatchObject({ depositsUsd: "$1.70B" })
+    expect(JSON.stringify(read)).not.toMatch(/772284739|1402873828|1697630877/)
   })
 })

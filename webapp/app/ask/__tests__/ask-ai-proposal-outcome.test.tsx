@@ -190,6 +190,6 @@ describe("a saved answer's cards carry where their outcome is kept", () => {
 describe("a Loop card's button names the dollars it puts in", () => {
   it("Loop $500", () => {
     const loop: AskAIProposal = { proposed: true, type: "action", product: "loop", kind: "loop", marketId: "eth-usdt--usdt", amount: "500", leverage: "2" }
-    expect(proposalButtonLabel(loop, "Loop")).toBe("Loop $500")
+    expect(proposalButtonLabel(loop, "Leverage")).toBe("Leverage $500")
   })
 })

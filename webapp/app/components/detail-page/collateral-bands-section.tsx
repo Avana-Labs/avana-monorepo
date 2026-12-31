@@ -137,7 +137,7 @@ export function CollateralBandsSection({
                 className={cn(
                   PILL_CLASS,
                   "border border-border",
-                  entry === tier ? "border-brand bg-brand/5 text-foreground ring-2 ring-brand/15" : "text-muted-foreground hover:bg-muted/60",
+                  entry === tier ? "border-brand bg-brand-light/20 text-foreground ring-2 ring-brand-light/50" : "text-muted-foreground hover:bg-muted/60",
                 )}
               >
                 {localizeFigureLabel(entry)}
@@ -202,8 +202,9 @@ export function CollateralBandsSection({
           ) : null}
         </div>
       </div>
+      {/* Two columns until 1280, where four fit a range ("2.50% – 5.00%") whole beside the side panel; never drawn smaller. */}
       <div
-        className="mt-5 grid grid-cols-2 gap-x-6 gap-y-6 lg:grid-cols-4 lg:gap-x-8"
+        className="mt-5 grid grid-cols-2 gap-x-6 gap-y-6 lg:gap-x-8 xl:grid-cols-4"
         data-testid={`collateral-band-${band.marketId}`}
       >
         {figures.map(({ label, value, note, noteTone }) => {

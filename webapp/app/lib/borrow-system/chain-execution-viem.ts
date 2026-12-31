@@ -59,6 +59,17 @@ const sameCall = (a: SentTx, b: SentTx) =>
 /** The account each hash this tab sent came from, so its wait can check the account's nonce. */
 const senders = new Map<string, Address>()
 
+/**
+ * The wallet sent another transaction in place of `hash` (a speed-up, `by`, or a cancel): Activity stops following
+ * the first hash, which will never land (record-intent.ts). Never awaited: the send's result does not depend on it.
+ */
+function noteReplacedSend(chainId: number | undefined, hash: Hex, by?: Hex) {
+  if (!chainId || (by && sameHash(by, hash))) return
+  void import("@/app/lib/intents/record-intent")
+    .then(({ recordReplacedIntent }) => recordReplacedIntent({ chainId, txHash: hash, ...(by ? { by } : {}) }))
+    .catch(() => undefined)
+}
+
 /** An EIP-5792 wallet that no longer knows the batch: asking again will not help. */
 function isUnknownBundle(error: unknown): boolean {
   for (let e: unknown = error; e instanceof Error; e = (e as { cause?: unknown }).cause)
@@ -271,6 +282,8 @@ export function viemRouterChain(client: PublicClient): RouterChain {
             if (replacedBy.reason ? replacedBy.reason !== "repriced" : !sameHash(landed, hash)) throw new SendCancelledError()
             // The processing stage narrates the block it landed in.
             if (sameHash(chainProgress().hash, hash)) reportChainProgress({ hash: landed, block: receipt.blockNumber })
+            // Sped up: the hash first recorded never lands, the new one is the action's.
+            if (!sameHash(landed, sentHash)) noteReplacedSend(chainId, sentHash, landed)
             return { status: receipt.status, logs: receipt.logs, blockNumber: receipt.blockNumber, ...(sameHash(landed, sentHash) ? {} : { hash: landed }) }
           } catch (error) {
             if (error instanceof SendCancelledError) throw error
@@ -295,6 +308,10 @@ export function viemRouterChain(client: PublicClient): RouterChain {
             fate = sendFate(client, hash, from)
           }
         }
+      } catch (error) {
+        // Cancelled in the wallet, or another transaction in its place: the hash it sent will never land.
+        if (error instanceof SendCancelledError) noteReplacedSend(chainId, sentHash)
+        throw error
       } finally {
         endSend(ticket)
       }
@@ -384,6 +401,8 @@ function viemCallQueue(client: WalletClient<Transport, Chain, Account>, mode: Ca
       let holding = false
       let known: Hex | undefined
       let reported: Hex | undefined
+      /** The hashes given out as this batch's while it waited (`onPending`), which the caller records. */
+      const recorded = new Set<Hex>()
       let fate: ReturnType<typeof sendFate> | undefined
       let idleSince: number | undefined
       let looks = 0
@@ -417,6 +436,7 @@ function viemCallQueue(client: WalletClient<Transport, Chain, Account>, mode: Ca
           }
           if (holding && known && reported !== known) {
             reported = known
+            recorded.add(known)
             onPending?.(known)
           }
           if (holding && !known) {
@@ -437,6 +457,9 @@ function viemCallQueue(client: WalletClient<Transport, Chain, Account>, mode: Ca
             if (suspect && (await batchCancelled(chainId, known, last?.transactionHash))) throw new SendCancelledError()
             if (status !== "success" && !last && (await lastWasCancel(chainId, account, fate?.sent()))) throw new SendCancelledError()
             if (last) reportChainProgress({ hash: last.transactionHash, block: last.blockNumber, chainId })
+            // A hash given out while it waited that the batch did not land under (a speed-up) never lands; the caller
+            // records the hash it landed under.
+            for (const hash of recorded) if (!hashes.some((one) => sameHash(one, hash))) noteReplacedSend(chainId, hash)
             return { status: status === "success" ? "success" : "reverted", hashes }
           } catch (error) {
             if (error instanceof SendCancelledError || isUnknownBundle(error)) throw error
@@ -452,6 +475,10 @@ function viemCallQueue(client: WalletClient<Transport, Chain, Account>, mode: Ca
           if (ended === "missing") throw new SendNotFoundError()
           if (ended) follow(ended.repriced)
         }
+      } catch (error) {
+        // Cancelled in the wallet: no hash given out while it waited will land.
+        if (error instanceof SendCancelledError) for (const hash of recorded) noteReplacedSend(chainId, hash)
+        throw error
       } finally {
         unsubscribe()
         endSend(ticket)

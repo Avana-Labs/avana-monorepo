@@ -221,7 +221,7 @@ describe("one rate per token: Earn, Borrow and Loop", () => {
   })
 })
 
-describe("Loop", () => {
+describe("Leverage", () => {
   it("a Loop Spoke's borrowed is the sum of its loop markets', and each market page reads its Spoke row", async () => {
     const markets = sandboxLoopMarkets()
     const bySpoke = new Map<string, { borrowedUsd: number; drawCapUsd: number; sum: number }>()

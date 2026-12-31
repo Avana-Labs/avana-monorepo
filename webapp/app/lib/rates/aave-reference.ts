@@ -1,5 +1,5 @@
 /**
- * Aave's own interest rate curves and usage, read once from Aave's API (pro.aave.com's
+ * Aave's own interest rate curves and usage, read once from Aave's API (
  * `api.aave.com/internal/v4/graphql` for Aave V4, `api.v3.aave.com/graphql` for Aave V3 Ethereum). The Sandbox and the
  * test networks' made-up usage price every Hub asset on these, so their rates read like Aave's.
  *
@@ -118,18 +118,19 @@ const STABLE_SYMBOLS = /USD|DAI|GHO|EUR/i
 const BTC_SYMBOLS = /BTC/i
 const ETH_SYMBOLS = /ETH/i
 
-const MIN_SUPPLY_APY_PCT = 1
 const GOLD_AND_STOCKS = new Set(["PAXG", "XAUT", "NVDA", "SPCX", "AAPL", "META", "GOOGL", "TSLA"])
 
+/** The lowest supply APY a token shows: 1.5% for BTC, ETH, SOL, gold and stocks, 2.4% for the rest. */
 function liftedSupplyApyPct(key: string): number {
   if (BTC_SYMBOLS.test(key) || GOLD_AND_STOCKS.has(key)) return 1.5
   if (ETH_SYMBOLS.test(key) || /SOL$/.test(key)) return 1.5
   return 2.4
 }
 
+/** Aave's usage, raised along its curve where it pays less than the token's lowest supply APY. */
 function shownUsagePct(c: AaveCurve, key: string): number {
-  if (curveSupplyApyPct(c, c.usagePct) >= MIN_SUPPLY_APY_PCT) return c.usagePct
   const target = liftedSupplyApyPct(key)
+  if (curveSupplyApyPct(c, c.usagePct) >= target) return c.usagePct
   let lo = c.usagePct
   let hi = 99
   for (let step = 0; step < 50; step += 1) {

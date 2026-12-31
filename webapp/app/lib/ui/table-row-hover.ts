@@ -3,7 +3,8 @@ import { evenGapColWidths, IDENTITY_FLOOR_PX, type EvenGapColumn, type EvenGapRo
 /**
  * Canonical desktop table geometry and typography: the app's one table format, the Loop markets table's rows: a
  * 34px header strip with 13px muted labels, 66px rows, 15px text over 13px muted captions, 32px icons.
- * Callers add horizontal padding (px-4 / pl-6 / pr-5) and `text-right` for numeric columns.
+ * Callers add horizontal padding (px-4 / ps-6 / pe-5) and `text-end` for numeric columns. Every side is a logical one
+ * (start/end, never left/right), so a right-to-left page mirrors the whole table, header labels over their cells.
  */
 export const TABLE_BASE = "text-[12px]"
 
@@ -13,14 +14,17 @@ export const TABLE_HEADER_CELL =
 /**
  * The one header strip every data table uses: a 34px band, 6px over and under its label, with
  * rounded ends and 13px regular sentence-case muted labels that never wrap. Header cells add
- * only their horizontal padding (the same as their body cells) and `text-right` on numeric
+ * only their horizontal padding (the same as their body cells) and `text-end` on numeric
  * columns. When a column hidden at some breakpoint leaves a middle cell at the strip's edge, that
  * cell rounds itself for that breakpoint (e.g. `max-md:rounded-e-lg`). The cells carry the
  * background (not the row) so the rounded ends stay round; the table needs
  * `border-separate border-spacing-0`, since cells of a collapsed table ignore border-radius.
+ * Its labels start at the reading side: left, and right on a right-to-left page, over their cells. The row names
+ * both sides rather than `text-start`: "start" is text-align's initial value, under which a browser centres every
+ * `<th>`.
  */
 export const TABLE_HEADER_ROW =
-  "h-[34px] text-left text-[13px] text-muted-foreground [&>th]:h-[34px] [&>th]:py-1.5 [&>th]:whitespace-nowrap [&>th]:bg-table-header [&>th]:align-middle [&>th]:text-[13px] [&>th]:font-normal [&>th]:!normal-case [&>th]:tracking-normal [&>th]:text-muted-foreground [&>th:first-child]:rounded-s-lg [&>th:last-child]:rounded-e-lg"
+  "h-[34px] text-left rtl:text-right text-[13px] text-muted-foreground [&>th]:h-[34px] [&>th]:py-1.5 [&>th]:whitespace-nowrap [&>th]:bg-table-header [&>th]:align-middle [&>th]:text-[13px] [&>th]:font-normal [&>th]:!normal-case [&>th]:tracking-normal [&>th]:text-muted-foreground [&>th:first-child]:rounded-s-lg [&>th:last-child]:rounded-e-lg"
 
 /** Sort direction of a sortable column. */
 export type TableSortDirection = "asc" | "desc"
@@ -69,40 +73,38 @@ export const TABLE_CELL_INDEX = "align-middle text-[15px] font-normal tabular-nu
  * `<th>` and `TABLE_INDEX_BODY` on each row's `<td>`.
  */
 export const TABLE_INDEX_COL = "hidden w-12 sm:table-column"
-export const TABLE_INDEX_HEADER = "hidden pl-4 pr-2 sm:table-cell"
-export const TABLE_INDEX_BODY = `hidden pl-4 pr-2 sm:table-cell ${TABLE_CELL_INDEX}`
+export const TABLE_INDEX_HEADER = "hidden ps-4 pe-2 sm:table-cell"
+export const TABLE_INDEX_BODY = `hidden ps-4 pe-2 sm:table-cell ${TABLE_CELL_INDEX}`
 
 /**
  * The `#` column of a detail or Portfolio table, phones included (those tables take the list
- * tables' phone look, `#` · name · one figure): 28px hugging the table's left edge on a phone, 48px from sm.
+ * tables' phone look, `#` · name · one figure): 28px hugging the table's starting edge on a phone, 48px from sm.
  */
 export const PHONE_INDEX_COL = "w-7 sm:w-12"
-export const PHONE_INDEX_HEADER = "pl-1 pr-0 sm:pl-4 sm:pr-2"
-export const PHONE_INDEX_BODY = `pl-1 pr-0 sm:pl-4 sm:pr-2 ${TABLE_CELL_INDEX}`
+export const PHONE_INDEX_HEADER = "ps-1 pe-0 sm:ps-4 sm:pe-2"
+export const PHONE_INDEX_BODY = `ps-1 pe-0 sm:ps-4 sm:pe-2 ${TABLE_CELL_INDEX}`
 
 /**
- * A detail or Portfolio table's phone figure column: phones only, right after the name, ending the row. Its
- * header is the figure menu (`PhoneFigureColumnHeader`), its cells the figure picked (`PhoneFigureColumnCell`); every
- * other figure column hides on phones (`max-sm:hidden`), so a phone row is `#` · name · one figure.
+ * The phone figure column a detail table once kept beside the name on phones (its menu picking which figure to show).
+ * Phones now show every figure column and slide the table under its locked name (`TABLE_PIN_BODY`), so it never shows.
  */
-export const PHONE_FIGURE_HEADER = "pl-2 pr-4 text-right max-sm:rounded-e-lg sm:hidden"
-export const PHONE_FIGURE_BODY =
-  "overflow-hidden pl-2 pr-4 text-right align-middle bg-center bg-no-repeat bg-[length:100%_calc(100%-14px)] group-hover:[background-image:linear-gradient(hsl(var(--hover-overlay)),hsl(var(--hover-overlay)))] group-hover:rounded-e-radius-lg sm:hidden"
+export const PHONE_FIGURE_HEADER = "hidden"
+export const PHONE_FIGURE_BODY = "hidden"
 
 /** Standard data cell padding, for a 66px row. */
 export const TABLE_CELL_PADDING = "py-2 px-4"
 
 /** First column padding when it holds row identity. */
-export const TABLE_CELL_PADDING_LEADING = "py-2 pl-6 pr-3"
+export const TABLE_CELL_PADDING_LEADING = "py-2 ps-6 pe-3"
 
 /**
  * The `#` cell and header on a phone (phones number their rows): a narrow column hugging the
- * table's left edge, the asset right after it.
+ * table's starting edge, the asset right after it.
  */
-export const TABLE_PHONE_INDEX_CELL = "max-sm:pl-1 max-sm:pr-0"
+export const TABLE_PHONE_INDEX_CELL = "max-sm:ps-1 max-sm:pe-0"
 
 /** Trailing data column padding. */
-export const TABLE_CELL_PADDING_TRAILING = "py-2 px-4 pr-5"
+export const TABLE_CELL_PADDING_TRAILING = "py-2 px-4 pe-5"
 
 /**
  * Shared table row hover for lend, borrow, and dashboard tables: a band 7px shorter than the row at top and bottom
@@ -383,17 +385,12 @@ export const MARKET_TABLE_TIER_PX: Readonly<Record<TableBreakpoint, number>> = {
   xl: MARKET_TABLE_REFERENCE_PX,
 }
 
-/** A market page's table row on a 390px phone (between its 12px gutters). Phone widths are shares of it. */
-export const PHONE_TABLE_ROW_PX = 366
-
 /**
  * One column of a fitted table (`fittedTableLayout`).
  * - `kind`: its width, as in `tableColumnLayout`.
- * - `from`: the breakpoint it shows from; it is hidden below. Leave it unset only on the identity column and the one
- *   figure phones keep beside it: phones show those two, the second figure as the first one's sub-line
- *   (`PhoneSubline`, under a `PhoneFigureHeader`).
- * - `phonePx`: that figure column's width on a 390px phone (a share of the row, so it scales with the phone). Size it
- *   to its phone header ("APY · Total Deposits"). Default: the kind's width.
+ * - `from`: the breakpoint it shows from at lg and up; it is hidden below that there. Below lg every figure column
+ *   shows (the table slides); a button column stays hidden below its `from`.
+ * - `phonePx`: unused since phones show every figure column at its full width (kept so callers need not change).
  * - `contentPx`: the widest content of the pair column or a figure column, its padding included. With one on each of
  *   them, the table has even gaps from lg (`evenGapWidths`), the same before and after its numbers arrive.
  */
@@ -407,10 +404,10 @@ export type TableFit = {
   columnVars: ReadonlyArray<Readonly<CssVars>>
   /** Per column: the class hiding its `<col>` below its breakpoint ("" when it always shows). */
   columnClasses: readonly string[]
-  /** The table's min width at sm, md and lg (`--table-min-<tier>`). Phones have none: their row always fits. */
+  /** The table's min width on phones and at sm, md and lg (`--table-min-<tier>`); below lg a wider row slides. */
   tableVars: Readonly<CssVars>
   /** The same min widths in px. */
-  minWidths: Readonly<Record<Exclude<TableFitTier, "phone">, number>>
+  minWidths: Readonly<Record<TableFitTier, number>>
 }
 
 export type FittedTableLayout<K extends string> = TableColumnLayout & {
@@ -427,44 +424,92 @@ export const TABLE_FIT_COL_CLASS =
 
 /** A fitted table's min width below xl (its inline min width is the xl one). Literal for Tailwind. */
 export const TABLE_FIT_MIN_WIDTH_CLASS =
-  "max-sm:!min-w-0 sm:max-md:!min-w-[var(--table-min-sm)] md:max-lg:!min-w-[var(--table-min-md)] lg:max-xl:!min-w-[var(--table-min-lg)]"
+  "max-sm:!min-w-[var(--table-min-phone)] sm:max-md:!min-w-[var(--table-min-sm)] md:max-lg:!min-w-[var(--table-min-md)] lg:max-xl:!min-w-[var(--table-min-lg)]"
 
-/** Phone widths: each kept figure at its `phonePx`, the identity column the rest of the row. */
-function phoneWidths(specs: readonly TableColumnSpec[], rowPx: number): string[] {
-  const figurePx = (spec: TableColumnSpec) => spec.phonePx ?? TABLE_COLUMN_MIN_PX[spec.kind]
-  const figures = specs.filter((spec) => !IDENTITY_KINDS.has(spec.kind))
-  const identities = specs.length - figures.length
-  const figuresPx = figures.reduce((sum, spec) => sum + figurePx(spec), 0)
-  const identityPx = identities > 0 ? Math.max(0, rowPx - figuresPx) / identities : 0
-  const totalPx = identities > 0 ? Math.max(rowPx, figuresPx) : figuresPx
-  return specs.map((spec) => {
-    const px = IDENTITY_KINDS.has(spec.kind) ? identityPx : figurePx(spec)
-    return `${((px / Math.max(1, totalPx)) * 100).toFixed(3)}%`
-  })
+/**
+ * Below lg every table keeps its columns and slides inside its own box, the page never: the box scrolls sideways
+ * (`TABLE_SLIDE_BOX` on the scroller, its scrollbar hidden) and clips the table, so the page's width never grows with
+ * it. From lg it is a plain box and the table fits it whole.
+ */
+export const TABLE_SLIDE_BOX =
+  // Positioned, so it clips a screen-reader-only label (absolute) too: one escaping it widened the page.
+  "max-lg:relative max-lg:overflow-x-auto max-lg:overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+
+/**
+ * The locked first column's fill: the surface the table sits on (the page's, unless a card sets `--table-pin-bg` to
+ * its own), opaque, so the sliding cells pass under it unseen in light and dark.
+ */
+export const TABLE_PIN_FILL = "bg-[hsl(var(--table-pin-bg,var(--background)))]"
+
+/** The thin line after the locked first column below lg, on its end side in either direction. */
+export const TABLE_PIN_DIVIDER =
+  "max-lg:shadow-[inset_-1px_0_0_hsl(var(--border))] max-lg:rtl:shadow-[inset_1px_0_0_hsl(var(--border))]"
+
+/**
+ * A table's first cell (header and body) below lg: locked at the starting edge (`inset-inline-start: 0`, so the right
+ * edge on a right-to-left page) over the sliding cells, its own opaque fill, a thin line after it. The header cell
+ * keeps the strip's fill (`TABLE_PIN_HEADER`). From lg nothing slides, so nothing changes there.
+ */
+export const TABLE_PIN_BODY =
+  "max-lg:sticky max-lg:start-0 max-lg:z-[1] max-lg:bg-[hsl(var(--table-pin-bg,var(--background)))] max-lg:shadow-[inset_-1px_0_0_hsl(var(--border))] max-lg:rtl:shadow-[inset_1px_0_0_hsl(var(--border))]"
+export const TABLE_PIN_HEADER =
+  "max-lg:sticky max-lg:start-0 max-lg:z-[2] max-lg:bg-table-header max-lg:shadow-[inset_-1px_0_0_hsl(var(--border))] max-lg:rtl:shadow-[inset_1px_0_0_hsl(var(--border))]"
+
+/** Width of the locked identity column on a phone: the icon and a short name, the rest of the row slides beside it. */
+export const PHONE_PIN_PX = 168
+
+/** Whether a fitted column shows at a tier: below lg every figure column shows (the table slides instead). */
+function showsAtTier(spec: TableColumnSpec, tier: TableFitTier): boolean {
+  if (spec.from === undefined) return true
+  if (tier !== "lg" && evenGapRole(spec.kind) === "figure") return true
+  return BREAKPOINT_RANK[spec.from] <= TIER_RANK[tier]
+}
+
+/** The breakpoint a button column shows from (figure columns show below lg whatever their `from`). */
+function fittedShownFrom(spec: TableColumnSpec): TableBreakpoint | undefined {
+  if (spec.from === undefined || evenGapRole(spec.kind) === "figure") return undefined
+  return spec.from
+}
+
+/** The class hiding a fitted column where it does not show: a button column below its `from`; a figure only at lg when it shows from xl. */
+function fittedHiddenClass(spec: TableColumnSpec): string {
+  if (spec.from === undefined) return ""
+  if (evenGapRole(spec.kind) === "figure") return spec.from === "xl" ? "lg:max-xl:hidden" : ""
+  return TABLE_HIDDEN_BELOW[spec.from]
 }
 
 /**
- * A table that drops columns instead of scrolling: the full `evenTableColumnLayout` table from xl, and below it only the
- * columns whose `from` breakpoint has been reached, laid out the same way (equal figure columns, the identity column
- * the rest); each tier's min width fits its narrowest row (`MARKET_TABLE_TIER_PX`) so no column is cut. Phones keep the columns with no `from` (the identity column and one
- * figure) and never scroll. Put `cell.<key>` on a column's `<td>`s and `header.<key>` on its `<th>`; the keys keep
- * their order. Pass the result to `ScrollableTable`.
+ * Whether a fitted column is drawn at a window tier: the script twin of its `cell` classes, for a table that leaves a
+ * hidden column out of the DOM. Unknown (the server, hydration) draws it.
+ */
+export function fittedColumnDrawn(tier: "phone" | TableBreakpoint | null, spec: TableColumnSpec): boolean {
+  if (tier === null || spec.from === undefined) return true
+  if (evenGapRole(spec.kind) === "figure") return tier !== "lg" || spec.from !== "xl"
+  const from = fittedShownFrom(spec)
+  return from === undefined || (tier !== "phone" && BREAKPOINT_RANK[from] <= BREAKPOINT_RANK[tier])
+}
+
+/**
+ * A fitted table: the full `evenTableColumnLayout` table from xl, the columns whose `from` has been reached at lg (each
+ * tier's min width fits its narrowest row, `MARKET_TABLE_TIER_PX`, so no column is cut), and below lg every figure
+ * column, at their full widths: the table slides inside its box under its locked identity column rather
+ * than dropping them. Only a row's button columns keep their own `from` (phones take them in the bottom bar). Put
+ * `cell.<key>` on a column's `<td>`s and `header.<key>` on its `<th>`; the keys keep their order. Pass the result to
+ * `ScrollableTable`.
  */
 export function fittedTableLayout<K extends string>(
   columns: Readonly<Record<K, TableColumnSpec>>,
-  { phoneRowPx = PHONE_TABLE_ROW_PX }: { phoneRowPx?: number } = {},
 ): FittedTableLayout<K> {
   const keys = Object.keys(columns) as K[]
   const specs = keys.map((key) => columns[key])
   const kinds = specs.map((spec) => spec.kind)
   const full = { ...evenTableColumnLayout(kinds), ...evenGapLayout(specs, MARKET_TABLE_TIER_PX.xl) }
-  const shows = (spec: TableColumnSpec, tier: TableFitTier) =>
-    spec.from === undefined || BREAKPOINT_RANK[spec.from] <= TIER_RANK[tier]
+  const shows = showsAtTier
 
   const columnVars: CssVars[] = specs.map(() => ({}))
   const rounding: string[][] = specs.map(() => [])
   const tableVars: CssVars = {}
-  const minWidths = { sm: full.minWidth, md: full.minWidth, lg: full.minWidth }
+  const minWidths = { phone: full.minWidth, sm: full.minWidth, md: full.minWidth, lg: full.minWidth }
   for (const tier of FIT_TIERS) {
     const shown = specs.flatMap((spec, index) => (shows(spec, tier) ? [index] : []))
     const first = shown[0]
@@ -472,7 +517,17 @@ export function fittedTableLayout<K extends string>(
     if (first === undefined || last === undefined) continue
     let widths: string[]
     if (tier === "phone") {
-      widths = phoneWidths(shown.map((index) => specs[index]), phoneRowPx)
+      // The identity column locks at a phone's width and every figure keeps its full one beside it.
+      const shownKinds = shown.map((index) => kinds[index])
+      const layout = evenTableColumnLayout(shownKinds)
+      widths = shownKinds.map((kind, position) => (IDENTITY_KINDS.has(kind) ? `${PHONE_PIN_PX}px` : layout.widths[position]))
+      const pinned = shownKinds.filter((kind) => IDENTITY_KINDS.has(kind)).length
+      const phoneMin = layout.minWidth - shownKinds.reduce(
+        (sum, kind) => sum + (IDENTITY_KINDS.has(kind) ? (ANCHOR_FLOOR_PX[kind] ?? TABLE_COLUMN_MIN_PX[kind]) : 0),
+        0,
+      ) + pinned * PHONE_PIN_PX
+      minWidths.phone = phoneMin
+      tableVars["--table-min-phone"] = `${phoneMin}px`
     } else {
       const layout =
         (tier === "lg" ? evenGapLayout(shown.map((index) => specs[index]), MARKET_TABLE_TIER_PX.lg) : null) ??
@@ -488,7 +543,7 @@ export function fittedTableLayout<K extends string>(
     rounding[last].push(TIER_ROUNDED_END[tier])
   }
 
-  const hidden = specs.map((spec) => (spec.from ? TABLE_HIDDEN_BELOW[spec.from] : ""))
+  const hidden = specs.map(fittedHiddenClass)
   const cell = {} as Record<K, string>
   const header = {} as Record<K, string>
   keys.forEach((key, index) => {
@@ -521,13 +576,13 @@ export function fittedTableLayouts<K extends string, D extends K>(
 }
 
 /**
- * The phone figure's cell, `<th>` and `<td>` (the column phones keep beside the identity): right-aligned on phones,
- * flush to the identity column's own padding.
+ * The column phones once kept beside the identity. Phones now show every figure column at its own sides (the table
+ * slides), so it adds nothing.
  */
-export const TABLE_PHONE_FIGURE_CELL = "max-sm:pl-0 max-sm:pr-3 max-sm:text-right"
+export const TABLE_PHONE_FIGURE_CELL = ""
 
-/** The second figure under the phone figure: a 12px muted line, on phones only (from sm it has its own column). */
-export const TABLE_PHONE_SUBLINE = "mt-0.5 text-xs font-normal tabular-nums tracking-normal text-muted-foreground sm:hidden"
+/** The second figure once shown under the phone figure. Its own column shows on phones now, so it never does. */
+export const TABLE_PHONE_SUBLINE = "hidden"
 
 /**
  * Phone (< md) column widths. Phones show the same tables as desktop, so the percentages above
@@ -564,7 +619,7 @@ export const TABLE_COLUMN_PHONE_CLASS: Record<TableColumnKind, string> = {
 export const TABLE_INDEX_PHONE_HIDDEN = "max-md:hidden"
 
 /** `#` header and body padding in an `indexCompact` column (48px: a 24px inset, room for "10"). */
-export const TABLE_DASHBOARD_INDEX_PADDING = "pl-6 pr-1"
+export const TABLE_DASHBOARD_INDEX_PADDING = "ps-6 pe-1"
 
 /**
  * A list section's sticky title bar (Borrow's Spokes, Earn's asset groups): flush under the site header (56px, 48px
@@ -584,20 +639,20 @@ export const TABLE_ACTION_BUTTON = "w-auto min-w-[88px] shrink-0 justify-center"
 export const TABLE_FIXED = "w-full table-fixed border-separate border-spacing-0"
 
 /**
- * Pinned identity column. The cell keeps an opaque page background so scrolled columns pass
- * underneath it; row hover is the same inset band as every cell, painted over that opaque fill (a translucent
- * `bg-hover` fill would let the scrolled content show through).
+ * Pinned identity column. The cell keeps an opaque fill (the page's, or its card's `--table-pin-bg`) so scrolled
+ * columns pass underneath it; row hover is the same inset band as every cell, painted over that opaque fill (a
+ * translucent `bg-hover` fill would let the scrolled content show through).
  */
 const TABLE_STICKY_BODY =
-  "sticky z-[1] bg-background bg-center bg-no-repeat bg-[length:100%_calc(100%-14px)] group-hover:[background-image:linear-gradient(hsl(var(--hover-overlay)),hsl(var(--hover-overlay)))]"
+  "sticky z-[1] bg-[hsl(var(--table-pin-bg,var(--background)))] bg-center bg-no-repeat bg-[length:100%_calc(100%-14px)] group-hover:[background-image:linear-gradient(hsl(var(--hover-overlay)),hsl(var(--hover-overlay)))]"
 const TABLE_STICKY_HEADER = "sticky z-[2] bg-table-header"
 
 /**
- * Classes for the pinned identity cell. It sticks at the left edge: a leading `#` column
- * scrolls away underneath it, then the data columns slide under it. No divider line: the
- * opaque background alone marks the edge.
+ * Classes for the pinned identity cell. It sticks at the starting edge: a leading `#` column scrolls away underneath
+ * it, then the data columns slide under it; below lg, where the table slides, a thin line marks its end
+ * (`TABLE_PIN_DIVIDER`).
  */
 export function tableStickyCell(part: "header" | "body"): string {
-  // Tighter side padding on phones: the pinned column is only 204px there.
-  return `${part === "header" ? TABLE_STICKY_HEADER : TABLE_STICKY_BODY} left-0 max-md:!pl-3 max-md:!pr-2`
+  // Tighter side padding on phones: the pinned column is narrow there.
+  return `${part === "header" ? TABLE_STICKY_HEADER : TABLE_STICKY_BODY} start-0 max-md:!ps-3 max-md:!pe-2 ${TABLE_PIN_DIVIDER}`
 }

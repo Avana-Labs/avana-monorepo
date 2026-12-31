@@ -1,10 +1,10 @@
 "use client"
 
 import { useEffect } from "react"
-import { whenPageIdle } from "@/app/components/deferred-render"
+import { whenVisitorActive } from "@/app/components/deferred-render"
 import { allLocalIconSrcs } from "@/app/lib/local-asset-icons"
 
-/** At the latest this long (ms) after the page loads, on a page that never goes idle. */
+/** At the latest this long (ms) after the visitor first moves, on a page that never goes idle. */
 const WARMUP_TIMEOUT_MS = 4_000
 
 /** Kept for the tab's life: an icon nothing holds may be dropped from memory and decoded again. */
@@ -22,8 +22,8 @@ export function warmIcons() {
   }
 }
 
-/** Behind the first page: about 400 KB on a first visit, from the browser's own cache for a year after. */
+/** Behind the first page, once the visitor is active (a page's own load fetches only the icons it shows): about 400 KB on a first visit, from the browser's own cache for a year after. */
 export function IconWarmup() {
-  useEffect(() => whenPageIdle(warmIcons, WARMUP_TIMEOUT_MS), [])
+  useEffect(() => whenVisitorActive(warmIcons, WARMUP_TIMEOUT_MS), [])
   return null
 }

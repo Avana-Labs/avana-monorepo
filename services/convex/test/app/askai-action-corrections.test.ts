@@ -15,7 +15,7 @@ import {
   referredAsk,
   resolveActionAsk,
 } from "../../convex/lib/askAI/actionIntent"
-import { isLoopRequest, isPledgeRequest, routeAskAITurn } from "../../convex/lib/askAI/domainGate"
+import { isCheckinRequest, isLoopRequest, isPledgeRequest, routeAskAITurn } from "../../convex/lib/askAI/domainGate"
 import { loopProposal } from "../../convex/lib/askAI/pledge"
 import type { SandboxSnapshot } from "../../convex/lib/askAI/sandboxSnapshot"
 import { yesNoAnyLanguage } from "../../convex/lib/askAI/yesNo"
@@ -123,6 +123,17 @@ describe("an amount written as a part", () => {
     expect(amendedCard(repay, "half, i said", null)).not.toHaveProperty("amount")
     for (const message of ["all good", "that's all", "half an hour ago", "is half ok?"]) expect(amendedCard(repay, message, wallet), message).toBeNull()
   })
+})
+
+describe("an alert said while a card waits", () => {
+  const borrow = { proposed: true, type: "action", product: "borrow", kind: "borrow", marketId: "gho-usdc", assetId: "gho", amount: "20", label: "GHO / USDC", confirm: "wallet" }
+  it.each(["Tell me when my health factor drops below 5", "alert me if it falls below 1.5", "let me know when GHO goes above 2"])("%s sets a check-in, never changes the card", (message) => {
+    expect(amendedCard(borrow, message, wallet)).toBeNull()
+    expect(amendedAsk(borrow, message)).toBeNull()
+    expect(isCheckinRequest(message)).toBe(true)
+    expect(routeAskAITurn(message).tools).toEqual(["create_checkin", "list_checkins", "update_checkin"])
+  })
+  it("a plain new amount still changes it", () => expect(amendedCard(borrow, "make it 5", wallet)).toMatchObject({ amount: "5" }))
 })
 
 describe("another token on a waiting card", () => {

@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, type ReactNode } from "react"
+import { useLayoutEffect, useRef, type ReactNode } from "react"
 import { Dialog as DialogPrimitive, Popover as PopoverPrimitive, Slot } from "radix-ui"
 import { X } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -10,9 +10,13 @@ import { OVERLAY_SCRIM_CLASS } from "@/app/components/card-surface-tokens"
 import { HEADER_PANEL_CLASS, ICON_PANEL_OFFSET } from "./chrome-styles"
 import { useHeaderEndAnchor } from "./header-end-anchor"
 import { useOneOverlay } from "./one-overlay"
-import type { PanelControl } from "./use-deferred-panel"
+import { focusPanelOnOpen, usePanelDismiss, type PanelControl } from "./use-deferred-panel"
 
 export type HeaderPanelVariant = "popover" | "sheet"
+
+/** The desktop side panel, as Notifications and the globe draw theirs: full height at the window's end, under the header. */
+const SIDE_PANEL_CLASS =
+  "fixed bottom-8 end-0 top-12 z-40 w-[380px] max-w-[100vw] overflow-y-auto border-s border-border bg-background outline-none data-[state=open]:animate-in data-[state=open]:slide-in-from-right-4 rtl:data-[state=open]:slide-in-from-left-4 data-[state=open]:fade-in-0"
 
 const POPOVER_FRAME_CLASS = "z-50 max-h-[calc(100dvh-88px)] w-[340px] overflow-y-auto p-0 outline-none"
 
@@ -51,6 +55,11 @@ export function HeaderPanel({
   const { trigger: anchorTrigger, anchor, contentProps } = useHeaderEndAnchor(control?.triggerRef)
   const sheet = useSheetDrag(() => onOpenChange(false), { restMax, view })
   const ownSheetTrigger = useRef<HTMLButtonElement | null>(null)
+  const sheetBody = useRef<HTMLDivElement | null>(null)
+  // Another view (the "⋯" sheet's Language list) opens at its top: the body is the same element, and kept the last view's scroll.
+  useLayoutEffect(() => {
+    if (sheetBody.current) sheetBody.current.scrollTop = 0
+  }, [view])
   const sheetTrigger = control?.triggerRef ?? ownSheetTrigger
 
   const closeNow = () => onOpenChange(false)
@@ -72,7 +81,7 @@ export function HeaderPanel({
             aria-describedby={undefined}
             data-header-sheet=""
             {...instantProps}
-            onOpenAutoFocus={(event) => event.preventDefault()}
+            onOpenAutoFocus={focusPanelOnOpen}
             onCloseAutoFocus={(event) => {
               overlay.onCloseAutoFocus(event)
               if (event.defaultPrevented) return
@@ -95,12 +104,21 @@ export function HeaderPanel({
           >
             <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
             <SheetHandle className="absolute inset-x-0 top-0" {...sheet.handleProps} />
-            <div className="app-sheet-body">{children}</div>
+            <div ref={sheetBody} className="app-sheet-body">
+              {children}
+            </div>
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
     )
   }
+
+  if (control)
+    return (
+      <SidePanel control={control} open={open} onOpenChange={onOpenChange} title={title} labelledBy={labelledBy} testId={testId}>
+        {children}
+      </SidePanel>
+    )
 
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -121,7 +139,7 @@ export function HeaderPanel({
           align="end"
           sideOffset={ICON_PANEL_OFFSET}
           aria-labelledby={labelledBy}
-          onOpenAutoFocus={(event) => event.preventDefault()}
+          onOpenAutoFocus={focusPanelOnOpen}
           {...contentProps}
           {...instantProps}
           className={cn(HEADER_PANEL_CLASS, POPOVER_FRAME_CLASS)}
@@ -131,6 +149,44 @@ export function HeaderPanel({
         </PopoverPrimitive.Content>
       </PopoverPrimitive.Portal>
     </PopoverPrimitive.Root>
+  )
+}
+
+function SidePanel({
+  control,
+  open,
+  onOpenChange,
+  title,
+  labelledBy,
+  testId,
+  children,
+}: {
+  control: PanelControl
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title: string
+  labelledBy: string
+  testId: string
+  children: ReactNode
+}) {
+  const dismiss = usePanelDismiss(control)
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange} modal={false}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Content
+          aria-describedby={undefined}
+          aria-labelledby={labelledBy}
+          onOpenAutoFocus={focusPanelOnOpen}
+          {...dismiss}
+          {...control.overlay.instantProps}
+          className={SIDE_PANEL_CLASS}
+          data-testid={testId}
+        >
+          <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
+          {children}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   )
 }
 

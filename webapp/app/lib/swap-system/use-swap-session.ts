@@ -8,7 +8,8 @@ import type { SendFollow } from "@/app/lib/routers/held-send"
 import { formatActivityTokenAmount } from "@/app/lib/currency/format"
 import { TRANSACTIONS_UNAVAILABLE } from "@/app/lib/borrow-system/production-transaction-adapter"
 import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
-import { walletCallMode } from "@/app/lib/routers/atomic-batch"
+import { sendCallMode, walletCallMode } from "@/app/lib/routers/atomic-batch"
+import { liveActionGasUnits } from "@/app/lib/routers/live-gas"
 import { useRouterAddresses } from "@/app/lib/routers/router-addresses"
 import type { WalletStep } from "@/app/lib/routers/wallet-steps"
 import { SWAP_ASSETS, SWAP_CHAIN_ID } from "./catalog"
@@ -198,6 +199,23 @@ export function useSwapSession({ walletId, guest = false }: { walletId: string; 
     },
     [cow, uniswap, walletId],
   )
+  /**
+   * The review's network fee: the gas of the calls `executeSwap` would send for a quoted Uniswap swap, read from the
+   * chain without sending anything (live-gas.ts); null when it cannot be read. A CoW order is signed, not sent.
+   */
+  const estimateNetworkGas = useCallback(
+    async (quote: SwapQuote): Promise<number | null> => {
+      if (!uniswap || !isAddress(walletId, { strict: false })) return null
+      const { chain } = uniswap.execution
+      return liveActionGasUnits({
+        account: walletId,
+        run: (wallet) => sendUniswapSwap({ ...uniswap.execution, wallet: () => wallet(SWAP_CHAIN_ID) }, quote, walletId),
+        chain: () => chain,
+        callMode: (chainId) => sendCallMode(chainId, "swap"),
+      })
+    },
+    [uniswap, walletId],
+  )
   /** The wallet prompts a quoted Uniswap swap asks for (`planUniswapSwapSteps`); null when they cannot be read. */
   const planWalletSteps = useCallback(
     async (quote: SwapQuote): Promise<WalletStep[] | null> => {
@@ -246,6 +264,7 @@ export function useSwapSession({ walletId, guest = false }: { walletId: string; 
       requiresApproval,
       approve,
       executeSwap,
+      estimateNetworkGas,
       planWalletSteps,
       hydrateBalances,
     }),
@@ -262,6 +281,7 @@ export function useSwapSession({ walletId, guest = false }: { walletId: string; 
       requiresApproval,
       approve,
       executeSwap,
+      estimateNetworkGas,
       planWalletSteps,
       hydrateBalances,
     ],

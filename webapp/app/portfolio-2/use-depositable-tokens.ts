@@ -23,10 +23,10 @@ export type DepositableToken = {
 /** Below this a token is dust: not worth a deposit suggestion. */
 const MIN_DEPOSIT_VALUE_USD = 1
 
-export function joinDepositableTokens(
-  rows: readonly DashboardWalletBalanceRow[],
+/** Each token's Earn market by upper-cased symbol: the active one paying the most, where a deposit of it goes. */
+export function activeLendMarketsBySymbol(
   markets: Readonly<Record<string, LendMarket>>,
-): DepositableToken[] {
+): Map<string, { slug: string; market: LendMarket }> {
   const bySymbol = new Map<string, { slug: string; market: LendMarket }>()
   for (const [slug, market] of Object.entries(markets)) {
     if (market.status !== "active") continue
@@ -34,6 +34,14 @@ export function joinDepositableTokens(
     const current = bySymbol.get(key)
     if (!current || market.supplyApy > current.market.supplyApy) bySymbol.set(key, { slug, market })
   }
+  return bySymbol
+}
+
+export function joinDepositableTokens(
+  rows: readonly DashboardWalletBalanceRow[],
+  markets: Readonly<Record<string, LendMarket>>,
+): DepositableToken[] {
+  const bySymbol = activeLendMarketsBySymbol(markets)
   const totals = new Map<string, DepositableToken>()
   for (const row of rows) {
     if (row.isLpToken || row.priceUnavailable) continue

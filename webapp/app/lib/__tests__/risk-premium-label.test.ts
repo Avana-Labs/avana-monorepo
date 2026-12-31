@@ -8,7 +8,10 @@ import { resolveSnapshotQuery } from "@sandbox/app/lib/sandbox-data/snapshot-res
 import {
   borrowApyFigures,
   borrowablePremiumLabel,
+  borrowableBaseAprPct,
+  collateralDefaultBorrowAsset,
   collateralPremiumApyPct,
+  collateralPremiumLabel,
   premiumApyRange,
   riskPremiumLabel,
   riskPremiumRangeLabel,
@@ -215,5 +218,39 @@ describe("Loop: the row's borrow APY is the review's", () => {
       expect(premium?.value ?? null, market.id).toBe(loopRiskPremiumLabel(market.debt.borrowApy, market.debt.riskPremiumBps))
       expect(premium?.tone ?? "positive", market.id).toBe("positive")
     }
+  })
+})
+
+// A collateral row reads one premium: the APY it adds to a borrow of the asset a Borrow from it opens with, never its
+// share of the rate ("Premium 50%") and never a range.
+describe("collateralPremiumLabel", () => {
+  const plain = (label: string | null) => label?.replace(/[\u2066-\u2069\u200e\u200f]/g, "") ?? null
+
+  it("reads the APY points a collateral's premium adds, the same figure as the borrow rates' green +X%", () => {
+    expect(plain(collateralPremiumLabel(5_000, 4))).toBe(plain(riskPremiumLabel(collateralPremiumApyPct(4, 5_000))))
+    expect(plain(collateralPremiumLabel(5_000, 4))).toMatch(/^\+\d+\.\d{2}%$/)
+  })
+
+  it("reads +0.00% for a collateral that adds nothing, and nothing without a rate", () => {
+    expect(plain(collateralPremiumLabel(0, 4))).toBe("+0.00%")
+    expect(collateralPremiumLabel(5_000, undefined)).toBeNull()
+    expect(collateralPremiumLabel(Number.NaN, 4)).toBeNull()
+  })
+
+  it("reads it on the first of the Spoke's assets the pool lends, else the cheapest", () => {
+    const assets = [
+      { symbol: "GHO", borrowApr: 5, riskPremiumRange: null },
+      { symbol: "USDC", borrowApr: 4, riskPremiumRange: null },
+      { symbol: "WETH", borrowApr: 2, riskPremiumRange: null },
+    ]
+    const lends = (...symbols: string[]) => ({ borrowableTokens: symbols.map((symbol) => ({ symbol })) }) as never
+    expect(collateralDefaultBorrowAsset(lends("WETH", "USDC"), assets)?.symbol).toBe("USDC")
+    expect(collateralDefaultBorrowAsset(lends(), assets)?.symbol).toBe("WETH")
+    expect(collateralDefaultBorrowAsset(lends("USDC"), [])).toBeUndefined()
+  })
+
+  it("takes a Borrowable row's base rate, before any premium", () => {
+    expect(borrowableBaseAprPct({ borrowApr: 4, riskPremiumRange: null })).toBe(4)
+    expect(borrowableBaseAprPct({ borrowApr: 5, riskPremiumAprPct: 1 })).toBe(4)
   })
 })

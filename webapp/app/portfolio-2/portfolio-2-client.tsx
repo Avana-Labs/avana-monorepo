@@ -1,36 +1,39 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
 import { useSearchParams } from "next/navigation"
 import { formatChartPointLabel } from "@/app/components/charts/format"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
 import { DashboardAccessNotice } from "@/app/dashboard/dashboard-access-notice"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { BelowFirstScreen, useAfterFirstFrame } from "@/app/lib/navigation/first-screen"
+import { useAfterFirstFrame } from "@/app/lib/navigation/first-screen"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
-import { TAB_CLASS, TAB_FILL_CLASS, TAB_FILL_LIST_CLASS } from "@/app/lib/ui/type-scale"
+import { PORTFOLIO_TAB_CLASS, TAB_FILL_LIST_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { usePortfolioHistory } from "./chart/use-portfolio-history"
-import { learnReservePx, railIsBelowFirstScreen, STACKED_RAIL_RESERVE_PX } from "./first-screen-layout"
-import { LearnSection } from "./learn-section"
+import { railIsBelowFirstScreen, STACKED_RAIL_RESERVE_PX } from "./first-screen-layout"
 import { PortfolioPhoneBar, PortfolioPhoneBarSpace } from "./phone-bar"
 import { PortfolioGreeting, PortfolioHero } from "./portfolio-hero"
+import { PortfolioActionPills, PortfolioOverview } from "./portfolio-overview"
 import { PortfolioRail } from "./portfolio-rail"
-import { BorrowTab, borrowTabTotals } from "./tabs/borrow-tab"
+import { BorrowTab } from "./tabs/borrow-tab"
 import { depositMarketId, EarnTab, openDeposits } from "./tabs/earn-tab"
 import { LoopTab } from "./tabs/loop-tab"
 import { WalletTab } from "./tabs/wallet-tab"
 import { usePortfolioFigures } from "./use-portfolio-figures"
 
-type TabId = "wallet" | "lend" | "borrow" | "loop"
+type TabId = "wallet" | "lend" | "borrow" | "loop" | "activity"
 
 function resolveTab(tab: string | null): TabId {
   if (tab === "earn") return "lend"
-  if (tab === "lend" || tab === "borrow" || tab === "loop") return tab
+  if (tab === "lend" || tab === "borrow" || tab === "loop" || tab === "activity") return tab
   if (tab === "multiply") return "loop"
   return "wallet"
 }
+
+// The Activity tab's code loads only once it opens: its filters and lists are not on the first screen.
+const ActivityTab = lazy(() => import("./tabs/activity-tab").then((module) => ({ default: module.ActivityTab })))
 
 const historyLabel = (time: number) => formatChartPointLabel(new Date(time).toISOString(), "1M")
 
@@ -57,8 +60,16 @@ export function Portfolio2Client() {
   const { walletId } = useAvanaIdentity()
   const sandbox = useIsSandbox()
   const pageDrawn = useAfterFirstFrame()
-  const { lend, borrow, loops, wallet, unpledged, figures: liveFigures, heroFigures: figures, figuresPending, figuresSettled } =
-    usePortfolioFigures(walletId)
+  const {
+    lend,
+    borrow,
+    loops,
+    wallet,
+    unpledged,
+    heroFigures: figures,
+    figuresPending,
+    figuresSettled,
+  } = usePortfolioFigures(walletId)
 
   const { history, pending: historyPending } = usePortfolioHistory(
     walletId,
@@ -83,87 +94,107 @@ export function Portfolio2Client() {
     [lend.data.investments, lendMarkets],
   )
 
+  // A language whose "Borrow" is a long verb ("Prendi in prestito") names the tab with a short noun under its own key,
+  // so the five tabs fit a phone; every other language shows its usual "Borrow".
+  const borrowTab = t("Borrow (portfolio tab)")
   const tabs: { id: TabId; label: string }[] = [
     { id: "wallet", label: t("Wallet") },
     { id: "lend", label: t("Earn") },
-    { id: "borrow", label: t("Borrow") },
-    { id: "loop", label: t("Loop") },
+    { id: "borrow", label: borrowTab === "Borrow (portfolio tab)" ? t("Borrow") : borrowTab },
+    { id: "loop", label: t("Leverage") },
+    { id: "activity", label: t("Activity") },
   ]
+  // Wallet is the page's overview: it alone holds the balance, the chart and the rail; every other tab is its list.
+  const walletOpen = tab === "wallet"
 
   return (
+    // Every figure on the page keeps its column's size: compact ("$25.00M") before smaller.
     <>
       {/* Its line shows in the notice place under the header. */}
       <DashboardAccessNotice />
       {/*
-        v4's layout inside /dashboard's 1120px container: the main column, a 48px gap and the 340px rail. Below lg the
-        page is one column that reads the hero, the tabs, then the rail, then Learn; from lg Learn
-        stays under the tabs and the rail spans both rows on the right, from the top, beside the chart, as a detail
-        page's sidebar sits beside its hero chart. As there (`lg:grid-rows-[auto_1fr]`), a rail taller than the main
-        column leaves its extra height under Learn, never between the tabs and Learn.
+        Inside /dashboard's 1120px container: the main column, a 48px gap and the 340px rail. The greeting carries the
+        actions on its line. From lg the tabs run across the top. On Wallet the balance and the Overview sit under
+        them beside the chart's card, across both columns; a line, then the wallet list beside the rail. Every other
+        tab is its list alone across the whole width. Below lg the page is one column: on Wallet the balance, the
+        chart, the Overview, the tabs over their list, then the rail; elsewhere the tabs over their list.
       */}
-      {/* The greeting has the first line to itself, to the page's right edge; the net value, the chart and the rail all
-          start on the next one. */}
-      <PortfolioGreeting className="mb-6 md:mb-10" />
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_268px] lg:grid-rows-[auto_1fr] lg:gap-x-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-x-12">
-        <div className="min-w-0 space-y-14 lg:col-start-1 lg:row-start-1">
-          <PortfolioHero figures={figures} history={history} historyPending={historyPending} figuresPending={figuresPending} />
-
-          <section>
-            <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-border/90">
-              <UnderlineTabStrip
-                items={tabs}
-                value={tab}
-                onChange={handleTab}
-                ariaLabel={t("Portfolio tabs")}
-                className="border-b-0 max-sm:w-full"
-                listClassName={cn("w-max gap-6 sm:gap-7", TAB_FILL_LIST_CLASS)}
-                tabClassName={cn(TAB_CLASS, TAB_FILL_CLASS)}
+      <div className="mb-6 flex items-center justify-between gap-4 md:mb-14">
+        <PortfolioGreeting className="min-w-0 flex-1" />
+        <PortfolioActionPills className="shrink-0" />
+      </div>
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_268px] lg:gap-x-6 lg:gap-y-0 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-x-12">
+        {walletOpen ? (
+          <>
+            <div className="min-w-0 lg:col-span-2 lg:row-start-2">
+              <PortfolioHero
+                figures={figures}
+                history={history}
+                historyPending={historyPending}
+                figuresPending={figuresPending}
+                overview={<PortfolioOverview walletId={walletId} figures={figures} lend={lend} pending={figuresPending} />}
               />
             </div>
-            <div className="mt-[18px] min-w-0">
-              {tab === "wallet" ? (
-                <WalletTab walletId={walletId} pending={figuresPending} pageOpening={!pageDrawn} />
-              ) : tab === "lend" ? (
-                <EarnTab lend={lend} depositable={wallet.tokens} />
-              ) : tab === "borrow" ? (
-                <BorrowTab
-                  groups={borrow.groups}
-                  loaded={borrow.loaded || !walletId}
-                  unpledged={unpledged.pools}
-                  loopDebtUsd={Math.max(0, liveFigures.borrowedUsd - borrowTabTotals(borrow.groups).borrowedUsd)}
-                  onOpenLoops={() => handleTab("loop")}
-                />
-              ) : (
-                <LoopTab loops={loops} />
-              )}
-            </div>
-          </section>
-        </div>
+            <div aria-hidden className="hidden h-px bg-border lg:col-span-2 lg:row-start-3 lg:mb-8 lg:mt-10 lg:block" />
+          </>
+        ) : null}
 
-        {/* The rail spans both rows on the right, so Learn stays under the tabs. */}
-        <RailSlot className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          <PortfolioRail className="lg:col-start-2 lg:row-span-2 lg:row-start-1" />
-        </RailSlot>
+        {/* Below lg the tabs sit over their list; from lg the two are apart, the tabs on the top row. */}
+        <section className="min-w-0 lg:contents">
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-border/90 lg:col-span-2 lg:row-start-1 lg:mb-7">
+            <UnderlineTabStrip
+              items={tabs}
+              value={tab}
+              onChange={handleTab}
+              ariaLabel={t("Portfolio tabs")}
+              className="border-b-0 max-sm:w-full"
+              // On a phone each tab keeps its word's width, the first at the page's left edge and the last at its
+              // right, so they sit evenly over the figures below and each underline is its word's width. Words too
+              // long for the five to fit (Spanish, Portuguese) keep 10px apart and the strip scrolls.
+              listClassName={cn("w-max gap-6 sm:gap-7", TAB_FILL_LIST_CLASS, "max-sm:justify-between max-sm:gap-2.5")}
+              tabClassName={cn(PORTFOLIO_TAB_CLASS, "max-sm:flex-none")}
+            />
+          </div>
+          <div className={cn("mt-[18px] min-w-0 lg:row-start-4 lg:mt-0", walletOpen ? "lg:col-start-1" : "lg:col-span-2")}>
+            {tab === "wallet" ? (
+              <WalletTab walletId={walletId} pending={figuresPending} pageOpening={!pageDrawn} />
+            ) : tab === "lend" ? (
+              <EarnTab lend={lend} />
+            ) : tab === "borrow" ? (
+              <BorrowTab groups={borrow.tabGroups} loaded={borrow.tabLoaded || !walletId} />
+            ) : tab === "loop" ? (
+              <LoopTab loops={loops.tab} />
+            ) : (
+              <Suspense fallback={null}>
+                <ActivityTab />
+              </Suspense>
+            )}
+          </div>
+        </section>
 
-        <div className="min-w-0 lg:col-start-1 lg:row-start-2">
-          {/* Under every list: drawn right after a click's first frame. Its cards keep what a phone opened in them. */}
-          <BelowFirstScreen reserve={learnReservePx()} keepWhileAway>
-            <LearnSection />
-          </BelowFirstScreen>
-        </div>
+        {walletOpen ? (
+          <RailSlot className="lg:col-start-2 lg:row-start-4">
+            <PortfolioRail className="lg:col-start-2 lg:row-start-4" />
+          </RailSlot>
+        ) : null}
       </div>
       {/* A phone's one bar: the open tab's main action and Manage, pinned as on the detail pages; no row has a button. */}
-      <PortfolioPhoneBarSpace />
-      <PortfolioPhoneBar
-        tab={tab}
-        borrowGroups={borrow.groups}
-        pledgeable={pledgeable}
-        loops={loops.rows}
-        loopable={loopable}
-        deposits={deposits}
-        depositable={depositable}
-        holdSecond={figuresPending && sandbox}
-      />
+      {/* Activity has no action of its own, as its page had none. */}
+      {tab === "activity" ? null : (
+        <>
+          <PortfolioPhoneBarSpace />
+          <PortfolioPhoneBar
+            tab={tab}
+            borrowGroups={borrow.groups}
+            pledgeable={pledgeable}
+            loops={loops.rows}
+            loopable={loopable}
+            deposits={deposits}
+            depositable={depositable}
+            holdSecond={figuresPending && sandbox}
+          />
+        </>
+      )}
     </>
   )
 }

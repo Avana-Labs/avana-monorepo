@@ -159,7 +159,7 @@ export function PageLoadingBar() {
   return (
     <div
       className={cn(
-        "pointer-events-none fixed inset-x-0 top-0 z-[80] h-[3px] overflow-hidden bg-[hsl(var(--brand)/0.12)] transition-opacity duration-200",
+        "pointer-events-none fixed inset-x-0 top-0 z-[80] h-[2px] overflow-hidden bg-[hsl(var(--brand-light)/0.45)] transition-opacity duration-200",
         visible ? "opacity-100" : "opacity-0",
       )}
       aria-live="off"

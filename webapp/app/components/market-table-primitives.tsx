@@ -1,10 +1,8 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
-import { ArrowUpRightLong, ChevronDown, ChevronLeft, ChevronRight } from "@/app/components/icons"
-import { PickerMenu } from "@/app/components/picker-menu"
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
+import { ArrowUpRightLong } from "@/app/components/icons"
 import { TableHeaderHint } from "@/app/components/table-header-hint"
-import { useTranslation } from "@/app/lib/i18n/use-translation"
 import {
   TABLE_BASE,
   TABLE_COLUMN_PHONE_CLASS,
@@ -77,28 +75,21 @@ export function SortHeaderButton({
   )
 }
 
-/** Pass the two columns' sort buttons; give `secondary` `truncate`, so a long translation ends in an ellipsis rather than running into the Asset label. */
-export function PhoneFigureHeader({ primary, secondary }: { primary: ReactNode; secondary: ReactNode }) {
-  return (
-    <>
-      <span className="max-sm:hidden">{primary}</span>
-      <span className="flex min-w-0 items-center justify-end gap-1 sm:hidden" data-phone-header="">
-        <span className="flex min-w-0 shrink-[0.05]">{primary}</span>
-        <span aria-hidden="true" className="shrink-0 text-muted-foreground/50">
-          ·
-        </span>
-        <span className="flex min-w-0">{secondary}</span>
-      </span>
-    </>
-  )
+/**
+ * A figure column's header that once read "primary · secondary" on phones, the second figure under the first. Phones
+ * now show every figure column in a table that slides, so it is the column's own header everywhere.
+ */
+export function PhoneFigureHeader({ primary }: { primary: ReactNode; secondary?: ReactNode }) {
+  return <>{primary}</>
 }
 
 export type PhoneFigureOption<K extends string> = { id: K; label: string }
 
+/**
+ * A column header that once held, on phones, the menu picking which figure the one phone figure column showed. Phones
+ * now show every figure column (the table slides under its locked name), so it is the column's own header: `desktop`.
+ */
 export function PhoneFigureMenu<K extends string>({
-  options,
-  value,
-  onChange,
   desktop,
 }: {
   options: readonly PhoneFigureOption<K>[]
@@ -106,29 +97,7 @@ export function PhoneFigureMenu<K extends string>({
   onChange: (value: K) => void
   desktop?: ReactNode
 }) {
-  const { t } = useTranslation()
-  return (
-    <>
-      {desktop !== undefined ? <span className="max-sm:hidden">{desktop}</span> : null}
-      {/* Over the asset's header, which is pinned (z-2) with its own fill. */}
-      <span className="relative z-[3] flex justify-end sm:hidden">
-        <PickerMenu
-          options={options}
-          value={value}
-          onChange={onChange}
-          label={t("Figure shown")}
-          testId="phone-figure-menu"
-          triggerClassName="tap-area-y relative max-w-44 shrink-0 gap-1 rounded-sm text-right text-inherit [--tap-min:32px]"
-          trigger={
-            <>
-              <span className="min-w-0 truncate">{options.find((option) => option.id === value)?.label}</span>
-              <ChevronDown aria-hidden className="size-3 shrink-0" />
-            </>
-          }
-        />
-      </span>
-    </>
-  )
+  return desktop !== undefined ? <>{desktop}</> : null
 }
 
 export function PhoneFigureColumnHeader<K extends string>({
@@ -158,15 +127,9 @@ export function PhoneFigureColumnCell({ children, className }: { children: React
   )
 }
 
-export function PhoneFigureCell({ phone, desktop }: { phone: ReactNode; desktop: ReactNode }) {
-  return (
-    <>
-      <div className="sm:hidden" data-testid="phone-figure-value">
-        {phone}
-      </div>
-      <div className="max-sm:hidden">{desktop}</div>
-    </>
-  )
+/** A figure cell that once showed a phone's picked figure; phones now show each column's own, so it is `desktop`. */
+export function PhoneFigureCell({ desktop }: { phone?: ReactNode; desktop: ReactNode }) {
+  return <>{desktop}</>
 }
 
 /** The second figure under a fitted table's phone figure: a 12px muted line on phones only (`TABLE_PHONE_SUBLINE`). `className` adds to it (Portfolio 2 cuts a long line with `truncate`). */
@@ -174,9 +137,11 @@ export function PhoneSubline({ children, className }: { children: ReactNode; cla
   return <div className={cn(TABLE_PHONE_SUBLINE, className)}>{children}</div>
 }
 
-const TABLE_SCROLL_ARROW_CLASS =
-  "inline-flex size-6 items-center justify-center rounded-full text-foreground transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-30 dark:text-white"
-
+/**
+ * A data table in its own sliding box. From lg it fits its box whole; below lg a row wider than the box slides inside
+ * it under its locked first column (`tableStickyCell`), with no arrows (a touch, a trackpad or the keyboard slides it),
+ * and the page itself never scrolls sideways.
+ */
 export function ScrollableTable({
   layout,
   children,
@@ -186,42 +151,21 @@ export function ScrollableTable({
   children: ReactNode
   className?: string
 }) {
-  const { t } = useTranslation()
   const scrollerRef = useRef<HTMLDivElement | null>(null)
-  const [scrollState, setScrollState] = useState({ canPrev: false, canNext: false })
-
-  const measure = useCallback(() => {
-    const scroller = scrollerRef.current
-    if (!scroller) return
-    const maxScroll = scroller.scrollWidth - scroller.clientWidth
-    const next = { canPrev: scroller.scrollLeft > 1, canNext: scroller.scrollLeft < maxScroll - 1 }
-    setScrollState((current) => (current.canPrev === next.canPrev && current.canNext === next.canNext ? current : next))
-  }, [])
+  const [scrollable, setScrollable] = useState(false)
 
   useEffect(() => {
     const scroller = scrollerRef.current
     if (!scroller) return
-    scroller.addEventListener("scroll", measure, { passive: true })
+    const measure = () => setScrollable(scroller.scrollWidth - scroller.clientWidth > 1)
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure)
-    if (!observer) measure()
+    measure()
     observer?.observe(scroller)
-    // The table can change width while the scroller doesn't (fonts, columns settling): re-measure then too, so stale scroll arrows never sit on a table that fits.
+    // The table can change width while the scroller doesn't (fonts, columns settling): re-measure then too.
     if (scroller.firstElementChild) observer?.observe(scroller.firstElementChild)
-    return () => {
-      scroller.removeEventListener("scroll", measure)
-      observer?.disconnect()
-    }
-  }, [measure])
+    return () => observer?.disconnect()
+  }, [])
 
-  const scrollByPage = (direction: 1 | -1) => {
-    const scroller = scrollerRef.current
-    if (!scroller) return
-    const pinned = scroller.querySelector<HTMLElement>("thead th.sticky")
-    const step = Math.max(120, scroller.clientWidth - (pinned?.offsetWidth ?? 0) - 48)
-    scroller.scrollBy({ left: direction * step, behavior: "smooth" })
-  }
-
-  const overflowing = scrollState.canPrev || scrollState.canNext
   const fit = layout.fit
 
   return (
@@ -229,22 +173,14 @@ export function ScrollableTable({
     <div className="relative overflow-hidden">
       <div
         ref={scrollerRef}
-        tabIndex={overflowing ? 0 : undefined}
-        className={
-          fit
-            ? "overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            : "overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-md:snap-x max-md:snap-mandatory max-md:scroll-pl-[204px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        }
+        // Focusable only while it slides, so a keyboard can slide it with the arrow keys.
+        tabIndex={scrollable ? 0 : undefined}
+        className="overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {/* Phones drop the desktop min width: the per-kind px columns set the scroll width there. A fitted table
-            takes each breakpoint's own min width instead (none on phones). */}
+            takes each breakpoint's own min width instead. */}
         <table
-          className={cn(
-            TABLE_FIXED,
-            TABLE_BASE,
-            fit ? TABLE_FIT_MIN_WIDTH_CLASS : "max-md:!min-w-0 max-md:[&_thead_th:not(.sticky)]:snap-start",
-            className,
-          )}
+          className={cn(TABLE_FIXED, TABLE_BASE, fit ? TABLE_FIT_MIN_WIDTH_CLASS : "max-md:!min-w-0", className)}
           style={fit ? ({ minWidth: layout.minWidth, ...fit.tableVars } as CSSProperties) : { minWidth: layout.minWidth }}
         >
           <colgroup>
@@ -263,34 +199,6 @@ export function ScrollableTable({
           {children}
         </table>
       </div>
-      {scrollState.canNext ? (
-        <div
-          aria-hidden
-          className="pointer-events-none absolute bottom-0 right-0 top-[34px] z-[2] w-12 bg-gradient-to-l from-background to-transparent"
-        />
-      ) : null}
-      {overflowing ? (
-        <div className="absolute right-0 top-0 z-[3] flex h-[34px] items-center gap-1 rounded-r-lg bg-table-header pl-1 pr-3 before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-10 before:bg-gradient-to-l before:from-table-header before:to-transparent">
-          <button
-            type="button"
-            aria-label={t("Scroll table left")}
-            disabled={!scrollState.canPrev}
-            onClick={() => scrollByPage(-1)}
-            className={TABLE_SCROLL_ARROW_CLASS}
-          >
-            <ChevronLeft className="size-4 rtl:scale-x-100" />
-          </button>
-          <button
-            type="button"
-            aria-label={t("Scroll table right")}
-            disabled={!scrollState.canNext}
-            onClick={() => scrollByPage(1)}
-            className={TABLE_SCROLL_ARROW_CLASS}
-          >
-            <ChevronRight className="size-4 rtl:scale-x-100" />
-          </button>
-        </div>
-      ) : null}
     </div>
   )
 }

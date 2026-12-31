@@ -241,7 +241,7 @@ describe("executeBorrowOnChain through the borrow router", () => {
   })
 
   it("pledges a wallet LP and borrows on it in one action: the pledge first, then the borrow", async () => {
-    const { deps, sent } = harness({ permit2Allowance: 2n ** 255n, lps: [lp(12n, 60_000_000_000n, KEY_B)] })
+    const { deps, sent, onConfirmed } = harness({ permit2Allowance: 2n ** 255n, lps: [lp(12n, 60_000_000_000n, KEY_B)] })
     const r = await executeBorrowOnChain(
       deps,
       intent({ marketId: "weth-usdc-30", assetId: "usdc", amountUsd6: 1_200_000_000n, pledgePositionKey: KEY_B }),
@@ -251,6 +251,29 @@ describe("executeBorrowOnChain through the borrow router", () => {
       .filter((c) => c.to === BORROW_ROUTER)
       .map((c) => decodeFunctionData({ abi: avanaBorrowRouterAbi, data: c.data }).functionName)
     expect(calls).toEqual(["pledge", "borrow"])
+    // The pledge may have opened the account: its market is named, so the next read finds it.
+    expect(onConfirmed).toHaveBeenCalledTimes(1)
+    expect(onConfirmed).toHaveBeenCalledWith(expect.objectContaining({ poolSlug: "weth-usdc-30" }), WALLET)
+  })
+
+  it("reads the positions again when the pledge landed and the borrow after it was turned down", async () => {
+    const { deps, onConfirmed } = harness({ permit2Allowance: 2n ** 255n, lps: [lp(12n, 60_000_000_000n, KEY_B)] })
+    const wallet = await deps.wallet()
+    let sends = 0
+    const refusing = {
+      ...wallet,
+      sendTransaction: async (call: Parameters<typeof wallet.sendTransaction>[0]) => {
+        sends += 1
+        if (sends > 1) throw Object.assign(new Error("User rejected the request."), { code: 4001 })
+        return wallet.sendTransaction(call)
+      },
+    }
+    const r = await executeBorrowOnChain(
+      { ...deps, wallet: async () => refusing },
+      intent({ marketId: "weth-usdc-30", assetId: "usdc", amountUsd6: 1_200_000_000n, pledgePositionKey: KEY_B }),
+    )
+    expect(r.result.status).toBe("failed")
+    expect(onConfirmed).toHaveBeenCalledWith(expect.objectContaining({ poolSlug: "weth-usdc-30" }), WALLET)
   })
 
   it("plans every prompt of a borrow that pledges first, the pledge's own included, one row per prompt", async () => {
@@ -394,27 +417,27 @@ describe("executeBorrowOnChain from a wallet that sends atomic batches", () => {
   const names = (calls: { to: Address; data: Hex }[]) =>
     calls.filter((c) => c.to === BORROW_ROUTER).map((c) => decodeFunctionData({ abi: avanaBorrowRouterAbi, data: c.data }).functionName)
 
-  it("pledges in one window: the NFT approval, the fee's exact approval and the pledge, no signature", async () => {
+  it("pledges a v3 position in two windows: its NFT approval alone, then the fee's exact approval and the pledge", async () => {
     const h = harness({ lps: [lp(12n, 60_000_000_000n, KEY_B)] })
     const { deps, batches } = batching(h.deps)
     const r = await executeBorrowOnChain(deps, intent({ actionType: "deposit", marketId: "weth-usdc-30", amountUsd6: 40_000_000_000n }))
     expect(r.result.status).toBe("success")
     expect(h.signed).toEqual([])
-    expect(h.sent).toEqual([])
+    expect(h.sent.map((c) => c.to)).toEqual([NPM])
     expect(batches).toHaveLength(1)
-    expect(batches[0]!.map((c) => c.to)).toEqual([NPM, USDC, BORROW_ROUTER])
+    expect(batches[0]!.map((c) => c.to)).toEqual([USDC, BORROW_ROUTER])
     expect(names(batches[0]!)).toEqual(["pledge"])
   })
 
-  it("pledges a wallet LP and borrows on it in one window", async () => {
+  it("pledges a wallet v3 LP and borrows on it: the NFT approval alone, then one window", async () => {
     const h = harness({ lps: [lp(12n, 60_000_000_000n, KEY_B)] })
     const { deps, batches } = batching(h.deps)
     const r = await executeBorrowOnChain(deps, intent({ marketId: "weth-usdc-30", assetId: "usdc", amountUsd6: 1_200_000_000n, pledgePositionKey: KEY_B }))
     expect(r.result.status).toBe("success")
     expect(h.signed).toEqual([])
-    expect(h.sent).toEqual([])
+    expect(h.sent.map((c) => c.to)).toEqual([NPM])
     expect(batches).toHaveLength(1)
-    expect(batches[0]!.map((c) => c.to)).toEqual([NPM, USDC, BORROW_ROUTER, BORROW_ROUTER])
+    expect(batches[0]!.map((c) => c.to)).toEqual([USDC, BORROW_ROUTER, BORROW_ROUTER])
     expect(names(batches[0]!)).toEqual(["pledge", "borrow"])
   })
 

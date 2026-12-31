@@ -56,12 +56,13 @@ export function AskAIThreadSkeleton() {
 
 // Where the page keeps the open chat between visits (ask-ai-page-client). With one stored, the page is reopening an old chat, so the load shows the message skeleton; otherwise it shows the real empty view straight away.
 const ACTIVE_THREAD_STORAGE_KEY = "avana.ask-ai.active-thread"
+/** One mark for every network: a person has one chat list on Sandbox and Sepolia. */
 export const ASK_AI_HAS_CHATS_KEY = "avana.ask-ai.has-chats"
-/** Kept per network: chats in Sandbox say nothing about a Sepolia visit. */
-export const askAIHasChatsKey = (network: "sandbox" | "sepolia") => `${ASK_AI_HAS_CHATS_KEY}.${network}`
-const HAS_CHATS_KEYS = [askAIHasChatsKey("sandbox"), askAIHasChatsKey("sepolia")]
+/** The marks pages built before the one chat list kept per network: still read, and cleared once the list is read. */
+export const ASK_AI_NETWORK_HAS_CHATS_KEYS = [`${ASK_AI_HAS_CHATS_KEY}.sandbox`, `${ASK_AI_HAS_CHATS_KEY}.sepolia`]
+const HAS_CHATS_KEYS = [ASK_AI_HAS_CHATS_KEY, ...ASK_AI_NETWORK_HAS_CHATS_KEYS]
 
-/** Whether this browser has had chats on either network, so the greeting may welcome the person back. */
+/** Whether this browser has had chats, so the greeting may welcome the person back. */
 export function readAskAIReturning(): boolean {
   try {
     return HAS_CHATS_KEYS.some((key) => Boolean(window.localStorage.getItem(key)))
@@ -222,7 +223,7 @@ export function AskAILoadingBody() {
                       rows={1}
                       enterKeyHint="send"
                       aria-label={t("Ask Avana a question")}
-                      placeholder={resuming ? t("Ask Avana a question") : t("Ask Avana")}
+                      placeholder={t("Ask Avana")}
                       data-testid="ask-ai-loading-input"
                       className={cn(
                         "h-9 min-h-9 w-full resize-none overflow-hidden whitespace-nowrap bg-transparent py-1.5 pl-11 pr-24 text-base leading-6 outline-none",

@@ -8,6 +8,8 @@ const mock = vi.hoisted(() => ({
   send: vi.fn(),
   sign: vi.fn(),
   simulate: vi.fn(),
+  /** The node's batch simulation; none unless a test gives one. */
+  simulateCalls: null as null | ((args: { calls: readonly { to: string; data: string }[] }) => Promise<unknown>),
   atomic: false,
   batches: [] as { to: string; data: string }[][],
   logs: [] as unknown[],
@@ -37,10 +39,11 @@ vi.mock("@/app/lib/borrow-system/chain-execution-viem", () => ({
     readContract: mock.read,
     latestBlockTimestamp: async () => 1_000n,
     call: mock.simulate,
+    simulateCalls: async (args: { calls: readonly { to: string; data: string }[] }) => (mock.simulateCalls ? mock.simulateCalls(args) : null),
     waitForReceipt: async () => ({ status: "success", logs: mock.logs }),
   }),
 }))
-import { readUmbrellaMarketGroup, sendUmbrellaAction } from "../chain"
+import { estimateUmbrellaActionGas, readUmbrellaMarketGroup, sendUmbrellaAction } from "../chain"
 const address = (digit: string) => `0x${digit.repeat(40)}` as Address
 const first: UmbrellaDeployment = {
   chainId: 31337,
@@ -294,6 +297,50 @@ describe("Umbrella actions through the action router", () => {
     const approve = parseAbi(["function approve(address spender, uint256 amount)"])
     expect(decodeFunctionData({ abi: approve, data: mock.batches[0]![0]!.data as Hex }).args).toEqual([getAddress(ROUTER), 1_001_000_000n])
     expect(decodeFunctionData({ abi: approve, data: mock.batches[1]![0]!.data as Hex }).args).toEqual([getAddress(ROUTER), 375_000_000n])
+  })
+
+  it("reads the review's network fee from the same calls the atomic send puts in its batch, sending nothing", async () => {
+    mock.atomic = true
+    mock.batches = []
+    const simulated: (readonly { to: string; data: string }[])[] = []
+    mock.simulateCalls = async ({ calls }) => {
+      simulated.push(calls)
+      return { ok: true, data: "0x", gasUsed: 0n, gasUsedByCall: calls.map(() => 150_000n) }
+    }
+    try {
+      await sendUmbrellaAction(first, account, "stake", 1_000_000_000n, () => {}, 100_000_000n)
+      const units = await estimateUmbrellaActionGas(first, account, "stake", 1_000_000_000n, 100_000_000n)
+      // An approval and the router call: two calls, but sent here by a wallet that signs its setup (no batch planned).
+      expect(units).toBe(300_000)
+    } finally {
+      mock.atomic = false
+      mock.simulateCalls = null
+    }
+    expect(simulated.at(-1)).toEqual(mock.batches[0]!.map(({ to, data }) => ({ to, data })))
+    expect(mock.batches).toHaveLength(1)
+    expect(signed).toEqual([])
+    expect(sent).toEqual([])
+  })
+
+  it("reads the cooldown's network fee from its one direct call", async () => {
+    const estimated: { to: string; data: string }[] = []
+    mock.simulateCalls = async ({ calls }) => {
+      estimated.push(...calls)
+      return { ok: true, data: "0x", gasUsed: 0n, gasUsedByCall: [88_000n] }
+    }
+    try {
+      expect(await estimateUmbrellaActionGas(first, account, "cooldown", 0n)).toBe(88_000)
+    } finally {
+      mock.simulateCalls = null
+    }
+    expect(estimated.map((call) => call.to)).toEqual([first.stakeToken])
+    expect(sent).toEqual([])
+  })
+
+  it("keeps the usual figure when the node can read no gas", async () => {
+    expect(await estimateUmbrellaActionGas(first, account, "stake", 1_000_000_000n, 100_000_000n)).toBeNull()
+    expect(sent).toEqual([])
+    expect(signed).toEqual([])
   })
 
   it("sends nothing when the router call does not simulate", async () => {

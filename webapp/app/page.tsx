@@ -5,7 +5,7 @@ import { PageTransition } from "@/app/components/page-transition"
 import { localizedTitle } from "@/app/lib/i18n/server-title"
 
 export async function generateMetadata(): Promise<Metadata> {
-  const title = await localizedTitle("Trade")
+  const title = await localizedTitle("Swap")
   return {
     ...buildSeoMetadata({
       title,

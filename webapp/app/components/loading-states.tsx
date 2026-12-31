@@ -42,7 +42,7 @@ import { poolLearnLinks, tokenLearnLinks, type LearnLink } from "@/app/lib/detai
 import { isTestnetMode } from "@/app/lib/detail-page/dex-links"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
-import { readActionAddress } from "@/app/lib/action-system/action-words"
+import { useOnActionPage } from "@/app/lib/action-system/use-on-action-page"
 
 type BlockProps = {
   children: ReactNode
@@ -69,83 +69,90 @@ function Surface({ children, className }: BlockProps) {
 function PortfolioPageSkeleton() {
   return (
     <>
-    <Skeleton className="mb-6 h-7 w-40 rounded-xs md:mb-10" />
-    <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_268px] lg:grid-rows-[auto_1fr] lg:gap-x-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-x-12">
-      <div className="min-w-0 space-y-14 lg:col-start-1 lg:row-start-1">
-        {/* Hero (PortfolioHero): the net value and the summary in a 13rem column, beside the 196px chart;
-            on a phone the net value, the chart, then the summary. */}
-        <section>
-          <div className="grid gap-y-6 max-md:gap-y-4 md:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] md:grid-rows-[auto_1fr] md:gap-x-10 md:gap-y-0">
-            <div>
-              <Skeleton className="h-4 w-16 rounded-xs" />
-              <Skeleton className="mt-2.5 h-6 w-36 rounded-xs" />
-              <Skeleton className="mt-2.5 h-4 w-32 rounded-xs" />
-            </div>
-            <div className="md:col-start-2 md:row-span-2 md:row-start-1">
-              <Skeleton className="h-[196px] w-full rounded-radius-card" shimmer />
-            </div>
-            <div className="space-y-2 border-t border-border pt-4 md:col-start-1 md:row-start-2 md:mt-4">
-              <Skeleton className="h-5 w-full rounded-xs" />
-              <Skeleton className="h-5 w-full rounded-xs" />
-              <Skeleton className="h-5 w-full rounded-xs" />
-            </div>
-          </div>
-        </section>
+    {/* The greeting with the wallet's mark (PortfolioGreeting). */}
+    <div className="mb-6 flex items-center gap-3 md:mb-14">
+      <Skeleton className="size-7 shrink-0 rounded-xs md:size-8" />
+      <Skeleton className="h-7 w-40 rounded-xs" />
+    </div>
+    {/* The page's grid (portfolio-2-client): from lg the tabs on the top row, the chart beside the actions and the
+        Overview, a line, then the tab beside the rail; below lg the chart, the Overview, the tabs over their rows. */}
+    <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_268px] lg:gap-x-6 lg:gap-y-0 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-x-12">
+      {/* Hero (PortfolioHero): the balance over the detail pages' 310px chart, its tabs and ranges under it. */}
+      <section className="min-w-0 lg:col-start-1 lg:row-start-2">
+        <Skeleton className="h-9 w-56 rounded-xs" />
+        <Skeleton className="mt-2.5 h-4 w-32 rounded-xs" />
+        <Skeleton className="mt-4 h-[226px] w-full rounded-radius-card" shimmer />
+        <div className="mt-4 flex items-center justify-between">
+          <Skeleton className="h-7 w-40 rounded-full" />
+          <Skeleton className="h-7 w-40 rounded-full" />
+        </div>
+      </section>
+      {/* The actions (from lg) and the Overview's five rows. */}
+      <div className="min-w-0 lg:col-start-2 lg:row-start-2">
+        <div className="mb-6 hidden grid-cols-2 gap-2 lg:grid">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <Skeleton key={`portfolio-action-${index}`} className="h-[70px] rounded-2xl" />
+          ))}
+        </div>
+        <Skeleton className="mb-2.5 h-5 w-20 rounded-xs" />
+        <div className="space-y-1.5">
+          {Array.from({ length: 5 }).map((_, index) => (
+            <Skeleton key={`portfolio-overview-${index}`} className="h-5 w-full rounded-xs" />
+          ))}
+        </div>
+      </div>
+      <div aria-hidden className="hidden h-px bg-border lg:col-span-2 lg:row-start-3 lg:mb-8 lg:mt-10 lg:block" />
 
-        {/* Tab strip, then the tab's four figures and its rows. */}
-        <section>
-          <div className="border-b border-border/90">
-            <div className="flex gap-6 pb-3 sm:gap-7 sm:pb-4">
-              {["w-16", "w-14", "w-16", "w-12"].map((width, index) => (
-                <Skeleton key={`portfolio-tab-${index}`} className={cn("h-4 rounded-xs", width)} />
-              ))}
-            </div>
+      {/* Tab strip, then the tab's rows. */}
+      <section className="min-w-0 lg:contents">
+        <div className="border-b border-border/90 lg:col-span-2 lg:row-start-1 lg:mb-7">
+          <div className="flex gap-6 pb-3 max-sm:justify-between sm:gap-7 sm:pb-4">
+            {["w-16", "w-12", "w-16", "w-16", "w-16"].map((width, index) => (
+              <Skeleton key={`portfolio-tab-${index}`} className={cn("h-4 rounded-xs", width)} />
+            ))}
           </div>
-          <div className="mt-[18px] space-y-8">
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-0">
-              {Array.from({ length: 4 }).map((_, index) => (
-                <div key={`portfolio-stat-${index}`} className="space-y-2">
-                  <Skeleton className="h-3.5 w-20 rounded-xs" />
-                  <Skeleton className="h-6 w-24 rounded-xs" />
+        </div>
+        <div className="mt-[18px] lg:col-start-1 lg:row-start-4 lg:mt-0">
+          <Skeleton className="h-6 w-44 rounded-xs" />
+          <Skeleton className="mt-2 h-3.5 w-16 rounded-xs" />
+          <Surface className="mt-4 px-4 py-2">
+            <div className="divide-y divide-border/70">
+              {Array.from({ length: 3 }).map((_, index) => (
+                <div key={`portfolio-row-${index}`} className="flex items-center justify-between gap-4 py-4">
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <Skeleton className="size-8 shrink-0 rounded-full" />
+                    <div className="space-y-2">
+                      <Skeleton className="h-4 w-16 rounded-xs" />
+                      <Skeleton className="h-3 w-32 rounded-xs" />
+                    </div>
+                  </div>
+                  <Skeleton className="h-4 w-16 rounded-xs" />
                 </div>
               ))}
             </div>
-            <Surface className="px-4 py-2">
-              <div className="divide-y divide-border/70">
-                {Array.from({ length: 3 }).map((_, index) => (
-                  <div key={`portfolio-row-${index}`} className="flex items-center justify-between gap-4 py-4">
-                    <div className="flex min-w-0 flex-1 items-center gap-3">
-                      <Skeleton className="size-8 shrink-0 rounded-full" />
-                      <div className="space-y-2">
-                        <Skeleton className="h-4 w-16 rounded-xs" />
-                        <Skeleton className="h-3 w-32 rounded-xs" />
-                      </div>
-                    </div>
-                    <Skeleton className="h-4 w-16 rounded-xs" />
-                  </div>
-                ))}
-              </div>
-            </Surface>
-          </div>
-        </section>
-      </div>
+          </Surface>
+        </div>
+      </section>
 
-      {/* The rail (PortfolioRail), beside the chart from lg: For you, then Recent activities, each a title over rows split
-          by hairlines, with no card. */}
-      <aside className="min-w-0 space-y-5 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:-mt-2.5">
+      {/* The rail (PortfolioRail), beside the tab from lg: For you, then Recent activities, each a title over rows split
+          by hairlines, with no card; from lg each title has a line under it, the rows sit flat and a hairline parts the two. */}
+      <aside className="min-w-0 space-y-5 lg:col-start-2 lg:row-start-4 lg:-mt-2.5 lg:space-y-4">
         {/* For you: on phones the title with its two arrows and one row at a time, as the card draws them; from md
             the title alone over its four rows. */}
         <div>
-          <div className="flex h-10 items-center justify-between gap-2 px-3 max-md:mb-5">
-            <Skeleton className="h-5 w-28 rounded-xs" />
+          <div className="flex h-10 items-center justify-between gap-2 px-3 max-md:mb-5 lg:mb-2 lg:h-auto lg:pt-1.5">
+            <div className="space-y-2">
+              <Skeleton className="h-5 w-28 rounded-xs" />
+              <Skeleton className="hidden h-3.5 w-36 rounded-xs lg:block" />
+            </div>
             <div className="flex items-center gap-2 md:hidden">
               <Skeleton className="size-10 rounded-full" />
               <Skeleton className="size-10 rounded-full" />
             </div>
           </div>
-          <div className="flex gap-3 overflow-hidden md:block md:divide-y md:divide-border">
+          <div className="flex gap-3 overflow-hidden md:block md:max-lg:divide-y md:divide-border">
             {Array.from({ length: 4 }).map((_, index) => (
-              <div key={`portfolio-market-${index}`} className="flex h-[62px] w-full shrink-0 items-center gap-3 px-3">
+              <div key={`portfolio-market-${index}`} className="flex h-[62px] w-full shrink-0 items-center gap-3 px-3 lg:h-[52px]">
                 <Skeleton className="size-8 shrink-0 rounded-full" />
                 <Skeleton className="h-4 flex-1 rounded-xs" />
                 <Skeleton className="h-7 w-16 shrink-0 rounded-xs" />
@@ -153,13 +160,17 @@ function PortfolioPageSkeleton() {
             ))}
           </div>
         </div>
+        <div aria-hidden className="mx-3 hidden h-px bg-border lg:block" />
         <div>
-          <div className="flex h-10 items-center px-3">
-            <Skeleton className="h-5 w-24 rounded-xs" />
+          <div className="flex h-10 items-center px-3 lg:mb-2 lg:h-auto">
+            <div className="space-y-2">
+              <Skeleton className="h-5 w-24 rounded-xs" />
+              <Skeleton className="hidden h-3.5 w-24 rounded-xs lg:block" />
+            </div>
           </div>
-          <div className="divide-y divide-border">
+          <div className="divide-y divide-border lg:divide-y-0 lg:[&>div:nth-child(n+6)]:hidden">
             {Array.from({ length: 6 }).map((_, index) => (
-              <div key={`portfolio-activity-${index}`} className="flex h-[60px] items-center gap-3 px-3">
+              <div key={`portfolio-activity-${index}`} className="flex h-[60px] items-center gap-3 px-3 lg:h-[52px]">
                 <Skeleton className="size-8 shrink-0 rounded-full" />
                 <Skeleton className="h-4 flex-1 rounded-xs" />
               </div>
@@ -233,7 +244,7 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
   },
   loop: {
     testId: "loop-market-detail-skeleton",
-    crumb: "Loop",
+    crumb: "Leverage",
     rootClassName: "bg-background",
     paired: true,
     titleRow: "tight",
@@ -416,11 +427,11 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
                 ranges={spec.ranges}
                 metricTabs={
                   product === "asset"
-                    ? ["Borrowed", "Draw cap", "Utilization"]
+                    ? ["Utilization", "Borrowed", "Draw cap"]
                     : product === "loop"
-                      ? ["Deposited", "Borrowed", "Draw cap", "Utilization"]
+                      ? ["Utilization", "Deposited", "Borrowed", "Draw cap"]
                       : product === "pool"
-                        ? ["Pledged", "Borrowed", "Utilization"]
+                        ? ["Utilization", "Pledged", "Borrowed"]
                         : undefined
                 }
                 figure={
@@ -453,13 +464,14 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
 
 export function RouteContentSkeleton() {
   const pathname = usePathname() ?? ""
-  // An action at its readable address (/earn/usdc/deposit) is no market page.
-  if (readActionAddress(pathname)) return null
+  // An action at its market page's address (`?action=deposit`) is no market page.
+  const actionPage = useOnActionPage()
+  if (actionPage) return null
   if (/^\/borrow\/[^/]+\/collateral\/[^/]+\/[^/]+/.test(pathname)) return <DetailPageSkeleton product="pool" />
   if (/^\/borrow\/[^/]+\/borrowable\/[^/]+\/[^/]+/.test(pathname)) return <DetailPageSkeleton product="asset" />
   if (/^\/earn\/[^/]+\/[^/]+/.test(pathname)) return <DetailPageSkeleton product="lend" />
-  if (/^\/loop\/[^/]+\/[^/]+\/[^/]+/.test(pathname)) return <DetailPageSkeleton product="loop" />
-  if (["/portfolio", "/dashboard"].some((route) => pathname === route || pathname.startsWith(`${route}/`))) {
+  if (/^\/leverage\/[^/]+\/[^/]+\/[^/]+/.test(pathname)) return <DetailPageSkeleton product="loop" />
+  if (pathname === "/portfolio" || pathname.startsWith("/portfolio/")) {
     // Must match the Portfolio route's own wrapper (app/portfolio/page.tsx) so the route skeleton and the real content paint at the identical position.
     return (
       <Page mainClassName="px-3 py-6 sm:px-4 md:py-10">

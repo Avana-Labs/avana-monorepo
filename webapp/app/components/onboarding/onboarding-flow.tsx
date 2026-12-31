@@ -85,8 +85,6 @@ const SETUP_NOT_FINISHED = "Your wallet's setup did not finish. Retry to run it 
 /** The faucet failed: Retry asks it again (it sends only what it has not sent yet). */
 const GRANT_FAILED: SetupFailure = { reason: "Test funds could not be sent.", signIn: false }
 
-const SOME_FUNDS_MISSING = "Some of your test funds did not arrive."
-
 /** Where the grant this card asked for stands: "funding" while it is sent, then the faucet's answer; "partial" when the gas and tokens arrived and some LPs did not, which stops nobody from entering. */
 type GrantPhase = Exclude<TestnetFunding["status"], "idle"> | "partial"
 
@@ -167,7 +165,7 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
         if (outcome.status !== "failed") return outcome.status === "idle" ? "failed" : outcome.status
         setMissing(outcome.lines ?? [])
         setGrantFailure({
-          reason: outcome.reason ?? (outcome.lines ? SOME_FUNDS_MISSING : GRANT_FAILED.reason),
+          reason: outcome.reason ?? GRANT_FAILED.reason,
           signIn: Boolean(outcome.signIn),
         })
         return outcome.partial ? "partial" : "failed"

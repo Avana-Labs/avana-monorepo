@@ -234,6 +234,8 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
   if (!refs) return result(deps, intent, "failed", "", { error: "Your accounts are still loading." })
 
   let chainId: number | undefined
+  // A pledge sent as its own transaction is on chain even when the borrow after it fails: the positions are read again.
+  let pledgedApart: (() => void) | null = null
   try {
     const plan = await planCurrentBorrowAction(deps, intent, refs)
     chainId = plan.chainId
@@ -279,6 +281,7 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
       else {
         const pledged = await sendRouterCall({ chain, wallet, call: pledgeTx, onSubmitted: record("pledge") })
         if (pledged.status !== "success") return result(deps, intent, "failed", pledged.hash, { chainId, error: PLEDGE_REVERTED })
+        pledgedApart = () => deps.onConfirmed?.(plan.market, wallet.account)
       }
     }
     const call = plan.call
@@ -311,8 +314,12 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
       call: { to: routers.borrowRouter, data: encodeBorrowRouterCall(plan.adapter as Address, call, pull, nft) },
       onSubmitted: record(plan.feeAction),
     })
-    if (sent.status !== "success") return result(deps, intent, "failed", sent.hash, { chainId, error: "The transaction reverted." })
-    deps.onConfirmed?.(intent.actionType === "deposit" ? plan.market : undefined, wallet.account)
+    if (sent.status !== "success") {
+      pledgedApart?.()
+      return result(deps, intent, "failed", sent.hash, { chainId, error: "The transaction reverted." })
+    }
+    // A borrow that pledged first opened the account too: its market is named, so the next read finds the new account.
+    deps.onConfirmed?.(intent.actionType === "deposit" || plan.pledge ? plan.market : undefined, wallet.account)
     const collateralChange = plan.after.collateralValueUsd6 - plan.before.collateralValueUsd6
     const lpAction = call.kind === "pledge" || call.kind === "withdrawCollateral"
     return result(deps, intent, "success", sent.hash, {
@@ -322,6 +329,7 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
       ...executedDebt(refs, plan.chainId, plan.spoke, call, sent.logs, wallet.account),
     })
   } catch (error) {
+    pledgedApart?.()
     if (isUserRejection(error))
       return result(deps, intent, "failed", "", { ...(chainId ? { chainId } : {}), error: "You rejected the transaction." })
     const message =

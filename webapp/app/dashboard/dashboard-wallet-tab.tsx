@@ -2,6 +2,7 @@
 
 import { readablePoolName } from "@/app/lib/pool-names"
 import Link from "next/link"
+import type { ReactNode } from "react"
 import { ActionIcon } from "@/app/components/action-icon"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { TableHeaderHint } from "@/app/components/table-header-hint"
@@ -37,8 +38,9 @@ import {
   tableColumnLayout,
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
-import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
+import { STAT_VALUE_CLASS } from "@/app/lib/ui/stat-value-size"
 import { cn } from "@/lib/utils"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { TickerPriceFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { AccountPositionsLoading } from "./_rewards-components/account-sections-shared"
 
@@ -85,6 +87,7 @@ import { chainName } from "@/app/lib/chains"
 import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { sandboxUmbrellaStakeRows } from "@/app/lib/sandbox-mode/umbrella-stake-rows"
 import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
+import { swapHref } from "@/app/lib/action-system/swap-address"
 
 const DASH = "\u2014"
 const MASK = "••••"
@@ -116,7 +119,7 @@ const formatAssetAmount = (amount: number, symbol: string) => formatTokenAmount(
 
 const formatPoolAmount = (amount: number) => formatTokenAmount(amount, undefined, { display: true })
 
-function tokenPnl(
+export function tokenPnl(
   row: DashboardWalletBalanceRow,
   priceUsdAtClaim: number | undefined,
 ): { pnlUsd: number; pnlPct: number } | null {
@@ -311,10 +314,6 @@ function PoolRiskPremiumCell({
   return <span className={cn(TABLE_CELL_NUMERIC)}>{mask(bps != null ? formatPercent(bps / 100) : DASH)}</span>
 }
 
-export function walletMetricSizeClass(value: string): string {
-  return statValueSizeClass(value)
-}
-
 function WalletMetric({
   label,
   value,
@@ -333,22 +332,15 @@ function WalletMetric({
         <span className="text-[13px] text-muted-foreground">{label}</span>
         <ActionMetricHelp text={description} topic={label} />
       </div>
-      <div
-        className={cn(
-          "truncate",
-          STAT_VALUE_CLASS,
-          walletMetricSizeClass(value),
-          toneClass,
-        )}
-        title={value}
-      >
-        {value}
+      {/* 20px always: a figure too long for its column goes compact, never smaller. */}
+      <div className={cn("block min-w-0 text-[20px]", STAT_VALUE_CLASS, toneClass)}>
+        <FitFigure value={value} />
       </div>
     </article>
   )
 }
 
-function PnlLine({
+export function PnlLine({
   row,
   priceUsdAtClaim,
   exact,
@@ -374,10 +366,10 @@ function PnlLine({
   const toneClass = positive ? "text-success" : negative ? "text-danger" : "text-muted-foreground"
   const arrow = positive ? "▲" : negative ? "▼" : "•"
   const sign = positive ? "+" : negative ? "-" : ""
+  // Never cut and never smaller: a change too long for its column ("▲ +$1,234,567.89 · 12.34%") goes compact ("▲ +$1.23M · 12.34%"), as its value does.
   return (
-    <span className={cn(sizeClass, "tabular-nums", toneClass, className)}>
-      {arrow} {sign}
-      {exact(direction === 0 ? 0 : Math.abs(pnl.pnlUsd))} · {fixedDigits(Math.abs(pnl.pnlPct), 2)}%
+    <span className={cn(sizeClass, "block min-w-0 max-w-full self-stretch tabular-nums", toneClass, className)}>
+      <FitFigure value={`${arrow} ${sign}${exact(direction === 0 ? 0 : Math.abs(pnl.pnlUsd))} · ${fixedDigits(Math.abs(pnl.pnlPct), 2)}%`} />
     </span>
   )
 }
@@ -388,6 +380,7 @@ export function ValueWithPnl({
   exact,
   showBalance,
   valueClassName,
+  valueRender,
   pnlClassName,
   className,
 }: {
@@ -396,12 +389,16 @@ export function ValueWithPnl({
   exact: (usd: number) => string
   showBalance: boolean
   valueClassName?: string
+  /** Colours parts of the value (its cents in grey). */
+  valueRender?: (text: string) => ReactNode
   pnlClassName?: string
   className?: string
 }) {
   return (
     <div className={cn("flex flex-col items-start gap-0.5", className)}>
-      <span className={cn(TABLE_CELL_NUMERIC, valueClassName)}>{showBalance ? exact(row.valueUsd) : MASK}</span>
+      <span className={cn(TABLE_CELL_NUMERIC, "block min-w-0 max-w-full", valueClassName)}>
+        <FitFigure value={showBalance ? exact(row.valueUsd) : MASK} render={valueRender} />
+      </span>
       <PnlLine
         row={row}
         priceUsdAtClaim={priceUsdAtClaim}
@@ -417,7 +414,7 @@ export function SwapAction({ assetId, label }: { assetId: string; label: string 
   return (
     <div className="flex justify-end">
       <Button asChild size="table" variant="table-secondary" className={TABLE_ACTION_BUTTON}>
-        <Link href={`/actions/swap?from=${encodeURIComponent(assetId)}`} aria-label={label}>
+        <Link href={swapHref({ from: assetId })} aria-label={label}>
           <ActionIcon label="swap" />
           {label}
         </Link>
@@ -563,7 +560,7 @@ function WalletBalanceSection({
               <th className={cn(TABLE_HEADER_CELL, "px-4")}>
                 <WalletMetricHeader label={t("Value")} help={t("The token balance valued at its live price.")} />
               </th>
-              <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right")}>
+              <th className={cn(TABLE_HEADER_CELL, "px-4 pe-5 text-end")}>
                 <span className="sr-only">{t("Swap")}</span>
               </th>
             </tr>
@@ -618,7 +615,7 @@ function WalletBalanceSection({
                     />
                   )}
                 </td>
-                <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
+                <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-end", TABLE_ROW_HOVER_RIGHT)}>
                   <SwapAction assetId={row.assetId} label={t("Swap")} />
                 </td>
               </tr>

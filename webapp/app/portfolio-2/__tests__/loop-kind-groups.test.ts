@@ -15,13 +15,13 @@ describe("Portfolio's My loops by kind", () => {
       row("dai-gho", "stable", 30, 10),
       row("aave", "blue-chip", 20, 5),
     ])
-    expect(groups.map((group) => group.title)).toEqual(["Stable Loops", "Blue-chip Loops", "Smart Loops"])
+    expect(groups.map((group) => group.title)).toEqual(["Stable Leverage", "Blue-chip Leverage", "Smart Leverage"])
     expect(groups[1]!.rows.map((r: { position: { id: string } }) => r.position.id)).toEqual(["crv", "aave"])
     expect(groups.every((group) => group.equityUsd > 0)).toBe(true)
   })
 
   it("leaves out a kind the wallet holds none of, and keeps a loop of no known kind", () => {
     const groups = loopKindGroups([row("x", undefined, 10, 1), row("dai-gho", "stable", 30, 10)])
-    expect(groups.map((group) => group.title)).toEqual(["Stable Loops", "My loops"])
+    expect(groups.map((group) => group.title)).toEqual(["Stable Leverage", "My Leverage"])
   })
 })

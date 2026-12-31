@@ -7,7 +7,7 @@ import type { Doc } from "../_generated/dataModel";
 import { internal } from "../_generated/api";
 import { internalMutation, query } from "../_generated/server";
 import { requireWalletSession } from "../walletAuth";
-import { type Digest, type DigestItem, DIGEST_PERIOD_MS, STUCK_TX_MS, checkinItems, liquidationItems, finishDigest, positionItems, rateMoveOf, supplyBrief } from "../lib/digest.ts";
+import { type Digest, type DigestItem, DIGEST_PERIOD_MS, STUCK_TX_MS, checkinItems, digestAccounts, liquidationItems, finishDigest, positionItems, rateMoveOf, supplyBrief } from "../lib/digest.ts";
 import { txReceiptHref } from "../lib/notifications.ts";
 import { alertSettingsFor, positionAlertBelow } from "../lib/preferences.ts";
 import { healthPositionKey } from "../alerts.ts";
@@ -90,25 +90,30 @@ export const digest = query({
     ]);
     const alerts = alertSettingsFor(profile);
 
-    const hfByKey = new Map(watched.map((r) => [healthPositionKey(r.chainId, r.spoke, r.proxy), { hf: r.healthFactor, at: r.updatedAt }]));
+    const watchByKey = new Map(watched.map((r) => [healthPositionKey(r.chainId, r.spoke, r.proxy), r]));
+    const rows = positions.map((p) => ({ key: healthPositionKey(p.chainId, p.spoke, p.proxy), debtUsd: usd8(p.debtUsd8), chainId: p.chainId, integrationId: p.integrationId, marketId: p.marketId, updatedAt: p.updatedAt }));
+    const { listed, unlisted } = digestAccounts(rows, new Set(watchByKey.keys()));
+    for (const key of unlisted) {
+      const r = watchByKey.get(key)!;
+      const account = await ctx.db.query("accounts").withIndex("by_key", (q) => q.eq("chainId", r.chainId).eq("spoke", r.spoke).eq("proxy", r.proxy)).unique();
+      if (account) listed.push({ key, debtUsd: 0, chainId: r.chainId, integrationId: account.integrationId, marketId: account.marketId, updatedAt: r.updatedAt });
+    }
     const accounts = [];
-    for (const p of positions) {
-      if (usd8(p.debtUsd8) <= 0) continue;
-      const key = healthPositionKey(p.chainId, p.spoke, p.proxy);
+    for (const p of listed) {
+      const key = p.key;
       const market = await ctx.db.query("markets").withIndex("by_key", (q) => q.eq("chainId", p.chainId).eq("integrationId", p.integrationId).eq("marketId", p.marketId)).unique();
-      const seen = hfByKey.get(key);
+      const seen = watchByKey.get(key);
       accounts.push({
         key,
         subject: market?.symbol ?? "Borrow",
         href: market ? `/borrow/collateral/${market.slug}` : "/borrow",
-        healthFactor: seen?.hf ?? null,
+        healthFactor: seen?.healthFactor ?? null,
         alertBelow: positionAlertBelow(alerts, key),
-        at: seen?.at ?? p.updatedAt ?? now,
+        at: seen?.updatedAt ?? p.updatedAt ?? now,
       });
     }
     const { needs, watch } = positionItems(accounts);
 
-    if (rewards?.notified) needs.push({ id: "rewards-ready", kind: "rewards-ready", urgency: 35, subject: "", href: "/rewards", at: rewards.updatedAt });
     for (const i of intents) {
       const href = txReceiptHref(i.txHash);
       if (i.open && i.status === "pending" && now - i.submittedAt > STUCK_TX_MS) {

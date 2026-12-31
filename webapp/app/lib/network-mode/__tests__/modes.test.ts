@@ -85,14 +85,14 @@ describe("network modes", () => {
     // An action opens the page its Close goes to.
     expect(networkSwitchDestination("/actions/pledge", "sandbox")).toBe("/borrow")
     expect(networkSwitchDestination("/actions/deposit", "ethereum-sepolia")).toBe("/earn")
-    expect(networkSwitchDestination("/actions/close", "sandbox")).toBe("/loop")
+    expect(networkSwitchDestination("/actions/close", "sandbox")).toBe("/leverage")
     expect(networkSwitchDestination("/actions/redeem", "sandbox")).toBe("/rewards")
     expect(networkSwitchDestination("/actions/unknown", "sandbox")).toBe("/portfolio")
     expect(networkSwitchDestination("/borrow/gho-usdc-v4/repay", "sandbox")).toBe("/borrow")
     expect(networkSwitchDestination("/earn/usdc/deposit", "ethereum-sepolia")).toBe("/earn")
-    expect(networkSwitchDestination("/loop/usdc-weth/close/2", "sandbox")).toBe("/loop")
+    expect(networkSwitchDestination("/leverage/usdc-weth/close/2", "sandbox")).toBe("/leverage")
     expect(networkSwitchDestination("/rewards/redeem", "ethereum-sepolia")).toBe("/rewards")
-    expect(networkSwitchDestination("/loop/sepolia/uniswap-v4-loop-stable/usdc-gho?borrow=gho", "sandbox")).toBe("/loop")
+    expect(networkSwitchDestination("/leverage/sepolia/uniswap-v4-loop-stable/usdc-gho?borrow=gho", "sandbox")).toBe("/leverage")
     expect(networkSwitchDestination("/sandbox/transactions/0xabc", "ethereum-sepolia")).toBe("/portfolio")
     // A receipt names a transaction on one network, so a switch leaves it for the Portfolio.
     expect(networkSwitchDestination(`/activity/0x${"a".repeat(64)}`, "ethereum-sepolia")).toBe("/portfolio")

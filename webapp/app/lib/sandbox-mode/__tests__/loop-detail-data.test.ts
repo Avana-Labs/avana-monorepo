@@ -22,10 +22,16 @@ describe("Sandbox Loop detail data", () => {
     const content = await read("multiply/content:getContent")
     const changelog = sandboxLoopChangelog(content.changelog, parameters, market)
     expect(changelog.length).toBeGreaterThan(0)
-    const newestCf = changelog.find((entry) => entry.parameter === "Collateral factor")
-    // Governance sets the factor itself, not the Max LTV derived from it.
-    expect(newestCf?.current).toBe(`${(market.collateralFactor * 100).toFixed(2)}%`)
+    const maxLtv = formatMaxLtvPct(market.collateralFactor * 100, market.liquidationThreshold != null ? market.liquidationThreshold * 100 : undefined)
     const fallback = sandboxLoopChangelog([], parameters, market)
+    // The factor's changes read as the Max LTV the parameters show, never the raw factor beside it.
+    for (const list of [changelog, fallback]) {
+      expect(list.some((entry) => entry.parameter === "Collateral factor")).toBe(false)
+      const newest = list.find((entry) => entry.parameter === "Max LTV")
+      expect(newest).toMatchObject({ current: maxLtv })
+      expect(newest?.previous).not.toBe(maxLtv)
+      expect(newest?.previous).toMatch(/^\d+%$/)
+    }
     expect(fallback.length).toBeGreaterThan(3)
     expect(fallback.every((entry) => entry.previous !== "—" && entry.current !== "—" && /^\d{4}-\d{2}-\d{2}$/.test(entry.date))).toBe(true)
   })

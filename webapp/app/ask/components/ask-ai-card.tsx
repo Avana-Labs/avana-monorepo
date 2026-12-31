@@ -34,6 +34,7 @@ export function AskCard({
   label,
   testId,
   className,
+  titleClassName,
 }: {
   title?: ReactNode
   aside?: ReactNode
@@ -42,6 +43,7 @@ export function AskCard({
   label?: string
   testId?: string
   className?: string
+  titleClassName?: string
 }) {
   return (
     <section
@@ -51,10 +53,11 @@ export function AskCard({
     >
       {title || aside ? (
         <div className="flex items-center gap-2 px-4 pb-1 pt-3 text-[13px] font-medium leading-5 text-muted-foreground">
-          <h3 className="min-w-0 truncate" data-testid="ask-ai-result-title">
+          <h3 className={cn("min-w-0 truncate", titleClassName)} data-testid="ask-ai-result-title">
             {title}
           </h3>
-          {aside ? <span className="ms-auto shrink-0">{aside}</span> : null}
+          {/* Half the row at most, wrapping past that: a long header never runs out of a phone's card. */}
+          {aside ? <span className="ms-auto min-w-0 max-w-[50%] shrink-0 text-end">{aside}</span> : null}
         </div>
       ) : null}
       <div className="p-2">{children}</div>
@@ -63,11 +66,12 @@ export function AskCard({
   )
 }
 
-export function AskCardIcons({ symbols }: { symbols?: string[] }) {
+/** A row's icons in a slot as wide as a pair, so names line up; `hug` (a chip) keeps only the icons' own width. */
+export function AskCardIcons({ symbols, hug = false }: { symbols?: string[]; hug?: boolean }) {
   const [first, second] = symbols ?? []
   if (!first) return null
   return (
-    <span className="flex w-[46px] shrink-0 items-center">
+    <span className={cn("flex shrink-0 items-center", !hug && "w-[46px]")}>
       {second ? (
         <ActionTokenPairIcon collateralSymbol={first} borrowSymbol={second} size="sm" />
       ) : (
@@ -97,7 +101,8 @@ export function AskCardRow({
   /** A title that is a sentence (a proposal's name) takes two lines on a phone, in place of the second line. */
   wrapTitle?: boolean
   tag?: string
-  subtitle?: string
+  /** The second line: one string split at " / ", or its facts already apart (a pair such as "WETH / wstETH" stays one). */
+  subtitle?: string | readonly string[]
   metric?: ReactNode
   note?: ReactNode
   href?: string
@@ -105,7 +110,9 @@ export function AskCardRow({
   testId?: string
 }) {
   const [open, setOpen] = useState(false)
-  const [first, ...more] = (subtitle ?? "").split(" / ")
+  const facts = typeof subtitle === "string" || subtitle === undefined ? (subtitle ?? "").split(" / ") : subtitle.filter(Boolean)
+  const [first, ...more] = facts
+  const subtitleText = facts.join(" / ")
   const body = (
     <>
       {venue ? (
@@ -126,8 +133,8 @@ export function AskCardRow({
             </span>
           ) : null}
         </span>
-        {subtitle ? (
-          <span className={cn("block text-[12px] leading-5 text-muted-foreground", !open && "truncate", !open && wrapTitle && "max-sm:hidden")} title={subtitle}>
+        {subtitleText ? (
+          <span className={cn("block text-[12px] leading-5 text-muted-foreground", !open && "truncate", !open && wrapTitle && "max-sm:hidden")} title={subtitleText}>
             {first}
             {/* A phone keeps the first fact whole; the rest shows on wider screens, or when the row is opened. */}
             {more.length ? <span className={cn(!open && "max-sm:hidden")}> / {more.join(" / ")}</span> : null}
@@ -135,7 +142,8 @@ export function AskCardRow({
         ) : null}
       </span>
       {metric ? (
-        <span className="flex shrink-0 flex-col items-end text-[13px] font-medium leading-5 tabular-nums text-foreground">
+        // Half the row at most: a long figure wraps under itself instead of running out of the card on a phone.
+        <span className="flex min-w-0 max-w-[50%] shrink-0 flex-col items-end text-end text-[13px] font-medium leading-5 tabular-nums text-foreground [overflow-wrap:anywhere]">
           {metric}
           {note}
         </span>
@@ -152,25 +160,25 @@ export function AskCardRow({
   const live = cn(base, "transition-colors hover:bg-field-bottom")
   if (onSelect)
     return (
-      <button type="button" className={live} onClick={onSelect} data-testid={testId}>
+      <button type="button" className={live} onClick={onSelect} data-testid={testId} data-ask-row="">
         {body}
       </button>
     )
   if (href)
     return (
-      <Link href={href} className={live} data-testid={testId}>
+      <Link href={href} className={live} data-testid={testId} data-ask-row="">
         {body}
       </Link>
     )
   // A row that opens nothing opens its own second line: a touch screen has no tooltip for what was cut.
-  if (subtitle)
+  if (subtitleText)
     return (
-      <button type="button" className={live} aria-expanded={open} onClick={() => setOpen(!open)} data-testid={testId}>
+      <button type="button" className={live} aria-expanded={open} onClick={() => setOpen(!open)} data-testid={testId} data-ask-row="">
         {body}
       </button>
     )
   return (
-    <div className={base} data-testid={testId}>
+    <div className={base} data-testid={testId} data-ask-row="">
       {body}
     </div>
   )

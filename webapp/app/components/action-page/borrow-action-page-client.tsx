@@ -15,7 +15,7 @@ import { useWarmActionWallet } from "@/app/lib/web3/wallet-gate"
 import { isAddress } from "viem"
 import { parseFixed, currentDebtValueUsd6, usd6ToNumber, wadToPercent } from "@/app/lib/borrow-system/model"
 import type { BorrowAction } from "@/app/lib/borrow-system/model"
-import type { TransactionPreview } from "@/app/lib/borrow-system/contracts"
+import type { TransactionIntent as BorrowTransactionIntent, TransactionPreview } from "@/app/lib/borrow-system/contracts"
 import {
   buildClaimBorrowAction,
   buildHomeClaimPreview,
@@ -28,6 +28,7 @@ import { buildCollateralPicker, walletLpUsdByMarket } from "@/app/lib/borrow-sys
 import { useWalletBorrowAccounts } from "@/app/lib/borrow-system/use-wallet-borrow-accounts"
 import { borrowMarketDetailPath } from "@/app/lib/borrow-routes"
 import { useAvanaIdentity, useBorrowSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
+import { useTransactAccess } from "@/app/lib/transact-access"
 import type { ActionKind, ActionPreviewUi, ActionStage } from "@/app/lib/action-system/contracts"
 import { actionOfHref, getActionDescriptor, actionPagePath } from "@/app/lib/action-system/contracts"
 import {
@@ -239,6 +240,10 @@ export function BorrowActionPageClient({
   const isHomeBorrowZeroState = isHomeZeroState && kind === "borrow"
   const usesAllMarketPools = kind === "borrow" || kind === "supply"
   const scopeCollateralToAsset = Boolean(sidebar && initialAssetId && (kind === "borrow" || kind === "repay"))
+  // A guest holds no collateral: an asset page's card stays on "Select pool" as its first frame shows it, never a pool
+  // picked for them a few seconds later.
+  const access = useTransactAccess()
+  const guestAssetCard = scopeCollateralToAsset && access === "guest"
   const lockedToPage = Boolean(sidebar && initialMarketId && !initialAssetId)
   // Borrow, Repay, Remove and Collect fees pick one of the wallet's accounts, read as Portfolio reads them (largest first, with value and health factor), then the LP it holds unpledged; never a market it holds nothing in.
   const borrowAccounts = useWalletBorrowAccounts()
@@ -303,12 +308,13 @@ export function BorrowActionPageClient({
       : !session.collateralPools.some((pool) => pool.id === initialMarketId)),
   )
   const resolvedInitialMarket = useMemo(() => {
+    if (guestAssetCard) return undefined
     if (initialAssetId) {
       return resolveBorrowMarketForAsset(session, initialAssetId, hasInvalidInitialMarket ? undefined : initialMarketId)
     }
     if (initialMarketId && !hasInvalidInitialMarket) return initialMarketId
     return undefined
-  }, [hasInvalidInitialMarket, initialAssetId, initialMarketId, session])
+  }, [guestAssetCard, hasInvalidInitialMarket, initialAssetId, initialMarketId, session])
   const resolvedInitialAsset = useMemo(
     () => (initialAssetId ? resolveBorrowAssetId(session.state, initialAssetId, resolvedInitialMarket) : ""),
     [initialAssetId, resolvedInitialMarket, session.state],
@@ -325,7 +331,7 @@ export function BorrowActionPageClient({
   })
   const { successUi, setSuccessUi, outcome, setOutcome, isPending, submit, blockWrongNetwork } = useActionSubmit({
     setStage,
-    fallbackMessage: "Transaction was cancelled",
+    fallbackMessage: "Transaction failed",
   })
   const [assetId, setAssetId] = useKeptDraft(`borrow:${kind}:${initialMarketId ?? initialPositionId ?? ""}:asset`, resolvedInitialAsset)
   const [unavailableAsset, setUnavailableAsset] = useState<string | null>(null)
@@ -996,7 +1002,7 @@ export function BorrowActionPageClient({
   useEffect(() => {
     // Only while the action is being set up: a removal that empties its pool, or a borrow being sent, never moves the form or the address to another market.
     if (stage !== "configure" && stage !== "select") return
-    if (!picker || !borrowAccounts.loaded || session.lpBalancesLoaded === false || isHomeZeroState || lockedToPage) return
+    if (!picker || !borrowAccounts.loaded || session.lpBalancesLoaded === false || isHomeZeroState || lockedToPage || guestAssetCard) return
     if ((kind === "remove" || kind === "claim") && initialMarketId && !linkedPoolSettledRef.current) {
       const pledgedThere =
         borrowAccounts.supplies.some((supply) => supply.pool.id === initialMarketId) ||
@@ -1013,7 +1019,7 @@ export function BorrowActionPageClient({
     if (marketHeld || !defaultMarketId || defaultMarketId === marketId) return
     if (scopeCollateralToAsset || (stage === "select" && kind !== "borrow")) setMarketId(defaultMarketId)
     else handlePoolChange(defaultMarketId)
-  }, [borrowAccounts.loaded, borrowAccounts.supplies, defaultMarketId, initialMarketId, isHomeZeroState, kind, lockedToPage, marketHeld, marketId, scopeCollateralToAsset, session.collateralPools, session.lpBalancesLoaded, session.positionsLoaded, stage])
+  }, [borrowAccounts.loaded, borrowAccounts.supplies, defaultMarketId, guestAssetCard, initialMarketId, isHomeZeroState, kind, lockedToPage, marketHeld, marketId, scopeCollateralToAsset, session.collateralPools, session.lpBalancesLoaded, session.positionsLoaded, stage])
 
   const pledgePickedRef = useRef(false)
   useEffect(() => {
@@ -1056,7 +1062,10 @@ export function BorrowActionPageClient({
       removePositionId,
       walletLpKey,
     ])
-    const setPreviewUi = (value: ActionPreviewUi | null) => setPreviewResult({ key, value })
+    // The review reads the gas of the calls this intent sends, live (network-cost.ts), once it opens.
+    const estimateNetworkGas = session.estimateNetworkGas
+    const setPreviewUi = (value: ActionPreviewUi | null, intent?: BorrowTransactionIntent) =>
+      setPreviewResult({ key, value: value && intent && estimateNetworkGas ? { ...value, liveGas: () => estimateNetworkGas(intent) } : value })
     const safeAmount = parsePositiveActionAmount(deferredAmount) ?? 0
 
     if (kind === "borrow") {
@@ -1113,6 +1122,7 @@ export function BorrowActionPageClient({
               availableLiquidityUsd: assetAvailableUsd(session.state, resolvedAssetId),
               creditScopeLabel: creditScopeLabel ?? undefined,
             }),
+            preview.intent,
           )
         })
         .catch(() => {
@@ -1152,6 +1162,7 @@ export function BorrowActionPageClient({
               creditScopeLabel,
               lpFeeHoldings: lpFeeHoldingsFor(session, marketId, lpFeeHoldingsRef.current),
             }),
+            preview.intent,
           )
         })
         .catch(() => {
@@ -1199,6 +1210,7 @@ export function BorrowActionPageClient({
               exceedsDebt: repayPreview.exceedsDebt,
               walletBalance: repayWalletBalance,
             }),
+            preview.intent,
           )
         })
         .catch(() => {
@@ -1241,6 +1253,7 @@ export function BorrowActionPageClient({
               collateralSymbol: session.state.markets[marketId]?.display.visuals[0]?.symbol ?? "LP",
               lpFeeHoldings: lpFeeHoldingsFor(session, marketId, lpFeeHoldingsRef.current),
             }),
+            preview.intent,
           )
         })
         .catch(() => {
@@ -1259,6 +1272,7 @@ export function BorrowActionPageClient({
       const positions = resolveClaimPositions(session, walletId, marketId, claimPositionId)
       const selections = selectionsFromPositions(positions)
       const claimPreview = buildHomeClaimPreview(session.state, walletId, positions, selections, safeAmount || null)
+      const claimAction = buildClaimBorrowAction(walletId, claimPreview)
       setPreviewUi(
         mapBorrowRewardsClaimPreviewToActionUi({
           allowed: claimPreview.hasSelection && claimPreview.effectiveClaimUsd > 0,
@@ -1273,6 +1287,7 @@ export function BorrowActionPageClient({
                 ? "No fees yet"
                 : "Select fees",
         }),
+        claimAction && estimateNetworkGas ? session.createIntent(claimAction) : undefined,
       )
     }
     return undefined
@@ -1635,7 +1650,7 @@ export function BorrowActionPageClient({
           receiptChainId: result.receipt.chainId,
           metrics: executionPreviewUi.metrics,
           ...(kind === "supply" && actionOfHref(closeHref)?.product === "loop"
-            ? { href: closeHref, primaryCtaLabel: "Back to loop" }
+            ? { href: closeHref, primaryCtaLabel: "Back to Leverage" }
             : { href: dashboardHrefForProduct("borrow"), primaryCtaLabel: successDashboardCtaLabel("borrow") }),
           preview: executedPreview,
           verb: descriptor.primaryVerb,

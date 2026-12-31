@@ -1,8 +1,8 @@
 // @vitest-environment edge-runtime
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Ask AI projects (F25): named groups of chats per person and network. Create, rename, delete (only hidden; its
-// chats go back to Recents, never deleted), move a chat in and out, ownership and network checks, and a guest's projects
+// Ask AI projects: named groups of chats per person, one list on every network. Create, rename, delete (only hidden; its
+// chats go back to Recents, never deleted), move a chat in and out, ownership checks, and a guest's projects
 // following its chats to the wallet that signs in.
 
 import { register as registerAgent } from "@convex-dev/agent/test"
@@ -41,18 +41,30 @@ async function threadRow(t: ReturnType<typeof harness>, threadId: string) {
 }
 
 describe("Ask AI projects", () => {
-  test("creates, lists, renames and trims a project on its network only", async () => {
-    const t = harness()
-    const owner = t.withIdentity({ subject: OWNER })
-    const created = await owner.mutation(api.askAI.createProject, { name: "  Uniswap \n positions ", network: "sandbox" })
-    expect(created.name).toBe("Uniswap positions")
-    await owner.mutation(api.askAI.createProject, { name: "Balancer", network: "sepolia" })
+  test("creates, lists, renames and trims a project, one list on both networks", async () => {
+    vi.useFakeTimers()
+    try {
+      const t = harness()
+      const owner = t.withIdentity({ subject: OWNER })
+      const created = await owner.mutation(api.askAI.createProject, { name: "  Uniswap \n positions ", network: "sandbox" })
+      expect(created.name).toBe("Uniswap positions")
+      vi.advanceTimersByTime(1_000)
+      await owner.mutation(api.askAI.createProject, { name: "Balancer", network: "sepolia" })
 
-    expect((await owner.query(api.askAI.listProjects, { network: "sandbox" })).map((p) => p.name)).toEqual(["Uniswap positions"])
-    expect((await owner.query(api.askAI.listProjects, { network: "sepolia" })).map((p) => p.name)).toEqual(["Balancer"])
+      const names = async (network?: "sandbox" | "sepolia") =>
+        (await owner.query(api.askAI.listProjects, network ? { network } : {})).map((p) => p.name)
+      expect(await names()).toEqual(["Balancer", "Uniswap positions"])
+      expect(await names("sandbox")).toEqual(["Balancer", "Uniswap positions"])
+      expect(await names("sepolia")).toEqual(["Balancer", "Uniswap positions"])
 
-    await owner.mutation(api.askAI.renameProject, { projectId: created.projectId, name: "Uniswap" })
-    expect((await owner.query(api.askAI.listProjects, { network: "sandbox" })).map((p) => p.name)).toEqual(["Uniswap"])
+      vi.advanceTimersByTime(1_000)
+      await owner.mutation(api.askAI.renameProject, { projectId: created.projectId, name: "Uniswap" })
+      expect(await names()).toEqual(["Uniswap", "Balancer"])
+      // A page that names no network still makes a project.
+      expect((await owner.mutation(api.askAI.createProject, { name: "Plain" })).name).toBe("Plain")
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   test("refuses an empty or over-long name (the chat title's 80 characters)", async () => {
@@ -99,8 +111,9 @@ describe("Ask AI projects", () => {
     expect((await owner.query(api.askAI.projectThreads, { projectId, paginationOpts: PAGE })).page.map((r) => r.threadId)).toEqual([
       chat.threadId,
     ])
-    // A Sepolia chat cannot open in a Sandbox project.
-    await expect(owner.mutation(api.askAI.create, { network: "sepolia", projectId })).rejects.toThrow("another network")
+    // A chat started on the other network opens in the same project.
+    const elsewhere = await owner.mutation(api.askAI.create, { network: "sepolia", projectId })
+    expect(elsewhere.projectId).toBe(projectId)
   })
 
   test("deleting a project only hides it: its chats, messages and images stay and go back to Recents", async () => {
@@ -212,20 +225,17 @@ describe("Ask AI projects", () => {
     expect((await owner.query(api.askAI.listProjects, { network: "sandbox" })).map((p) => p.name)).toEqual(["Mine"])
   })
 
-  test("a chat cannot move into a project on another network, a legacy chat by its owner's network", async () => {
+  test("a chat moves into a project made on either network", async () => {
     const t = harness()
     const owner = t.withIdentity({ subject: OWNER })
     const sepolia = await owner.mutation(api.askAI.createProject, { name: "Sepolia", network: "sepolia" })
     const sandbox = await owner.mutation(api.askAI.createProject, { name: "Sandbox", network: "sandbox" })
     const sandboxChat = await owner.mutation(api.askAI.create, { network: "sandbox" })
-    await expect(
-      owner.mutation(api.askAI.moveThreadToProject, { threadId: sandboxChat.threadId, projectId: sepolia.projectId }),
-    ).rejects.toThrow("another network")
-    // A chat from before chats carried a network lists, for a guest, on Sandbox.
+    await owner.mutation(api.askAI.moveThreadToProject, { threadId: sandboxChat.threadId, projectId: sepolia.projectId })
+    expect((await threadRow(t, sandboxChat.threadId))?.projectId).toBe(sepolia.projectId)
+    // A chat from before chats carried a network.
     const legacy = await owner.mutation(api.askAI.create, {})
-    await expect(
-      owner.mutation(api.askAI.moveThreadToProject, { threadId: legacy.threadId, projectId: sepolia.projectId }),
-    ).rejects.toThrow("another network")
+    await owner.mutation(api.askAI.moveThreadToProject, { threadId: legacy.threadId, projectId: sepolia.projectId })
     await owner.mutation(api.askAI.moveThreadToProject, { threadId: legacy.threadId, projectId: sandbox.projectId })
     expect((await threadRow(t, legacy.threadId))?.projectId).toBe(sandbox.projectId)
   })

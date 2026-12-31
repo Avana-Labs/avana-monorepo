@@ -11,11 +11,11 @@ export type IdentityTone = {
 }
 
 export const IDENTITY_TONES = {
-  sandbox: { tint: "#01AAD0", text: "#016E87", darkText: "#01AAD0" },
+  sandbox: { tint: "#978EFF", text: "#000000", darkText: "#978EFF" },
   ethereum: { tint: "#627EEA", text: "#4A60B2", darkText: "#7B93ED" },
   base: { tint: "#0052FF", text: "#004FF5", darkText: "#578DFF" },
   solana: { tint: "#9945FF", text: "#813AD6", darkText: "#B475FF" },
-  avana: { tint: "#01AAD0", text: "#016E87", darkText: "#01AAD0" },
+  avana: { tint: "#978EFF", text: "#000000", darkText: "#978EFF" },
   uniswap: { tint: "#F50DB4", text: "#B80A87", darkText: "#F84CC8" },
   aerodrome: { tint: "#5271FB", text: "#425AC9", darkText: "#768FFC" },
   balancer: { tint: "#1E1E1E", darkTint: "#FFFFFF", text: "#1E1E1E", darkText: "#FFFFFF" },

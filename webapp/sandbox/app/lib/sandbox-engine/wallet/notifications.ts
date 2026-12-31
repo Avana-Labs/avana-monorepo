@@ -220,10 +220,10 @@ export const FEED_PHRASES = [
   "Transaction confirmed",
   "Transaction failed",
   "Position liquidated",
-  "Loop opened",
-  "Loop increased",
-  "Loop deleveraged",
-  "Loop closed",
+  "Leverage opened",
+  "Leverage increased",
+  "Leverage reduced",
+  "Leverage closed",
   "Swap filled",
   "Stake confirmed",
   "Unstake confirmed",
@@ -233,7 +233,7 @@ export const FEED_PHRASES = [
   "Health factor is low",
   "Liquidation risk",
   "Rewards ready to redeem",
-  "From your Earn, Borrow and Loop activity",
+  "From your Earn, Borrow and Leverage activity",
 ] as const
 type Phrase = (typeof FEED_PHRASES)[number]
 
@@ -312,19 +312,19 @@ function transactionCopy(tx: FeedTransaction, names: FeedNames): Copy {
       const opened = tx.kind === "multiply" && !(before !== undefined && before > 1.001)
       const title: Phrase =
         tx.kind === "deleverage"
-          ? "Loop deleveraged"
+          ? "Leverage reduced"
           : tx.kind === "close"
-            ? "Loop closed"
+            ? "Leverage closed"
             : opened
-              ? "Loop opened"
-              : "Loop increased"
+              ? "Leverage opened"
+              : "Leverage increased"
       const change =
         tx.kind === "close"
           ? null
           : opened
             ? after !== undefined && leverage(after)
             : before !== undefined && after !== undefined && `${leverage(before)} → ${leverage(after)}`
-      return { category: "loop", title, body: line(name, change), href: "/loop" }
+      return { category: "loop", title, body: line(name, change), href: "/leverage" }
     }
     case "swap": {
       const body =
@@ -495,7 +495,7 @@ function loopHealthItems(loops: readonly FeedLoop[], names: FeedNames, alerts: F
     // With Liquidation risk off, a loop that low still gets the health alert, as the backend sends both.
     const kind = loop.healthFactor < LIQUIDATION_RISK_BELOW && alerts.liquidationRisk ? "liquidation-risk" : "health"
     const body = line(names.market("multiply", loop.marketSlug) ?? loop.marketSlug, loop.healthFactor.toFixed(2))
-    items.push(healthItem(`${kind}:loop:${loop.marketSlug}:${loop.lastUpdatedAt}`, kind, body, "/loop", loop.lastUpdatedAt))
+    items.push(healthItem(`${kind}:loop:${loop.marketSlug}:${loop.lastUpdatedAt}`, kind, body, "/leverage", loop.lastUpdatedAt))
   }
   return items
 }
@@ -508,16 +508,6 @@ function loopHealthItems(loops: readonly FeedLoop[], names: FeedNames, alerts: F
  */
 function starterHistory(startAt: number): FeedItem[] {
   return [
-    {
-      id: `history:${startAt}:rewards`,
-      category: "rewards",
-      kind: "rewards-ready",
-      title: "Rewards ready to redeem" satisfies Phrase,
-      body: "From your Earn, Borrow and Loop activity" satisfies Phrase,
-      href: "/rewards",
-      createdAt: startAt - 3 * HOUR_MS,
-      readByDefault: false,
-    },
     {
       id: `history:${startAt}:fill`,
       category: "earn",
@@ -857,7 +847,7 @@ export const PREVIEW_HEALTH_FACTOR = 1.08
 /** A loop's page. The Loop market id is `<multiply id>--<debt symbol>`; an id the catalog lost opens the Loop list. */
 function loopHref(multiplyId: string): string {
   const market = getMultiplyMarketById(multiplyId)
-  return market ? sandboxLoopMarketHref(market.id, market.borrowAsset.symbol) : "/loop"
+  return market ? sandboxLoopMarketHref(market.id, market.borrowAsset.symbol) : "/leverage"
 }
 
 /** A held token worth less than this is not an opportunity. */
@@ -941,14 +931,6 @@ export function buildDigest(input: DigestInputs): Digest {
     })
   }
 
-  const claimed = input.transactions.some((tx) => tx.product === "rewards" && tx.status === "success")
-  // A redemption is written to its own table, not the history, so the points balance decides when it is known: the
-  // item read "Rewards ready" after a redemption had left the wallet below one step.
-  const ready = input.rewardsRedeemable ?? !claimed
-  if (alerts.rewardsReady && ready && input.transactions.length > 0) {
-    needs.push({ id: "rewards-ready", kind: "rewards-ready", urgency: 35, subject: "", href: "/rewards", at: since })
-  }
-
   needs.push(
     ...checkinItems(
       (input.checkinFires ?? []).map((fire) => ({
@@ -998,7 +980,7 @@ export function buildDigest(input: DigestInputs): Digest {
   }
   const held = new Set(input.holdings.filter((h) => h.valueUsd >= IDLE_MIN_USD).map((h) => h.symbol.toUpperCase()))
   const looped = new Set(input.loops.map((l) => l.slug))
-  // The Loop list's own figure ("Loop USDC/GHO up to 11.05%" beside the list's 20.81%).
+  // The Leverage list's own figure ("Leverage USDC/GHO up to 11.05%" beside the list's 20.81%).
   const loopApyPct = (m: (typeof MULTIPLY_MARKET_CATALOG)[number]) =>
     input.loopNetApyPct?.get(m.id) ?? m.economics.estimatedMaxApy * 100
   const loopFit = MULTIPLY_MARKET_CATALOG.filter(

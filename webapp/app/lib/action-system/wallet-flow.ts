@@ -1,6 +1,6 @@
 import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { formatActionAmount, formatActionUsd } from "@/app/lib/action-system/formatters"
-import { formatNumber } from "@/app/lib/currency/format"
+import { cutToSignificant, formatNumber } from "@/app/lib/currency/format"
 
 export type TokenFigure = { symbol: string; amount: number; usd: number }
 
@@ -25,7 +25,8 @@ export function smallTokenFigure(amount: number, symbol: string): string {
   const abs = Math.abs(amount)
   if (!(abs > 0 && abs < 1)) return tokenFigure(amount, symbol)
   // Never fewer than 2 decimals ("0.50 ETH", "0.002834 ETH").
-  const significant = Number(abs.toPrecision(4))
+  // Cut, not rounded: a figure received never reads more than arrived.
+  const significant = cutToSignificant(abs, 4)
   const body = significant >= 0.01 && (String(significant).split(".")[1]?.length ?? 0) <= 2
     ? formatNumber(significant, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     : formatNumber(significant, { maximumFractionDigits: 6 })
@@ -71,6 +72,14 @@ const feeFigure = (fee: TokenFigure) =>
 const shownDecimals = (figure: string) => figure.split(" ")[0]?.split(/[.,]/)[1]?.length ?? 0
 
 const NOTHING = 1e-6
+
+/** What arrives of each token once a fee in that token is taken, as the "You receive" row nets it. */
+export function netReceived(receives: readonly TokenFigure[], fees: readonly TokenFigure[] = []): TokenFigure[] {
+  const taken = bySymbol(fees).filter((fee) => fee.amount > 0)
+  return bySymbol([...receives, ...taken.map((fee) => ({ ...fee, amount: -fee.amount, usd: -fee.usd }))]).filter(
+    (figure) => Number.isFinite(figure.amount) && figure.amount > NOTHING,
+  )
+}
 
 export function walletFlowUi(
   flow: WalletFlow,

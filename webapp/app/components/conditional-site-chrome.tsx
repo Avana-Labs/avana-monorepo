@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation"
 import { useRef, useState, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { readActionAddress } from "@/app/lib/action-system/action-words"
+import { useOnActionPage } from "@/app/lib/action-system/use-on-action-page"
 import { Header } from "@/app/components/header"
 import { WrongNetworkBanner } from "@/app/components/wrong-network-banner"
 import { NetworkSwitchBanner } from "@/app/components/network-mode/network-switch-banner"
@@ -43,7 +43,7 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
   const contentRef = useRef<HTMLDivElement>(null)
   // Focused routes (Ask AI, swap, every action page) keep their own full-screen chrome on phones; on desktop they sit under the site header and above the footer like every other page.
-  const actionPage = pathname.startsWith("/actions/") || readActionAddress(pathname) !== null
+  const actionPage = useOnActionPage()
   const isActionRoute = actionPage || pathname === "/ask"
   const fillsWindow = pathname === "/ask"
   const treeKey = useNetworkModeTreeKey()
@@ -58,6 +58,9 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
       className={cn(
         isActionRoute ? "min-h-[100dvh] bg-background lg:flex lg:flex-col lg:pb-8" : "flex min-h-screen flex-col lg:pb-8",
         fillsWindow && "lg:h-[100dvh]",
+        // The page never slides sideways: an info icon's invisible touch area (`tap-area`, 44px on a touch screen)
+        // at the screen's edge reached 1-2px past it. Clipped, not a scroll box, so sticky parts still stick.
+        "overflow-x-clip",
       )}
     >
       {/* The first Tab stop, seen only while it has the focus: past the header's dozen links, to the page. */}

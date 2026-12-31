@@ -1,4 +1,5 @@
 import { actionPagePath } from "@/app/lib/action-system/contracts"
+import { SWAP_HREF } from "@/app/lib/action-system/swap-address"
 
 export type PortfolioTabId = "wallet" | "lend" | "borrow" | "loop"
 
@@ -41,13 +42,14 @@ function borrowBar(input: PhoneBarInput): PhoneBarModel {
   if (input.accounts.length > 0 || input.pledgeable.length > 0)
     more.push({
       key: "pledge",
-      label: "Pledge",
+      // With an account open it adds more LP to it, as the row's menu says; with none it is the first pledge.
+      label: input.accounts.length > 0 ? "Pledge more" : "Pledge",
       href: actionPagePath("borrow", "supply", { ...(pledgeTarget ? { market: pledgeTarget } : {}), return: back }),
     })
   if (input.accounts.length > 0)
     more.push(
       { key: "remove", label: "Remove", href: actionPagePath("borrow", "remove", { ...market, return: back }) },
-      { key: "collect", label: "Collect", href: actionPagePath("borrow", "claim", { ...market, return: back }) },
+      { key: "collect", label: "Collect fees", href: actionPagePath("borrow", "claim", { ...market, return: back }) },
     )
   return {
     main: { key: "borrow", label: "Borrow", href: actionPagePath("borrow", "borrow", { ...market, return: back }) },
@@ -70,7 +72,7 @@ function loopBar(input: PhoneBarInput): PhoneBarModel {
   return {
     main: {
       key: "loop",
-      label: "Loop",
+      label: "Leverage",
       href: actionPagePath("loop", "loop", { ...(fresh ? { market: fresh } : position), return: back }),
     },
     more,
@@ -103,7 +105,7 @@ function earnBar(input: PhoneBarInput): PhoneBarModel {
 function walletBar(input: PhoneBarInput): PhoneBarModel {
   const token = only(input.depositable)
   return {
-    main: { key: "swap", label: "Swap", href: "/actions/swap" },
+    main: { key: "swap", label: "Swap", href: SWAP_HREF },
     more:
       input.depositable.length === 0
         ? []

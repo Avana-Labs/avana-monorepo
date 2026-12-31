@@ -6,6 +6,7 @@ import { earnApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { tokenFigure, walletFlowUi } from "@/app/lib/action-system/wallet-flow"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
+import { ACTION_INFO_TOOLTIPS } from "@/app/lib/action-system/metric-tooltips"
 import {
   formatActionApproxUsd,
   formatActionAmount,
@@ -20,12 +21,16 @@ function suppliedLabel(amount: number | undefined, usd: number, symbol: string):
 }
 
 function suppliedRow(id: string, preview: LendTransactionPreview, symbol: string): ActionMetricRow {
-  const before = suppliedLabel(preview.before.suppliedAmount, preview.before.suppliedValueUsd, symbol)
+  // Nothing deposited yet reads "—", never "0.00".
+  const held = preview.before.suppliedValueUsd > 0 || (preview.before.suppliedAmount ?? 0) > 0
+  const before = held ? suppliedLabel(preview.before.suppliedAmount, preview.before.suppliedValueUsd, symbol) : "—"
   const after = suppliedLabel(preview.after.suppliedAmount, preview.after.suppliedValueUsd, symbol)
   return {
     id,
     label: "Net balance",
-    value: formatActionUsdBeforeAfter(preview.before.suppliedValueUsd, preview.after.suppliedValueUsd),
+    value: held
+      ? formatActionUsdBeforeAfter(preview.before.suppliedValueUsd, preview.after.suppliedValueUsd)
+      : formatActionBeforeAfter("—", formatActionUsd(preview.after.suppliedValueUsd)),
     before,
     after,
   }
@@ -224,7 +229,15 @@ export function mapLendDepositPreviewToActionUi(
         : []),
       ...details([
         ...(premiumLabel
-          ? [{ id: "risk-premium", label: "Risk premium", value: premiumLabel, tone: "positive" as const }]
+          ? [
+              {
+                id: "risk-premium",
+                label: "Risk premium",
+                value: premiumLabel,
+                tone: "positive" as const,
+                tooltip: ACTION_INFO_TOOLTIPS.depositRiskPremium,
+              },
+            ]
           : []),
         ...(options.rewardsApy > 0
           ? [{ id: "rewards", label: "Rewards APY", value: formatActionRatioPercent(options.rewardsApy) }]
@@ -323,7 +336,15 @@ export function mapLendWithdrawPreviewToActionUi(
       suppliedRow("supplied-remaining", preview, options.symbol),
       ...details(
         beforeRate.premiumLabel
-          ? [{ id: "risk-premium", label: "Risk premium", value: beforeRate.premiumLabel, tone: "positive" as const }]
+          ? [
+              {
+                id: "risk-premium",
+                label: "Risk premium",
+                value: beforeRate.premiumLabel,
+                tone: "positive" as const,
+                tooltip: ACTION_INFO_TOOLTIPS.depositRiskPremium,
+              },
+            ]
           : [],
       ),
       ...(accruedUsd >= A_CENT

@@ -5,7 +5,9 @@ import { borrowSectionTitle } from "@/app/lib/borrow-market-rows"
 import type { BorrowSystemState } from "@/app/lib/borrow-system/model/types"
 import { selectBorrowableAssets } from "@/app/lib/borrow-system/selectors"
 import { useWalletBorrowAccounts } from "@/app/lib/borrow-system/use-wallet-borrow-accounts"
+import { useSandboxPage } from "@/app/lib/network-mode/client"
 import { groupBorrowAccountsBySpoke, type BorrowSpokeGroup, type MarketPlacement } from "./borrow-groups"
+import { useSteadyFigures } from "./use-steady-figures"
 
 export function marketPlacement(state: Pick<BorrowSystemState, "markets">, marketId: string): MarketPlacement | undefined {
   const market = state.markets[marketId]
@@ -52,5 +54,10 @@ export function usePortfolioBorrow() {
       ),
     [debts, session.state, supplies, walletId],
   )
-  return { groups, session, walletId, loaded }
+  // A Sandbox reload paints the tab's last accounts (its tab copy, as the hero's) while the Sandbox engine starts.
+  const sandbox = useSandboxPage()
+  const read = useMemo(() => ({ groups }), [groups])
+  const copy = useSteadyFigures(sandbox && walletId ? `sandbox-borrow:${walletId}` : null, read, loaded, { session: true })
+  const tabGroups = loaded ? groups : sandbox && walletId ? copy?.groups : undefined
+  return { groups, session, walletId, loaded, tabGroups: tabGroups ?? groups, tabLoaded: tabGroups !== undefined }
 }

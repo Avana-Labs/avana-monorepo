@@ -71,6 +71,20 @@ export function healthUrgency(hf: number): number {
   return Math.max(40, Math.round(80 - (hf - 1) * 40));
 }
 
+/**
+ * The borrow accounts the digest names: those with debt in `positions`, and every account the keeper watches now. `positions` rows come from closed day buckets, so an account opened or borrowed against today has no row, or a row without debt, until its day closes, while the keeper's watch is live. `unlisted` are watched accounts with no row yet.
+ */
+export function digestAccounts<P extends { readonly key: string; readonly debtUsd: number }>(
+  positions: readonly P[],
+  watched: ReadonlySet<string>,
+): { listed: P[]; unlisted: string[] } {
+  const known = new Set(positions.map((p) => p.key));
+  return {
+    listed: positions.filter((p) => p.debtUsd > 0 || watched.has(p.key)),
+    unlisted: [...watched].filter((key) => !known.has(key)),
+  };
+}
+
 export function positionItems(
   positions: ReadonlyArray<{ key: string; subject: string; href: string; healthFactor: number | null; alertBelow: number; at: number }>,
 ): { needs: DigestItem[]; watch: DigestItem[] } {

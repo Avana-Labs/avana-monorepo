@@ -22,6 +22,8 @@ export type DashboardWalletBalanceRow = {
   ltvPct?: number
   unsupportedLp?: UnsupportedLp
   priceUnavailable?: boolean
+  /** LP rows: the held positions' own range status, when read. */
+  inRange?: boolean
 }
 
 function sourceLabel(sourceType: UserAssetBalance["sourceType"]) {
@@ -84,8 +86,11 @@ export function buildDashboardWalletBalanceRows({
       merged.set(key, { ...balance, valueUsd })
       continue
     }
+    const inRange =
+      existing.inRange === false || balance.inRange === false ? false : existing.inRange && balance.inRange ? true : undefined
     merged.set(key, {
       ...existing,
+      inRange,
       amount: existing.amount + balance.amount,
       valueUsd: (existing.valueUsd ?? existing.amount * (getSwapAsset(existing.assetId)?.priceUsd ?? 0)) + valueUsd,
     })
@@ -128,6 +133,7 @@ export function buildDashboardWalletBalanceRows({
         sourcePositionId: balance.sourcePositionId,
         ...(balance.unsupportedLp ? { unsupportedLp: balance.unsupportedLp } : {}),
         ...(priceUnavailable ? { priceUnavailable } : {}),
+        ...(balance.inRange === undefined ? {} : { inRange: balance.inRange }),
       }
     })
     .sort((left, right) => right.valueUsd - left.valueUsd)

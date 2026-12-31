@@ -7,6 +7,7 @@ import {
   gasPriceNow,
   paidGasPrice,
   loadSandboxSwapFeeUsd,
+  sendsTransaction,
   sandboxNetworkCostUsd,
 } from "@/app/lib/action-system/network-cost"
 
@@ -42,8 +43,12 @@ describe("paidGasPrice", () => {
     expect(paidGasPrice(history)).toBe(18_000_000n + 980_000_000n)
   })
 
-  it("uses the tip this wallet paid last when it is known", () => {
-    expect(paidGasPrice({ baseFeePerGas: [18_000_000n], reward: [[980_000_000n]] }, 50_000_000n)).toBe(68_000_000n)
+  // A Loop read $0.03 and the wallet paid $2.76: its tip was far above the recent blocks' one.
+  it("takes the highest of the wallet's last tip, the node's suggestion and the recent blocks' tip", () => {
+    const history = { baseFeePerGas: [18_000_000n], reward: [[3_000_000n]] }
+    expect(paidGasPrice(history, 300_000_000n)).toBe(318_000_000n)
+    expect(paidGasPrice(history, null, 1_000_000_000n)).toBe(1_018_000_000n)
+    expect(paidGasPrice(history, 1_000n, 2n)).toBe(21_000_000n)
   })
 
   it("is null without a base fee", () => {
@@ -83,10 +88,27 @@ describe("actionGasUnits", () => {
     expect(actionGasUnits("loop-open", { gasUnits: 0 })).toBe(ACTION_GAS_UNITS["loop-open"])
   })
 
+  it("takes the live gas of every call the wallet is sent as the whole figure, the usual one only without it", () => {
+    const firstDeposit = [{ kind: "approve" }, { kind: "transaction", batched: true }]
+    expect(actionGasUnits("lend-deposit", { walletSteps: firstDeposit, gasUnits: 400_000, liveGasUnits: 612_000 })).toBe(612_000)
+    expect(actionGasUnits("lend-deposit", { walletSteps: firstDeposit, liveGasUnits: null })).toBe(ACTION_GAS_UNITS["lend-deposit"] + 60_000 + BATCH_OVERHEAD_GAS_UNITS)
+    expect(actionGasUnits("lend-deposit", { liveGasUnits: 0 })).toBe(ACTION_GAS_UNITS["lend-deposit"])
+    expect(actionGasUnits("lend-deposit", { liveGasUnits: Number.NaN })).toBe(ACTION_GAS_UNITS["lend-deposit"])
+  })
+
   it("puts a real Sepolia deposit near what it cost on chain", () => {
     // 0.000547 ETH paid at 0.99 gwei.
     const eth = (actionGasUnits("lend-deposit") * 0.99e9) / 1e18
     expect(eth).toBeGreaterThan(0.0005)
     expect(eth).toBeLessThan(0.0006)
+  })
+})
+
+describe("sendsTransaction", () => {
+  it("is true for a plan that sends a transaction, inside a batched window too, and false for a signed order", () => {
+    expect(sendsTransaction([{ kind: "approve" }, { kind: "transaction" }])).toBe(true)
+    expect(sendsTransaction([{ kind: "batch", setup: [{ kind: "transaction", purpose: "wrap" }] }])).toBe(true)
+    expect(sendsTransaction([{ kind: "approve" }, { kind: "signature" }])).toBe(false)
+    expect(sendsTransaction(undefined)).toBe(false)
   })
 })

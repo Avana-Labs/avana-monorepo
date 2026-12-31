@@ -11,11 +11,11 @@ import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-set
 import { DEFAULT_SELL_ASSET_ID, defaultSellAssetId } from "@/app/lib/swap-system/default-sell-asset"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 import { useCallback, useContext, useEffect, useMemo, useState, useRef } from "react"
+import { useFittedAmount } from "@/app/components/action-page/use-fitted-amount"
 import { preloadedComponent } from "@/app/components/preloaded-component"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
-import { SwapPriceNotice } from "@/app/components/action-page/swap-price-notice"
-import { quoteDeviation } from "@/app/lib/swap-system/quote-deviation"
+import { PhonePinnedButtonContext } from "@/app/components/action-page/phone-pinned-button"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
 import { PercentChips, QuickPickIcons, fractionAmount } from "@/app/components/action-page/field-quick-chips"
 import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
@@ -35,7 +35,7 @@ import { useSteadySwapDisplay } from "@/app/lib/swap-system/use-steady-swap-disp
 import { ACTION_INSET_CLASS } from "@/app/components/action-page/action-surface-tokens"
 import { shownPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
-import { useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
+import { sendsTransaction, useEthShortfall, useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
 import { useSwapWalletSteps } from "@/app/lib/swap-system/use-swap-wallet-steps"
 import { feeUsdLabel } from "@/app/lib/action-system/wallet-flow"
 import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
@@ -57,7 +57,8 @@ import { formatQuoteAmount, formatTokenAmount, fixedDigits } from "@/app/lib/for
 import { usePreloadActionStages } from "@/app/lib/action-system/preload-action-stages"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wallet-steps"
-import { isSendCancelled, isStillPending } from "@/app/lib/routers/send-messages"
+import { isStillPending } from "@/app/lib/routers/send-messages"
+import { isWalletCancel } from "@/app/lib/routers/user-rejection"
 
 
 
@@ -112,11 +113,20 @@ export function HomeSwapAction({
   initialFrom,
   initialTo,
   returnHref,
-}: { initialFrom?: string; initialTo?: string; returnHref?: string } = {}) {
+  onStageChange,
+}: {
+  initialFrom?: string
+  initialTo?: string
+  returnHref?: string
+  /** The Swap page's frame shows the step it is on, as every other action page does. */
+  onStageChange?: (stage: ActionStage) => void
+} = {}) {
   usePreloadActionStages()
   const { t } = useTranslation()
   const { exact } = useCurrency()
   const swap = useContext(SwapSessionContext)
+  // On /actions/swap the page already pins the button on a phone and keeps room for it.
+  const pinnedByPage = useContext(PhonePinnedButtonContext)
   const swappableAssets = SWAP_ASSETS.filter((asset) => asset.isSwapEnabled && !asset.isLpToken)
   const prefilled = Boolean(initialFrom || initialTo)
   const draftKey = prefilled ? `home-swap:${initialFrom ?? ""}:${initialTo ?? ""}` : "home-swap"
@@ -165,6 +175,7 @@ export function HomeSwapAction({
   if (pickerSide !== null && pickerSide !== shownSide) setShownSide(pickerSide)
   const pickerClosedAt = useRef(0)
   const [stage, setStage] = useActionStage<ActionStage>("configure")
+  useEffect(() => onStageChange?.(stage), [onStageChange, stage])
   const [isPending, setIsPending] = useState(false)
   const [outcome, setOutcome] = useState<{ tone: "success" | "error"; message: string } | null>(null)
   const [reviewPreviewUi, setReviewPreviewUi] = useState<ActionPreviewUi | null>(null)
@@ -219,6 +230,9 @@ export function HomeSwapAction({
   const walletSteps = useSwapWalletSteps(swap ?? {}, quote)
   // The gas comes in en-US digits ("~ $0.24"); it takes the viewer's, as the fee beside it does ("$0,00 · ~ $0,24").
   const gasCostLabelEn = useNetworkCostLabel("swap", { walletSteps })
+  // Too little ETH for the swap's gas (plus the ETH it sells): the button reads "Insufficient ETH" and opens no wallet.
+  const swapEthValue = inputAsset?.isNative && quoteAmount !== null ? quoteAmount : 0
+  const gasShort = useEthShortfall(quote && sendsTransaction(walletSteps) ? "swap" : undefined, { walletSteps, ethValue: swapEthValue })
   const gasCostLabel = gasCostLabelEn ? localizeFigureLabel(gasCostLabelEn) : gasCostLabelEn
   const quoteReviewable = Boolean(current && !current.indicative)
   const priceImpactPct = quote ? shownPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
@@ -298,6 +312,9 @@ export function HomeSwapAction({
     if (stage === "review" || stage === "error") setStage("configure")
   }, [amount, autoSlippage, inputAssetId, outputAssetId, slippageBps])
 
+  // The review reads the gas of the calls this quote sends, live (network-cost.ts), once it opens.
+  const estimateNetworkGas = swap?.estimateNetworkGas
+  const liveGas = useMemo(() => (estimateNetworkGas && quote ? () => estimateNetworkGas(quote) : undefined), [estimateNetworkGas, quote])
   const previewUi = useMemo<ActionPreviewUi | null>(() => {
     if (!swap || !quote || !validation.valid || !inputAsset || !outputAsset) return null
     const approvalRequired = swap.requiresApproval(inputAsset.id, validation.amount)
@@ -440,7 +457,7 @@ export function HomeSwapAction({
         // One small swap receipt: Sold, Received and the hash; no second rows card or barcode.
         compactReceipt: true,
         ...(returnHref && actionOfHref(returnHref)?.product === "loop"
-          ? { primaryCtaLabel: t("Back to loop"), primaryCtaHref: returnHref }
+          ? { primaryCtaLabel: t("Back to Leverage"), primaryCtaHref: returnHref }
           : { primaryCtaLabel: t("View wallet"), primaryCtaHref: "/portfolio?tab=wallet" }),
         secondaryCtaLabel: t("Swap again"),
         receiptContext: {
@@ -456,8 +473,7 @@ export function HomeSwapAction({
       })
       setStage("success")
     } catch (error) {
-      const message = error instanceof Error ? error.message : ""
-      if (/user rejected|user denied|rejected the request|cancelled in wallet/i.test(message) || isSendCancelled(error)) reportWalletCancelled(true)
+      if (isWalletCancel(error)) reportWalletCancelled(true)
       else reportActionFailure(actionErrorMessage(error, t("Swap failed.")), { pending: isStillPending(error) })
       setStage("review")
     } finally {
@@ -542,10 +558,9 @@ export function HomeSwapAction({
     !guest &&
     !validation.valid && inputAsset && validation.reason !== "invalid_amount" && validation.reason !== "unsupported_asset"
       ? swapRestrictionLabel(validation.reason, inputAsset, t, formatAmount, NATIVE_GAS_RESERVE_ETH)
-      : null
-  const deviation = restriction
-    ? null
-    : quoteDeviation({ inputAmount: quoteAmount, outputAmount: steadyOutput, inputPriceUsd, outputPriceUsd, impactPct: priceImpactPct })
+      : gasShort
+        ? swapRestrictionLabel("insufficient_balance", { symbol: "ETH", minimumSwapAmount: 0, maximumSwapAmount: 0 }, t, formatAmount, NATIVE_GAS_RESERVE_ETH)
+        : null
 
   const buttonState = swapButtonState({
     access: accessLabel ? { label: accessLabel, href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick } : null,
@@ -610,6 +625,9 @@ export function HomeSwapAction({
           onPrimary={() => void submitSwap()}
           onSecondary={() => setStage("configure")}
           primaryPending={isPending}
+          networkCost={sendsTransaction(walletSteps) ? "swap" : undefined}
+          liveGas={liveGas}
+          ethValue={swapEthValue}
           amountVariant="raised"
           confirmationGate={
             quote && priceImpactPct >= HIGH_PRICE_IMPACT_PCT
@@ -705,17 +723,19 @@ export function HomeSwapAction({
             </div>
           ) : null}
 
-          <SwapPriceNotice deviation={deviation} />
-          <ActionMainButton
-            state={buttonState}
-            vars={{ symbol: inputAsset?.symbol, pct: impactPctLabel(priceImpactPct) }}
-          />
+          {/* On a phone the Swap button is pinned to the screen's bottom, as on /actions/swap; desktop keeps it under the card. */}
+          <PhonePinnedButtonContext.Provider value>
+            <ActionMainButton
+              state={buttonState}
+              vars={{ symbol: inputAsset?.symbol, pct: impactPctLabel(priceImpactPct) }}
+            />
+          </PhonePinnedButtonContext.Provider>
 
           {/* Below the button, so the quote landing never moves it (as on Uniswap). */}
           {restriction ? (
-            // An amount the button refuses ("Insufficient ETH") sends nothing, so it charges nothing: the resting $0.00 fee, as on /actions/swap and a refused Earn or Borrow amount, never the refused amount's fee once its quote lands (Trade: "Insufficient ETH · 1 ETH = 4.44 AAPL · Avana fee $15.25").
+            // An amount the button refuses ("Insufficient ETH") sends nothing: no fee, neither the refused amount's once its quote lands ("Avana fee $15.25") nor a $0.00, as on a refused Earn or Borrow amount.
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
-              <ActionCostLine conversion={fallbackConversion} fee={exact(0)} cost={gasCostLabel} />
+              <ActionCostLine conversion={fallbackConversion} cost={gasCostLabel} />
             </div>
           ) : steady.preview ? (
             <div className={cn("transition-opacity duration-200", steady.previewStale && "opacity-60")}>
@@ -735,6 +755,10 @@ export function HomeSwapAction({
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
               <ActionCostLine fee={exact(0)} cost={gasCostLabel} />
             </div>
+          )}
+          {/* The pinned button's room, so it never covers the line above; /actions/swap's page keeps that room itself. */}
+          {pinnedByPage ? null : (
+            <div aria-hidden className="h-[calc(env(safe-area-inset-bottom)+6rem)] shrink-0 md:hidden" data-testid="swap-pinned-button-room" />
           )}
         </>
       ) : null}
@@ -801,7 +825,8 @@ function HomeSwapAssetField({
   const asset = SWAP_ASSETS.find((item) => item.id === assetId) ?? null
   const inputRef = useRef<HTMLInputElement>(null)
   // The typed amount with the viewer's decimal separator ("0,5" in German); the quote is already written out.
-  const display = readOnly ? amount : localizeDecimalInput(amount)
+  const fittedAmount = useFittedAmount(inputRef, amount, readOnly)
+  const display = readOnly ? fittedAmount : localizeDecimalInput(amount)
   const onInput = useAmountInput(inputRef, display, (typed) => onAmountChange?.(cutDecimals(typed, asset?.decimals ?? 18)))
   return (
     <SwapStyleField label={label} tone={tone} aside={aside} className="py-3">
@@ -821,6 +846,7 @@ function HomeSwapAssetField({
             }`}
             placeholder="0"
             aria-label={label}
+            title={readOnly && fittedAmount !== amount ? amount : undefined}
           />
         </div>
         <button

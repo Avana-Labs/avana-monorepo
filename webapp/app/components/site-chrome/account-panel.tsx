@@ -1,12 +1,11 @@
 "use client"
 
 import { shortAddress } from "@/app/lib/short-address"
-import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useId, useRef, useState } from "react"
-import { ActionIcon } from "@/app/components/action-icon"
+import { preloadedComponent } from "@/app/components/preloaded-component"
 import { Check, Copy, Globe2, Power } from "@/app/components/icons"
-import { PANEL_END_LINK_CLASS, PANEL_SEPARATOR_CLASS } from "@/app/components/card-surface-tokens"
+import { PANEL_SEPARATOR_CLASS } from "@/app/components/card-surface-tokens"
 import { NetworkBadge } from "@/app/components/network-badge"
 import { AccountTrigger } from "@/app/components/wallet-account-trigger"
 import { truncateAddress, type WalletControlSize } from "@/app/components/wallet-control-shared"
@@ -14,12 +13,10 @@ import { WalletAvatar } from "@/app/components/wallet-avatar"
 import { chainIds } from "@/app/lib/chains"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useDisplayedNetworkMode } from "@/app/lib/network-mode/client"
-import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { activeChainKey } from "@/app/lib/web3/active-chain"
 import { leaveOpenWalletRequest } from "@/app/lib/routers/wallet-steps"
 import { cn } from "@/lib/utils"
 import { useAccountPanelSlotRef } from "./account-panel-slots"
-import { QUICK_ACTIONS } from "./header-actions"
 import { accountPanelCarried, useCarriedAccountPanel } from "./account-panel-carry"
 import { HeaderPanel, HeaderPanelClose, type HeaderPanelVariant } from "./header-panel"
 import type { PanelControl } from "./use-deferred-panel"
@@ -29,19 +26,16 @@ export function panelAddress(address: string): string {
   return shortAddress(address)
 }
 
-export const ACCOUNT_ACTIVITY_HREF = "/activity"
 const MAINNET_CHAIN_IDS: ReadonlySet<number> = new Set([1, 8453])
+
+// Fetched once the page is idle and drawn at once after that: a lazy() block would show empty for a beat on every first open.
+const SettingsSections = preloadedComponent(
+  () => import("./settings-sections").then((mod) => mod.SettingsSections),
+  () => <div className="h-40" />,
+)
 
 const ICON_BUTTON_CLASS =
   "inline-flex shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40"
-
-export const QUICK_ACTION_TILE_CLASS =
-  "flex min-h-[60px] w-full min-w-0 flex-col items-start justify-between gap-2 break-words rounded-radius-control bg-[hsl(var(--tile))] p-2 text-left text-[12px] leading-4 text-foreground outline-none transition-colors hover:bg-brand hover:text-white focus-visible:ring-2 focus-visible:ring-brand/40 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-brand [&:hover_svg]:text-white"
-
-export const QUICK_ACTION_ACCENT_TILE_CLASS = cn(
-  QUICK_ACTION_TILE_CLASS,
-  "bg-brand text-white hover:bg-brand/90 [&_svg]:text-white",
-)
 
 function useModeBanner(sandbox: boolean): string | null {
   const { t } = useTranslation()
@@ -132,8 +126,6 @@ function AccountPanelBody({
 }) {
   const { t } = useTranslation()
   const valueSlot = useAccountPanelSlotRef("value")
-  const activitySlot = useAccountPanelSlotRef("activity")
-  const activityTitleId = useId()
   const banner = useModeBanner(sandbox)
   const logOut = sandbox ? undefined : onDisconnect
   const sheet = variant === "sheet"
@@ -146,7 +138,7 @@ function AccountPanelBody({
           className="flex items-center gap-2 bg-brand-soft px-4 py-2.5 text-[13px] leading-[18px] text-foreground"
           data-testid="account-mode-banner"
         >
-          <Globe2 aria-hidden className="size-4 shrink-0 text-brand" />
+          <Globe2 aria-hidden className="size-4 shrink-0 text-[hsl(var(--brand))]" />
           <span className="font-medium">{banner}</span>
         </div>
       ) : null}
@@ -195,38 +187,13 @@ function AccountPanelBody({
         </div>
       </div>
 
-      {/* The net value sits on the panel itself, in line with the tiles under it: no card behind it. */}
+      {/* The net value and its day's chart sit on the panel itself: no card behind them. */}
       <div ref={valueSlot} className="mx-4 mt-4 empty:hidden" data-account-slot="value" />
 
-      <ul className="grid grid-cols-3 gap-1 px-4 pt-4" aria-label={t("Quick actions")} data-testid="account-quick-actions">
-        {QUICK_ACTIONS.map((action, index) => (
-          <li key={action.href} className="flex min-w-0">
-            <Link
-              href={action.href}
-              prefetch={false}
-              onClick={onClose}
-              className={index === 0 ? QUICK_ACTION_ACCENT_TILE_CLASS : QUICK_ACTION_TILE_CLASS}
-            >
-              <ActionIcon label={action.icon} />
-              <span>{t(action.label)}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-
-      {/* The wallet's groups split by the "⋯" sheet's line, and the panel ends on the same big View activity link as
-          that sheet's View portfolio. */}
+      {/* Under the value, the app's Settings. The phone's sheet leaves out Resources, which its menu carries. */}
       <div aria-hidden className={cn(PANEL_SEPARATOR_CLASS, "mx-4 mt-4")} />
-      <section className="pt-2" aria-labelledby={activityTitleId}>
-        <h3 id={activityTitleId} className={cn(SECTION_TITLE_CLASS, "px-4 pb-1")}>
-          {t("Recent activity")}
-        </h3>
-        <div ref={activitySlot} data-account-slot="activity" />
-      </section>
-      <div className="px-4 pt-3">
-        <Link href={ACCOUNT_ACTIVITY_HREF} prefetch={false} onClick={onClose} className={PANEL_END_LINK_CLASS}>
-          {t("View activity")}
-        </Link>
+      <div data-testid="account-settings">
+        <SettingsSections slim={sheet} />
       </div>
     </div>
   )

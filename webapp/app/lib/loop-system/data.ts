@@ -68,6 +68,8 @@ export type LoopBorrowData = {
     utilization: number
     spokeId?: string
     fixture?: boolean
+    /** In one market: the collateral risk premium (APR, percent) already inside `borrowApr`, as Borrow splits it. */
+    riskPremiumAprPct?: number
   }>
 }
 
@@ -128,13 +130,21 @@ export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowD
         lower(entry.symbol) === lower(debtToken.symbol) &&
         (!borrow.pool?.spoke || !entry.spokeId || lower(entry.spokeId) === lower(borrow.pool.spoke)),
     )
+    // An asset read in this market carries its premium inside its APR: the rate Borrow quotes, split the same way.
+    const premiumAprPct = asset?.riskPremiumAprPct
+    const inMarket = asset != null && premiumAprPct != null && Number.isFinite(premiumAprPct) && premiumAprPct >= 0
+    const baseAprPct = inMarket ? asset.borrowApr - premiumAprPct : 0
+    const riskPremiumBps =
+      borrow.pool?.riskPremiumBps ?? (inMarket && premiumAprPct > 0 && baseAprPct > 0 ? (premiumAprPct / baseAprPct) * 10_000 : undefined)
     // On a test network's fixture Hub the chain's rate is at ~0% usage: the Hub's fixture rate × (1 + the collateral risk) is paid instead, as an APY, the unit the row quotes.
     const borrowApy =
-      (asset?.fixture
-        ? aprToApyPct(asset.borrowApr * (1 + (borrow.pool?.riskPremiumBps ?? 0) / 10_000))
-        : reserve.borrowApyPct > 0
-          ? reserve.borrowApyPct
-          : (asset?.borrowApr ?? 0)) / 100
+      (inMarket
+        ? aprToApyPct(asset.borrowApr)
+        : asset?.fixture
+          ? aprToApyPct(asset.borrowApr * (1 + (borrow.pool?.riskPremiumBps ?? 0) / 10_000))
+          : reserve.borrowApyPct > 0
+            ? reserve.borrowApyPct
+            : (asset?.borrowApr ?? 0)) / 100
     const category = loopCategoryOf([row.pair.symbols[0], row.pair.symbols[1]], debtToken.symbol)
     if (!category) return []
     return [
@@ -156,7 +166,7 @@ export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowD
           ...debtToken,
           reserveId: reserve.reserveId,
           borrowApy,
-          ...(borrow.pool?.riskPremiumBps != null ? { riskPremiumBps: borrow.pool.riskPremiumBps } : {}),
+          ...(riskPremiumBps != null ? { riskPremiumBps } : {}),
         },
         debtRouted: routed,
         category,

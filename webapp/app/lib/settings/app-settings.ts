@@ -158,6 +158,15 @@ export function useAppSettings(): AppSettings {
   return useSyncExternalStore(subscribeAppSettings, getAppSettings, () => DEFAULT_APP_SETTINGS)
 }
 
+/** "Compact numbers" as a component must read it: each part of the page hydrates in its own time, after the stored choice is already applied elsewhere, and its first render still has to match the server's compact figures. */
+export function useCompactNumbers(): boolean {
+  return useSyncExternalStore(
+    subscribeAppSettings,
+    () => getAppSettings().compactNumbers,
+    () => DEFAULT_APP_SETTINGS.compactNumbers,
+  )
+}
+
 /** The max slippage in bps that swaps use and the Loop popover starts from. */
 export function effectiveSlippageBps(settings: AppSettings = getAppSettings()): number {
   return settings.slippageBps ?? AUTO_SLIPPAGE_BPS

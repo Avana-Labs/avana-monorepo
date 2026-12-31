@@ -19,7 +19,9 @@ export function isSearchShortcut(event: KeyboardEvent): boolean {
   if (typeof event.key !== "string" || event.defaultPrevented || event.repeat || event.isComposing || event.altKey) {
     return false
   }
-  if (event.target instanceof Element && event.target.closest('[role="dialog"], [role="alertdialog"]')) return false
+  // An open pop-up keeps its keys; one that is closing does not (the focus stays in it until it has faded out).
+  const dialog = event.target instanceof Element ? event.target.closest('[role="dialog"], [role="alertdialog"]') : null
+  if (dialog && dialog.getAttribute("data-state") !== "closed") return false
   if (event.key === "/") return !event.metaKey && !event.ctrlKey && !isTypingTarget(event.target) && !onAskPage()
   if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey) && !event.shiftKey) return true
   return false

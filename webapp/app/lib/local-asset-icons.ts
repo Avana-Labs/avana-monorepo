@@ -100,7 +100,7 @@ export function localAssetIconOrUndefined(key: string): string | undefined {
 }
 
 /** Bump when any icon file changes: icons are served immutable, so this query is their cache key. */
-export const LOCAL_ICON_VERSION = "5"
+export const LOCAL_ICON_VERSION = "6"
 
 /** The one size icons are served at (scripts/generate-icon-variants.mjs): a 64px icon at 2x, about 4 KB. */
 export const LOCAL_ICON_WIDTH = 128

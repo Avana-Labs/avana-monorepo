@@ -14,9 +14,12 @@ import {
   keepActionLinkState,
   readableOldActionHref,
   subscribeActionLinkScope,
+  todayActionHref,
   type ActionLinkState,
 } from "@/app/lib/action-system/action-links"
 import { readActionAddress } from "@/app/lib/action-system/action-words"
+import { addressNetworkOfMode } from "@/app/lib/market-address/book"
+import { currentNetworkMode } from "@/app/lib/network-mode/client"
 
 /** The words that act on one of the wallet's positions: their address may name a position the pool's default is not. */
 const POSITION_WORDS: ReadonlySet<string> = new Set(["repay", "remove", "collect", "increase", "deleverage", "close"])
@@ -43,7 +46,7 @@ export function ReadableActionPage({
   href: string
   /** A frozen band's market → its pool's active band, for an action a frozen band refuses. */
   moves: Readonly<Record<string, string>>
-  /** The address's ordinal names one of its pool's bands (`initialMarketId`), not a position. */
+  /** The address names one of its pool's bands (`initialMarketId`), not a position. */
   bandNamed?: boolean
   initialMarketId?: string
   initialAssetId?: string
@@ -84,12 +87,12 @@ export function ReadableActionPage({
   const address = readActionAddress(href)
   // An address that may name one position waits for its link to be read, never drawing the pool's default first: the
   // action's form at rest, as the page draws it while its data loads.
-  if (state === undefined && (address?.ordinal || POSITION_WORDS.has(address?.word ?? ""))) {
+  if (state === undefined && (address?.position || address?.range || POSITION_WORDS.has(address?.word ?? ""))) {
     return <ActionLinkReading product={product} kind={kind} closeHref={resolveActionCloseHref(product, undefined)} />
   }
-  // An ordinal past the pool's bands names a position this tab linked to: opened without that link (a new tab), the
-  // page asks which one rather than opening the first under another's address.
-  const unnamed = !state && Boolean(address?.ordinal) && !bandNamed
+  // A position this tab linked to (`position=2`), or a band the pool no longer lists: opened without that link (a new
+  // tab), the page asks which one rather than opening the first under another's address.
+  const unnamed = !state && (Boolean(address?.position) || (Boolean(address?.range) && !bandNamed))
   const market = state?.market ? (moves[state.market] ?? state.market) : unnamed ? undefined : initialMarketId
   const props = {
     initialMarketId: market,
@@ -125,6 +128,19 @@ function ActionLinkReading({ product, kind, closeHref }: { product: ActionProduc
       </ActionPageShell>
     </div>
   )
+}
+
+/** An older short action address (`/borrow/gho-usdc-0.01/repay/3`) opens today's in its place, with what its link carried. */
+export function ShortActionLinkRedirect({ href }: { href: string }) {
+  const router = useRouter()
+  const sent = useRef(false)
+  useEffect(() => {
+    if (sent.current) return
+    sent.current = true
+    const next = todayActionHref(href, addressNetworkOfMode(currentNetworkMode()) ?? "sepolia")
+    router.replace(next ?? resolveActionCloseHref(readActionAddress(href)?.product ?? "borrow", undefined))
+  }, [href, router])
+  return <main aria-busy="true" data-testid="action-link-moving" className="min-h-[calc(100dvh-12rem)] bg-background" />
 }
 
 /** An old action link (`/actions/repay?market=…&debt=…`) opens today's address in its place. */

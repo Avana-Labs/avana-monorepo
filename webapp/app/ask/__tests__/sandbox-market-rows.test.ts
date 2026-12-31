@@ -276,9 +276,22 @@ describe("the stress test card", () => {
     })!
     expect(card.metrics?.find((metric) => metric.label === "Lowest health factor")).toMatchObject({ value: "1.80" })
     expect(card.rows?.[0]?.cells[1]).toBe("2.43 → 2.20")
-    // The pair leads and draws its icons; both collateral figures keep one decimal ("$32K" beside "$29.9K").
+    // The pair leads and draws its icons; collateral reads to the cent.
     expect(card.rows?.[0]?.icons).toEqual(["ETH", "GHO"])
-    expect(card.rows?.[0]?.cells[2]).toBe("$32.00K → $29.90K")
+    expect(card.rows?.[0]?.cells[2]).toBe("$32,000.00 → $29,900.00")
+  })
+
+  it("writes every row's collateral in one format, large or small", () => {
+    const card = buildFinancialCard("stress_position", {
+      stress: {
+        shocks: [{ symbol: "ETH", changePct: -30 }],
+        positions: [
+          { where: "ETH / GHO · Blue-chip Loop", exposed: true, healthFactorBefore: 2.43, healthFactorAfter: 1.9, collateralUsd: 10_530, collateralAfterUsd: 7_371 },
+          { where: "weETH / WETH · Curve Correlated LPs", exposed: true, healthFactorBefore: 1.8, healthFactorAfter: 1.4, collateralUsd: 9_021.18, collateralAfterUsd: 6_314.83 },
+        ],
+      },
+    })!
+    expect(card.rows?.map((row) => row.cells[2])).toEqual(["$10,530.00 → $7,371.00", "$9,021.18 → $6,314.83"])
   })
 
   it("says No debt for a position with no health factor, and keeps the arrow when debt appears", () => {

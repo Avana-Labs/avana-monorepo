@@ -3,7 +3,6 @@ import { HugeiconsIcon, type HugeiconsIconProps } from "@hugeicons/react"
 import {
   AlertTriangle as _AlertTriangle,
   ArrowDown as _ArrowDown,
-  ArrowDown02Icon as _ArrowDownLong,
   ArrowLeft as _ArrowLeft,
   ArrowRight as _ArrowRight,
   ArrowRight02Icon as _ArrowRightLong,
@@ -122,7 +121,6 @@ export const ArrowRight: IconComponent = /*#__PURE__*/ makeIcon(_ArrowRight, REA
 export const ArrowShrink: IconComponent = /*#__PURE__*/ makeIcon(_ArrowShrink)
 export const ArrowUpRight: IconComponent = /*#__PURE__*/ makeIcon(_ArrowUpRight)
 export const ArrowUpRightLong: IconComponent = /*#__PURE__*/ makeIcon(_ArrowUpRightLong)
-export const ArrowDownLong: IconComponent = /*#__PURE__*/ makeIcon(_ArrowDownLong)
 export const ArrowRightLong: IconComponent = /*#__PURE__*/ makeIcon(_ArrowRightLong, READING_ARROW)
 export const ArrowUpRightStack: IconComponent = /*#__PURE__*/ makeIcon(_ArrowUpRightStack)
 export const BadgeDollarSign: IconComponent = /*#__PURE__*/ makeIcon(_DollarCircleIcon)

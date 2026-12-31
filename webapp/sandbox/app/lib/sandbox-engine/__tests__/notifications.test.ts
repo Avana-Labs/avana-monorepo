@@ -100,15 +100,14 @@ describe("Sandbox notification feed", () => {
     expect(rows.map(({ title, body, read }) => ({ title, body, read }))).toEqual([
       { title: "Swap filled", body: "0.5 ETH → 1,925.4 USDC", read: false },
       { title: "Borrow confirmed", body: "GHO · WETH/USDC · $8,900.00", read: false },
-      { title: "Rewards ready to redeem", body: "From your Earn, Borrow and Loop activity", read: false },
       { title: "Swap filled", body: "2,500 USDC → 2,497.10 USDT", read: false },
-      { title: "Loop opened", body: "AAVE / GHO", read: true },
+      { title: "Leverage opened", body: "AAVE / GHO", read: true },
       { title: "Deposit confirmed", body: "USDC · $12,000.00", read: true },
       { title: "Cooldown started", body: "GHO · $2,500.00", read: true },
       { title: "Position pledged", body: "WETH/USDC · $18,240.00", read: true },
     ])
     expect(rows.find((row) => row.title === "Borrow confirmed")).toMatchObject({ id: "tx:t5", category: "borrow", href: "/borrow" })
-    expect(rows.find((row) => row.title === "Rewards ready to redeem")).toMatchObject({ kind: "rewards-ready", category: "rewards" })
+    expect(rows.some((row) => row.kind === "rewards-ready")).toBe(false)
   })
 
   it("alerts on crossing below the alert levels and again only after health recovers", () => {
@@ -164,7 +163,7 @@ describe("Sandbox notification feed", () => {
   it("follows Settings → Alerts: the health level and which kinds show", () => {
     const alerts = { ...DEFAULT_FEED_ALERTS, healthFactorBelow: 1.5 }
     const kinds = (records: FeedRecords, a: typeof alerts) => buildFeed(records, NOW, a).map((item) => item.kind)
-    // Transaction updates and Rewards ready off: only cooldowns and health alerts remain.
+    // Transaction updates off: only cooldowns and health alerts remain.
     expect(new Set(kinds(starterRecords(), { ...alerts, transactionUpdates: false, rewardsReady: false }))).toEqual(new Set(["cooldown"]))
     // A loop at 1.8 is above a 1.5 level but below a level of 2 (the default).
     const loop = starterRecords({
@@ -315,7 +314,7 @@ describe("buildDigest", () => {
     loops: [],
     positions: [
       { key: "market:wbtc-usdc", subject: "WBTC/USDC", href: "/actions/repay?market=wbtc-usdc", healthFactor: 1.07, at: NOW },
-      { key: "loop:x", subject: "X", href: "/loop/markets/x", healthFactor: 2.4, at: NOW },
+      { key: "loop:x", subject: "X", href: "/leverage/markets/x", healthFactor: 2.4, at: NOW },
     ],
     tranches: [{ id: "t1", marketId: "umbrella:gho", amountUsd6: "500000000", startedAt: NOW - 9e8, endsAt: NOW - 1000, status: "ready", updatedAt: NOW }],
     transactions: [],
@@ -339,7 +338,7 @@ describe("buildDigest", () => {
     expect(d.watch.find((w) => w.kind === "earn-idle")?.href).toBe("/earn/sandbox/usdt")
   })
 
-  // "Loop USDC/GHO up to 11.05%" (the catalog's estimate) beside the Loop list's 20.81%.
+  // "Leverage USDC/GHO up to 11.05%" (the catalog's estimate) beside the Leverage list's 20.81%.
   it("quotes a loop suggestion at the Loop list's Net APY", () => {
     const usdcLoops = MULTIPLY_MARKET_CATALOG.filter((m) => m.collateralAsset.symbol === "USDC" && m.ui.status === "active")
     expect(usdcLoops.length).toBeGreaterThan(0)

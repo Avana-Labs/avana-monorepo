@@ -149,7 +149,7 @@ export function SuppliesPanel({
                       )}
                     />
                   </th>
-                  <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right")}>
+                  <th className={cn(TABLE_HEADER_CELL, "px-4 pe-5 text-end")}>
                     <span className="sr-only">{t("Manage")}</span>
                   </th>
                 </tr>
@@ -231,7 +231,7 @@ export function SuppliesPanel({
                           </td>
                         </>
                       )}
-                      <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
+                      <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-end", TABLE_ROW_HOVER_RIGHT)}>
                         {/* Desktop only — the mobile cards below keep their labelled
                             buttons. The row already opens detailHref on click, so the
                             arrow points at that rather than offering a rival control. */}

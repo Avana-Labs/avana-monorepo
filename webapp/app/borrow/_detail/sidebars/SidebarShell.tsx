@@ -37,7 +37,7 @@ export const LEND_TAB_ITEMS = [
 
 // The action stays alone in its panel: getting the pair's tokens is the Swap tab, never a link under the card.
 export const LOOP_TAB_ITEMS = [
-  { id: "loop", label: "Loop" },
+  { id: "loop", label: "Leverage" },
   { id: "deleverage", label: "Deleverage" },
   { id: "close", label: "Close" },
   { id: "swap", label: "Swap" },
@@ -340,7 +340,7 @@ export function LoopSidebarShell({ pair: givenPair = [] }: { pair?: readonly str
         items={LOOP_TAB_ITEMS}
         tab="loop"
         onTabChange={noop}
-        ariaLabel="Loop actions"
+        ariaLabel="Leverage actions"
         className={RAIL_TOP}
       >
         <SidebarShellPanel button={sandbox ? undefined : "Adjust leverage"}>

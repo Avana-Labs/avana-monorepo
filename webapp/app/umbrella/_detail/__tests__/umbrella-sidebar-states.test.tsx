@@ -10,7 +10,7 @@ import {
 } from "@/app/lib/umbrella/session"
 import { WrongNetworkStateProvider } from "@/app/lib/web3/wrong-network-context"
 import { UmbrellaSidebar, umbrellaSwapHref } from "../UmbrellaSidebar"
-import { STILL_PENDING } from "@/app/lib/routers/send-messages"
+import { SEND_CANCELLED, STILL_PENDING } from "@/app/lib/routers/send-messages"
 
 vi.mock("../UmbrellaCoverage", () => ({ UmbrellaRiskMetrics: () => null }))
 
@@ -98,13 +98,13 @@ const mainButton = () => screen.getByTestId("action-footer-primary")
 
 // Empty-states spec, sections 3 and 4, on Umbrella's action card.
 describe("Umbrella action card states", () => {
-  it("Stake with no GHO in the wallet buys GHO on /actions/swap, with no line over the button and at most the details line under it", () => {
+  it("Stake with no GHO in the wallet buys GHO on Swap, with no line over the button and at most the details line under it", () => {
     renderSidebar(session([entry({ position: position({ balance: 0n }) })]))
     // "Swap for GHO" says it; no "No GHO yet" line repeats it.
     expect(screen.queryByTestId("action-status-line")).not.toBeInTheDocument()
     expect(mainButton()).toHaveTextContent("Swap for GHO")
     expect(mainButton()).toHaveAttribute("href", umbrellaSwapHref("GHO"))
-    expect(umbrellaSwapHref("GHO")).toBe("/actions/swap?to=gho&return=%2Fumbrella")
+    expect(umbrellaSwapHref("GHO")).toBe("/?action=swap&to=gho&return=%2Fumbrella")
     // Under the button only the one details line may follow (the Swap pattern), never a status or note.
     // It sits in the held min-h-5 slot, which is empty or holds that line alone.
     const under = mainButton().nextElementSibling
@@ -137,6 +137,13 @@ describe("Umbrella action card states", () => {
     expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument()
   })
 
+  it("says a stake cancelled in the wallet is cancelled, never that it went wrong", () => {
+    const transaction = { wallet: WALLET, marketId: "umbrella-gho", action: "stake", amount: units(1), phase: "error", error: SEND_CANCELLED }
+    renderSidebar(session([entry()], { transaction } as unknown as Partial<UmbrellaSession>))
+    expect(screen.getByTestId("action-outcome-banner")).toHaveTextContent(/^Transaction cancelled$/)
+    expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument()
+  })
+
   it("keeps a held stake on its card with Still pending and a link to Activity, nothing to press", () => {
     const transaction = { wallet: WALLET, marketId: "umbrella-gho", action: "stake", amount: units(1), phase: "pending", hash: `0x${"ab".repeat(32)}`, pending: true }
     renderSidebar(session([entry()], { transaction, busy: true } as unknown as Partial<UmbrellaSession>))
@@ -144,7 +151,7 @@ describe("Umbrella action card states", () => {
     // Under its "Still pending" title the message does not say it twice.
     expect(notice).toHaveTextContent("Check Activity for the result.")
     expect(notice).not.toHaveTextContent(STILL_PENDING)
-    expect(notice.querySelector("a")).toHaveAttribute("href", "/activity")
+    expect(notice.querySelector("a")).toHaveAttribute("href", "/portfolio?tab=activity")
     expect(screen.queryByRole("button", { name: /^Stake$/ })).not.toBeInTheDocument()
   })
 

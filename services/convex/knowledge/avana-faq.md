@@ -38,7 +38,7 @@ No. A loan has no end date and no fixed payments. Interest is added to the debt 
 
 ## Where does the yield come from?
 
-On Earn, the deposit APY is the interest borrowers pay on that asset, less the part Aave keeps as a reserve. An LP position earns its share of the pool's swap fees, pledged or not. A Loop earns those swap fees on a larger position and pays borrow interest on its debt; its Net APY is what remains. Umbrella stakers keep the supply rate and receive rewards for covering bad debt. All of these rates change over time.
+On Earn, the deposit APY is the interest borrowers pay on that asset, less the part Aave keeps as a reserve. An LP position earns its share of the pool's swap fees, pledged or not. A Leverage position earns those swap fees on a larger position and pays borrow interest on its debt; its Net APY is what remains. Umbrella stakers keep the supply rate and receive rewards for covering bad debt. All of these rates change over time.
 
 ## What health factor is safe?
 
@@ -50,11 +50,11 @@ A concentrated position outside its price range holds a single token and stops e
 
 ## What fees does Avana charge?
 
-The Avana platform fee (front-end fee) is 10 bps (0.10%) by default of the value each action moves: lending, borrowing, repaying, swaps, pledging, Loop's loop, reduce leverage and close, Umbrella stake, unstake and reward claims, and LP fee claims. It is paid in the same transaction as the action and the contracts cap it at 25 bps (`MAX_FEE_BPS`). Actions that move no tokens, such as starting an Umbrella cooldown or redeeming AVA, carry no fee. Network gas and any swap price impact are separate from this fee.
+The Avana platform fee (front-end fee) is 10 bps (0.10%) by default of the value each action moves: lending, borrowing, repaying, swaps, pledging, Leverage's open, reduce leverage and close, Umbrella stake, unstake and reward claims, and LP fee claims. It is paid in the same transaction as the action and the contracts cap it at 25 bps (`MAX_FEE_BPS`). Actions that move no tokens, such as starting an Umbrella cooldown or redeeming AVA, carry no fee. Network gas and any swap price impact are separate from this fee.
 
-## How does Loop work?
+## How does Leverage work?
 
-Loop raises the size of a pledged LP position in one transaction. The wallet signs one call, `AaveAdapter.loop`, and the LoopExecutor runs up to eight quoted steps on the same position: borrow on the account's Aave V4 position, swap the loan into the pool's two tokens, add them to the position and supply the new credit before the next draw. Stable Loops and Blue-chip Loops borrow GHO, Avana's main debt asset; Smart Loops borrow one of the pool's own tokens. Reduce leverage and Close run the reverse in one transaction: a flash loan repays first, part of the position is removed and swapped back, and the loan is paid from the proceeds. Every quoted check is enforced on chain, so a failed check reverts the whole transaction. More leverage means a lower health factor.
+Leverage raises the size of a pledged LP position in one transaction. The wallet signs one call, `AaveAdapter.loop`, and the LoopExecutor runs up to eight quoted steps on the same position: borrow on the account's Aave V4 position, swap the loan into the pool's two tokens, add them to the position and supply the new credit before the next draw. Stable Leverage and Blue-chip Leverage markets borrow GHO, Avana's main debt asset; Smart Leverage markets borrow one of the pool's own tokens. Reduce leverage and Close run the reverse in one transaction: a flash loan repays first, part of the position is removed and swapped back, and the loan is paid from the proceeds. Every quoted check is enforced on chain, so a failed check reverts the whole transaction. More leverage means a lower health factor.
 
 ## How does Umbrella staking work?
 
@@ -66,7 +66,7 @@ The Swap page trades through CoW Protocol, as Aave's app does: you sign an order
 
 ## What is AVA and how do I redeem it?
 
-AVA is the name of Avana's reward points (they were shown as "pts" or "PTS" before). A wallet earns AVA three ways: quests on the Rewards page, such as a first swap (125), a first loop (300) or a first Umbrella stake (200); 1 AVA for each whole dollar of Avana fee a transaction pays; and 100 AVA for every 30 days since the wallet's first action. AVA is redeemed on the Rewards page for a lower Avana fee, at any time, in blocks of 100: each 100 AVA takes 0.2 bps off for 30 days, and 1,000 AVA takes 2 bps off, the most redeemed discount a wallet can hold at once. Redeeming needs no transaction and carries no fee. A redemption made earlier keeps the discount and end date it was given.
+AVA is the name of Avana's reward points (they were shown as "pts" or "PTS" before). A wallet earns AVA three ways: quests on the Rewards page, such as a first swap (125), a first Leverage position (300) or a first Umbrella stake (200); 1 AVA for each whole dollar of Avana fee a transaction pays; and 100 AVA for every 30 days since the wallet's first action. AVA is redeemed on the Rewards page for a lower Avana fee, at any time, in blocks of 100: each 100 AVA takes 0.2 bps off for 30 days, and 1,000 AVA takes 2 bps off, the most redeemed discount a wallet can hold at once. Redeeming needs no transaction and carries no fee. A redemption made earlier keeps the discount and end date it was given.
 
 ## What can I borrow?
 
@@ -74,4 +74,4 @@ GHO is the Aave Hub's main debt asset on Avana. Borrow markets take a pledged LP
 
 ## What is Sandbox?
 
-Sandbox is a simulated network in the app. It needs no wallet and no real funds: actions run on a simulated engine in your browser tab, so you can try lending, borrowing, Loop, swaps and Umbrella safely. Numbers in Sandbox are not live market data.
+Sandbox is a simulated network in the app. It needs no wallet and no real funds: actions run on a simulated engine in your browser tab, so you can try lending, borrowing, Leverage, swaps and Umbrella safely. Numbers in Sandbox are not live market data.

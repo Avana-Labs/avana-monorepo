@@ -4,6 +4,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "reac
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { AVANA_EXTERNAL_LINKS } from "@/app/components/external-links"
+import { ArrowUpRight } from "@/app/components/icons"
 import {
   SUPPORT_MESSAGE_MAX,
   SUPPORT_MESSAGE_MIN,
@@ -31,6 +33,33 @@ type SupportCategory = {
 
 type Translate = (key: string) => string
 
+/** The docs page each topic's articles come from; a topic the docs do not cover keeps its articles as text. */
+const TOPIC_DOCS: Readonly<Record<string, string>> = {
+  "what-is-avana": "/developers/introduction",
+  "how-earn-works": "/developers/architecture/lend-spoke",
+  "what-is-umbrella": "/developers/safety/insurance",
+  "cannot-withdraw": "/developers/architecture/lend-spoke",
+  "capacity-calculation": "/developers/architecture/collateral-factors",
+  "borrow-apy": "/developers/introduction/key-concepts",
+  "capacity-changes": "/developers/integrations/price-oracles",
+  "multiple-positions": "/developers/introduction/key-concepts",
+  "health-factor": "/developers/architecture/health-factor",
+  "liquidation-flow": "/developers/liquidation/flow",
+  "low-health": "/developers/getting-started/manage-loans",
+  "how-loop-works": "/newsroom/yield-looping-playbook",
+  "loop-close": "/developers/getting-started/manage-loans",
+  "loop-health": "/developers/architecture/health-factor",
+  "interface-fees": "/developers/architecture/platform-fees",
+  "fee-changes": "/developers/architecture/platform-fees",
+  "main-risks": "/developers/safety",
+  "security-guidance": "/developers/reference/security",
+}
+
+function topicDocsHref(topic: string): string | null {
+  const path = TOPIC_DOCS[topic]
+  return path ? `${AVANA_EXTERNAL_LINKS.home}${path}` : null
+}
+
 /** Built with literal `t("…")` keys so i18n parity extracts every support string. */
 function getSupportCategories(t: Translate): SupportCategory[] {
   return [
@@ -44,7 +73,7 @@ function getSupportCategories(t: Translate): SupportCategory[] {
           articles: [
             {
               title: t("Protocol overview"),
-              body: t("Avana is built on Aave V4's Hub and Spokes: deposit to earn, borrow against LP positions, loop and swap in one app."),
+              body: t("Avana is built on Aave V4's Hub and Spokes: deposit to earn, borrow against LP positions, leverage and swap in one app."),
             },
             {
               title: t("Why it exists"),
@@ -258,15 +287,15 @@ function getSupportCategories(t: Translate): SupportCategory[] {
     },
     {
       value: "loop",
-      label: t("Loop"),
+      label: t("Leverage"),
       topics: [
         {
           value: "how-loop-works",
-          label: t("How does Loop work?"),
+          label: t("How does Leverage work?"),
           articles: [
             {
               title: t("Leverage"),
-              body: t("Loop borrows against your position and adds the loan back to it in one transaction, up to the market's leverage."),
+              body: t("Leverage borrows against your position and adds the loan back to it in one transaction, up to the market's leverage."),
             },
             {
               title: t("Net APY"),
@@ -276,11 +305,11 @@ function getSupportCategories(t: Translate): SupportCategory[] {
         },
         {
           value: "loop-pending",
-          label: t("My loop is pending"),
+          label: t("My Leverage position is pending"),
           articles: [
             {
               title: t("Pending transaction"),
-              body: t("A loop is pending until the network confirms it. Its receipt updates once it lands."),
+              body: t("A Leverage position is pending until the network confirms it. Its receipt updates once it lands."),
             },
             {
               title: t("Still pending"),
@@ -293,7 +322,7 @@ function getSupportCategories(t: Translate): SupportCategory[] {
           label: t("I can't close or deleverage"),
           articles: [
             {
-              title: t("Close loop"),
+              title: t("Close position"),
               body: t("Closing swaps collateral back to repay the debt in one transaction, so the pool needs the liquidity for that swap."),
             },
             {
@@ -459,6 +488,17 @@ function sendErrorText(error: unknown, t: Translate) {
 }
 
 /** Requests are stored in Convex (`submitSupportRequest`) in every network mode, with or without a signed-in wallet, and the confirmation shows only once the backend has the request. */
+/**
+ * The Category and Topic lists open below their field, in the room down to the footer, and scroll there: flipped up
+ * where they did not fit below, they covered the site header.
+ */
+const LIST_BELOW = {
+  side: "bottom",
+  avoidCollisions: false,
+  collisionPadding: { top: 8, bottom: 40 },
+  className: "max-h-[min(420px,var(--radix-select-content-available-height))]",
+} as const
+
 export function SupportCenterClient() {
   const { t } = useTranslation()
   const [stage, setStage] = useState<1 | 2 | 3>(1)
@@ -486,6 +526,7 @@ export function SupportCenterClient() {
   )
 
   const hasArticles = Boolean(selectedTopic && stage >= 2)
+  const docsHref = selectedTopic ? topicDocsHref(selectedTopic.value) : null
   const canContinue = Boolean(selectedTopic)
   const canSend = message.trim().length >= SUPPORT_MESSAGE_MIN && sendStatus !== "sending"
   const footerLabel = stage === 3 ? (sendStatus === "sending" ? t("Sending…") : t("Send")) : t("Continue")
@@ -606,7 +647,7 @@ export function SupportCenterClient() {
             {sendStatus === "sent" ? (
               <div className="max-w-[560px]">
                 <div role="status" className="rounded-radius-md border border-border bg-card p-6 sm:p-8">
-                  <div className="flex size-11 items-center justify-center rounded-full bg-brand/12 text-brand">
+                  <div className="flex size-11 items-center justify-center rounded-full bg-brand-light/40 text-[hsl(var(--brand))]">
                     <svg viewBox="0 0 24 24" fill="none" className="size-6" aria-hidden>
                       <path
                         d="M5 13l4 4L19 7"
@@ -623,7 +664,7 @@ export function SupportCenterClient() {
                   <p className="mt-2 text-[15px] leading-6 text-muted-foreground">
                     {t("Thanks — we’ve logged your message about")}{" "}
                     <span className="font-medium text-foreground">{selectedTopic?.label}</span>{" "}
-                    {t("and the Avana team will follow up. You can submit another request any time.")}
+                    {t("and the Avana team will read it. You can submit another request any time.")}
                   </p>
                   <Button
                     type="button"
@@ -657,7 +698,7 @@ export function SupportCenterClient() {
                       >
                         <SelectValue placeholder={t("Select...")} />
                       </SelectTrigger>
-                      <SelectContent className="max-h-[420px]">
+                      <SelectContent {...LIST_BELOW}>
                         {categories.map((category) => (
                           <SelectItem
                             key={category.value}
@@ -683,7 +724,7 @@ export function SupportCenterClient() {
                         >
                           <SelectValue placeholder={t("Select...")} />
                         </SelectTrigger>
-                        <SelectContent className="max-h-[420px]">
+                        <SelectContent {...LIST_BELOW}>
                           {selectedCategory?.topics.map((topic) => (
                             <SelectItem key={topic.value} value={topic.value} className="py-3 text-[15px] font-normal">
                               {topic.label}
@@ -701,7 +742,20 @@ export function SupportCenterClient() {
                     <div className="mt-3 divide-y divide-border">
                       {selectedTopic?.articles.map((article) => (
                         <div key={article.title} className="py-3">
-                          <div className="text-[15px] font-medium text-foreground">{article.title}</div>
+                          {docsHref ? (
+                            // The docs live on the website: a new tab keeps the support form as it is.
+                            <a
+                              href={docsHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[15px] font-medium text-foreground hover:text-brand hover:underline"
+                            >
+                              {article.title}
+                              <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                            </a>
+                          ) : (
+                            <div className="text-[15px] font-medium text-foreground">{article.title}</div>
+                          )}
                           <p className="mt-1 max-w-[56ch] text-[13px] leading-5 text-muted-foreground">
                             {article.body}
                           </p>
@@ -747,7 +801,7 @@ export function SupportCenterClient() {
                     value={message}
                     maxLength={SUPPORT_MESSAGE_MAX}
                     onChange={(event) => setMessage(event.target.value)}
-                    className="h-[220px] w-full resize-none rounded-radius-sm border border-border bg-background px-3.5 py-3 text-[16px] leading-6 text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-brand focus:ring-2 focus:ring-brand/15 sm:h-[260px] sm:text-[15px]"
+                    className="h-[220px] w-full resize-none rounded-radius-sm border border-border bg-background px-3.5 py-3 text-[16px] leading-6 text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-brand focus:ring-2 focus:ring-brand-light/50 sm:h-[260px] sm:text-[15px]"
                     placeholder={t(
                       "Include what you were trying to do, what happened, and any transaction or market details that may help.",
                     )}

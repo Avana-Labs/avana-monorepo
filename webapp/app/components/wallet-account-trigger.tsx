@@ -1,6 +1,7 @@
 "use client"
 
 import { forwardRef, type ButtonHTMLAttributes } from "react"
+import { getAddress, isAddress } from "viem"
 import { ChevronDown } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
@@ -20,13 +21,16 @@ export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>
 ) {
   const { t } = useTranslation()
   const classes = walletButtonClasses(size)
+  // In its checksum case on the server and in the browser alike: the server's signed-in wallet is lowercase and the
+  // wallet's own is checksummed, so the pill read "0x10…de1", then "0x10…De1".
+  const shown = isAddress(address, { strict: false }) ? getAddress(address) : address
   // The short address (0x5F19…dc4F), never the USD total, so it always fits.
-  const text = label ?? (address.length > 10 ? `${address.slice(0, 4)}…${address.slice(-3)}` : address)
+  const text = label ?? (shown.length > 10 ? `${shown.slice(0, 4)}…${shown.slice(-3)}` : shown)
   return (
     <button
       ref={ref}
       type="button"
-      title={title ?? address}
+      title={title ?? shown}
       aria-label={`${t("Account")}: ${label ?? truncateAddress(address)}`}
       className={cn(chip ? classes.chip : classes.pill, className)}
       {...props}
@@ -34,7 +38,14 @@ export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>
       <WalletAvatar address={address} className={size === "mobile" ? "size-5" : "size-6"} />
       {size === "mobile" ? null : (
         <>
-          <span className={cn("min-w-0 truncate", label === undefined && "font-data tabular-nums")}>{text}</span>
+          {/* An address truncates; words (the Sandbox's label) never cut: short of room, they take a second line. */}
+          <span
+            className={
+              label === undefined ? "min-w-0 truncate font-data tabular-nums" : "line-clamp-2 text-start leading-4"
+            }
+          >
+            {text}
+          </span>
           <ChevronDown
         aria-hidden
         data-account-chevron=""

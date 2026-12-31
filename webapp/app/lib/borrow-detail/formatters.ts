@@ -2,7 +2,7 @@ export function formatOraclePrice(value: number): string {
   if (!Number.isFinite(value)) return "—"
   // Force en-US grouping: the currency switcher's redenomination regex parses this en-US format, so a locale-dependent grouping (e.g.
   if (value >= 100) return `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-  if (value >= 1) return `$${value.toFixed(4)}`
+  if (value >= 0.1) return `$${value.toFixed(4)}`
   return `$${value.toFixed(6)}`
 }
 

@@ -1,30 +1,31 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { safeReadParsed, safeSetItem } from "@/app/lib/safe-local-storage"
 import { useConvexAuth } from "convex/react"
-import { formatChartValue } from "@/app/components/charts/format"
+import { isAddress } from "viem"
+import { WalletAvatar } from "@/app/components/wallet-avatar"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
+import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
-import type { ChartValueFormat } from "@/app/components/charts/types"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { formatHealthFactor } from "@/app/lib/home-view-model"
 import { useTransactAccess } from "@/app/lib/transact-access"
-import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { FitText } from "@/app/lib/ui/fit-text"
 import { api } from "@/convex/_generated/api"
 import { useTabRead } from "@/app/lib/convex/tab-state"
 import { cn } from "@/lib/utils"
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
-import { formatChartPointLabel } from "@/app/components/charts/format"
-import type { ChartRangeOption } from "@/app/components/charts/types"
-import { chartStart, fundedPoints, rangeLine, valueAt, type ComboLineId } from "./chart/combo-chart-model"
-import { COMBO_LINE_COLORS, PortfolioComboChart } from "./chart/portfolio-combo-chart"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
-import { heroGreeting, shortGreeting } from "./chart/hero-greeting"
+import { heroGreeting, heroGreetingPick, shortGreeting } from "./chart/hero-greeting"
 import { portfolioChartFeed } from "./chart/portfolio-feed"
+import { PortfolioLineChart, type PortfolioChartLine } from "./chart/portfolio-line-chart"
+import { formatChartValue } from "@/app/components/charts/format"
+import { HERO_CHART_TONES } from "@/app/components/charts/hero-chart-style"
+import { CHART_RANGE_OPTIONS, type ChartRangeOption } from "@/app/components/charts/types"
+import { formatHealthFactor } from "@/app/lib/home-view-model"
 import type { PortfolioSeries } from "./chart/portfolio-history"
 
 export type PortfolioFigures = {
@@ -62,9 +63,7 @@ function useDisplayNameWithConvex(): DisplayName {
   const { walletId } = useAvanaIdentity()
   const asked = isAuthenticated && Boolean(walletId)
   const profile = useTabRead(api.wallet.profiles.getMine, asked ? {} : "skip") as
-    | { preferences?: { name?: string } }
-    | null
-    | undefined
+    { preferences?: { name?: string } } | null | undefined
   const loaded = asked && profile !== undefined
   const name = profile?.preferences?.name ?? null
   // The name this device last read paints at once after a refresh; the live read then replaces it.
@@ -91,16 +90,8 @@ function useDisplayNameWithConvex(): DisplayName {
   return { name: null, loading: isLoading || asked }
 }
 
-/** The combined chart's lines; the health factor draws only where there is one (with debt). */
-const ALL_LINES: readonly ComboLineId[] = ["netValue", "healthFactor", "supplied", "borrowed"]
-
-/** Every detail hero's chart height (PoolHero, AssetHero, LendHero and Loop's MarketHero: `height={310}`). */
-export const DETAIL_HERO_CHART_HEIGHT = 310
-
-/** The Portfolio chart's height. */
-export const PORTFOLIO_HERO_CHART_HEIGHT = 152
-
-export const DETAIL_HERO_BALANCE_CLASS = "absolute left-0 top-0 z-10 -translate-y-0.5"
+/** The Portfolio chart's plot height inside its card. */
+const PORTFOLIO_CHART_HEIGHT = 220
 
 export function PortfolioGreeting({ pending = false, className }: { pending?: boolean; className?: string }) {
   const { t } = useTranslation()
@@ -110,15 +101,23 @@ export function PortfolioGreeting({ pending = false, className }: { pending?: bo
   // A guest has no wallet, so the greeting never carries a name.
   const hydrated = useHydrated()
   const greeting = useMemo(
-    () => (hydrated ? heroGreeting(guest ? null : displayName.name, greetingNow, t) : "\u00a0"),
+    () => (hydrated ? heroGreeting(guest ? null : displayName.name, greetingNow, t, heroGreetingPick()) : "\u00a0"),
     [displayName.name, greetingNow, guest, hydrated, t],
   )
   const waiting = pending || (!guest && displayName.loading)
+  // The header account's own mark: the Sandbox's wallet, or the signed-in one; a guest has none.
+  const { walletId } = useAvanaIdentity()
+  const sandbox = useIsSandbox()
+  const avatar = guest ? null : sandbox ? SANDBOX_WALLET_ADDRESS : walletId && isAddress(walletId) ? walletId : null
   return (
     <h1
-      className={cn("text-[20px] font-normal leading-7 text-foreground md:text-[22px]", className)}
+      className={cn(
+        "flex min-w-0 items-center gap-3 text-[20px] font-normal leading-7 text-foreground md:text-[22px]",
+        className,
+      )}
       data-testid="portfolio2-greeting"
     >
+      {avatar && hydrated ? <WalletAvatar address={avatar} className="size-7 md:size-8" /> : null}
       {/* The server does not know the visitor's clock, so until hydration the bar holds no words at all (never "Good afternoon" in the page then "Good morning"); after it, the visitor's own greeting sizes it. */}
       {waiting || !hydrated ? (
         hydrated ? (
@@ -127,19 +126,32 @@ export function PortfolioGreeting({ pending = false, className }: { pending?: bo
           <Skeleton className="inline-block h-[0.9em] w-[8em] rounded-xs align-[-0.1em]" />
         )
       ) : (
-        <FitText text={greeting} short={(guest ? null : shortGreeting(displayName.name, t)) ?? greeting} />
+        <span className="min-w-0 flex-1">
+          <FitText text={greeting} short={(guest ? null : shortGreeting(displayName.name, t)) ?? greeting} />
+        </span>
       )}
     </h1>
   )
 }
 
+/** The chart's lines, in the legend's order: the balance, what is borrowed, and the lowest health factor. */
+const LINE_COLORS = {
+  netValue: HERO_CHART_TONES.positive.stroke,
+  borrowed: "#E8870E",
+  healthFactor: "#16A34A",
+} as const
+
+/** The Portfolio's top: the balance with the Overview under it on the left, and one chart in a card on the right with the balance, Borrowed and the health factor on it. */
 export function PortfolioHero({
   figures,
   history,
   historyPending = false,
   figuresPending = false,
+  overview,
 }: {
   figures: PortfolioFigures
+  /** The Overview rows, under the balance. */
+  overview?: ReactNode
   history: PortfolioSeries
   /** Some part of the figures is still being read and this device has no copy: gray pills, never a partial sum. */
   figuresPending?: boolean
@@ -148,169 +160,71 @@ export function PortfolioHero({
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const pending = figuresPending || historyPending
-  const [nowMs] = useState(() => Date.now())
-  const [hoverSummary, setHoverSummary] = useState<SummaryFigures | null>(null)
+  // The line ends at now, never at the moment the page opened: it moves on every minute.
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
-  const today = useMemo<Record<ComboLineId, number | null>>(
-    () => ({
-      netValue: figures.netValueUsd,
-      supplied: figures.suppliedUsd,
-      borrowed: figures.borrowedUsd,
-      healthFactor: figures.lowestHealthFactor,
-    }),
-    [figures],
-  )
-  const feed = useMemo(() => {
-    const valueFormat: ChartValueFormat = "usd"
-    return portfolioChartFeed({ history: history.netValue, today: today.netValue, valueFormat, nowMs })
-  }, [history, nowMs, today])
-  const seriesFor = (range: ChartRangeOption): { series: PortfolioSeries; domain: { min: number; max: number } } => {
-    const net = fundedPoints(history.netValue, today.netValue)
-    const start = chartStart(range, nowMs, net, [history.supplied, history.borrowed, history.healthFactor])
-    const label = (time: number) => formatChartPointLabel(new Date(time).toISOString(), range)
-    const series = {} as PortfolioSeries
-    for (const id of ALL_LINES) {
-      series[id] = rangeLine(id === "netValue" ? net : history[id], today[id], start, nowMs, label)
+  const feeds = useMemo(() => {
+    const feed = (line: keyof PortfolioSeries, today: number | null, valueFormat: "usd" | "ratio") =>
+      portfolioChartFeed({ history: history[line] ?? [], today, valueFormat, nowMs })
+    return {
+      netValue: feed("netValue", figures.netValueUsd, "usd"),
+      borrowed: feed("borrowed", figures.borrowedUsd, "usd"),
+      // No debt, no health factor: the line is only drawn where there was a loan.
+      healthFactor: feed("healthFactor", figures.borrowedUsd > 0 ? figures.lowestHealthFactor : null, "ratio"),
     }
-    return { series, domain: { min: start, max: nowMs } }
-  }
+  }, [figures.borrowedUsd, figures.lowestHealthFactor, figures.netValueUsd, history, nowMs])
+
+  // Each range's lines are built once, so a hover (which re-renders the balance) never hands the chart new data.
+  const linesByRange = useMemo(() => {
+    const usd = (value: number) => formatChartValue("usd", value)
+    const linesFor = (range: ChartRangeOption): PortfolioChartLine[] => [
+      { id: "netValue", label: t("Balance"), color: LINE_COLORS.netValue, points: feeds.netValue.rangeData[range], scale: "usd", area: true, format: usd },
+      { id: "borrowed", label: t("Borrowed"), color: LINE_COLORS.borrowed, points: feeds.borrowed.rangeData[range], scale: "usd", format: usd },
+      {
+        id: "healthFactor",
+        label: t("Health Factor"),
+        color: LINE_COLORS.healthFactor,
+        points: feeds.healthFactor.rangeData[range].filter((point) => point.value > 0),
+        scale: "ratio",
+        format: (value) => formatHealthFactor(value),
+      },
+    ]
+    return Object.fromEntries(CHART_RANGE_OPTIONS.map((range) => [range, linesFor(range)])) as Record<ChartRangeOption, PortfolioChartLine[]>
+  }, [feeds, t])
 
   return (
     <section>
-      <div
-        aria-busy={pending || undefined}
-        data-testid="portfolio2-hero-chart"
-      >
+      <div aria-busy={pending || undefined} data-testid="portfolio2-hero-chart">
         <MarketHeroChart
-          feed={feed}
+          feed={feeds.netValue}
           defaultRange="1D"
           showEmptyRanges
-          // A loading frame until the history is in, never a flat line at today's figure; calm skeleton bars, not the detail pages' wave.
+          showMeta={false}
+          // A loading frame until the history is in, never a flat line at today's figure.
           loading={pending}
           loadingLook="skeleton"
           valuePending={figuresPending}
           hideValue={!showDollarAmounts}
           gradientId="portfolio2HeroFill"
+          height={PORTFOLIO_CHART_HEIGHT}
           balanceVariant="stat"
-          height={PORTFOLIO_HERO_CHART_HEIGHT}
-          aside={<PortfolioHeroSummary figures={figures} hovered={hoverSummary} hidden={!showDollarAmounts} pending={figuresPending} />}
-          asideLabel={t("Net value")}
-          showAxes={false}
-          renderPlot={({ range, height, onScrub }) => {
-            const { series, domain } = seriesFor(range)
-            return (
-              <PortfolioComboChart
-                series={series}
-                shown={ALL_LINES}
-                domain={domain}
-                hidden={!showDollarAmounts}
-                formatUsd={(value) => formatChartValue("usd", value)}
-                onHover={onScrub}
-                onHoverTime={(time) => setHoverSummary(time == null ? null : summaryAtTime(series, time, figures))}
-                height={height}
-              />
-            )
-          }}
-        />
-      </div>
-
-    </section>
-  )
-}
-
-type SummaryFigures = Pick<PortfolioFigures, "suppliedUsd" | "borrowedUsd"> & { healthFactor: number | null }
-
-export function summaryAtTime(series: PortfolioSeries, time: number | null, live: PortfolioFigures): SummaryFigures {
-  const today = { suppliedUsd: live.suppliedUsd, borrowedUsd: live.borrowedUsd, healthFactor: live.lowestHealthFactor }
-  if (time == null) return today
-  return {
-    suppliedUsd: valueAt(series.supplied, time) ?? today.suppliedUsd,
-    borrowedUsd: valueAt(series.borrowed, time) ?? today.borrowedUsd,
-    healthFactor: valueAt(series.healthFactor, time) ?? today.healthFactor,
-  }
-}
-
-type SummaryRowId = keyof SummaryFigures
-
-/** The summary's rows: only the chart's own lines. Net value is the balance above them; Supplied, Borrowed and Health follow, always all three, so the frame never grows as the figures load. */
-const SUMMARY_ROWS: readonly { id: SummaryRowId; label: string }[] = [
-  { id: "suppliedUsd", label: "Deposited" },
-  { id: "borrowedUsd", label: "Borrowed" },
-  { id: "healthFactor", label: "Health" },
-]
-
-const SUMMARY_LINES: Readonly<Record<SummaryRowId, ComboLineId>> = {
-  suppliedUsd: "supplied",
-  borrowedUsd: "borrowed",
-  healthFactor: "healthFactor",
-}
-
-export function summaryRows(figures: PortfolioFigures): { id: SummaryRowId; label: string; value: number | null }[] {
-  const today: SummaryFigures = {
-    suppliedUsd: figures.suppliedUsd,
-    borrowedUsd: figures.borrowedUsd,
-    healthFactor: figures.lowestHealthFactor,
-  }
-  return SUMMARY_ROWS.map((row) => ({ ...row, value: today[row.id] }))
-}
-
-export function pendingSummaryRows(): { id: SummaryRowId; label: string; value: number | null }[] {
-  return SUMMARY_ROWS.map((row) => ({ ...row, value: null }))
-}
-
-function SummaryRow({ line, label, value, pending = false }: { line: ComboLineId; label: string; value: string; pending?: boolean }) {
-  return (
-    <div className="flex items-center justify-between gap-3 text-[13px] leading-5">
-      {/* The label is never cut: a long amount shrinks beside it. */}
-      <dt className="flex shrink-0 items-center gap-2 whitespace-nowrap text-muted-foreground">
-        <span
-          aria-hidden
-          data-line-mark={line}
-          className="size-1.5 shrink-0 rounded-full"
-          style={{ background: COMBO_LINE_COLORS[line] }}
-        />
-        {label}
-      </dt>
-      <dd className="mb-0 min-w-0 text-right text-foreground">
-        {/* These follow the chart's pointer, so they swap at once as the detail page's hero figure does; rolling digits
-            scrambled mid-hover. */}
-        {pending ? <Skeleton data-testid="portfolio2-summary-pending" className="h-3.5 w-16" /> : <FitFigure value={value} />}
-      </dd>
-    </div>
-  )
-}
-
-/** The position under the balance, after Aave Pro's home: the chart's lines at today's figure, or at the hovered time. Amounts mask with the page's hidden amounts; the health factor is not an amount. */
-function PortfolioHeroSummary({
-  figures,
-  hovered,
-  hidden,
-  pending = false,
-}: {
-  figures: PortfolioFigures
-  hovered: SummaryFigures | null
-  hidden: boolean
-  pending?: boolean
-}) {
-  const { t } = useTranslation()
-  const usd = (value: number) => (hidden ? "••••" : formatChartValue("usd", value))
-  const rows = pending ? pendingSummaryRows() : summaryRows(figures)
-  return (
-    <dl className="mb-0" data-testid="portfolio2-hero-summary">
-      <div className="space-y-2 border-t border-border pt-4 md:mt-4">
-        {rows.map((row) => {
-          const value = hovered ? hovered[row.id] : row.value
-          return (
-            <SummaryRow
-              key={row.id}
-              line={SUMMARY_LINES[row.id]}
-              label={t(row.label)}
-              value={row.id === "healthFactor" ? formatHealthFactor(value) : usd(value ?? 0)}
-              pending={pending}
+          asideLabel={t("Balance")}
+          aside={overview ?? <span />}
+          renderPlot={({ range, controls, onScrub }) => (
+            <PortfolioLineChart
+              lines={linesByRange[range]}
+              height={PORTFOLIO_CHART_HEIGHT}
+              hideValue={!showDollarAmounts}
+              controls={controls}
+              onScrub={onScrub}
             />
-          )
-        })}
+          )}
+        />
       </div>
-    </dl>
+    </section>
   )
 }

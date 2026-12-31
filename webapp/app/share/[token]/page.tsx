@@ -31,8 +31,10 @@ const readSharedChat = cache(async (token: string) => {
   }
 })
 
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   await connection()
+  // A dead or mistyped link shows the 404 page: its tab says so too, not "Shared chat".
+  if (!(await readSharedChat((await params).token))) return { title: await localizedTitle("Page not found") }
   return {
     // Never the chat's own title: a pasted link would show it in every preview.
     title: await localizedTitle("Shared chat"),

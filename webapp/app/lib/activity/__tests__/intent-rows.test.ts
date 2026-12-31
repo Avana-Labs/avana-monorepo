@@ -80,6 +80,15 @@ describe("in-flight intents in Activity", () => {
     ])
   })
 
+  // A Collect's only event names no wallet, so no indexed row ever stands for it: its row left Activity once confirmed.
+  it("keeps a Collect once confirmed: it is never indexed as a row", () => {
+    const { intentRows } = mergeInFlightIntents([intent(H1, "claimFees", "confirmed"), intent(H2, "claimFees", "indexed")], [])
+    expect(intentRows.map(({ txHash, status, label }) => ({ txHash, status, label }))).toEqual([
+      { txHash: H1, status: "confirmed", label: "Collect fees" },
+      { txHash: H2, status: "confirmed", label: "Collect fees" },
+    ])
+  })
+
   it("keeps a row for an approval next to its action's row", () => {
     const { intentRows } = mergeInFlightIntents(
       [intent(H3, "approve", "pending"), intent(H1, "swap", "pending")],

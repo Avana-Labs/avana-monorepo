@@ -71,6 +71,8 @@ export type UserAssetBalance = {
   ltvPct?: number
   /** An LP NFT no Avana market accepts: shown with a support request, never pledged. */
   unsupportedLp?: UnsupportedLp
+  /** LP rows: whether the pool's tick is inside the held NFTs' own ranges, when read. */
+  inRange?: boolean
 }
 
 export type UnsupportedLp = { chainId: number; venue: "uniswap-v2" | "uniswap-v3" | "uniswap-v4" | "slipstream"; pool: string | null }

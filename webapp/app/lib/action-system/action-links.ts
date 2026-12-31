@@ -11,15 +11,16 @@ import { ACTION_PAGE, ACTION_WORDS, readActionAddress, type ActionAddress } from
 import { rememberOpenedAction } from "./opened-from-app"
 
 /**
- * Pool names in action addresses. A pool is named by its market page's last part: the token on Earn
- * (`usdc`), the pair on Borrow and Loop (`gho-usdc`, `usdc-usdt-0.01`), a borrowable token (`gho`) when the link names
- * a token and no pool. Where two pools on one network share that name (one pair on two Spokes), the one on the newest
- * Uniswap version keeps it (`gho-usdc`) and each other adds its Spoke: the Uniswap version alone when that tells them
- * apart (`gho-usdc-v2`), else the Spoke's short name (`gho-v2-volatile`); two loops of one pool add the token they
- * borrow. The name with its own version (`gho-usdc-v4`) still opens the pool that keeps the plain one. Every band of
- * one pool shares its page, so it shares its name too; each band has a fixed ordinal, the band its page opens on first
- * and the others in id order (`/borrow/gho-usdc-0.01/pledge/3`), the same in every tab. A position or debt opens at its
- * band's address; a second one on one band takes an ordinal after the bands'.
+ * An action's address is its market's page with the action in the query (action-words.ts). Every band of one pool
+ * shares that page; a band other than the one the page opens on adds its `range` word: `full` or `custom` where the
+ * pool has one band of that kind, else the band's price range (`custom-0.99-1.01`). A second position or debt on one
+ * band adds `position=2`, the same in every tab that linked it.
+ *
+ * Older short addresses named a pool by its market page's last part (`/borrow/gho-usdc-0.01/pledge/3`): the token on
+ * Earn, the pair on Borrow and Loop, a borrowable token; where two pools on one network share that name, the one on the
+ * newest Uniswap version keeps it and each other adds its Spoke's version or short name, two loops of one pool the
+ * token they borrow. Their ordinal named a band (the page's first band, then the others in id order) or a position
+ * after the bands'. Those names are kept here so such a link still opens today's address.
  */
 
 type Named = { kind: MarketAddressKind; network: AddressNetwork; base: string; spoke: string | null; debt: string | null; path: string }
@@ -63,24 +64,56 @@ function plainOwner(group: readonly Named[]): number {
   return newest > 0 && versions.filter((version) => version === newest).length === 1 ? versions.indexOf(newest) : -1
 }
 
+/** A market page and its bands: the one it opens on first, then the others in id order. */
+type MarketPage = {
+  kind: MarketAddressKind
+  path: string
+  ids: string[]
+  /** Band id → its range word; none on a page of one band. */
+  rangeOf: Map<string, string>
+  /** Range word → band id. */
+  atRange: Map<string, string>
+}
+
 type SlugBook = {
+  /** `<kind>:<path>` → the page. */
+  pages: Map<string, MarketPage>
+  /** `<kind>:<id>` → its page's key. */
+  pageOf: Map<string, string>
   /** `<kind>:<id>` → its name. */
   slugOf: Map<string, string>
   /** `<product>:<network>:<name>` → the address it names. */
   atSlug: Map<string, { kind: MarketAddressKind; path: string; ids: string[] }>
-  /** `<kind>:<id>` → its band's ordinal and how many bands its pool has. */
-  bandsOf: Map<string, { ordinal: number; count: number }>
 }
 
 const byId = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true })
 
 let built: { version: number; book: SlugBook } | null = null
 
+/** Each band's range word on a page of several: its kind alone where the page has one band of that kind, else its own name. */
+function rangeWords(ids: readonly string[], labelOf: (id: string) => string | undefined): Map<string, string> {
+  const words = new Map<string, string>()
+  if (ids.length < 2) return words
+  const labels = ids.map((id) => labelOf(id) ?? "band")
+  const kinds = labels.map((label) => label.split("-")[0]!)
+  const taken = new Set<string>()
+  ids.forEach((id, index) => {
+    const base = kinds.filter((kind) => kind === kinds[index]).length === 1 ? kinds[index]! : labels[index]!
+    let word = base
+    for (let n = 2; taken.has(word); n += 1) word = `${base}-${n}`
+    taken.add(word)
+    words.set(id, word)
+  })
+  return words
+}
+
 function slugBook(): SlugBook {
   const version = marketAddressVersion()
   if (built?.version === version) return built.book
   const idsAt = new Map<string, { entry: Named; ids: string[] }>()
-  for (const { kind, id, path } of marketAddressEntries()) {
+  const labels = new Map<string, string>()
+  for (const { kind, id, path, range } of marketAddressEntries()) {
+    if (range) labels.set(`${kind}:${id}`, range)
     const entry = named(kind, path.toLowerCase())
     if (!entry) continue
     const key = `${kind}:${entry.path}`
@@ -93,12 +126,15 @@ function slugBook(): SlugBook {
     const key = `${PRODUCT_OF_KIND[held.entry.kind]}:${held.entry.network}:${held.entry.base}`
     groups.set(key, [...(groups.get(key) ?? []), held])
   }
-  const book: SlugBook = { slugOf: new Map(), atSlug: new Map(), bandsOf: new Map() }
-  for (const held of idsAt.values()) {
-    // The band the page opens on first, then the others in id order: the same ordinal for one band everywhere.
-    const opens = marketIdAt(held.entry.kind, held.entry.path)
+  const book: SlugBook = { pages: new Map(), pageOf: new Map(), slugOf: new Map(), atSlug: new Map() }
+  for (const [key, held] of idsAt) {
+    // The band the page opens on first, then the others in id order: the same order in every tab.
+    const { kind, path } = held.entry
+    const opens = marketIdAt(kind, path)
     held.ids.sort((a, b) => (a === opens ? -1 : b === opens ? 1 : byId(a, b)))
-    held.ids.forEach((id, index) => book.bandsOf.set(`${held.entry.kind}:${id}`, { ordinal: index + 1, count: held.ids.length }))
+    const rangeOf = rangeWords(held.ids, (id) => labels.get(`${kind}:${id}`))
+    book.pages.set(key, { kind, path, ids: held.ids, rangeOf, atRange: new Map([...rangeOf].map(([id, word]) => [word, id])) })
+    for (const id of held.ids) book.pageOf.set(`${kind}:${id}`, key)
   }
   const aliases: [string, { kind: MarketAddressKind; path: string; ids: string[] }][] = []
   for (const [key, members] of groups) {
@@ -144,7 +180,27 @@ export function actionSlugTarget(product: ActionProduct, network: AddressNetwork
   return { kind: held.kind, path: held.path, ids: held.ids, id: marketIdAt(held.kind, held.path) ?? held.ids[0]! }
 }
 
-/** The band an address's ordinal names on a pool with more than one, or null (an ordinal past the bands names a position). */
+/** The market page at `path` (as the book holds it, a Loop page's `?borrow=` included) with its bands, or null. */
+export function actionMarketPage(kind: MarketAddressKind, path: string): ActionSlugTarget | null {
+  const page = slugBook().pages.get(`${kind}:${path.toLowerCase()}`)
+  if (!page) return null
+  return { kind, path: page.path, ids: page.ids, id: marketIdAt(kind, page.path) ?? page.ids[0]! }
+}
+
+/** The band a range word names on a page's pool, or null. */
+export function actionBandOfRange(target: Pick<ActionSlugTarget, "kind" | "path">, range: string | null | undefined): string | null {
+  if (!range) return null
+  return slugBook().pages.get(`${target.kind}:${target.path.toLowerCase()}`)?.atRange.get(range.toLowerCase()) ?? null
+}
+
+/** A band's range word, or null for a page of one band. */
+export function actionRangeOf(kind: MarketAddressKind, id: string): string | null {
+  const book = slugBook()
+  const key = book.pageOf.get(`${kind}:${id.toLowerCase()}`)
+  return (key && book.pages.get(key)?.rangeOf.get(id.toLowerCase())) || null
+}
+
+/** The band an older address's ordinal names on a pool with more than one, or null (an ordinal past the bands names a position). */
 export function actionBandAt(target: Pick<ActionSlugTarget, "kind" | "ids">, ordinal: number | null | undefined): string | null {
   if (!ordinal || target.kind === "asset" || target.ids.length < 2 || ordinal > target.ids.length) return null
   return target.ids[ordinal - 1] ?? null
@@ -169,7 +225,7 @@ const SHOWN = ["amount", "leverage"] as const
 
 type Held = {
   states: Map<string, ActionLinkState>
-  /** `<address without ordinal>` (with `#<band>` on a pool of several bands) → the positions or debts holding it, in the order they were met. */
+  /** `<market page>|<word>|<range>` → the positions or debts linked there, in the order they were met. */
   holders: Map<string, string[]>
 }
 /** The links written in this tab, by the network and wallet they were written for. */
@@ -301,14 +357,6 @@ function wordOf(product: ActionProduct, kind: ActionKind, state: ActionLinkState
   return word
 }
 
-/** The band a link names on a pool with more than one, with its ordinal, or null. */
-function bandOf(product: ActionProduct, market: string | undefined): { ordinal: number; count: number } | null {
-  const kind: MarketAddressKind | null = product === "borrow" ? "pool" : product === "loop" ? "loop" : null
-  if (!kind || !market) return null
-  const band = slugBook().bandsOf.get(`${kind}:${market.toLowerCase()}`)
-  return band && band.count > 1 ? band : null
-}
-
 /** Where `identity` stands among the positions or debts linked under `key`, adding it if new. */
 function claim(key: string, identity: string): number {
   const { holders } = heldIn(scope)
@@ -317,16 +365,44 @@ function claim(key: string, identity: string): number {
   return (holders.get(key) ?? []).indexOf(identity)
 }
 
-function slugOfLink(product: ActionProduct, state: ActionLinkState): string | null {
-  if (product === "lend") return (state.market && actionSlugOf("earn", state.market)) || (state.asset && actionSlugOf("earn", state.asset)) || null
-  if (product === "loop") return state.market ? actionSlugOf("loop", state.market) : null
-  if (product === "borrow") return (state.market && actionSlugOf("pool", state.market)) || (!state.market && state.asset && actionSlugOf("asset", state.asset)) || null
+type LinkedMarket = { kind: MarketAddressKind; id: string; path: string }
+
+/** The market page a link's ids name, or null while the book does not know it. */
+function marketOfLink(product: ActionProduct, state: ActionLinkState): LinkedMarket | null {
+  const book = slugBook()
+  const at = (kind: MarketAddressKind, id: string | undefined): LinkedMarket | null => {
+    if (!id) return null
+    const key = book.pageOf.get(`${kind}:${id.toLowerCase()}`)
+    const page = key ? book.pages.get(key) : undefined
+    return page ? { kind, id: id.toLowerCase(), path: page.path } : null
+  }
+  if (product === "lend") return at("earn", state.market) ?? at("earn", state.asset)
+  if (product === "loop") return at("loop", state.market)
+  if (product === "borrow") return state.market ? at("pool", state.market) : at("asset", state.asset)
   return null
 }
 
+/** A market page's address for an action: the page's own query (a Loop page's `borrow`), the action, band, position, then the rest. */
+function marketActionHref(path: string, word: string, range: string | null, position: number | null, shown: URLSearchParams): string {
+  const [pathname, own = ""] = path.split("?")
+  const query = new URLSearchParams(own)
+  query.set("action", word)
+  if (range) query.set("range", range)
+  if (position) query.set("position", String(position))
+  for (const [key, value] of shown) if (!query.has(key)) query.set(key, value)
+  return `${pathname}?${query.toString()}`
+}
+
+/** The range word of a band other than the one its page opens on. */
+function rangeOfLinked(market: LinkedMarket): string | null {
+  const opens = marketIdAt(market.kind, market.path)
+  return market.id === opens ? null : actionRangeOf(market.kind, market.id)
+}
+
 /**
- * An action's readable address for a link with these params (`market`, `asset`, `position`, `debt`, `return`,
- * `amount`, `leverage`). The ids stay out of the address: the link keeps them in this tab for the page it opens.
+ * An action's address for a link with these params (`market`, `asset`, `position`, `debt`, `return`, `amount`,
+ * `leverage`): its market's page with the action in the query. The ids stay out of the address: the link keeps them in
+ * this tab for the page it opens.
  */
 export function readableActionPath(product: ActionProduct, kind: ActionKind, params: Record<string, string> = {}): string {
   const state: ActionLinkState = {}
@@ -336,26 +412,27 @@ export function readableActionPath(product: ActionProduct, kind: ActionKind, par
     if ((HIDDEN as readonly string[]).includes(key)) state[key as keyof ActionLinkState] = value
     else shown.set(key, value)
   }
-  const slug = slugOfLink(product, state)
+  const market = marketOfLink(product, state)
+  const word = wordOf(product, kind, state)
   // An id the book does not know stays as it was asked for (an answer's `asset=usdc`, a market listed since the page
-  // loaded): the page reads it as before, and the address needs no ordinal, which only a named pool's routes serve.
-  if (state.asset && !slug && !state.market && product !== "rewards") shown.set("asset", state.asset)
-  if (state.market && !slug && product !== "rewards") shown.set("market", state.market)
-  const base = [`/${ACTION_PAGE[product]}`, slug, wordOf(product, kind, state)].filter(Boolean).join("/")
-  const search = shown.size ? `?${shown.toString()}` : ""
-  const band = slug ? bandOf(product, state.market) : null
-  let path = band && band.ordinal > 1 ? `${base}/${band.ordinal}` : base
-  if (typeof window === "undefined" || Object.keys(state).length === 0) return `${path}${search}`
-  const identity = slug ? (state.position ?? state.debt) : undefined
-  if (identity && band) {
-    // The first position on a band opens at the band's address; another one on it after every band's ordinal.
-    if (claim(`${base}#${band.ordinal}`, identity) > 0) path = `${base}/${band.count + claim(`${base}#more`, identity) + 1}`
-  } else if (identity) {
-    const at = claim(base, identity)
-    if (at > 0) path = `${base}/${at + 1}`
+  // loaded), on the action's short address: the page reads it as before.
+  if (!market && product !== "rewards") {
+    if (state.asset && !state.market) shown.set("asset", state.asset)
+    if (state.market) shown.set("market", state.market)
   }
-  hold(actionLinkKey(`${path}${search}`), state)
-  return `${path}${search}`
+  let href: string
+  if (!market) {
+    href = `/${ACTION_PAGE[product]}/${word}${shown.size ? `?${shown.toString()}` : ""}`
+  } else {
+    const range = rangeOfLinked(market)
+    const identity = typeof window === "undefined" ? undefined : (state.position ?? state.debt)
+    // The first position on a band opens at the band's address; another one on it adds its place.
+    const at = identity ? claim(`${market.path}|${word}|${range ?? ""}`, identity) : 0
+    href = marketActionHref(market.path, word, range, at > 0 ? at + 1 : null, shown)
+  }
+  if (typeof window === "undefined" || Object.keys(state).length === 0) return href
+  hold(actionLinkKey(href), state)
+  return href
 }
 
 /** A link written before addresses were readable (`/actions/repay?market=…&debt=…&return=…`), as today's. */
@@ -365,21 +442,52 @@ export function readableOldActionHref(product: ActionProduct, kind: ActionKind, 
   return readableActionPath(product, kind, params)
 }
 
-export type ResolvedActionLink = ActionAddress & { query: URLSearchParams }
-
-/**
- * The params an action address opens with, the way the action pages read them (`market`, `asset`, `position`, `debt`,
- * `return`, `amount`, `leverage`): what its link carries, else its pool on `network`.
- */
-export function resolveActionLink(href: string, network: AddressNetwork | null): ResolvedActionLink | null {
-  const address = readActionAddress(href)
-  if (!address) return null
-  const url = new URL(href, "https://avana.local")
+const shownOf = (url: URL) => {
   const query = new URLSearchParams()
   for (const key of SHOWN) {
     const value = url.searchParams.get(key)
     if (value) query.set(key, value)
   }
+  return query
+}
+
+/**
+ * Today's address of an older short one (`/borrow/gho-usdc-0.01/repay/3`): what the link carried in this tab, else its
+ * pool on `network`, the band its ordinal named; an ordinal past the bands names a position this tab no longer knows,
+ * so its address asks which one (`position=2`). Null for any other address, or a pool `network` does not list.
+ */
+export function todayActionHref(href: string, network: AddressNetwork | null): string | null {
+  const address = readActionAddress(href)
+  if (!address?.slug) return null
+  const url = new URL(href, "https://avana.local")
+  const shown = shownOf(url)
+  const params: Record<string, string> = Object.fromEntries(shown)
+  const state = actionLinkState(href)
+  if (state) return readableActionPath(address.product, address.kind, { ...params, ...state })
+  const target = network ? actionSlugTarget(address.product, network, address.slug) : null
+  if (!target) return null
+  const asked = url.searchParams.get("asset")
+  if (address.ordinal) {
+    const band = actionBandAt(target, address.ordinal)
+    if (!band) return marketActionHref(target.path, address.word, null, 2, shown)
+    params.market = band
+  } else if (target.kind === "asset") params.asset = target.id
+  else params.market = target.id
+  if (target.kind === "pool" && asked) params.asset = assetInPoolSpoke(target.path, asked) ?? asked
+  return readableActionPath(address.product, address.kind, params)
+}
+
+export type ResolvedActionLink = ActionAddress & { query: URLSearchParams }
+
+/**
+ * The params an action address opens with, the way the action pages read them (`market`, `asset`, `position`, `debt`,
+ * `return`, `amount`, `leverage`): what its link carries, else its market page's band on `network`.
+ */
+export function resolveActionLink(href: string, network: AddressNetwork | null): ResolvedActionLink | null {
+  const address = readActionAddress(href)
+  if (!address) return null
+  const url = new URL(href, "https://avana.local")
+  const query = shownOf(url)
   const state = actionLinkState(href)
   if (state) {
     for (const [key, value] of Object.entries(state)) if (value) query.set(key, value)
@@ -387,6 +495,17 @@ export function resolveActionLink(href: string, network: AddressNetwork | null):
   }
   const asked = url.searchParams.get("asset")
   if (asked) query.set("asset", asked)
+  if (address.market) {
+    const page = actionMarketPage(address.market.kind, address.market.path)
+    // Another network's page, or a position this tab never linked to: the page asks which.
+    if (!page || (network && address.market.path.split("/")[2] !== network) || address.position) return { ...address, query }
+    const band = address.range ? actionBandOfRange(page, address.range) : page.id
+    if (!band) return { ...address, query }
+    if (page.kind === "asset") query.set("asset", band)
+    else query.set("market", band)
+    if (page.kind === "pool" && asked) query.set("asset", assetInPoolSpoke(page.path, asked) ?? asked)
+    return { ...address, query }
+  }
   const market = url.searchParams.get("market")
   if (market && !address.slug) query.set("market", market)
   const target = address.slug && network ? actionSlugTarget(address.product, network, address.slug) : null

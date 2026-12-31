@@ -11,6 +11,7 @@ import {
   onBorrowPositionsRefresh,
   onChainBorrowAccountsChange,
   onPledgeableLpsChange,
+  rememberConfirmedPledge,
   requestBorrowPositionsRefresh,
 } from "@/app/lib/borrow-system/chain-refs"
 import type { LoopExecutionDeps, LoopLiveReads } from "./chain"
@@ -32,6 +33,8 @@ export type LoopSessionAdapter = {
   readPositions(walletId: string, markets: readonly LoopMarket[]): Promise<LoopPosition[]>
   /** The chain reads `loop.position` takes for a position's cash flow, and the position's LPVault. */
   readLive(walletId: string, market: LoopMarket, position: LoopPosition): Promise<LoopLiveReads | null>
+  /** The gas of the calls `executeTransaction` would send for `reviewed`, read from the chain without sending anything. */
+  estimateGas?(intent: LoopIntent, reviewed: LoopReviewedCall): Promise<number | null>
   /** Sandbox only: the USD value the wallet can pledge to open a loop in a market where it has no position. Chain loops run on an NFT already pledged in Borrow and have no such budget. */
   openingBudgetUsd?(walletId: string, market: LoopMarket): number | null
 }
@@ -62,7 +65,10 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
         wallet: viem.connectedLoopWallet,
         callMode: walletCallMode,
         market: (slug) => marketsRef.current.find((market) => market.id === slug) ?? null,
-        onConfirmed: requestBorrowPositionsRefresh,
+        onConfirmed: (pledgedMarket, wallet) => {
+          if (pledgedMarket && wallet) rememberConfirmedPledge(wallet, pledgedMarket)
+          requestBorrowPositionsRefresh()
+        },
         lps: pledgeableLps,
       }
       return { chain, deps }
@@ -77,6 +83,21 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
         const { chain, deps } = await load()
         const wallet: LoopExecutionDeps["wallet"] = (chainId, options) => deps.wallet(chainId, { ...options, follower: follow?.follower })
         return chain.executeLoopReviewed({ ...deps, wallet }, intent, reviewed)
+      },
+      estimateGas: async (intent, reviewed) => {
+        if (!isAddress(intent.walletId, { strict: false })) return null
+        const [{ chain, deps }, { liveActionGasUnits }, { sendCallMode }] = await Promise.all([
+          load(),
+          import("@/app/lib/routers/live-gas"),
+          import("@/app/lib/routers/atomic-batch"),
+        ])
+        return liveActionGasUnits({
+          account: intent.walletId,
+          run: (wallet) => chain.executeLoopReviewed({ ...deps, wallet }, intent, reviewed),
+          chain: deps.chain,
+          // Only a Loop open that pledges its NFT sends a batch; every other Loop action is one transaction.
+          callMode: (chainId) => (reviewed.pledge ? sendCallMode(chainId, "action") : Promise.resolve(null)),
+        })
       },
       readPositions: async (wallet, list) => (await import("./chain")).readLoopPositions(pageReads, wallet, list),
       readLive: async (wallet, market, position) =>
@@ -116,7 +137,7 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
   }, [injected, readAgain, walletId])
   useEffect(() => onPledgeableLpsChange(readAgain), [readAgain])
 
-  // The Sandbox rebuilds its adapter on every price and position change: the list empties for a new wallet or another kind of session only, never for a new adapter (the loops blinked to "Open a loop" and back).
+  // The Sandbox rebuilds its adapter on every price and position change: the list empties for a new wallet or another kind of session only, never for a new adapter (the loops blinked to "Open a position" and back).
   const simulated = Boolean(injected)
   useEffect(() => {
     const copy = simulated || !isAddress(walletId) ? null : readDeviceCopy<LoopPosition[]>(DEVICE_COPY, walletId)
@@ -173,6 +194,10 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
   const readLive = useCallback(
     (market: LoopMarket, position: LoopPosition) => adapter.readLive(walletId, market, position),
     [adapter, walletId],
+  )
+  const estimateNetworkGas = useMemo(
+    () => (adapter.estimateGas ? (intent: LoopIntent, reviewed: LoopReviewedCall) => adapter.estimateGas!(intent, reviewed) : undefined),
+    [adapter],
   )
   const openingBudgetUsd = useCallback(
     (market: LoopMarket) => adapter.openingBudgetUsd?.(walletId, market) ?? null,
@@ -236,6 +261,7 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
       readLive,
       openingBudgetUsd,
       executeTransaction,
+      estimateNetworkGas,
     }),
     [
       walletId,
@@ -251,6 +277,7 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
       readLive,
       openingBudgetUsd,
       executeTransaction,
+      estimateNetworkGas,
     ],
   )
 }

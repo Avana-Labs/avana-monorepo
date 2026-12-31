@@ -12,20 +12,28 @@ type AskAINetwork = "sandbox" | "sepolia"
 const PROJECT_PAGE = 30
 
 // Projects are layered on the chat list: a backend without them (or a failed read) leaves the list as it was, never blank.
-class ProjectsBoundary extends React.Component<{ children: React.ReactNode }, { errored: boolean }> {
+class ProjectsBoundary extends React.Component<{ children: React.ReactNode; onError?: () => void }, { errored: boolean }> {
   state = { errored: false }
   static getDerivedStateFromError() {
     return { errored: true }
+  }
+  componentDidCatch() {
+    this.props.onError?.()
   }
   render() {
     return this.state.errored ? null : this.props.children
   }
 }
 
+/**
+ * One project list on every network. The network still goes along: a backend from before the one list needs it,
+ * and without it the read fails and Projects vanish from the sidebar until both are deployed.
+ */
 function ProjectsQuery({ network, onData }: { network: AskAINetwork; onData: (rows: AskAIProjectSummary[]) => void }) {
   const rows = useQuery(api.askAI.listProjects, { network })
   React.useEffect(() => {
-    if (rows) onData(rows.map((row) => ({ projectId: String(row.projectId), name: row.name })))
+    // Only a list: anything else (a backend from before Projects) leaves the sidebar as it was.
+    if (Array.isArray(rows)) onData(rows.map((row) => ({ projectId: String(row.projectId), name: row.name })))
   }, [rows, onData])
   return null
 }
@@ -58,9 +66,12 @@ function ProjectChatsQuery({
   return null
 }
 
+/** `network` is only where a new project is made: the list is the same on every network. */
 export function useAskAIProjects(network: AskAINetwork) {
-  const [listed, setListed] = React.useState<{ network: AskAINetwork; rows: AskAIProjectSummary[] } | null>(null)
-  const [expanded, setExpanded] = React.useState<{ network: AskAINetwork; ids: string[] }>({ network, ids: [] })
+  const [projects, setProjects] = React.useState<AskAIProjectSummary[] | undefined>(undefined)
+  const [projectsFailed, setProjectsFailed] = React.useState(false)
+  const onProjectsError = React.useCallback(() => setProjectsFailed(true), [])
+  const [expanded, setExpanded] = React.useState<string[]>([])
   const [chats, setChats] = React.useState<Record<string, AskAIProjectChats>>({})
   const loadMoreRef = React.useRef(new Map<string, () => void>())
   const [draftProjectId, setDraftProjectId] = React.useState<string | null>(null)
@@ -71,25 +82,20 @@ export function useAskAIProjects(network: AskAINetwork) {
   const deleteProject = useMutation(api.askAI.deleteProject)
   const moveThread = useMutation(api.askAI.moveThreadToProject)
 
-  const onProjects = React.useCallback((rows: AskAIProjectSummary[]) => setListed({ network, rows }), [network])
+  const onProjects = React.useCallback((rows: AskAIProjectSummary[]) => setProjects(rows), [])
   const onChats = React.useCallback((projectId: string, next: AskAIProjectChats, loadMore: () => void) => {
     loadMoreRef.current.set(projectId, loadMore)
     setChats((current) => ({ ...current, [projectId]: next }))
   }, [])
 
-  const projects = listed?.network === network ? listed.rows : undefined
   const expandedIds = React.useMemo(
-    () => (expanded.network === network ? expanded.ids.filter((id) => projects?.some((p) => p.projectId === id)) : []),
-    [expanded, network, projects],
+    () => expanded.filter((id) => projects?.some((p) => p.projectId === id)),
+    [expanded, projects],
   )
   const onExpandProject = React.useCallback(
     (projectId: string, open: boolean) =>
-      setExpanded((current) => {
-        const ids = current.network === network ? current.ids : []
-        const next = open ? (ids.includes(projectId) ? ids : [...ids, projectId]) : ids.filter((id) => id !== projectId)
-        return { network, ids: next }
-      }),
-    [network],
+      setExpanded((ids) => (open ? (ids.includes(projectId) ? ids : [...ids, projectId]) : ids.filter((id) => id !== projectId))),
+    [],
   )
 
   const setDraft = React.useCallback((projectId: string | null) => {
@@ -104,7 +110,7 @@ export function useAskAIProjects(network: AskAINetwork) {
 
   const source = (
     <>
-      <ProjectsBoundary key={`projects-${network}`}>
+      <ProjectsBoundary onError={onProjectsError}>
         <ProjectsQuery network={network} onData={onProjects} />
       </ProjectsBoundary>
       {expandedIds.map((projectId) => (
@@ -122,6 +128,7 @@ export function useAskAIProjects(network: AskAINetwork) {
     setDraftProject: setDraft,
     listProps: {
       projects,
+      projectsLoading: projects === undefined && !projectsFailed,
       projectChats: chats,
       expandedProjectIds: expandedIds,
       draftProjectId,

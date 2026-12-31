@@ -4,6 +4,8 @@ import { formatActionUsd } from "@/app/lib/action-system/formatters"
 import { formatPercent, formatTokenAmount } from "@/app/lib/format"
 import { formatNumber } from "@/app/lib/currency/format"
 import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
+import { compactUnit } from "@/app/lib/compact-unit"
+import { getCompactNumbers } from "@/app/lib/currency/active-rate"
 
 const number = (value: unknown, suffix = "") => {
   const n = aaveNumber(value)
@@ -26,7 +28,17 @@ const compactDollars = (value: unknown) => {
   const n = aaveNumber(value)
   return n === undefined ? "Unavailable" : formatCompactUsd(n)
 }
-const capitalized = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
+/** A vote count as the app's other large figures read: compact ("383.24K AAVE"), or whole when compact numbers are off. */
+const votes = (value: unknown) => {
+  const n = aaveNumber(value)
+  if (n === undefined) return "Unavailable"
+  const unit = getCompactNumbers() ? compactUnit(Math.abs(n), 2) : null
+  const figure = unit
+    ? `${formatNumber(n / unit.divisor, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${unit.suffix}`
+    : formatNumber(Math.round(n), { maximumFractionDigits: 0 })
+  return `${figure} AAVE`
+}
+const capitalized =(word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 
 const metricNames: Record<string, string> = {
   suppliedUsd: "Deposits",
@@ -132,7 +144,8 @@ export function buildAaveCard(
       kind: "market",
       title: "Aave governance (live)",
       metrics: [],
-      columns: ["Proposal", "Status", "Quorum (AAVE)", "Quorum met", "For (AAVE)", "Against (AAVE)"],
+      // The votes first, each figure with its unit, as other cards' second lines read ("Deposits $1.00M / Utilization 53.29%").
+      columns: ["Proposal", "Status", "For", "Against", "Quorum", "Quorum met"],
       rows: proposals
         .filter((proposal) => proposal.proposalId)
         .map((proposal) => ({
@@ -140,10 +153,10 @@ export function buildAaveCard(
           cells: [
             `#${proposal.proposalId} ${aavePlainText(proposal.title, 200)}`,
             capitalized(aavePlainText(proposal.state, 30)),
-            number(proposal.quorum),
+            votes(proposal.votesFor),
+            votes(proposal.votesAgainst),
+            votes(proposal.quorum),
             bool(proposal.quorumMet),
-            number(proposal.votesFor),
-            number(proposal.votesAgainst),
           ],
         })),
     }
@@ -232,6 +245,31 @@ export function buildAaveCard(
         id: String(i),
         cells: [aavePlainText(row.label ?? row.name, 100), pct(row.maxLtvPct), pct(row.liquidationThresholdPct)],
       })),
+    }
+  }
+  if (kind === "aave_hubs") {
+    // One row per hub, never a flat list of every hub's every figure. A reply that writes its own table keeps it, and
+    // this card then stays out (a card with rows never repeats the reply's table).
+    const hubs = (Array.isArray(p.data) ? aaveRows(p.data) : aaveRows(data.hubs)).filter(
+      (row) => aaveNumber(row.suppliedUsd) !== undefined || aaveNumber(row.borrowedUsd) !== undefined,
+    )
+    if (hubs.length) {
+      return {
+        ...base,
+        kind: "market",
+        title: "Aave v4 hubs (live)",
+        metrics: [],
+        columns: ["Hub", "Deposits", "Borrowed", "Utilization"],
+        rows: hubs.slice(0, 20).map((row, i) => ({
+          id: String(i),
+          cells: [
+            aavePlainText(row.name ?? row.marketName, 80) || `Hub ${i + 1}`,
+            compactDollars(row.suppliedUsd),
+            compactDollars(row.borrowedUsd),
+            pct(row.utilizationPct),
+          ],
+        })),
+      }
     }
   }
   const metrics = metricsIn(p.data, "", 0, kind === "aave_preview" ? ownMoney : compactDollars)

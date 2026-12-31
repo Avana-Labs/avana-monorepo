@@ -100,7 +100,7 @@ describe("buildSandboxSnapshot", () => {
       },
     ])
     expect(snapshot.loops).toHaveLength(1)
-    expect(snapshot.loops[0]).toMatchObject({ pair: "Stable Loop · USDC/USDT", collateralUsd: 4_000, debtUsd: 1_000, debtSymbol: "GHO", leverage: 1.33 })
+    expect(snapshot.loops[0]).toMatchObject({ pair: "Stable Leverage · USDC/USDT", collateralUsd: 4_000, debtUsd: 1_000, debtSymbol: "GHO", leverage: 1.33 })
     // No debt, no health factor: left out, never sent as null or Infinity.
     expect(snapshot.loops[0]?.healthFactor).toBeUndefined()
   })
@@ -114,7 +114,7 @@ describe("buildSandboxSnapshot", () => {
     ] as unknown as SandboxSnapshotInput["loops"]
     const snapshot = buildSandboxSnapshot(input({ loops }))
     const loop = snapshot.loops[0]!
-    expect(loop.spoke).toBe("Uniswap v4 Loop Stable")
+    expect(loop.spoke).toBe("Uniswap v4 Leverage Stable")
     expect(loop.riskPremiumPct).toBeGreaterThan(0)
     expect(loop.borrowApyPct! + loop.riskPremiumPct!).toBeCloseTo(6.32, 6)
     for (const older of [snapshotBeforeStanding(snapshot), snapshotForOlderBackend(snapshot)])
@@ -158,14 +158,13 @@ describe("the wallet's unpledged LPs", () => {
       ["USDC / WETH", "Uniswap v4", 2_500],
       ["USDC / USDT", "Uniswap v4 Stable", 1_979.715],
     ])
-    // One factor for both limits: the health factor of 1.10 sets it.
-    expect(rows[1]!.canBorrowUsd).toBeCloseTo((1_979.715 * 0.9) / 1.1, 5)
-    // A higher liquidation threshold: the Max LTV sets it, never Max LTV / 1.10.
-    expect(rows[0]!.canBorrowUsd).toBeCloseTo(2_500 * 0.775, 5)
+    // Never above the Max LTV the page shows times the value (81% and 77%, rounded down).
+    expect(rows[1]!.canBorrowUsd).toBeCloseTo(1_979.715 * 0.81, 5)
+    expect(rows[0]!.canBorrowUsd).toBeCloseTo(2_500 * 0.77, 5)
     // Each market's Max LTV goes with it, as the Borrow page shows it (min of the factor and the threshold / 1.10, rounded down), so "my safest LP" can be read.
     expect(rows.map((row) => row.maxLtvPct)).toEqual([77, 81])
     expect(buildSandboxSnapshot(input({ walletLps: rows })).walletLps!.map((row) => row.maxLtvPct)).toEqual([77, 81])
-    expect(buildSandboxSnapshot(input({ walletLps: rows })).walletLpTotals!.canBorrowUsd).toBeCloseTo(2_500 * 0.775 + (1_979.715 * 0.9) / 1.1, 5)
+    expect(buildSandboxSnapshot(input({ walletLps: rows })).walletLpTotals!.canBorrowUsd).toBeCloseTo(2_500 * 0.77 + 1_979.715 * 0.81, 5)
     expect(walletLpRows(state, null)).toEqual([])
     // Sent rounded as the pages show it: the server's cut of the raw value read a cent low in a reply.
     const sent = buildSandboxSnapshot(input({ walletLps: [{ ...rows[1]!, valueUsd: 10_316.2064 }] })).walletLps!

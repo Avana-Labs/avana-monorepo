@@ -80,7 +80,7 @@ function buildScaleTicks(min: number, max: number, count = SCALE_TICK_COUNT): nu
   })
 }
 
-/** The Avana-cyan fill's opacity at the track's start; it rises to full cyan where the fill ends, at the thumb. */
+/** The Avana-purple fill's opacity at the track's start; it rises to full purple where the fill ends, at the thumb. */
 const FILL_START_ALPHA = 0.4
 
 export type LeverageSegment = { fill: number; startAlpha: number; endAlpha: number }
@@ -98,9 +98,9 @@ export function leverageSegments(markCount: number, fillFraction: number): Lever
   })
 }
 
-const cyan = (alpha: number) => `hsl(var(--brand) / ${Math.round(alpha * 1000) / 1000})`
+const purple = (alpha: number) => `hsl(var(--brand) / ${Math.round(alpha * 1000) / 1000})`
 
-/** A slider in Robinhood's pattern: a segmented track with gaps at its marks, the filled segments in one Avana-cyan gradient from light to full cyan and the rest grey, and a large round cyan thumb holding the value in white, ringed in the page colour. */
+/** A slider in Robinhood's pattern: a segmented track with gaps at its marks, the filled segments in one Avana-purple gradient from light to full purple and the rest grey, and a large round purple thumb holding the value in white, ringed in the page colour. */
 export function ActionLeverageRuler({
   value,
   onChange,
@@ -210,7 +210,7 @@ export function ActionLeverageRuler({
                     className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-150 ease-out motion-reduce:transition-none"
                     style={{
                       width: `${segment.fill * 100}%`,
-                      backgroundImage: `linear-gradient(to right, ${cyan(segment.startAlpha)}, ${cyan(segment.endAlpha)})`,
+                      backgroundImage: `linear-gradient(to right, ${purple(segment.startAlpha)}, ${purple(segment.endAlpha)})`,
                     }}
                   />
                 ) : null}

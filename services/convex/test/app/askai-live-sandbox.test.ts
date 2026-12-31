@@ -189,6 +189,11 @@ describe("3: Borrow and Loop cards", () => {
     const markets = [{ pair: "Stable Loop · USDC / USDT", marketId: "usdc-usdt--usdt", held: false }]
     expect(loopProposal(question, markets)?.proposal).toMatchObject({ marketId: "usdc-usdt--usdt", leverage: "2" })
     expect(isLoopRequest("What is a 2x loop on a stable pair?")).toBe(false)
+    // The product's name today reads the same way.
+    expect(isLoopRequest("Open a 2x leverage on USDC / USDT with 1,000 USDC")).toBe(true)
+    expect(isLoopRequest("Leverage ETH / GHO at 2x")).toBe(true)
+    expect(isLoopRequest("How does Leverage work?")).toBe(false)
+    expect(isLoopRequest("What is a 2x leverage on a stable pair?")).toBe(false)
   })
 
   it("tells every answer without a card that none is shown", () => {

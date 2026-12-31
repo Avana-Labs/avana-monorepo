@@ -155,6 +155,19 @@ async function priceNewSession(engine: SandboxEngine, stocks: Promise<PriceRows>
   return repriceFrom(engine, engine.runMutation("prices:upsertPrices", { rows }), stocks)
 }
 
+/**
+ * A restored session's token prices before its first read: the page's own, as a new session's. Its saved quotes are
+ * older than the page's, and every figure the page had drawn moved once they were read.
+ */
+async function pricePersistedSession(engine: SandboxEngine) {
+  const rows = await pagePriceRows(canonicalPriceMap(), Date.now())
+  if (rows.length === 0) return
+  const { written } = (await engine.runMutation("prices:upsertPrices", { rows })) as { written: number }
+  if (written === 0) return
+  await engine.runMutation("prices:refreshPoolLpPrices", {}).catch(() => undefined)
+  await liquidateUnhealthy(engine)
+}
+
 const withTimeout = (promise: Promise<unknown>, ms: number) =>
   Promise.race([promise, new Promise((resolve) => setTimeout(resolve, ms))])
 
@@ -201,6 +214,8 @@ export function getSandboxEngine(): Promise<SandboxEngine> {
       beforeClaim: (fresh) =>
         withTimeout(priceNewSession(fresh, stocks ?? stockPriceRows(Date.now())), BOOT_PRICE_WAIT_MS).then(() => undefined),
     })
+
+    if (persisted) await withTimeout(pricePersistedSession(engine).catch(() => undefined), BOOT_PRICE_WAIT_MS)
 
     const saver = createIdleSaver(() => persist(engine, PERSIST_VERSION), PERSIST_DEBOUNCE_MS, PERSIST_IDLE_TIMEOUT_MS)
     engine.subscribe(() => saver.schedule())

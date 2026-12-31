@@ -265,7 +265,7 @@ function AccountPanelValue({ walletId, walletAddress }: { walletId: string; wall
 
 function AccountPanelActivity() {
   const { walletId, rows } = useSessionActivityRows()
-  return <RecentActivity rows={rows} walletId={walletId} maxRows={8} variant="panel" />
+  return <RecentActivity rows={rows} walletId={walletId} maxRows={4} variant="panel" />
 }
 
 export function AccountPanelData({ slots }: { slots: readonly AccountPanelSlot[] }) {

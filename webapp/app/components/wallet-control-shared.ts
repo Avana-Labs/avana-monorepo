@@ -7,7 +7,7 @@ export type WalletControlSize = "mobile" | "desktop"
 
 export const WALLET_CTA_LABEL: Record<WalletControlSize, string> = { mobile: "Get Started", desktop: "Get Started" }
 
-/** The wallet control's width cap, shared by every state: Connect (Get Started on phones), Sign in, Wrong network, the connected wallet's avatar, short address and chevron, and the Sandbox's chip. */
+/** The wallet control's width cap, shared by every state: Connect (Get Started on phones), Sign in, Wrong network, the connected wallet's avatar, short address and chevron. The Sandbox's desktop chip carries words, not an address: it has no cap, shows whole on one line where the row has room, and takes two lines where it does not. */
 export const WALLET_TRIGGER_WIDTH: Record<WalletControlSize, string> = {
   desktop: "max-w-[160px]",
   mobile: "max-w-[124px] sm:max-w-[160px]",
@@ -24,7 +24,7 @@ function addressRandom(address: string): () => number {
   }
 }
 
-const AVATAR_PIXELS = ["#01AAD0", "#50D7F0", "#0078AA", "#78E6FA", "#00BEC8", "#3C96E6"] as const
+const AVATAR_PIXELS = ["#978EFF", "#BAB7FF", "#6F63E8", "#D6D3FF", "#A99FFF", "#8579FF"] as const
 const AVATAR_ACCENTS = ["#FFB547", "#7C5CFF", "#FF6B8A", "#2BD99F"] as const
 
 function towardWhite(hex: string, share: number): string {
@@ -67,6 +67,9 @@ export function truncateAddress(address: string): string {
   return shortAddress(address)
 }
 
+/** The desktop wallet slot's least width: the Sandbox chip's and the Get Started button's, so one never shifts the header against the other. */
+export const WALLET_SLOT_MIN = "min-w-[120px]"
+
 export const WALLET_CTA_BUTTON = { variant: "outline", size: "sm" } as const
 
 export function walletButtonClasses(size: WalletControlSize) {
@@ -78,9 +81,10 @@ export function walletButtonClasses(size: WalletControlSize) {
     width,
   )
   // The pre-connect CTA ("Get Started" / "Sign in"): the shared Button's own gray secondary look (WALLET_CTA_BUTTON), made fuller: 36px tall, 14px medium words, on phones and desktop alike.
+  // On desktop it is at least as wide as the Sandbox chip, so switching networks never moves the header's icons.
   const cta = cn(
     "h-9 shrink-0 truncate !rounded-full px-4 text-[14px] font-medium",
-    size === "mobile" && "max-[359px]:px-3 max-[359px]:text-[13px]",
+    size === "mobile" ? "max-[359px]:px-3 max-[359px]:text-[13px]" : WALLET_SLOT_MIN,
     width,
   )
   // On a phone a signed-in wallet (and the Sandbox's) is its avatar alone in a round frame, like the header's other round buttons (header B); the account panel names it.
@@ -96,14 +100,13 @@ export function walletButtonClasses(size: WalletControlSize) {
   return {
     base,
     cta,
-    // Hover (and an open panel) lays the light gray surface hover behind it, never cyan, in both themes.
+    // Hover (and an open panel) lays the light gray surface hover behind it, never purple, in both themes.
     chip:
       size === "mobile"
         ? avatarOnly
         : cn(
-            "group/account inline-flex h-8 shrink-0 items-center justify-end gap-1.5 rounded-md px-2 font-sans text-[13px] font-normal",
+            "group/account inline-flex h-8 items-center justify-end gap-1.5 rounded-md px-2 font-sans text-[13px] font-normal",
             "text-foreground outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-brand/40 data-[state=open]:bg-surface-hover",
-            width,
           ),
     pill: size === "mobile" ? avatarOnly : account,
   }

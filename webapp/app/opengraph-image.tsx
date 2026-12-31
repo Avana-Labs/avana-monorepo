@@ -7,7 +7,7 @@ export const alt = "Avana: a new Aave v4 lending market built for AMM markets"
 export const size = { width: 1200, height: 630 }
 export const contentType = "image/png"
 
-const BRAND = "#01AACF"
+const BRAND = "#978EFF"
 const INK = "#F4F6F8"
 const MUTED = "#8B93A7"
 const VOID = "#050608"
@@ -44,7 +44,7 @@ export default async function OpengraphImage() {
           inset: 0,
           display: "flex",
           background:
-            "radial-gradient(ellipse 70% 80% at 100% 20%, rgba(1,170,207,0.22) 0%, transparent 55%), radial-gradient(ellipse 50% 60% at 0% 100%, rgba(1,170,207,0.10) 0%, transparent 50%)",
+            "radial-gradient(ellipse 70% 80% at 100% 20%, rgba(151,142,255,0.22) 0%, transparent 55%), radial-gradient(ellipse 50% 60% at 0% 100%, rgba(151,142,255,0.10) 0%, transparent 50%)",
         }}
       />
 

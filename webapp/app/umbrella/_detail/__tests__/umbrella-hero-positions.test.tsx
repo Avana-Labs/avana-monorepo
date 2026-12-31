@@ -99,10 +99,12 @@ describe("Umbrella values", () => {
     expect(positions).not.toHaveTextContent("You have no Umbrella positions yet.")
   })
 
-  it("shows a real zero as $0.00 and an empty wallet's positions with Stake", () => {
+  it("shows a real zero net value as $0.00, nothing cooling or ready as a dash, and an empty wallet's positions with Stake", () => {
     const { hero, stats, phone, positions } = renderUmbrella([entry()])
-    expect(within(stats).getAllByText("$0.00")).toHaveLength(3)
-    expect(within(phone!).getAllByText("$0.00")).toHaveLength(3)
+    expect(within(stats).getAllByText("$0.00")).toHaveLength(1)
+    expect(within(stats).getAllByText("—")).toHaveLength(2)
+    expect(within(phone!).getAllByText("$0.00")).toHaveLength(1)
+    expect(within(phone!).getAllByText("—")).toHaveLength(2)
     expect(hero).not.toHaveTextContent("Not available")
     expect(within(positions).getAllByText("You have no Umbrella positions yet.").length).toBeGreaterThan(0)
     expect(within(positions).getAllByRole("button", { name: /Stake/ }).length).toBeGreaterThan(0)
@@ -126,8 +128,10 @@ describe("Umbrella weighted APY", () => {
     const view = render(tree([entry({ market: { ...market, rewardApr: null } })]))
     const stats = () =>
       within(screen.getByRole("region", { name: "Umbrella portfolio summary" })).getByTestId("umbrella-hero-stats")
+    // Its cell alone: nothing cooling or ready reads "—" beside it.
+    const apyCell = () => within(stats()).getByText("Weighted APY").parentElement!.parentElement!
     expect(within(stats()).getByText("0.00%")).toBeInTheDocument()
-    expect(stats()).not.toHaveTextContent("—")
+    expect(apyCell()).not.toHaveTextContent("—")
     // The session's next read after the stake: the same mounted header shows the stake and its rate.
     view.rerender(tree([entry({ position: { ...emptyPosition, staked: 10n ** 19n, shares: 10n ** 19n } })]))
     expect(within(stats()).getByText("5.00%")).toBeInTheDocument()
@@ -139,7 +143,8 @@ describe("Umbrella weighted APY", () => {
     render(
       tree([entry({ market: { ...market, rewardApr: null }, position: { ...emptyPosition, staked: 10n ** 19n } })]),
     )
-    expect(within(screen.getByTestId("umbrella-hero-stats")).getByText("—")).toBeInTheDocument()
+    const apyCell = within(screen.getByTestId("umbrella-hero-stats")).getByText("Weighted APY").parentElement!.parentElement!
+    expect(within(apyCell).getByText("—")).toBeInTheDocument()
   })
 })
 
@@ -157,5 +162,37 @@ describe("Umbrella cooldown tag", () => {
   it("names the stake ready to unstake once the cooldown has ended, as the summary does", () => {
     const { positions } = renderUmbrella([entry({ position: inCooldown(2_100n) })])
     expect(within(positions).getAllByText("Ready to unstake").length).toBeGreaterThan(0)
+  })
+})
+
+describe("Umbrella positions table", () => {
+  const staked = {
+    ...emptyPosition,
+    shares: 10n ** 21n,
+    staked: 1_234n * 10n ** 18n,
+    idle: 5n * 10n ** 18n,
+    rewards: [{ token: GHO, symbol: "GHO", decimals: 18, amount: 10n ** 18n, priceUsd8: 100_000_000n }],
+  }
+
+  it("has no # column, keeps figures and their headers on the right, and keeps each cell to two lines", () => {
+    const { positions } = renderUmbrella([entry({ position: staked })])
+    const table = positions.querySelector("table")!
+    const headers = [...table.querySelectorAll("thead th")]
+    expect(headers.some((th) => th.textContent === "#")).toBe(false)
+    expect(headers.map((th) => th.textContent)).toEqual(["Covered reserve", "Staked", "Rewards", ""])
+    expect(headers[1]).toHaveClass("text-end")
+    expect(headers[2]).toHaveClass("text-end")
+    const cells = [...table.querySelectorAll("tbody tr")[0]!.children]
+    expect(cells).toHaveLength(4)
+    expect(cells[1]).toHaveClass("text-end")
+    // The stake over its value; the deposit not staked yet joins that second line.
+    expect(cells[1]!.children).toHaveLength(2)
+    expect(cells[1]!.children[1]!.textContent).toContain("not staked")
+  })
+
+  it("ends a row on a small grey Claim button", () => {
+    const { positions } = renderUmbrella([entry({ position: staked })])
+    const button = within(positions.querySelector("table")!).getByRole("button", { name: "Claim" })
+    for (const name of ["bg-muted", "rounded-radius-control-secondary", "text-[12px]", "px-2.5", "py-1.5"]) expect(button).toHaveClass(name)
   })
 })

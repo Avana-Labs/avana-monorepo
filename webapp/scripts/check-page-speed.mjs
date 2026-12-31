@@ -8,7 +8,7 @@ const LATENCY_MS = 100
 /** Click to content on CI's slow two-core machine; a person's computer is several times faster. */
 const BUDGET_MS = 600
 const base = process.argv[2] ?? `http://localhost:${PORT}`
-const PAGES = ["/earn", "/borrow", "/loop", "/portfolio", "/rewards", "/umbrella", "/ask", "/"]
+const PAGES = ["/earn", "/borrow", "/leverage", "/portfolio", "/rewards", "/umbrella", "/ask", "/"]
 
 const server = process.argv[2]
   ? null
@@ -67,7 +67,12 @@ for (const [name, viewport] of [["desktop", { width: 1440, height: 900 }]]) {
   const paint = () => page.evaluate(() => Math.round(performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? 0))
   await page.goto(`${base}/`, { waitUntil: "load" })
   console.log(`${name}: first visit painted at ${await paint()} ms`)
-  await page.waitForTimeout(8_000)
+  // A person moves the pointer while reading, before a click: pages warm up from the visitor's first move, never on the page's
+  // own load. One move at load can land before the page listens, so it moves once a second, as a person does.
+  for (let second = 0; second < 8; second++) {
+    await page.mouse.move(700 + second * 5, 450)
+    await page.waitForTimeout(1_000)
+  }
   for (const round of ["first", "again"]) {
     for (const href of PAGES) {
       asked = []
@@ -78,7 +83,7 @@ for (const [name, viewport] of [["desktop", { width: 1440, height: 900 }]]) {
       await page.waitForTimeout(1_200)
     }
   }
-  for (const [list, prefix] of [["/borrow", "/borrow/sandbox/collateral/"], ["/earn", "/earn/sandbox/"], ["/loop", "/loop/sandbox/"]]) {
+  for (const [list, prefix] of [["/borrow", "/borrow/sandbox/collateral/"], ["/earn", "/earn/sandbox/"], ["/leverage", "/leverage/sandbox/"]]) {
     await open(page, `header a[href="${list}"]`)
     await page.waitForTimeout(1_500)
     const link = `main a[href^="${prefix}"]`

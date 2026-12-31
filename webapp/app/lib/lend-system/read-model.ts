@@ -81,8 +81,20 @@ export function shownSuppliedUsd(
   return repriced && Number.isFinite(market.totalSupplied) ? market.totalSupplied * shownPriceUsd : suppliedUsdOf(market)
 }
 
-function availableUsdOf(market: LendMarket): number {
+function availableUsdOf(market: Pick<LendMarket, "availableLiquidityUsd" | "availableLiquidity" | "assetPriceUsd">): number {
   return market.availableLiquidityUsd ?? market.availableLiquidity * market.assetPriceUsd
+}
+
+/** The Earn row's Available and the asset page's Available Liquidity, at the price the page shows: tokens × that price, as the row reprices it. */
+export function shownAvailableUsd(
+  market: Pick<LendMarket, "availableLiquidityUsd" | "availableLiquidity" | "assetPriceUsd" | "usdTotals">,
+  shownPriceUsd: number | undefined,
+): number {
+  if (market.usdTotals) return availableUsdOf(market)
+  const unit = Number.isFinite(market.assetPriceUsd) && market.assetPriceUsd > 0 ? market.assetPriceUsd : undefined
+  const repriced =
+    shownPriceUsd !== undefined && Number.isFinite(shownPriceUsd) && shownPriceUsd > 0 && unit !== undefined && shownPriceUsd !== unit
+  return repriced && Number.isFinite(market.availableLiquidity) ? market.availableLiquidity * shownPriceUsd : availableUsdOf(market)
 }
 
 const FEATURED_SYMBOLS = ["USDT", "USDC", "GHO"] as const

@@ -11,6 +11,8 @@ export interface Source {
   locator?: string
   version?: string
   url?: string
+  /** The number an answer cites it by ([1]); its badge shows it. */
+  n?: number
 }
 
 interface SourcesProps {
@@ -50,7 +52,7 @@ export function Sources({ sources, open, onOpenChange, className }: SourcesProps
             >
               <div className="flex items-center gap-1.5">
                 <span className="bg-foreground/[0.06] text-foreground/45 flex size-4 shrink-0 items-center justify-center rounded text-[9px] font-medium">
-                  {source.domain.charAt(0).toUpperCase()}
+                  {source.n ?? source.domain.charAt(0).toUpperCase()}
                 </span>
                 <span className={cn(mono, "text-foreground/40 truncate")}>{source.domain}</span>
               </div>

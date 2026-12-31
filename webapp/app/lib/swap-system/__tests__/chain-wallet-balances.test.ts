@@ -68,9 +68,12 @@ type Nft = {
 function fakeChain({
   nfts,
   units,
+  tick = 0,
 }: {
   nfts: Record<string, Nft[]>
   units: Record<string, bigint>
+  /** The pool's current tick (`slot0`). */
+  tick?: number
 }): BalanceChainClient {
   const bindings: Record<string, { vault: string; npm: string }> = {
     [VT_A]: { vault: V3_VAULT, npm: V3_NPM },
@@ -87,6 +90,7 @@ function fakeChain({
       if (functionName === "symbol") return a === USDC ? "USDC" : a === WETH ? "WETH" : "AERO"
       if (functionName === "factory") return FACTORY
       if (functionName === "getPool") return args[2] === 3000 ? POOL : "0x0000000000000000000000000000000000000000"
+      if (functionName === "slot0" && a === POOL) return [2n ** 96n, tick]
       if (functionName === "integration") return bindings[a]!.vault
       if (functionName === "clMarket") {
         const npm = a === V3_VAULT ? V3_NPM : SLIP_NPM
@@ -207,6 +211,7 @@ describe("readChainWalletBalances", () => {
         ltvPct: 76.5,
         sourceType: "borrow_collateral_unpledged",
         sourcePositionId: "weth-usdc-v3",
+        inRange: true,
       },
       ...[
         [9n, POOL],
@@ -255,8 +260,28 @@ describe("readChainWalletBalances", () => {
           units: 1_000_000n,
           valueUsd6: 2_500_000n,
         },
+        inRange: true,
       },
     ])
+  })
+
+  it("reads an accepted NFT out of range when its pool's tick has left the NFT's own ticks", async () => {
+    const read = (tick: number) =>
+      readChainWalletBalances({
+        client: fakeChain({
+          nfts: { [V3_NPM]: [{ id: 7n, token0: USDC, token1: WETH, tickLower: -600, tickUpper: 600 }] },
+          units: { [`${V3_VAULT}:1:${key(7n)}`]: 1_000_000n },
+          tick,
+        }),
+        chainId: 31337,
+        wallet: WALLET,
+        tokens: [],
+        markets: [market({})],
+        assets: ASSETS,
+      })
+    // The upper tick is outside the range, as the pool's own rule.
+    expect((await read(600)).find((r) => r.isLpToken)?.inRange).toBe(false)
+    expect((await read(-600)).find((r) => r.isLpToken)?.inRange).toBe(true)
   })
 })
 
@@ -300,5 +325,32 @@ describe("readWalletLpPositions on a Uniswap v4 market", () => {
     const positions = await readWalletLpPositions({ client, chainId: 31337, wallet: WALLET, markets: [v4Market] })
     expect(positions.map((position) => position.tokenId)).toEqual([9n])
     expect(positions[0]!.market).toMatchObject({ poolSlug: "usdc-usdt-v4", units: 21_656_250_000n })
+  })
+
+  it("reads the NFT's range status from its own ticks and the pool's tick in the PoolManager", async () => {
+    const MANAGER = "0x0000000000000000000000000000000000000e06"
+    const word = (tick: number) => toHex((BigInt(tick & 0xffffff) << 160n) | 2n ** 96n, { size: 32 })
+    const client = (tick: number): BalanceChainClient => ({
+      getBalance: async () => 0n,
+      getLogs: (async () => [transfer(9n)]) as unknown as BalanceChainClient["getLogs"],
+      readContract: async ({ address, functionName, args = [] }) => {
+        const a = address.toLowerCase()
+        if (functionName === "POSITION_MANAGER" && a === V4_VAULT) return V4_NPM
+        if (functionName === "POOL_MANAGER" && a === V4_VAULT) return MANAGER
+        if (functionName === "extsload" && a === MANAGER) return word(tick)
+        if (functionName === "balanceOf" && a === V4_NPM) return 1n
+        if (functionName === "ownerOf" && a === V4_NPM) return WALLET
+        if (functionName === "positionInfo" && a === V4_VAULT) return [POOL_ID, -100, 100, 1_000n]
+        if (functionName === "routeOf" && a === RISK) return 1n
+        if (functionName === "previewCredit" && a === V4_VAULT) return 1_000n
+        if (functionName === "symbol") return a === USDC ? "USDC" : "WETH"
+        throw new Error(`unexpected ${functionName} on ${a} ${String(args[0])}`)
+      },
+    })
+    const read = async (tick: number) =>
+      (await readWalletLpPositions({ client: client(tick), chainId: 31337, wallet: WALLET, markets: [v4Market] }))[0]!.inRange
+    expect(await read(-5)).toBe(true)
+    expect(await read(250)).toBe(false)
+    expect(await read(-101)).toBe(false)
   })
 })

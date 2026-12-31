@@ -61,7 +61,7 @@ export function ChartRangeSelector({
             type="button"
             onClick={() => onRangeChange(range)}
             className={cn(
-              "tap-area-y relative flex h-6 min-w-[26px] flex-none items-center justify-center rounded-full px-1.5 text-[12px] font-semibold tabular-nums transition-[color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:text-[10.5px]",
+              "tap-area-y relative flex h-6 min-w-[26px] flex-none items-center justify-center rounded-full px-1.5 text-[12px] font-semibold tabular-nums transition-[color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:text-[10.5px]",
               active ? "bg-muted text-foreground" : "text-foreground/75 hover:text-foreground",
             )}
           >
@@ -82,7 +82,7 @@ export function ChartRangeSelector({
           onChange={onRangeChange}
           label={t("Time range")}
           testId="chart-range-menu"
-          triggerClassName="h-[30px] gap-1 rounded-full border border-border bg-background pl-3 pr-2 text-[12px] font-semibold tabular-nums text-foreground focus-visible:ring-sky-400/70"
+          triggerClassName="h-[30px] gap-1 rounded-full border border-border bg-background pl-3 pr-2 text-[12px] font-semibold tabular-nums text-foreground focus-visible:ring-brand/70"
           trigger={
             <>
               <span>{formatRangeLabel(activeRange, t)}</span>

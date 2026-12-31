@@ -1,6 +1,25 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { buildContentSecurityPolicy } from "@/lib/content-security-policy.mjs"
-import { isUnknownMarketPath } from "@/app/lib/market-address/unknown-market-path"
+import { isUnknownMarketPath, sepoliaAddressToLookUp } from "@/app/lib/market-address/unknown-market-path"
+
+/** A shared chat's address whose token no link has (app/share/[token]: 48 hex digits). */
+const isMalformedShareLink = (pathname: string) => /^\/share\/[^/]+\/?$/.test(pathname) && !/^\/share\/[0-9a-f]{48}\/?$/.test(pathname)
+
+/** A Sepolia address the app does not ship with, asked of the chain's lists (app/api/market-address); false when they cannot answer, for the page to decide. */
+async function sepoliaListsNoMarketAt(request: NextRequest, pathname: string, search: string): Promise<boolean> {
+  const address = sepoliaAddressToLookUp(pathname, search)
+  if (!address) return false
+  try {
+    const url = new URL("/api/market-address", request.url)
+    url.searchParams.set("kind", address.kind)
+    url.searchParams.set("path", address.path)
+    const answer = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(5_000) })
+    if (!answer.ok) return false
+    return (await answer.json())?.known === false
+  } catch {
+    return false
+  }
+}
 
 /**
  * Per-request CSP nonce. Setting the CSP (with the nonce) on the forwarded REQUEST headers lets
@@ -8,7 +27,7 @@ import { isUnknownMarketPath } from "@/app/lib/market-address/unknown-market-pat
  * scripts read the nonce from `x-nonce`. This replaces the blanket `script-src 'unsafe-inline'`
  * in production with a nonce + strict-dynamic policy.
  */
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const isDev = process.env.NODE_ENV === "development"
   const nonce = btoa(crypto.randomUUID())
   const csp = buildContentSecurityPolicy({ nonce, isDev })
@@ -17,8 +36,11 @@ export function proxy(request: NextRequest) {
   requestHeaders.set("x-nonce", nonce)
   requestHeaders.set("content-security-policy", csp)
 
-  // An address that names no market is served by the 404 page, with its 404 status.
-  const response = isUnknownMarketPath(request.nextUrl.pathname, request.nextUrl.search)
+  // An address that names no market or chat is served by the 404 page, with its 404 status.
+  const { pathname, search } = request.nextUrl
+  const unknown =
+    isUnknownMarketPath(pathname, search) || isMalformedShareLink(pathname) || (await sepoliaListsNoMarketAt(request, pathname, search))
+  const response = unknown
     ? NextResponse.rewrite(new URL("/404", request.url), { request: { headers: requestHeaders } })
     : NextResponse.next({ request: { headers: requestHeaders } })
   response.headers.set("content-security-policy", csp)
@@ -40,7 +62,7 @@ export const config = {
     },
     // The pages whose address holds a visitor's own words: "/earn/sandbox/x.txt" is a page, not a file.
     {
-      source: "/(actions|activity|ask|borrow|earn|loop|share|umbrella)/(.*)",
+      source: "/(actions|activity|ask|borrow|earn|leverage|share|umbrella)/(.*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
       ],

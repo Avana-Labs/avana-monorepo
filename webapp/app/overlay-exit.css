@@ -1,0 +1,17 @@
+/* A pop-up that is closing never takes a press or a tap: the page under it answers from the moment it starts to leave,
+   while it fades out (Radix keeps it mounted until its exit animation ends). `!important` beats the inline
+   `pointer-events: auto` Radix puts on a dialog's scrim. */
+.app-sheet-scrim[data-state="closed"],
+.header-sheet-scrim[data-state="closed"],
+[data-state="closed"]:is([role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], .menu-morph) {
+  pointer-events: none !important;
+}
+
+/* While a pop-up that blocks the page is open, Radix sets `pointer-events: none` on <body>, and it only lifts it when
+   the pop-up unmounts, after the fade: the first press after closing a list, menu or dialog went nowhere. Once no such
+   pop-up is open any more, the page takes presses again at once. */
+body[style*="pointer-events: none"]:not(
+    :has(:is([role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"])[data-state="open"])
+  ) {
+  pointer-events: auto !important;
+}

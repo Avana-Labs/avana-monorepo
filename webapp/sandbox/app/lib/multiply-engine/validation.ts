@@ -52,7 +52,7 @@ export function validateMultiplyAction(params: {
     params.achievedMultiplier < params.selectedMultiplier - 0.15
   ) {
     warnings.push(
-      `Loop simulation reached ${params.achievedMultiplier.toFixed(1)}x instead of the requested ${params.selectedMultiplier.toFixed(1)}x.`,
+      `Leverage simulation reached ${params.achievedMultiplier.toFixed(1)}x instead of the requested ${params.selectedMultiplier.toFixed(1)}x.`,
     )
   }
   if (params.debtValueUsd <= 0 && params.selectedMultiplier > 1) {

@@ -32,5 +32,7 @@ describe("stablecoin depeg flows through the stack", () => {
     expect(formatTokenPrice(0.999)).toBe("$0.999")
     expect(formatTokenPrice(0.98)).toBe("$0.98")
     expect(formatTokenPrice(0.999)).not.toBe("$1.00")
+    expect(formatTokenPrice(0.999779)).toBe("$0.9998")
+    expect(formatTokenPrice(0.0123456)).toBe("$0.012346")
   })
 })

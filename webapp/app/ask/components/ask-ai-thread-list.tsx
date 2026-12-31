@@ -48,6 +48,8 @@ export type AskAIProjectChats = { threads: AskAIProjectThread[]; canLoadMore: bo
 
 export type AskAIProjectListProps = {
   projects?: AskAIProjectSummary[]
+  /** True while the projects are still being read: their group holds its place so Recents does not move. */
+  projectsLoading?: boolean
   projectChats?: Record<string, AskAIProjectChats>
   expandedProjectIds?: string[]
   draftProjectId?: string | null
@@ -109,6 +111,7 @@ export function AskAIThreadList({
   onExpandProject,
   onLoadMoreProject,
   onCreateProject,
+  projectsLoading,
   onRenameProject,
   onDeleteProject,
   onMoveThread,
@@ -591,6 +594,16 @@ export function AskAIThreadList({
                     </div>
                   )
                 })}
+              </div>
+            </div>
+          ) : onCreateProject && projectsLoading ? (
+            // While the projects load their group holds its place (its title over a row), so Recents never moves down under the reader.
+            <div aria-hidden className="mb-4" data-testid="ask-ai-projects-loading">
+              <p className="flex h-8 items-center px-2.5 text-[12px] font-medium leading-4 text-muted-foreground">{t("Projects")}</p>
+              <div className="flex flex-col gap-px">
+                <div className="flex h-11 items-center px-2.5 lg:h-9">
+                  <Skeleton className="h-4 w-28" />
+                </div>
               </div>
             </div>
           ) : null}

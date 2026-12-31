@@ -8,7 +8,9 @@ import { formatTokenQuantityShort } from "@/app/lib/currency/format"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TABLE_CELL_NUMERIC, TABLE_CELL_SECONDARY } from "@/app/lib/ui/table-row-hover"
 import { cn } from "@/lib/utils"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { DETAIL_FIGURE_CLASS, DETAIL_FIGURE_MUTED_CLASS } from "@/app/lib/ui/detail-table"
+import { LIST_DASH, LIST_FIGURE, LIST_FIGURE_SUB, listCents } from "@/app/lib/ui/market-list-table"
 import {
   AvanaIdentityContext,
   BorrowSessionContext,
@@ -25,6 +27,8 @@ import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { SWAP_ASSETS } from "@/app/lib/swap-system/catalog"
 import { readDeviceCopy, WALLET_LP_COPY } from "@/app/lib/chain/device-copy"
 import { useHasMounted } from "@/app/lib/ui/use-has-mounted"
+import { useSteadyFigures } from "@/app/portfolio-2/use-steady-figures"
+import { swapHref } from "@/app/lib/action-system/swap-address"
 
 export type DetailWalletTokenBalance = { amount: number; usd: number | undefined }
 
@@ -64,11 +68,23 @@ export function useDetailWalletBalances(): DetailWalletBalances {
   const connected = useWalletConnected()
 
   const sandboxRows = useSandboxTokenRows(connected ? walletId : null)
+  const sandbox = useSandboxPage()
 
   const lendState = lend?.state
+  const accounts = borrow?.state.accounts
+  // Until the wallet's LPs are read, the values this device last read stand in (after hydration, so the server's frame still matches).
+  const mounted = useHasMounted()
+  // The Sandbox's LPs are read with its borrow session (it has no separate LP read); the hydration frame keeps the server's.
+  const lpRead = sandbox ? !mounted || borrow?.positionsLoaded !== false : borrow?.lpBalancesLoaded !== false
+  const lendRead = lend?.positionsLoaded !== false
+  const liveTokens = walletId ? lendState?.walletBalances?.[walletId] : undefined
+  const liveLp = walletId ? accounts?.[walletId]?.walletLpBalancesUsd6 : undefined
+  const tabCopy = useSandboxBalancesCopy(sandbox && connected ? walletId : null, lendRead && lpRead, liveTokens, liveLp)
+  const tokenBalances = !lendRead && tabCopy ? tabCopy.tokens : liveTokens
+
   const token = useCallback(
     (symbol: string): DetailWalletTokenBalance => {
-      const balances = walletId ? lendState?.walletBalances[walletId] : undefined
+      const balances = tokenBalances
       let amount = 0
       const key = symbol.toLowerCase()
       const price = priceFor(symbol)
@@ -88,18 +104,18 @@ export function useDetailWalletBalances(): DetailWalletBalances {
       }
       return { amount, usd: price === undefined ? undefined : amount * price }
     },
-    [lendState, priceFor, sandboxRows, walletId],
+    [lendState, priceFor, sandboxRows, tokenBalances],
   )
 
-  const accounts = borrow?.state.accounts
-  // Until the wallet's LPs are read, the values this device last read stand in (after hydration, so the server's frame still matches).
-  const mounted = useHasMounted()
-  const lpRead = borrow?.lpBalancesLoaded !== false
   const lpCopy = useMemo(
-    () => (mounted && connected && walletId && !lpRead ? readDeviceCopy<Record<string, bigint>>(WALLET_LP_COPY, walletId) : null),
-    [connected, lpRead, mounted, walletId],
+    () =>
+      mounted && connected && walletId && !lpRead && !sandbox
+        ? readDeviceCopy<Record<string, bigint>>(WALLET_LP_COPY, walletId)
+        : null,
+    [connected, lpRead, mounted, sandbox, walletId],
   )
-  const lpBalances = lpCopy ?? (walletId ? accounts?.[walletId]?.walletLpBalancesUsd6 : undefined)
+  const tabLp = !lpRead && tabCopy ? tabCopy.lp : null
+  const lpBalances = lpCopy ?? tabLp ?? liveLp
   const lpUsd = useCallback(
     (marketIds: string | readonly string[]) => {
       const balances = lpBalances
@@ -155,10 +171,35 @@ export function useDetailWalletBalances(): DetailWalletBalances {
   )
 
   // A balance already known (this device's last read, painted while the chain is read again) shows in place of a skeleton.
-  const tokensKnown = Object.keys((walletId ? lendState?.walletBalances?.[walletId] : undefined) ?? {}).length > 0
+  const tokensKnown = Object.keys(tokenBalances ?? {}).length > 0
   const loading = connected && lend !== null && !lend.positionsLoaded && !tokensKnown
-  const lpLoading = connected && borrow !== null && !lpRead && !lpCopy
+  const lpLoading = connected && borrow !== null && !lpRead && !lpCopy && !tabLp
   return { connected, loading, lpLoading, token, lpUsd, lpMarketIn, hasDeposit, pledgedIn, debtIn }
+}
+
+type SandboxBalancesCopy = { tokens: Record<string, number>; lp: Record<string, string> }
+
+/** The Sandbox tab's last wallet balances (the Portfolio hero's tab copy): a reload paints them while the Sandbox engine starts, never a skeleton or "—". */
+function useSandboxBalancesCopy(
+  walletId: string | null,
+  read: boolean,
+  tokens: Record<string, number> | undefined,
+  lp: Record<string, bigint> | undefined,
+): { tokens: Record<string, number>; lp: Record<string, bigint> } | null {
+  const live = useMemo<SandboxBalancesCopy>(
+    () => ({ tokens: tokens ?? {}, lp: Object.fromEntries(Object.entries(lp ?? {}).map(([id, usd6]) => [id, String(usd6)])) }),
+    [lp, tokens],
+  )
+  const steady = useSteadyFigures(walletId ? `sandbox-wallet:${walletId}` : null, live, read, { session: true })
+  return useMemo(() => {
+    if (!walletId || read || !steady) return null
+    try {
+      const lpUsd6 = Object.fromEntries(Object.entries(steady.lp ?? {}).map(([id, usd6]) => [id, BigInt(usd6)]))
+      return { tokens: steady.tokens ?? {}, lp: lpUsd6 }
+    } catch {
+      return null
+    }
+  }, [read, steady, walletId])
 }
 
 const HIDDEN_BALANCE = "••••"
@@ -166,7 +207,8 @@ const HIDDEN_BALANCE = "••••"
 export function WalletBalanceCell({ amount, symbol, usd }: { amount?: number; symbol?: string; usd: number | undefined }) {
   const { exact } = useCurrency()
   const showDollarAmounts = useShowDollarAmounts()
-  const held = amount !== undefined || (usd ?? 0) > 0
+  // None held reads "—", never "0.00 DAI $0.00".
+  const held = (amount ?? 0) > 0 || (amount === undefined && (usd ?? 0) > 0)
   if (held && !showDollarAmounts) {
     return (
       <div className="flex items-center justify-end">
@@ -183,71 +225,92 @@ export function WalletBalanceCell({ amount, symbol, usd }: { amount?: number; sy
       ) : (
         <>
           <span className={DETAIL_FIGURE_CLASS}>{formatTokenAmount(amount, symbol, { display: true })}</span>
-          {/* Nothing held is worth $0.00 whatever the price, so a zero row needs no price to say so. */}
-          {usd !== undefined || amount === 0 ? <span className={DETAIL_FIGURE_MUTED_CLASS}>{exact(usd ?? 0)}</span> : null}
+          {usd !== undefined ? <span className={DETAIL_FIGURE_MUTED_CLASS}>{exact(usd)}</span> : null}
         </>
       )}
     </div>
   )
 }
 
+/** The default table look, and the Earn and Borrow lists' own (14px over 12px, cents muted on a full currency figure). */
+const WALLET_CELL_LOOK = {
+  table: {
+    figure: TABLE_CELL_NUMERIC,
+    sub: cn(TABLE_CELL_SECONDARY, "tabular-nums whitespace-nowrap"),
+    dash: cn(TABLE_CELL_SECONDARY, "tabular-nums"),
+    cents: undefined,
+  },
+  list: { figure: LIST_FIGURE, sub: LIST_FIGURE_SUB, dash: LIST_DASH, cents: listCents },
+} as const
+
 export function TableWalletBalanceCell({
   wallet,
   symbol,
   lpMarketIds,
+  look = "table",
 }: {
   wallet: DetailWalletBalances
   symbol?: string
   lpMarketIds?: readonly string[]
+  look?: keyof typeof WALLET_CELL_LOOK
 }) {
   const { compact } = useCurrency()
   const showDollarAmounts = useShowDollarAmounts()
+  const style = WALLET_CELL_LOOK[look]
   if (lpMarketIds === undefined ? wallet.loading : wallet.lpLoading) {
     return (
       <div aria-hidden>
-        <div className={TABLE_CELL_NUMERIC}>
+        <div className={style.figure}>
           <Skeleton className="inline-block h-3.5 w-16 align-middle" />
         </div>
         {lpMarketIds === undefined ? (
-          <div className={TABLE_CELL_SECONDARY}>
+          <div className={style.sub}>
             <Skeleton className="inline-block h-3 w-10 align-middle" />
           </div>
         ) : null}
       </div>
     )
   }
-  if (!wallet.connected) return <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>—</div>
+  if (!wallet.connected) return <div className={style.dash}>—</div>
   if (lpMarketIds !== undefined) {
     const usd = wallet.lpUsd(lpMarketIds)
     return usd > 0 ? (
-      <div className={TABLE_CELL_NUMERIC}>{showDollarAmounts ? compact(usd) : HIDDEN_BALANCE}</div>
+      <div className={style.figure}>
+        <FitFigure value={showDollarAmounts ? compact(usd) : HIDDEN_BALANCE} render={showDollarAmounts ? style.cents : undefined} />
+      </div>
     ) : (
-      <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>—</div>
+      <div className={style.dash}>—</div>
     )
   }
   const held = symbol ? wallet.token(symbol) : { amount: 0, usd: undefined }
-  if (!symbol) return <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>—</div>
-  if (!showDollarAmounts) return <div className={TABLE_CELL_NUMERIC}>{HIDDEN_BALANCE}</div>
-  // None held reads "0.00 DAI $0.00", as the market pages' wallet column does.
-  const none = held.amount <= 0
+  if (!symbol) return <div className={style.dash}>—</div>
+  if (!showDollarAmounts) return <div className={style.figure}>{HIDDEN_BALANCE}</div>
+  // None held reads "—", as the LP column and the market pages' wallet column do.
+  if (held.amount <= 0) return <div className={style.dash}>—</div>
   return (
     <>
-      <div className={TABLE_CELL_NUMERIC}>{formatTokenQuantityShort(Math.max(0, held.amount), symbol)}</div>
-      {held.usd !== undefined || none ? (
-        <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{compact(none ? 0 : held.usd!)}</div>
+      {/* Drawn smaller where an 8-figure balance would run over the next column. */}
+      <div className={style.figure}>
+        <FitFigure value={formatTokenQuantityShort(held.amount, symbol)} />
+      </div>
+      {held.usd !== undefined ? (
+        <div className={style.sub}>
+          <FitFigure value={compact(held.usd)} />
+        </div>
       ) : null}
     </>
   )
 }
 
-type MenuReturn = "/earn" | "/borrow" | "/loop"
+/** The list a menu's action returns to: a market list, or a Portfolio tab. */
+type MenuReturn = "/earn" | "/borrow" | "/leverage" | `/portfolio?tab=${string}`
 
 export function swapFromHref(symbol: string, returnHref: MenuReturn): string | null {
   const wanted = symbol.toLowerCase()
   const asset = SWAP_ASSETS.find(
     (item) => item.isSwapEnabled && !item.isLpToken && (item.symbol.toLowerCase() === wanted || item.id === wanted),
   )
-  return asset ? `/actions/swap?${new URLSearchParams({ from: asset.id, return: returnHref }).toString()}` : null
+  return asset ? swapHref({ from: asset.id, return: returnHref }) : null
 }
 
 export function repayDebtHref(debt: { marketId: string; debtId: string }, returnHref: MenuReturn): string {

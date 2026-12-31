@@ -1,5 +1,5 @@
 import type { AnchorHTMLAttributes } from "react"
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const nav = vi.hoisted(() => ({ pathname: "/" }))
@@ -72,8 +72,8 @@ describe("account panel", () => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true })
     const { panel } = open()
     fireEvent.click(within(panel()).getByRole("button", { name: `Copy address ${ADDRESS}` }))
-    await act(async () => {})
     expect(writeText).toHaveBeenCalledWith(ADDRESS)
-    expect(within(panel()).getByRole("status")).toHaveTextContent("Copied")
+    // The Settings under the value may bring their own status line, so the copy's is found by its word.
+    expect(await within(panel()).findByText("Copied")).toHaveAttribute("role", "status")
   })
 })

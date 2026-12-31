@@ -45,6 +45,8 @@ import { useNetworkMode } from "@/app/lib/network-mode/client"
 import type { SearchIndex, SearchPoolRow } from "@/app/lib/search/search-index-server"
 import { marketHref } from "@/app/lib/market-address/book"
 import { RECENT_KEY, readRecentIds, rememberRecent } from "@/app/lib/search/recent-markets"
+import { SWAP_HREF } from "@/app/lib/action-system/swap-address"
+import { ACTIVITY_HREF } from "@/app/lib/activity/activity-href"
 
 type SearchTab = "all" | "pools" | "borrow" | "lend" | "loops"
 
@@ -58,19 +60,21 @@ type SearchResult = {
   metricNote?: string
   href: string
   keywords: string
+  /** An asset's own ticker: a query that is exactly it ranks the asset above the markets that hold it. */
+  symbol?: string
   visual?: BorrowAssetVisual | [BorrowAssetVisual, BorrowAssetVisual]
 }
 
 export const SEARCH_PAGES: ReadonlyArray<{ id: string; name: string; href: string; keywords?: readonly string[] }> = [
-  { id: "trade", name: "Trade", href: "/", keywords: ["home"] },
-  { id: "swap", name: "Swap", href: "/actions/swap", keywords: ["exchange"] },
+  { id: "trade", name: "Swap", href: "/", keywords: ["home", "trade"] },
+  { id: "swap", name: "Swap", href: SWAP_HREF, keywords: ["exchange"] },
   { id: "earn", name: "Earn", href: "/earn", keywords: ["lend", "deposit"] },
   { id: "borrow", name: "Borrow", href: "/borrow" },
-  { id: "loop", name: "Loop", href: "/loop", keywords: ["leverage"] },
+  { id: "loop", name: "Leverage", href: "/leverage", keywords: ["leverage"] },
   { id: "portfolio", name: "Portfolio", href: "/portfolio", keywords: ["dashboard"] },
   { id: "rewards", name: "Rewards", href: "/rewards", keywords: ["ava", "points"] },
   { id: "umbrella", name: "Umbrella", href: "/umbrella", keywords: ["stake", "safety"] },
-  { id: "activity", name: "Activity", href: "/activity", keywords: ["history"] },
+  { id: "activity", name: "Activity", href: ACTIVITY_HREF, keywords: ["history"] },
   { id: "ask", name: "Ask AI", href: "/ask", keywords: ["chat", "assistant"] },
   { id: "support", name: "Support Center", href: "/support-center", keywords: ["help", "faq"] },
 ]
@@ -99,7 +103,7 @@ const TABS: Array<{ id: SearchTab; label: string }> = [
   { id: "pools", label: "Pools" },
   { id: "borrow", label: "Borrow" },
   { id: "lend", label: "Earn" },
-  { id: "loops", label: "Loop" },
+  { id: "loops", label: "Leverage" },
 ]
 
 function SearchResultImage({ src }: { src: string }) {
@@ -165,7 +169,7 @@ function getSearchResults(
   const venueBySpoke = new Map(
     hydratedPools.map((pool) => [String(pool.spoke).toLowerCase(), pool.spokeName || pool.spokeLabel || pool.venue]),
   )
-  // Named as Borrow names the Spoke ("Uniswap v4 Dynamic Blue-chip", never the listing's "Loop" beside it).
+  // Named as Borrow names the Spoke ("Uniswap v4 Dynamic Blue-chip", never the listing's "Leverage" beside it).
   const spokeName = (asset: BorrowableAsset) =>
     borrowSpokeName(heroVenueLabel(asset.contextLabel, venueBySpoke.get(asset.spokeId.toLowerCase())) ?? "")
   const borrowResults = searchBorrowAssets(hydratedAssets).map((asset) => ({
@@ -179,6 +183,7 @@ function getSearchResults(
     ...borrowMetric(asset),
     href: borrowAssetDetailPath(asset.id),
     keywords: `${asset.id} ${asset.symbol} ${asset.name} borrow debt credit asset`,
+    symbol: asset.symbol,
     visual: asset.visual,
   }))
 
@@ -192,6 +197,7 @@ function getSearchResults(
     ...premiumNote(earnMarketApyFigures(market).premiumApyPct),
     href: marketHref("earn", market.marketId),
     keywords: `${market.marketId} ${market.asset.symbol} ${market.asset.name} lend deposit supply yield apy`,
+    symbol: market.asset.symbol,
     visual: tokenVisual(market.asset.symbol),
   }))
 
@@ -203,7 +209,7 @@ function getSearchResults(
     subtitle: [`${t("Debt")} ${market.debt.symbol}`, `${t("Leverage")} ${formatMultiple(loopQuotedLeverage(market))}`].join(
       " / ",
     ),
-    eyebrow: "Loop",
+    eyebrow: "Leverage",
     metric: `${formatApy(market.netApyAtMax * 100)} ${t("Net APY")}`,
     href: marketHref("loop", market.id),
     keywords: `${market.id} ${market.pairLabel} ${market.token0.symbol} ${market.token1.symbol} ${market.debt.symbol} loop leverage multiply`,
@@ -324,7 +330,7 @@ const SECTION_TITLES: Record<SearchResult["tab"], string> = {
   pools: "Pools to use as collateral",
   borrow: "Assets to borrow",
   lend: "Assets to deposit",
-  loops: "Loop",
+  loops: "Leverage",
 }
 
 function SectionIcon({ tab }: { tab: SearchResult["tab"] }) {
@@ -412,6 +418,10 @@ export function SearchCommand({
   const [query, setQuery] = useState("")
   const [activeTab, setActiveTab] = useState<SearchTab>("all")
   const tabPill = useSlidingIndicator<HTMLDivElement>(open ? activeTab : null)
+  // A language whose "Borrow" is a long verb names this tab with the short noun Portfolio's tab uses, so the five
+  // tabs stay on one line on a phone; every other language shows its usual "Borrow".
+  const borrowTab = t("Borrow (portfolio tab)")
+  const borrowTabLabel = borrowTab === "Borrow (portfolio tab)" ? t("Borrow") : borrowTab
   const [results, setResults] = useState<SearchResult[] | null>(() => {
     const ready = readyClientSearchIndex()
     return ready ? resultsFromIndex(ready, { borrow: borrowSession, lend: lendSession }, compact, t) : null
@@ -528,6 +538,16 @@ export function SearchCommand({
 
   const [typing, setTyping] = useState(false)
   if (!open && typing) setTyping(false)
+  // What had the focus as it opened (the Search button, or where Ctrl K was pressed): closing puts the focus back there.
+  const [shownOpen, setShownOpen] = useState(false)
+  const [returnFocus, setReturnFocus] = useState<HTMLElement | null>(null)
+  if (open !== shownOpen) {
+    setShownOpen(open)
+    if (open) {
+      const active = typeof document === "undefined" ? null : document.activeElement
+      setReturnFocus(active instanceof HTMLElement && active !== document.body ? active : null)
+    }
+  }
   const keyboardInset = useSyncExternalStore(subscribeVisualViewport, searchKeyboardInset, () => "")
   const sheetStyle = open && typing ? keyboardSheetStyle(keyboardInset) : undefined
 
@@ -613,6 +633,9 @@ export function SearchCommand({
               return
             }
             overlay.onCloseAutoFocus(event)
+            if (event.defaultPrevented) return
+            event.preventDefault()
+            if (returnFocus?.isConnected) returnFocus.focus()
           }}
           {...overlay.instantProps}
         >
@@ -634,6 +657,7 @@ export function SearchCommand({
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={handleInputKeyDown}
               role="combobox"
+              aria-label={t("Search by name, symbol, or pool")}
               aria-expanded={flatResults.length > 0}
               aria-controls="search-command-results"
               aria-activedescendant={
@@ -665,7 +689,7 @@ export function SearchCommand({
                     isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {t(tab.label)}
+                  {tab.id === "borrow" ? borrowTabLabel : t(tab.label)}
                 </button>
               )
             })}

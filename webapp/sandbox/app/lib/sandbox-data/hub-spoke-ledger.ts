@@ -150,7 +150,7 @@ export type LoopLine = {
 
 /**
  * A Loop Spoke's line on one Hub asset. Loop markets borrow through their own Spokes, one per family, as on Sepolia
- * (Uniswap v4 Loop Stable / Blue-Chip / Smart): the line is every loop on that Spoke borrowing the asset.
+ * (Uniswap v4 Leverage Stable / Blue-Chip / Smart): the line is every loop on that Spoke borrowing the asset.
  */
 export type LoopSpokeLine = {
   hubSlug: string
@@ -165,9 +165,9 @@ export type LoopSpokeLine = {
 }
 
 export const LOOP_SPOKE_NAMES = {
-  stable: "Uniswap v4 Loop Stable",
-  "blue-chip": "Uniswap v4 Loop Blue-Chip",
-  smart: "Uniswap v4 Loop Smart",
+  stable: "Uniswap v4 Leverage Stable",
+  "blue-chip": "Uniswap v4 Leverage Blue-Chip",
+  smart: "Uniswap v4 Leverage Smart",
 } as const
 
 /**

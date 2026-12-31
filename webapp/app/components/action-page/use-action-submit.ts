@@ -4,16 +4,9 @@ import { useCallback, useRef, useState, type Dispatch, type SetStateAction } fro
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 import type { ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { isSendCancelled, isStillPending } from "@/app/lib/routers/send-messages"
-import { isUserRejection } from "@/app/lib/routers/user-rejection"
+import { isStillPending } from "@/app/lib/routers/send-messages"
+import { isWalletCancel } from "@/app/lib/routers/user-rejection"
 import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wallet-steps"
-
-/** A rejection in the wallet, or a cancel sent from it: both read as cancelled, never as an error. */
-export function isWalletCancel(error: unknown): boolean {
-  if (isUserRejection(error) || isSendCancelled(error)) return true
-  const message = error instanceof Error ? error.message : typeof error === "string" ? error : ""
-  return /you rejected the transaction|user rejected|user denied|rejected the request/i.test(message)
-}
 
 export type ActionOutcome = { tone: "error" | "success"; title: string; message: string }
 
@@ -47,8 +40,7 @@ export function useActionSubmit<Stage extends string>({
       try {
         await run()
       } catch (error) {
-        // Every failure reads the same: the review again with the amounts kept, and the failure notice under its
-        // buttons with the reason (a cancel in the wallet, a revert, or the error).
+        // The review again with the amounts kept, and the notice under its buttons: a cancel, or the failure's reason.
         if (isWalletCancel(error)) reportWalletCancelled(true)
         else {
           const fallback = t(fallbackMessage)

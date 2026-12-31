@@ -10,6 +10,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: await localizedTitle("Portfolio"),
     description: "Your net value, positions, accounts and activity across Avana.",
     path: "/portfolio",
+    index: true,
     keywords: ["Avana portfolio", "positions", "health factor", "activity"],
   })
 }

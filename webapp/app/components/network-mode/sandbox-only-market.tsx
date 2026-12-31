@@ -9,7 +9,7 @@ import { OpenInNetwork } from "./open-in-network"
 const PRODUCTS = {
   borrow: { href: "/borrow", label: "Borrow" },
   earn: { href: "/earn", label: "Earn" },
-  loop: { href: "/loop", label: "Loop" },
+  loop: { href: "/leverage", label: "Leverage" },
 } as const
 
 export function SandboxOnlyMarket({ product, network }: { product: keyof typeof PRODUCTS; network: string }) {

@@ -1,4 +1,4 @@
-/** A line's name is its key in the grant's record: "gas", "token USDC", "stake GHO", and for an LP "USDC / DAI · Uniswap v4 LP" (a Loop pool's venue reads "Uniswap v4 Loop"). */
+/** A line's name is its key in the grant's record: "gas", "token USDC", "stake GHO", and for an LP "USDC / DAI · Uniswap v4 LP" (a Loop pool's venue reads "Uniswap v4 Leverage"). */
 
 export type GrantLineRow = "gas" | "tokens" | "positions"
 
@@ -45,8 +45,8 @@ export function grantLineLabel(line: string, t: (key: string) => string): GrantL
   if (named) return { name: `${named[1]} / ${named[2]} LP`, venue: named[3]!, symbols: [named[1]!, named[2]!] }
   const pool = /^Loop (.+) LP$/.exec(line)?.[1]
   const pair = pool ? poolIdSymbols(pool) : null
-  if (pair) return { name: `${pair[0]} / ${pair[1]} LP`, venue: "Uniswap v4 Loop", symbols: pair }
-  if (line === "Loop LP" || pool) return { name: t("Loop LP"), venue: "Uniswap v4", symbols: ["UNI"] }
+  if (pair) return { name: `${pair[0]} / ${pair[1]} LP`, venue: "Uniswap v4 Leverage", symbols: pair }
+  if (line === "Loop LP" || pool) return { name: t("Leverage LP"), venue: "Uniswap v4", symbols: ["UNI"] }
   if (line.startsWith("Market ")) return { name: t("LP position"), symbols: ["UNI"] }
   if (line.endsWith(" LP")) return { name: t("LP position"), venue: line.slice(0, -" LP".length), symbols: ["UNI"] }
   return { name: line, symbols: [] }

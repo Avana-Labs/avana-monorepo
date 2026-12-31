@@ -22,9 +22,11 @@ const HASH = `0x${"2".repeat(64)}`;
 const BLOCK = `0x${"3".repeat(64)}`;
 const [ACTION, BORROW, SWAP, QUOTER] = ["a", "b", "c", "d"].map((c) => `0x${c.repeat(40)}`) as [string, string, string, string];
 
+const POOL_MANAGER = `0x${"e".repeat(40)}`;
+
 const pad = (a: string) => `0x${"0".repeat(24)}${a.slice(2)}`;
 /** A v4 pool's Swap event, called by `router`. */
-const swapLog = (router: string) => ({ address: QUOTER, topics: ["0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f", HASH, pad(router)], data: "0x" });
+const swapLog = (router: string, address = POOL_MANAGER) => ({ address, topics: ["0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f", HASH, pad(router)], data: "0x" });
 
 const callOf = (abi: Abi, name: string) => `${toFunctionSelector(abi.find((i): i is AbiFunction => i.type === "function" && i.name === name)!)}${"0".repeat(64)}`;
 const CALLS: Record<string, { to: string; input: string }> = {
@@ -38,7 +40,7 @@ async function submitted(kind: string) {
   await t.run(async (ctx) => {
     await ctx.db.insert("deployments", { chainId: 1, chainSlug: "ethereum", hubs: [], lendSpokes: [], cdpSpokes: [], explorerUrl: "", nativeUsdFeed: WALLET, release: "local",
       routers: { actionRouter: ACTION, borrowRouter: BORROW, permit2: WALLET },
-      external: [["UniversalRouter", SWAP], ["V4Quoter", QUOTER]].map(([name, address]) => ({ group: "uniswap-v4", name: name!, address: address!, standIn: true })),
+      external: [["UniversalRouter", SWAP], ["V4Quoter", QUOTER], ["PoolManager", POOL_MANAGER]].map(([name, address]) => ({ group: "uniswap-v4", name: name!, address: address!, standIn: true })),
     });
     await ctx.db.insert("intents", { wallet: WALLET, chainId: 1, txHash: HASH, kind, status: "pending", submittedAt: Date.now(), open: true, checkedAt: 0, updatedAt: Date.now() });
   });
@@ -62,6 +64,7 @@ test.each([["swap", "first-swap", 125], ["stake", "stake-umbrella", 200]])("a mi
 });
 
 test.each(["swap", "stake", "loop", "borrow", "supply", "repay", "pledge"])("a transaction that is not a %s earns nothing by saying so", async (kind) => {
+  if (kind === "swap") rpc.getTransactionReceipt.mockResolvedValue({ status: "success", from: WALLET, blockNumber: 10n, blockHash: BLOCK, logs: [swapLog(SWAP, QUOTER)] });
   const others = [{ to: WALLET, input: "0x" }, { to: null, input: "0x6000" }, ...Object.entries(CALLS).filter(([name]) => name !== kind).map(([, call]) => call)];
   for (const call of others) {
     rpc.getTransaction.mockResolvedValue(call);
@@ -151,4 +154,53 @@ test("a smart wallet's swap, sent by its bundler, is not reported as failed", as
   };
   expect(await statusWith([moved, swapLog(SWAP)])).toBe("included");
   expect(await statusWith([swapLog(SWAP)])).toBe("pending");
+});
+
+const V3_SWAP_TOPIC = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67";
+
+test("a batch the wallet sends to itself earns the quest of what it did, and no other", async () => {
+  const stated = (address: string, abi: Abi, name: string, wallet = WALLET) => ({
+    address,
+    topics: [FEE_PAID_TOPIC, pad(wallet), `${callOf(abi, name).slice(0, 10)}${"0".repeat(56)}`, pad(fixtureHubAsset.underlying)],
+    data: `0x${"0".repeat(128)}`,
+  });
+  const stake = (address = ACTION, wallet = WALLET) => stated(address, avanaActionRouterAbi as Abi, "stake", wallet);
+  const loop = stated(BORROW, avanaBorrowRouterAbi as Abi, "loop");
+  const questsFor = async (kind: string, logs: unknown[], to = WALLET) => {
+    rpc.getTransactionReceipt.mockResolvedValue({ status: "success", from: WALLET, to, blockNumber: 10n, blockHash: BLOCK, logs });
+    rpc.getTransaction.mockResolvedValue({ to, input: "0x99e1d016" });
+    const { t, totals } = await submitted(kind);
+    await t.action(internal.intents.track, { chainId: 1 });
+    return (await totals())?.questIds ?? [];
+  };
+  expect(await questsFor("swap", [swapLog(SWAP)])).toContain("first-swap");
+  expect(await questsFor("stake", [stake()])).toContain("stake-umbrella");
+  expect(await questsFor("loop", [loop])).toContain("first-loop");
+
+  const OTHER = `0x${"7".repeat(40)}`;
+  expect(await questsFor("swap", [])).toEqual([]);
+  expect(await questsFor("swap", [swapLog(OTHER)])).toEqual([]);
+  expect(await questsFor("swap", [swapLog(SWAP, OTHER)])).toEqual([]);
+  expect(await questsFor("swap", [{ address: POOL_MANAGER, topics: [V3_SWAP_TOPIC, pad(SWAP), pad(WALLET)], data: "0x" }])).toEqual([]);
+  expect(await questsFor("swap", [swapLog(SWAP)], OTHER)).toEqual([]);
+  expect(await questsFor("stake", [stake(OTHER)])).toEqual([]);
+  expect(await questsFor("stake", [stake(ACTION, OTHER)])).toEqual([]);
+  expect(await questsFor("loop", [stake(), swapLog(SWAP)])).toEqual([]);
+});
+
+test("a batched swap mined before its quest could be credited earns it when the intent settles", async () => {
+  rpc.getBlock.mockResolvedValue({ number: 20n, hash: BLOCK });
+  rpc.getTransactionReceipt.mockResolvedValue({ status: "success", from: WALLET, to: WALLET, blockNumber: 10n, blockHash: BLOCK, logs: [swapLog(SWAP)] });
+  rpc.getTransaction.mockResolvedValue({ to: WALLET, input: "0x99e1d016" });
+  const { t, totals } = await submitted("swap");
+  const settle = (finalizedAt: number) => t.run(async (ctx) => {
+    const row = (await ctx.db.query("intents").first())!;
+    await ctx.db.patch(row._id, { status: "included", blockNumber: "10", blockHash: BLOCK, finalizedAt });
+  });
+  await settle(Date.now());
+  await t.action(internal.intents.track, { chainId: 1 });
+  expect(await totals()).toBeNull();
+  await settle(Date.now() - 11 * 60_000);
+  await t.action(internal.intents.track, { chainId: 1 });
+  expect((await totals())?.questIds).toContain("first-swap");
 });

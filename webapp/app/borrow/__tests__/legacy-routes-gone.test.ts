@@ -10,7 +10,7 @@ import { REWARD_TASK_DEEP_LINKS } from "@sandbox/app/lib/rewards-engine/catalog"
 import { marketIdAt } from "@/app/lib/market-address/book"
 
 /**
- * The old routes are gone: /multiply (Loop lives at /loop), /borrow/asset (asset pages are /borrow/assets/<id>) and
+ * The old routes are gone: /multiply and /loop (Leverage lives at /leverage), /borrow/asset (asset pages are /borrow/assets/<id>) and
  * /borrow/pool (market pages are /borrow/collateral/<id>). No route folder stays, and no code links to one.
  * /lend/markets, /borrow/markets and /transactions moved to /earn/assets, /borrow/collateral and /activity, and /swap to
  * /actions/swap.
@@ -21,7 +21,7 @@ import { marketIdAt } from "@/app/lib/market-address/book"
 const THIS_FILE = fileURLToPath(import.meta.url)
 const WEBAPP = path.resolve(path.dirname(THIS_FILE), "../../..")
 
-const GONE_ROUTES = ["app/multiply", "app/borrow/asset", "app/borrow/pool", "app/lend", "app/hub", "app/transactions", "app/borrow/markets", "app/swap", "app/earn/assets", "app/borrow/assets", "app/borrow/collateral", "app/loop/markets"]
+const GONE_ROUTES = ["app/multiply", "app/borrow/asset", "app/borrow/pool", "app/lend", "app/hub", "app/transactions", "app/borrow/markets", "app/swap", "app/earn/assets", "app/borrow/assets", "app/borrow/collateral", "app/loop"]
 
 /** A quoted or templated path into an old Borrow route: "/borrow/pool/…", `/borrow/asset/${id}`. */
 const OLD_BORROW_LINK = /["'`(]\/borrow\/(?:pool|asset)(?:[/?#"'`)])/
@@ -31,6 +31,11 @@ const MARKET_LINK_READERS = /(?:^|[\\/])(?:stored-links|book)(?:\.test)?\.tsx?:/
 
 /** A quoted or templated path to /multiply. */
 const OLD_MULTIPLY_LINK = /["'`(]\/multiply(?:[/?#"'`)])/
+
+/** A quoted or templated path to the Leverage page's old address, "/loop" or `/loop/${network}/…`. */
+const OLD_LOOP_LINK = /["'`(]\/loop(?:[/?#"'`)])/
+/** Code that reads an old saved address at today's. */
+const OLD_LINK_READERS = /(?:^|[\\/])(?:stored-links|book|chain-addresses|ask-ai-markdown)\.tsx?:/
 
 /** A quoted or templated path to a page that moved: Earn's old names, the old receipts and the old Swap page. */
 const OLD_MOVED_LINK = /["'`(]\/(?:lend|hub|swap|transactions|audits|portfolio-2|trade)(?:[/?#"'`)])/
@@ -60,15 +65,12 @@ describe("old routes", () => {
     for (const route of GONE_ROUTES) expect(existsSync(path.join(WEBAPP, route)), route).toBe(false)
   })
 
-  // Browsers keep a permanent redirect for good: /borrow/markets/<band> once sent them to /borrow/markets/<pair's band>,
-  // and /portfolio to /dashboard, so those two addresses stay open. Nothing else redirects: /lend is "Page not found".
-  it("keep only the redirects a browser still needs", () => {
+  // Nothing redirects or serves an old address: /borrow/markets, /dashboard and /lend are "Page not found".
+  it("have no redirect or rewrite", () => {
     const config = readFileSync(path.join(WEBAPP, "next.config.mjs"), "utf8")
-    const redirects = config.slice(config.indexOf("async redirects()"), config.indexOf("async rewrites()"))
-    expect([...redirects.matchAll(/source: "([^"]+)", destination: "([^"]+)"/g)].map(([, from, to]) => [from, to])).toEqual([
-      ["/borrow/markets/:path*", "/borrow/collateral/:path*"],
-    ])
-    expect(config).toContain('{ source: "/dashboard", destination: "/portfolio" }')
+    expect(config).not.toContain("async redirects()")
+    expect(config).not.toContain("/borrow/markets")
+    expect(config).not.toContain('source: "/dashboard"')
   })
 
   it("are linked from no code in the app or its tests", () => {
@@ -79,6 +81,14 @@ describe("old routes", () => {
     const storedLinkFiles = /(?:^|[\\/])stored-links(?:\.test)?\.tsx?:/
     expect(linksIn("app", OLD_MOVED_LINK).filter((at) => !storedLinkFiles.test(at))).toEqual([])
     expect(linksIn("tests/e2e", OLD_MOVED_LINK)).toEqual([])
+  })
+
+  it("link the Leverage page only at /leverage, never at its old /loop", () => {
+    for (const root of ["app", "sandbox", "components", "lib", "config", "scripts", "tests/e2e"]) {
+      expect(linksIn(root, OLD_LOOP_LINK).filter((at) => !OLD_LINK_READERS.test(at) && !/__tests__/.test(at)), root).toEqual([])
+    }
+    const config = readFileSync(path.join(WEBAPP, "next.config.mjs"), "utf8")
+    expect(config).not.toMatch(/["'`]\/loop[/"'`]/)
   })
 
   it("leave no market link in an older form", () => {
@@ -93,7 +103,7 @@ describe("old routes", () => {
     expect(linksIn("sandbox", OLD_MOVED_LINK)).toEqual([])
   })
 
-  it("leave every Sandbox Loop link on a real Loop page", async () => {
+  it("leave every Sandbox Leverage link on a real Leverage page", async () => {
     const links = [
       ...MULTIPLY_MARKET_ROWS.map((row) => row.href),
       ...MULTIPLY_MARKET_CATALOG.map((market) => catalogMarketToRow(market).href),
@@ -103,8 +113,8 @@ describe("old routes", () => {
     ]
     expect(links.length).toBeGreaterThan(MULTIPLY_MARKET_CATALOG.length)
     for (const href of new Set(links)) {
-      if (href === "/loop") continue
-      expect(href, href).toMatch(/^\/loop\/sandbox\/[^/]+\/[^/]+\?borrow=[a-z0-9]+$/)
+      if (href === "/leverage") continue
+      expect(href, href).toMatch(/^\/leverage\/sandbox\/[^/]+\/[^/]+\?borrow=[a-z0-9]+$/)
       const id = marketIdAt("loop", href)
       const detail = id ? await fetchSandboxLoopMarketDetail(id) : null
       expect(detail?.id, href).toBe(id)

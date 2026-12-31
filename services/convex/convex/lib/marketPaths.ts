@@ -4,7 +4,7 @@
 //   Earn          /earn/<network>/<token>
 //   Borrow token  /borrow/<network>/borrowable/<spoke>/<token>
 //   Borrow pool   /borrow/<network>/collateral/<spoke>/<pair>
-//   Loop          /loop/<network>/<spoke>/<pair>?borrow=<debt>
+//   Leverage      /leverage/<network>/<spoke>/<pair>?borrow=<debt>
 // <network> is the chain's slug ("sepolia") or "sandbox"; <spoke> the Spoke's name as the product shows it, without a
 // trailing "LPs"; <pair> the pool's token symbols joined by "-".
 
@@ -30,7 +30,9 @@ export function borrowSpokeLabel(label: string): string {
 
 /** The address segment of a Spoke's shown name: "Uniswap v3 Blue-Chip LPs" → "uniswap-v3-blue-chip". */
 export function spokeSegment(label: string, product: "borrow" | "loop"): string {
-  const shown = product === "borrow" ? borrowSpokeLabel(label) : label.trim();
+  // A Loop Spoke shown as "Uniswap v4 Leverage Blue-Chip" keeps the address its on-chain name gives ("…-loop-blue-chip"),
+  // so links stay the same on every network and after the rename.
+  const shown = product === "borrow" ? borrowSpokeLabel(label) : label.trim().replace(/\bLeverage\b/i, "Loop");
   return slugify(shown.replace(/\s+LPs?$/i, ""));
 }
 
@@ -49,7 +51,7 @@ export const marketPath = {
   asset: (network: string, spoke: string, token: string) => `/borrow/${network}/borrowable/${spoke}/${tokenSegment(token)}`,
   pool: (network: string, spoke: string, pair: string) => `/borrow/${network}/collateral/${spoke}/${pair}`,
   /** Without the debt: a Loop pool's page for one debt token adds `?borrow=<debt>` (`loopPathWithDebt`). */
-  loop: (network: string, spoke: string, pair: string) => `/loop/${network}/${spoke}/${pair}`,
+  loop: (network: string, spoke: string, pair: string) => `/leverage/${network}/${spoke}/${pair}`,
 };
 
 export function loopPathWithDebt(loopPath: string, debtSymbol: string): string {

@@ -182,6 +182,8 @@ export type AboutCard = {
       executor: string
       category?: string
       href?: string
+      /** Its figures already read on the page's scale (a collateral factor as the Max LTV): a second pass keeps them. */
+      onPageScale?: boolean
     }>
   }
 }

@@ -43,7 +43,7 @@ describe("a send that fails", () => {
 
   it.each([
     [APPROVAL_REVERTED, "Die Freigabe ist fehlgeschlagen."],
-    [TRANSACTION_REVERTED, "Die Transaktion wurde rückgängig gemacht."],
+    [TRANSACTION_REVERTED, "Die Transaktion ist fehlgeschlagen."],
     [NO_TRANSACTION_RETURNED, "Die Wallet hat die Transaktion nicht zurückgegeben."],
   ])("says %s in the viewer's language, never a generic line", async (reason, german) => {
     vi.spyOn(console, "error").mockImplementation(() => {})

@@ -1,31 +1,7 @@
-import { connection } from "next/server"
-import type { Metadata } from "next"
-import { PageTransition } from "@/app/components/page-transition"
-import { buildSeoMetadata } from "@/app/lib/seo-metadata"
-import { ActivityPageContent } from "./activity-page-content"
-import { localizedTitle } from "@/app/lib/i18n/server-title"
+import { redirect } from "next/navigation"
+import { ACTIVITY_HREF } from "@/app/lib/activity/activity-href"
 
-export async function generateMetadata(): Promise<Metadata> {
-  return buildSeoMetadata({
-    title: await localizedTitle("Activity"),
-    description: "Every transaction your wallet made on Avana.",
-    path: "/activity",
-    keywords: ["Avana activity", "transactions", "history"],
-  })
-}
-
-export default async function ActivityPage() {
-  await connection()
-
-  return (
-    <PageTransition>
-      <div className="bg-background">
-        <main className="container mx-auto px-3 py-6 sm:px-4 md:py-10">
-          <div className="mx-auto max-w-[1120px]">
-            <ActivityPageContent />
-          </div>
-        </main>
-      </div>
-    </PageTransition>
-  )
+/** The wallet's whole history moved into the Portfolio's Activity tab: a saved or typed /activity opens it there. */
+export default function ActivityPage(): never {
+  redirect(ACTIVITY_HREF)
 }

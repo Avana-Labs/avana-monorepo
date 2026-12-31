@@ -8,7 +8,8 @@ import type { UmbrellaDeployment } from "./deployment"
 import type { readUmbrellaMarket, readUmbrellaPosition, UmbrellaAction } from "./chain"
 import { subscribeChainProgress } from "@/app/lib/routers/wallet-steps"
 import { followSendShowing, heldSendOn } from "@/app/lib/routers/held-send"
-import { isStillPending, SendCancelledError, SendNotFoundError } from "@/app/lib/routers/send-messages"
+import { isStillPending, SEND_CANCELLED, SendNotFoundError } from "@/app/lib/routers/send-messages"
+import { isWalletCancel } from "@/app/lib/routers/user-rejection"
 import { readDeviceCopy, saveDeviceCopy } from "@/app/lib/chain/device-copy"
 
 const UMBRELLA_COPY = "umbrella-page"
@@ -193,12 +194,13 @@ function useUmbrellaSession(deployments: UmbrellaDeployment[]) {
       } catch (error) {
         if (error instanceof Error && error.name === "UmbrellaWalletUnavailable") walletGate.connect()
         const pending = isStillPending(error)
-        const message =
-          (pending && error instanceof Error) || error instanceof SendCancelledError || error instanceof SendNotFoundError
+        const message = isWalletCancel(error)
+          ? SEND_CANCELLED
+          : (pending && error instanceof Error) || error instanceof SendNotFoundError
             ? error.message
             : error instanceof Error && error.name === "WaitForTransactionReceiptTimeoutError"
               ? "Receipt unavailable. Check the transaction hash before retrying."
-              : "The wallet declined the request or the transaction failed."
+              : "The transaction failed."
         setTransaction({ ...status, phase: "error", error: message, ...(pending ? { pending: true } : {}) })
         return false
       } finally {

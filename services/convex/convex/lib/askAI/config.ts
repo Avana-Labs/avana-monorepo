@@ -6,8 +6,6 @@
  */
 const ASK_AI_MESSAGES_PER_DAY = 50
 const ASK_AI_RESERVED_TOKENS_PER_TURN = 25_000
-/** 10,000 people × 50 messages: the day the global token alarm is sized for. */
-const ASK_AI_EXPECTED_MESSAGES_PER_DAY = 10_000 * ASK_AI_MESSAGES_PER_DAY
 
 export const ASK_AI_CONFIG = {
   agentName: "avana-ask-ai",
@@ -46,16 +44,8 @@ export const ASK_AI_CONFIG = {
     // person still reads every chat and sends again after the reset. No token budget, spacing,
     // chat, voice or app-wide cap.
     messagesPerDay: ASK_AI_MESSAGES_PER_DAY,
-    // What each turn records for cost tracking and the alarm below; never checked against a budget.
+    // What each turn records for cost tracking; never checked against a budget.
     reservedTokensPerTurn: ASK_AI_RESERVED_TOKENS_PER_TURN,
-    // Alarm only, nothing global ever refuses a message. Every turn's reserved tokens are counted, and an alarm is
-    // logged at 80% and 100% of a day sized for 10,000 people × 50 messages (500,000 × 25k = 12,500,000,000 tokens).
-    // Only the per-person day and the bot guard stop a sender.
-    globalTokenAlarm: {
-      expectedMessagesPerDay: ASK_AI_EXPECTED_MESSAGES_PER_DAY,
-      tokensPerDay: ASK_AI_EXPECTED_MESSAGES_PER_DAY * ASK_AI_RESERVED_TOKENS_PER_TURN,
-      warnAtFractions: [0.8, 1],
-    },
     // Bot-speed use of Ask AI (lib/askAI/botGuard.ts): a pause on Ask AI alone, never on the rest of the app. Far
     // above any person's pace (an answer takes seconds to read): 50 messages over a day is one every ~29 minutes.
     botGuard: {
@@ -73,9 +63,6 @@ export const ASK_AI_CONFIG = {
       voiceBurstRecordings: 20,
       voiceWindowMs: 10 * 60 * 1_000,
       voiceSpeechPerWindow: 1.5,
-      // Stops before the first word, each of which gives its message back: 20 inside an hour is a script's.
-      earlyStops: 20,
-      earlyStopWindowMs: 60 * 60 * 1_000,
       pauseMs: 3 * 60 * 60 * 1_000,
     },
   },

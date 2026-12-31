@@ -100,14 +100,14 @@ export function AssetHero(props: Props) {
 
 function AssetHeroView({ detail, leading, actions, className, hideIdentity = false }: Props) {
   const { t } = useTranslation()
-  const metricTabs = React.useMemo(() => [t("Borrowed"), t("Draw cap"), t("Utilization")], [t])
+  const metricTabs = React.useMemo(() => [t("Utilization"), t("Borrowed"), t("Draw cap")], [t])
   const [activeMetricTab, setActiveMetricTab] = React.useState(metricTabs[0])
   React.useEffect(() => {
     setActiveMetricTab(metricTabs[0])
   }, [metricTabs])
   const feed = React.useMemo(() => {
     const fallback = detail.heroFeed ?? getAssetHeroFeed(detail.id)
-    if (activeMetricTab === metricTabs[0]) {
+    if (activeMetricTab === metricTabs[1]) {
       return (
         detail.heroBorrowedFeed ??
         (detail.heroMetric.series.borrow
@@ -115,10 +115,12 @@ function AssetHeroView({ detail, leading, actions, className, hideIdentity = fal
           : fallback)
       )
     }
-    if (activeMetricTab === metricTabs[2]) {
+    if (activeMetricTab === metricTabs[0]) {
       return (
         detail.heroUtilizationFeed ??
-        buildFeedFromRangeSeries(detail.heroMetric.series.utilization, "percent", fallback)
+        (detail.heroMetric.series.utilization
+          ? buildFeedFromRangeSeries(detail.heroMetric.series.utilization, "percent", fallback)
+          : fallback)
       )
     }
     return (

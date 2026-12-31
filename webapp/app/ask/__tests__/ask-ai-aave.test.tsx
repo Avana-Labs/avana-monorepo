@@ -47,6 +47,33 @@ describe("Aave rich results", () => {
     expect(screen.getByText("eMode: Stablecoins")).toBeInTheDocument()
   })
 
+  it("writes the hubs' dollars short, as every other card, never in full", () => {
+    // The shape Aave's get_hubs returns: every dollar figure a decimal string.
+    const card = buildAaveCard(
+      "aave_hubs",
+      aaveEnvelope([
+        { name: "Core · Ethereum", suppliedUsd: "772284739.7244", supplyCapUsd: "1402873828.7459", borrowedUsd: "315887519.3731", utilizationPct: "40.903" },
+      ]),
+    )!
+    render(<AskAIFinancialResultCard result={card} />)
+    expect(screen.getByText("$772.28M")).toBeInTheDocument()
+    expect(document.body.textContent).toContain("$315.89M")
+    expect(document.body.textContent).not.toMatch(/772,284,739|1,402,873,828|315,887,519/)
+  })
+
+  it("lists the hubs as one row each, never every hub's every figure", () => {
+    const card = buildAaveCard(
+      "aave_hubs",
+      aaveEnvelope([
+        { name: "Core · Ethereum", suppliedUsd: "765530000", supplyCapUsd: "1390000000", borrowedUsd: "314670000", borrowCapUsd: "599650000", utilizationPct: "41.1" },
+        { name: "Prime · Ethereum", suppliedUsd: "66170000", supplyCapUsd: "209130000", borrowedUsd: "8480000", borrowCapUsd: "46820000", utilizationPct: "12.81" },
+      ]),
+    )!
+    expect(card.columns).toEqual(["Hub", "Deposits", "Borrowed", "Utilization"])
+    expect(card.rows?.map((row) => row.cells[0])).toEqual(["Core · Ethereum", "Prime · Ethereum"])
+    expect(card.metrics).toEqual([])
+  })
+
   it("strips claim transactions and lists the claimable rewards in one table", () => {
     const payload = aaveEnvelope({
       v3: {

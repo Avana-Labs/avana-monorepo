@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
+import { TOOLTIP_SURFACE } from "@/app/lib/ui/menu-surface"
 import { cn } from "@/lib/utils"
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect
@@ -85,7 +86,7 @@ export function TableHeaderHint({
                 transform: `translate(-50%, ${coords?.placement === "bottom" ? "0" : "-100%"})`,
                 visibility: coords ? "visible" : "hidden",
               }}
-              className="pointer-events-none z-[100] w-max max-w-72 rounded-radius-md border border-border bg-popover px-4 py-2.5 text-center text-[13px] font-normal normal-case leading-5 tracking-normal text-popover-foreground shadow-elev-2"
+              className={cn("pointer-events-none z-[100] w-max max-w-72", TOOLTIP_SURFACE)}
             >
               {hint}
             </span>,

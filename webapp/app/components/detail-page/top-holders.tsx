@@ -28,7 +28,10 @@ import {
   DETAIL_ICON_ROW_CLASS,
   DETAIL_INDEX_CELL_CLASS,
   DETAIL_MUTED_CLASS,
+  DETAIL_PIN_BODY,
+  DETAIL_PIN_HEADER,
   DETAIL_ROW_CLASS,
+  DETAIL_SLIDE_BOX,
   DETAIL_TABLE_CLASS,
 } from "@/app/lib/ui/detail-table"
 import { cn } from "@/lib/utils"
@@ -68,29 +71,31 @@ const COPY: Record<TopHoldersVariant, { title: string; share: string; amount: st
     amount: "Collateral value",
   },
   loopers: {
-    title: "Top Loopers",
-    pager: "Top Loopers pagination",
+    title: "Top Leverage Users",
+    pager: "Top Leverage Users pagination",
     share: "Share of deposits",
     amount: "Position size",
   },
 }
 
+/** From 1024 to 1279 Latest activity hides; below lg every column shows and the table slides inside its box. */
 export const TOP_HOLDERS_COLUMNS = {
-  holder: { col: "w-[18%] max-sm:w-auto sm:max-md:w-[22%] lg:max-xl:w-[22%]", hide: "" },
-  share: { col: "w-[27%] sm:max-md:w-[34%] lg:max-xl:w-[34%]", hide: "max-sm:hidden" },
-  amount: { col: "w-[27%] sm:max-md:w-[36%] lg:max-xl:w-[36%]", hide: "max-sm:hidden" },
-  activity: { col: "w-[20%]", hide: "max-md:hidden lg:max-xl:hidden" },
+  holder: { col: "w-[18%] lg:max-xl:w-[22%]", hide: "" },
+  share: { col: "w-[27%] lg:max-xl:w-[34%]", hide: "" },
+  amount: { col: "w-[27%] lg:max-xl:w-[36%]", hide: "" },
+  activity: { col: "w-[20%]", hide: "lg:max-xl:hidden" },
 } as const
 
 export const TOP_HOLDERS_TOKEN_COLUMNS = {
-  holder: { col: "w-[16%] max-sm:w-auto sm:max-md:w-[22%] lg:max-xl:w-[22%]", hide: "" },
-  share: { col: "w-[25%] sm:max-md:w-[26%] lg:max-xl:w-[26%]", hide: "max-sm:hidden" },
-  amount: { col: "w-[22%] sm:max-md:w-[29%] lg:max-xl:w-[29%]", hide: "max-sm:hidden" },
-  value: { col: "w-[13%] sm:max-md:w-[15%] lg:max-xl:w-[15%]", hide: "max-sm:hidden" },
+  holder: { col: "w-[16%] lg:max-xl:w-[22%]", hide: "" },
+  share: { col: "w-[25%] lg:max-xl:w-[26%]", hide: "" },
+  amount: { col: "w-[22%] lg:max-xl:w-[29%]", hide: "" },
+  value: { col: "w-[13%] lg:max-xl:w-[15%]", hide: "" },
   activity: { col: "w-[16%]", hide: TOP_HOLDERS_COLUMNS.activity.hide },
 } as const
 
-const PHONE_FIGURE_COL = "w-[48%] sm:hidden"
+/** The phone figure column is gone (phones show every column and slide), so its `<col>` never takes room. */
+const PHONE_FIGURE_COL = "hidden"
 
 type HolderPhoneFigure = "share" | "amount" | "value" | "activity"
 
@@ -161,7 +166,8 @@ export function TopHoldersSection({
       ) : (
         <div>
           {/* The Activity History's look (lib/ui/detail-table.ts): 13px text in one-line rows, 14px figures. */}
-          <table className={DETAIL_TABLE_CLASS}>
+          <div className={DETAIL_SLIDE_BOX}>
+          <table className={cn(DETAIL_TABLE_CLASS, "max-lg:min-w-[680px]")}>
             <colgroup>
               <col className={PHONE_INDEX_COL} />
               <col className={columns.holder.col} />
@@ -174,7 +180,7 @@ export function TopHoldersSection({
             <thead>
               <tr className={TABLE_HEADER_ROW}>
                 <th className={PHONE_INDEX_HEADER}>#</th>
-                <th className="px-2">{t("Holder")}</th>
+                <th className={cn("px-2", DETAIL_PIN_HEADER)}>{t("Holder")}</th>
                 <PhoneFigureColumnHeader options={phoneFigures} value={phoneFigure} onChange={setPhoneFigure} />
                 <th
                   className={cn("px-2", columns.share.hide)}
@@ -188,12 +194,12 @@ export function TopHoldersSection({
                     truncate
                   />
                 </th>
-                {/* sm and lg end the strip at the last column they show, Latest activity being hidden there. */}
-                <th className={cn("px-2", columns.amount.hide, !valueColumn && "sm:max-md:rounded-e-lg lg:max-xl:rounded-e-lg")}>
+                {/* From 1024 to 1279 the strip ends at the last column shown, Latest activity being hidden there. */}
+                <th className={cn("px-2", columns.amount.hide, !valueColumn && "lg:max-xl:rounded-e-lg")}>
                   {t(copy.amount)}
                 </th>
                 {valueColumn ? (
-                  <th className={cn("px-2", valueColumn.hide, "sm:max-md:rounded-e-lg lg:max-xl:rounded-e-lg")}>{t("Value")}</th>
+                  <th className={cn("px-2", valueColumn.hide, "lg:max-xl:rounded-e-lg")}>{t("Value")}</th>
                 ) : null}
                 <th className={cn("pl-2 pr-4", columns.activity.hide)}>{t("Latest activity")}</th>
               </tr>
@@ -228,7 +234,7 @@ export function TopHoldersSection({
                   <tr key={holder.address} className={DETAIL_ROW_CLASS}>
                     <td className={DETAIL_INDEX_CELL_CLASS}>{pageStart + index + 1}</td>
                     <td
-                      className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, DETAIL_ADDRESS_CLASS, "overflow-hidden px-2")}
+                      className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, DETAIL_ADDRESS_CLASS, "overflow-hidden px-2", DETAIL_PIN_BODY)}
                       title={holder.umbrella ? undefined : holder.address}
                     >
                       {holder.umbrella ? (
@@ -244,7 +250,9 @@ export function TopHoldersSection({
                         tokenPosition
                       ) : phoneFigure === "value" ? (
                         tokenSymbol ? (
-                          <span className={DETAIL_FIGURE_CLASS}>{compact(holder.valueUsd)}</span>
+                          <span className={cn(DETAIL_FIGURE_CLASS, "block min-w-0")}>
+                            <FitFigure value={compact(holder.valueUsd)} />
+                          </span>
                         ) : (
                           usdPosition
                         )
@@ -271,7 +279,7 @@ export function TopHoldersSection({
                         "overflow-hidden px-2",
                         columns.amount.hide,
                         !valueColumn &&
-                          "sm:max-md:group-hover:rounded-e-radius-lg lg:max-xl:group-hover:rounded-e-radius-lg",
+                          "lg:max-xl:group-hover:rounded-e-radius-lg",
                       )}
                     >
                       {tokenPosition ?? usdPosition}
@@ -283,10 +291,13 @@ export function TopHoldersSection({
                           DETAIL_HOVER_CLASS,
                           "overflow-hidden px-2",
                           valueColumn.hide,
-                          "sm:max-md:group-hover:rounded-e-radius-lg lg:max-xl:group-hover:rounded-e-radius-lg",
+                          "lg:max-xl:group-hover:rounded-e-radius-lg",
                         )}
                       >
-                        <span className={DETAIL_FIGURE_MUTED_CLASS}>{compact(holder.valueUsd)}</span>
+                        {/* Never cut: too long for its column, the value goes compact at full size. */}
+                        <span className={cn(DETAIL_FIGURE_MUTED_CLASS, "block min-w-0")}>
+                          <FitFigure value={compact(holder.valueUsd)} />
+                        </span>
                       </td>
                     ) : null}
                     <td
@@ -300,6 +311,7 @@ export function TopHoldersSection({
               })}
             </tbody>
           </table>
+          </div>
           <TablePager page={page} pageCount={pageCount} onPageChange={setPage} label={t(copy.pager)} />
         </div>
       )}

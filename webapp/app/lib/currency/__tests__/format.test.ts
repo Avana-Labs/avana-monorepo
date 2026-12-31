@@ -8,6 +8,7 @@ import {
   formatFixedCurrency,
   formatPriceCurrency,
   formatTokenQuantity,
+  formatTokenQuantityShort,
   redenominateCompactUsd,
 } from "@/app/lib/currency/format"
 
@@ -59,6 +60,13 @@ describe("currency formatting", () => {
     expect(formatPriceCurrency(0.9996, yen)).toBe("¥149.94")
     expect(formatPriceCurrency(0.05, yen)).toBe("¥7.50")
     expect(formatExactCurrency(0.9996, yen)).toBe("¥150")
+  })
+
+  it("writes a stablecoin just under $1 with the decimals of one just over it", () => {
+    const usd = currencyContext("USD")
+    expect(formatPriceCurrency(0.999342, usd)).toBe("$0.9993")
+    expect(formatPriceCurrency(1.000234, usd)).toBe("$1.0002")
+    expect(formatPriceCurrency(0.000123, usd)).toBe("$0.000123")
   })
 
   it("handles negative values with a leading sign", () => {
@@ -130,5 +138,16 @@ describe("formatFixedCurrency", () => {
     expect(formatFixedCurrency(-1500, currencyContext("USD"), 0)).toBe("-$1,500")
     expect(formatFixedCurrency(10, currencyContext("JPY", 151), 2)).toBe("¥1,510")
     expect(formatFixedCurrency(Number.NaN, currencyContext("USD"), 2)).toBe("—")
+  })
+})
+
+describe("amounts under a hundredth", () => {
+  it("show their own digits, cut and never rounded up to 0.01", () => {
+    expect(formatTokenQuantity(0.0058, "ETH")).toBe("0.0058 ETH")
+    expect(formatTokenQuantityShort(0.005005, "GHO")).toBe("0.005005 GHO")
+    expect(formatTokenQuantity(0.00579999, "ETH")).toBe("0.005799 ETH")
+    expect(formatTokenQuantity(0.0000004, "ETH")).toBe("<0.000001 ETH")
+    expect(formatActivityTokenAmount(0.0058, "ETH")).toBe("0.0058 ETH")
+    expect(formatTokenQuantity(0.0151, "ETH")).toBe("0.02 ETH")
   })
 })

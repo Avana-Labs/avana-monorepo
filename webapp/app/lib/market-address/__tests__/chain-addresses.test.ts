@@ -24,7 +24,7 @@ describe("chain market addresses", () => {
     expect(at("sepolia-uniswap-v3-stable-gho")).toBe("/borrow/sepolia/borrowable/uniswap-v3-stable/gho")
     expect(at("sepolia-market-1-3")).toBe("/borrow/sepolia/collateral/uniswap-v3-stable/weth-usdc")
     expect(at("sepolia-market-2-1")).toBe("/borrow/sepolia/collateral/uniswap-v4-dynamic-stable/gho-usdc")
-    expect(at("sepolia-market-2-1--usdc")).toBe("/loop/sepolia/uniswap-v4-loop-stable/gho-usdc?borrow=usdc")
+    expect(at("sepolia-market-2-1--usdc")).toBe("/leverage/sepolia/uniswap-v4-loop-stable/gho-usdc?borrow=usdc")
   })
 
   it("end a shared pair's address with each pool's fee tier, and only there", () => {

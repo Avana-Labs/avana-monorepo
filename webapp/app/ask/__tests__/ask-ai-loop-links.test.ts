@@ -11,17 +11,17 @@ describe("the Loop rows Ask AI is sent", () => {
     expect(rows[0]?.kind).toBe("loop")
     expect(loops.length).toBeGreaterThan(10)
     const dai = loops.find((row) => row.slug === "dai-gho--gho")
-    expect(dai).toMatchObject({ category: "Stable Loops", debt: "GHO", path: "/loop/sandbox/uniswap-v4-loop-stable/dai-gho?borrow=gho" })
-    for (const row of loops) expect(row.path).toMatch(/^\/loop\/sandbox\/[a-z0-9.-]+\/[a-z0-9.-]+\?borrow=[a-z0-9.-]+$/)
+    expect(dai).toMatchObject({ category: "Stable Leverage", debt: "GHO", path: "/leverage/sandbox/uniswap-v4-loop-stable/dai-gho?borrow=gho" })
+    for (const row of loops) expect(row.path).toMatch(/^\/leverage\/sandbox\/[a-z0-9.-]+\/[a-z0-9.-]+\?borrow=[a-z0-9.-]+$/)
     // The backend's answer keeps every Stable Loop, best first.
-    const stable = pageMarketsAnswer(rows, "whats the best loop rn for stablecoins?").markets.filter((row) => (row as { category?: string }).category === "Stable Loops")
+    const stable = pageMarketsAnswer(rows, "whats the best loop rn for stablecoins?").markets.filter((row) => (row as { category?: string }).category === "Stable Leverage")
     expect(stable.map((row) => row.slug)).toEqual(expect.arrayContaining(["dai-gho--gho", "eurc-gho--gho"]))
     const rates = stable.map((row) => (row as { netApyPct?: number }).netApyPct ?? 0)
     expect(rates).toEqual([...rates].sort((a, b) => b - a))
   })
 
   it("leave the new fields out for a backend that does not take them yet", () => {
-    expect(withoutRowLinks({ kind: "loop", name: "DAI / GHO", slug: "dai-gho--gho", category: "Stable Loops", debt: "GHO", path: "/loop/sandbox/x/dai-gho?borrow=gho", netApyPct: 9 })).toEqual({
+    expect(withoutRowLinks({ kind: "loop", name: "DAI / GHO", slug: "dai-gho--gho", category: "Stable Leverage", debt: "GHO", path: "/leverage/sandbox/x/dai-gho?borrow=gho", netApyPct: 9 })).toEqual({
       kind: "loop",
       name: "DAI / GHO",
       slug: "dai-gho--gho",
@@ -39,7 +39,7 @@ describe("a table in an answer", () => {
 
 describe("an answer to a request for a link", () => {
   it("is the link alone, with no table of other markets", () => {
-    const answer = "Here's the [USDC / GHO loop](/loop/sandbox/uniswap-v4-loop-stable/usdc-gho?borrow=gho)."
+    const answer = "Here's the [USDC / GHO loop](/leverage/sandbox/uniswap-v4-loop-stable/usdc-gho?borrow=gho)."
     expect(answersWithLink("Give me the link to the USDC / GHO loop", answer)).toBe(true)
     expect(answersWithLink("USDC / GHO loop rate", answer)).toBe(false)
     expect(answersWithLink("link to the USDC / GHO loop", "No loop has that pair.")).toBe(false)
@@ -50,35 +50,37 @@ describe("a Loop table in an answer", () => {
   it("links each loop to its page and names its section", () => {
     const card = buildFinancialCard("market", {
       simulated: true,
-      markets: [{ kind: "loop", scope: "multiply", slug: "dai-gho--gho", name: "DAI / GHO", symbol: "DAI / GHO", netApyPct: 18.4, targetLeverage: 5.5, category: "Stable Loops" }],
+      markets: [{ kind: "loop", scope: "multiply", slug: "dai-gho--gho", name: "DAI / GHO", symbol: "DAI / GHO", netApyPct: 18.4, targetLeverage: 5.5, category: "Stable Leverage" }],
     })
     expect(card?.columns.at(-1)).toBe("Category")
-    expect(card?.rows?.[0]).toMatchObject({ href: "/loop/sandbox/uniswap-v4-loop-stable/dai-gho?borrow=gho" })
-    expect(card?.rows?.[0]?.cells.at(-1)).toBe("Stable Loops")
+    expect(card?.rows?.[0]).toMatchObject({ href: "/leverage/sandbox/uniswap-v4-loop-stable/dai-gho?borrow=gho" })
+    expect(card?.rows?.[0]?.cells.at(-1)).toBe("Stable Leverage")
   })
 
   it("keeps a link the answer writes to one of the app's market pages, and no other", () => {
-    expect(appMarketLink("/loop/sandbox/uniswap-v4-loop-stable/dai-gho?borrow=gho")).toBe("/loop/sandbox/uniswap-v4-loop-stable/dai-gho?borrow=gho")
-    for (const host of ["https://avana.finance", "https://app.avana.cc"]) expect(appMarketLink(`${host}/loop/sandbox/uniswap-v4-loop-stable/usdc-gho?borrow=gho`)).toBe("/loop/sandbox/uniswap-v4-loop-stable/usdc-gho?borrow=gho")
+    expect(appMarketLink("/leverage/sandbox/uniswap-v4-loop-stable/dai-gho?borrow=gho")).toBe("/leverage/sandbox/uniswap-v4-loop-stable/dai-gho?borrow=gho")
+    // A saved answer from before the page's move opens the Leverage page.
+    expect(appMarketLink("/loop/sandbox/uniswap-v4-loop-stable/dai-gho?borrow=gho")).toBe("/leverage/sandbox/uniswap-v4-loop-stable/dai-gho?borrow=gho")
+    for (const host of ["https://avana.finance", "https://app.avana.cc"]) expect(appMarketLink(`${host}/leverage/sandbox/uniswap-v4-loop-stable/usdc-gho?borrow=gho`)).toBe("/leverage/sandbox/uniswap-v4-loop-stable/usdc-gho?borrow=gho")
     for (const href of ["https://avana.evil.example/loop/sandbox/x/y", "https://evil-avana.example/loop/sandbox/x/y", "https://avana.finance/settings"]) expect(appMarketLink(href)).toBeUndefined()
-    for (const href of ["/settings", "//evil.example/loop", "/loop/../api/x", "javascript:alert(1)"]) expect(appMarketLink(href)).toBeUndefined()
+    for (const href of ["/settings", "//evil.example/loop", "/leverage/../api/x", "javascript:alert(1)"]) expect(appMarketLink(href)).toBeUndefined()
     const cell = (children: unknown[]) => ({ type: "element", tagName: "td", children })
     const table = {
       type: "element",
       tagName: "table",
       children: [
-        { type: "element", tagName: "tr", children: [{ type: "element", tagName: "th", children: [{ type: "text", value: "Loop" }] }, { type: "element", tagName: "th", children: [{ type: "text", value: "Net APY" }] }] },
+        { type: "element", tagName: "tr", children: [{ type: "element", tagName: "th", children: [{ type: "text", value: "Leverage" }] }, { type: "element", tagName: "th", children: [{ type: "text", value: "Net APY" }] }] },
         {
           type: "element",
           tagName: "tr",
           children: [
-            cell([{ type: "element", tagName: "a", properties: { href: "/loop/sandbox/uniswap-v4-loop-stable/dai-gho?borrow=gho" }, children: [{ type: "text", value: "DAI / GHO" }] }]),
+            cell([{ type: "element", tagName: "a", properties: { href: "/leverage/sandbox/uniswap-v4-loop-stable/dai-gho?borrow=gho" }, children: [{ type: "text", value: "DAI / GHO" }] }]),
             cell([{ type: "text", value: "18.40%" }]),
           ],
         },
       ],
     }
-    expect(markdownTableRows(table)).toEqual({ columns: ["Loop", "Net APY"], rows: [["DAI / GHO", "18.40%"]], links: ["/loop/sandbox/uniswap-v4-loop-stable/dai-gho?borrow=gho"] })
+    expect(markdownTableRows(table)).toEqual({ columns: ["Leverage", "Net APY"], rows: [["DAI / GHO", "18.40%"]], links: ["/leverage/sandbox/uniswap-v4-loop-stable/dai-gho?borrow=gho"] })
   })
 })
 

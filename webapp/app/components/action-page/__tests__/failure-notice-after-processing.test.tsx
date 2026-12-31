@@ -18,7 +18,7 @@ const PREVIEW = {
 let fail: () => Promise<void> = async () => {}
 function Page() {
   const [stage, setStage] = useState("review")
-  const { submit } = useActionSubmit({ setStage, fallbackMessage: "Transaction was cancelled" })
+  const { submit } = useActionSubmit({ setStage, fallbackMessage: "Transaction failed" })
   fail = () =>
     submit(async () => {
       // The Sandbox shows its processing screen first, which takes the review off the page.

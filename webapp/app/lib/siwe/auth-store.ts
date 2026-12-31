@@ -14,6 +14,8 @@ const LEGACY_STORAGE_KEY = "avana.siwe.token.v1"
 const CHANNEL_NAME = "avana-auth"
 
 let current: SiweSession | null = null
+/** A sign-in this tab held that the server ended (its session expired): Ask AI asks for a new sign-in instead of going on as the browser's guest. */
+let lapsed = false
 let accessToken: SiweToken | null = null
 let refreshPromise: Promise<string | null> | null = null
 let channel: BroadcastChannel | null = null
@@ -23,8 +25,39 @@ function emit() {
   for (const listener of listeners) listener()
 }
 
+/** Set while this browser holds a sign-in, so a reload after the session expired still asks for a new sign-in. Cleared by a sign-out or disconnect. */
+const HELD_KEY = "avana.siwe.held"
+
+function markHeld(held: boolean) {
+  if (typeof window === "undefined") return
+  try {
+    if (held) window.localStorage.setItem(HELD_KEY, "1")
+    else window.localStorage.removeItem(HELD_KEY)
+  } catch {
+    // Storage blocked: a reload after an expiry opens as the guest.
+  }
+}
+
+function wasHeld(): boolean {
+  try {
+    return window.localStorage.getItem(HELD_KEY) === "1"
+  } catch {
+    return false
+  }
+}
+
+function setLapsed(next: boolean) {
+  if (lapsed === next) return
+  lapsed = next
+  emit()
+}
+
 function applySession(session: SiweSession | null) {
   const normalized = session ? { wallet: session.wallet.toLowerCase() } : null
+  if (normalized) {
+    setLapsed(false)
+    markHeld(true)
+  }
   if (current?.wallet === normalized?.wallet) return
   current = normalized
   if (!normalized || accessToken?.wallet !== normalized.wallet) accessToken = null
@@ -80,10 +113,18 @@ if (typeof window !== "undefined") {
 
 export function hydrateSiweSession(session: SiweSession | null) {
   if (session) applySession(session)
+  // The server found no session, but this browser held one that was never signed out: it expired between visits.
+  // Set before the first read, during render, so no listener is told.
+  else if (!current && !lapsed && !shouldUseOpenGateSession() && wasHeld()) lapsed = true
 }
 
 export function getSiweSession(): SiweSession | null {
   return current
+}
+
+/** Whether this tab's sign-in ended on the server (an expired session) and no sign-in or sign-out has followed. */
+export function siweSessionLapsed(): boolean {
+  return lapsed
 }
 
 /** Memory-only access-token snapshot for non-reactive adapters. */
@@ -111,6 +152,8 @@ export function setSiweSession(wallet: string) {
 export function clearSiweToken() {
   accessToken = null
   refreshPromise = null
+  setLapsed(false)
+  markHeld(false)
   unpark()
   applySession(null)
   broadcastSession(null)
@@ -160,6 +203,8 @@ export function parkSiweSession(): void {
   if (wallet) writeParkedCookie(wallet)
   accessToken = null
   refreshPromise = null
+  setLapsed(false)
+  markHeld(false)
   applySession(null)
   broadcastSession(null)
 }
@@ -223,6 +268,7 @@ export async function fetchSiweAccessToken(forceRefresh = false): Promise<string
     .then(async (response) => {
       if (response.status === 401) {
         if (!openGate) {
+          if (current) setLapsed(true)
           applySession(null)
           broadcastSession(null)
         }

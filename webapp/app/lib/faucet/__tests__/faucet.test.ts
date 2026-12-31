@@ -236,10 +236,13 @@ describe("Faucet", () => {
 
   it("sends the lines that failed when the wallet asks again, and nothing it already has", async () => {
     let refusing = true
-    const { chain, faucet } = setup({ refuse: (call) => (refusing && call.to === NPM ? "K" : null) })
+    const { chain, faucet, log } = setup({ refuse: (call) => (refusing && call.to === NPM ? "K" : null) })
     const first = await faucet.grant("ethereum", WALLET)
     const missing = failed(first).map((s) => s.step)
     expect(missing.length).toBeGreaterThan(3)
+    // One quiet server line names what is missing; the app asks again in the background.
+    const missingLogs = () => log.mock.calls.flat().filter((line) => String(line).includes("still missing"))
+    expect(missingLogs()).toEqual([expect.stringContaining(`still missing ${missing.length} (`)])
     refusing = false
     const before = chain.state.made.length
     const events: GrantProgress[] = []
@@ -249,6 +252,7 @@ describe("Faucet", () => {
     expect(chain.state.made.length - before).toBe(missing.length)
     expect(chain.ethOf(WALLET)).toBe(EACH)
     expect(events.filter((e) => e.phase === "queued").map((e) => e.line).sort()).toEqual([...missing].sort())
+    expect(missingLogs()).toHaveLength(1)
   })
 
   it("gives no ETH to a wallet that holds enough, tops up one that holds less, and says when it has none", async () => {

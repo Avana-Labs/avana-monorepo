@@ -12,12 +12,13 @@ import {
   borrowRiskZone,
   liquidationValueUsd,
 } from "@/app/lib/borrow-system/borrow-limits"
-import { walletFlowUi, type TokenFigure } from "@/app/lib/action-system/wallet-flow"
+import { netReceived, walletFlowUi, type TokenFigure } from "@/app/lib/action-system/wallet-flow"
 import {
   formatActionApproxUsd,
   formatActionAmount,
   formatActionBeforeAfter,
   formatActionHealthFactor,
+  formatActionHeldUsd,
   formatActionInputAmount,
   formatActionPercent,
   formatActionPercentBeforeAfter,
@@ -77,8 +78,8 @@ function positionRows(preview: TransactionPreview, position: PositionYield | und
   const balance: ActionMetricRow = {
     id: "net-balance",
     label: "Net balance",
-    value: formatActionUsdBeforeAfter(equity.before, equity.after),
-    before: formatActionUsd(equity.before),
+    value: formatActionBeforeAfter(formatActionHeldUsd(equity.before), formatActionUsd(equity.after)),
+    before: formatActionHeldUsd(equity.before),
     after: formatActionUsd(equity.after),
   }
   if (!position) return [balance]
@@ -278,8 +279,8 @@ export function mapBorrowTransactionPreviewToActionUi(
       {
         id: "total-debt",
         label: "Total debt",
-        value: formatActionUsdBeforeAfter(debtBefore, debtAfter),
-        before: formatActionUsd(debtBefore),
+        value: formatActionBeforeAfter(formatActionHeldUsd(debtBefore), formatActionUsd(debtAfter)),
+        before: formatActionHeldUsd(debtBefore),
         after: formatActionUsd(debtAfter),
       },
       {
@@ -325,8 +326,8 @@ export function mapBorrowTransactionPreviewToActionUi(
         {
           id: "net-collateral",
           label: "Net collateral",
-          value: formatActionUsdBeforeAfter(beforeCollateral, afterCollateral),
-          before: formatActionUsd(beforeCollateral),
+          value: formatActionBeforeAfter(formatActionHeldUsd(beforeCollateral), formatActionUsd(afterCollateral)),
+          before: formatActionHeldUsd(beforeCollateral),
           after: formatActionUsd(afterCollateral),
         },
       ]),
@@ -599,6 +600,12 @@ export function mapBorrowRemovePreviewToActionUi(
   const removeUsd = preview.allowed ? simulatedRemoveUsd : Math.max(0, options.removeUsd)
   const healthBefore = hfToNumber(preview.before.healthFactorWad)
   const healthAfter = hfToNumber(preview.after.healthFactorWad)
+  const feeFlow = preview.fees ? { fees: preview.fees } : lpValueFeeFlow("withdrawCollateral", removeUsd, options.lpFeeHoldings)
+  // A part removal pays out the pool tokens the simulation read; the whole position comes back as its LP.
+  const paidOut = options.percent < 100 && preview.allowed ? (preview.receives ?? []) : []
+  const receiveTokens = netReceived(paidOut, "fees" in feeFlow ? feeFlow.fees : [])
+    .filter((figure) => figure.symbol)
+    .map(({ symbol, amount }) => ({ symbol, amount }))
 
   return {
     quoteId: preview.intent.id,
@@ -606,8 +613,10 @@ export function mapBorrowRemovePreviewToActionUi(
     // The amount in dollars on the button ("Remove $499.97"); the slider already says the percentage.
     amountLabel: formatActionUsd(removeUsd, { exact: true }),
     amountValue: String(options.percent),
-    // The figure is a percentage of the position, so its pill reads "%" (it read "49 LP"); the Collateral card above names the pair.
-    amountUnitLabel: "%",
+    receiveCard: {
+      tokens: receiveTokens,
+      sharePct: Number.isFinite(options.percent) ? Math.min(100, Math.max(0, options.percent)) : 100,
+    },
     assetLabel: options.poolLabel ?? "LP",
     assetSymbol: options.collateralSymbol ?? "LP",
     amountUsd: removeUsd,
@@ -619,15 +628,8 @@ export function mapBorrowRemovePreviewToActionUi(
     balanceLabel: "Removing",
     balanceValue: formatActionUsd(removeUsd, { exact: true }),
     maxAmount: options.safePercent,
-    // The collateral the percentage leaves, the borrowing power and the health factor's bar.
+    // The balance the percentage leaves, the borrowing power and the health factor's bar. No collateral row: with no debt it is the net balance again.
     metrics: [
-      {
-        id: "net-collateral",
-        label: "Net collateral",
-        value: formatActionUsdBeforeAfter(beforeCollateral, afterCollateral),
-        before: formatActionUsd(beforeCollateral),
-        after: formatActionUsd(afterCollateral),
-      },
       ...positionRows(preview, options.position),
       borrowingPowerRow(preview),
       {
@@ -647,7 +649,7 @@ export function mapBorrowRemovePreviewToActionUi(
       ...(options.percent >= 100 || !preview.receives
         ? { lpReceived: options.poolLabel ?? "LP", lpReceivedUsd: removeUsd }
         : { receives: preview.receives }),
-      ...(preview.fees ? { fees: preview.fees } : lpValueFeeFlow("withdrawCollateral", removeUsd, options.lpFeeHoldings)),
+      ...feeFlow,
     }),
     risk: riskFromPreview(preview, hfToNumber(preview.after.healthFactorWad)),
     blockedReason: preview.allowed

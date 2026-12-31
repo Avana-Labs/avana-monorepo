@@ -6,6 +6,7 @@ import type { HomeMode } from "@/app/lib/home-view-model"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { HomeWorkspaceCard } from "@/app/components/home/home-workspace-card"
 import { HomeSwapAction } from "@/app/components/home/home-swap-action"
+import { HomeBorrowLoadingPanel } from "@/app/components/home/home-borrow-loading"
 import {
   ActionLoadingCollateralContext,
   ActionLoadingLabelContext,
@@ -17,9 +18,10 @@ import { useBorrowSessionContext } from "@/app/lib/avana-session/avana-sessions-
 import { AvanaSessionsProvider } from "@/app/lib/avana-session/chain-sessions-provider"
 import { useMarketsLoadState } from "@/app/lib/avana-session/use-markets-load-state"
 
+// The wait is the tab's own full form: one generic card here grew into two or three boxes once the code came in.
 const BorrowActionPageClient = preloadedComponent(
   () => import("@/app/components/action-page/borrow-action-page-client").then((mod) => mod.BorrowActionPageClient),
-  () => <ActionSessionLoading />,
+  ({ kind }) => (kind === "supply" ? <ActionSessionLoading /> : <HomeBorrowLoadingPanel kind={kind} />),
 )
 
 export function HomePageWorkspaceRuntime({
@@ -55,7 +57,7 @@ function HomePageWorkspace({ initialMode }: { initialMode: HomeMode }) {
 
   return (
     <main className="bg-background">
-      <h1 className="sr-only">{t("Trade")}</h1>
+      <h1 className="sr-only">{t("Swap")}</h1>
       <HomeWorkspaceCard key={visit} mode={mode} onModeChange={setMode}>
         {mode === "swap" ? (
           <HomeSwapAction />

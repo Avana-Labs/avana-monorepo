@@ -17,9 +17,11 @@ import { WalletCtaText } from "@/app/components/wallet-cta-text"
 import { warmAccountPanel } from "@/app/components/site-chrome/account-panel-slots"
 import { carryAccountPanel, useCarriedAccountPanel } from "@/app/components/site-chrome/account-panel-carry"
 import { useDeferredPanel } from "@/app/components/site-chrome/use-deferred-panel"
+import { scheduleIdle } from "@/app/lib/web3/schedule-idle"
 import {
   WALLET_CTA_BUTTON,
   WALLET_CTA_LABEL,
+  WALLET_SLOT_MIN,
   WALLET_TRIGGER_WIDTH,
   walletButtonClasses,
   type WalletControlSize,
@@ -67,7 +69,10 @@ export function WalletControl({ size = "desktop" }: { size?: WalletControlSize }
     <span
       data-wallet-control={size}
       className={
-        size === "desktop" ? cn("inline-flex h-9 shrink-0 items-center justify-end", WALLET_TRIGGER_WIDTH.desktop) : "contents"
+        // The Sandbox's chip carries words, not an address: no cap, and it may give way (two lines) when the row is short.
+        size === "desktop"
+          ? cn("inline-flex h-9 items-center justify-end", WALLET_SLOT_MIN, !sandbox && cn("shrink-0", WALLET_TRIGGER_WIDTH.desktop))
+          : "contents"
       }
     >
       {sandbox ? (
@@ -82,6 +87,9 @@ export function WalletControl({ size = "desktop" }: { size?: WalletControlSize }
     </span>
   )
 }
+
+/** The longest a page with a wallet pill waits for an idle moment before it fetches the account panel's code. */
+const PANEL_IDLE_MS = 5_000
 
 const AccountPanel = preloadedComponent(
   () => import("@/app/components/site-chrome/account-panel").then((mod) => mod.AccountPanelMenu),
@@ -103,6 +111,8 @@ function DeferredAccountMenu({
 }) {
   const panel = useDeferredPanel(AccountPanel)
   const onOpenChange = useCarriedAccountPanel(props.size, panel.control.open, panel.control.onOpenChange)
+  // The panel's code comes down once the page is idle, so the first click opens it at once, never after a download.
+  useEffect(() => scheduleIdle(() => void AccountPanel.preload().catch(() => undefined), PANEL_IDLE_MS), [])
   const warm = () => {
     panel.onIntent()
     warmAccountPanel()
@@ -137,6 +147,7 @@ function SandboxWalletControl({ size }: { size: WalletControlSize }) {
     <DeferredAccountMenu
       size={size}
       address={SANDBOX_WALLET_ADDRESS}
+      // "Sandbox", as the header's network switch: short, so the header barely moves when it turns into Get Started.
       label={t("Sandbox")}
       title={t("Simulated wallet. All activity is simulated.")}
       chip

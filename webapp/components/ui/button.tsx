@@ -10,7 +10,7 @@ const SECONDARY_FILL = "border border-border bg-control-secondary text-foregroun
 
 /**
  * The one secondary look: a light gray fill with a subtle border on 8px corners, and a darker gray on hover (a
- * lighter step in dark mode), never brand cyan. Every small non-brand button shares it. Secondary buttons carry no
+ * lighter step in dark mode), never brand purple. Every small non-brand button shares it. Secondary buttons carry no
  * leading icon; one that opens a menu ends on a small chevron (`chevron`).
  */
 export const SECONDARY_BUTTON_LOOK_CLASS = `rounded-radius-control-secondary ${SECONDARY_FILL}`
@@ -49,7 +49,7 @@ const buttonVariants = cva(
         // Secondary CTA that pairs with `brand` (matched height and corner).
         "brand-secondary": `w-full ${SECONDARY_FILL}`,
         // A table row's buttons. Both names keep working; a row's main action and its others share one look on
-        // every width, never brand cyan.
+        // every width, never brand purple.
         "table-secondary": ROW_LOOK,
         "table-primary": ROW_LOOK,
       },

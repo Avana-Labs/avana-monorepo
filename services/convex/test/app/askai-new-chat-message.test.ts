@@ -8,6 +8,7 @@ import { expect, test } from "vitest"
 import { convexTest } from "convex-test"
 import { api } from "../../convex/_generated/api"
 import { ASK_AI_CONFIG } from "../../convex/lib/askAI/config"
+import { UNNAMED_THREAD } from "../../convex/lib/askAI/threadTitle"
 import schema from "../../convex/schema"
 
 const modules = import.meta.glob("../../convex/**/*.*s")
@@ -24,7 +25,8 @@ function setup() {
 test("the first message opens its chat on the page's network and queues in it", async () => {
   const { t, owner, threads } = setup()
   const sent = await owner.mutation(api.askAI.enqueueTurn, { newThread: { network: "sepolia" }, prompt: "Which loops pay most?", clientRequestId: "one" })
-  expect(await threads()).toMatchObject([{ threadId: sent.threadId, network: "sepolia", ownerSubject: "ask-guest:new-chat", title: "Loops pay most" }])
+  // Untitled until its one final title is written (the model's, or the first message's when that fails): no first guess.
+  expect(await threads()).toMatchObject([{ threadId: sent.threadId, network: "sepolia", ownerSubject: "ask-guest:new-chat", title: UNNAMED_THREAD }])
   expect(await t.run((ctx) => ctx.db.get(sent.turnId))).toMatchObject({ threadId: sent.threadId, status: "queued" })
   // The same request sent again (a lost answer) is the same message in the same chat.
   expect(await owner.mutation(api.askAI.enqueueTurn, { newThread: { network: "sepolia" }, prompt: "Which loops pay most?", clientRequestId: "one" })).toMatchObject({
@@ -33,7 +35,7 @@ test("the first message opens its chat on the page's network and queues in it", 
   expect(await threads()).toHaveLength(1)
 })
 
-test("a chat opens in its project, and in Recents when the project is gone or on another network", async () => {
+test("a chat opens in its project from either network, and in Recents when the project is gone", async () => {
   const { owner, threads } = setup()
   const { projectId } = await owner.mutation(api.askAI.createProject, { name: "Loops", network: "sepolia" })
   const send = async (clientRequestId: string, network: "sepolia" | "sandbox") => {
@@ -41,7 +43,7 @@ test("a chat opens in its project, and in Recents when the project is gone or on
     return (await threads()).find((thread) => thread.threadId === threadId)?.projectId
   }
   expect(await send("in", "sepolia")).toBe(projectId)
-  expect(await send("other-network", "sandbox")).toBeUndefined()
+  expect(await send("other-network", "sandbox")).toBe(projectId)
   await owner.mutation(api.askAI.deleteProject, { projectId })
   expect(await send("deleted", "sepolia")).toBeUndefined()
 })
@@ -67,5 +69,14 @@ test("a message names one chat, and an open page's older way still works", async
   await expect(owner.mutation(api.askAI.enqueueTurn, { prompt: "Hello", clientRequestId: "none" })).rejects.toThrow()
   await expect(owner.mutation(api.askAI.enqueueTurn, { threadId, newThread: {}, prompt: "Hello", clientRequestId: "both" })).rejects.toThrow()
   await expect(t.withIdentity({ subject: "ask-guest:other" }).mutation(api.askAI.enqueueTurn, { threadId, prompt: "Hello", clientRequestId: "theirs" })).rejects.toThrow()
-  expect(await owner.query(api.askAI.quota, {})).toMatchObject({ sendShape: 3 })
+  expect(await owner.query(api.askAI.quota, {})).toMatchObject({ sendShape: 4 })
+})
+
+test("a message in an open chat keeps the network it was asked from", async () => {
+  const { t, owner } = setup()
+  const { threadId } = await owner.mutation(api.askAI.create, { network: "sandbox" })
+  const asked = await owner.mutation(api.askAI.enqueueTurn, { threadId, network: "sepolia", prompt: "Hello", clientRequestId: "here" })
+  const older = await owner.mutation(api.askAI.enqueueTurn, { threadId, prompt: "Again", clientRequestId: "older" })
+  expect(await t.run((ctx) => ctx.db.get(asked.turnId))).toMatchObject({ network: "sepolia" })
+  expect((await t.run((ctx) => ctx.db.get(older.turnId)))?.network).toBeUndefined()
 })

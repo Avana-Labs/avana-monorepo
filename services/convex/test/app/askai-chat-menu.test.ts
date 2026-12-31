@@ -68,7 +68,7 @@ afterEach(() => {
 })
 
 describe("pinned chats", () => {
-  test("list newest pin first, on their network, until unpinned or archived", async () => {
+  test("list newest pin first, from every network, until unpinned or archived", async () => {
     const t = harness()
     const owner = t.withIdentity({ subject: OWNER })
     const first = await chat(t, owner, OWNER, "First", "One")
@@ -79,10 +79,12 @@ describe("pinned chats", () => {
       await owner.mutation(api.askAIChats.setPinned, { threadId, pinned: true })
     }
     const pinned = async () => (await owner.query(api.askAIChats.options, { network: "sandbox" })).pinned.map((p) => p.threadId)
-    expect(await pinned()).toEqual([second.threadId, first.threadId])
+    expect(await pinned()).toEqual([elsewhere.threadId, second.threadId, first.threadId])
+    expect((await owner.query(api.askAIChats.options, {})).pinned.map((p) => p.threadId)).toEqual(await pinned())
     await owner.mutation(api.askAIChats.setPinned, { threadId: second.threadId, pinned: false })
-    expect(await pinned()).toEqual([first.threadId])
+    expect(await pinned()).toEqual([elsewhere.threadId, first.threadId])
     await owner.mutation(api.askAI.archive, { threadId: first.threadId })
+    await owner.mutation(api.askAI.archive, { threadId: elsewhere.threadId })
     expect(await pinned()).toEqual([])
   })
 })
@@ -105,7 +107,7 @@ describe("only the owner", () => {
     // A page that asks before its session exists is answered empty, and reads nobody's chats.
     expect(await t.query(api.askAIChats.options, {})).toEqual({ pinned: [], shares: [] })
     expect(await t.query(api.askAI.listPage, { status: "active", paginationOpts: { cursor: null, numItems: 20 } })).toMatchObject({ page: [], isDone: true })
-    expect(await t.query(api.askAI.quota, {})).toMatchObject({ used: 0, limit: 50, pausedUntil: null, sendShape: 3 })
+    expect(await t.query(api.askAI.quota, {})).toMatchObject({ used: 0, limit: 50, pausedUntil: null, sendShape: 4 })
     await expect(t.mutation(api.askAIChats.setPinned, { threadId, pinned: true })).rejects.toThrow("Ask AI session required")
   })
 })
@@ -213,13 +215,14 @@ describe("a deleted chat", () => {
     await t.run(async (ctx) => {
       for (const turn of await ctx.db.query("askAITurns").collect()) await ctx.db.patch(turn._id, { status: "complete" })
     })
+    const { title } = (await row(t, threadId))!
     await owner.mutation(api.askAI.forget, { threadId })
     // These two reads never throw at their owner; the others do.
     for (const streamArgs of [undefined, { kind: "list" as const, startOrder: 0 }, { kind: "deltas" as const, cursors: [] }])
       expect((await owner.query(api.askAI.messages, { threadId, paginationOpts: PAGE, streamArgs })).page).toEqual([])
     expect(await owner.query(api.askAI.turnQueue, { threadId })).toEqual([])
     await expect(owner.query(api.askAI.messageParts, { threadId })).rejects.toThrow("Thread not found")
-    expect(await row(t, threadId)).toMatchObject({ status: "deleted", title: "One" })
+    expect(await row(t, threadId)).toMatchObject({ status: "deleted", title })
     const stored = await t.run(async (ctx) => ctx.runQuery(components.agent.messages.listMessagesByThreadId, { threadId, order: "asc" }))
     expect(stored.page.map((m) => m.text)).toEqual(["One", "A"])
   })

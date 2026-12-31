@@ -17,12 +17,12 @@ export function translateLoopMessage(t: Translate, message: string): string {
       return t("Prices for this pool are unavailable. Try again shortly.")
     case "The pool price is unavailable. Try again shortly.":
       return t("The pool price is unavailable. Try again shortly.")
-    case "The pool's current swap fee is high. Waiting can lower the loop's cost.":
-      return t("The pool's current swap fee is high. Waiting can lower the loop's cost.")
+    case "The pool's current swap fee is high. Waiting can lower the cost.":
+      return t("The pool's current swap fee is high. Waiting can lower the cost.")
     case "The position's liquidity does not cover its debt at the current price.":
       return t("The position's liquidity does not cover its debt at the current price.")
-    case "This Loop market is not available.":
-      return t("This Loop market is not available.")
+    case "This Leverage market is not available.":
+      return t("This Leverage market is not available.")
     case "This change is too small to unwind.":
       return t("This change is too small to unwind.")
     case "This deleverage leaves the health factor below the market's minimum.":
@@ -37,10 +37,10 @@ export function translateLoopMessage(t: Translate, message: string): string {
       return t("Amount exceeds the available balance.")
     case "This leverage leaves the health factor below the market's minimum.":
       return t("This leverage leaves the health factor below the market's minimum.")
-    case "This leverage needs more than 8 loop steps. Lower the target.":
-      return t("This leverage needs more than 8 loop steps. Lower the target.")
-    case "This market is paused for new loops.":
-      return t("This market is paused for new loops.")
+    case "This leverage needs more than 8 steps. Lower the target.":
+      return t("This leverage needs more than 8 steps. Lower the target.")
+    case "This market is paused for new positions.":
+      return t("This market is paused for new positions.")
     case "This position cannot be unwound at the current price.":
       return t("This position cannot be unwound at the current price.")
     case "This position cannot take a top-up at the current price.":
@@ -49,8 +49,8 @@ export function translateLoopMessage(t: Translate, message: string): string {
       return t("This position has no borrowing room left at the market's minimum health factor.")
     case "This position has no debt to repay.":
       return t("This position has no debt to repay.")
-    case "This position has no liquidity to loop.":
-      return t("This position has no liquidity to loop.")
+    case "This position has no liquidity to leverage.":
+      return t("This position has no liquidity to leverage.")
     case "This position has no liquidity to unwind.":
       return t("This position has no liquidity to unwind.")
     case "This position is not in this market's pool.":
@@ -63,8 +63,8 @@ export function translateLoopMessage(t: Translate, message: string): string {
       return t("Your accounts are still loading.")
     case "This leverage would leave the health factor below the market's minimum at current prices. Lower the target.":
       return t("This leverage would leave the health factor below the market's minimum at current prices. Lower the target.")
-    case "The loop borrows more than the market can lend. Lower the target.":
-      return t("The loop borrows more than the market can lend. Lower the target.")
+    case "This position borrows more than the market can lend. Lower the target.":
+      return t("This position borrows more than the market can lend. Lower the target.")
     case "The quote could not be read from the chain. Try again.":
       return t("The quote could not be read from the chain. Try again.")
     case "Connect the selected wallet on this network.":
@@ -117,7 +117,7 @@ export function loopBlockedCta(t: Translate, reason: string | undefined): string
   if (r.includes("price impact")) return t("Leverage too high")
   if (r.includes("exceeds the available balance")) return t("Insufficient balance")
   if (r.includes("health factor below")) return t("Health factor too low")
-  if (r.includes("more than 8 loop steps")) return t("Too many loop steps")
+  if (r.includes("more than 8 steps")) return t("Too many steps")
   if (r.includes("more than the market can lend")) return t("Insufficient liquidity")
   if (r.includes("no borrowing room")) return t("No borrowing room")
   if (r.includes("leverage above the position") || r.includes("leverage below the position"))

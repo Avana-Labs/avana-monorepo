@@ -40,7 +40,7 @@ export default async function SwapPage({ searchParams }: SwapPageProps) {
   if ((query.from || query.to) && !fromApp) return <ActionLinkGate />
   return (
     <PageTransition>
-      <main className="min-h-[calc(100dvh-4rem)] lg:min-h-[calc(100dvh-104px)]">
+      <main className="min-h-[calc(100dvh-4rem)] lg:min-h-[calc(100dvh-104px-var(--notice-band,0px))]">
         <RememberActionLink />
         <FreshOnEachVisit query={`${readParam(query.from) ?? ""}:${readParam(query.to) ?? ""}:${readParam(query.return) ?? ""}`}>
           <SwapTradeCard

@@ -56,4 +56,41 @@ describe("testnet funding notice", () => {
     expect(fetch).toHaveBeenCalledWith("/api/faucet/grant", expect.objectContaining({ body: JSON.stringify({ chain: "ethereum" }) }))
     expect(testnetFundingState().status).toBe("funded")
   })
+
+  // Only an LP missing: the wallet can already act, so no strip and no Retry; the asks go on in the background.
+  it("never shows a strip for LPs alone that did not arrive, and asks for them again on the next page", async () => {
+    const LP = "USDC / DAI · Uniswap v2 LP"
+    const lpMissing = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ steps: [{ step: "gas", detail: "sent" }, { step: "token USDC", detail: "sent" }, { step: LP, detail: "Network is busy", failed: true }] }),
+          { status: 200 },
+        ),
+    )
+    render(<TestnetFundingNotice />)
+    vi.useFakeTimers()
+    await act(async () => {
+      const done = fundTestnetWallet(WALLET, lpMissing as unknown as typeof fetch)
+      await vi.advanceTimersByTimeAsync(1)
+      await vi.runAllTimersAsync()
+      await done
+    })
+    vi.useRealTimers()
+    expect(lpMissing.mock.calls.length).toBeGreaterThan(1)
+    expect(testnetFundingState()).toMatchObject({ status: "failed", partial: true })
+    expect(screen.queryByTestId("testnet-funding-notice")).toBeNull()
+    expect(screen.queryByText("Some of your test funds did not arrive.")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull()
+
+    // The next page load asks again, quietly from its first moment.
+    cleanup()
+    resetTestnetFundingForTests()
+    let answer: (response: Response) => void = () => undefined
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))))
+    render(<TestnetFundingNotice />)
+    expect(fetch).toHaveBeenCalledWith("/api/faucet/grant", expect.objectContaining({ method: "POST" }))
+    expect(testnetFundingState()).toMatchObject({ status: "funding", partial: true })
+    expect(screen.queryByTestId("testnet-funding-notice")).toBeNull()
+    await act(async () => answer(response(200)))
+  })
 })

@@ -8,7 +8,6 @@ import { TokenPricesContext } from "@/app/lib/prices/token-prices-context"
 import { SwapSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { sandboxSwapCalls } from "@/app/lib/sandbox-mode/swap-bridge"
 import { MockSwapProvider } from "@sandbox/app/lib/swap-system/quote-provider"
-import { sandboxBaselinePriceUsd } from "@sandbox/app/lib/prices/sandbox-baseline-prices"
 
 const { loadPicker } = vi.hoisted(() => ({ loadPicker: vi.fn() }))
 vi.mock("next/dynamic", () => ({
@@ -102,6 +101,39 @@ it("previews a guest swap at oracle prices without loading a wallet session", as
   expect(screen.getByRole("textbox", { name: "Buy" })).toHaveValue("1,498.50")
   expect(screen.getByText("Estimate at oracle prices")).toBeInTheDocument()
   expect((await screen.findAllByTestId("action-details-closed")).at(-1)).toHaveTextContent("Avana fee $1.50")
+})
+
+it("pins the Swap button to a phone's bottom on Trade, with room kept under the form, and only that one button", () => {
+  render(
+    <TransactAccessContext.Provider value="guest">
+      <TokenPricesContext.Provider value={{ eth: 3000, usdc: 1 }}>
+        <HomeSwapAction />
+      </TokenPricesContext.Provider>
+    </TransactAccessContext.Provider>,
+  )
+  const bars = screen.getAllByTestId("action-footer")
+  expect(bars).toHaveLength(1)
+  // Fixed below 768 px only; from 768 up it stays under the card as before.
+  expect(bars[0]).toHaveAttribute("data-pinned", "true")
+  expect(bars[0]!.className).toContain("max-md:fixed")
+  expect(bars[0]!.className).toContain("md:static")
+  expect(within(bars[0]!).getByTestId("action-footer-primary")).toHaveTextContent("Get Started")
+  expect(screen.getByTestId("swap-pinned-button-room").className).toContain("md:hidden")
+})
+
+it("keeps no second room on /actions/swap, whose page already keeps it", async () => {
+  const { PhonePinnedButtonContext } = await import("@/app/components/action-page/phone-pinned-button")
+  render(
+    <TransactAccessContext.Provider value="guest">
+      <TokenPricesContext.Provider value={{ eth: 3000, usdc: 1 }}>
+        <PhonePinnedButtonContext.Provider value>
+          <HomeSwapAction />
+        </PhonePinnedButtonContext.Provider>
+      </TokenPricesContext.Provider>
+    </TransactAccessContext.Provider>,
+  )
+  expect(screen.getByTestId("action-footer")).toHaveAttribute("data-pinned", "true")
+  expect(screen.queryByTestId("swap-pinned-button-room")).toBeNull()
 })
 
 // A wrap charges no Avana fee, so its estimate keeps the whole amount and the line reads $0.00.
@@ -214,10 +246,9 @@ it("names each asset picker with its visible text, so voice control can target i
   expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveAccessibleName(/^Buy asset:\s*Select token$/)
 })
 
-// Typing 10 ETH first read "Insufficient ETH" with no fee, then once the quote landed
-// "Insufficient ETH · 1 ETH = 4.44 AAPL · Avana fee $15.25 · ~$0.24". A refused amount charges nothing: the line keeps
-// the resting $0.00 fee before and after the quote, never the refused amount's fee.
-it("past the balance the line reads the resting $0.00 fee, after the quote lands too", async () => {
+// A refused amount charges nothing: the line states no fee before or after its quote lands, neither the refused
+// amount's ("Avana fee $15.25") nor a $0.00 beside "Insufficient ETH".
+it("past the balance the line states no fee, after the quote lands too", async () => {
   const engine = new MockSwapProvider()
   const asked: Array<Promise<unknown>> = []
   const quote = vi.fn((request: Record<string, unknown>) => {
@@ -253,7 +284,7 @@ it("past the balance the line reads the resting $0.00 fee, after the quote lands
   const button = screen.getByTestId("action-footer-primary")
   await waitFor(() => expect(button).toHaveTextContent("Insufficient ETH"))
   const line = () => screen.getAllByTestId("action-details-closed").at(-1)!
-  expect(line()).toHaveTextContent("Avana fee $0.00")
+  expect(line()).not.toHaveTextContent("Avana fee")
   // The quote for 10 ETH lands.
   await waitFor(() => expect(quote).toHaveBeenCalledWith(expect.objectContaining({ inputAmount: 10 })), { timeout: 3000 })
   await act(async () => {
@@ -263,7 +294,7 @@ it("past the balance the line reads the resting $0.00 fee, after the quote lands
   expect(button).toHaveTextContent("Insufficient ETH")
   expect(screen.queryByTestId("swap-quote-summary")).toBeNull()
   expect(line()).toHaveTextContent(/^1 ETH = [\d.,]+ USDC/)
-  expect(line()).toHaveTextContent("Avana fee $0.00")
+  expect(line()).not.toHaveTextContent("Avana fee")
 })
 
 // A wallet row's Swap opens /actions/swap, which draws this same card on the token the row names.
@@ -290,7 +321,6 @@ it("a linked swap opens the same card on the token the link names", () => {
   expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveAccessibleName(/^Buy asset:\s*ETH$/)
   expect(screen.getByRole("button", { name: /^Balance:/ })).toHaveTextContent("25")
   expect(screen.queryByText(/Wallet balance/)).toBeNull()
-  expect(screen.queryByTestId("swap-flip")).toBeNull()
 })
 
 it("a link that names only the Buy token sells a token the wallet holds", () => {
@@ -316,38 +346,3 @@ it("a link that names only the Buy token sells a token the wallet holds", () => 
   expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveAccessibleName(/^Buy asset:\s*ETH$/)
 })
 
-it("says in one line when the quote is far from the market price, and nothing when it is not", async () => {
-  for (const [ethPrice, shown] of [
-    [sandboxBaselinePriceUsd("ETH") * 0.9, true],
-    [sandboxBaselinePriceUsd("ETH"), false],
-  ] as const) {
-    const engine = new MockSwapProvider()
-    const quote = vi.fn((request: Record<string, unknown>) => engine.getQuote({ ...(request as never), walletId: "w" }))
-    const session = {
-      walletId: "w",
-      isHydrated: true,
-      swapsAvailable: true,
-      walletBalances: [{ id: "w:eth", walletId: "w", assetId: "eth", amount: 7.5, sourceType: "wallet" }],
-      transactionHistory: [],
-      requiresApproval: () => false,
-      approve: vi.fn(),
-      hydrateBalances: vi.fn(),
-      ...sandboxSwapCalls({ getQuote: quote, getIndicativeQuote: quote, executeSwap: vi.fn() }),
-    } as never
-    render(
-      <TokenPricesContext.Provider value={{ eth: ethPrice, usdc: sandboxBaselinePriceUsd("USDC") }}>
-        <SwapSessionContext.Provider value={session}>
-          <HomeSwapAction />
-        </SwapSessionContext.Provider>
-      </TokenPricesContext.Provider>,
-    )
-    fireEvent.click(screen.getByRole("button", { name: /^Buy asset/ }))
-    const picker = await screen.findByRole("dialog")
-    fireEvent.click(within(picker).getByRole("option", { name: "USD Coin (USDC)" }))
-    fireEvent.change(screen.getByRole("textbox", { name: "Sell" }), { target: { value: "1" } })
-    await screen.findByTestId("swap-quote-summary-toggle", undefined, { timeout: 3000 })
-    if (shown) expect(screen.getByTestId("swap-price-notice")).toHaveTextContent(/^Quote is [\d.,]+% above the market price$/)
-    else expect(screen.queryByTestId("swap-price-notice")).toBeNull()
-    cleanup()
-  }
-})

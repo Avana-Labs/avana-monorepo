@@ -7,7 +7,6 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import {
   DesktopTableSurface,
-  HoverActionGroup,
   PhoneFigureMenu,
   ScrollableTable,
   SortHeaderButton,
@@ -20,15 +19,21 @@ import {
   type PendingMarketRow,
 } from "@/app/lib/data/borrow-domain"
 import { borrowMarketDetailPath } from "@/app/lib/borrow-routes"
-import { formatBorrowPairLabel, formatLtvPct, formatPoolMaxLtvPct } from "@/app/lib/borrow-market-rows"
+import {
+  borrowableBaseAprPct,
+  collateralDefaultBorrowAsset,
+  collateralPremiumLabel,
+  formatBorrowPairLabel,
+  formatLtvPct,
+  formatPoolMaxLtvPct,
+} from "@/app/lib/borrow-market-rows"
 import { liquidationThresholdPctFromMaxLtvPct } from "@/app/lib/borrow-system/liquidation-threshold"
 import { BorrowableAssetsPanel } from "./borrowable-assets-table"
 import { TokenBubble } from "./atoms"
-import { formatApy, fixedDigits, localizeFigureLabel } from "@/app/lib/format"
+import { formatApy, localizeFigureLabel } from "@/app/lib/format"
 import { cn } from "@/lib/utils"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
-import { Button } from "@/components/ui/button"
-import { RowActionContent } from "@/app/components/row-action-content"
 import { RowMoreMenu } from "@/app/components/row-more-menu"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { venuePoolsPageHref } from "@/app/lib/borrow-system/lp-source"
@@ -36,13 +41,7 @@ import { TableWalletBalanceCell, useDetailWalletBalances, useWalletConnected } f
 import { CapacityFilled } from "@/app/components/capacity-filled"
 
 import {
-  TABLE_ACTION_BUTTON,
-  TABLE_BODY_ROW,
-  TABLE_CELL_CAPTION,
-  TABLE_CELL_INDEX,
-  TABLE_CELL_NUMERIC,
   TABLE_CELL_PADDING,
-  TABLE_CELL_PADDING_LEADING,
   TABLE_CELL_PADDING_TRAILING,
   TABLE_HEADER_CELL,
   TABLE_HEADER_ROW,
@@ -50,12 +49,25 @@ import {
   tableAriaSort,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
+  fittedColumnDrawn,
   fittedTableLayouts,
   type TableColumnSpec,
   tableStickyCell,
   SECTION_STICKY_BAR_CLASS,
-  TABLE_PHONE_INDEX_CELL,
 } from "@/app/lib/ui/table-row-hover"
+import {
+  LIST_ACTION_BUTTON,
+  LIST_ACTIONS,
+  LIST_CAPTION,
+  LIST_FIGURE,
+  LIST_FIGURE_CELL,
+  LIST_FIGURE_SUB,
+  LIST_MORE,
+  LIST_NAME,
+  LIST_RING,
+  LIST_ROW,
+  listCents,
+} from "@/app/lib/ui/market-list-table"
 import { MorphPart, useMorphSource, type MorphIcon } from "@/app/components/morph"
 import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
@@ -63,7 +75,7 @@ import { ASSET_ICON_CLASS, SECTION_TITLE_CLASS, TAB_CLASS } from "@/app/lib/ui/t
 import { VenueIcon } from "@/app/portfolio-2/tabs/group-primitives"
 import { sectionsForRows, useFirstPaintParts } from "@/app/lib/ui/use-first-paint-sections"
 import { groupedRowsOnFirstScreen } from "@/app/lib/navigation/first-screen"
-import { shownFrom, useWindowTier, type WindowTier } from "@/app/lib/ui/use-window-tier"
+import { useWindowTier, type WindowTier } from "@/app/lib/ui/use-window-tier"
 import { WindowFigureCell } from "@/app/lib/ui/window-figure-cell"
 import { usePointerHold, useSteadyOrder } from "@/app/lib/ui/use-steady-order"
 
@@ -84,7 +96,7 @@ type SectionTabId = "collateral" | "borrow"
 const FIRST_PAINT_ROWS = 20
 
 /** A row's height, the gap between two Spokes, and a Spoke's bar with its column names from md and on a phone (px). */
-const ROW_PX = 66
+const ROW_PX = 62
 const SPOKE_GAP_PX = 40
 const SPOKE_HEAD_PX = { desktop: 93, phone: 85 }
 const SPOKES_START_PX = { desktop: 540, phone: 680 }
@@ -124,7 +136,8 @@ function SectionTabs({
 }) {
   const { t } = useTranslation()
   return (
-    <div className="grid shrink-0 grid-cols-2 border-b border-border/50 md:flex md:flex-wrap md:gap-8 md:border-b-0">
+    // A switch between two tables: a screen reader hears which one is shown.
+    <div role="tablist" className="grid shrink-0 grid-cols-2 border-b border-border/50 md:flex md:flex-wrap md:gap-8 md:border-b-0">
       {[
         // The tab `id`s are the backend/routing terms and MUST stay "collateral" / "borrow": the "collateral" tab lists the LP *markets* (see CollateralDesktopTable) and the "borrow" tab lists the *borrowable* assets (see BorrowableAssetsPanel / borrowAssetsBySpoke).
         { id: "collateral", label: t("Collateral") },
@@ -133,11 +146,13 @@ function SectionTabs({
         <button
           key={tab.id}
           type="button"
+          role="tab"
+          aria-selected={activeTab === tab.id}
           onClick={() => onTabChange(tab.id as SectionTabId)}
           className={[
-            cn("tap-area-y relative border-b-2 pb-2 text-center transition-colors md:text-left", TAB_CLASS),
+            cn("tap-area-y relative border-b-2 pb-2 text-center transition-colors md:text-start", TAB_CLASS),
             activeTab === tab.id
-              ? // The active underline in Avana cyan, as the shared underline tabs'.
+              ? // The active underline in Avana purple, as the shared underline tabs'.
                 "border-brand text-foreground"
               : "border-transparent text-muted-foreground hover:text-foreground",
           ].join(" ")}
@@ -149,22 +164,42 @@ function SectionTabs({
   )
 }
 
-function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { on: boolean; morphKey: string } }) {
+/** A pair's phone name: no spaces round "/" ("USDC/DAI/USDT"), a weighted pool's "80/20" moved to the caption. */
+export function phonePairLabel(label: string): { name: string; weights: string | null } {
+  const weighted = /^(\d+\/\d+)\s+(.+)$/.exec(label)
+  const name = (weighted ? weighted[2] : label).replace(/\s*\/\s*/g, "/")
+  return { name, weights: weighted ? weighted[1] : null }
+}
+
+function CollateralAssetCell({
+  pool,
+  spokeAssets,
+  morph,
+}: {
+  pool: BorrowPoolRow
+  /** The assets its Spoke lends, in the Borrow action's order: the first the pool lends is the one its premium is read on. */
+  spokeAssets: readonly BorrowableAsset[]
+  morph?: { on: boolean; morphKey: string }
+}) {
   const { t } = useTranslation()
   // The shared asset cell: the overlapped 32px pair, the pair's name over its fee tier ("0.05%"), flipping to the risk
   // premium on desktop row hover (the premium has no column of its own). The venue is not repeated: the table sits in
   // its Spoke's section, whose header names it ("Uniswap v3 Stable LPs"), so each row keeps to two lines. The pledged
   // total has its own column (Total Pledged; the phone figure's sub-line).
   // A pool whose hook sets its fee has no tier: its caption says so, next to a plain pool of the same pair.
-  const venue = (pool.feeTier && localizeFigureLabel(t(pool.feeTier))) || (pool.loopPool ? t("Dynamic fee") : "")
-  // Every row with a fee tier flips on hover, as Earn's rows do: a zero premium shows as "Premium: 0.00%" (Sepolia's pools all have one), never a row that stays still beside rows that move.
-  const premium =
-    Number.isFinite(pool.riskPremiumBps)
-        ? `${t("Premium")}: ${fixedDigits((pool.riskPremiumBps / 100), 2)}%`
-        : `${t("Premium")}: —`
+  // The tier is the pool's swap fee, named ("Fee 0.05%"); a pair listed in two pools names both ("Fee 0.01% · 0.05%").
+  const venue = (pool.feeTier && `${t("Fee")} ${localizeFigureLabel(t(pool.feeTier))}`) || (pool.loopPool ? t("Dynamic fee") : "")
+  // Every row with a fee tier flips on hover, as Earn's rows do, to the APY its premium adds to a borrow of the asset a
+  // Borrow from it opens with, named: "Premium +0.47%". A zero premium reads "Premium +0.00%", never a row that stays
+  // still beside rows that move. A Spoke with no borrow rate read has no figure to show.
+  const debt = collateralDefaultBorrowAsset(pool, spokeAssets)
+  const premiumFigure = collateralPremiumLabel(pool.riskPremiumBps, debt ? borrowableBaseAprPct(debt) : undefined)
+  const premium = premiumFigure ? `${t("Premium")} ${premiumFigure}` : null
   const icon = (visual: BorrowPoolRow["visuals"][number]) => (
     <TokenBubble visual={visual} size="lg" ring={false} className={cn(visual.iconUrl && "bg-transparent", ASSET_ICON_CLASS)} />
   )
+  const label = formatBorrowPairLabel(pool)
+  const phone = phonePairLabel(label)
   return (
     <AssetCell
       icon={
@@ -183,16 +218,30 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
       }
       name={
         <MorphPart morphKey={morph?.morphKey ?? ""} part="title" on={morph?.on ?? false}>
-          <span className="block min-w-0 truncate">{formatBorrowPairLabel(pool)}</span>
+          <span className="block min-w-0 truncate max-md:hidden">{label}</span>
+          <span className="block min-w-0 truncate md:hidden">{phone.name}</span>
         </MorphPart>
       }
       caption={
-        venue && premium ? (
-          <HoverFlip front={venue} back={premium} touch={venue} />
-        ) : (
-          venue || (pool.riskPremiumBps === 0 ? "" : premium)
-        )
+        // One line: a weighted pool's phone "80/20 · " sits beside the fee, never on a line of its own.
+        <span className="flex min-w-0">
+          {phone.weights ? (
+            <span className="shrink-0 whitespace-pre md:hidden">
+              {phone.weights}
+              {venue ? " · " : ""}
+            </span>
+          ) : null}
+          <span className="block min-w-0 flex-1 truncate">
+            {venue && premium ? (
+              <HoverFlip front={venue} back={premium} touch={venue} />
+            ) : (
+              venue || (pool.riskPremiumBps === 0 ? "" : (premium ?? ""))
+            )}
+          </span>
+        </span>
       }
+      nameClassName={LIST_NAME}
+      captionClassName={LIST_CAPTION}
       // A long pair's name is never cut ("crvUSD / US…"): it wraps.
       wrap
     />
@@ -207,18 +256,18 @@ export function liquidationThresholdCaption(pool: Pick<BorrowPoolRow, "ltv">): s
 }
 
 // Memoized pool row: router/currency/translation are read from hooks internally, so the
-// props are stable references (pool, callbacks) plus a primitive index, letting
+// props are stable references (pool, callbacks) plus primitives, letting
 // React.memo skip rows whose data hasn't changed when a sibling row updates.
 const CollateralPoolRow = memo(function CollateralPoolRow({
   pool,
-  index,
+  spokeAssets,
   phoneFigure,
   tier,
   onViewMarket,
   onUseAsCollateral,
 }: {
   pool: BorrowPoolRow
-  index: number
+  spokeAssets: readonly BorrowableAsset[]
   phoneFigure: CollateralPhoneFigure
   tier: WindowTier | null
   onViewMarket: (pool: BorrowPoolRow) => void
@@ -243,21 +292,10 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
   })
   return (
     <tr
-    className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`}
+    className={`${LIST_ROW} group cursor-pointer transition-colors`}
     onClick={() => onViewMarket(pool)}
     {...morph.handlers}
     >
-    <td
-      className={cn(
-        TABLE_CELL_PADDING_LEADING,
-        TABLE_CELL_INDEX,
-        TABLE_PHONE_INDEX_CELL,
-        COLLATERAL_TABLE_LAYOUT.cell.index,
-        TABLE_ROW_HOVER_BG,
-      )}
-    >
-      {index + 1}
-    </td>
     <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
       {/* Real anchor on the primary cell: crawlable, copyable, and keyboard-focusable (Enter
           navigates natively). stopPropagation keeps the row's own onClick from double-firing. */}
@@ -266,22 +304,22 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
         onClick={(event) => event.stopPropagation()}
         className="block rounded-radius-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <CollateralAssetCell pool={pool} morph={morph} />
+        <CollateralAssetCell pool={pool} spokeAssets={spokeAssets} morph={morph} />
       </MarketDetailLink>
     </td>
     {/* The wallet's unpledged LP in this pool, by value (the Borrow session's LP read). */}
     {wallet.connected && drawsColumn(tier, "wallet") ? (
-      <td className={cn(TABLE_CELL_PADDING, COLLATERAL_TABLE_LAYOUT.cell.wallet, TABLE_ROW_HOVER_BG)}>
-        <TableWalletBalanceCell wallet={wallet} lpMarketIds={bandIds} />
+      <td className={cn(TABLE_CELL_PADDING, LIST_FIGURE_CELL, COLLATERAL_TABLE_LAYOUT.cell.wallet, TABLE_ROW_HOVER_BG)}>
+        <TableWalletBalanceCell wallet={wallet} lpMarketIds={bandIds} look="list" />
       </td>
     ) : null}
     {/* The fee APR; a phone shows the one figure its header's menu picks instead. */}
-    <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
+    <td className={cn(TABLE_CELL_PADDING, LIST_FIGURE, LIST_FIGURE_CELL, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
       <WindowFigureCell
         tier={tier}
         phone={
           phoneFigure === "utilization" ? (
-            <CapacityFilled value={pool.capacityFilledPct} metricLabel={t("Utilization")} size="sm" />
+            <CapacityFilled value={pool.capacityFilledPct} metricLabel={t("Utilization")} size="sm" className={LIST_RING} />
           ) : phoneFigure === "apr" ? (
             formatApy((pool.aprMin + pool.aprMax) / 2)
           ) : phoneFigure === "ltv" ? (
@@ -290,74 +328,73 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
             compact(pool.tvlUsd)
           )
         }
-        desktop={formatApy((pool.aprMin + pool.aprMax) / 2)}
+        desktop={<FitFigure value={formatApy((pool.aprMin + pool.aprMax) / 2)} />}
       />
     </td>
     {drawsColumn(tier, "pledged") ? (
-    <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, COLLATERAL_TABLE_LAYOUT.cell.pledged, TABLE_ROW_HOVER_BG)}>
+    <td className={cn(TABLE_CELL_PADDING, LIST_FIGURE, LIST_FIGURE_CELL, COLLATERAL_TABLE_LAYOUT.cell.pledged, TABLE_ROW_HOVER_BG)}>
       <MorphPart morphKey={morph.morphKey} part="figure" on={morph.on}>
-        <span className="inline-block">{compact(pool.tvlUsd)}</span>
+        {/* An 8-figure total with compact numbers off ("$12,345,678.90") goes compact to fit its column. */}
+        <FitFigure value={compact(pool.tvlUsd)} render={listCents} />
       </MorphPart>
     </td>
     ) : null}
     {drawsColumn(tier, "ltv") ? (
-    <td className={cn(TABLE_CELL_PADDING, COLLATERAL_TABLE_LAYOUT.cell.ltv, TABLE_ROW_HOVER_BG)}>
-      <div className={cn(TABLE_CELL_NUMERIC, "font-data")}>{formatPoolMaxLtvPct(pool)}</div>
+    <td className={cn(TABLE_CELL_PADDING, LIST_FIGURE_CELL, COLLATERAL_TABLE_LAYOUT.cell.ltv, TABLE_ROW_HOVER_BG)}>
+      <div className={cn(LIST_FIGURE, "font-data")}>{formatPoolMaxLtvPct(pool)}</div>
       {liquidationThresholdCaption(pool) ? (
-        <div className={cn(TABLE_CELL_CAPTION, "font-data tabular-nums")}>
+        <div className={cn(LIST_FIGURE_SUB, "font-data")}>
           {t("LT")}: {liquidationThresholdCaption(pool)}
         </div>
       ) : null}
     </td>
     ) : null}
     {drawsColumn(tier, "utilization") ? (
-    <td className={cn(TABLE_CELL_PADDING, COLLATERAL_TABLE_LAYOUT.cell.utilization, TABLE_ROW_HOVER_BG)}>
-      <CapacityFilled value={pool.capacityFilledPct} metricLabel={t("Utilization")} />
+    <td className={cn(TABLE_CELL_PADDING, LIST_FIGURE_CELL, COLLATERAL_TABLE_LAYOUT.cell.utilization, TABLE_ROW_HOVER_BG)}>
+      <CapacityFilled value={pool.capacityFilledPct} metricLabel={t("Utilization")} className={LIST_RING} />
     </td>
     ) : null}
     {drawsColumn(tier, "action") ? (
     <td
-      className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", COLLATERAL_TABLE_LAYOUT.cell.action, TABLE_ROW_HOVER_RIGHT)}
+      className={cn(TABLE_CELL_PADDING_TRAILING, COLLATERAL_TABLE_LAYOUT.cell.action, TABLE_ROW_HOVER_RIGHT)}
     >
-      <HoverActionGroup className="gap-2">
+      <div className={LIST_ACTIONS}>
       {onUseAsCollateral ? (
-        <Button
+        <button
           type="button"
-          size="table"
-          variant="table-primary"
-          className={TABLE_ACTION_BUTTON}
+          className={LIST_ACTION_BUTTON}
           onClick={(event) => {
             event.stopPropagation()
             onUseAsCollateral({ ...pool, id: wallet.lpMarketIn(bandIds) ?? pool.id })
           }}
         >
-          <RowActionContent label={t("Pledge")} action="pledge" />
-        </Button>
+          {t("Pledge")}
+        </button>
       ) : null}
       <RowMoreMenu
         label={t("More actions")}
         product="borrow"
+        className={LIST_MORE}
         items={[
           ...(pledgedMarket
             ? [
                 { label: t("Remove"), icon: "remove", href: actionPagePath("borrow", "remove", { market: pledgedMarket, return: "/borrow" }) },
-                { label: t("Collect"), icon: "collect", href: actionPagePath("borrow", "claim", { market: pledgedMarket, return: "/borrow" }) },
+                { label: t("Collect fees"), icon: "collect", href: actionPagePath("borrow", "claim", { market: pledgedMarket, return: "/borrow" }) },
               ]
             : []),
           { label: t("View details"), icon: "view", href: borrowMarketDetailPath(pool.id), group: "navigate" as const },
           ...(venueHref ? [{ label: t("Get LP"), icon: "get lp", href: venueHref, external: true, group: "navigate" as const }] : []),
         ]}
       />
-      </HoverActionGroup>
+      </div>
     </td>
     ) : null}
     </tr>
   )
 })
 
-/** Phones keep the pair and its fee APR, with the max LTV under it; sm adds Max LTV, md the Pledge action, lg Total pledged and Utilization, xl the # column. */
+/** From lg: the pair, its fee APR, Total pledged, Max LTV, Utilization and the Pledge action; xl adds the Wallet balance. Below lg every figure shows and the table slides; the action shows from md. */
 const COLLATERAL_COLUMNS = {
-  index: { kind: "index", phonePx: 28 },
   asset: { kind: "identity", contentPx: 234 },
   wallet: { kind: "rate", from: "xl", contentPx: 116 },
   apr: { kind: "feeRate", phonePx: 116, contentPx: 104 },
@@ -374,11 +411,12 @@ export const COLLATERAL_TABLE_LAYOUT = COLLATERAL_LAYOUTS.full
 
 function drawsColumn(tier: WindowTier | null, column: keyof typeof COLLATERAL_COLUMNS): boolean {
   const spec: TableColumnSpec = COLLATERAL_COLUMNS[column]
-  return spec.from === undefined || shownFrom(tier, spec.from)
+  return fittedColumnDrawn(tier, spec)
 }
 
 function CollateralDesktopTable({
   rows,
+  spokeAssets,
   pending,
   view,
   onViewChange,
@@ -388,6 +426,7 @@ function CollateralDesktopTable({
   embedded = false,
 }: {
   rows: ReadonlyArray<BorrowPoolRow>
+  spokeAssets: readonly BorrowableAsset[]
   pending: ReadonlyArray<PendingMarketRow>
   tier: WindowTier | null
   view: CollateralView
@@ -454,9 +493,6 @@ function CollateralDesktopTable({
     <ScrollableTable layout={layout}>
       <thead>
         <tr className={TABLE_HEADER_ROW}>
-          <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-3", TABLE_PHONE_INDEX_CELL, COLLATERAL_TABLE_LAYOUT.header.index)}>
-            #
-          </th>
           <th
             className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"), COLLATERAL_TABLE_LAYOUT.header.asset)}
             aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}
@@ -464,12 +500,12 @@ function CollateralDesktopTable({
             {sortHeader("asset", t("Asset"), t("The liquidity pool you can pledge as collateral to borrow against."))}
           </th>
           {connected && drawsColumn(tier, "wallet") ? (
-            <th className={cn(TABLE_HEADER_CELL, "px-4", COLLATERAL_TABLE_LAYOUT.header.wallet)}>
+            <th className={cn(TABLE_HEADER_CELL, "px-4", LIST_FIGURE_CELL, COLLATERAL_TABLE_LAYOUT.header.wallet)}>
               {t("Wallet balance")}
             </th>
           ) : null}
           <th
-            className={cn(TABLE_HEADER_CELL, "ps-4", TABLE_PHONE_FIGURE_CELL, COLLATERAL_TABLE_LAYOUT.header.apr)}
+            className={cn(TABLE_HEADER_CELL, "px-4", LIST_FIGURE_CELL, TABLE_PHONE_FIGURE_CELL, COLLATERAL_TABLE_LAYOUT.header.apr)}
             aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}
           >
             {/* Phones: a menu picking the one figure every row shows; Total Pledged first. */}
@@ -487,7 +523,7 @@ function CollateralDesktopTable({
           </th>
           {drawsColumn(tier, "pledged") ? (
           <th
-            className={cn(TABLE_HEADER_CELL, "px-4", COLLATERAL_TABLE_LAYOUT.header.pledged)}
+            className={cn(TABLE_HEADER_CELL, "px-4", LIST_FIGURE_CELL, COLLATERAL_TABLE_LAYOUT.header.pledged)}
             aria-sort={tableAriaSort(sortKey === "deposits", sortDirection)}
           >
             {sortHeader(
@@ -499,7 +535,7 @@ function CollateralDesktopTable({
           ) : null}
           {drawsColumn(tier, "ltv") ? (
           <th
-            className={cn(TABLE_HEADER_CELL, "px-4", COLLATERAL_TABLE_LAYOUT.header.ltv)}
+            className={cn(TABLE_HEADER_CELL, "px-4", LIST_FIGURE_CELL, COLLATERAL_TABLE_LAYOUT.header.ltv)}
             aria-sort={tableAriaSort(sortKey === "cf", sortDirection)}
           >
             {sortHeader("cf", t("Max LTV"), t("The most you can borrow as a share of your collateral value."))}
@@ -507,7 +543,7 @@ function CollateralDesktopTable({
           ) : null}
           {drawsColumn(tier, "utilization") ? (
           <th
-            className={cn(TABLE_HEADER_CELL, "px-4", COLLATERAL_TABLE_LAYOUT.header.utilization)}
+            className={cn(TABLE_HEADER_CELL, "px-4", LIST_FIGURE_CELL, COLLATERAL_TABLE_LAYOUT.header.utilization)}
             aria-sort={tableAriaSort(sortKey === "capacityFilled", sortDirection)}
           >
             {sortHeader(
@@ -518,18 +554,18 @@ function CollateralDesktopTable({
           </th>
           ) : null}
           {drawsColumn(tier, "action") ? (
-          <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right", COLLATERAL_TABLE_LAYOUT.header.action)}>
+          <th className={cn(TABLE_HEADER_CELL, "px-4 pe-5 text-end", COLLATERAL_TABLE_LAYOUT.header.action)}>
             <span className="sr-only">{t("Quick actions")}</span>
           </th>
           ) : null}
         </tr>
       </thead>
       <tbody key={`collateral-${sortKey}-${sortDirection}`} {...hold}>
-        {sortedRows.map((pool, index) => (
+        {sortedRows.map((pool) => (
           <CollateralPoolRow
             key={pool.id}
             pool={pool}
-            index={index}
+            spokeAssets={spokeAssets}
             phoneFigure={phoneFigure}
             tier={tier}
             onViewMarket={onViewMarket}
@@ -543,7 +579,7 @@ function CollateralDesktopTable({
               colSpan={layout.widths.length}
             >
               {row.label}
-              <span className="ml-2 text-[12px] text-muted-foreground">· {row.subLabel}</span>
+              <span className="ms-2 text-[12px] text-muted-foreground">· {row.subLabel}</span>
             </td>
           </tr>
         ))}
@@ -659,13 +695,23 @@ function onAddressChange(listener: () => void) {
   return () => window.removeEventListener("popstate", listener)
 }
 
+/** What a Spoke's pools hold in all (their Total Pledged), beside its name. */
+function spokePledgedUsd(rows: readonly BorrowPoolRow[]): number {
+  return rows.reduce((sum, pool) => sum + (Number.isFinite(pool.tvlUsd) ? pool.tvlUsd : 0), 0)
+}
+
 function SpokeSectionOutline({ spoke, rows }: { spoke: BorrowSpoke; rows: BorrowPoolRow[] }) {
+  const { compact } = useCurrency()
   return (
     <section className="mb-2" data-testid="borrow-spoke-outline">
       <div className="mt-4">
-        <h3 className={cn("mb-0 h-[85px] truncate pt-3 md:h-[93px] md:text-end", SECTION_TITLE_CLASS)}>{spoke.label}</h3>
+        <h3 className={cn("mb-0 h-[85px] truncate pt-3 md:h-[93px] md:text-end", SECTION_TITLE_CLASS)}>
+          <bdi>{spoke.label}</bdi>
+          {" · "}
+          <span className="tabular-nums">{listCents(compact(spokePledgedUsd(rows)))}</span>
+        </h3>
         {rows.map((pool) => (
-          <a key={pool.id} href={borrowMarketDetailPath(pool.id)} className="flex h-[66px] items-center px-4 text-[15px]">
+          <a key={pool.id} href={borrowMarketDetailPath(pool.id)} className="flex h-[62px] items-center px-4 text-[14px]">
             {formatBorrowPairLabel(pool)}
           </a>
         ))}
@@ -709,6 +755,7 @@ const SpokeDesktopSection = memo(function SpokeDesktopSection({
 }) {
   // Every section renders its rows right away: the page reveal already limits how many rows mount, and a lazily mounted section left a tall blank placeholder (heading over empty space) until it was scrolled to.
   const desktop = useSyncExternalStore(onViewportChange, readDesktop, () => true)
+  const { compact } = useCurrency()
   const ownTab = picks.tab
   const setOwnTab = (tab: SectionTabId) => onPick(spoke.id, { ...picks, tab })
   const shownTab = desktop ? (ownTab ?? activeTab) : activeTab
@@ -729,15 +776,21 @@ const SpokeDesktopSection = memo(function SpokeDesktopSection({
             data-testid="borrow-spoke-title"
           >
             <VenueIcon venue={spoke.label} />
-            <span className="min-w-0 break-words">{spoke.label}</span>
-            {/* No "Sandbox only" chip: the banner on top already says Sandbox. */}
-            <span className="shrink-0 text-[13px] text-muted-foreground md:hidden">· {rows.length}</span>
+            {/* The Spoke's name and what its pools hold in all. No "Sandbox only" chip: the banner on top already says Sandbox. */}
+            <span className="min-w-0 break-words">
+              <bdi>{spoke.label}</bdi>
+              <span className="whitespace-nowrap">
+                {" · "}
+                <span className="tabular-nums">{listCents(compact(spokePledgedUsd(rows)))}</span>
+              </span>
+            </span>
           </h3>
         </div>
         <div className="bg-transparent">
           {shownTab === "collateral" ? (
             <CollateralDesktopTable
               rows={rows}
+              spokeAssets={borrowAssets}
               pending={pending}
               tier={tier}
               view={picks.view}

@@ -71,7 +71,7 @@ const form = () => screen.getByTestId("form").textContent
 describe("a detail page's tabs", () => {
   it.each([
     ["Earn", "/earn/sandbox/usdc", LEND_TAB_ITEMS],
-    ["Loop", "/loop/sandbox/uniswap-v3-blue-chip/eth-usdt?borrow=usdt", LOOP_TAB_ITEMS],
+    ["Leverage", "/leverage/sandbox/uniswap-v3-blue-chip/eth-usdt?borrow=usdt", LOOP_TAB_ITEMS],
   ])("%s: form, highlight and address agree from every tab to every other", (_name, base, items) => {
     const at = (tab: Item) => (tab === items[0] ? base : `${base}${base.includes("?") ? "&" : "?"}tab=${tab.id}`)
     for (const from of items) {
@@ -117,11 +117,11 @@ describe("a detail page's tabs", () => {
   })
 
   it("never carries a pick to the same pair's page with another debt", () => {
-    open("/loop/sandbox/uniswap-v3-blue-chip/eth-usdt?borrow=usdt")
+    open("/leverage/sandbox/uniswap-v3-blue-chip/eth-usdt?borrow=usdt")
     const view = render(<Rail items={LOOP_TAB_ITEMS} />)
     press("Close")
     view.unmount()
-    open("/loop/sandbox/uniswap-v3-blue-chip/eth-usdt?borrow=eth")
+    open("/leverage/sandbox/uniswap-v3-blue-chip/eth-usdt?borrow=eth")
     render(<Rail items={LOOP_TAB_ITEMS} />)
     expect(form()).toBe("loop")
   })

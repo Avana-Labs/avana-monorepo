@@ -220,7 +220,6 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
       {stage === "review" && reviewQuote ? (
         <ActionReviewStage
           title="Review redemption"
-          previewTitle="Summary"
           amountLabel={descriptor.primaryVerb}
           preview={reviewQuote.preview}
           primaryLabel={descriptor.primaryVerb}

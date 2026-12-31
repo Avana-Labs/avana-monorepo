@@ -58,11 +58,11 @@ async function sandboxLoopPool(market: LoopMarket): Promise<{ pool: PoolDetail; 
   const row: BorrowPoolRow = {
     id: slug,
     name: market.pairLabel,
-    venue: "Sandbox Loop",
+    venue: "Sandbox Leverage",
     feeTier: "",
     tvlUsd: market.tvlUsd,
     spoke: slug,
-    spokeLabel: "Sandbox Loop",
+    spokeLabel: "Sandbox Leverage",
     dexId: "sandbox",
     dexLabel: "Sandbox",
     chain: "Sandbox",
@@ -148,11 +148,23 @@ export async function fetchSandboxLoopMarketDetail(slug: string): Promise<LoopMa
     const last = points.at(-1)?.v
     return last && last > 0 ? points.map((point) => ({ t: point.t, v: (point.v * target) / last })) : []
   }
+  // A utilization share stays within 0-100%: points under today's map onto 0..target and points over it onto
+  // target..100, so the line keeps its shape and ends on the Spoke's figure without passing 100%.
+  const endOnPercent = (points: Points, target: number) => {
+    const last = points.at(-1)?.v
+    if (!last || last <= 0) return []
+    const end = Math.min(Math.max(target, 0), 100)
+    return points.map((point) => {
+      const v = Math.min(Math.max(point.v, 0), 100)
+      const scaled = v <= last || last >= 100 ? (v * end) / last : end + ((v - last) * (100 - end)) / (100 - last)
+      return { t: point.t, v: Math.min(scaled, 100) }
+    })
+  }
   const heroDrawCapFeed = spoke
     ? (buildHeroFeedFromConvexSeries(endOn(supply?.points ?? [], spoke.drawCapUsd), "usdCompact") ?? undefined)
     : undefined
   const heroSpokeUtilizationFeed = spoke
-    ? (buildHeroFeedFromConvexSeries(endOn(utilization?.points ?? [], spoke.utilizationPct), "percent") ?? undefined)
+    ? (buildHeroFeedFromConvexSeries(endOnPercent(utilization?.points ?? [], spoke.utilizationPct), "percent") ?? undefined)
     : undefined
   return {
     id: market.id,

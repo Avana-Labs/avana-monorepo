@@ -110,7 +110,8 @@ export function chainOracleConfiguration({
         }
       : null,
     kind: lp ? "lp" : "asset",
-    symbol: lp && lpOraclePrice != null ? `${symbol} / ${pairSymbol ?? "?"} LP` : symbol,
+    // While the index loads an LP is already named as its oracle prices it, so the unit under the price does not change on load.
+    symbol: lp && (lpOraclePrice != null || (config === undefined && pairSymbol)) ? `${symbol} / ${pairSymbol ?? "?"} LP` : symbol,
     oraclePriceUsd: lpOraclePrice ?? (config?.kind === "asset" ? config.priceUsd : null) ?? price,
     oracleUpdatedAt: config?.updatedAt != null ? Math.floor(config.updatedAt / 1000) : null,
     heartbeatSeconds: config?.heartbeatSeconds ?? null,

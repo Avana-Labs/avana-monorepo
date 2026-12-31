@@ -56,6 +56,7 @@ import { parsePositiveActionAmount, maxFillAmount, tokenInputDecimals } from "@/
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useActionStep } from "@/app/components/action-page/action-page-tabs"
 import { useActionSubmit } from "@/app/components/action-page/use-action-submit"
+import { SWAP_HREF } from "@/app/lib/action-system/swap-address"
 
 /** What a deposit had earned when it was withdrawn, for the receipt: the review's live figure, frozen at `now`. No row under a cent ("Earned $0.00"). */
 export function withdrawEarnedRows(metrics: ActionPreviewUi["metrics"], now = Date.now()) {
@@ -364,7 +365,11 @@ export function LendActionPageClient({
     void session
       .previewTransaction(intent)
       .then((preview) => {
-        if (!cancelled) setPreviewUi(mapPreview(preview))
+        if (cancelled) return
+        // The review reads the gas of the calls this intent sends, live (network-cost.ts), once it opens.
+        const estimateNetworkGas = session.estimateNetworkGas
+        const mapped = mapPreview(preview)
+        setPreviewUi(mapped && estimateNetworkGas ? { ...mapped, liveGas: () => estimateNetworkGas(preview.intent) } : mapped)
       })
       .catch(() => {
         if (!cancelled) setPreviewUi(null)
@@ -683,7 +688,7 @@ export function LendActionPageClient({
                 { reason: t("Nothing to withdraw"), action: null }
               : kind === "deposit" && spendableBalanceAmount <= 0
                 ? {
-                    action: { label: t("Swap for {symbol}").replace("{symbol}", market.asset.symbol), ...step("swap", "/actions/swap") },
+                    action: { label: t("Swap for {symbol}").replace("{symbol}", market.asset.symbol), ...step("swap", SWAP_HREF) },
                   }
                 : null
           }

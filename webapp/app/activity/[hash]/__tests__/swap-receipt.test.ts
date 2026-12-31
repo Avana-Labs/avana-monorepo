@@ -111,17 +111,23 @@ describe("storedReceiptData — every other action", () => {
   })
 
   // The owner's report: a Loop's receipt showed a grey "USD" circle for "USDC-GHO".
-  it("shows a Loop's two tokens, its leverage and Loop successful", () => {
+  it("shows a Leverage position's two tokens, its leverage and Leverage successful", () => {
     const data = storedReceiptData(
       { ...baseRow, product: "multiply", kind: "multiply", marketSlug: "usdc-gho", multiplierAfter: 3 },
       priceOf,
     )
     expect(data).toMatchObject({
-      title: "Loop successful",
+      title: "Leverage successful",
       symbol: "USDC",
       pairSymbol: "GHO",
-      amountRowLabel: "Loop",
+      // The amount put in is the collateral; "Leverage" is the multiple's row alone.
+      amountRowLabel: "Collateral",
+      rateLabel: "Leverage",
       marketValue: "USDC / GHO",
+    })
+    // The pair named as the Activity list names it, never "ETH / GHO".
+    expect(storedReceiptData({ ...baseRow, product: "multiply", kind: "multiply", marketSlug: "eth-gho", multiplierAfter: 1.5 }, priceOf)).toMatchObject({
+      marketValue: "WETH / GHO",
     })
     expect(storedReceiptData({ ...baseRow, product: "multiply", kind: "close", marketSlug: "usdc-gho" })).toMatchObject({
       title: "Close successful",

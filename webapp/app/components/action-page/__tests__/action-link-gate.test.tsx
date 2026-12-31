@@ -25,7 +25,7 @@ describe("an action page asked for from outside the app", () => {
   })
 
   it("keeps its title when the action's title lands after it", async () => {
-    go("/loop/usdt-weth/open")
+    go("/leverage/usdt-weth/open")
     if (!document.head.querySelector("title")) document.head.appendChild(document.createElement("title"))
     render(<ActionLinkGate />)
     expect(await screen.findByText("Page not found")).toBeTruthy()

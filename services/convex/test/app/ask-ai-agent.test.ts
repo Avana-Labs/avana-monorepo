@@ -249,6 +249,40 @@ describe("Ask AI generated-turn lifecycle", () => {
     })
   })
 
+  test("an answer of several steps keeps its parts under its first message, where the chat shows it", async () => {
+    const t = askAITest()
+    const owner = t.withIdentity({ subject: "ask-guest:steps" })
+    const thread = await owner.mutation(api.askAI.create, {})
+    const turn = await owner.mutation(api.askAI.enqueueTurn, {
+      threadId: thread.threadId,
+      prompt: "Alert me when ETH is below $1,400",
+      clientRequestId: "steps-parts",
+    })
+    await t.mutation(internal.askAI.claimQueuedTurn, { turnId: turn.turnId })
+
+    await t.mutation(internal.askAI.completeGeneratedTurn, {
+      turnId: turn.turnId,
+      assistantMessageId: "message:last-step",
+      partsMessageId: "message:first-step",
+      model: "gpt-6-luna",
+      usage: { inputTokens: 9000, outputTokens: 1024, totalTokens: 10024 },
+      richParts: { sources: [], usage: { inputTokens: 9000, outputTokens: 1024, totalTokens: 10024 } },
+    })
+
+    const byMessage = (messageId: string) =>
+      t.run((ctx) =>
+        ctx.db
+          .query("askAIMessageParts")
+          .withIndex("by_message", (q) => q.eq("messageId", messageId))
+          .unique(),
+      )
+    expect(await byMessage("message:last-step")).toBeNull()
+    expect(await byMessage("message:first-step")).toMatchObject({
+      answerMessageId: "message:last-step",
+      parts: { usage: { totalTokens: 10024 }, model: "gpt-6-luna" },
+    })
+  })
+
   test("reports provider token usage from durable records", async () => {
     const t = askAITest()
     const ownerSubject = "ask-guest:usage-owner"
@@ -293,12 +327,12 @@ describe("Ask AI generated-turn lifecycle", () => {
     }
   })
 
-  test("lists each network's own chats, and never drops one", async () => {
+  test("lists one person's chats from every network as one list, and never drops one", async () => {
     const t = askAITest()
     const owner = t.withIdentity({ subject: "ask-guest:networks" })
     const sandbox = await owner.mutation(api.askAI.create, { network: "sandbox" })
     const sepolia = await owner.mutation(api.askAI.create, { network: "sepolia" })
-    // A chat from before chats carried a network: a guest's stays on Sandbox.
+    // A chat from before chats carried a network.
     await t.run(async (ctx) => {
       await ctx.db.insert("askAIThreads", { threadId: "legacy", ownerSubject: "ask-guest:networks", title: "Old", status: "active", createdAt: 1, updatedAt: 1 })
     })
@@ -307,8 +341,25 @@ describe("Ask AI generated-turn lifecycle", () => {
       (await owner.query(api.askAI.listPage, { status: "active", paginationOpts: page, ...(network ? { network } : {}) })).page
         .map((row) => row.threadId)
         .sort()
-    expect(await ids("sandbox")).toEqual([sandbox.threadId, "legacy"].sort())
-    expect(await ids("sepolia")).toEqual([sepolia.threadId])
-    expect(await ids()).toEqual([sandbox.threadId, sepolia.threadId, "legacy"].sort())
+    const all = [sandbox.threadId, sepolia.threadId, "legacy"].sort()
+    // A page that still names its network gets the same one list.
+    expect(await ids("sandbox")).toEqual(all)
+    expect(await ids("sepolia")).toEqual(all)
+    expect(await ids()).toEqual(all)
+  })
+
+  test("search finds a chat from either network on both", async () => {
+    const t = askAITest()
+    const owner = t.withIdentity({ subject: "ask-guest:search-networks" })
+    const sandbox = await owner.mutation(api.askAI.create, { network: "sandbox" })
+    const sepolia = await owner.mutation(api.askAI.create, { network: "sepolia" })
+    await owner.mutation(api.askAI.rename, { threadId: sandbox.threadId, title: "Loop plan" })
+    await owner.mutation(api.askAI.rename, { threadId: sepolia.threadId, title: "Loop rates" })
+    const found = async (network?: "sandbox" | "sepolia") =>
+      (await owner.query(api.askAI.searchThreads, { query: "Loop", ...(network ? { network } : {}) })).map((hit) => hit.threadId).sort()
+    const both = [sandbox.threadId, sepolia.threadId].sort()
+    expect(await found()).toEqual(both)
+    expect(await found("sandbox")).toEqual(both)
+    expect(await found("sepolia")).toEqual(both)
   })
 })

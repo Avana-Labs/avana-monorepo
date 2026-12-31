@@ -3,7 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (text: string) => text }) }))
 
-import type { BorrowPoolRow, DexGroup } from "@/app/lib/borrow-market-rows"
+import {
+  collateralPremiumLabel,
+  type BorrowPoolRow,
+  type BorrowableAsset,
+  type DexGroup,
+} from "@/app/lib/borrow-market-rows"
 import { asViewer } from "@/app/components/__tests__/wallet-viewer-test-utils"
 import { CollateralPoolsTable } from "../collateral-pools-table"
 
@@ -53,12 +58,12 @@ function desktopWindow() {
   })
 }
 
-function renderTable() {
+function renderTable(borrowAssetsBySpoke: Record<string, BorrowableAsset[]> = {}) {
   const view = render(
     asViewer(
       <CollateralPoolsTable
         groups={groups}
-        borrowAssetsBySpoke={{}}
+        borrowAssetsBySpoke={borrowAssetsBySpoke}
         onViewMarket={vi.fn()}
         onUseAsCollateral={vi.fn()}
         onBorrowAsset={vi.fn()}
@@ -68,7 +73,7 @@ function renderTable() {
   )
   const section = within(view.getByTestId("borrow-spoke-section"))
   // The Spoke's own tabs: the ones on its bar (the page's phone switch sits above every Spoke, md:hidden).
-  const tab = (name: "Collateral" | "Borrowable") => section.getByRole("button", { name })
+  const tab = (name: "Collateral" | "Borrowable") => section.getByRole("tab", { name })
   return { ...view, section, tab }
 }
 
@@ -97,5 +102,44 @@ describe("Borrow's Spokes on desktop open on the link's tab", () => {
     const { section, tab } = renderTable()
     expect(underlined(tab("Collateral"))).toBe(true)
     expect(section.getByText("WETH / USDC")).toBeInTheDocument()
+  })
+})
+
+// A collateral row's premium was its share of the borrow rate ("Premium: 0.20%" for 20 bps, "Premium 50%"): it reads as
+// one "+X%", the APY it adds to a borrow of the asset a Borrow from the pool opens with.
+describe("Borrow's collateral rows read their premium as the APY it adds", () => {
+  it("reads Premium +X% on the first Spoke asset the pool lends, never a range or the Premium N% scale", () => {
+    window.history.replaceState(null, "", "/borrow")
+    const assets = [
+      { id: "weth", spokeId: SPOKE, symbol: "WETH", borrowApr: 2, riskPremiumRange: null },
+      { id: "usdc", spokeId: SPOKE, symbol: "USDC", borrowApr: 4, riskPremiumRange: null },
+    ] as unknown as BorrowableAsset[]
+    const lending = { ...pool, riskPremiumBps: 2_500, borrowableTokens: [{ symbol: "USDC" }] } as unknown as BorrowPoolRow
+    const view = render(
+      asViewer(
+        <CollateralPoolsTable
+          groups={[{ ...groups[0]!, spokes: [{ spoke: groups[0]!.spokes[0]!.spoke, rows: [lending] }] }] as unknown as DexGroup[]}
+          borrowAssetsBySpoke={{ [SPOKE]: assets }}
+          onViewMarket={vi.fn()}
+          onUseAsCollateral={vi.fn()}
+          onBorrowAsset={vi.fn()}
+        />,
+        true,
+      ),
+    )
+    const section = within(view.getByTestId("borrow-spoke-section"))
+    const label = collateralPremiumLabel(2_500, 4)!
+    expect(label.replace(/[\u2066-\u2069]/g, "")).toMatch(/^\+\d+\.\d{2}%$/)
+    // Named on the hover: "Premium +0.82%", the APY the premium adds, never "Premium 25%".
+    expect(section.getAllByText(`Premium ${label}`).length).toBeGreaterThan(0)
+    expect(section.queryByText(/–/)).toBeNull()
+    expect(section.queryByText(/Premium \d/)).toBeNull()
+  })
+
+  it("shows no premium figure for a Spoke with no borrow rate read", () => {
+    window.history.replaceState(null, "", "/borrow")
+    const { section } = renderTable()
+    expect(section.queryByText(/^\+/)).toBeNull()
+    expect(section.queryByText(/Premium/)).toBeNull()
   })
 })

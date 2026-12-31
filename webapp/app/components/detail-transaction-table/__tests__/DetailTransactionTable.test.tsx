@@ -39,11 +39,10 @@ describe("DetailTransactionTable", () => {
       />,
     )
     expect(screen.getByRole("columnheader", { name: "For" })).toBeInTheDocument()
-    // The USD column and the phone figure column, which shows USD first.
-    expect(screen.getAllByRole("columnheader", { name: "USD" })).toHaveLength(2)
+    // One USD column at every width: a narrow screen slides the table rather than swapping in a picked figure.
+    expect(screen.getAllByRole("columnheader", { name: "USD" })).toHaveLength(1)
     expect(screen.getByText("1,200.00 USDC")).toBeInTheDocument()
-    // The USD column's figure, and the phone figure column's, which shows the value first.
-    expect(screen.getAllByText("$1.20K")).toHaveLength(2)
+    expect(screen.getAllByText("$1.20K")).toHaveLength(1)
     expect(screen.getAllByRole("img", { name: "USDC" }).length).toBeGreaterThanOrEqual(1)
   })
 

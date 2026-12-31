@@ -6,6 +6,7 @@ import type { DetailTransactionRow } from "@/app/lib/detail-page/transaction-his
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { cn } from "@/lib/utils"
+import { vaultTokenPair } from "@/app/lib/vault-token-pair"
 import {
   formatCompactTokenAmount,
   resolvePoolTokenAmounts,
@@ -15,6 +16,7 @@ import {
   type TransactionPriceContext,
 } from "@/app/lib/detail-page/transaction-display"
 import { plainFigure } from "@/app/lib/currency/locale-digits"
+import { FitFigure } from "@/app/lib/ui/fit-figure"
 
 const AMOUNT_CLASS = "min-w-0 font-data text-[14px] font-normal tabular-nums tracking-normal text-foreground"
 
@@ -48,19 +50,21 @@ function TokenAmountWithIcon({ symbol, amount }: { symbol: string; amount: strin
   return (
     <div className="flex w-full items-center justify-start gap-1.5">
       <TokenIcon symbol={symbol} size="sm" className="size-5 shrink-0" />
-      <span className={AMOUNT_CLASS}>{amount}</span>
+      <span className={AMOUNT_CLASS}>
+        <FitFigure value={amount} />
+      </span>
     </div>
   )
 }
 
-/** A compact amount, then the whole symbol: where room runs short the amount gives way, never the symbol. */
+/** A compact amount, then the whole symbol: where room runs short the amount goes shorter, never the symbol. */
 function CompactTokenAmountWithIcon({ symbol, amount }: { symbol: string; amount: string }) {
   const quantity = Number(plainFigure(amount))
   return (
     <div className="flex w-full min-w-0 items-center justify-start gap-1.5">
       <TokenIcon symbol={symbol} size="sm" className="size-5 shrink-0" />
-      <span className={cn(AMOUNT_CLASS, "truncate")}>
-        {Number.isFinite(quantity) ? formatCompactTokenAmount(quantity) : amount}
+      <span className={AMOUNT_CLASS}>
+        <FitFigure value={Number.isFinite(quantity) ? formatCompactTokenAmount(quantity) : amount} />
       </span>
       {/* The space only separates them for a reader: a flex item's leading space never shows. */}
       <span className="shrink-0 font-data text-[14px] font-normal tracking-normal text-foreground">{` ${symbol}`}</span>
@@ -156,7 +160,7 @@ export function TransactionUsdCell({
   return (
     <div className={cn("flex w-full items-center justify-start", phoneFigure && PHONE_FIGURE_ALIGN)}>
       <span className={cn(AMOUNT_CLASS, "text-muted-foreground", phoneFigure && PHONE_FIGURE_TEXT)}>
-        {compact(usdValue)}
+        <FitFigure value={compact(usdValue)} />
       </span>
     </div>
   )
@@ -166,12 +170,7 @@ export function useDetailTransactionPriceContext(context: Record<string, string>
   return useTransactionPriceContext(context)
 }
 
-export function vaultTokenPair(symbol: string): [string, string] | null {
-  // A venue or kind part before the pair ("avuni-v2-WBTC-USDC-F", "avuni-loop-USDC-USDT-F") is all lower case; a token symbol has a capital ("cbBTC"), so the pair is never read as "v2/WBTC" or "loop/USDC".
-  const token = "([A-Za-z0-9.]*[A-Z][A-Za-z0-9.]*)"
-  const match = symbol.match(new RegExp(`^av[a-z0-9]*-(?:[a-z][a-z0-9]*-)*${token}-${token}(?:-|$)`))
-  return match ? [match[1]!, match[2]!] : null
-}
+export { vaultTokenPair }
 
 /** The pair a page's title names: the pool's two tokens, or a Loop page's "USDC / WETH" label. */
 export function pagePairOrder(context: Record<string, string>): [string, string] | null {

@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 import { v } from "convex/values"
+import { parseAbi } from "viem"
 import { internal } from "./_generated/api"
-import { internalMutation, internalQuery, mutation, query, type QueryCtx } from "./_generated/server"
+import { internalAction, internalMutation, internalQuery, mutation, query, type QueryCtx } from "./_generated/server"
 import type { Doc, Id } from "./_generated/dataModel"
 import { chainSnapshot } from "./lib/askAI/chainSnapshot"
 import { healthWatchName } from "./lib/askAI/sandboxSnapshot"
 import { notify } from "./lib/notifications"
+import { rpcClient } from "./lib/rpc"
 import { getSessionWallet } from "./walletAuth"
 import { consumeWriteBudget } from "./writeRateLimit"
 
-/** Ask AI check-ins: read-only watches a wallet sets up in the chat. A cron reads the latest price, the Portfolio's lowest health factor or a market rate and writes an in-app notification when a watch crosses its line. */
+/** Ask AI check-ins: read-only watches a wallet sets up in the chat. A cron reads the latest price, each account's health factor at the chain head (the stored samples are a day's first) or a market rate and writes an in-app notification when a watch crosses its line. */
 // No cap on how many check-ins a wallet keeps (Ask AI's only limit is 50 messages a day); the cron pages through them.
 const REFIRE_MS = 6 * 60 * 60 * 1000
 
@@ -39,11 +41,22 @@ const marketRowsOf = (ctx: Pick<QueryCtx, "db">): MarketRows => {
   return () => (rows ??= ctx.db.query("askAIMarketSnapshots").withIndex("by_kind_key", (q) => q.eq("kind", "lending_market")).take(2000))
 }
 
-async function currentValue(ctx: Pick<QueryCtx, "db">, c: Checkin, markets: MarketRows = marketRowsOf(ctx)): Promise<number | null> {
+/** One account's health factor read at the chain head: null when it owes nothing. `venue` is its market's slug. */
+const liveHealth = v.object({ wallet: v.string(), venue: v.string(), healthFactor: v.union(v.number(), v.null()) })
+export type LiveHealth = { wallet: string; venue: string; healthFactor: number | null }
+
+async function currentValue(ctx: Pick<QueryCtx, "db">, c: Checkin, markets: MarketRows = marketRowsOf(ctx), live?: readonly LiveHealth[]): Promise<number | null> {
+  const own = c.kind === "health" ? (live ?? []).filter((row) => row.wallet === c.wallet) : []
   if (c.kind === "health" && c.position) {
     const market = c.position.marketId.split("--")[0]!
+    const read = own.find((row) => row.venue === market)
+    if (read) return read.healthFactor
     const row = (await chainSnapshot(ctx, c.wallet))?.borrow.find((account) => account.venue === market)
     return row?.healthFactor ?? null
+  }
+  if (c.kind === "health" && own.length) {
+    const owed = own.flatMap((row) => (row.healthFactor === null ? [] : [row.healthFactor]))
+    return owed.length ? Math.min(...owed) : null
   }
   if (c.kind === "health") {
     const day = await ctx.db.query("walletSnapshots").withIndex("by_wallet_day", (q) => q.eq("wallet", c.wallet)).order("desc").first()
@@ -163,9 +176,84 @@ export const updateForWallet = internalMutation({
 /** Active check-ins one run step reads; a full page schedules the next, so every active check-in is checked. */
 export const CHECKIN_PAGE = 200
 
-export const run = internalMutation({
+/** The accounts of the wallets one page of active health watches belongs to, with each account's market slug. */
+export const healthAccounts = internalQuery({
   args: { cursor: v.optional(v.union(v.string(), v.null())) },
   handler: async (ctx, { cursor }) => {
+    const page = await ctx.db.query("askAICheckins").withIndex("by_paused", (q) => q.eq("paused", false)).paginate({ cursor: cursor ?? null, numItems: CHECKIN_PAGE })
+    const wallets = [...new Set(page.page.filter((c) => c.kind === "health").map((c) => c.wallet))]
+    const accounts: Array<{ wallet: string; chainId: number; spoke: string; proxy: string; venue: string }> = []
+    for (const wallet of wallets) {
+      for (const account of await ctx.db.query("accounts").withIndex("by_wallet", (q) => q.eq("wallet", wallet)).take(40)) {
+        const market = await ctx.db
+          .query("markets")
+          .withIndex("by_key", (q) => q.eq("chainId", account.chainId).eq("integrationId", account.integrationId).eq("marketId", account.marketId))
+          .unique()
+        if (market) accounts.push({ wallet, chainId: account.chainId, spoke: account.spoke, proxy: account.proxy, venue: market.slug })
+      }
+    }
+    return { accounts, cursor: page.continueCursor, done: page.isDone }
+  },
+})
+
+const spokeAbi = parseAbi([
+  "function getUserAccountData(address user) view returns ((uint256 riskPremium, uint256 avgCollateralFactor, uint256 healthFactor, uint256 totalCollateralValue, uint256 totalDebtValueRay, uint256 activeCollateralCount, uint256 borrowCount))",
+])
+
+/** Each account's health factor at the chain head; an account or chain that cannot be read is left out, and its stored sample answers. */
+export async function readLiveHealth(
+  accounts: ReadonlyArray<{ wallet: string; chainId: number; spoke: string; proxy: string; venue: string }>,
+  clientFor: (chainId: number) => Pick<ReturnType<typeof rpcClient>, "readContract"> = rpcClient,
+): Promise<LiveHealth[]> {
+  const clients = new Map<number, Pick<ReturnType<typeof rpcClient>, "readContract"> | null>()
+  const reads = accounts.map(async (account): Promise<LiveHealth | null> => {
+    if (!clients.has(account.chainId)) {
+      try {
+        clients.set(account.chainId, clientFor(account.chainId))
+      } catch {
+        clients.set(account.chainId, null)
+      }
+    }
+    const client = clients.get(account.chainId)
+    if (!client) return null
+    try {
+      const data = (await client.readContract({
+        address: account.spoke as `0x${string}`,
+        abi: spokeAbi,
+        functionName: "getUserAccountData",
+        args: [account.proxy as `0x${string}`],
+      })) as { healthFactor: bigint; totalDebtValueRay: bigint }
+      const healthFactor = data.totalDebtValueRay === 0n || data.healthFactor >= 10n ** 30n ? null : Number((data.healthFactor * 10_000n) / 10n ** 18n) / 10_000
+      return { wallet: account.wallet, venue: account.venue, healthFactor }
+    } catch {
+      return null
+    }
+  })
+  return (await Promise.all(reads)).filter((row): row is LiveHealth => row !== null)
+}
+
+/** The cron's entry: health watches read the chain head first, so a borrow made minutes ago is seen by the next run. */
+export const check = internalAction({
+  args: {},
+  handler: async (ctx): Promise<null> => {
+    const accounts = new Map<string, { wallet: string; chainId: number; spoke: string; proxy: string; venue: string }>()
+    let cursor: string | null = null
+    for (;;) {
+      const page: { accounts: Array<{ wallet: string; chainId: number; spoke: string; proxy: string; venue: string }>; cursor: string; done: boolean } =
+        await ctx.runQuery(internal.askAICheckins.healthAccounts, { cursor })
+      for (const account of page.accounts) accounts.set(`${account.chainId}:${account.spoke}:${account.proxy}`.toLowerCase(), account)
+      if (page.done) break
+      cursor = page.cursor
+    }
+    const live = await readLiveHealth([...accounts.values()])
+    await ctx.runMutation(internal.askAICheckins.run, { live })
+    return null
+  },
+})
+
+export const run = internalMutation({
+  args: { cursor: v.optional(v.union(v.string(), v.null())), live: v.optional(v.array(liveHealth)) },
+  handler: async (ctx, { cursor, live }) => {
     const now = Date.now()
     const page = await ctx.db.query("askAICheckins").withIndex("by_paused", (q) => q.eq("paused", false)).paginate({ cursor: cursor ?? null, numItems: CHECKIN_PAGE })
     const active = page.page
@@ -173,7 +261,7 @@ export const run = internalMutation({
     let fired = 0
     for (const c of active) {
       if (c.lastFiredAt && now - c.lastFiredAt < REFIRE_MS) continue
-      const value = await currentValue(ctx, c, markets)
+      const value = await currentValue(ctx, c, markets, live)
       if (value === null || !crossed(c, value)) continue
       await notify(ctx, {
         wallet: c.wallet,
@@ -188,7 +276,7 @@ export const run = internalMutation({
       await ctx.db.patch(c._id, { lastFiredAt: now })
       fired++
     }
-    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.askAICheckins.run, { cursor: page.continueCursor })
+    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.askAICheckins.run, { cursor: page.continueCursor, ...(live ? { live } : {}) })
     return { checked: active.length, fired }
   },
 })

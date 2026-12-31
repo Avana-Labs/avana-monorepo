@@ -7,7 +7,7 @@ import { emptyBorrowSystemState, mergeConvexMarketSnapshots, type ConvexMarketSn
 import { selectBorrowableAssets } from "@/app/lib/borrow-system/selectors"
 import { loopMarketsFromRows, type ServerLoopMarketRow } from "@/app/lib/loop-system/data"
 import { withDebtReserveFixture, withLendFixture } from "@/app/lib/market-fixtures"
-import { BORROW_WORDS, DEPOSIT_WORDS, RATE_WORDS } from "@/convex/lib/askAI/moneyWords"
+import { BORROW_WORDS, DEPOSIT_WORDS, PREMIUM_WORDS, RATE_WORDS, asksSafestLp } from "@/convex/lib/askAI/moneyWords"
 import { SANDBOX_SNAPSHOT_LIMITS, asksDepositRate, asksUmbrellaRates, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
 import { LOOP_CATEGORIES } from "@/app/lib/loop-system/categories"
 import { knownMarketHref, type MarketAddressKind } from "@/app/lib/market-address/book"
@@ -33,12 +33,13 @@ type ListRow = {
   name?: string
   maxLtvPct?: number
   liquidationThresholdPct?: number
+  premiumBps?: number
 }
 
 export const LOOP_SPOKES: Record<string, string> = {
-  stable: "Uniswap v4 Loop Stable",
-  "blue-chip": "Uniswap v4 Loop Blue-Chip",
-  smart: "Uniswap v4 Loop Smart",
+  stable: "Uniswap v4 Leverage Stable",
+  "blue-chip": "Uniswap v4 Leverage Blue-Chip",
+  smart: "Uniswap v4 Leverage Smart",
 }
 
 const FAMILIES = [
@@ -140,6 +141,53 @@ function collateralRowsFor(prompt: string, list: readonly ListRow[], words: Read
     }
   }
   return rows.slice(0, COLLATERAL_ROWS_MAX)
+}
+
+/**
+ * "The lowest-risk LP to borrow against": every LP market once, the highest Max LTV first, then the lowest risk premium,
+ * each with the asset the question borrows, else the cheapest one it lends. A token named beside "LP" (or with no word
+ * for borrowing) keeps the LPs that hold it; a whole pair named keeps them all, to compare it.
+ */
+function safestLpRowsFor(prompt: string, list: readonly ListRow[], words: ReadonlySet<string>, spokeNames: ReadonlyMap<string, string>): SandboxMarketRow[] {
+  const asked = prompt.toLowerCase()
+  const borrows = /\bborrow\w*\b/.test(asked) || BORROW_WORDS.test(asked)
+  const pools = list
+    .filter((row) => row.scope === "pool" && row.slug && (row.name ?? row.symbol))
+    .map((pool) => ({ pool, tokens: symbolsOf(collateralName(pool)), ltv: pageMaxLtvPct(pool.maxLtvPct, pool.liquidationThresholdPct) ?? 0 }))
+    .filter(({ ltv }) => ltv > 0)
+  const held = [...new Set(pools.flatMap(({ tokens }) => tokens))].filter(
+    (token) => words.has(token) && (!borrows || new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(token)}\\s+(?:lps?|pools?)\\b`).test(asked)),
+  )
+  const holding = held.length === 1 ? pools.filter(({ tokens }) => score(tokens, new Set(held)) > 0) : []
+  const ranked = (holding.length ? holding : pools).sort(
+    (a, b) => b.ltv - a.ltv || (num(a.pool.premiumBps) ?? Infinity) - (num(b.pool.premiumBps) ?? Infinity) || (num(b.pool.tvlUsd) ?? 0) - (num(a.pool.tvlUsd) ?? 0),
+  )
+  const state = mergeConvexMarketSnapshots(emptyBorrowSystemState(LIST_WALLET, 0), list as unknown as ConvexMarketSnapshot[])
+  const rows: SandboxMarketRow[] = []
+  for (const { pool, ltv } of ranked) {
+    if (rows.length >= SANDBOX_SNAPSHOT_LIMITS.rows) break
+    const rates = selectBorrowableAssets(state, LIST_WALLET, pool.slug)
+      .map((asset) => ({ asset, rate: borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct) }))
+      .sort((a, b) => a.rate.apyPct - b.rate.apyPct)
+    const pick = (borrows && rates.find(({ asset }) => words.has(asset.symbol.toLowerCase()) && !held.includes(asset.symbol.toLowerCase()))) || rates[0]
+    if (!pick) continue
+    const venue = pool.spokeId ? spokeNames.get(pool.spokeId) : undefined
+    rows.push({
+      kind: "borrow",
+      name: text(pick.asset.symbol),
+      slug: text(pick.asset.id),
+      ...(venue ? { spoke: text(venue) } : {}),
+      collateral: text(collateralName(pool)),
+      ...optional({
+        borrowApyPct: num(pick.rate.baseApyPct),
+        riskPremiumPct: pick.rate.premiumApyPct >= 0.005 ? pick.rate.premiumApyPct : undefined,
+        maxLtvPct: ltv,
+        liquidationThresholdPct: num(pool.liquidationThresholdPct ?? pool.maxLtvPct),
+        pledgedUsd: num(pool.tvlUsd),
+      }),
+    })
+  }
+  return rows
 }
 
 function shownDebtFigures(row: ListRow): Pick<ListRow, "suppliedUsd" | "availableUsd" | "utilizationPct"> {
@@ -281,6 +329,10 @@ export function sandboxMarketRowsFor(
   }
   rows = withListTotals(rows)
   const words = new Set(prompt.toLowerCase().split(/[^a-z0-9.]+/).filter(Boolean))
+  if (asksSafestLp(prompt)) {
+    const safest = safestLpRowsFor(prompt, list, words, spokeNames)
+    if (safest.length) return safest
+  }
   const collateral = collateralRowsFor(prompt, list, words, spokeNames)
   const KIND_ORDER = { borrow: 0, earn: 1, loop: 2, umbrella: 3 } as const
   const rate = (row: SandboxMarketRow) =>
@@ -513,7 +565,7 @@ async function productMarketRows(
   prompt: string,
   read: { list: () => Promise<unknown>; loops: () => Promise<unknown> },
 ): Promise<SandboxMarketRow[]> {
-  if (![MARKET_QUESTION, BORROW_WORDS, DEPOSIT_WORDS, RATE_WORDS].some((words) => words.test(prompt))) return []
+  if (!asksSafestLp(prompt) && ![MARKET_QUESTION, BORROW_WORDS, DEPOSIT_WORDS, RATE_WORDS, PREMIUM_WORDS].some((words) => words.test(prompt))) return []
   const [listed, loopRows] = await Promise.all([read.list(), read.loops().catch(() => [])])
   const list = Array.isArray(listed) ? (listed as ListRow[]) : []
   if (!list.length) return []

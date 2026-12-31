@@ -7,7 +7,7 @@ import { TokenIcon } from "@/app/components/token-icon"
 import { AddressChip, aboutChipIconSrc } from "@/app/borrow/_detail/pool-sections/AboutCard"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { LANGUAGE_HTML_LANG } from "@/app/lib/i18n/language-html-lang"
+import { intlLocaleFor } from "@/app/lib/i18n/language-html-lang"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { getActiveLocale } from "@/app/lib/currency/active-rate"
 import { useCurrency } from "@/app/lib/currency/use-currency"
@@ -16,6 +16,7 @@ import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { STAT_VALUE_CLASS } from "@/app/lib/ui/stat-value-size"
 import { LIST_TEXT_CLASS, SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
+import { DETAIL_PIN_BODY, DETAIL_SLIDE_BOX } from "@/app/lib/ui/detail-table"
 
 /**
  * How a market's price reaches the protocol, as the contracts do it:
@@ -219,7 +220,7 @@ type Row = { feed: OracleFeed; provider: string; cadence: string; latest: string
 function FeedTable({ oracle, loading }: { oracle: OracleConfiguration; loading: boolean }) {
   const { t, language } = useTranslation()
   const { price } = useCurrency()
-  const locale = LANGUAGE_HTML_LANG[language] ?? "en"
+  const locale = intlLocaleFor(language)
   const rows: Row[] = oracle.feeds.map((feed) => {
     const source = feed.source ?? "feed"
     const cadence =
@@ -247,7 +248,9 @@ function FeedTable({ oracle, loading }: { oracle: OracleConfiguration; loading: 
 
   return (
     <div className="min-w-0" data-testid="oracle-feed-table" aria-busy={loading || undefined}>
-      <table className="hidden w-full table-fixed border-separate border-spacing-0 sm:table">
+      {/* From sm below 1024 a narrower box slides the table under its locked Feed column; phones read each feed as a card. */}
+      <div className={DETAIL_SLIDE_BOX}>
+      <table className="hidden w-full table-fixed border-separate border-spacing-0 max-lg:min-w-[560px] sm:table">
         <colgroup>
           <col className="w-[32%]" />
           <col className="w-[26%]" />
@@ -256,7 +259,7 @@ function FeedTable({ oracle, loading }: { oracle: OracleConfiguration; loading: 
         </colgroup>
         <thead>
           <tr>
-            <th className={cn(HEAD_CLASS, "pl-0")}>{t("Feed")}</th>
+            <th className={cn(HEAD_CLASS, "pl-0", DETAIL_PIN_BODY)}>{t("Feed")}</th>
             <th className={HEAD_CLASS}>{t("Provider")}</th>
             <th className={HEAD_CLASS} title={t(UPDATES_HELP)}>
               {t("Updates")}
@@ -267,7 +270,7 @@ function FeedTable({ oracle, loading }: { oracle: OracleConfiguration; loading: 
         <tbody>
           {rows.map((row, index) => (
             <tr key={`${row.feed.pair}:${index}`} data-testid="oracle-feed-row">
-              <td className={cn(CELL_CLASS, "pl-0")}>{cell(<FeedName feed={row.feed} />)}</td>
+              <td className={cn(CELL_CLASS, "pl-0", DETAIL_PIN_BODY)}>{cell(<FeedName feed={row.feed} />)}</td>
               <td className={CELL_CLASS}>{cell(<ProviderValue provider={row.provider} />)}</td>
               <td className={cn(CELL_CLASS, "tabular-nums")}>{cell(row.cadence)}</td>
               <td className={cn(CELL_CLASS, "pr-0 text-right tabular-nums")}>
@@ -277,6 +280,7 @@ function FeedTable({ oracle, loading }: { oracle: OracleConfiguration; loading: 
           ))}
         </tbody>
       </table>
+      </div>
 
       <div className="sm:hidden">
         {rows.map((row, index) => (
@@ -361,10 +365,12 @@ export function OracleConfigurationSection({
   const stale = isOraclePriceStale(oracle.oracleUpdatedAt, nowMs, oracle.heartbeatSeconds)
   const age =
     oracle.oracleUpdatedAt != null
-      ? formatRelativeTime(new Date(oracle.oracleUpdatedAt * 1000).toISOString(), language, nowMs)
+      ? formatRelativeTime(new Date(oracle.oracleUpdatedAt * 1000).toISOString(), language, nowMs, { inSentence: true })
       : ""
   const contract = oracle.oracleContract
   const perThousand = lpPerThousand(oracle)
+  // An LP's price reads "per $1,000 of" its pair once read; while it loads the unit already says so, under the bar.
+  const perThousandUnit = perThousand.perThousand || (loading && lp)
 
   return (
     <section aria-label={t("Oracle configuration")} className="space-y-6" data-testid="oracle-configuration">
@@ -390,7 +396,7 @@ export function OracleConfigurationSection({
           <Label text="Oracle Price" help={HELP.oraclePrice} />
           <PriceFigure
             value={perThousand.value}
-            unit={perThousand.perThousand ? t("$1,000 of {pair}").replace("{pair}", oracle.symbol) : oracle.symbol}
+            unit={perThousandUnit ? t("$1,000 of {pair}").replace("{pair}", oracle.symbol) : oracle.symbol}
             loading={loading}
             usd={perThousand.perThousand}
           />

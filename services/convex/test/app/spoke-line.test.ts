@@ -109,7 +109,7 @@ describe("a Spoke's line", () => {
     expect(u.drawCapUsd).toBeCloseTo(4_000_000, 2)
     expect(u.drawCapUsd).toBeCloseTo(u.owedUsd + u.headroomUsd, 6)
     expect(u.utilizationPct).toBeCloseTo(25, 4)
-    expect(u).toMatchObject({ loop: true, loopMarkets: [expect.stringMatching(/ \/ /)], name: "Uniswap v4 Loop" })
+    expect(u).toMatchObject({ loop: true, loopMarkets: [expect.stringMatching(/ \/ /)], name: "Uniswap v4 Leverage" })
     expect(x.drawCapUsd).toBeCloseTo(3_000_000, 2)
     expect(x.utilizationPct).toBeCloseTo(200 / 3, 4)
     expect(x).not.toHaveProperty("loop")

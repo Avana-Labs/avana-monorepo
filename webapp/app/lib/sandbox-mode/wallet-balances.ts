@@ -6,6 +6,7 @@ import { makeFunctionReference } from "convex/server"
 import { useSharedQuery } from "@/app/lib/convex/shared-client-query"
 import { useHasMounted } from "@/app/lib/ui/use-has-mounted"
 import type { UserAssetBalance } from "@/app/lib/swap-system/contracts"
+import { useSteadyFigures } from "@/app/portfolio-2/use-steady-figures"
 
 const productBalancesRef = makeFunctionReference<"query">("wallet/productBalances:listForWallet")
 
@@ -59,13 +60,20 @@ export function sandboxBalanceRows(buckets: Buckets, walletId: string): UserAsse
 export function useSandboxWalletBalances(walletId: string | null | undefined): UserAssetBalance[] | undefined {
   // The first render matches the server's (still loading), even when a later-loading component finds the balances already read by the tab: there the rows appear after hydration.
   const mounted = useHasMounted()
-  const buckets = useSandboxBuckets(walletId)
+  const read = useSandboxBuckets(walletId)
+  // A reload paints the tab's last balances (the Portfolio hero's tab copy) while the Sandbox engine starts.
+  const copy = useSteadyFigures<Buckets>(walletId ? `sandbox-balances:${walletId}` : null, read ?? NO_BUCKETS, read != null, {
+    session: true,
+  })
+  const buckets = read !== undefined || !walletId ? read : (copy ?? undefined)
   return useMemo(
     () =>
       !mounted || buckets === undefined ? undefined : buckets === null ? [] : sandboxBalanceRows(buckets, walletId ?? ""),
     [buckets, mounted, walletId],
   )
 }
+
+const NO_BUCKETS: Buckets = { liquid: [], lend: [], borrow: [], multiply: [] }
 
 export type SandboxLoopAvailableBalance = {
   marketId: string | null

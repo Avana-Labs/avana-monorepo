@@ -8,6 +8,7 @@ import {
   formatActionApproxUsd,
   formatActionBeforeAfter,
   formatActionHealthFactor,
+  formatActionHeldUsd,
   formatActionRatioPercent,
   formatActionUsd,
 } from "@/app/lib/action-system/formatters"
@@ -238,7 +239,7 @@ function riskOf(
     return {
       level: "warning",
       about: "rate",
-      title: t("Looping lowers your Net APY"),
+      title: t("Leverage lowers your Net APY"),
       message: t("Borrow cost exceeds yield — leverage is reducing your return, not increasing it."),
     }
   }
@@ -292,7 +293,7 @@ export function mapLoopPreviewToActionUi(
     metricBeforeAfter(
       "position-debt",
       t("Position debt"),
-      formatActionUsd(preview.before.debtValueUsd),
+      formatActionHeldUsd(preview.before.debtValueUsd),
       formatActionUsd(preview.after.debtValueUsd),
     ),
     metricBeforeAfter(
@@ -314,13 +315,13 @@ export function mapLoopPreviewToActionUi(
       metricBeforeAfter(
         "net-equity",
         t("Net equity"),
-        formatActionUsd(equityUsd(preview.before)),
+        formatActionHeldUsd(equityUsd(preview.before)),
         formatActionUsd(equityUsd(preview.after)),
       ),
       metricBeforeAfter(
         "position-exposure",
         t("Position exposure"),
-        formatActionUsd(preview.before.collateralValueUsd),
+        formatActionHeldUsd(preview.before.collateralValueUsd),
         formatActionUsd(preview.after.collateralValueUsd),
       ),
       metricValue("liquidity-added", t("Liquidity added"), formatActionUsd(preview.amounts.liquidityValueChangeUsd)),
@@ -354,13 +355,13 @@ export function mapLoopPreviewToActionUi(
     executionSteps: Array.from({ length: stepCount }, (_, index) => [
       {
         id: `borrow-${index + 1}`,
-        label: fill(t("Loop {step}: Borrow {symbol}"), { step: index + 1, symbol: options.borrowSymbol }),
+        label: fill(t("Step {step}: Borrow {symbol}"), { step: index + 1, symbol: options.borrowSymbol }),
       },
       {
         id: `swap-${index + 1}`,
-        label: fill(t("Loop {step}: Swap to {symbol}"), { step: index + 1, symbol: preview.otherSymbol }),
+        label: fill(t("Step {step}: Swap to {symbol}"), { step: index + 1, symbol: preview.otherSymbol }),
       },
-      { id: `add-${index + 1}`, label: fill(t("Loop {step}: Add liquidity to the NFT"), { step: index + 1 }) },
+      { id: `add-${index + 1}`, label: fill(t("Step {step}: Add liquidity to the NFT"), { step: index + 1 }) },
     ]).flat(),
     allowed: preview.allowed,
     amountTitle: t("Collateral"),

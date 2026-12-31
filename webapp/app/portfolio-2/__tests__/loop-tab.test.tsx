@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import type { DashboardLoopRow } from "@/app/dashboard/loop-collateral-table"
@@ -13,7 +13,10 @@ vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
 
 import { LoopTab } from "../tabs/loop-tab"
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 const token = (symbol: string, index: number) => ({
   address: `0x${index.toString(16).padStart(40, "0")}` as `0x${string}`,
@@ -98,7 +101,8 @@ describe("Portfolio 2 Loop tab", () => {
     expect(tables).toHaveLength(1)
     expect(screen.queryByRole("button", { name: "Collapse" })).toBeNull()
     const headers = within(tables[0]!).getAllByRole("columnheader").map((cell) => cell.textContent)
-    expect(headers).toEqual(["Asset", "Collateral", "Net APY", "Health", "Quick actions"])
+    // One fact per column, no # column.
+    expect(headers).toEqual(["Asset", "Collateral", "Debt", "Net APY", "Health", "Quick actions"])
     const rows = screen.getAllByTestId("portfolio2-account-row")
     expect(rows).toHaveLength(2)
     // Riskiest first: health 1.80 before 2.70.
@@ -107,16 +111,17 @@ describe("Portfolio 2 Loop tab", () => {
     // Two lines: the pair, then the venue's logo and the loop's kind; the collateral over its debt; the net APY over
     // its leverage.
     const asset = within(rows[0]!).getByTestId("portfolio2-lp-asset")
-    expect(asset.textContent).toContain("Loop")
+    expect(asset.textContent).toContain("Leverage")
     expect(within(asset).getByTestId("portfolio2-venue-icon")).toBeTruthy()
-    expect(within(rows[0]!).getByText("$10,000.00")).toBeTruthy()
-    expect(within(rows[0]!).getByText("Debt $5,000.00")).toBeTruthy()
+    // The collateral and the debt in their own columns, the leverage on the pair's second line.
+    expect(rows[0]!.textContent).toContain("$10,000.00")
+    expect(rows[0]!.textContent).toContain("$5,000.00")
+    expect(asset.textContent).toContain("2.00×")
     expect(within(rows[0]!).getByText("18.40%")).toBeTruthy()
-    expect(within(rows[0]!).getByText("at 2.00×")).toBeTruthy()
-    // The row's health, so the tab's Lowest health factor can be traced to it (it gives way at lg).
+    // The row's health, so the tab's Lowest health factor can be traced to it: shown at every width.
     expect(within(rows[0]!).getByText("1.80")).toBeTruthy()
     const healthHeader = within(tables[0]!).getByRole("columnheader", { name: "Health" })
-    expect(healthHeader.className).toContain("lg:max-xl:hidden")
+    expect(healthHeader.className).not.toContain("hidden")
     expect(rows[0]).not.toHaveTextContent("Fee APY")
   })
 
@@ -140,6 +145,20 @@ describe("Portfolio 2 Loop tab", () => {
     expect(within(card).getByTestId("portfolio2-lp-summary").textContent).toBe(
       "Each year you earn $79.00 in fees and pay $250.00 in interest: net \u22123.42% on your deposit.",
     )
+  })
+
+  // $5,000 GHO debt at 5% a year: $250 more a year on, as Borrow's debt ticks.
+  it("ticks the loop's debt up with its interest, as Borrow's debt does", async () => {
+    const start = Date.now()
+    renderLoopTab()
+    fireEvent.click(screen.getAllByTestId("portfolio2-account-row")[0]!)
+    const row = screen.getAllByTestId("portfolio2-account-row")[0]!
+    const used = () => within(screen.getByTestId("portfolio2-lp-card")).getByText("Used").closest("div")!.querySelector("dd")!
+    expect(row.textContent).toContain("$5,000.00")
+    vi.spyOn(Date, "now").mockReturnValue(start + 365 * 24 * 60 * 60 * 1000)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 150)))
+    expect(row.textContent).toContain("$5,250.00")
+    expect(used().textContent).toContain("$5,250.00")
   })
 
   it("opens on four figures, as the Earn tab does: equity, net APY, collateral and the lowest health factor", () => {

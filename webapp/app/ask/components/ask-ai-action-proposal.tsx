@@ -16,7 +16,10 @@ import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { parseUmbrellaAsset, umbrellaProposalHref, umbrellaProposalTarget } from "@/app/lib/umbrella/tab-param"
 import { umbrellaCardAvailable } from "@/app/umbrella/umbrella-card-available"
 import { api } from "@/convex/_generated/api"
+import { sellsGasEth } from "@/convex/lib/askAI/cardPolicy"
 import { cardActionOf } from "@/convex/lib/askAI/yesNo"
+import { heldSend } from "@/app/lib/routers/held-send"
+import { actionFailure, actionFailurePending, reportActionFailure } from "@/app/lib/routers/wallet-steps"
 import { askAIBackendClient } from "../ask-ai-convex-boundary"
 import {
   ASK_AI_PENDING_PROPOSAL,
@@ -29,6 +32,7 @@ import {
 } from "./ask-ai-voice"
 import { LazyActionPageClient, LazySwapPageClient, LazyUmbrellaStakeCard, preloadAskAIActionForms } from "./ask-ai-lazy"
 import { cn } from "@/lib/utils"
+import { AskCard } from "./ask-ai-card"
 
 /** "replaced" is a card shown again further down the chat: this copy is gone, so one action never has two live buttons. */
 export type AskAIProposalOutcome = { status: "running" | "done" | "cancelled" | "pending" | "replaced"; at?: number; label?: string; fee?: string }
@@ -93,6 +97,11 @@ export function asProposal(payload: unknown): AskAIProposal | null {
   if (p.type === "swap" && typeof p.from === "string" && typeof p.to === "string") return p as AskAIProposal
   if (p.type === "action" && typeof p.product === "string" && typeof p.kind === "string") return p as AskAIProposal
   return null
+}
+
+/** A saved card its network's form cannot run as written: Ethereum Sepolia keeps ETH for gas and would sell another token. One that ran keeps its receipt line. */
+export function cardCannotRun(proposal: AskAIProposal, outcome?: Pick<AskAIProposalOutcome, "status">): boolean {
+  return proposal.network === "sepolia" && outcome?.status !== "done" && sellsGasEth(proposal, false)
 }
 
 /** A card older than this no longer answers a yes: the request it came from is stale. */
@@ -198,6 +207,8 @@ export function proposalTitle(proposal: AskAIProposal, t: (key: string) => strin
 export function proposalButtonLabel(proposal: AskAIProposal, title: string) {
   if (proposal.type === "swap") return [title, proposal.amount, proposal.from.toUpperCase()].filter(Boolean).join(" ")
   if (proposal.product === "borrow" && proposal.kind === "supply" && proposal.label) return `${title} ${proposal.label}`
+  // On a chain the loop takes the whole pledged LP: the button names no dollars.
+  if (proposal.product === "loop" && proposal.network === "sepolia") return title
   if (proposal.product === "loop" && proposal.amount && Number.isFinite(Number(proposal.amount)))
     return `${title} $${Number(proposal.amount).toLocaleString("en-US")}`
   const symbol = proposal.assetId ? (proposal.assetId.split(/[-:]/).pop() ?? "").toUpperCase() : ""
@@ -216,7 +227,8 @@ export function confirmThroughCard(
     everyMs = 250,
     allowWarning = true,
     onGivenUp,
-  }: { tries?: number; everyMs?: number; allowWarning?: boolean; onGivenUp?: (reason: string | null) => void } = {},
+    onSent,
+  }: { tries?: number; everyMs?: number; allowWarning?: boolean; onGivenUp?: (reason: string | null) => void; onSent?: () => void } = {},
 ) {
   let pressedForm = false
   let pressedReview = false
@@ -236,7 +248,11 @@ export function confirmThroughCard(
   }
   const tick = () => {
     const root = scope()
-    if (root?.querySelector(SENT)) return stop()
+    if (root?.querySelector(SENT)) {
+      stop()
+      onSent?.()
+      return
+    }
     const review = root?.querySelector('[data-testid="action-review-stage"]')
     const button = root?.querySelector<HTMLButtonElement>('button[data-testid="action-footer-primary"]')
     const look = button?.dataset.look
@@ -244,7 +260,10 @@ export function confirmThroughCard(
     if (ready && review && !pressedReview) {
       pressedReview = true
       stop()
+      // An earlier try's failure is not this one's.
+      reportActionFailure(null)
       button!.click()
+      onSent?.()
       return
     }
     if (ready && !review && !pressedForm) {
@@ -260,6 +279,30 @@ export function confirmThroughCard(
   document.addEventListener("pointerdown", touched, true)
   tick()
   return stop
+}
+
+/**
+ * Follows a run after its last button is pressed: `onEnded` once it is back on the form or the review with nothing in
+ * flight (turned down in the wallet, failed, or its quote ran out). A send still pending is not over.
+ */
+export function followRun(scope: () => Element | null, onEnded: () => void, everyMs = 250) {
+  let seen = false
+  let backFor = 0
+  const timer = setInterval(() => {
+    const root = scope()
+    if (root?.querySelector('[data-testid="action-success-stage"]')) return clearInterval(timer)
+    if (root?.querySelector(SENT)) {
+      seen = true
+      backFor = 0
+      return
+    }
+    const back = Boolean(root) && (seen || actionFailure() !== null) && !actionFailurePending() && heldSend() === null
+    backFor = back ? backFor + 1 : 0
+    if (backFor < 2) return
+    clearInterval(timer)
+    onEnded()
+  }, everyMs)
+  return () => clearInterval(timer)
 }
 
 export function AskAIActionProposal({
@@ -352,6 +395,8 @@ export function AskAIActionProposal({
   const linkOnly = proposal.type === "action" && proposal.product === "umbrella" && !umbrellaCardAvailable()
 
   const [answered, setAnswered] = useState(false)
+  const stopFollowing = useRef<(() => void) | null>(null)
+  useEffect(() => () => stopFollowing.current?.(), [])
   const openAgain = () => {
     if (dropped || answered) {
       setReopened(true)
@@ -385,7 +430,16 @@ export function AskAIActionProposal({
       const run = () => {
         setOpen(true)
         // This card only: inline it is this card's own box (an older card's receipt is never touched); on phones the one open sheet.
-        confirmThroughCard(() => (inline ? inlineRef.current : document.querySelector("[data-ask-ai-proposal-dialog]")), {
+        const card = () => (inline ? inlineRef.current : document.querySelector("[data-ask-ai-proposal-dialog]"))
+        stopFollowing.current?.()
+        confirmThroughCard(card, {
+          onSent: () => {
+            // Turned down in the wallet: the card waits again at once, so the next yes runs it.
+            stopFollowing.current = followRun(card, () => {
+              setAnswered(false)
+              void saveProposalOutcome(proposal.saved, "pending")
+            })
+          },
           onGivenUp: (reason) => {
             setBlockedBy(reason)
             setAnswered(false)
@@ -491,13 +545,16 @@ export function AskAIActionProposal({
         {showInline ? (
           <div
             ref={inlineRef}
-            className="w-full max-w-[480px] scroll-mb-56 [&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!px-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent"
+            className="w-full min-w-0 scroll-mb-56 [&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!px-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent"
             data-ask-ai-proposal-dialog=""
             data-testid="ask-ai-proposal-inline"
           >
-            <ActionInSheetContext.Provider value>
-              <AskAIProposalPreview proposal={proposal} />
-            </ActionInSheetContext.Provider>
+            {/* The same frame and width as every other card in a reply. */}
+            <AskCard label={title}>
+              <ActionInSheetContext.Provider value>
+                <AskAIProposalPreview proposal={proposal} />
+              </ActionInSheetContext.Provider>
+            </AskCard>
           </div>
         ) : (
           openButton

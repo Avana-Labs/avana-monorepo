@@ -126,6 +126,11 @@ export type RouterWallet = {
   signTypedData(request: TypedDataRequest): Promise<Hex>
   /** Present when setup goes out as calls with the router call instead of signatures. */
   batch?: CallQueue
+  /**
+   * Present on a wallet that sends nothing (live-gas.ts): `sendRouterCall` hands it every call the wallet would be sent,
+   * in order, and stops with `CallsCapturedError`.
+   */
+  capture?(calls: readonly RouterCall[]): void
 }
 
 /** `token.approve(spender, amount)` as a call. */

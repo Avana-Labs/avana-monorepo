@@ -10,7 +10,7 @@ export function fillLoopCopy(text: string, market: Pick<LoopMarket, "pairLabel" 
 export function loopAboutDescription(market: Pick<LoopMarket, "pairLabel" | "debt">, t: Translate = english) {
   return fillLoopCopy(
     t(
-      "Loop {pair} levers a pledged Uniswap v4 position on this pool: each step borrows {debt}, swaps part of it into the pool's other token and adds both to the same NFT, in one transaction.",
+      "Leverage on {pair} levers a pledged Uniswap v4 position on this pool: each step borrows {debt}, swaps part of it into the pool's other token and adds both to the same NFT, in one transaction.",
     ),
     market,
   )
@@ -19,7 +19,7 @@ export function loopAboutDescription(market: Pick<LoopMarket, "pairLabel" | "deb
 export function loopFaqs(market: Pick<LoopMarket, "pairLabel" | "debt">, t: Translate = english) {
   return [
     {
-      question: t("What does a loop do?"),
+      question: t("What does Leverage do?"),
       answer: t(
         "It borrows {debt} against your pledged {pair} position, swaps part of the loan into the other pool token and adds both back to the same NFT, up to eight times in one transaction. If any step misses its quote, the whole transaction reverts.",
       ),
@@ -27,11 +27,11 @@ export function loopFaqs(market: Pick<LoopMarket, "pairLabel" | "debt">, t: Tran
     {
       question: t("What do I earn and what do I pay?"),
       answer: t(
-        "You earn the pool's swap fees on the larger position and pay borrow interest on the {debt} debt. Donations to the pool are one-off and never part of the APY. The loop's own swaps pay the pool fee once, as an execution cost.",
+        "You earn the pool's swap fees on the larger position and pay borrow interest on the {debt} debt. Donations to the pool are one-off and never part of the APY. The position's own swaps pay the pool fee once, as an execution cost.",
       ),
     },
     {
-      question: t("How do I reduce or exit a loop?"),
+      question: t("How do I reduce or exit a Leverage position?"),
       answer: t(
         "Deleverage removes part of the NFT's liquidity, swaps it to {debt} and repays debt in one transaction. Close repays all of the debt and returns the NFT with its remaining liquidity to your wallet.",
       ),

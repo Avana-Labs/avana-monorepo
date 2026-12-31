@@ -681,8 +681,8 @@ function resolveCard(ask: ActionAsk, snapshot: SandboxSnapshot | null): Resolved
       if (ask.kind === "loop" && !ask.adjust) return { kind: "model" }
       const loops = pickedFirst(byPair(snapshot.loops.filter((row) => row.marketId && row.collateralUsd > 0), ask.named, (row) => row.debtUsd), (row) => row.pair, ask.pick)
       const held = loops[0]
-      if (!held) return { kind: "none", missing: ask.named.length ? `a loop on ${ask.named.map((s) => s.toUpperCase()).join(" / ")}` : "a loop", shown: { loops: snapshot.loops.map((row) => row.pair) } }
-      const title = ask.kind === "close" ? "Close loop" : ask.kind === "deleverage" ? "Deleverage" : "Loop"
+      if (!held) return { kind: "none", missing: ask.named.length ? `a Leverage position on ${ask.named.map((s) => s.toUpperCase()).join(" / ")}` : "a Leverage position", shown: { loops: snapshot.loops.map((row) => row.pair) } }
+      const title = ask.kind === "close" ? "Close position" : ask.kind === "deleverage" ? "Deleverage" : "Leverage"
       return {
         kind: "card",
         proposal: card({ product: "loop", kind: ask.kind, marketId: held.marketId, leverage: ask.leverage, label: held.pair }),
@@ -729,8 +729,11 @@ function cooldownLeft(stake: { inCooldown?: boolean; cooldownEndsAt?: number | n
   return { cooldownLeft: `${count} ${unit}${count === 1 ? "" : "s"}` }
 }
 
+/** "Tell me when my health factor drops below 5": a level to watch, so its number never changes a card. */
+const WATCH_WORDS = /\b(?:tell|alert|notify|remind|warn|ping) me\b|\blet me know\b|\b(?:drops?|falls?|rises?|goes|reach(?:es)?|hits?|below|above)\b/i
+
 export function amendedCard(payload: Record<string, unknown>, message: string, snapshot: SandboxSnapshot | null = null): Record<string, unknown> | null {
-  if (/[?？؟]/.test(message)) return null
+  if (/[?？؟]/.test(message) || WATCH_WORDS.test(message)) return null
   const share = shareReply(message)
   if (share) {
     const proposal = payload as Parameters<typeof cardNeedsAmount>[0]
@@ -764,7 +767,7 @@ function shareReply(message: string): number | null {
 }
 
 export function amendedAsk(payload: Record<string, unknown>, message: string): ActionAsk | null {
-  if (/[?？؟]/.test(message) || /\b(?:too|also|as well|another|plus|more)\b/i.test(message)) return null
+  if (/[?？؟]/.test(message) || WATCH_WORDS.test(message) || /\b(?:too|also|as well|another|plus|more)\b/i.test(message)) return null
   const { text, unclear } = withPlainAmounts(message)
   if (unclear || text.trim().split(/\s+/).length > 12) return null
   const refused = [...text.matchAll(REFUSED_TOKEN)].map((hit) => hit[1]!.toLowerCase()).filter((token) => ASK_AI_PRICE_SYMBOLS.has(token))
@@ -816,7 +819,7 @@ export type ActionCardFacts = {
   blockers: string[]
 }
 
-type CardLike = { type: "action" | "swap"; product?: string; kind?: string; assetId?: string; from?: string; amount?: string; marketId?: string; leverage?: string }
+type CardLike = { type: "action" | "swap"; product?: string; kind?: string; assetId?: string; from?: string; amount?: string; marketId?: string; leverage?: string; label?: string }
 
 const FEE_ACTIONS_BY_CARD: Readonly<Record<string, FeeAction>> = {
   swap: "swap",
@@ -891,15 +894,33 @@ function loopCardEffect(proposal: CardLike, snapshot: SandboxSnapshot | null, am
 
 /** A card on a held loop waited for its slider ("Adjust leverage") while the reply said a yes runs it, and a new loop's reply had no debt, health factor or fee to give. */
 export function withLoopLeverage<T extends CardLike>(proposal: T, snapshot: SandboxSnapshot | null): T {
-  if (proposal.product !== "loop" || proposal.kind !== "loop" || proposal.leverage || !proposal.amount || !snapshot || unread(snapshot, "loop")) return proposal
+  if (proposal.product !== "loop" || proposal.kind !== "loop" || proposal.leverage || !snapshot || unread(snapshot, "loop")) return proposal
   const held = snapshot.loops.find((row) => row.marketId === proposal.marketId && row.collateralUsd > row.debtUsd)
   const market = snapshot.markets?.find((row) => row.kind === "loop" && row.slug === proposal.marketId)
-  const opening = held ? held.collateralUsd / (held.collateralUsd - held.debtUsd) : market?.openingLeverage
+  // An LP held at 1x has no loop yet: as on the Loop page, it opens at the market's opening multiple, with nothing to type.
+  const atOne = held !== undefined && held.collateralUsd / (held.collateralUsd - held.debtUsd) <= 1 + 1e-3
+  if (!proposal.amount && !atOne) return proposal
+  const opening = held && !atOne ? held.collateralUsd / (held.collateralUsd - held.debtUsd) : market?.openingLeverage
   if (!opening || !(opening > 1)) return proposal
   // Rounded up on a held loop: a hundredth under its own multiple would read as reducing it.
-  const leverage = Math.min(held ? Math.ceil(opening * 100 - 1e-6) / 100 : opening, market?.maxLeverage ?? Infinity)
+  const leverage = Math.min(held && !atOne ? Math.ceil(opening * 100 - 1e-6) / 100 : opening, market?.maxLeverage ?? Infinity)
   return { ...proposal, leverage: String(Number(leverage.toFixed(2))) }
 }
+
+/** On a chain a Loop works on the whole LP pledged in its market: its form takes a multiple, never dollars. */
+export const LOOP_WHOLE_LP_NOTE =
+  "On this network Leverage works on the whole LP pledged in that market, so a dollar amount cannot be set: they choose the multiple alone. If they gave an amount, say in a few words that it cannot be set and that the whole LP is levered. Never say that amount goes in, is levered or is used."
+
+/** A Loop card as its network's form can run it: off the Sandbox with no dollar amount. */
+export function loopCardOn<T extends object>(proposal: T, sandbox: boolean): T {
+  const card = proposal as { product?: unknown; kind?: unknown; amount?: unknown }
+  if (sandbox || card.product !== "loop" || card.kind !== "loop" || card.amount === undefined) return proposal
+  const { amount: _amount, ...rest } = card
+  return rest as T
+}
+
+export const ETH_SELL_REFUSED =
+  "ETH cannot be sold in a swap on Ethereum Sepolia: it stays in the wallet to pay for gas. No card is shown. Say so in one sentence, then that they can swap WETH or another token they hold. Never name another token as the one being sold in its place."
 
 export function cardNeedsAmount(proposal: CardLike): boolean {
   if (proposal.amount) return false
@@ -970,7 +991,14 @@ export function actionCardFacts(
     const left = stake && cooldownLeft(stake, snapshot.asOf).cooldownLeft
     if (left) facts.blockers.push(`Cooldown running: ${left} left before ${stake.symbol} can be unstaked`)
   }
-  if (snapshot && proposal.product === "loop" && proposal.kind === "loop" && proposal.marketId && !unread(snapshot, "wallet")) {
+  if (snapshot?.source === "wallet" && proposal.product === "loop" && proposal.kind === "loop" && proposal.marketId && !unread(snapshot, "loop") && !unread(snapshot, "borrow")) {
+    // On a chain the loop is built on a pledged LP, never on a token from the wallet.
+    const pair = snapshot.markets?.find((row) => row.kind === "loop" && row.slug === proposal.marketId)?.name ?? proposal.label
+    const plain = (name: string) => pairSymbols(name).map((token) => token.toLowerCase().replace(/^w(eth|btc)$/, "$1")).sort().join("/")
+    const pledged = [...snapshot.loops, ...snapshot.borrow].some((row) => row.marketId === proposal.marketId || (pair && row.collateralUsd > 0 && plain(row.pair) === plain(pair)))
+    if (pair && !pledged) facts.blockers.push(`No ${pair} LP is pledged yet: they get or pledge one first`)
+  }
+  if (snapshot && snapshot.source !== "wallet" && proposal.product === "loop" && proposal.kind === "loop" && proposal.marketId && !unread(snapshot, "wallet")) {
     const held = snapshot.loops.find((row) => row.marketId === proposal.marketId)
     const collateral = pairSymbols(held?.pair ?? snapshot.markets?.find((row) => row.kind === "loop" && row.slug === proposal.marketId)?.name ?? "")[0]
     if (collateral) {
@@ -1005,7 +1033,7 @@ export function actionCardGuidance(facts: ActionCardFacts, sandbox: boolean, wai
   const rows = [
     facts.pledgesWholeLp ? `Pledges: their whole ${facts.pledgesWholeLp.pair} LP (${usd(facts.pledgesWholeLp.valueUsd)}), an LP is pledged whole` : "",
     loop && !(loop.debtAfterUsd > 0) && loop.debtRepaidUsd
-      ? `Repays: ${loop.debtChange ? `${loop.debtChange} (${usd(loop.debtRepaidUsd)})` : usd(loop.debtRepaidUsd)}, all the loop owes, and the rest of the collateral comes back`
+      ? `Repays: ${loop.debtChange ? `${loop.debtChange} (${usd(loop.debtRepaidUsd)})` : usd(loop.debtRepaidUsd)}, all the position owes, and the rest of the collateral comes back`
       : "",
     ...(loop && loop.debtAfterUsd > 0
       ? [

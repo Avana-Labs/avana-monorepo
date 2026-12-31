@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { useSyncExternalStore, type ReactNode } from "react"
 import { ActionSheetLink } from "@/app/components/action-page/action-sheet-link"
+import { withFigureCents } from "./figure-cents"
 import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
 import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -61,6 +62,7 @@ export function PhoneListRow({
   detail,
   figure,
   figureToneClassName,
+  figureCents = false,
   caption,
   href,
   linkLabel,
@@ -72,6 +74,8 @@ export function PhoneListRow({
   detail: ReactNode
   figure: string
   figureToneClassName?: string
+  /** The figure is a currency amount: its cents in grey. */
+  figureCents?: boolean
   caption?: ReactNode
   href: string
   linkLabel: string
@@ -89,9 +93,15 @@ export function PhoneListRow({
           <span className={cn("block break-words", TABLE_CELL_CLASS)}>{title}</span>
           <VenueLine venue={venue} detail={detail} />
         </span>
-        <span className="max-w-[45%] shrink-0 text-right">
+        <span className="max-w-[45%] shrink-0 text-end">
           <span className={cn("block whitespace-nowrap font-data tabular-nums", TABLE_CELL_CLASS)}>
-            {figureToneClassName ? <span className={figureToneClassName}>{figure}</span> : figure}
+            {figureToneClassName ? (
+              <span className={figureToneClassName}>{figure}</span>
+            ) : figureCents ? (
+              withFigureCents(figure)
+            ) : (
+              figure
+            )}
           </span>
           {/* One line under the figure, cut rather than wrapped. */}
           {caption ? <span className={cn("block truncate", TABLE_CAPTION_CLASS)}>{caption}</span> : null}
@@ -101,7 +111,8 @@ export function PhoneListRow({
   )
 }
 
-export type PhoneFigure = { label: string; value: ReactNode; toneClassName?: string; caption?: ReactNode }
+/** `cents`: a currency figure, its cents in grey. */
+export type PhoneFigure = { label: string; value: ReactNode; toneClassName?: string; caption?: ReactNode; cents?: boolean }
 
 export function PhonePositionCard({
   icon,
@@ -162,7 +173,11 @@ export function PhonePositionCard({
             <dt className={STAT_LABEL_CLASS}>{figure.label}</dt>
             <dd className="mt-1 min-w-0 font-data text-[16px] text-foreground">
               {typeof figure.value === "string" ? (
-                <FitFigure value={figure.value} className={figure.toneClassName} />
+                <FitFigure
+                  value={figure.value}
+                  className={figure.toneClassName}
+                  render={figure.cents ? withFigureCents : undefined}
+                />
               ) : (
                 <span className={cn("block min-w-0", figure.toneClassName)}>{figure.value}</span>
               )}

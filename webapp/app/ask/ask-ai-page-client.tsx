@@ -1,12 +1,16 @@
 "use client"
 
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
-import { toolStepsFromParts } from "./components/ask-ai-tool-activity"
+import { planStepsFrom, toolStepsFromParts, withRunningPlan } from "./components/ask-ai-tool-activity"
+import { setAskAIMentionSource, takeAskAIMentions } from "./components/ask-ai-mentions"
+import { reasoningFromParts } from "./components/ask-ai-reasoning"
+import { answerChartsFor } from "./answer-charts"
 import {
   AskAIProposalPanelCloseContext,
   AskAIProposalPanelContext,
   asProposal,
   askedHere,
+  cardCannotRun,
   pendingCardOf,
   type AskAIProposal,
   type AskAIProposalOutcome,
@@ -17,7 +21,7 @@ import { AskAISidePanel } from "./components/ask-ai-side-panel"
 import { chatContextUsage } from "./components/ask-ai-environment-store"
 import { writeChatAddress } from "./chat-history"
 import { answerPendingProposal, proposalAnswerTaken, proposalAnswerWaits, runWhenShown, setKnownPendingCard } from "./components/ask-ai-voice"
-import { useClaimGuestThreads } from "@/app/ask/claim-guest-threads"
+import { AskAIKeepChatsCard } from "./components/ask-ai-keep-chats-card"
 import { getAppSettings } from "@/app/lib/settings/app-settings"
 import { trackEvent } from "@/app/lib/analytics/track-event"
 import {
@@ -61,8 +65,8 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { currentAskAIQuota } from "./components/ask-ai-quota-card"
 import {
   ASK_AI_HAS_CHATS_KEY,
+  ASK_AI_NETWORK_HAS_CHATS_KEYS,
   AskAILoadingBody,
-  askAIHasChatsKey,
   readAskAIReturning,
   resetAskAILoadingClock,
 } from "./components/ask-ai-skeleton"
@@ -110,7 +114,7 @@ const CHAIN_MARKET_READS = {
   },
 }
 
-const OLDER_BACKEND = /sandboxSnapshot|activity|memory|source|umbrella|walletLps|walletLpTotals|markets|notReadYet|timeZone|marketId|assetId|ArgumentValidationError|Server Error/
+const OLDER_BACKEND = /sandboxSnapshot|activity|memory|source|umbrella|walletLps|walletLpTotals|markets|notReadYet|timeZone|mentions|marketId|assetId|ArgumentValidationError|Server Error/
 
 /** Whether a refused send is asked again with an older, plainer shape. */
 export function retriesWithOlderShape(error: unknown, backend: "older" | "current" | "unknown" = "older"): boolean {
@@ -125,14 +129,6 @@ export function retriesWithOlderShape(error: unknown, backend: "older" | "curren
 
 /** How long the page waits for the chat list before it opens without it. */
 export const ASK_AI_LIST_WAIT_MS = 3_000
-
-function hasStoredChats(network: "sandbox" | "sepolia"): boolean {
-  try {
-    return Boolean(window.localStorage.getItem(askAIHasChatsKey(network)))
-  } catch {
-    return false
-  }
-}
 
 /** The note a message over the server's limit gets instead of being sent. */
 function tooLongMessage(): string {
@@ -209,10 +205,11 @@ type PersistedRichParts = {
   financialResults?: Array<{ kind?: string; dataProvenance?: string; payload: unknown }>
   modeRun?: AskAiRun
   widgets?: unknown[]
-  unverifiedFigures?: string[]
   usage?: AskAIUsage
   model?: string
   proposalOutcomes?: Record<string, AskAIProposalOutcome>
+  thoughtMs?: number | null
+  plan?: Array<{ tool: string; done?: boolean }>
 }
 
 type AskAIMetric = AskAIFinancialResult["metrics"][number]
@@ -248,20 +245,20 @@ const NO_MESSAGES: never[] = []
 
 let askOpenedSinceLoad = false
 
-/** The chat this tab had open on a network, kept apart per network so a return to Ask AI on Sepolia never opens a Sandbox chat. */
-export function askActiveThreadKey(network: "sandbox" | "sepolia"): string {
-  return `${ACTIVE_THREAD_STORAGE_KEY}.${network}`
-}
+const ACTIVE_THREAD_STORAGE_KEY = "avana.ask-ai.active-thread"
+/** Where pages built before the one chat list kept each network's open chat: read once, then cleared. */
+const NETWORK_ACTIVE_THREAD_KEYS = [`${ACTIVE_THREAD_STORAGE_KEY}.sandbox`, `${ACTIVE_THREAD_STORAGE_KEY}.sepolia`]
 
-export function storedActiveThread(network: "sandbox" | "sepolia"): string | null {
+/** The chat this tab had open: one chat list on every network, so a switch between Sandbox and Sepolia keeps it open. */
+export function storedActiveThread(): string | null {
   try {
     if (!askOpenedSinceLoad) {
       askOpenedSinceLoad = true
-      if (landedOnAsk())
-        for (const key of [ACTIVE_THREAD_STORAGE_KEY, askActiveThreadKey("sandbox"), askActiveThreadKey("sepolia")])
-          window.sessionStorage.removeItem(key)
+      if (landedOnAsk()) for (const key of [ACTIVE_THREAD_STORAGE_KEY, ...NETWORK_ACTIVE_THREAD_KEYS]) window.sessionStorage.removeItem(key)
     }
-    return window.sessionStorage.getItem(askActiveThreadKey(network)) ?? window.sessionStorage.getItem(ACTIVE_THREAD_STORAGE_KEY)
+    const stored = window.sessionStorage.getItem(ACTIVE_THREAD_STORAGE_KEY)
+    if (stored) return stored
+    return NETWORK_ACTIVE_THREAD_KEYS.map((key) => window.sessionStorage.getItem(key)).find(Boolean) ?? null
   } catch {
     return null
   }
@@ -317,6 +314,15 @@ export function coversTables(text: string, rows: ReadonlyArray<{ cells: string[]
   return named.length > 0 && named.every((name) => have.has(name))
 }
 
+/** Whether every row of the reply's tables names one of the governance card's proposals ("#565", "565"), with no more columns than the card has. */
+export function coversProposals(text: string, rows: ReadonlyArray<{ id: string }>, columns: number): boolean {
+  const have = new Set(rows.map((row) => row.id))
+  const tables = text.match(MARKDOWN_TABLE) ?? []
+  if (tables.some((block) => block.split("\n")[0]!.split("|").length - 2 > columns)) return false
+  const lines = tables.flatMap((block) => block.trim().split("\n").slice(2))
+  return lines.length > 0 && lines.every((line) => (line.match(/\d+/g) ?? []).some((id) => have.has(id)))
+}
+
 export function rowsTheQuestionNeeds<R extends { cells: string[] }>(columns: readonly string[], rows: R[], question?: string, answer?: string): R[] {
   if (rows.length < 2) return rows
   const venue = columns.findIndex((column) => /^venue$/i.test(column))
@@ -346,10 +352,10 @@ function quotesRow(answer: string, row: { cells: string[] }): boolean {
 
 /** Asked for a market's link, the link is the answer: no table of other markets under it. */
 export const answersWithLink = (question: string | undefined, answer: string): boolean =>
-  /\b(?:link|url|address)\b|^\s*(?:please\s+)?open\b/i.test(question ?? "") && /\]\([^)]*\/(?:earn|borrow|loop)\/[^)]*\)/.test(answer)
+  /\b(?:link|url|address)\b|^\s*(?:please\s+)?open\b/i.test(question ?? "") && /\]\([^)]*\/(?:earn|borrow|leverage|loop)\/[^)]*\)/.test(answer)
 
 export function isUnrelatedLoopCard(card: { title: string; rows?: Array<{ cells: string[] }> }, answer: string): boolean {
-  return card.title === "Loop rates" && ratesIn(answer).length > 0 && !(card.rows ?? []).some((row) => quotesRow(answer, row))
+  return card.title === "Leverage rates" && ratesIn(answer).length > 0 && !(card.rows ?? []).some((row) => quotesRow(answer, row))
 }
 
 function withoutEmptyColumns<R extends { cells: string[] }>(columns: string[], rows: R[]): [string[], R[]] {
@@ -357,24 +363,56 @@ function withoutEmptyColumns<R extends { cells: string[] }>(columns: string[], r
   return [columns.filter((_, index) => kept[index]), rows.map((row) => ({ ...row, cells: row.cells.filter((_, index) => kept[index]) }))]
 }
 
-/** Two decimals in the viewer's digits and currency, as the market lists ("$32.00K → $29.90K" read alike): to the cent under $10,000, compact from there. */
+/** Two decimals in the viewer's digits and currency, as the market lists: to the cent under $10,000, compact from there. */
 const formatCompactUsd = (value: unknown, _oneDecimal = false): string | null => {
   if (typeof value !== "number" || !Number.isFinite(value)) return null
   if (Math.abs(value) < 10_000) return formatActionUsd(value, { exact: true })
   return formatActionUsd(value, { compact: true })
 }
 
-/** A before → after pair in one format: "$10.55K → $6,327.34" mixed the two in one cell; when either side is $10,000 or more both are compact ("$10.55K → $6.33K"), else both to the cent. */
-export function formatUsdPair(before: unknown, after: unknown): [string | null, string | null] {
-  const big = [before, after].some((value) => typeof value === "number" && Number.isFinite(value) && Math.abs(value) >= 10_000)
-  const one = (value: unknown) =>
-    typeof value !== "number" || !Number.isFinite(value) ? null : formatActionUsd(value, big ? { compact: true } : { exact: true })
-  return [one(before), one(after)]
-}
-
 function stressPairOf(where: string): string {
   const parts = where.split("·")
   return parts.find((part) => part.includes("/")) ?? parts[0] ?? ""
+}
+
+type RiskRow = { product: "borrow" | "loop"; pair: string; venue?: string; collateralUsd: unknown; debtUsd: unknown; availableUsd?: unknown; healthFactor: number | null }
+
+/** The one position with debt a risk answer is about: the one the question names, else the closest to liquidation. */
+function riskFocusOf(payload: Record<string, unknown>, question?: string) {
+  const list = (key: string) => (Array.isArray(payload[key]) ? payload[key].map(asObject) : [])
+  const finite = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null)
+  const rows: RiskRow[] = [
+    ...list("borrowPositions").map((row) => ({ product: "borrow" as const, pair: String(row.pair ?? ""), venue: typeof row.venue === "string" ? row.venue : undefined, collateralUsd: row.collateralUsd, debtUsd: row.debtUsd, availableUsd: row.availableUsd, healthFactor: finite(row.healthFactor) })),
+    ...list("loops").map((row) => ({ product: "loop" as const, pair: String(row.pair ?? ""), collateralUsd: row.collateralUsd, debtUsd: row.debtUsd, healthFactor: finite(row.healthFactor) })),
+  ].filter((row) => row.pair && (finite(row.debtUsd) ?? 0) > 0)
+  const words = new Set(tokenWords(question ?? ""))
+  const said = (token: string) => words.has(token) || TOKEN_FAMILIES.some((family) => family.includes(token) && family.some((member) => words.has(member)))
+  const named = rows.filter((row) => {
+    const symbols = tokenWords(stressPairOf(row.pair))
+    return symbols.length > 0 && symbols.every(said)
+  })
+  const loopAsked = /\bloops?\b/i.test(question ?? "")
+  const namedKind = named.filter((row) => (row.product === "loop") === loopAsked)
+  const closest = asObject(payload.closestToLiquidation)
+  const nearest = rows.filter((row) => row.product === closest.product && row.pair === closest.pair)
+  const row = namedKind.length === 1 ? namedKind[0] : named.length === 1 ? named[0] : nearest.length === 1 ? nearest[0] : rows.length === 1 ? rows[0] : undefined
+  if (!row) return null
+  const title = stressPairOf(row.pair).trim()
+  const rest = row.pair.split("·").map((part) => part.trim()).filter((part) => part && part !== title)
+  const version = /\bv\d+\b/i.exec(row.venue ?? "")?.[0]
+  const venueName = row.venue?.replace(/\s*\bv\d+\b/i, "").trim()
+  return {
+    collateralUsd: row.collateralUsd,
+    debtUsd: row.debtUsd,
+    availableUsd: row.product === "borrow" ? row.availableUsd : undefined,
+    position: {
+      icons: marketIcons(title),
+      title,
+      ...(version ? { tag: version.toLowerCase() } : {}),
+      ...(row.product === "borrow" ? (venueName ? { subtitle: venueName } : {}) : rest.length ? { subtitle: rest.join(" · ") } : {}),
+      healthFactor: row.healthFactor,
+    },
+  }
 }
 
 function marketHref(market: Record<string, unknown>): string | undefined {
@@ -513,13 +551,15 @@ export function buildFinancialCard(
         ["Earn", usd(t.lendNetValueUsd ?? canonicalFromRows.lend ?? t.lendNetUsd ?? t.lendUsd)],
         ["Borrow", usd(t.borrowNetValueUsd ?? canonicalFromRows.borrow ?? t.borrowNetUsd ?? t.borrowUsd)],
         // A loop's equity is its own row, as on the Portfolio: never inside Borrow.
-        ["Loop", usd(t.loopNetValueUsd)],
+        ["Leverage", usd(t.loopNetValueUsd)],
         ["Umbrella", usd(t.umbrellaNetValueUsd)],
         ["Liquid", usd(t.liquidNetValueUsd ?? canonicalFromRows.liquid ?? t.liquidNetUsd ?? t.liquidUsd)],
       ].flatMap(([product, value], index) => (value ? [{ id: `product-${index}`, cells: [product ?? "", value] }] : []))
       const ratePct = (value: unknown, unit: "APY") =>
         typeof value === "number" && Number.isFinite(value) ? `${formatPercent(value)} ${unit}` : null
-      const rateOf = (row: Record<string, unknown>) => ratePct(row.netApyPct ?? row.apyPct, "APY") ?? ratePct(typeof row.aprPct === "number" ? aprToApyPct(row.aprPct) : row.aprPct, "APY")
+      // A debt's own borrow APY too: the Debt rows read "—" beside a rate the read holds.
+      const rateOf = (row: Record<string, unknown>) =>
+        ratePct(row.netApyPct ?? row.apyPct ?? row.borrowApyPct, "APY") ?? ratePct(typeof row.aprPct === "number" ? aprToApyPct(row.aprPct) : row.aprPct, "APY")
       const named = (rows: Record<string, unknown>[] | null, type: (row: Record<string, unknown>) => string, sign = 1) =>
         (rows ?? []).flatMap((row) => {
           const label = typeof row.symbol === "string" ? row.symbol : typeof row.pair === "string" ? row.pair : null
@@ -531,14 +571,15 @@ export function buildFinancialCard(
         ...named(rawLend, () => "Earn"),
         ...named((rawBorrow ?? []).filter((row) => row.state !== "debt"), (row) => (typeof row.venue === "string" ? `Collateral · ${row.venue}` : "Collateral")),
         ...named((rawBorrow ?? []).filter((row) => row.state === "debt"), () => "Debt", -1),
-        ...named(rowsFor("loops"), (row) => (typeof row.leverage === "number" ? `Loop · ${formatMultiple(row.leverage)}` : "Loop")),
+        ...named(rowsFor("loops"), (row) => (typeof row.leverage === "number" ? `Leverage · ${formatMultiple(row.leverage)}` : "Leverage")),
         ...named(rowsFor("umbrella"), () => "Umbrella"),
         ...named(rawLiquid, () => "Wallet"),
         // The LPs the wallet holds and has not pledged: part of the net value, so part of what it holds.
         ...named(rowsFor("unpledgedLps"), () => "Wallet LP"),
         ...unlistedLps(p),
       ]
-      const withRates = listed.some((row) => row.rate)
+      // A Rate column of dashes is noise: it shows only when most rows have a rate (one of fifty had one).
+      const withRates = listed.filter((row) => row.rate).length * 2 >= listed.length && listed.some((row) => row.rate)
       const positions = listed.map((row, index) => ({
         id: `position-${index}`,
         icons: marketIcons(row.label.replace(/^.*·\s*/, "")),
@@ -580,12 +621,22 @@ export function buildFinancialCard(
     }
     case "position_risk": {
       const b = asObject(asObject(p.engine).borrow)
-      // A risk question is answered by the health factor, not the collateral.
+      // One position the answer is about (the one named, else the closest to liquidation): its own figures, never the account's.
+      const focus = riskFocusOf(p, question)
+      if (focus) {
+        const card = compact("position_risk", "Position risk", [
+          metricOf("Collateral", usd(focus.collateralUsd)),
+          metricOf("Debt", usd(focus.debtUsd)),
+          focus.availableUsd === undefined ? null : metricOf("Available to borrow", usd(focus.availableUsd)),
+        ])
+        return card ? { ...card, position: focus.position } : null
+      }
+      // No one position: the account's totals, named as totals.
       return compact("position_risk", "Position risk", [
-        metricOf("Health factor", healthFactor(b.healthFactor)),
+        metricOf("Lowest health factor", healthFactor(b.healthFactor)),
         metricOf("Current LTV", pct(b.currentLtv)),
-        metricOf("Collateral", usd(b.collateralValueUsd)),
-        metricOf("Borrowed", usd(b.totalBorrowedUsd)),
+        metricOf("Total collateral", usd(b.collateralValueUsd)),
+        metricOf("Total debt", usd(b.totalBorrowedUsd)),
         metricOf("Available to borrow", usd(b.availableBorrowCapacityUsd)),
       ])
     }
@@ -628,9 +679,8 @@ export function buildFinancialCard(
               row.healthFactorBefore == null && row.healthFactorAfter == null
                 ? "No debt"
                 : `${healthFactor(row.healthFactorBefore) ?? "∞"} → ${healthFactor(row.healthFactorAfter) ?? "∞"}`,
-              formatUsdPair(row.collateralUsd, row.collateralAfterUsd)
-                .map((figure) => maskAmount(figure, hideAmounts) ?? "$0.00")
-                .join(" → "),
+              // To the cent on every row, as the app's other money cards: one card never mixes "$10.53K" with "$9,021.18".
+              [row.collateralUsd, row.collateralAfterUsd].map((value) => usd(value) ?? "$0.00").join(" → "),
               row.liquidated === true
                 ? "Liquidated"
                 : typeof row.liquidationFallPct === "number"
@@ -769,12 +819,12 @@ export function buildFinancialCard(
               withPremium(pctApy(m.borrowApyPct, ""), m.riskPremiumPct) ?? NOT_APPLICABLE,
               // The Loop page's Max LTV, as the rows carry it (already derived from the factor and threshold, so the words agree).
               typeof m.maxLtvPct === "number" && Number.isFinite(m.maxLtvPct) ? `${shownMaxLtvPct(m.maxLtvPct)}%` : NOT_APPLICABLE,
-              // The Loop page's section ("Stable Loops") where the row names it, as the list groups them.
+              // The Loop page's section ("Stable Leverage") where the row names it, as the list groups them.
               String(m.category ?? m.venueLabel ?? m.hubLabel ?? "Avana"),
             ],
           }
         })
-        return table("market", "Loop rates", ...withoutEmptyColumns(["Market", "Net APY", "Leverage", "Borrow APY", "Max LTV", marketRows.some((m) => typeof m.category === "string") ? "Category" : "Venue"], loopRows))
+        return table("market", "Leverage rates", ...withoutEmptyColumns(["Market", "Net APY", "Leverage", "Borrow APY", "Max LTV", marketRows.some((m) => typeof m.category === "string") ? "Category" : "Venue"], loopRows))
       }
       markets.forEach((entry, index) => {
         const m = asObject(entry)
@@ -903,11 +953,6 @@ export function buildFinancialCard(
   }
 }
 
-export function threadOnNetwork(thread: { ownerSubject?: string; network?: string }, network: "sandbox" | "sepolia") {
-  if (thread.network) return thread.network === network
-  return ((thread.ownerSubject ?? "").startsWith("ask-guest:") ? "sandbox" : "sepolia") === network
-}
-
 /** Starts a chat on this network, in a project when one is given; a backend from before chats carried a network refuses the argument, so it goes without. */
 async function createThreadOn<R>(
   create: (args: { network?: "sandbox" | "sepolia"; projectId?: Id<"askAIProjects"> }) => Promise<R>,
@@ -922,8 +967,6 @@ async function createThreadOn<R>(
     return await create({})
   }
 }
-
-const ACTIVE_THREAD_STORAGE_KEY = "avana.ask-ai.active-thread"
 
 const assistantMetadata = () => ({
   unstable_state: null,
@@ -989,11 +1032,15 @@ export function persistedAssistantParts(
     portfolioCardFor(question).show &&
     (rich?.financialResults ?? []).some((entry) => entry.kind === "portfolio" && buildFinancialCard("portfolio", entry.payload, question, { hideAmounts })?.rows?.length)
   const text = (listsHoldings && withoutMarkdownTables(written)) || written
+  // How the model worked it out (only when it thought), the multi-step plan, then the steps it ran, above the words.
+  const reasoning = reasoningFromParts(streamedParts, rich?.thoughtMs ?? undefined)
+  const plan = planStepsFrom(rich?.plan, steps, true)
   const parts: ThreadAssistantMessagePart[] = [
+    ...(reasoning ? [{ type: "data" as const, name: "reasoning", data: reasoning }] : []),
+    ...(plan.length ? [{ type: "data" as const, name: "plan", data: plan }] : []),
     ...(steps.length ? [{ type: "data" as const, name: "tool-activity", data: steps }] : []),
     { type: "text", text },
   ]
-  if (rich?.unverifiedFigures?.length) parts.push({ type: "data", name: "unverified", data: rich.unverifiedFigures })
   const persistedProposal = rich?.financialResults?.some((e) => e.kind === "action" || e.kind === "swap")
   if (!persistedProposal) parts.push(...streamedProposals(streamedParts))
   if (rich?.retrievalChunks?.length) {
@@ -1013,7 +1060,11 @@ export function persistedAssistantParts(
     })
   }
   if (rich?.sources?.length) parts.push({ type: "data", name: "sources", data: rich.sources })
-  if (rich?.visual)
+  // A pie, area, radar or scatter chart the question asks for, drawn from the reads saved with the answer; an area
+  // chart takes the place of the line chart it is drawn from.
+  const answerCharts = answerChartsFor(question, rich as Parameters<typeof answerChartsFor>[1], { hideAmounts })
+  const areaFrom = new Set(answerCharts.flatMap((chart) => (chart.kind === "area" ? [chart.from] : [])))
+  if (rich?.visual && !areaFrom.has("visual"))
     parts.push({ type: "data", name: rich.visual.kind === "aave_apy" ? "aave-apy" : "chart", data: rich.visual })
   const wroteOwnTable = hasMarkdownTable(text)
   let proposalIndex = 0
@@ -1029,7 +1080,7 @@ export function persistedAssistantParts(
       const index = proposalIndex++
       const proposal = asProposal(entry.payload)
       const outcome = rich?.proposalOutcomes?.[String(index)]
-      if (proposal)
+      if (proposal && !cardCannotRun(proposal, outcome))
         parts.push({ type: "data", name: "action-proposal", data: { ...proposal, saved: { messageId, index, ...(outcome ? { outcome } : {}) } } })
       continue
     }
@@ -1039,8 +1090,14 @@ export function persistedAssistantParts(
       built && entry.kind === "market" && built.columns && built.rows
         ? { ...built, rows: rowsTheQuestionNeeds(built.columns, built.rows, question, text) }
         : built
-    // A market card takes the place of the table the reply wrote when it lists every market that table names.
-    const replaces = wroteOwnTable && entry.kind === "market" && Boolean(card?.rows?.length) && coversTables(text, card!.rows!, card!.columns!.length)
+    // A market card takes the place of the table the reply wrote when it lists every market that table names; the
+    // governance card when it holds every proposal that table names, so its Yes/No and vote columns always show.
+    const replaces =
+      wroteOwnTable &&
+      Boolean(card?.rows?.length) &&
+      (entry.kind === "market"
+        ? coversTables(text, card!.rows!, card!.columns!.length)
+        : entry.kind === "aave_governance" && coversProposals(text, card!.rows!, card!.columns!.length))
     if (card?.rows?.length && wroteOwnTable && !replaces) continue
     if (card && replaces) parts.push({ type: "data", name: "financial-result", data: { ...card, replacesTable: true } })
     else if (card) parts.push({ type: "data", name: "financial-result", data: card })
@@ -1049,7 +1106,8 @@ export function persistedAssistantParts(
   if (rich?.modeRun && askAiModeRunsEnabled() && shouldBuildModeRunForTurn(rich.modeRun.queryText))
     parts.push({ type: "data", name: "mode-run", data: rich.modeRun })
   for (const widget of rich?.widgets ?? [])
-    if (isPriceChartWidget(widget)) parts.push({ type: "data", name: "price-chart", data: widget })
+    if (isPriceChartWidget(widget) && !areaFrom.has("price")) parts.push({ type: "data", name: "price-chart", data: widget })
+  for (const chart of answerCharts) parts.push({ type: "data", name: "answer-chart", data: chart })
   return parts
 }
 
@@ -1072,11 +1130,10 @@ export function AskAIPageClient({
       : false,
   )
   // This component is mounted client-only (gated on useHydrated in ask-page-client), so reading sessionStorage in the initializer is safe and restores the active thread on the first paint.
-  const activeNetwork: "sandbox" | "sepolia" = useIsSandbox() ? "sandbox" : "sepolia"
   const [urlChat, setUrlChat] = useState(() => (typeof window === "undefined" ? null : chatFromUrl(window.location.search)))
   const [activeThreadId, setActiveThreadId] = useState<string | null>(() => {
     if (typeof window === "undefined") return null
-    const stored = storedActiveThread(activeNetwork)
+    const stored = storedActiveThread()
     return urlChat ?? stored
   })
   const pendingActiveThreadRef = useRef<string | null>(null)
@@ -1110,32 +1167,21 @@ export function AskAIPageClient({
   const askProjects = useAskAIProjects(askNetwork)
   const { setDraftProject } = askProjects
   const { t } = useTranslation()
-  const chatOptions = useAskAIChatOptions(askNetwork)
+  const chatOptions = useAskAIChatOptions()
   const [chatDialog, setChatDialog] = useState<AskAIChatDialog | null>(null)
   const [chatNotice, setChatNotice] = useState<AskAIChatNotice | null>(null)
   const clearChatNotice = useCallback(() => setChatNotice(null), [])
+  // One chat list on every network: a chat started in Sandbox shows on Sepolia too, and the other way round.
   const {
-    results: allThreads,
+    results: threads,
     status: threadPageStatus,
     loadMore: loadMoreThreads,
   } = usePaginatedQuery(api.askAI.listPage, { status: "active" }, { initialNumItems: 30 })
   const {
-    results: allArchivedThreads,
+    results: archivedThreads,
     status: archivedPageStatus,
     loadMore: loadMoreArchivedThreads,
   } = usePaginatedQuery(api.askAI.listPage, { status: "archived" }, { initialNumItems: 20 })
-  const threads = useMemo(() => allThreads.filter((thread) => threadOnNetwork(thread, askNetwork)), [allThreads, askNetwork])
-  const archivedThreads = useMemo(
-    () => allArchivedThreads.filter((thread) => threadOnNetwork(thread, askNetwork)),
-    [allArchivedThreads, askNetwork],
-  )
-  // A page of only the other network's chats shows none here: the next page is read until one shows or none are left, so "No threads yet" never sits over a "Load older threads" button (Sepolia guest).
-  useEffect(() => {
-    if (threads.length === 0 && threadPageStatus === "CanLoadMore") loadMoreThreads(30)
-  }, [threads.length, threadPageStatus, loadMoreThreads])
-  useEffect(() => {
-    if (archivedThreads.length === 0 && archivedPageStatus === "CanLoadMore") loadMoreArchivedThreads(20)
-  }, [archivedThreads.length, archivedPageStatus, loadMoreArchivedThreads])
   const pinnedThreads = chatOptions.options?.pinned
   const openableThreads = useMemo(
     () => [...threads, ...askProjects.knownThreads, ...(pinnedThreads ?? [])],
@@ -1152,13 +1198,15 @@ export function AskAIPageClient({
   // A market row's Loop section, borrowed token and page address go only to a backend that takes them (send shape 3).
   const rowLinksRef = useRef(false)
   rowLinksRef.current = (liveQuota?.sendShape ?? 0) >= 3
+  // A message in an open chat names the network it is asked from (send shape 4): a chat started on the other network is answered for this one.
+  const askedFromRef = useRef(false)
+  askedFromRef.current = (liveQuota?.sendShape ?? 0) >= 4
   const openingChatRef = useRef<{ view: number; threadId: Promise<string | null> } | null>(null)
   const siwe = useLiveSiweToken()
   const walletProfile = useQuery(api.wallet.profiles.getMine, siwe?.wallet ? {} : "skip") as
     { preferences?: { name?: string; askAiLastThreadId?: string } } | null | undefined
   const savePreferences = useMutation(api.wallet.profiles.savePreferences)
   const lastViewedThreadId = walletProfile?.preferences?.askAiLastThreadId ?? null
-  useClaimGuestThreads(siwe?.wallet ?? null)
   const displayName = walletProfile?.preferences?.name ?? null
   // Sandbox always has its simulated wallet; elsewhere a viewer without a signed-in wallet is a guest.
   const sandbox = useIsSandbox()
@@ -1167,7 +1215,7 @@ export function AskAIPageClient({
   const walletConnectedRef = useRef(false)
   walletConnectedRef.current = Boolean(identity?.walletId) && (sandbox || Boolean(siwe?.wallet))
   const guest = !sandbox && !siwe?.wallet
-  const [welcomeAtOnce] = useState(() => guest && !activeThreadId && !hasStoredChats(askNetwork))
+  const [welcomeAtOnce] = useState(() => guest && !activeThreadId && !readAskAIReturning())
   const [returning] = useState(readAskAIReturning)
   const sandboxSnapshotRef = useRef<SandboxSnapshot | null>(null)
   const createThread = useMutation(api.askAI.create)
@@ -1222,10 +1270,24 @@ export function AskAIPageClient({
   }, [activeThreadTitle, contentReady, onActiveTitleChange, onReadyChange])
   // The subscriber remounts per thread (keyed), so stale parts from a previous thread simply go unmatched (message ids are globally unique) until the new thread's parts load — no separate reset effect (which would race the child).
   const [messageParts, setMessageParts] = useState<AskAIMessagePartsRow[]>([])
+  // The chat whose saved parts (and the thumbs given with them) were last read: until then a thumb keeps this device's note.
+  const [partsThread, setPartsThread] = useState<string | null>(null)
+  const onMessageParts = useCallback(
+    (rows: AskAIMessagePartsRow[]) => {
+      setMessageParts(rows)
+      setPartsThread(resolvedActiveThreadId)
+    },
+    [resolvedActiveThreadId],
+  )
   const richPartsByMessage = useMemo(
     () => new Map(messageParts.map((row) => [row.messageId, row.parts as PersistedRichParts | undefined])),
     [messageParts],
   )
+  const feedbackByMessage = useMemo(
+    () => new Map(messageParts.flatMap((row) => (row.feedback ? [[row.messageId, row.feedback] as const] : []))),
+    [messageParts],
+  )
+  const feedbackRead = partsThread !== null && partsThread === resolvedActiveThreadId
   const [messageImages, setMessageImages] = useState<AskAIMessageImagesRow[]>([])
   const imagesByMessage = useMemo(() => messageImageUrls(messageImages), [messageImages])
   const filesByMessage = useMemo(() => messageFileChips(messageImages), [messageImages])
@@ -1294,21 +1356,20 @@ export function AskAIPageClient({
     setActiveThreadId(chatParam)
   }, [chatParam])
   useEffect(() => {
-    const key = askActiveThreadKey(activeNetwork)
-    window.sessionStorage.removeItem(ACTIVE_THREAD_STORAGE_KEY)
-    if (activeThreadId) window.sessionStorage.setItem(key, activeThreadId)
-    else window.sessionStorage.removeItem(key)
-  }, [activeNetwork, activeThreadId])
+    for (const key of NETWORK_ACTIVE_THREAD_KEYS) window.sessionStorage.removeItem(key)
+    if (activeThreadId) window.sessionStorage.setItem(ACTIVE_THREAD_STORAGE_KEY, activeThreadId)
+    else window.sessionStorage.removeItem(ACTIVE_THREAD_STORAGE_KEY)
+  }, [activeThreadId])
   useEffect(() => {
     if (threadPageStatus === "LoadingFirstPage") return
     try {
-      window.localStorage.removeItem(ASK_AI_HAS_CHATS_KEY)
-      if (threads.length > 0) window.localStorage.setItem(askAIHasChatsKey(askNetwork), "1")
-      else window.localStorage.removeItem(askAIHasChatsKey(askNetwork))
+      for (const key of ASK_AI_NETWORK_HAS_CHATS_KEYS) window.localStorage.removeItem(key)
+      if (threads.length > 0) window.localStorage.setItem(ASK_AI_HAS_CHATS_KEY, "1")
+      else window.localStorage.removeItem(ASK_AI_HAS_CHATS_KEY)
     } catch {
       // Storage can be blocked (private mode): the page then opens on the welcome.
     }
-  }, [askNetwork, threadPageStatus, threads.length])
+  }, [threadPageStatus, threads.length])
   useEffect(() => {
     if (!siwe?.wallet || !resolvedActiveThreadId || resolvedActiveThreadId === lastViewedThreadId) return
     const id = window.setTimeout(() => {
@@ -1316,6 +1377,19 @@ export function AskAIPageClient({
     }, 800)
     return () => window.clearTimeout(id)
   }, [lastViewedThreadId, resolvedActiveThreadId, savePreferences, siwe?.wallet])
+
+  // What "@" in the input offers: the positions this page reads, and the network's markets as its pages list them.
+  useEffect(() => {
+    setAskAIMentionSource({
+      positions: () => sandboxSnapshotRef.current,
+      markets: async () => {
+        const positions = sandboxSnapshotRef.current
+        if (sandbox && positions && positions.source !== "wallet") return sandboxMarketRows("markets")
+        return sandbox ? [] : chainMarketRows("markets", CHAIN_MARKET_READS)
+      },
+    })
+    return () => setAskAIMentionSource(null)
+  }, [sandbox])
 
   const hideAmounts = useOptionalDisplayPreferences()?.showDollarAmounts === false
   const persistedMessages = useMemo<ThreadMessage[]>(() => {
@@ -1360,12 +1434,20 @@ export function AskAIPageClient({
                   ? { type: "incomplete", reason: "error" }
                   : { type: "complete", reason: "stop" },
             // The words can land a moment before the cards saved with them.
-            metadata: { ...assistantMetadata(), custom: { renderKey: message.key, saving: !richPartsByMessage.has(message.id) && Date.now() - message._creationTime < 60_000 } },
+            metadata: {
+              ...assistantMetadata(),
+              custom: {
+                renderKey: message.key,
+                saving: !richPartsByMessage.has(message.id) && Date.now() - message._creationTime < 60_000,
+                // The thumb the person pressed, as the server keeps it (null: none); absent until this chat's saved parts are read.
+                ...(feedbackRead ? { feedback: feedbackByMessage.get(message.id) ?? null } : {}),
+              },
+            },
           },
         ]
       return []
     })
-  }, [filesByMessage, hideAmounts, imagesByMessage, localFiles, localImages, messageResults, richPartsByMessage])
+  }, [feedbackByMessage, feedbackRead, filesByMessage, hideAmounts, imagesByMessage, localFiles, localImages, messageResults, richPartsByMessage])
 
   // Chats are always kept: leaving a chat, starting a new one or leaving Ask AI never deletes it, whatever the Memory switch says.
 
@@ -1398,6 +1480,8 @@ export function AskAIPageClient({
       }
       const clientRequestId = crypto.randomUUID()
       const startedAt = Date.now()
+      // The markets, tokens and positions picked with "@" go with this message as exact references.
+      const mentions = takeAskAIMentions()
       // Over the server's limit: the composer keeps such a message; any other way in is told here, not by the server.
       if (isOverAskAILimit(prompt)) {
         setPendingTurn({ id: clientRequestId, clientRequestId, prompt, startedAt, error: { message: tooLongMessage() } })
@@ -1448,7 +1532,9 @@ export function AskAIPageClient({
         const imageStorageIds = images.map((image) => image.storageId as Id<"_storage">)
         const imageNames = fileChips.length ? images.map((image) => image.name ?? "") : []
         const base = {
-          ...(threadId ? { threadId } : { newThread: { network, ...(projectId ? { projectId } : {}) } }),
+          ...(threadId
+            ? { threadId, ...(askedFromRef.current ? { network } : {}) }
+            : { newThread: { network, ...(projectId ? { projectId } : {}) } }),
           prompt,
           clientRequestId,
           model: askAiModel,
@@ -1512,6 +1598,7 @@ export function AskAIPageClient({
         if (pageMarkets.length) attempts.unshift({ ...attempts[0]!, pageMarkets })
         const timeZone = askerTimeZone()
         if (timeZone) attempts.unshift({ ...attempts[0]!, timeZone })
+        if (mentions.length) attempts.unshift({ ...attempts[0]!, mentions: [...mentions] })
         let queued: Awaited<ReturnType<typeof enqueueTurn>> | undefined
         for (const [index, args] of attempts.entries()) {
           try {
@@ -1679,6 +1766,11 @@ export function AskAIPageClient({
   }, [cancelQueuedTurn, cancelRunningTurn, pendingTurn, resolvedActiveThreadId])
 
   const inLine = Boolean(turnQueue?.some((turn) => String(turn.id) === pendingTurn?.id && "waiting" in turn && turn.waiting))
+  // A multi-step ask's plan, from the server as soon as the turn starts, until the answer is saved with its own.
+  const runningPlan = useMemo(() => {
+    const turn = turnQueue?.find((entry) => entry.status === "running" && String(entry.id) === pendingTurn?.id)
+    return turn && "plan" in turn ? turn.plan : undefined
+  }, [pendingTurn?.id, turnQueue])
   const turnMessages = useMemo<readonly ThreadMessage[]>(() => {
     const persistedMessages = shownMessages
     if (!pendingTurn) return persistedMessages
@@ -1723,8 +1815,8 @@ export function AskAIPageClient({
         createdAt: new Date(pendingTurn.startedAt + 1),
         metadata: { ...assistantMetadata(), custom: inLine ? { waiting: true } : {} },
       })
-    return [...persistedMessages, ...transient]
-  }, [inLine, pendingTurn, shownMessages])
+    return withRunningPlan([...persistedMessages, ...transient], pendingTurn.promptMessageId, runningPlan)
+  }, [inLine, pendingTurn, runningPlan, shownMessages])
   const messages = useMemo<readonly ThreadMessage[]>(
     () =>
       heldAnswer
@@ -1746,14 +1838,14 @@ export function AskAIPageClient({
   // The waiting card, from the messages themselves: a yes said while its reply is still being written finds it.
   const ranOnYesRef = useRef(new Set<string>())
   useEffect(() => {
-    const pending = pendingCardOf(turnMessages, Date.now(), activeNetwork)
+    const pending = pendingCardOf(turnMessages, Date.now(), askNetwork)
     setKnownPendingCard(pending?.key ?? null, pending?.action ?? null)
     // A yes that reached the server came back with its card marked confirmed: it runs once, when it shows, and only on the page that sent that yes.
     if (pending?.confirmed && askedHere(turnMessages, pending.messageId, sentHereRef.current) && !ranOnYesRef.current.has(pending.key)) {
       ranOnYesRef.current.add(pending.key)
       runWhenShown(pending.key)
     }
-  }, [activeNetwork, turnMessages])
+  }, [askNetwork, turnMessages])
   useEffect(() => () => setKnownPendingCard(null), [])
 
   const runtime = useExternalStoreRuntime({
@@ -1783,6 +1875,8 @@ export function AskAIPageClient({
     if (activeThreadIdRef.current === threadId) setUrlChat(threadId)
   }
   const options = chatOptions.options
+  const moveThread = (threadId: string, projectId: string | null) =>
+    chatOptions.keepPinnedWhile(threadId, projectId, askProjects.listProps.onMoveThread(threadId, projectId))
   const chatActions: AskAIChatActions = {
     pinnedIds: new Set(options?.pinned.map((thread) => thread.threadId)),
     onCopyLink: (threadId) => {
@@ -1795,7 +1889,7 @@ export function AskAIPageClient({
       ? {
           onPin: (threadId: string, pinned: boolean) => {
             keepOpen(threadId)
-            orSayFailed(chatOptions.setPinned(threadId, pinned))
+            orSayFailed(chatOptions.setPinned(threadId, pinned, openableThreads.find((thread) => thread.threadId === threadId)))
           },
           onShare: (chat: AskAIChatRef) => setChatDialog({ kind: "share", chat }),
         }
@@ -1808,7 +1902,7 @@ export function AskAIPageClient({
     <AssistantRuntimeProvider runtime={runtime}>
      <AskAIProposalPanelContext.Provider value={setPanelProposal}>
      <AskAIProposalPanelCloseContext.Provider value={closePanelProposal}>
-      <AskAIMessagePartsSubscriber threadId={resolvedActiveThreadId} onData={setMessageParts} />
+      <AskAIMessagePartsSubscriber threadId={resolvedActiveThreadId} onData={onMessageParts} />
       <AskAIMessageImagesSubscriber threadId={resolvedActiveThreadId} onData={setMessageImages} />
       {/* The positions each question carries: the Sandbox tab's own, and on a chain the same live wallet read the
           side panel and Portfolio show, so an answer never disagrees with the panel beside it. */}
@@ -1832,14 +1926,17 @@ export function AskAIPageClient({
           },
           onNewProject: async (threadId, name) => {
             const projectId = await askProjects.listProps.onCreateProject(name)
-            await askProjects.listProps.onMoveThread(threadId, projectId)
+            await moveThread(threadId, projectId)
           },
         }}
       />
+      {/* Signed in while this browser's guest still has chats: they move only when the person says Keep. */}
+      {siwe?.wallet ? <AskAIKeepChatsCard key={siwe.wallet} wallet={siwe.wallet} /> : null}
       <AskAIChatToast notice={chatNotice} onDone={clearChatNotice} />
       <main className={ASK_AI_MAIN_CLASS}>
         <AskAIThreadList
           {...askProjects.listProps}
+          onMoveThread={moveThread}
           chatActions={chatActions}
           pinnedThreads={pinnedThreads}
           onNewThreadInProject={(projectId) => {
@@ -1907,7 +2004,7 @@ export function AskAIPageClient({
           chatActions={chatActions}
           projectId={activeThread?.projectId ? String(activeThread.projectId) : undefined}
           projects={askProjects.listProps.projects}
-          onMoveThread={askProjects.listProps.onMoveThread}
+          onMoveThread={moveThread}
           onNewProject={(chat) => setChatDialog({ kind: "project", chat })}
           threadId={resolvedActiveThreadId}
           title={activeThreadTitle && activeThreadTitle !== "New Chat" ? activeThreadTitle : null}
