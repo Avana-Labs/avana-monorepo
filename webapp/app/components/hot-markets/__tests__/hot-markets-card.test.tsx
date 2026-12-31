@@ -82,4 +82,32 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(row.querySelector("[data-testid='risk-premium-label']")).toBeNull()
     expect(row.querySelector("[data-hot-market-caption]")?.textContent).toMatch(/^Earn/)
   })
+
+  // From lg: the APY and the product under the name, and a button-styled label naming the action, inside the one link.
+  it("names each row's rate, product and action, with no control inside the link", () => {
+    state.result = {
+      markets: [
+        { ...market("weth-usdt", 79.66), product: "loop", name: "WETH / USDT" },
+        { ...market("weth-usdt-pool", 41.62), product: "borrow", name: "WETH / USDT" },
+        { ...market("gho", 6.61), product: "umbrella", name: "GHO" },
+        { ...market("usdg", 2.78), name: "USDG" },
+      ],
+      loading: false,
+    }
+    render(<HotMarketsCard panel />)
+    const rows = within(screen.getByTestId("hot-markets")).getAllByRole("link")
+    expect(rows.map((row) => row.querySelector("[data-hot-market-rate]")?.textContent)).toEqual([
+      "79.66% APY · Leverage",
+      "41.62% APY · Borrow",
+      "6.61% APY · Umbrella",
+      "2.78% APY · Earn",
+    ])
+    expect(rows.map((row) => row.querySelector("[data-hot-market-action]")?.textContent)).toEqual([
+      "Leverage",
+      "Borrow",
+      "Deposit",
+      "Deposit",
+    ])
+    for (const row of rows) expect(row.querySelector("a, button")).toBeNull()
+  })
 })
