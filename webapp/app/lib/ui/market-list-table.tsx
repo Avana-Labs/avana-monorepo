@@ -31,7 +31,7 @@ export const LIST_RING = "align-middle [&>svg]:size-4 [&>span]:text-[14px]"
 
 /** The row's quick action: a small gray button, its label only. */
 export const LIST_ACTION_BUTTON =
-  "inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-muted px-2.5 py-1.5 text-[12px] font-normal leading-4 text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-white"
+  "inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-radius-control-secondary bg-muted px-2.5 py-1.5 text-[12px] font-normal leading-4 text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-white"
 
 /** The ⋯ menu right after the button. */
 export const LIST_MORE = "ms-1"

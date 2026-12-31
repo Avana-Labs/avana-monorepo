@@ -193,6 +193,6 @@ describe("Umbrella positions table", () => {
   it("ends a row on a small grey Claim button", () => {
     const { positions } = renderUmbrella([entry({ position: staked })])
     const button = within(positions.querySelector("table")!).getByRole("button", { name: "Claim" })
-    for (const name of ["bg-muted", "rounded-lg", "text-[12px]", "px-2.5", "py-1.5"]) expect(button).toHaveClass(name)
+    for (const name of ["bg-muted", "rounded-radius-control-secondary", "text-[12px]", "px-2.5", "py-1.5"]) expect(button).toHaveClass(name)
   })
 })

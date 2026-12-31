@@ -82,7 +82,7 @@ describe("Loop markets table columns and row action", () => {
     expect(cell.getAttribute("class")).toContain("lg:table-cell")
     const button = cell.querySelector("button")!
     expect(button.textContent).toBe("Leverage")
-    for (const name of ["bg-muted", "rounded-lg", "text-[12px]", "px-2.5", "py-1.5"]) expect(button).toHaveClass(name)
+    for (const name of ["bg-muted", "rounded-radius-control-secondary", "text-[12px]", "px-2.5", "py-1.5"]) expect(button).toHaveClass(name)
     expect(button.querySelector("svg")).toBeNull()
     expect(screen.getByRole("button", { name: "Leverage" })).toBe(button)
     expect(cell.querySelector('[data-testid="row-more-menu"]')).not.toBeNull()

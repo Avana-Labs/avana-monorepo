@@ -233,7 +233,7 @@ function HotMarketRow({ market }: { market: HotMarket }) {
       </div>
       {/* The row is the one link; this only looks like a button. */}
       <span
-        className="hidden shrink-0 whitespace-nowrap rounded-lg bg-muted px-2.5 py-1.5 text-[12px] lg:max-xl:px-2 leading-4 text-foreground transition-colors group-hover:bg-muted-foreground/20 lg:inline-flex"
+        className="hidden shrink-0 whitespace-nowrap rounded-radius-control-secondary bg-muted px-2.5 py-1.5 text-[12px] lg:max-xl:px-2 leading-4 text-foreground transition-colors group-hover:bg-muted-foreground/20 lg:inline-flex"
         data-hot-market-action=""
       >
         {t(HOT_MARKET_ACTION_LABELS[market.product])}

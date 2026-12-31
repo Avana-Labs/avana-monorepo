@@ -67,7 +67,7 @@ const FIGURE = "whitespace-nowrap font-data text-[14px] leading-5 tabular-nums t
 const FIGURE_LINE = "whitespace-nowrap text-[12px] leading-4 tabular-nums text-muted-foreground"
 /** The row's quick action: a small grey button. */
 const ROW_ACTION_CLASS =
-  "inline-flex max-w-full shrink-0 items-center whitespace-nowrap rounded-lg bg-muted px-2.5 py-1.5 text-[12px] leading-4 text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+  "inline-flex max-w-full shrink-0 items-center whitespace-nowrap rounded-radius-control-secondary bg-muted px-2.5 py-1.5 text-[12px] leading-4 text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
 
 const HEADER_ROW_CLASS = cn(TABLE_HEADER_ROW_CLASS, "[&>th]:whitespace-normal [&>th]:leading-4")
 

@@ -629,7 +629,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
 
 /** The row's quick action: a small grey button, then the row's ⋯ menu. */
 const LOOP_ACTION_BUTTON =
-  "inline-flex max-w-full shrink-0 items-center whitespace-nowrap rounded-lg bg-muted px-2.5 py-1.5 text-[12px] leading-4 text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+  "inline-flex max-w-full shrink-0 items-center whitespace-nowrap rounded-radius-control-secondary bg-muted px-2.5 py-1.5 text-[12px] leading-4 text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
 const LoopTableRow = React.memo(function LoopTableRow({
   row,
