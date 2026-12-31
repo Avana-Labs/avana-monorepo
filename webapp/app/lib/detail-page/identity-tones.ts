@@ -1,3 +1,4 @@
+import { brandAsset } from "@/app/lib/brand-assets"
 import type { CSSProperties } from "react"
 import { localIconSrc } from "@/app/lib/local-asset-icons"
 import { BORROW_MARKET_OPTIONS, borrowMarketForSpoke, type BorrowMarketId } from "@/app/lib/markets/filters"
@@ -70,7 +71,7 @@ const DEX_TONES: Record<BorrowMarketId, IdentityToneId> = {
   pumpswap: "pumpswap",
 }
 
-export const AVANA_VENUE_LOGO_SRC = "/avana-icon-32.png"
+export const AVANA_VENUE_LOGO_SRC = brandAsset("/avana-icon-32.png")
 
 export type VenueIdentity = {
   tone: IdentityToneId

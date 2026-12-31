@@ -1,5 +1,6 @@
 "use client"
 
+import { brandAsset } from "@/app/lib/brand-assets"
 import { Fragment, useState, type ReactNode } from "react"
 import { ArrowUpRight } from "@/app/components/icons"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
@@ -180,7 +181,7 @@ function ProviderValue({ provider }: { provider: string }) {
           <TokenIcon symbol={icon} size="xs" />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element -- the small local Avana mark at a fixed box
-          <img src="/avana-icon-32.png" alt="" width={16} height={16} className="size-4 rounded-full" />
+          <img src={brandAsset("/avana-icon-32.png")} alt="" width={16} height={16} className="size-4 rounded-full" />
         )}
       </span>
       <span className="min-w-0 break-words">{t(provider)}</span>

@@ -1,5 +1,6 @@
 "use client"
 
+import { brandAsset } from "@/app/lib/brand-assets"
 import { useState } from "react"
 import type { ThreadMessage } from "@assistant-ui/react"
 import { ChevronRight, LoaderCircle, X } from "lucide-react"
@@ -13,7 +14,7 @@ export type AskAIToolStep = { id: string; name: string; state: "running" | "done
 type Source = "avana" | "aave" | "uniswap" | "web"
 
 const SOURCE: Record<Source, { label: string; icon?: string }> = {
-  avana: { label: "Avana", icon: "/avana-icon-32.png" },
+  avana: { label: "Avana", icon: brandAsset("/avana-icon-32.png") },
   aave: { label: "Aave", icon: localIconSrc("/asset-icons/aave.png") },
   uniswap: { label: "Uniswap", icon: localIconSrc("/asset-icons/uni.png") },
   web: { label: "Web" },

@@ -1,5 +1,6 @@
 "use client"
 
+import { brandAsset } from "@/app/lib/brand-assets"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { useTheme } from "@/app/components/theme-provider"
@@ -45,7 +46,7 @@ export const wagmiConfig = createConfig(
     appName: "Avana",
     appDescription: "Borrow against LP positions, lend and swap on Avana.",
     appUrl: appOrigin,
-    appIcon: `${appOrigin}/icon-512.png`,
+    appIcon: `${appOrigin}${brandAsset("/icon-512.png")}`,
     walletConnectProjectId,
     coinbaseWalletPreference: { options: "smartWalletOnly", telemetry: false },
     // Ethereum and Base of this network (ids and RPCs from env), each over its own transport.
