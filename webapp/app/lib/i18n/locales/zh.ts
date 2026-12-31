@@ -3134,7 +3134,7 @@ const dict: TranslationDictionary = {
   "Redeemable": "可兑换",
   "Collateral pledged": "已抵押资产",
   "Beta": "测试版",
-  "Ask AI can make mistakes, so check important figures.": "Ask AI 可能会出错，请核对重要数字。",
+  "Ask AI can make mistakes, so check important figures.": "“问 AI”可能会出错，请核对重要数字。",
   "Share feedback on X": "在 X 上反馈",
   "Annual percentage yield you earn by depositing this asset. The green figure under it is the risk premium, paid on top.": "存入此资产可获得的年化收益率。下方的绿色数字是风险溢价，额外支付。",
   "Collateral added": "已添加抵押品",

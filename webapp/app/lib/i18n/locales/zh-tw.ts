@@ -2932,7 +2932,7 @@ const dict: TranslationDictionary = {
   "Redeemable": "可兌換",
   "Collateral pledged": "已抵押的抵押品",
   "Beta": "測試版",
-  "Ask AI can make mistakes, so check important figures.": "Ask AI 可能會出錯，請自行核對重要數字。",
+  "Ask AI can make mistakes, so check important figures.": "「問 AI」可能會出錯，請自行核對重要數字。",
   "Share feedback on X": "在 X 上提供意見",
   "Annual percentage yield you earn by depositing this asset. The green figure under it is the risk premium, paid on top.": "存入此資產可賺取的年化收益率。下方綠色數字是額外支付的風險溢價。",
   "Collateral added": "已增加抵押品",

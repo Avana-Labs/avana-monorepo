@@ -2932,7 +2932,7 @@ const dict: TranslationDictionary = {
   "Redeemable": "Do wymiany",
   "Collateral pledged": "Zastawione zabezpieczenie",
   "Beta": "Beta",
-  "Ask AI can make mistakes, so check important figures.": "Ask AI może się mylić, więc sprawdzaj ważne liczby.",
+  "Ask AI can make mistakes, so check important figures.": "„Zapytaj AI” może się mylić, więc sprawdzaj ważne liczby.",
   "Share feedback on X": "Podziel się opinią na X",
   "Annual percentage yield you earn by depositing this asset. The green figure under it is the risk premium, paid on top.": "Roczny zysk procentowy z wpłaty tego aktywa. Zielona wartość pod spodem to dodatkowo płacona premia za ryzyko.",
   "Collateral added": "Dodano zabezpieczenie",

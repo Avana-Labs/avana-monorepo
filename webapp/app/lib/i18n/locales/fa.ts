@@ -2932,7 +2932,7 @@ const dict: TranslationDictionary = {
   "Redeemable": "قابل بازخرید",
   "Collateral pledged": "وثیقه تعهدشده",
   "Beta": "بتا",
-  "Ask AI can make mistakes, so check important figures.": "Ask AI ممکن است اشتباه کند، پس ارقام مهم را بررسی کنید.",
+  "Ask AI can make mistakes, so check important figures.": "«از AI بپرسید» ممکن است اشتباه کند، پس ارقام مهم را بررسی کنید.",
   "Share feedback on X": "ارسال بازخورد در X",
   "Annual percentage yield you earn by depositing this asset. The green figure under it is the risk premium, paid on top.": "بازده سالانه‌ای که با سپردن این دارایی کسب می‌کنید. عدد سبز زیر آن صرف ریسک است که اضافه بر آن پرداخت می‌شود.",
   "Collateral added": "وثیقه اضافه شد",
