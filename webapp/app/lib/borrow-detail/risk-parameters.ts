@@ -3,6 +3,8 @@ import type { ProtocolParameterRow } from "@/app/lib/borrow-detail/protocol-para
 import { formatMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { plainFigure } from "@/app/lib/currency/locale-digits"
 import { reserveChangeName } from "@/app/lib/detail-page/governance-display"
+import { LIQUIDATION_BONUS_HELP } from "./metric-help"
+import { BORROW_CAP_STAT } from "./pool-key-stats"
 import {
   LIQUIDATION_THRESHOLD_CAP_PCT,
   liquidationThresholdPctFromMaxLtvPct as sandboxLiquidationThresholdPct,
@@ -75,8 +77,7 @@ const LEND_RISK_PARAMETERS = [
     id: "liquidationPenalty",
     label: LIQUIDATION_BONUS_LABEL,
     aliases: ["liquidation bonus", "liquidation penalty", "max liquidation bonus"],
-    description:
-      "The bonus a liquidator receives. A range runs from the bonus near a health factor of 1.00 up to the max bonus set by governance.",
+    description: LIQUIDATION_BONUS_HELP,
     fallback: "—",
   },
   {
@@ -149,7 +150,8 @@ function pickParameter(
       id: spec.id,
       label: spec.label,
       value: found.value,
-      description: found.description ?? spec.description,
+      // The page's own explanation, never the one a source reports: a term reads the same everywhere on the page.
+      description: spec.description,
       href: found.href,
       status: found.status,
     }
@@ -233,6 +235,8 @@ export function normalizeGovernanceParameters(
         : { ...parameter, id: "maxLtv", value: derivedMaxLtv?.value ?? maxLtvParameterValue(parameter.value, threshold?.value) ?? parameter.value },
     )
     .map((parameter) => (pledge && parameter.label === "Deposit capacity" ? { ...parameter, label: "Pledge capacity", description: "Maximum total pledged collateral allowed before the cap is reached" } : parameter))
+    // The pool's borrow cap reads as Key Statistics explains it.
+    .map((parameter) => (pledge && parameter.id === "borrowCapacity" ? { ...parameter, description: BORROW_CAP_STAT.tooltip } : parameter))
 
   // The rich governance changelog (services/convex `parameterChanges`): real previous → current transitions with source/executor/category. This is the authoritative changelog and drives the paginated detail table.
   const recorded = about.governanceParameters?.changelog.filter((entry) => !isIrmLabel(entry.parameter)) ?? []

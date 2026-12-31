@@ -1,3 +1,7 @@
+/** The liquidation bonus's one explanation, wherever a page names it (key figures and Protocol Parameters alike). */
+export const LIQUIDATION_BONUS_HELP =
+  "The bonus a liquidator receives. A range runs from the bonus near a health factor of 1.00 up to the max bonus set by governance."
+
 const METRIC_HELP_BY_LABEL: Readonly<Record<string, string>> = {
   asset: "The underlying token for this reserve.",
   "collateral factor": "Maximum percentage of an asset's value that can be borrowed against.",
@@ -5,7 +9,7 @@ const METRIC_HELP_BY_LABEL: Readonly<Record<string, string>> = {
   market: "The spoke market this reserve belongs to.",
   "collateral risk": "Risk premium adjustment applied to borrows backed by this collateral.",
   "deposit capacity": "Maximum total deposits allowed before the cap is reached.",
-  "liquidation penalty": "The penalty range applied when this position is liquidated",
+  "liquidation penalty": LIQUIDATION_BONUS_HELP,
   "borrow capacity": "Maximum total borrows allowed before the cap is reached.",
   "target health factor": "The ideal health factor to restore during liquidation.",
   "use as collateral": "Whether this asset can be used as collateral for borrowing.",
@@ -21,7 +25,7 @@ const METRIC_HELP_BY_LABEL: Readonly<Record<string, string>> = {
   "max ltv": "Maximum percentage of an asset's value that can be borrowed against.",
   "supply cap": "Maximum total deposits allowed before the cap is reached.",
   "borrow cap": "Maximum total borrows allowed before the cap is reached.",
-  "liquidation bonus": "The penalty range applied when this position is liquidated",
+  "liquidation bonus": LIQUIDATION_BONUS_HELP,
   price: "Current oracle price used to value this market's asset.",
   "available liquidity": "Amount of supplied liquidity that can currently be withdrawn or borrowed.",
   "supply apy": "Annualized yield paid to suppliers from borrower interest.",
