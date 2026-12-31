@@ -61,7 +61,7 @@ describe("snapshotCandidates", () => {
     )
     expect(pool).toMatchObject({
       product: "borrow",
-      name: "WETH/USDC",
+      name: "WETH / USDC",
       apyPct: expect.closeTo(Math.expm1(0.142) * 100, 10),
       tvlUsd: 2_000_000,
       href: "/borrow/sepolia/collateral/aerodrome-slipstream/weth-usdc",
@@ -90,7 +90,7 @@ describe("loop and Umbrella candidates", () => {
     } as unknown as LoopMarket
     expect(loopCandidate(market, noPrice)).toMatchObject({
       product: "loop",
-      name: "WETH/USDC",
+      name: "WETH / USDC",
       href: "/leverage/sepolia/uniswap-v4-loop-blue-chip/weth-usdc?borrow=gho",
       active: true,
     })

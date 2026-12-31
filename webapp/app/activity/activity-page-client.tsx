@@ -68,9 +68,11 @@ export function activityFilterItem(row: PortfolioActivityRow): FilterableItem {
 }
 
 export function activityRowSearchMatches(row: PortfolioActivityRow, query: string): boolean {
-  const q = query.trim().toLowerCase()
+  // "eth/gho" finds "WETH / GHO": a slash matches with or without spaces round it.
+  const slash = (text: string) => text.replace(/\s*\/\s*/g, "/")
+  const q = slash(query.trim().toLowerCase())
   if (!q) return true
-  return [activityRowTitle(row, (key) => key), row.primaryLabel, row.secondaryLabel, ...(row.kind === "grant" ? [] : rowSymbols(row))].join(" ").toLowerCase().includes(q)
+  return slash([activityRowTitle(row, (key) => key), row.primaryLabel, row.secondaryLabel, ...(row.kind === "grant" ? [] : rowSymbols(row))].join(" ").toLowerCase()).includes(q)
 }
 
 const NO_ROWS: readonly PortfolioActivityRow[] = []

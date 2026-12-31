@@ -32,6 +32,7 @@ import { useSandboxLoopAvailableBalances } from "@/app/lib/sandbox-mode/wallet-b
 import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
 import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
+import { normalizeBorrowTokenSymbol } from "@/app/lib/borrow-market-rows"
 import { cn } from "@/lib/utils"
 import { groupLoopsBySpoke, loopEquityUsd, loopsNetApyPct } from "../loop-groups"
 import { ListHeading, TAB_STATS_GRID_CLASS, TabStat, noteFigure } from "../list-primitives"
@@ -346,7 +347,8 @@ export function loopDetail(market: Pick<DashboardLoopRow["market"], "category" |
 
 /** The second line where the kind does not fit beside it ("GHO debt"). */
 export function loopDebtLabel(market: Pick<DashboardLoopRow["market"], "debt">, t: (key: string) => string): string {
-  return t("{symbol} debt").replace("{symbol}", formatTokenDisplaySymbol(market.debt.symbol))
+  // Named as the pair above it ("rETH / WETH" over "WETH debt", never "ETH debt").
+  return t("{symbol} debt").replace("{symbol}", normalizeBorrowTokenSymbol(formatTokenDisplaySymbol(market.debt.symbol)))
 }
 
 /** One loop (lp-row-final): its pair over its kind, its collateral over its debt, its net APY over its leverage, then one Loop button and the chevron that opens its card: health, leverage, how much of its limit the debt uses, its fee and borrow APRs, the bar, a sentence on its year of fees and interest over the deposit, then Deleverage and Close. */

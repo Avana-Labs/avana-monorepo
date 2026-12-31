@@ -25,7 +25,7 @@ describe("the banner and drawer health figure", () => {
   })
 
   it("is never rounded up onto the line it is under", () => {
-    expect(criticalLine(critical(1.0957), null, t)).toBe("Can you look at this? Your GHO/USDC position is at 1.09 health.")
-    expect(itemCopy(critical(0.996), t, f).body).toBe("GHO/USDC is at 0.99 health, under your 1.50 alert.")
+    expect(criticalLine(critical(1.0957), null, t)).toBe("Can you look at this? Your GHO / USDC position is at 1.09 health.")
+    expect(itemCopy(critical(0.996), t, f).body).toBe("GHO / USDC is at 0.99 health, under your 1.50 alert.")
   })
 })

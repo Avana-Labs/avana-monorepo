@@ -21,7 +21,7 @@ import { TokenIcon } from "@/app/components/token-icon"
 import { Skeleton } from "@/components/ui/skeleton"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio"
-import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
+import { formatBorrowPairLabel, formatCompactUsd } from "@/app/lib/borrow-market-rows"
 import { formatShortUnit } from "@/app/lib/currency/format"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -57,11 +57,12 @@ export function kindLabel(row: Pick<PortfolioActivityRow, "kind" | "product">): 
 }
 
 /** A faucet grant names what it sent, never a guess. */
-/** A row's action ("Leverage") and what it acted on ("CRV/crvUSD"): its title is the two together. */
+/** A row's action ("Leverage") and what it acted on ("CRV / crvUSD"): its title is the two together. The pair is named as
+    the lists name it ("WETH / GHO", never "ETH/GHO"). */
 export function activityRowParts(row: PortfolioActivityRow, t: (key: string) => string): { action: string; name: string } {
   const pair = inferActivityTokenSymbols(row)
   const name = pair
-    ? `${pair[0]}/${pair[1]}${isLpMove(row) || row.kind === "grant" ? " LP" : ""}`
+    ? `${formatBorrowPairLabel({ name: `${pair[0]} / ${pair[1]}` })}${isLpMove(row) || row.kind === "grant" ? " LP" : ""}`
     : row.kind === "grant"
       ? row.primaryLabel
       : inferActivityTokenSymbol(row)

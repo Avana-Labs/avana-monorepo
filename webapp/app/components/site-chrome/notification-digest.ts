@@ -50,7 +50,16 @@ export function greeting(name: string | null, hour: number, t: T): string {
 }
 
 
-export const pairLabel = (subject: string) => subject.replace(/\s*\/\s*/g, " / ")
+/** A position's pair as the lists name it (`formatBorrowPairLabel`: "WETH / GHO", never "ETH/GHO"), without loading the
+    lists' module into the header; a subject without a slash is left as it is. */
+export const pairLabel = (subject: string) =>
+  subject.includes("/")
+    ? subject
+        .trim()
+        .split(/\s*\/\s*/)
+        .map((part) => (part === "ETH" ? "WETH" : part))
+        .join(" / ")
+    : subject
 
 const isPositionItem = (item: DigestItem) =>
   (item.kind === "liquidation-risk" || item.kind === "health-low" || item.kind === "position") && typeof item.healthFactor === "number"
@@ -128,14 +137,14 @@ export function itemCopy(item: DigestItem, t: T, f: Formatters): ItemCopy {
     case "liquidation-risk":
       return {
         title: t("Close to liquidation"),
-        body: fill(localizeFigureLabel(t("{subject} is at {hf} health. Liquidation starts at 1.00.")), { subject: item.subject, hf: health }),
+        body: fill(localizeFigureLabel(t("{subject} is at {hf} health. Liquidation starts at 1.00.")), { subject: pairLabel(item.subject), hf: health }),
         button: t(isLoop(item) ? "Deleverage" : "Repay now"),
         tone: "danger",
       }
     case "health-low":
       return {
         title: t("Below your alert level"),
-        body: fill(t("{subject} is at {hf} health, under your {level} alert."), { subject: item.subject, hf: health, level: hf(alertLevelOf(item, f.alertBelow)) }),
+        body: fill(t("{subject} is at {hf} health, under your {level} alert."), { subject: pairLabel(item.subject), hf: health, level: hf(alertLevelOf(item, f.alertBelow)) }),
         button: t(isLoop(item) ? "Deleverage" : "Repay now"),
         tone: "warning",
       }
@@ -175,15 +184,15 @@ export function itemCopy(item: DigestItem, t: T, f: Formatters): ItemCopy {
       return { title: item.subject, body: item.detail ?? t("Check-in reached"), button: t("Open chat"), tone: "neutral" }
     case "position":
     default:
-      return { title: item.subject, body: fill(t("Health {hf}"), { hf: health }), button: t("View position"), tone: "neutral" }
+      return { title: pairLabel(item.subject), body: fill(t("Health {hf}"), { hf: health }), button: t("View position"), tone: "neutral" }
   }
 }
 
 export function criticalLine(item: DigestItem, name: string | null, t: T): string {
   const health = typeof item.healthFactor === "number" ? hf(item.healthFactor) : "—"
   return name
-    ? fill(t("{name}, can you look at this? Your {subject} position is at {hf} health."), { name, subject: item.subject, hf: health })
-    : fill(t("Can you look at this? Your {subject} position is at {hf} health."), { subject: item.subject, hf: health })
+    ? fill(t("{name}, can you look at this? Your {subject} position is at {hf} health."), { name, subject: pairLabel(item.subject), hf: health })
+    : fill(t("Can you look at this? Your {subject} position is at {hf} health."), { subject: pairLabel(item.subject), hf: health })
 }
 
 /** Where a health factor sits on the bar: 1.00 at the left, 3.00 and above at the right. */

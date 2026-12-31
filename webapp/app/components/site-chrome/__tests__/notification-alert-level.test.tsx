@@ -58,7 +58,7 @@ describe("one alert level per position: Summary, rows and Settings", () => {
   it("a level set from a row is the level its Summary sentence and its row both name", () => {
     const d = buildDigest(inputs([{ key: "market:wbtc-usdc", below: 2 }]))
     const under = d.needs.find((item) => item.positionKey === "market:wbtc-usdc")!
-    expect(itemCopy(under, t, f).body).toBe(`WBTC/USDC is at 1.40 health, under your ${rowLevel(under)} alert.`)
+    expect(itemCopy(under, t, f).body).toBe(`WBTC / USDC is at 1.40 health, under your ${rowLevel(under)} alert.`)
     expect(summaryLine(d, t, f)).toContain(`under your ${rowLevel(under)} alert`)
     // The other position keeps the Settings level in its row.
     const other = positionItems(d).find((item) => item.positionKey === "loop:eth-gho")!
@@ -68,7 +68,7 @@ describe("one alert level per position: Summary, rows and Settings", () => {
   it("an item that carries no level takes the wallet's Settings level, not 2", () => {
     const item: DigestItem = { id: "health-low:market:x", kind: "health-low", urgency: 60, subject: "X/Y", href: "/x", at: 1, healthFactor: 1.4, positionKey: "market:x" }
     expect(alertLevelOf(item, 1.5)).toBe(1.5)
-    expect(itemCopy(item, t, f).body).toBe("X/Y is at 1.40 health, under your 1.50 alert.")
+    expect(itemCopy(item, t, f).body).toBe("X / Y is at 1.40 health, under your 1.50 alert.")
     const d: Digest = { name: null, brief: { periodMs: 0, netValueUsd: null, changeUsd: null, earnedUsd: null, best: null, rateMoves: [] }, needs: [item], watch: [], critical: null }
     expect(summaryLine(d, t, f)).toContain("above 1.50")
     // Things to watch measures "near its alert" from the same level: 2.10 is not near a 1.50 alert (× 1.1 = 1.65), only a 2.00 one.
