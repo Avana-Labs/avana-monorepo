@@ -11,6 +11,7 @@ import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-set
 import { DEFAULT_SELL_ASSET_ID, defaultSellAssetId } from "@/app/lib/swap-system/default-sell-asset"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 import { useCallback, useContext, useEffect, useMemo, useState, useRef } from "react"
+import { useFittedAmount } from "@/app/components/action-page/use-fitted-amount"
 import { preloadedComponent } from "@/app/components/preloaded-component"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
@@ -816,7 +817,8 @@ function HomeSwapAssetField({
   const asset = SWAP_ASSETS.find((item) => item.id === assetId) ?? null
   const inputRef = useRef<HTMLInputElement>(null)
   // The typed amount with the viewer's decimal separator ("0,5" in German); the quote is already written out.
-  const display = readOnly ? amount : localizeDecimalInput(amount)
+  const fittedAmount = useFittedAmount(inputRef, amount, readOnly)
+  const display = readOnly ? fittedAmount : localizeDecimalInput(amount)
   const onInput = useAmountInput(inputRef, display, (typed) => onAmountChange?.(cutDecimals(typed, asset?.decimals ?? 18)))
   return (
     <SwapStyleField label={label} tone={tone} aside={aside} className="py-3">
@@ -836,6 +838,7 @@ function HomeSwapAssetField({
             }`}
             placeholder="0"
             aria-label={label}
+            title={readOnly && fittedAmount !== amount ? amount : undefined}
           />
         </div>
         <button

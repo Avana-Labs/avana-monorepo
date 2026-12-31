@@ -18,6 +18,7 @@ import { ActionProcessingStage } from "@/app/components/action-page/action-proce
 import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
 
 import { useCallback, useEffect, useMemo, useState, useRef } from "react"
+import { useFittedAmount } from "@/app/components/action-page/use-fitted-amount"
 import { SwapAssetIcon } from "@/app/actions/swap/swap-asset-icon"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
@@ -764,7 +765,8 @@ function SwapAssetField({
   const asset = SWAP_ASSETS.find((item) => item.id === assetId)
   const inputRef = useRef<HTMLInputElement>(null)
   // The typed amount with the viewer's decimal separator ("0,5" in German); the quote is already written out.
-  const display = readOnly ? amount : localizeDecimalInput(amount)
+  const fittedAmount = useFittedAmount(inputRef, amount, readOnly)
+  const display = readOnly ? fittedAmount : localizeDecimalInput(amount)
   const onInput = useAmountInput(inputRef, display, (typed) => onAmountChange?.(cutDecimals(typed, asset?.decimals ?? 18)))
   return (
     <SwapStyleField label={label} tone={tone} aside={aside} className="py-3">
@@ -781,6 +783,7 @@ function SwapAssetField({
             }`}
             placeholder="0"
             aria-label={label}
+            title={readOnly && fittedAmount !== amount ? amount : undefined}
           />
         </div>
         <button
