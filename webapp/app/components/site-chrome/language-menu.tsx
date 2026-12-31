@@ -14,6 +14,7 @@ import {
 } from "@/app/components/locale-picker-rows"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
 import { PanelSearch } from "@/app/lib/ui/panel-search"
+import { TAB_CLASS } from "@/app/lib/ui/type-scale"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { localIconSrc } from "@/app/lib/local-asset-icons"
@@ -174,6 +175,8 @@ export function LanguageMenu({ control }: { control: PanelControl }) {
             ariaLabel={`${t("Language")} · ${t("Currency")} · ${t("Network")}`}
             className="shrink-0 px-4 pt-3"
             listClassName="justify-start gap-6 sm:gap-6"
+            // The same size as Portfolio's tabs.
+            tabClassName={TAB_CLASS}
           />
           <div className="shrink-0 px-3 pb-1 pt-3">
             <PanelSearch
