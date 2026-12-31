@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { useRef } from "react"
 import { Check, X } from "@/app/components/icons"
 import { formatHealthFactor, getHealthStatus } from "@/app/lib/home-view-model"
 import type { CollateralPickerRow } from "@/app/lib/borrow-system/collateral-picker"
@@ -44,6 +45,7 @@ export function PoolPickerDialog({
   const { exact } = useCurrency()
   const { t } = useTranslation()
   const guest = useTransactAccess() === "guest"
+  const opener = useRef<HTMLElement | null>(null)
 
   const title = t("Select pool")
   const emptyLabel =
@@ -126,7 +128,18 @@ export function PoolPickerDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={PICKER_CONTENT_CLASS}>
+      <DialogContent
+        className={PICKER_CONTENT_CLASS}
+        // Opened from a plain button (no Radix trigger): Esc or a pick puts focus back on that button, never on the page.
+        onOpenAutoFocus={() => {
+          opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+        }}
+        onCloseAutoFocus={(event) => {
+          if (!opener.current?.isConnected) return
+          event.preventDefault()
+          opener.current.focus()
+        }}
+      >
         <div className="flex items-center justify-between px-4 pb-2 pt-4">
           <DialogTitle className="text-[17px] font-medium leading-6 text-foreground">{title}</DialogTitle>
           <button
