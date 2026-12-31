@@ -143,10 +143,10 @@ describe("risk parameter normalization", () => {
         { collateralFactorApart },
       )
 
-    // The Sandbox sets its own liquidation threshold: its collateral factor history reads under its own name.
+    // The Sandbox's collateral factor changes read as the Max LTV the page shows (90.00% → 81%, as its Max LTV reads).
     const sandbox = about(true)
     expect(sandbox.changelog).toMatchObject([
-      { parameter: "Collateral factor", previous: "88.81%", current: "90.00%" },
+      { parameter: "Max LTV", previous: "80%", current: "81%" },
       { parameter: "Max LTV", previous: "—", current: "81%" },
       { parameter: "Liquidation at", previous: "93.00%", current: "95.00%" },
       { parameter: "Reserve status", previous: "Frozen", current: "Active" },
@@ -159,5 +159,46 @@ describe("risk parameter normalization", () => {
     ).toEqual(sandbox.changelog)
     // On Aave V4 the collateral factor is where liquidation starts.
     expect(about(false).changelog.map((change) => change.parameter)).toEqual(["Liquidation at", "Max LTV", "Liquidation at", "Reserve status"])
+  })
+
+  const changes = (changelog: NonNullable<Parameters<typeof normalizeGovernanceParameters>[0]["governanceParameters"]>["changelog"]) => ({
+    description: "x",
+    stats: [],
+    history: [],
+    governanceParameters: { parameters: [{ id: "collateralFactor", label: "Collateral factor", value: "75.00%" }], changelog },
+  })
+  const entry = { source: "Governance", executor: "Governance executor" }
+
+  // A Sepolia pool's listing read "Max LTV — → 61%" beside a page saying 68% everywhere: the page normalized it twice.
+  it("shows a chain listing's Max LTV once, however many times the page normalizes the list", () => {
+    const once = normalizeGovernanceParameters(
+      changes([{ id: "a", parameter: "Max LTV", previous: "—", current: "75%", date: "2026-12-03", ...entry }]),
+    )
+    expect(once.changelog[0]).toMatchObject({ parameter: "Max LTV", previous: "—", current: "68%" })
+    const twice = normalizeGovernanceParameters({ description: "x", stats: [], history: [], governanceParameters: once })
+    expect(twice.changelog[0]).toMatchObject({ parameter: "Max LTV", previous: "—", current: "68%" })
+  })
+
+  // The Sandbox WETH / USDC page: Max LTV 69% and "Liquidation at 86.50%" beside "Collateral factor 75.41% → 76.50%"
+  // and "Liquidation at 79.40% → 81.50%".
+  it("puts the Sandbox's collateral factor and liquidation changes on the page's figures", () => {
+    const naming = { collateralFactorApart: true }
+    const once = normalizeGovernanceParameters(
+      changes([
+        { id: "a", parameter: "Collateral factor", previous: "75.41%", current: "76.50%", date: "2026-06-01", ...entry },
+        { id: "b", parameter: "Liquidation threshold", previous: "79.40%", current: "81.50%", date: "2026-01-18", ...entry },
+        { id: "c", parameter: "Collateral factor", previous: "74.23%", current: "75.41%", date: "2025-12-27", ...entry },
+      ]),
+      "collateral",
+      [],
+      naming,
+    )
+    expect(once.changelog).toMatchObject([
+      { parameter: "Max LTV", previous: "68%", current: "69%" },
+      { parameter: "Liquidation at", previous: "84.40%", current: "86.50%" },
+      { parameter: "Max LTV", previous: "67%", current: "68%" },
+    ])
+    const twice = normalizeGovernanceParameters({ description: "x", stats: [], history: [], governanceParameters: once }, "collateral", [], naming)
+    expect(twice.changelog).toEqual(once.changelog)
   })
 })
