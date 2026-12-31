@@ -71,10 +71,8 @@ function TabIcon({ id, src }: { id: NetworkModeId; src: string }) {
 
 const TAB_WIDTH = { header: "w-[34px] min-[1440px]:w-[88px]", menu: "w-[88px]" } as const
 
-/** Sandbox | chain mode, as a two-tab switch on a round light grey track (the search field's fill and hairline border), as tall as the header's icon buttons. */
-export function NetworkModeSwitch({ variant = "header" }: { variant?: "header" | "menu" }) {
-  const { t } = useTranslation()
-  const mode = useNetworkMode()
+/** The network the viewer has picked (or is switching to), and a pick that waits for a switch under way: the header's switch and the globe's Network tab share it, so they always agree. */
+export function useNetworkModePick() {
   const network = useNetworkMenu()
   // A press while a switch is still loading waits for it to land, then runs: the last press wins.
   const [next, setNext] = useState<NetworkModeId | null>(null)
@@ -85,6 +83,22 @@ export function NetworkModeSwitch({ variant = "header" }: { variant?: "header" |
     setNext(null)
     if (next !== current) select(next)
   }, [current, next, select, switching])
+  const pick = (id: NetworkModeId) => {
+    if (id === shown) return
+    leaveOpenWalletRequest()
+    if (!switching) return select(id)
+    // The switch under way opens a chain's onboarding only if the viewer stays on that chain.
+    requestOnboardingAfterSwitch(id === "sandbox" ? null : id)
+    setNext(id === current ? null : id)
+  }
+  return { current: network.current, shown, pick }
+}
+
+/** Sandbox | chain mode, as a two-tab switch on a round light grey track (the search field's fill and hairline border), as tall as the header's icon buttons. */
+export function NetworkModeSwitch({ variant = "header" }: { variant?: "header" | "menu" }) {
+  const { t } = useTranslation()
+  const mode = useNetworkMode()
+  const { current: networkCurrent, shown, pick } = useNetworkModePick()
   const pill = useSlidingIndicator<HTMLDivElement>(shown)
   if (!mode) return null
 
@@ -103,7 +117,7 @@ export function NetworkModeSwitch({ variant = "header" }: { variant?: "header" |
         data-instant={pill.instant || undefined}
         style={pill.style}
       />
-      {networkSwitchTabs(network.current).map((tab) => {
+      {networkSwitchTabs(networkCurrent).map((tab) => {
         const active = tab.id === shown
         return (
           <button
@@ -120,14 +134,7 @@ export function NetworkModeSwitch({ variant = "header" }: { variant?: "header" |
               event.preventDefault()
               radios[(radios.indexOf(event.currentTarget) + step + radios.length) % radios.length]?.focus()
             }}
-            onClick={() => {
-              if (active) return
-              leaveOpenWalletRequest()
-              if (!switching) return select(tab.id)
-              // The switch under way opens a chain's onboarding only if the viewer stays on that chain.
-              requestOnboardingAfterSwitch(tab.id === "sandbox" ? null : tab.id)
-              setNext(tab.id === current ? null : tab.id)
-            }}
+            onClick={() => pick(tab.id)}
             className={cn(TAB_CLASS, TAB_WIDTH[variant], "tap-area-y relative")}
           >
             <TabIcon id={tab.id} src={tab.icon} />
