@@ -32,10 +32,10 @@ const COMING_NETWORKS: readonly { name: string; icon?: string; when: string }[] 
   { name: "BNB Chain", icon: "/asset-icons/bnb.png", when: "Soon" },
   { name: "Solana", icon: "/asset-icons/sol.png", when: "Soon" },
   { name: "Base", icon: "/asset-icons/base.png", when: "Soon" },
-  { name: "Hyperliquid", when: "Soon" },
+  { name: "Hyperliquid", icon: "/asset-icons/hyperliquid.png", when: "Soon" },
   { name: "Arbitrum", icon: "/asset-icons/arb.png", when: "Soon" },
   { name: "Polygon", icon: "/asset-icons/polygon.png", when: "Soon" },
-  { name: "Avalanche", when: "Soon" },
+  { name: "Avalanche", icon: "/asset-icons/avalanche.png", when: "Soon" },
 ]
 
 function NetworkMark({ name, src, invert = false }: { name: string; src?: string; invert?: boolean }) {
@@ -57,8 +57,9 @@ function NetworkList({ query }: { query: string }) {
   const modes = availableNetworkModes()
   const match = (name: string) => !query.trim() || foldForSearch(name).includes(foldForSearch(query.trim()))
   const live = (current ? networkSwitchTabs(current) : [])
-    .map((tab) => ({ ...tab, name: modes.find((mode) => mode.id === tab.id)?.label ?? tab.label }))
-    .filter((tab) => match(tab.name))
+    // Sandbox reads as Practice Mode here, as on the wallet button.
+    .map((tab) => ({ ...tab, name: tab.id === "sandbox" ? t("Practice Mode") : (modes.find((mode) => mode.id === tab.id)?.label ?? tab.label) }))
+    .filter((tab) => match(tab.name) || match(tab.label))
   const coming = COMING_NETWORKS.filter((network) => match(network.name))
   if (live.length === 0 && coming.length === 0) {
     return <p className="px-3 py-6 text-center text-[13px] text-muted-foreground">{t("No results found")}</p>
