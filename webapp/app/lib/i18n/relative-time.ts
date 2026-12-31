@@ -152,6 +152,14 @@ const COMPACT_AGO: Partial<Record<LanguageCode, (n: number, unit: Unit) => strin
   },
   RU: (n, unit) => `${COUNT.format(n)} ${{ second: "сек.", minute: "мин.", hour: "ч", day: "дн.", week: "нед." }[unit]}`,
   SW: (n, unit) => `${{ second: "sek.", minute: "dak.", hour: "saa", day: "siku", week: "wiki" }[unit]} ${COUNT.format(n)}`,
+  HA: (n, unit) => `${{ second: "sakan", minute: "minti", hour: "awa", day: "rana", week: "mako" }[unit]} ${COUNT.format(n)}`,
+  SI: (n, unit) => `${{ second: "තත්.", minute: "මිනි.", hour: "පැය", day: "දින", week: "සති" }[unit]} ${COUNT.format(n)}`,
+  MY: (n, unit) => `${COUNT.format(n)} ${{ second: "စက္ကန့်", minute: "မိနစ်", hour: "နာရီ", day: "ရက်", week: "ပတ်" }[unit]}`,
+  UZ: (n, unit) => `${COUNT.format(n)} ${{ second: "s", minute: "daq.", hour: "soat", day: "kun", week: "hafta" }[unit]}`,
+  AZ: (n, unit) => `${COUNT.format(n)} ${{ second: "san.", minute: "dəq.", hour: "saat", day: "gün", week: "həftə" }[unit]}`,
+  KK: (n, unit) => `${COUNT.format(n)} ${{ second: "сек.", minute: "мин.", hour: "сағ.", day: "күн", week: "апта" }[unit]}`,
+  KY: (n, unit) => `${COUNT.format(n)} ${{ second: "сек.", minute: "мүн.", hour: "саат", day: "күн", week: "апта" }[unit]}`,
+  LO: (n, unit) => `${COUNT.format(n)} ${{ second: "ວິນາທີ", minute: "ນາທີ", hour: "ຊມ.", day: "ມື້", week: "ອາທິດ" }[unit]}`,
   UR: (n, unit) => {
     const count = COUNT.format(n)
     if (unit === "second") return `${count} سیکنڈ`
