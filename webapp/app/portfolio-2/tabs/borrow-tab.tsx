@@ -125,7 +125,10 @@ function BorrowTabStats({ groups, className }: { groups: readonly BorrowSpokeGro
       <TabStat
         label={t("Total debt")}
         value={
-          showDollarAmounts && perYearUsd > 0 ? (
+          // No debt reads "—", never "$0.00" (the cells under it and Lowest health factor's "No debt" say the same).
+          !(totals.borrowedUsd >= 0.005) ? (
+            "—"
+          ) : showDollarAmounts && perYearUsd > 0 ? (
             <LiveAccruingUsd baseUsd={totals.borrowedUsd} ratePerYearUsd={perYearUsd} fractionDigits={2} fit />
           ) : (
             m(summary(totals.borrowedUsd))
@@ -293,7 +296,7 @@ function BorrowAccountRow({
         healthFactor={hasDebt ? block.healthFactor : null}
         figures={[
           { label: t("Collateral"), value: unpriced ? t("Price unavailable") : m(exact(block.collateralUsd)) },
-          { label: t("Debt"), value: debtValue ?? m(exact(block.borrowedUsd)), caption: debtCaption },
+          { label: t("Debt"), value: debtValue ?? (hasDebt ? m(exact(block.borrowedUsd)) : "—"), caption: debtCaption },
           { label: t("Available"), value: unpriced ? "—" : m(exact(block.availableUsd)) },
         ]}
         usage={figures}
@@ -351,8 +354,8 @@ function BorrowAccountRow({
         <LpFigure
           key="debt"
           label={t("Debt")}
-          // "$0.00" without debt, as the phone's card reads (never a dash on one width and a figure on the other).
-          value={debtValue ?? m(exact(block.borrowedUsd))}
+          // "—" without debt, as the phone's card reads (never a dash on one width and a figure on the other).
+          value={debtValue ?? (hasDebt ? m(exact(block.borrowedUsd)) : "—")}
           caption={debtCaption}
         />,
       ]}
@@ -364,7 +367,7 @@ function BorrowAccountRow({
               <LpHealthCell healthFactor={hasDebt ? block.healthFactor : null} />
               <LpCardCell label={t("Max LTV")}>{shortPct(collateralFactorPct == null ? null : shownMaxLtvPct(maxLtvPctFromCollateralFactor(collateralFactorPct, liquidationThresholdPct ?? undefined)))}</LpCardCell>
               <LpCardCell label={t("Used")}>
-                <span>{m(summary(block.borrowedUsd))}</span>
+                <span>{hasDebt ? m(summary(block.borrowedUsd)) : "—"}</span>
                 {figures.usedPct != null ? (
                   <UsageTag pct={shortPct(figures.usedPct)} level={usageLevel(figures.usedPct)} />
                 ) : null}
