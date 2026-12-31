@@ -121,18 +121,19 @@ function AvanaQuestCard({
         <h3
           className={
             compact
-              ? cn("line-clamp-2", LIST_TEXT_CLASS, isClaimed && "opacity-55")
-              : `line-clamp-2 text-[13px] font-normal leading-4 tracking-[-0.02em] text-foreground ${isClaimed ? "opacity-55" : ""}`
+              ? cn("line-clamp-2", LIST_TEXT_CLASS, isClaimed && "text-muted-foreground dark:text-muted-foreground")
+              : cn("line-clamp-2 text-[13px] font-normal leading-4 tracking-[-0.02em]", isClaimed ? "text-muted-foreground" : "text-foreground")
           }
         >
           {t(quest.title)}
         </h3>
-        {/* Two lines at most (never three), and an earned quest's hint faded as designed. */}
+        {/* Two lines at most (never three). An earned quest reads as done in the app's muted text, never faded
+            under it: an opacity on the muted hint left it at 2.1:1, under the 4.5:1 small text needs. */}
         <p
           className={
             compact
-              ? cn("line-clamp-2", LIST_CAPTION_CLASS, isClaimed && "opacity-55")
-              : `mt-1 line-clamp-2 text-[13px] leading-4 text-muted-foreground ${isClaimed ? "opacity-55" : ""}`
+              ? cn("line-clamp-2", LIST_CAPTION_CLASS)
+              : "mt-1 line-clamp-2 text-[13px] leading-4 text-muted-foreground"
           }
         >
           {t(metaLine)}
@@ -140,13 +141,15 @@ function AvanaQuestCard({
 
         {/* The prize — coin + amount, the hero of the card. Pinned to the card's foot so the prizes and buttons of a
             row line up whether a description takes one line or two. */}
-        <div className={`mt-auto flex items-center justify-center gap-1.5 pt-2.5 ${isClaimed ? "opacity-55" : ""}`}>
-          <PointsIcon size={compact ? 16 : 22} />
+        <div className="mt-auto flex items-center justify-center gap-1.5 pt-2.5">
+          <span className={cn("inline-flex", isClaimed && "opacity-55 grayscale")}>
+            <PointsIcon size={compact ? 16 : 22} />
+          </span>
           <span
             className={
               compact
-                ? cn("font-data", LIST_TEXT_NUMERIC_CLASS)
-                : "font-data text-[20px] font-normal leading-none tracking-tight text-foreground"
+                ? cn("font-data", LIST_TEXT_NUMERIC_CLASS, isClaimed && "text-muted-foreground dark:text-muted-foreground")
+                : cn("font-data text-[20px] font-normal leading-none tracking-tight", isClaimed ? "text-muted-foreground" : "text-foreground")
             }
           >
             {rewardValue}
