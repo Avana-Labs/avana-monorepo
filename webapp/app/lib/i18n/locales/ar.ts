@@ -3542,11 +3542,14 @@ const dict: TranslationDictionary = {
   "View all accounts": "عرض كل الحسابات",
   "View all positions": "عرض كل المراكز",
   "View all markets": "عرض كل الأسواق",
+  "Overview": "نظرة عامة",
+  "Total earnings": "إجمالي الأرباح",
   "What this deposit earns in a year at the current rate. The rate moves as borrowing in the market changes.": "ما يكسبه هذا الإيداع في سنة بالسعر الحالي. يتغير السعر مع تغير الاقتراض في السوق.",
   "All types": "كل الأنواع",
   "All time": "كل الوقت",
   "24 hours": "24 ساعة",
   "7 days": "7 أيام",
+  "Chart lines": "خطوط الرسم البياني",
 }
 
 export default dict

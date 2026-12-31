@@ -3397,6 +3397,7 @@ const dict: TranslationDictionary = {
   "All time": "Duk lokaci",
   "24 hours": "Awanni 24",
   "7 days": "Kwana 7",
+  "Chart lines": "Layukan zane",
 }
 
 export default dict

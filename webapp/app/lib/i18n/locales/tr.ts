@@ -3573,11 +3573,14 @@ const dict: TranslationDictionary = {
   "View all accounts": "Tüm hesapları gör",
   "View all positions": "Tüm pozisyonları gör",
   "View all markets": "Tüm piyasaları gör",
+  "Overview": "Genel bakış",
+  "Total earnings": "Toplam kazanç",
   "What this deposit earns in a year at the current rate. The rate moves as borrowing in the market changes.": "Bu yatırmanın mevcut oranla bir yılda kazandığı. Oran, piyasadaki borçlanma değiştikçe değişir.",
   "All types": "Tüm türler",
   "All time": "Tüm zamanlar",
   "24 hours": "24 saat",
   "7 days": "7 gün",
+  "Chart lines": "Grafik çizgileri",
 }
 
 export default dict

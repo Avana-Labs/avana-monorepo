@@ -3579,11 +3579,14 @@ const dict: TranslationDictionary = {
   "View all accounts": "Все счета",
   "View all positions": "Все позиции",
   "View all markets": "Все рынки",
+  "Overview": "Обзор",
+  "Total earnings": "Общий доход",
   "What this deposit earns in a year at the current rate. The rate moves as borrowing in the market changes.": "Сколько этот депозит принесёт за год по текущей ставке. Ставка меняется вместе с заимствованиями на рынке.",
   "All types": "Все типы",
   "All time": "Всё время",
   "24 hours": "24 часа",
   "7 days": "7 дней",
+  "Chart lines": "Линии графика",
 }
 
 export default dict

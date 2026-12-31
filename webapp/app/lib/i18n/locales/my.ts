@@ -3397,6 +3397,7 @@ const dict: TranslationDictionary = {
   "All time": "အချိန်အားလုံး",
   "24 hours": "24 နာရီ",
   "7 days": "7 ရက်",
+  "Chart lines": "ဇယားမျဉ်းများ",
 }
 
 export default dict

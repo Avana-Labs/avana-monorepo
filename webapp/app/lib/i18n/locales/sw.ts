@@ -3397,6 +3397,7 @@ const dict: TranslationDictionary = {
   "All time": "Muda wote",
   "24 hours": "Saa 24",
   "7 days": "Siku 7",
+  "Chart lines": "Mistari ya chati",
 }
 
 export default dict

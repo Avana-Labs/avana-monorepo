@@ -3599,11 +3599,14 @@ const dict: TranslationDictionary = {
   "View all accounts": "Voir tous les comptes",
   "View all positions": "Voir toutes les positions",
   "View all markets": "Voir tous les marchés",
+  "Overview": "Aperçu",
+  "Total earnings": "Gains totaux",
   "What this deposit earns in a year at the current rate. The rate moves as borrowing in the market changes.": "Ce que ce dépôt rapporte en un an au taux actuel. Le taux varie selon les emprunts sur le marché.",
   "All types": "Tous les types",
   "All time": "Toute la période",
   "24 hours": "24 heures",
   "7 days": "7 jours",
+  "Chart lines": "Lignes du graphique",
 }
 
 export default dict

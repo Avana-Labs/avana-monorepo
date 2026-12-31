@@ -3397,6 +3397,7 @@ const dict: TranslationDictionary = {
   "All time": "همه زمان‌ها",
   "24 hours": "24 ساعت",
   "7 days": "7 روز",
+  "Chart lines": "خطوط نمودار",
 }
 
 export default dict

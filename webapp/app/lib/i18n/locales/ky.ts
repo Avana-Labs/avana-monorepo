@@ -3397,6 +3397,7 @@ const dict: TranslationDictionary = {
   "All time": "Бардык убакыт",
   "24 hours": "24 саат",
   "7 days": "7 күн",
+  "Chart lines": "Диаграмма сызыктары",
 }
 
 export default dict
