@@ -38,13 +38,13 @@ export function RewardsHistoryList({
   const { results, status, loadMore } = usePaginatedQuery(api.wallet.rewards.history, { wallet }, { initialNumItems: 50 })
   const loaded = results as RewardsHistoryRow[]
   const rows = useMemo(
-    () => (sinceMs === undefined ? loaded : loaded.filter((row) => Date.parse(row.at) >= sinceMs)),
+    () => (sinceMs === undefined ? loaded : loaded.filter((row) => row.at >= sinceMs)),
     [loaded, sinceMs],
   )
   const pagination = useTablePagination(rows, pageSize)
   // The history comes newest first: once a loaded row is older than the period, older pages hold nothing to show.
   const oldest = loaded.at(-1)
-  const pastPeriod = sinceMs !== undefined && oldest !== undefined && Date.parse(oldest.at) < sinceMs
+  const pastPeriod = sinceMs !== undefined && oldest !== undefined && oldest.at < sinceMs
   const canLoadMore = status === "CanLoadMore" && !pastPeriod
   const onLastPage = pagination.page >= pagination.pageCount - 1
   useEffect(() => {
