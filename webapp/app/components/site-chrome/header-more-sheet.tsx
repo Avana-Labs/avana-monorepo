@@ -51,6 +51,9 @@ const TITLES: Record<View, string> = {
   settings: "Settings",
 }
 
+/** Where the header's "⋯" button gives way to the desktop header (header.tsx `lg:hidden`). */
+const DESKTOP_QUERY = "(min-width: 1024px)"
+
 /** Taller than the other sheets at rest (it carries the wallet's notifications), and never under the header. */
 const MORE_SHEET_REST_MAX = "min(85dvh, calc(100dvh - 4rem))"
 
@@ -91,6 +94,18 @@ export function HeaderMoreSheet({ control }: { control: PanelControl }) {
   }, [])
 
   const close = () => control.onOpenChange(false)
+  // A phone sheet: the "⋯" button is gone from 1024px, so a window widened that far closes it.
+  const onOpenChange = control.onOpenChange
+  useEffect(() => {
+    if (!open || typeof window.matchMedia !== "function") return
+    const desktop = window.matchMedia(DESKTOP_QUERY)
+    const closeOnDesktop = () => {
+      if (desktop.matches) onOpenChange(false)
+    }
+    closeOnDesktop()
+    desktop.addEventListener("change", closeOnDesktop)
+    return () => desktop.removeEventListener("change", closeOnDesktop)
+  }, [open, onOpenChange])
   const currentLanguage = LANGUAGE_OPTIONS.find((option) => option.code === language) ?? LANGUAGE_OPTIONS[0]
   const currentTheme = THEMES.find((option) => option.id === theme) ?? THEMES[0]
 
