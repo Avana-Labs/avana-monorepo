@@ -52,7 +52,7 @@ import {
   listCents,
 } from "@/app/lib/ui/market-list-table"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
-import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
+import { TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { formatTokenQuantity } from "@/app/lib/lend-system/read-model"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -274,7 +274,7 @@ function AssetRowView({
     onClick={() => router.push(detailHref, { transitionTypes: [NAV_FORWARD] })}
     >
     <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
-      {/* The shared asset cell: the 32px icon, the name over its ticker and unit price. */}
+      {/* The shared asset cell: the 32px icon, the name over the ticker (flipping to the price on hover). */}
       <AssetCell
         icon={
           <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
@@ -292,7 +292,7 @@ function AssetRowView({
             </MorphPart>
           </MarketDetailLink>
         }
-        caption={<TickerAndPrice symbol={row.symbol} unitPriceUsd={row.unitPriceUsd} />}
+        caption={<TokenTickerPriceLabel symbol={row.symbol} unitPriceUsd={row.unitPriceUsd} />}
         nameClassName={LIST_NAME}
         captionClassName={LIST_CAPTION}
         wrap
@@ -390,24 +390,6 @@ function AssetRowView({
       ) : null}
     </td>
     </tr>
-  )
-}
-
-/** The row's line under its name: the ticker and its live unit price ("BTC · $51,248.46"), the price fitted to the line. */
-function TickerAndPrice({ symbol, unitPriceUsd }: { symbol: string; unitPriceUsd?: number }) {
-  const priceFor = useCanonicalPriceFor()
-  const { price: formatPrice } = useCurrency()
-  const price = priceFor(symbol) ?? unitPriceUsd
-  const ticker = formatTokenDisplaySymbol(symbol)
-  if (price === undefined) return <>{ticker}</>
-  return (
-    <span className="flex min-w-0 gap-1 whitespace-nowrap">
-      <span className="shrink-0">{ticker}</span>
-      <span aria-hidden className="shrink-0">
-        ·
-      </span>
-      <FitFigure value={formatPrice(price)} />
-    </span>
   )
 }
 
