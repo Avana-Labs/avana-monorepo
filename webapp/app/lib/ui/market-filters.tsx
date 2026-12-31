@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { localIconSrc } from "@/app/lib/local-asset-icons"
 import { MENU_DIVIDER, MENU_ROW_TEXT } from "@/app/lib/ui/menu-surface"
+import { PanelSearch, SearchIcon } from "@/app/lib/ui/panel-search"
 import { RAIL_FADE_CLASS, useRailFade } from "@/app/lib/ui/use-rail-fade"
 import { TokenIcon } from "@/app/components/token-icon"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
@@ -42,15 +43,6 @@ import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { networkModeFor } from "@/app/lib/network-mode/modes"
 
 // ----- Icons (inline so they stay crisp at 16–18px and inherit currentColor) ------------------
-
-function SearchIcon({ className, strokeWidth = 1.8 }: { className?: string; strokeWidth?: number }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={cn("size-[18px] shrink-0", className)}>
-      <path d="m20 20-3.6-3.6" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" />
-      <circle cx="10.75" cy="10.75" r="6.25" stroke="currentColor" strokeWidth={strokeWidth} />
-    </svg>
-  )
-}
 
 function OptionIcon({ option, size }: { option: FilterOption; size: number }) {
   if (!option.iconSrc) {
@@ -92,43 +84,6 @@ function ChainCluster({ chains }: { chains: ReadonlyArray<FilterOption> }) {
 function useLabel() {
   const { t } = useTranslation()
   return (option: { label: string; brand?: boolean }) => (option.brand ? option.label : t(option.label))
-}
-
-function PanelSearch({
-  value,
-  onChange,
-  placeholder,
-  inputRef,
-}: {
-  value: string
-  onChange: (value: string) => void
-  placeholder: string
-  inputRef: React.MutableRefObject<HTMLInputElement | null>
-}) {
-  const { t } = useTranslation()
-  return (
-    <label className={cn("flex h-9 shrink-0 items-center gap-2.5 border-b px-3.5 text-muted-foreground", MENU_DIVIDER)}>
-      <SearchIcon className="size-[15px]" strokeWidth={1.5} />
-      <input
-        ref={inputRef}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        aria-label={placeholder}
-        className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground max-md:text-[16px]"
-      />
-      {value ? (
-        <button
-          type="button"
-          aria-label={t("Clear search")}
-          onClick={() => onChange("")}
-          className="inline-flex size-5 items-center justify-center rounded-full text-muted-foreground hover:bg-hover hover:text-foreground"
-        >
-          <CloseIcon className="size-3.5" />
-        </button>
-      ) : null}
-    </label>
-  )
 }
 
 function SectionHeader({ label, canClear, onClear }: { label: string; canClear: boolean; onClear: () => void }) {

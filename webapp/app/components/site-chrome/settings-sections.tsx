@@ -6,6 +6,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { CURRENCY_OPTIONS, useDisplayPreferences, type CurrencyCode } from "@/app/components/display-preferences"
 import { CurrencyFlag } from "@/app/components/currency-flag"
+import { filterPickerRows, LocalePickerRowText, useCurrencyPickerRows, type LocalePickerRow } from "@/app/components/locale-picker-rows"
+import { PanelSearch } from "@/app/lib/ui/panel-search"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { PriceFreshnessNotice } from "@/app/components/prices/price-freshness-notice"
 import { api } from "@/convex/_generated/api"
@@ -355,8 +357,9 @@ function VersionLine() {
 export function SettingsSections({ slim = false }: { slim?: boolean }) {
   const { t } = useTranslation()
   const settings = useAppSettings()
-  const { currency, setCurrency, showDollarAmounts, setShowDollarAmounts } = useDisplayPreferences()
+  const { language, currency, setCurrency, showDollarAmounts, setShowDollarAmounts } = useDisplayPreferences()
   const currencyId = useId()
+  const currencyRows = useCurrencyPickerRows(language, "size-4 shrink-0")
 
   return (
     <div className="divide-y divide-border">
@@ -377,6 +380,7 @@ export function SettingsSections({ slim = false }: { slim?: boolean }) {
                 icon: <CurrencyFlag code={option.code} className="size-4 shrink-0" />,
               }))}
               onSelect={(code) => setCurrency(code as CurrencyCode)}
+              searchRows={currencyRows}
             />
           </Row>
         )}
@@ -455,17 +459,22 @@ function SettingsPicker({
   value,
   options,
   onSelect,
+  searchRows,
 }: {
   id: string
   label: string
   value: string
   options: ReadonlyArray<{ value: string; label: string; icon?: ReactNode }>
   onSelect: (value: string) => void
+  /** A long list (currencies): a search row, and each row's code, sign and name. */
+  searchRows?: readonly LocalePickerRow[]
 }) {
   const { t } = useTranslation()
+  const [query, setQuery] = useState("")
   const current = options.find((option) => option.value === value) ?? options[0]
+  const shown = searchRows ? filterPickerRows(searchRows, query) : null
   return (
-    <DropdownMenu modal={false}>
+    <DropdownMenu modal={false} onOpenChange={(open) => (open ? setQuery("") : undefined)}>
       <DropdownMenuTrigger asChild>
         <button
           id={id}
@@ -485,9 +494,33 @@ function SettingsPicker({
       <DropdownMenuContent
         align="end"
         sideOffset={6}
-        className="max-h-[min(360px,var(--radix-dropdown-menu-content-available-height))] w-40 overflow-y-auto rounded-lg border border-border bg-background p-1 text-foreground shadow-lg"
+        className={cn(
+          "max-h-[min(360px,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto rounded-lg border border-border bg-background p-1 text-foreground shadow-lg",
+          shown ? "w-72" : "w-40",
+        )}
       >
-        {options.map((option) => (
+        {shown ? (
+          <>
+            <div className="sticky -top-1 z-10 -mx-1 -mt-1 mb-1 bg-background">
+              <PanelSearch value={query} onChange={setQuery} placeholder={t("Search")} autoFocus />
+            </div>
+            {shown.length === 0 ? (
+              <p className="px-3 py-4 text-center text-[13px] text-muted-foreground">{t("No results found")}</p>
+            ) : null}
+            {shown.map((row) => (
+              <DropdownMenuItem
+                key={row.id}
+                onSelect={() => onSelect(row.id)}
+                className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-[14px] text-foreground outline-none data-[highlighted]:bg-hover focus:bg-hover"
+              >
+                {row.icon}
+                <LocalePickerRowText row={row} />
+                {row.id === value ? <Check className="size-4 shrink-0 text-brand" aria-label={t("Selected")} /> : null}
+              </DropdownMenuItem>
+            ))}
+          </>
+        ) : null}
+        {shown ? null : options.map((option) => (
           <DropdownMenuItem
             key={option.value}
             onSelect={() => onSelect(option.value)}

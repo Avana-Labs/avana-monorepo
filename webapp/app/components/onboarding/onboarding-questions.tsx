@@ -12,6 +12,8 @@ import {
   type CurrencyCode,
 } from "@/app/components/display-preferences"
 import { CurrencyFlag } from "@/app/components/currency-flag"
+import { filterPickerRows, LocalePickerRowText, useCurrencyPickerRows, useLanguagePickerRows, type LocalePickerRow } from "@/app/components/locale-picker-rows"
+import { PanelSearch } from "@/app/lib/ui/panel-search"
 import { useThemeOptional } from "@/app/components/theme-provider"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -43,18 +45,24 @@ function PickerField({
   options,
   onSelect,
   withFlag = false,
+  rows,
 }: {
   label: string
   value: string
   options: ReadonlyArray<{ code: string; label: string }>
   onSelect: (code: string) => void
   withFlag?: boolean
+  /** A search row, then each row's two wordings (language and currency). */
+  rows: readonly LocalePickerRow[]
 }) {
+  const { t } = useTranslation()
+  const [query, setQuery] = useState("")
   const current = options.find((option) => option.code === value) ?? options[0]!
+  const shown = filterPickerRows(rows, query)
   return (
     <div>
       <span className={FIELD_LABEL}>{label}</span>
-      <DropdownMenu>
+      <DropdownMenu onOpenChange={(open) => (open ? setQuery("") : undefined)}>
         <DropdownMenuTrigger asChild>
           <button type="button" className={`${FIELD_CONTROL} flex items-center justify-between gap-2 text-left`}>
             <span className="flex min-w-0 items-center gap-2">
@@ -71,17 +79,21 @@ function PickerField({
           avoidCollisions={false}
           className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-[var(--radix-dropdown-menu-trigger-width)] overflow-y-auto rounded-2xl border border-border bg-background/98 p-2 text-foreground shadow-2xl backdrop-blur dark:border-white/10 dark:bg-[#121212]/98 dark:text-white"
         >
-          {options.map((option) => (
+          <div className="sticky -top-2 z-10 -mx-2 -mt-2 mb-1 bg-inherit">
+            <PanelSearch value={query} onChange={setQuery} placeholder={t("Search")} autoFocus />
+          </div>
+          {shown.length === 0 ? (
+            <p className="px-3 py-4 text-center text-[13px] text-muted-foreground">{t("No results found")}</p>
+          ) : null}
+          {shown.map((row) => (
             <DropdownMenuItem
-              key={option.code}
-              onSelect={() => onSelect(option.code)}
-              className="flex cursor-pointer items-center justify-between gap-2 rounded-[14px] px-3 py-2.5 text-[14px] text-foreground hover:bg-hover focus:bg-hover dark:text-white"
+              key={row.id}
+              onSelect={() => onSelect(row.id)}
+              className="flex cursor-pointer items-center gap-2 rounded-[14px] px-3 py-2.5 text-[14px] text-foreground hover:bg-hover focus:bg-hover dark:text-white"
             >
-              <span className="flex items-center gap-2">
-                {withFlag ? <CurrencyFlag code={option.code as CurrencyCode} className="size-5" /> : null}
-                {option.label}
-              </span>
-              {option.code === value ? <Check className="size-4 text-brand" /> : null}
+              {row.icon}
+              <LocalePickerRowText row={row} />
+              {row.id === value ? <Check className="size-4 shrink-0 text-brand" /> : null}
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
@@ -140,6 +152,8 @@ export function PersonalizeStep({
 
   const language = prefs?.language ?? "EN"
   const currency = prefs?.currency ?? "USD"
+  const languageRows = useLanguagePickerRows(language, "size-5 shrink-0")
+  const currencyRows = useCurrencyPickerRows(language, "size-5 shrink-0")
   const isDark = themeCtx?.resolvedTheme === "dark"
 
   const submit = async () => {
@@ -186,6 +200,7 @@ export function PersonalizeStep({
               value={language}
               options={LANGUAGE_OPTIONS}
               onSelect={(code) => prefs?.setLanguage(code as typeof language)}
+              rows={languageRows}
             />
             <PickerField
               label={t("Currency")}
@@ -193,6 +208,7 @@ export function PersonalizeStep({
               options={CURRENCY_OPTIONS}
               onSelect={(code) => prefs?.setCurrency(code as typeof currency)}
               withFlag
+              rows={currencyRows}
             />
           </div>
           <div>
