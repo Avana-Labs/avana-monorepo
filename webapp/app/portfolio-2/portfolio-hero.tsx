@@ -21,7 +21,7 @@ import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 import { heroGreeting, shortGreeting } from "./chart/hero-greeting"
 import { portfolioChartFeed } from "./chart/portfolio-feed"
-import { PortfolioTradingChart, type TradingLine } from "./chart/portfolio-trading-chart"
+import { PortfolioLineChart, type PortfolioChartLine } from "./chart/portfolio-line-chart"
 import { formatChartValue } from "@/app/components/charts/format"
 import { HERO_CHART_TONES } from "@/app/components/charts/hero-chart-style"
 import { CHART_RANGE_OPTIONS, type ChartRangeOption } from "@/app/components/charts/types"
@@ -91,7 +91,7 @@ function useDisplayNameWithConvex(): DisplayName {
 }
 
 /** The Portfolio chart's plot height inside its card. */
-const PORTFOLIO_CHART_HEIGHT = 300
+const PORTFOLIO_CHART_HEIGHT = 220
 
 export function PortfolioGreeting({ pending = false, className }: { pending?: boolean; className?: string }) {
   const { t } = useTranslation()
@@ -134,15 +134,14 @@ export function PortfolioGreeting({ pending = false, className }: { pending?: bo
   )
 }
 
-/** The chart's lines, in the legend's order: the balance, the two lines it is made of, and the lowest health factor. */
+/** The chart's lines, in the legend's order: the balance, what is borrowed, and the lowest health factor. */
 const LINE_COLORS = {
   netValue: HERO_CHART_TONES.positive.stroke,
-  supplied: "#8B5CF6",
   borrowed: "#E8870E",
   healthFactor: "#16A34A",
 } as const
 
-/** The Portfolio's top: the balance with the Overview under it on the left, and one chart in a card on the right, drawn by Lightweight Charts, with the balance, Deposited, Borrowed and the health factor on it. */
+/** The Portfolio's top: the balance with the Overview under it on the left, and one chart in a card on the right with the balance, Borrowed and the health factor on it. */
 export function PortfolioHero({
   figures,
   history,
@@ -161,26 +160,29 @@ export function PortfolioHero({
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const pending = figuresPending || historyPending
-  const [nowMs] = useState(() => Date.now())
+  // The line ends at now, never at the moment the page opened: it moves on every minute.
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   const feeds = useMemo(() => {
     const feed = (line: keyof PortfolioSeries, today: number | null, valueFormat: "usd" | "ratio") =>
       portfolioChartFeed({ history: history[line] ?? [], today, valueFormat, nowMs })
     return {
       netValue: feed("netValue", figures.netValueUsd, "usd"),
-      supplied: feed("supplied", figures.suppliedUsd, "usd"),
       borrowed: feed("borrowed", figures.borrowedUsd, "usd"),
       // No debt, no health factor: the line is only drawn where there was a loan.
       healthFactor: feed("healthFactor", figures.borrowedUsd > 0 ? figures.lowestHealthFactor : null, "ratio"),
     }
-  }, [figures.borrowedUsd, figures.lowestHealthFactor, figures.netValueUsd, figures.suppliedUsd, history, nowMs])
+  }, [figures.borrowedUsd, figures.lowestHealthFactor, figures.netValueUsd, history, nowMs])
 
   // Each range's lines are built once, so a hover (which re-renders the balance) never hands the chart new data.
   const linesByRange = useMemo(() => {
     const usd = (value: number) => formatChartValue("usd", value)
-    const linesFor = (range: ChartRangeOption): TradingLine[] => [
+    const linesFor = (range: ChartRangeOption): PortfolioChartLine[] => [
       { id: "netValue", label: t("Balance"), color: LINE_COLORS.netValue, points: feeds.netValue.rangeData[range], scale: "usd", area: true, format: usd },
-      { id: "supplied", label: t("Deposited"), color: LINE_COLORS.supplied, points: feeds.supplied.rangeData[range], scale: "usd", format: usd },
       { id: "borrowed", label: t("Borrowed"), color: LINE_COLORS.borrowed, points: feeds.borrowed.rangeData[range], scale: "usd", format: usd },
       {
         id: "healthFactor",
@@ -191,7 +193,7 @@ export function PortfolioHero({
         format: (value) => formatHealthFactor(value),
       },
     ]
-    return Object.fromEntries(CHART_RANGE_OPTIONS.map((range) => [range, linesFor(range)])) as Record<ChartRangeOption, TradingLine[]>
+    return Object.fromEntries(CHART_RANGE_OPTIONS.map((range) => [range, linesFor(range)])) as Record<ChartRangeOption, PortfolioChartLine[]>
   }, [feeds, t])
 
   return (
@@ -209,15 +211,16 @@ export function PortfolioHero({
           hideValue={!showDollarAmounts}
           gradientId="portfolio2HeroFill"
           height={PORTFOLIO_CHART_HEIGHT}
-          balanceVariant="strong"
+          balanceVariant="stat"
           asideLabel={t("Balance")}
           aside={overview ?? <span />}
-          renderPlot={({ range, onScrub }) => (
-            <PortfolioTradingChart
+          renderPlot={({ range, controls, onScrub }) => (
+            <PortfolioLineChart
               lines={linesByRange[range]}
               range={range}
               height={PORTFOLIO_CHART_HEIGHT}
               hideValue={!showDollarAmounts}
+              controls={controls}
               onScrub={onScrub}
             />
           )}

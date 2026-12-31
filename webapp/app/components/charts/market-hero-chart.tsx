@@ -107,11 +107,12 @@ type MarketHeroChartProps = {
   valuePending?: boolean
   /**
    * Draws the plot in place of the single-line HeroAreaChart (Portfolio's combined chart), for the active range. It
-   * reports hover with `onScrub` so the balance still follows it.
+   * reports hover with `onScrub` so the balance still follows it, and places the ranges (`controls`) under itself.
    */
   renderPlot?: (plot: {
     range: ChartRangeOption
     height: number | undefined
+    controls: ReactNode
     onScrub: (sample: { value: number; label: string } | null) => void
   }) => ReactNode
 }
@@ -243,7 +244,8 @@ export function MarketHeroChart({
       activeRange={activeRange}
       onRangeChange={setRequestedRange}
       ranges={availableRanges}
-      compactOnPhone={Boolean(metricTabs?.length)}
+      // A drawn plot (Portfolio) carries its ranges beside its legend: the dropdown on a phone, as the line tabs do.
+      compactOnPhone={Boolean(metricTabs?.length) || Boolean(renderPlot)}
     />
   ) : null
   const footer = showFooter ? (
@@ -269,7 +271,12 @@ export function MarketHeroChart({
     <>
       {/* A custom height is reserved here so the 210/240px loading placeholder doesn't make the
           page jump when the chart chunk arrives (detail heroes render at 310px). */}
-      <div data-hero-chart-slot className="relative" style={height ? { minHeight: height } : undefined}>
+      <div
+        data-hero-chart-slot
+        // A drawn plot grows with its card, so the card never holds empty room under it.
+        className={cn("relative", renderPlot && "flex flex-1 flex-col")}
+        style={height ? { minHeight: height } : undefined}
+      >
       {loading ? (
         <div aria-hidden className="relative h-[210px] sm:h-[240px]" style={height ? { height } : undefined}>
           {loadingLook === "skeleton" ? (
@@ -283,6 +290,7 @@ export function MarketHeroChart({
         renderPlot({
           range: activeRange,
           height,
+          controls: ranges,
           onScrub: (sample) =>
             setScrub(sample ? { x: 0, y: 0, time: 0, indexFloor: 0, progress: 0, ...sample } : null),
         })
@@ -333,11 +341,23 @@ export function MarketHeroChart({
           {balance}
         </div>
         <div
-          className="min-w-0 rounded-radius-card bg-card px-3 pb-3 pt-3.5 sm:px-4 lg:col-start-2 lg:row-span-2 lg:row-start-1"
+          className={cn(
+            "min-w-0 rounded-radius-card px-3 pb-3 sm:px-4 lg:col-start-2 lg:row-span-2 lg:row-start-1",
+            renderPlot && "flex flex-col",
+            // A drawn plot carries the ranges under itself, on a lighter card that fades in from its left and top and
+            // a little toward its bottom and right (no hard edge or corner); the line chart keeps them on top.
+            renderPlot
+              ? "relative pt-3 before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:bg-card/60 before:content-[''] before:[mask-image:linear-gradient(to_bottom,transparent,black_30%,black_75%,rgba(0,0,0,0.3)),linear-gradient(to_right,transparent,black_15%,black_85%,rgba(0,0,0,0.45))] before:[mask-composite:intersect] before:[-webkit-mask-composite:source-in]"
+              : "bg-card pt-3.5",
+          )}
           data-hero-chart-card=""
         >
-          {controls}
-          <div className="mt-3">{plot}</div>
+          {renderPlot ? plot : (
+            <>
+              {controls}
+              <div className="mt-3">{plot}</div>
+            </>
+          )}
         </div>
         <div className="flex min-w-0 flex-col lg:col-start-1 lg:row-start-2 lg:pb-3" data-hero-chart-aside="">
           {aside}

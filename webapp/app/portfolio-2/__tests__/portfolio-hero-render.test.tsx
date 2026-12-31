@@ -79,15 +79,15 @@ describe("Portfolio 2 hero", () => {
 
   it("draws its lines in its own chart, with the overview beside it", () => {
     renderHero(EMPTY, {}, {})
-    expect(chart.props?.height).toBe(300)
-    expect(chart.props?.balanceVariant).toBe("strong")
+    expect(chart.props?.height).toBe(220)
+    expect(chart.props?.balanceVariant).toBe("stat")
     expect(chart.props?.asideLabel).toBe("Balance")
     expect(chart.props?.aside).toBeDefined()
     expect(typeof chart.props?.renderPlot).toBe("function")
     expect(chart.props?.metricTabs).toBeUndefined()
   })
 
-  it("draws Balance, Deposited, Borrowed and Health Factor in one chart, each ending on today's figure", () => {
+  it("draws Balance, Borrowed and Health Factor in one chart, each ending on today's figure", () => {
     const now = Date.now()
     renderHero(
       {
@@ -103,8 +103,8 @@ describe("Portfolio 2 hero", () => {
       props: { lines: Array<{ label: string; points: Array<{ value: number }> }> }
     }
     const { lines } = renderPlot({ range: "1D", onScrub: () => undefined }).props
-    expect(lines.map((line) => line.label)).toEqual(["Balance", "Deposited", "Borrowed", "Health Factor"])
-    expect(lines.map((line) => line.points.at(-1)?.value)).toEqual([1_100, 400, 100, 1.9])
+    expect(lines.map((line) => line.label)).toEqual(["Balance", "Borrowed", "Health Factor"])
+    expect(lines.map((line) => line.points.at(-1)?.value)).toEqual([1_100, 100, 1.9])
   })
 
   it("shows the known net value while only the chart's history loads", () => {

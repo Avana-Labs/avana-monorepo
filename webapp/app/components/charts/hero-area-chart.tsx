@@ -77,7 +77,8 @@ export function dateLabelSpace(previous: XAxisTick, next: XAxisTick): number {
   return Math.max(54, right + left + 8)
 }
 
-function monotoneLinePath(points: PlotPoint[]) {
+/** A smooth line through the points that never overshoots them (monotone cubic): the detail charts' and Portfolio's line. */
+export function monotoneLinePath(points: ReadonlyArray<{ x: number; y: number }>) {
   if (points.length === 0) return ""
   if (points.length === 1) return `M ${points[0].x} ${points[0].y}`
 
