@@ -3392,6 +3392,7 @@ const dict: TranslationDictionary = {
   "Every wallet gets $1M in practice funds, spread across markets so you can try every flow risk-free.": "Mỗi ví nhận $1M tiền thực hành, phân bổ trên các thị trường để bạn thử mọi quy trình không rủi ro.",
   "$1M across assets, LP collateral, lending, and multiply.": "$1M cho tài sản, thế chấp LP, cho vay và nhân.",
   "$1M in practice funds is now in your wallet. Jump into the dashboard to start exploring.": "$1M tiền thực hành đã vào ví của bạn. Vào bảng điều khiển để bắt đầu khám phá.",
+  "What this deposit earns in a year at the current rate. The rate moves as borrowing in the market changes.": "Số tiền khoản gửi này kiếm được trong một năm theo lãi suất hiện tại. Lãi suất thay đổi theo hoạt động vay trên thị trường.",
   "All types": "Mọi loại",
   "All time": "Mọi thời gian",
   "24 hours": "24 giờ",

@@ -3570,6 +3570,7 @@ const dict: TranslationDictionary = {
   "View all accounts": "すべてのアカウントを表示",
   "View all positions": "すべてのポジションを表示",
   "View all markets": "すべてのマーケットを表示",
+  "What this deposit earns in a year at the current rate. The rate moves as borrowing in the market changes.": "現在の利率でこの預入が1年間に得る利回りです。利率は市場の借入状況に応じて変わります。",
   "All types": "すべての種類",
   "All time": "全期間",
   "24 hours": "24時間",

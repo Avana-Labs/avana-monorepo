@@ -3392,6 +3392,7 @@ const dict: TranslationDictionary = {
   "Every wallet gets $1M in practice funds, spread across markets so you can try every flow risk-free.": "ပိုက်ဆံအိတ်တိုင်းသည် လေ့ကျင့်ရေးငွေ $1M ရရှိပြီး လုပ်ငန်းစဉ်တိုင်းကို အန္တရာယ်ကင်းစွာ စမ်းနိုင်ရန် စျေးကွက်များတစ်လျှောက် ခွဲဝေထားသည်။",
   "$1M across assets, LP collateral, lending, and multiply.": "ပိုင်ဆိုင်မှုများ၊ LP အပေါင်၊ ချေးပေးမှုနှင့် မြှောက်တစ်လျှောက် $1M။",
   "$1M in practice funds is now in your wallet. Jump into the dashboard to start exploring.": "လေ့ကျင့်ရေးငွေ $1M ယခု သင့်ပိုက်ဆံအိတ်ထဲ ရောက်ပါပြီ။ စူးစမ်းရန် ဒက်ရှ်ဘုတ်သို့ သွားပါ။",
+  "What this deposit earns in a year at the current rate. The rate moves as borrowing in the market changes.": "လက်ရှိနှုန်းဖြင့် ဤအပ်ငွေ တစ်နှစ်တွင် ရရှိမည့်ပမာဏ။ စျေးကွက်ရှိ ချေးယူမှု ပြောင်းလဲသည်နှင့်အမျှ နှုန်းပြောင်းသည်။",
   "All types": "အမျိုးအစားအားလုံး",
   "All time": "အချိန်အားလုံး",
   "24 hours": "24 နာရီ",

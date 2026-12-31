@@ -3392,6 +3392,7 @@ const dict: TranslationDictionary = {
   "Every wallet gets $1M in practice funds, spread across markets so you can try every flow risk-free.": "ທຸກກະເປົາໄດ້ຮັບເງິນຝຶກຫັດ $1M, ກະຈາຍໄປທົ່ວຕະຫຼາດເພື່ອໃຫ້ທ່ານລອງທຸກຂັ້ນຕອນໂດຍບໍ່ມີຄວາມສ່ຽງ.",
   "$1M across assets, LP collateral, lending, and multiply.": "$1M ໃນຊັບສິນ, ຫຼັກຊັບຄ້ຳປະກັນ LP, ການໃຫ້ຢືມ ແລະ ທະວີຄູນ.",
   "$1M in practice funds is now in your wallet. Jump into the dashboard to start exploring.": "ເງິນຝຶກຫັດ $1M ຢູ່ໃນກະເປົາຂອງທ່ານແລ້ວ. ໄປແດຊບອດເພື່ອເລີ່ມສຳຫຼວດ.",
+  "What this deposit earns in a year at the current rate. The rate moves as borrowing in the market changes.": "ສິ່ງທີ່ເງິນຝາກນີ້ໄດ້ຮັບໃນໜຶ່ງປີຕາມອັດຕາປັດຈຸບັນ. ອັດຕາປ່ຽນແປງຕາມການກູ້ຢືມໃນຕະຫຼາດ.",
   "All types": "ທຸກປະເພດ",
   "All time": "ທຸກເວລາ",
   "24 hours": "24 ຊົ່ວໂມງ",

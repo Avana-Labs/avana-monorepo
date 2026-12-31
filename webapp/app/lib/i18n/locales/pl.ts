@@ -3392,6 +3392,7 @@ const dict: TranslationDictionary = {
   "Every wallet gets $1M in practice funds, spread across markets so you can try every flow risk-free.": "Każdy portfel dostaje $1M środków treningowych, rozłożonych na rynki, abyś mógł bez ryzyka wypróbować każdą funkcję.",
   "$1M across assets, LP collateral, lending, and multiply.": "$1M w aktywach, zabezpieczeniach LP, lokatach i mnożeniu.",
   "$1M in practice funds is now in your wallet. Jump into the dashboard to start exploring.": "$1M środków treningowych jest już w Twoim portfelu. Przejdź do pulpitu i zacznij odkrywać.",
+  "What this deposit earns in a year at the current rate. The rate moves as borrowing in the market changes.": "Ile ten depozyt zarobi w rok przy obecnej stopie. Stopa zmienia się wraz z pożyczkami na rynku.",
   "All types": "Wszystkie typy",
   "All time": "Cały okres",
   "24 hours": "24 godziny",

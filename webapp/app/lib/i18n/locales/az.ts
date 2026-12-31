@@ -3392,6 +3392,7 @@ const dict: TranslationDictionary = {
   "Every wallet gets $1M in practice funds, spread across markets so you can try every flow risk-free.": "Hər pul kisəsi bazarlara bölünmüş $1M məşq vəsaiti alır ki, hər axını risksiz sınaya biləsiniz.",
   "$1M across assets, LP collateral, lending, and multiply.": "Aktivlər, LP girovu, kredit və çoxaltma üzrə $1M.",
   "$1M in practice funds is now in your wallet. Jump into the dashboard to start exploring.": "$1M məşq vəsaiti artıq pul kisənizdədir. Kəşfə başlamaq üçün idarə panelinə keçin.",
+  "What this deposit earns in a year at the current rate. The rate moves as borrowing in the market changes.": "Bu depozitin cari dərəcə ilə bir ildə qazandığı. Dərəcə bazarda borclanma dəyişdikcə dəyişir.",
   "All types": "Bütün növlər",
   "All time": "Bütün dövr",
   "24 hours": "24 saat",

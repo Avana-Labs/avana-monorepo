@@ -3579,6 +3579,7 @@ const dict: TranslationDictionary = {
   "View all accounts": "Alle accounts bekijken",
   "View all positions": "Alle posities bekijken",
   "View all markets": "Alle markten bekijken",
+  "What this deposit earns in a year at the current rate. The rate moves as borrowing in the market changes.": "Wat deze storting in een jaar oplevert tegen het huidige tarief. Het tarief verandert met het lenen in de markt.",
   "All types": "Alle soorten",
   "All time": "Altijd",
   "24 hours": "24 uur",

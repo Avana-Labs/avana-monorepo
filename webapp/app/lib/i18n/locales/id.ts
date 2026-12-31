@@ -3574,6 +3574,7 @@ const dict: TranslationDictionary = {
   "View all accounts": "Lihat semua akun",
   "View all positions": "Lihat semua posisi",
   "View all markets": "Lihat semua pasar",
+  "What this deposit earns in a year at the current rate. The rate moves as borrowing in the market changes.": "Hasil setoran ini dalam setahun pada tingkat saat ini. Tingkatnya berubah seiring perubahan pinjaman di pasar.",
   "All types": "Semua jenis",
   "All time": "Semua waktu",
   "24 hours": "24 jam",

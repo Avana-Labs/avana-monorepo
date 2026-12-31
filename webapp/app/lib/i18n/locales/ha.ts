@@ -3392,6 +3392,7 @@ const dict: TranslationDictionary = {
   "Every wallet gets $1M in practice funds, spread across markets so you can try every flow risk-free.": "Kowane wallet yana samun $1M na kuɗin gwaji, an raba a kasuwanni don ka gwada kowane tsari ba tare da haɗari ba.",
   "$1M across assets, LP collateral, lending, and multiply.": "$1M a kadarori, jinginar LP, ba da aro, da ninkawa.",
   "$1M in practice funds is now in your wallet. Jump into the dashboard to start exploring.": "$1M na kuɗin gwaji yanzu yana cikin wallet ɗinka. Shiga allon bayanai don fara bincike.",
+  "What this deposit earns in a year at the current rate. The rate moves as borrowing in the market changes.": "Abin da wannan ajiya ke samu a shekara a farashin yanzu. Farashin yana canzawa yayin da bashi a kasuwa ke canzawa.",
   "All types": "Duk iri",
   "All time": "Duk lokaci",
   "24 hours": "Awanni 24",

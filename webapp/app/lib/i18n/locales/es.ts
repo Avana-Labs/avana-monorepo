@@ -3643,6 +3643,7 @@ const dict: TranslationDictionary = {
   "View all accounts": "Ver todas las cuentas",
   "View all positions": "Ver todas las posiciones",
   "View all markets": "Ver todos los mercados",
+  "What this deposit earns in a year at the current rate. The rate moves as borrowing in the market changes.": "Lo que gana este depósito en un año a la tasa actual. La tasa cambia según los préstamos del mercado.",
   "All types": "Todos los tipos",
   "All time": "Todo",
   "24 hours": "24 horas",

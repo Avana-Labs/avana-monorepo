@@ -3392,6 +3392,7 @@ const dict: TranslationDictionary = {
   "Every wallet gets $1M in practice funds, spread across markets so you can try every flow risk-free.": "ทุกวอลเล็ทได้รับเงินฝึกหัด $1M กระจายไปยังตลาดต่างๆ ให้คุณลองทุกขั้นตอนได้โดยไม่มีความเสี่ยง",
   "$1M across assets, LP collateral, lending, and multiply.": "$1M ในสินทรัพย์ หลักประกัน LP การให้ยืม และทวีคูณ",
   "$1M in practice funds is now in your wallet. Jump into the dashboard to start exploring.": "เงินฝึกหัด $1M อยู่ในวอลเล็ทของคุณแล้ว ไปที่แดชบอร์ดเพื่อเริ่มสำรวจ",
+  "What this deposit earns in a year at the current rate. The rate moves as borrowing in the market changes.": "สิ่งที่เงินฝากนี้ได้รับในหนึ่งปีตามอัตราปัจจุบัน อัตราจะเปลี่ยนตามการกู้ยืมในตลาด",
   "All types": "ทุกประเภท",
   "All time": "ตลอดเวลา",
   "24 hours": "24 ชั่วโมง",

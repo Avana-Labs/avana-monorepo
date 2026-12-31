@@ -3392,6 +3392,7 @@ const dict: TranslationDictionary = {
   "Every wallet gets $1M in practice funds, spread across markets so you can try every flow risk-free.": "هر کیف پول 1 میلیون دلار وجوه تمرینی دریافت می‌کند که میان بازارها پخش شده تا بتوانید هر فرایند را بدون ریسک امتحان کنید.",
   "$1M across assets, LP collateral, lending, and multiply.": "1 میلیون دلار در دارایی‌ها، وثیقه LP، وام‌دهی و چندبرابر.",
   "$1M in practice funds is now in your wallet. Jump into the dashboard to start exploring.": "1 میلیون دلار وجوه تمرینی اکنون در کیف پول شماست. برای شروع کاوش به داشبورد بروید.",
+  "What this deposit earns in a year at the current rate. The rate moves as borrowing in the market changes.": "آنچه این سپرده با نرخ فعلی در یک سال به دست می‌آورد. نرخ با تغییر وام‌گیری در بازار تغییر می‌کند.",
   "All types": "همه انواع",
   "All time": "همه زمان‌ها",
   "24 hours": "24 ساعت",

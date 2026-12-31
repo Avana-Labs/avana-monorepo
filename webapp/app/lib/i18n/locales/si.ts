@@ -3392,6 +3392,7 @@ const dict: TranslationDictionary = {
   "Every wallet gets $1M in practice funds, spread across markets so you can try every flow risk-free.": "සෑම wallet එකකටම පුහුණු අරමුදල් $1M ක් ලැබේ, අවදානම් රහිතව සෑම ප්‍රවාහයක්ම උත්සාහ කිරීමට වෙළඳපොළ හරහා බෙදා ඇත.",
   "$1M across assets, LP collateral, lending, and multiply.": "වත්කම්, LP ඇපය, ණය දීම, සහ multiply හරහා $1M.",
   "$1M in practice funds is now in your wallet. Jump into the dashboard to start exploring.": "පුහුණු අරමුදල් $1M ක් දැන් ඔබේ wallet එකේ ඇත. ගවේෂණය ආරම්භ කිරීමට උපකරණ පුවරුවට යන්න.",
+  "What this deposit earns in a year at the current rate. The rate moves as borrowing in the market changes.": "වත්මන් අනුපාතයට මෙම තැන්පතුව වසරකදී උපයන ප්‍රමාණය. වෙළඳපොළේ ණය ගැනීම වෙනස් වන විට අනුපාතය වෙනස් වේ.",
   "All types": "සියලු වර්ග",
   "All time": "සියලු කාලය",
   "24 hours": "පැය 24",

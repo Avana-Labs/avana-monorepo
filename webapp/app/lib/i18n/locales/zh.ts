@@ -3554,6 +3554,7 @@ const dict: TranslationDictionary = {
   "View all accounts": "查看全部账户",
   "View all positions": "查看全部仓位",
   "View all markets": "查看全部市场",
+  "What this deposit earns in a year at the current rate. The rate moves as borrowing in the market changes.": "此存款按当前利率一年可赚取的收益。利率会随市场借款情况变动。",
   "All types": "所有类型",
   "All time": "全部时间",
   "24 hours": "24 小时",

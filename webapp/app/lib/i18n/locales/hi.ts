@@ -3566,6 +3566,7 @@ const dict: TranslationDictionary = {
   "View all accounts": "सभी खाते देखें",
   "View all positions": "सभी पोज़िशन देखें",
   "View all markets": "सभी मार्केट देखें",
+  "What this deposit earns in a year at the current rate. The rate moves as borrowing in the market changes.": "मौजूदा दर पर यह जमा एक साल में कितना कमाती है। बाज़ार में उधारी बदलने पर दर भी बदलती है।",
   "All types": "सभी प्रकार",
   "All time": "पूरा समय",
   "24 hours": "24 घंटे",

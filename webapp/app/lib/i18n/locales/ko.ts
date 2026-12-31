@@ -3536,6 +3536,7 @@ const dict: TranslationDictionary = {
   "View all accounts": "모든 계정 보기",
   "View all positions": "모든 포지션 보기",
   "View all markets": "모든 마켓 보기",
+  "What this deposit earns in a year at the current rate. The rate moves as borrowing in the market changes.": "현재 이율로 이 예치금이 1년 동안 버는 수익입니다. 이율은 시장의 대출 상황에 따라 바뀝니다.",
   "All types": "모든 유형",
   "All time": "전체 기간",
   "24 hours": "24시간",
