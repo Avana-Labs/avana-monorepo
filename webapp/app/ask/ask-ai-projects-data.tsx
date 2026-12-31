@@ -32,7 +32,8 @@ class ProjectsBoundary extends React.Component<{ children: React.ReactNode; onEr
 function ProjectsQuery({ network, onData }: { network: AskAINetwork; onData: (rows: AskAIProjectSummary[]) => void }) {
   const rows = useQuery(api.askAI.listProjects, { network })
   React.useEffect(() => {
-    if (rows) onData(rows.map((row) => ({ projectId: String(row.projectId), name: row.name })))
+    // Only a list: anything else (a backend from before Projects) leaves the sidebar as it was.
+    if (Array.isArray(rows)) onData(rows.map((row) => ({ projectId: String(row.projectId), name: row.name })))
   }, [rows, onData])
   return null
 }
