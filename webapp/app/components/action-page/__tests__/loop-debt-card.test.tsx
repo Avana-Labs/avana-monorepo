@@ -29,9 +29,12 @@ describe("LoopDebtCard", () => {
     expect(within(screen.getByTestId("loop-debt-card")).getByTitle("9.66")).toBeInTheDocument()
   })
 
+  // The empty form: the same "0" as the Collateral field beside it, never "0.00".
   it("reads zero without a position", () => {
     render(<LoopDebtCard debtSymbol="GHO" debtUsd={0} debtPriceUsd={1} />)
-    expect(within(screen.getByTestId("loop-debt-card")).getByTitle("0.00")).toBeInTheDocument()
+    const card = screen.getByTestId("loop-debt-card")
+    expect(within(card).getByTitle("0")).toBeInTheDocument()
+    expect(within(card).queryByTitle("0.00")).not.toBeInTheDocument()
   })
 
   it("names the USD figure instead of a token quantity of 0 when the debt token has no price", () => {

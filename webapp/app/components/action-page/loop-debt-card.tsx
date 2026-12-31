@@ -83,17 +83,13 @@ export function LoopDebtCard({
     )
   }
 
-  // The figure in the app's token format ("9.66", "10,025.80"), as every other screen shows a token amount.
-  const fieldAmount = empty
-    ? ""
-    : priced
-      ? formatTokenAmount(Math.max(0, debtUsd / debtPriceUsd!))
-      : debtUsd > 0
-        ? "—"
-        : formatTokenAmount(0)
-  const usdLabel = empty
+  // The figure in the app's token format ("9.66", "10,025.80"), as every other screen shows a token amount. No debt
+  // yet is the empty box, the same "0" as the Collateral field beside it, never "0.00".
+  const blank = empty || !(debtUsd > 0)
+  const fieldAmount = blank ? "" : priced ? formatTokenAmount(debtUsd / debtPriceUsd!) : "—"
+  const usdLabel = blank
     ? formatActionUsd(0, { exact: true })
-    : !priced && currentDebt && debtUsd > 0
+    : !priced && currentDebt
       ? `${t("Current debt")}: ${usd}`
       : usd
   return (
