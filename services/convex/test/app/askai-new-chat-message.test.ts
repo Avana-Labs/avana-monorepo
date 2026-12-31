@@ -8,6 +8,7 @@ import { expect, test } from "vitest"
 import { convexTest } from "convex-test"
 import { api } from "../../convex/_generated/api"
 import { ASK_AI_CONFIG } from "../../convex/lib/askAI/config"
+import { UNNAMED_THREAD } from "../../convex/lib/askAI/threadTitle"
 import schema from "../../convex/schema"
 
 const modules = import.meta.glob("../../convex/**/*.*s")
@@ -24,7 +25,8 @@ function setup() {
 test("the first message opens its chat on the page's network and queues in it", async () => {
   const { t, owner, threads } = setup()
   const sent = await owner.mutation(api.askAI.enqueueTurn, { newThread: { network: "sepolia" }, prompt: "Which loops pay most?", clientRequestId: "one" })
-  expect(await threads()).toMatchObject([{ threadId: sent.threadId, network: "sepolia", ownerSubject: "ask-guest:new-chat", title: "Loops pay most" }])
+  // Untitled until its one final title is written (the model's, or the first message's when that fails): no first guess.
+  expect(await threads()).toMatchObject([{ threadId: sent.threadId, network: "sepolia", ownerSubject: "ask-guest:new-chat", title: UNNAMED_THREAD }])
   expect(await t.run((ctx) => ctx.db.get(sent.turnId))).toMatchObject({ threadId: sent.threadId, status: "queued" })
   // The same request sent again (a lost answer) is the same message in the same chat.
   expect(await owner.mutation(api.askAI.enqueueTurn, { newThread: { network: "sepolia" }, prompt: "Which loops pay most?", clientRequestId: "one" })).toMatchObject({

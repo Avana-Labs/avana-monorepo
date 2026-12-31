@@ -215,13 +215,14 @@ describe("a deleted chat", () => {
     await t.run(async (ctx) => {
       for (const turn of await ctx.db.query("askAITurns").collect()) await ctx.db.patch(turn._id, { status: "complete" })
     })
+    const { title } = (await row(t, threadId))!
     await owner.mutation(api.askAI.forget, { threadId })
     // These two reads never throw at their owner; the others do.
     for (const streamArgs of [undefined, { kind: "list" as const, startOrder: 0 }, { kind: "deltas" as const, cursors: [] }])
       expect((await owner.query(api.askAI.messages, { threadId, paginationOpts: PAGE, streamArgs })).page).toEqual([])
     expect(await owner.query(api.askAI.turnQueue, { threadId })).toEqual([])
     await expect(owner.query(api.askAI.messageParts, { threadId })).rejects.toThrow("Thread not found")
-    expect(await row(t, threadId)).toMatchObject({ status: "deleted", title: "One" })
+    expect(await row(t, threadId)).toMatchObject({ status: "deleted", title })
     const stored = await t.run(async (ctx) => ctx.runQuery(components.agent.messages.listMessagesByThreadId, { threadId, order: "asc" }))
     expect(stored.page.map((m) => m.text)).toEqual(["One", "A"])
   })
