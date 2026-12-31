@@ -3076,7 +3076,7 @@ const dict: TranslationDictionary = {
   "Read the LP risk primer": "LP जोखिम गाइड पढ़ें",
   "Learn how LP collateral and liquidation work.": "जानें कि LP कोलैटरल और लिक्विडेशन कैसे काम करते हैं।",
   "Pin a market to watch": "देखने के लिए एक मार्केट पिन करें",
-  "Pin an Earn or Borrow market to follow its rates.": "दरें देखने के लिए कमाएं या उधार लें पेज का कोई मार्केट पिन करें।",
+  "Pin an Earn or Borrow market to follow its rates.": "दरें देखने के लिए कोई मार्केट पिन करें।",
   "Make your first swap": "अपना पहला स्वैप करें",
   "Swap one token for another.": "एक टोकन को दूसरे से स्वैप करें।",
   "Make your first deposit": "अपना पहला डिपॉज़िट करें",
