@@ -1172,7 +1172,7 @@ const dict: TranslationDictionary = {
   Claim: "受取",
   Deposit: "預け入れ",
   Withdraw: "引き出し",
-  Deleverage: "レバレッジを下げる",
+  "Deleverage": "デレバレッジ",
   "Connecting to Uniswap v3": "Uniswap v3 に接続しています",
   "Verifying your collateral position": "担保ポジションを確認しています",
   "Locking collateral on Aave v4": "Aave v4 で担保をロックしています",

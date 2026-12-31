@@ -1064,7 +1064,7 @@ const dict: TranslationDictionary = {
   "Claim": "Odbierz",
   "Deposit": "Wpłać",
   "Withdraw": "Wypłać",
-  "Deleverage": "Zmniejsz dźwignię",
+  "Deleverage": "Obniż dźwignię",
   "Connecting to Uniswap v3": "Łączenie z Uniswap v3",
   "Verifying your collateral position": "Weryfikacja pozycji zabezpieczenia",
   "Locking collateral on Aave v4": "Blokowanie zabezpieczenia w Aave v4",
