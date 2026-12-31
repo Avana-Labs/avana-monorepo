@@ -47,10 +47,10 @@ describe("BorrowableAssetsPanel loan variant", () => {
     const borrowableRow = container.querySelector("tbody tr")
     expect(borrowableRow).not.toBeNull()
     const cells = within(borrowableRow as HTMLElement).getAllByRole("cell")
-    expect(cells[4]).toHaveTextContent("$9.60M")
-    expect(within(cells[4]).queryByRole("img")).not.toBeInTheDocument()
+    expect(cells[3]).toHaveTextContent("$9.60M")
+    expect(within(cells[3]).queryByRole("img")).not.toBeInTheDocument()
     // The Spoke's own draw cap use: $9.6M of $9.6M + $4.2M is 69.6%, not the Hub's 62% the row carries.
-    expect(within(cells[5]).getByRole("img", { name: "Utilization 70%" })).toBeInTheDocument()
+    expect(within(cells[4]).getByRole("img", { name: "Utilization 70%" })).toBeInTheDocument()
   })
 
   // "$10.0M Credit line · 1.26M GHO borrowed · 44%" read the Hub's utilization beside the
