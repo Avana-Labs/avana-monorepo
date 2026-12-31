@@ -113,7 +113,14 @@ export function HomeSwapAction({
   initialFrom,
   initialTo,
   returnHref,
-}: { initialFrom?: string; initialTo?: string; returnHref?: string } = {}) {
+  onStageChange,
+}: {
+  initialFrom?: string
+  initialTo?: string
+  returnHref?: string
+  /** The Swap page's frame shows the step it is on, as every other action page does. */
+  onStageChange?: (stage: ActionStage) => void
+} = {}) {
   usePreloadActionStages()
   const { t } = useTranslation()
   const { exact } = useCurrency()
@@ -168,6 +175,7 @@ export function HomeSwapAction({
   if (pickerSide !== null && pickerSide !== shownSide) setShownSide(pickerSide)
   const pickerClosedAt = useRef(0)
   const [stage, setStage] = useActionStage<ActionStage>("configure")
+  useEffect(() => onStageChange?.(stage), [onStageChange, stage])
   const [isPending, setIsPending] = useState(false)
   const [outcome, setOutcome] = useState<{ tone: "success" | "error"; message: string } | null>(null)
   const [reviewPreviewUi, setReviewPreviewUi] = useState<ActionPreviewUi | null>(null)
