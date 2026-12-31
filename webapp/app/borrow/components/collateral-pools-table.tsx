@@ -216,14 +216,22 @@ function CollateralAssetCell({
         </MorphPart>
       }
       caption={
-        <>
-          {phone.weights ? <span className="md:hidden">{phone.weights}{venue ? " · " : ""}</span> : null}
-          {venue && premium ? (
-            <HoverFlip front={venue} back={premium} touch={venue} />
-          ) : (
-            venue || (pool.riskPremiumBps === 0 ? "" : (premium ?? ""))
-          )}
-        </>
+        // One line: a weighted pool's phone "80/20 · " sits beside the fee, never on a line of its own.
+        <span className="flex min-w-0">
+          {phone.weights ? (
+            <span className="shrink-0 whitespace-pre md:hidden">
+              {phone.weights}
+              {venue ? " · " : ""}
+            </span>
+          ) : null}
+          <span className="block min-w-0 flex-1 truncate">
+            {venue && premium ? (
+              <HoverFlip front={venue} back={premium} touch={venue} />
+            ) : (
+              venue || (pool.riskPremiumBps === 0 ? "" : (premium ?? ""))
+            )}
+          </span>
+        </span>
       }
       // A long pair's name is never cut ("crvUSD / US…"): it wraps.
       wrap
