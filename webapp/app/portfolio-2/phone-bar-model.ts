@@ -42,13 +42,14 @@ function borrowBar(input: PhoneBarInput): PhoneBarModel {
   if (input.accounts.length > 0 || input.pledgeable.length > 0)
     more.push({
       key: "pledge",
-      label: "Pledge",
+      // With an account open it adds more LP to it, as the row's menu says; with none it is the first pledge.
+      label: input.accounts.length > 0 ? "Pledge more" : "Pledge",
       href: actionPagePath("borrow", "supply", { ...(pledgeTarget ? { market: pledgeTarget } : {}), return: back }),
     })
   if (input.accounts.length > 0)
     more.push(
       { key: "remove", label: "Remove", href: actionPagePath("borrow", "remove", { ...market, return: back }) },
-      { key: "collect", label: "Collect", href: actionPagePath("borrow", "claim", { ...market, return: back }) },
+      { key: "collect", label: "Collect fees", href: actionPagePath("borrow", "claim", { ...market, return: back }) },
     )
   return {
     main: { key: "borrow", label: "Borrow", href: actionPagePath("borrow", "borrow", { ...market, return: back }) },

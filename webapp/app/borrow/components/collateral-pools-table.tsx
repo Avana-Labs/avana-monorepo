@@ -379,7 +379,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
           ...(pledgedMarket
             ? [
                 { label: t("Remove"), icon: "remove", href: actionPagePath("borrow", "remove", { market: pledgedMarket, return: "/borrow" }) },
-                { label: t("Collect"), icon: "collect", href: actionPagePath("borrow", "claim", { market: pledgedMarket, return: "/borrow" }) },
+                { label: t("Collect fees"), icon: "collect", href: actionPagePath("borrow", "claim", { market: pledgedMarket, return: "/borrow" }) },
               ]
             : []),
           { label: t("View details"), icon: "view", href: borrowMarketDetailPath(pool.id), group: "navigate" as const },

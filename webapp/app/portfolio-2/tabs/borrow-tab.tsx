@@ -313,9 +313,10 @@ function BorrowAccountRow({
       product="borrow"
       menu={[
         ...(debt ? [{ label: t("Repay"), icon: "repay", href: repayHref(debt) }] : []),
-        { label: t("Pledge"), icon: "pledge", href: menuHrefs.pledge },
+        // "Pledge more" adds more of this pool's LP to the account; "Collect fees" says what Collect pays.
+        { label: t("Pledge more"), icon: "pledge", href: menuHrefs.pledge },
         { label: t("Remove"), icon: "remove", href: menuHrefs.remove },
-        { label: t("Collect"), icon: "collect", href: menuHrefs.collect },
+        { label: t("Collect fees"), icon: "collect", href: menuHrefs.collect },
       ]}
     />
   )

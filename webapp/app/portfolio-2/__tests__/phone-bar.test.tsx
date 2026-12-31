@@ -37,13 +37,13 @@ describe("the Portfolio's phone bar, by tab", () => {
 
   it("Borrow: no Repay without debt; with one account every action opens on it and comes back to the tab", () => {
     const free = bar("borrow", { accounts: [{ marketId: ACCOUNT_A }] })
-    expect(labels(free)).toEqual(["Borrow", "Pledge", "Remove", "Collect"])
+    expect(labels(free)).toEqual(["Borrow", "Pledge more", "Remove", "Collect fees"])
     for (const action of [free.main, ...free.more]) {
       expect(query(action.href).get("market")).toBe(ACCOUNT_A)
       expect(query(action.href).get("return")).toBe("/portfolio?tab=borrow")
     }
     const owing = bar("borrow", { accounts: [{ marketId: ACCOUNT_A, debt: { marketId: ACCOUNT_A, debtId: "a:debt" } }] })
-    expect(labels(owing)).toEqual(["Borrow", "Repay", "Pledge", "Remove", "Collect"])
+    expect(labels(owing)).toEqual(["Borrow", "Repay", "Pledge more", "Remove", "Collect fees"])
     // 3-118 is the third band of its pool.
     expect(owing.more[0]!.href).toBe("/borrow/sepolia/collateral/uniswap-v4-stable/gho-usdc-0.01?action=repay&range=custom-0.99-1.01")
     expect(query(owing.more[0]!.href).get("debt")).toBe("a:debt")
