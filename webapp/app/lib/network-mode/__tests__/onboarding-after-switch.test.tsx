@@ -82,20 +82,31 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-// Switching to Sepolia opens the onboarding page for a viewer who has not entered the testnet.
+// Switching to Sepolia opens the onboarding page for a signed-in wallet that has not entered the testnet; a guest stays on the page.
 describe("onboarding after a switch to a chain mode", () => {
-  it("opens /onboarding for a guest once the switch to Sepolia lands, and only once", () => {
+  it("keeps a guest on the page, shown, as a page load on Sepolia does", () => {
+    const view = render(<Chrome mode="sandbox" status={null} />)
+    fireEvent.click(screen.getByRole("button", { name: "switch" }))
+    expect(screen.getByRole("button", { name: "switch" })).toHaveAttribute("data-hold", "false")
+
+    view.rerender(<Chrome mode="ethereum-sepolia" status="guest" />)
+    act(() => finishNetworkSwitch())
+    expect(nav.router.push).not.toHaveBeenCalled()
+    expect(screen.getByRole("button", { name: "switch" })).toHaveAttribute("data-hold", "false")
+  })
+
+  it("opens /onboarding for a wallet still onboarding once the switch lands, and only once", () => {
     const view = render(<Chrome mode="sandbox" status={null} />)
     fireEvent.click(screen.getByRole("button", { name: "switch" }))
     // Not before the switch has landed.
     expect(nav.router.push).not.toHaveBeenCalled()
 
-    view.rerender(<Chrome mode="ethereum-sepolia" status="guest" />)
+    view.rerender(<Chrome mode="ethereum-sepolia" status="blocked" />)
     act(() => finishNetworkSwitch())
     expect(nav.router.push).toHaveBeenCalledTimes(1)
     expect(nav.router.push).toHaveBeenCalledWith("/onboarding")
 
-    view.rerender(<Chrome mode="ethereum-sepolia" status="guest" />)
+    view.rerender(<Chrome mode="ethereum-sepolia" status="blocked" />)
     expect(nav.router.push).toHaveBeenCalledTimes(1)
   })
 
@@ -118,9 +129,9 @@ describe("onboarding after a switch to a chain mode", () => {
   })
 
   it("goes back to the page it was leaving when Sandbox is pressed before onboarding opens", () => {
-    const view = switchToSepolia("guest")
+    const view = switchToSepolia("blocked")
     expect(nav.router.push.mock.calls).toEqual([["/onboarding"]])
-    view.rerender(<Chrome mode="ethereum-sepolia" status="guest" target="sandbox" />)
+    view.rerender(<Chrome mode="ethereum-sepolia" status="blocked" target="sandbox" />)
     fireEvent.click(screen.getByRole("button", { name: "switch" }))
     expect(nav.router.push.mock.calls).toEqual([["/onboarding"], ["/earn"]])
     expect(screen.getByRole("button", { name: "switch" })).toHaveAttribute("data-hold", "false")
