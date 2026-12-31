@@ -113,10 +113,8 @@ export function AboutNewsSection({
   const governanceParameters = normalizeGovernanceParameters(about, aboutTemplate?.kind === "asset" ? "asset" : "collateral", [], {
     collateralFactorApart: sandbox,
   })
-  const changelog = useTablePagination(
-    rescaleCollateralRiskChanges(uniqueChanges(assetPage ? ownChanges(governanceParameters?.changelog ?? []) : (governanceParameters?.changelog ?? [])), sandbox ? collateralRiskPct : null),
-    5,
-  )
+  const changes = rescaleCollateralRiskChanges(uniqueChanges(assetPage ? ownChanges(governanceParameters?.changelog ?? []) : (governanceParameters?.changelog ?? [])), sandbox ? collateralRiskPct : null)
+  const changelog = useTablePagination(changes, 5)
   const [phoneFigure, setPhoneFigure] = useState<"current" | "previous" | "date">("current")
   const phoneFigures = [
     { id: "current" as const, label: t("Current") },
@@ -205,24 +203,25 @@ export function AboutNewsSection({
             {/* Phones fit the table to the screen: #, the parameter and one figure its header's menu picks (Current,
                 Previous or Date). From `sm` up it keeps its four columns. */}
             <div className="relative overflow-x-auto">
-              <table className="w-full table-fixed border-separate border-spacing-0 text-[13px] sm:min-w-[560px]">
-                {/* The parameter takes what is left: Previous and Current share the room a "10,000,000 USDC" needs, and
-                    the date keeps "Apr 1, 2026" and its link on one line. */}
+              <table className="w-full table-fixed border-separate border-spacing-0 text-[13px] sm:min-w-[560px] sm:table-auto">
+                {/* The parameter takes what is left: Previous and Current are as wide as their widest figure over every
+                    page (the hidden sizing row below), so "10,000,000 USDC" is never cut and no page moves the columns,
+                    and the date keeps "Apr 1, 2026" and its link on one line. */}
                 <colgroup>
                   <col className={PHONE_INDEX_COL} />
                   <col />
                   <col className="w-[42%] sm:hidden" />
-                  <col className="hidden sm:table-column sm:w-[20%]" />
-                  <col className="hidden sm:table-column sm:w-[20%]" />
+                  <col className="hidden sm:table-column" />
+                  <col className="hidden sm:table-column" />
                   <col className="hidden sm:table-column sm:w-[120px]" />
                 </colgroup>
                 <thead>
                   <tr className={TABLE_HEADER_ROW}>
-                    <th className={PHONE_INDEX_HEADER}>#</th>
-                    <th className="px-4 max-sm:px-2">{t("Parameter")}</th>
+                    <th className={cn(PHONE_INDEX_HEADER, "sm:min-w-12")}>#</th>
+                    <th className="px-4 max-sm:px-2 sm:w-full sm:max-w-0">{t("Parameter")}</th>
                     <PhoneFigureColumnHeader options={phoneFigures} value={phoneFigure} onChange={setPhoneFigure} />
-                    <th className="hidden px-4 sm:table-cell">{t("Previous")}</th>
-                    <th className="hidden px-4 sm:table-cell">{t("Current")}</th>
+                    <th className="hidden whitespace-nowrap px-4 sm:table-cell">{t("Previous")}</th>
+                    <th className="hidden whitespace-nowrap px-4 sm:table-cell">{t("Current")}</th>
                     <th className="hidden px-3 pr-4 sm:table-cell">{t("Date")}</th>
                   </tr>
                 </thead>
@@ -251,7 +250,7 @@ export function AboutNewsSection({
                     return (
                     <tr key={entry.id} className="transition-colors hover:bg-hover">
                       <td className={cn(PHONE_INDEX_BODY, "py-2.5 align-top text-[13px]")}>{changelog.pageStart + index + 1}</td>
-                      <th scope="row" className="px-4 py-2.5 text-left align-top max-sm:px-2">
+                      <th scope="row" className="px-4 py-2.5 text-left align-top max-sm:px-2 sm:max-w-0">
                         {/* Two lines at most, each cut on its own in its column (a row stacked 3 lines at 1440 and 5
                             rows at 375), so the sub-line keeps the column gap before Previous. */}
                         <span className="block truncate text-[13px] font-medium text-foreground" title={parameterLabel}>
@@ -294,6 +293,24 @@ export function AboutNewsSection({
                     )
                   })}
                 </tbody>
+                {/* No height, never read: every page's figures, so Previous and Current fit the widest of them all. */}
+                <tfoot aria-hidden="true" className="max-sm:hidden">
+                  <tr>
+                    <td className="p-0" />
+                    <td className="p-0" />
+                    <td className="hidden p-0" />
+                    {(["previous", "current"] as const).map((side) => (
+                      <td key={side} className="hidden px-4 py-0 font-data text-[13px] font-medium tabular-nums sm:table-cell">
+                        {changes.map((entry) => (
+                          <span key={entry.id} className="invisible block h-0 overflow-hidden">
+                            {shownValue(entry[side], entry.parameter)}
+                          </span>
+                        ))}
+                      </td>
+                    ))}
+                    <td className="hidden p-0 sm:table-cell" />
+                  </tr>
+                </tfoot>
               </table>
             </div>
             <TablePager
