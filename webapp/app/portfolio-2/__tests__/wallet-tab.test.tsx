@@ -185,7 +185,10 @@ function rowWith(text: string) {
 /** A row's Unrealized P/L: its dollar line and the arrow and percent under it. */
 function pnlOf(row: HTMLElement) {
   const change = within(row).queryByTestId("holdings-pnl-change")
-  const cell = row.querySelector("td:last-child") as HTMLElement
+  // The last figure: a table with a row-actions column ends on the row's button, after it.
+  const cells = Array.from(row.querySelectorAll("td"))
+  const withActions = row.closest("table")?.querySelector("th:last-child")?.textContent === "Quick actions"
+  const cell = cells.at(withActions ? -2 : -1) as HTMLElement
   return { amount: cell.firstElementChild?.textContent ?? "", change: change?.textContent ?? null }
 }
 
@@ -254,7 +257,10 @@ describe("Portfolio 2 WalletTab", () => {
     expect(within(row).getByText("In range")).toBeTruthy()
     // The whole row opens its Pledge; no button inside it.
     expect(within(row).queryByRole("button")).toBeNull()
-    const pledge = within(row).getByRole("link", { name: /^Pledge/ }).getAttribute("href")!
+    // The row and its Pledge button open the same Pledge.
+    const [rowLink, button] = within(row).getAllByRole("link", { name: /^Pledge/ })
+    expect(button!.getAttribute("href")).toBe(rowLink!.getAttribute("href"))
+    const pledge = rowLink!.getAttribute("href")!
     expect(pledge).toBe("/borrow/sandbox/collateral/test-full/weth-usdc?action=pledge")
     expect(actionLinkState(pledge)).toEqual({ market: "weth-usdc-full", return: "/portfolio?tab=wallet" })
     // The pledged LP belongs to the Borrow tab.
@@ -266,6 +272,7 @@ describe("Portfolio 2 WalletTab", () => {
       "Max LTV",
       "Value",
       "Unrealized P/L",
+      "Quick actions",
     ])
   })
 
@@ -304,11 +311,11 @@ describe("Portfolio 2 WalletTab", () => {
     expect(screen.getByText("{count} tokens".replace("{count}", "2"))).toBeTruthy()
     const table = screen.getAllByRole("table")[0]!
     const headers = within(table).getAllByRole("columnheader")
-    expect(headers.map((cell) => cell.textContent)).toEqual(["Token", "Price", "APY", "Balance", "Value", "Unrealized P/L"])
+    expect(headers.map((cell) => cell.textContent)).toEqual(["Asset", "APY", "Balance", "Value", "Unrealized P/L", "Quick actions"])
     // Every figure column and its header end on the right.
-    for (const header of headers.slice(1)) expect(header.className).toContain("text-end")
+    for (const header of headers.slice(1, -1)) expect(header.className).toContain("text-end")
     const wethRow = rowWith("Wrapped Ether")
-    // Its price, its balance with its symbol, and its value with the cents in grey.
+    // Its price (under the ticker, on hover), its balance with its symbol, and its value with the cents in grey.
     expect(wethRow.textContent).toContain("$2000.00")
     expect(wethRow.textContent).toContain("2.00 WETH")
     const cents = within(wethRow).getAllByText(".00").map((node) => node.className)
@@ -526,13 +533,13 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
     const rate = depositApyFigures({ supplyApy: 0.0512, riskPremiumApy: 0.0041 }, 5.12)
     expect(usdcRow!.textContent).toContain(formatApy(rate.baseApyPct))
     expect(within(usdcRow!).queryByTestId("risk-premium-label")).toBeNull()
-    // The whole row deposits it; no button inside the row.
+    // The whole row deposits it; its button at the row's end swaps it.
     const deposit = within(usdcRow!).getByRole("link", { name: /^Deposit/ })
     expect(deposit.getAttribute("href")).toBe(actionPagePath("lend", "deposit", { market: "usdc-main", return: "/portfolio?tab=wallet" }))
-    expect(within(usdcRow!).queryByRole("link", { name: /^Swap/ })).toBeNull()
+    expect(within(usdcRow!).getByRole("link", { name: "Swap" }).getAttribute("href")).toContain("from=")
     // WETH's only market is paused: no APY, and its row still swaps.
     expect(wethRow!.textContent).toContain("—")
-    expect(within(wethRow!).getByRole("link", { name: /^Swap/ })).toBeTruthy()
+    expect(within(wethRow!).getAllByRole("link", { name: /^Swap/ }).length).toBeGreaterThan(0)
     expect(within(wethRow!).queryByRole("link", { name: /^Deposit/ })).toBeNull()
   })
 

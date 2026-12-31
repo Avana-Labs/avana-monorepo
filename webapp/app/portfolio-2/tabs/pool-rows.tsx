@@ -2,6 +2,7 @@
 
 import { memo, useMemo } from "react"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
+import { ActionSheetLink } from "@/app/components/action-page/action-sheet-link"
 import { TokenIcon } from "@/app/components/token-icon"
 import { PnlLine, lpPairVisuals, supportRequestHref, tokenPnl } from "@/app/dashboard/dashboard-wallet-tab"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
@@ -12,6 +13,7 @@ import { formatLpPoolDetail, lpPoolLabel } from "@/app/lib/lend-system/market-la
 import { useFirstScreenCount } from "@/app/lib/navigation/first-screen"
 import { readablePoolName } from "@/app/lib/pool-names"
 import { sameValue } from "@/app/lib/same-value"
+import { LIST_ACTION_BUTTON } from "@/app/lib/ui/market-list-table"
 import type { DashboardWalletBalanceRow } from "@/app/lib/swap-system/wallet-balances"
 import { LIST_ROW_PX } from "../first-screen-layout"
 import { StackedPairIcon } from "../list-primitives"
@@ -42,6 +44,9 @@ export type PoolEntry = {
 /** The P/L line under a value, in the Tokens and the Pools rows alike. */
 export const WALLET_PNL_CLASS = "mt-0 text-[13px]"
 
+/** One small button's room at the row's end: Pledge, as the Tokens rows end on Swap. */
+const POOL_ROW_ACTION_PX = { lg: 88, xl: 88 } as const
+
 /** The wallet's unpledged LPs: from md Pool | Max LTV | Value | Unrealized P/L, each row opening its Pledge, the first five, then "View all pools"; a phone keeps its list. */
 export function PoolsTable({
   entries,
@@ -60,7 +65,7 @@ export function PoolsTable({
     () => [
       { id: "ltv", label: t("Max LTV"), px: 96 },
       { id: "value", label: t("Value"), px: 148 },
-      { id: "pnl", label: t("Unrealized P/L"), px: 152 },
+      { id: "pnl", label: t("Unrealized P/L"), px: 128 },
     ],
     [t],
   )
@@ -79,7 +84,13 @@ export function PoolsTable({
   }
   return (
     <>
-      <HoldingsTable columns={columns} assetLabel={t("Pool")} testId="portfolio2-wallet-pools">
+      <HoldingsTable
+        columns={columns}
+        assetLabel={t("Pool")}
+        testId="portfolio2-wallet-pools"
+        actionPx={POOL_ROW_ACTION_PX}
+        actionLabel={t("Quick actions")}
+      >
         {shown.map((entry) => (
           <PoolRow key={entry.row.id} entry={entry} returnHref={returnHref} phone={false} />
         ))}
@@ -180,6 +191,12 @@ const PoolRow = memo(function PoolRow({
       testId={testId}
       href={href}
       linkLabel={linkLabel}
+      action={
+        // The small grey button Earn's rows and For you use: a wallet LP is pledged, then its fees are collected there.
+        <ActionSheetLink href={href} className={LIST_ACTION_BUTTON}>
+          {t("Pledge")}
+        </ActionSheetLink>
+      }
       identity={<HoldingsIdentity icon={icon} title={label.pair} subtitle={detail} />}
       cells={[
         <HoldingsFigure key="ltv" value={ltv} />,
