@@ -1335,7 +1335,7 @@ const dict: TranslationDictionary = {
   "Review swap": "လဲလှယ်မှု စစ်ဆေးရန်",
   "Rewards Earned": "ရရှိသော ဆုလာဘ်များ",
   "Scenario price": "အခြေအနေ စျေးနှုန်း",
-  "Ask AI": "Ask AI",
+  "Ask AI": "AI ကို မေးပါ",
   "Search Avana": "Avana တွင် ရှာရန်",
   "Search collateral pools, assets to borrow, and assets to deposit.": "အပေါင်ပူးလ်များ၊ ချေးယူမည့်ပိုင်ဆိုင်မှုများနှင့် အပ်နှံမည့်ပိုင်ဆိုင်မှုများ ရှာပါ။",
   "Select a position to preview.": "ကြိုကြည့်ရန် ပိုင်ဆိုင်မှုတစ်ခု ရွေးပါ။",

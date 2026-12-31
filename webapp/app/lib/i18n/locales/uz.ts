@@ -1335,7 +1335,7 @@ const dict: TranslationDictionary = {
   "Review swap": "Almashtirishni koʻrib chiqish",
   "Rewards Earned": "Olingan mukofotlar",
   "Scenario price": "Stsenariy narxi",
-  "Ask AI": "Ask AI",
+  "Ask AI": "AIʼdan soʻrash",
   "Search Avana": "Avanaʼdan qidirish",
   "Search collateral pools, assets to borrow, and assets to deposit.": "Garov hovuzlari, qarz olinadigan va kiritiladigan aktivlarni qidiring.",
   "Select a position to preview.": "Oldindan koʻrish uchun pozitsiyani tanlang.",

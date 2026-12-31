@@ -1335,7 +1335,7 @@ const dict: TranslationDictionary = {
   "Review swap": "Sprawdź wymianę",
   "Rewards Earned": "Zarobione nagrody",
   "Scenario price": "Cena w scenariuszu",
-  "Ask AI": "Ask AI",
+  "Ask AI": "Zapytaj AI",
   "Search Avana": "Szukaj w Avana",
   "Search collateral pools, assets to borrow, and assets to deposit.": "Szukaj pul zabezpieczeń, aktywów do pożyczenia i aktywów do wpłaty.",
   "Select a position to preview.": "Wybierz pozycję do podglądu.",

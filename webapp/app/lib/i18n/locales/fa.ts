@@ -1335,7 +1335,7 @@ const dict: TranslationDictionary = {
   "Review swap": "بررسی سواپ",
   "Rewards Earned": "پاداش‌های کسب‌شده",
   "Scenario price": "قیمت سناریو",
-  "Ask AI": "Ask AI",
+  "Ask AI": "از AI بپرسید",
   "Search Avana": "جستجو در Avana",
   "Search collateral pools, assets to borrow, and assets to deposit.": "جستجوی استخرهای وثیقه، دارایی‌های وام و دارایی‌های سپرده.",
   "Select a position to preview.": "یک موقعیت برای پیش‌نمایش انتخاب کنید.",

@@ -1335,7 +1335,7 @@ const dict: TranslationDictionary = {
   "Review swap": "Duba musaya",
   "Rewards Earned": "Ladar da aka Samu",
   "Scenario price": "Farashin hasashe",
-  "Ask AI": "Ask AI",
+  "Ask AI": "Tambayi AI",
   "Search Avana": "Bincika Avana",
   "Search collateral pools, assets to borrow, and assets to deposit.": "Bincika pool na jingina, kadarorin aro, da kadarorin ajiya.",
   "Select a position to preview.": "Zaɓi matsayi don dubawa.",

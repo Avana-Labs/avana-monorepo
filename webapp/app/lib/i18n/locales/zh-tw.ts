@@ -1335,7 +1335,7 @@ const dict: TranslationDictionary = {
   "Review swap": "檢視兌換",
   "Rewards Earned": "已賺取獎勵",
   "Scenario price": "情境價格",
-  "Ask AI": "Ask AI",
+  "Ask AI": "問 AI",
   "Search Avana": "搜尋 Avana",
   "Search collateral pools, assets to borrow, and assets to deposit.": "搜尋抵押流動池、可借資產與可存入資產。",
   "Select a position to preview.": "選擇要預覽的部位。",
