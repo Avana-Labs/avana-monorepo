@@ -120,8 +120,14 @@ describe("storedReceiptData — every other action", () => {
       title: "Leverage successful",
       symbol: "USDC",
       pairSymbol: "GHO",
-      amountRowLabel: "Leverage",
+      // The amount put in is the collateral; "Leverage" is the multiple's row alone.
+      amountRowLabel: "Collateral",
+      rateLabel: "Leverage",
       marketValue: "USDC / GHO",
+    })
+    // The pair named as the Activity list names it, never "ETH / GHO".
+    expect(storedReceiptData({ ...baseRow, product: "multiply", kind: "multiply", marketSlug: "eth-gho", multiplierAfter: 1.5 }, priceOf)).toMatchObject({
+      marketValue: "WETH / GHO",
     })
     expect(storedReceiptData({ ...baseRow, product: "multiply", kind: "close", marketSlug: "usdc-gho" })).toMatchObject({
       title: "Close successful",
