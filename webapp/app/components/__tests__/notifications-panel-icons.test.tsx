@@ -27,7 +27,7 @@ afterEach(() => cleanup())
 
 describe("NotificationsPanel", () => {
 
-  it("Things to watch lists every position not under its alert, lowest health first, with its bar, then the Leverage offer", () => {
+  it("Things to watch lists three at most: positions not under their alert, lowest health first, with their bar", () => {
     digest = {
       name: null,
       brief: { ...BRIEF, earnedUsd: null, best: null },
@@ -43,14 +43,12 @@ describe("NotificationsPanel", () => {
     render(<NotificationsPanel onClose={() => {}} />)
     expect(within(screen.getByTestId("notifications-needs")).getByRole("link", { name: "Redeem AVA" }).getAttribute("href")).toBe("/rewards")
     const rows = within(screen.getByTestId("notifications-watch")).getAllByRole("listitem")
-    expect(rows.map((row) => row.querySelector("p")?.textContent)).toEqual(["WBTC / USDT", "WETH / GHO", "USDC / USDT", "Leverage USDC/GHO up to 11.05%"])
+    expect(rows.map((row) => row.querySelector("p")?.textContent)).toEqual(["WBTC / USDT", "WETH / GHO", "USDC / USDT"])
     expect(within(rows[0]!).getByText("Health 2.34")).toBeTruthy()
     expect(within(rows[0]!).getByRole("link", { name: "View position" }).getAttribute("href")).toBe("/leverage/wbtc")
     expect(within(rows[0]!).getByRole("img", { name: "Health 2.34" })).toBeTruthy()
     expect(within(rows[0]!).getByText("Liquidation 1.00")).toBeTruthy()
     expect(within(rows[0]!).getByText("Your alert 2.00")).toBeTruthy()
-    expect(within(rows[3]!).getByText("You already hold the collateral for this market.")).toBeTruthy()
-    expect(within(rows[3]!).getByRole("link", { name: "View market" }).getAttribute("href")).toBe("/leverage/usdc-gho")
     fireEvent.click(within(rows[0]!).getByRole("button", { name: "Alert me below" }))
     expect(within(rows[0]!).getAllByRole("radio")).toHaveLength(4)
   })

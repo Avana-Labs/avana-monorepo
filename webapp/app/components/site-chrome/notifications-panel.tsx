@@ -4,7 +4,7 @@ import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
-import { AlertTriangle, Sparkles, type IconComponent } from "@/app/components/icons"
+import { Activity, AlertTriangle, Sparkles, type IconComponent } from "@/app/components/icons"
 import { NotificationIcon } from "@/app/components/notification-icon"
 import { PANEL_END_LINK_CLASS, PANEL_SEPARATOR_CLASS, PANEL_SURFACE_CLASS } from "@/app/components/card-surface-tokens"
 import { useOptionalDisplayPreferences, useOptionalLocaleDisplayPreferences } from "@/app/components/display-preferences"
@@ -34,6 +34,19 @@ function HealthSlot() {
   const ref = useAccountPanelSlotRef("health")
   return <div ref={ref} data-testid="notifications-health" className="empty:hidden" />
 }
+
+/** The wallet's last few actions, under Needs you: the page tree draws them into this slot, as it does the health card. */
+function ActivityCard({ t }: { t: T }) {
+  const ref = useAccountPanelSlotRef("activity")
+  return (
+    <Card icon={Activity} title={t("Recent activity")} testId="notifications-activity">
+      <div ref={ref} data-account-slot="activity" className="-mx-3" />
+    </Card>
+  )
+}
+
+/** Things to watch: three at most, the ones that matter most first. */
+const WATCH_LIMIT = 3
 
 export type { NotificationRow } from "./notification-feed"
 export { relativeTime } from "./notification-feed"
@@ -313,7 +326,7 @@ function NeedsCard({ state }: { state: NotificationsState }) {
   )
 }
 
-/** Things to watch, `limit` rows at most (the drawer shows them all). */
+/** Things to watch, `limit` rows at most. */
 function WatchList({ state, limit }: { state: NotificationsState; limit?: number }) {
   const { t, watch, rowProps, openAlert, toggle } = state
   const rows = limit === undefined ? watch : watch.slice(0, limit)
@@ -363,6 +376,7 @@ export function NotificationsSheetSections({ onClose, rows }: { onClose: () => v
           <SummaryPlaceholder t={t} />
         )}
         {rowsKnown ? <NeedsCard state={state} /> : null}
+        {rowsKnown ? <ActivityCard t={t} /> : null}
       </div>
       {SHEET_SEPARATOR}
       <div className="flex flex-col gap-2 px-1" data-sheet-watch="" aria-busy={loading || undefined}>
@@ -457,10 +471,11 @@ export function NotificationsPanel({
           <div className={cn("flex flex-col gap-2 px-3 pb-3", showHeader ? "pt-1" : "pt-2")}>
             <SummaryCard state={state} />
             <NeedsCard state={state} />
-            {/* The wallet's health card, under Needs you (moved from Ask AI). It reads the page's Portfolio
-                figures, which sit below the header, so the page tree draws it into this slot (account-panel-slots.ts). */}
+            <ActivityCard t={t} />
+            {/* The wallet's health card. It reads the page's Portfolio figures, which sit below the header, so the page
+                tree draws it into this slot (account-panel-slots.ts). */}
             <HealthSlot />
-            <WatchList state={state} />
+            <WatchList state={state} limit={WATCH_LIMIT} />
           </div>
         )}
       </div>
