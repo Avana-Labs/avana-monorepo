@@ -93,7 +93,7 @@ export const LOOP_KIND_CONFIG: TransactionKindConfig = {
   },
   tones: {
     ...BORROW_POOL_KIND_CONFIG.tones,
-    loop: OUTFLOW_TONE,
+    // Leverage is a position opened, not money gone: it reads in the plain text colour, as Swap does.
     deleverage: INFLOW_TONE,
     close: INFLOW_TONE,
   },
@@ -145,7 +145,6 @@ export const PORTFOLIO_ACTIVITY_KIND_CONFIG: TransactionKindConfig = {
     borrow: OUTFLOW_TONE,
     unstake: OUTFLOW_TONE,
     open: OUTFLOW_TONE,
-    loop: OUTFLOW_TONE,
     liquidation: WARNING_TONE,
   },
 }
