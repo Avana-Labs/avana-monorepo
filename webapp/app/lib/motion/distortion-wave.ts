@@ -4,8 +4,10 @@
 
 const FILTER_ID = "avana-distortion-wave"
 const DURATION_MS = 1200
-/** Peak bend in px: strong enough to read as a wave, never enough to lose the page (56 → 64). */
-const PEAK_SCALE = 64
+/** Peak bend in px: a gentle wave that never loses the page. */
+const PEAK_SCALE = 16
+/** The light ring and glow at a quarter strength, matching the gentler bend. */
+const LIGHT_SHARE = 0.25
 const REDUCED_MS = 280
 const SUCCESS_MS = 1400
 /** A confirmed transaction that lands while the press wave still runs (Sandbox) lets the wave settle this long at most. */
@@ -109,12 +111,12 @@ function ring(holder: HTMLElement, x: number, y: number, box: Frame, duration: n
     `position:absolute;left:${x - size / 2}px;top:${y - size / 2}px;width:${size}px;height:${size}px;` +
     "border-radius:9999px;pointer-events:none;" +
     `background:${ringGradient()};` +
-    "transform:scale(0.02);opacity:1;will-change:transform,opacity;"
+    `transform:scale(0.02);opacity:${LIGHT_SHARE};will-change:transform,opacity;`
   holder.appendChild(el)
   el.animate(
     [
-      { transform: "scale(0.02)", opacity: 1 },
-      { transform: "scale(0.7)", opacity: 0.9, offset: 0.55 },
+      { transform: "scale(0.02)", opacity: LIGHT_SHARE },
+      { transform: "scale(0.7)", opacity: 0.9 * LIGHT_SHARE, offset: 0.55 },
       { transform: "scale(1)", opacity: 0 },
     ],
     { duration, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" },
@@ -127,8 +129,8 @@ function risingPool(holder: HTMLElement, x: number, y: number, box: Frame, durat
   el.animate(
     [
       { transform: "translate3d(0, 0, 0) scale(0.7, 0.6)", opacity: 0 },
-      { transform: "translate3d(0, 0, 0) scale(1, 1)", opacity: 1, offset: 0.14 },
-      { transform: `translate3d(0, ${(rise * 0.55).toFixed(1)}px, 0) scale(1.15, 1.3)`, opacity: 0.75, offset: 0.55 },
+      { transform: "translate3d(0, 0, 0) scale(1, 1)", opacity: LIGHT_SHARE, offset: 0.14 },
+      { transform: `translate3d(0, ${(rise * 0.55).toFixed(1)}px, 0) scale(1.15, 1.3)`, opacity: 0.75 * LIGHT_SHARE, offset: 0.55 },
       { transform: `translate3d(0, ${rise.toFixed(1)}px, 0) scale(1.3, 1.6)`, opacity: 0 },
     ],
     { duration, easing: "cubic-bezier(0.33, 0, 0.2, 1)", fill: "forwards" },
@@ -170,7 +172,7 @@ export function playDistortionWave(source?: Element | Origin | null, target?: HT
       let holder: HTMLElement | null = null
       if (typeof surface.animate === "function") {
         holder = overlayHolder(box)
-        poolElement(holder, x, y, box).el.animate([{ opacity: 0 }, { opacity: 0.8, offset: 0.4 }, { opacity: 0 }], {
+        poolElement(holder, x, y, box).el.animate([{ opacity: 0 }, { opacity: 0.8 * LIGHT_SHARE, offset: 0.4 }, { opacity: 0 }], {
           duration: REDUCED_MS,
           easing: "ease-out",
           fill: "forwards",
