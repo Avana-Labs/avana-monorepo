@@ -73,7 +73,7 @@ export function catalogLoopParameters(market: LoopMarket): SandboxParameter[] {
       id: "collateralFactor",
       label: "Max LTV",
       value: pct(market.collateralFactor),
-      description: "Maximum percentage of an asset's value that can be borrowed against",
+      description: "Maximum percentage of an asset's value that can be borrowed against.",
     },
     {
       id: "liquidationPenalty",
@@ -86,13 +86,13 @@ export function catalogLoopParameters(market: LoopMarket): SandboxParameter[] {
       id: "depositCapacity",
       label: "Deposit capacity",
       value: compactUsd(deposit),
-      description: "Maximum total deposits allowed before the cap is reached",
+      description: "Maximum total deposits allowed before the cap is reached.",
     },
     {
       id: "borrowCapacity",
       label: "Borrow capacity",
       value: compactUsd(deposit * 0.4),
-      description: "Maximum total borrows allowed before the cap is reached",
+      description: "Maximum total borrows allowed before the cap is reached.",
     },
     {
       id: "targetHealthFactor",

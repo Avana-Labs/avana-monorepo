@@ -67,7 +67,7 @@ const LEND_RISK_PARAMETERS = [
     id: "collateralFactor",
     label: MAX_LTV_LABEL,
     aliases: ["collateral factor", "max ltv", "ltv"],
-    description: "Maximum percentage of an asset's value that can be borrowed against",
+    description: "Maximum percentage of an asset's value that can be borrowed against.",
     fallback: "—",
   },
   {
@@ -83,14 +83,14 @@ const LEND_RISK_PARAMETERS = [
     id: "depositCapacity",
     label: "Deposit capacity",
     aliases: ["deposit capacity", "supply cap"],
-    description: "Maximum total deposits allowed before the cap is reached",
+    description: "Maximum total deposits allowed before the cap is reached.",
     fallback: "—",
   },
   {
     id: "borrowCapacity",
     label: "Borrow capacity",
     aliases: ["borrow capacity", "borrow cap"],
-    description: "Maximum total borrows allowed before the cap is reached",
+    description: "Maximum total borrows allowed before the cap is reached.",
     fallback: "—",
   },
 ] as const
