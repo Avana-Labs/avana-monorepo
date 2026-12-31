@@ -6,6 +6,7 @@ import { PillChevron, assetPillClass } from "@/app/components/action-page/asset-
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
+import { KEYBOARD_FIELD_RING_CLASS, keyboardFieldRingProps } from "@/app/lib/ui/keyboard-field-ring"
 import { FIELD_LABEL_BESIDE_ASIDE_CLASS, PercentChips, QuickPickIcons, fractionAmount, parseBalanceNumber } from "@/app/components/action-page/field-quick-chips"
 import {
   ACTION_FIELD_RADIUS_CLASS,
@@ -560,8 +561,10 @@ export function ActionAmountCard({
           ACTION_FIELD_RADIUS_CLASS,
           ACTION_SECONDARY_SURFACE_CLASS,
           "group/field relative text-card-foreground has-[[role=listbox]]:z-30",
+          KEYBOARD_FIELD_RING_CLASS,
         )}
         data-testid="action-amount-card"
+        {...keyboardFieldRingProps}
       >
         <div className="px-4 pb-4 pt-4">
           <div className="relative flex items-center justify-between gap-2">

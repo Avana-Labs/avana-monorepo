@@ -55,6 +55,7 @@ import {
   ComposerToolbar,
 } from "@/components/elements/composer"
 import { ThinkingIndicator } from "@/components/elements/thinking-indicator"
+import { KEYBOARD_FIELD_RING_CLASS, keyboardFieldRingProps } from "@/app/lib/ui/keyboard-field-ring"
 import { AskAIThreadSkeleton } from "./ask-ai-skeleton"
 import { readAskAIEarlyText, resumeAskAIEarlyInput, takenAskAIEarlyText } from "./ask-ai-early-text"
 import { ASK_AI_GREETING_CLASS, ASK_AI_WELCOME_CLASS } from "./ask-ai-frame"
@@ -941,7 +942,8 @@ export function Composer({
         {/* While an answer is being written, a soft purple light runs round the box (globals.css `.beam-border`). */}
         {/* Images can be dropped anywhere on the box. */}
         <ComposerBar
-          className={`beam-border relative cursor-text bg-card focus-within:border-border ${thin || line ? "py-1.5" : ""}`}
+          className={`beam-border relative cursor-text bg-card focus-within:border-border ${KEYBOARD_FIELD_RING_CLASS} ${thin || line ? "py-1.5" : ""}`}
+          {...keyboardFieldRingProps}
           data-beam={running ? "on" : undefined}
           dragActive={dragging}
           onClick={focusComposer}

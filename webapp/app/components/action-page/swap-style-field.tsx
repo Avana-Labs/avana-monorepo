@@ -8,6 +8,7 @@ import {
   ACTION_SECONDARY_SURFACE_CLASS,
 } from "@/app/components/action-page/action-surface-tokens"
 import { FIELD_LABEL_BESIDE_ASIDE_CLASS } from "@/app/components/action-page/field-quick-chips"
+import { KEYBOARD_FIELD_RING_CLASS, keyboardFieldRingProps } from "@/app/lib/ui/keyboard-field-ring"
 import { cn } from "@/lib/utils"
 import type { ComponentPropsWithoutRef, ReactNode } from "react"
 
@@ -30,6 +31,7 @@ export function SwapStyleField({
       className={cn(
         ACTION_FIELD_SURFACE_CLASS,
         "group/field relative transition-[border-color] duration-200 has-[[role=listbox]]:z-30",
+        KEYBOARD_FIELD_RING_CLASS,
         tone === "raised" &&
           cn(ACTION_PRIMARY_SURFACE_CLASS, "text-card-foreground focus-within:border-foreground/15"),
         tone === "inset" && cn(ACTION_SECONDARY_SURFACE_CLASS, "text-card-foreground"),
@@ -37,6 +39,7 @@ export function SwapStyleField({
       )}
       data-testid="swap-style-field"
       data-tone={tone}
+      {...keyboardFieldRingProps}
       {...props}
     >
       {/* Press feedback lives on the INNER content only, so a click bounces the
