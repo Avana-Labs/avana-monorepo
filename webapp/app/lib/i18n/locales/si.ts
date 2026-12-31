@@ -1059,7 +1059,7 @@ const dict: TranslationDictionary = {
   "Fund your wallet or switch accounts to continue.": "ඉදිරියට යාමට ඔබේ පසුම්බියට අරමුදල් දමන්න හෝ ගිණුම් මාරු කරන්න.",
   "Amount exceeds your available balance. Max {amount}.": "ප්‍රමාණය ඔබේ ලබා ගත හැකි ශේෂය ඉක්මවයි. උපරිම {amount}.",
   "Amount exceeds outstanding debt. Maximum repay is {amount}.": "ප්‍රමාණය හිඟ ණය ඉක්මවයි. උපරිම ආපසු ගෙවීම {amount}.",
-  "Repay": "ආපසු ගෙවන්න",
+  "Repay": "ගෙවන්න",
   "Supply": "සපයන්න",
   "Remove": "ඉවත් කරන්න",
   "Claim": "ලබා ගන්න",
