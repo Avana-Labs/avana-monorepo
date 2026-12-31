@@ -1950,7 +1950,7 @@ const dict: TranslationDictionary = {
   "Simulated wallet. All activity is simulated.": "Симульований гаманець. Уся активність симульована.",
   "This is taking longer than expected.": "Це триває довше, ніж очікувалося.",
   "You're in Practice Mode on the Sandbox.": "Ви в тренувальному режимі в Sandbox.",
-  "Practice Mode": "Тренувальний режим",
+  "Practice Mode": "Тренування",
   "Redeem at {points} pts": "Обміняти за {points} балів",
   "{name} ({symbol}) is a Hub asset you can borrow on Avana against approved LP collateral. The borrow rate follows the asset's utilization plus each collateral's risk premium, and you can repay anytime.": "{name} ({symbol}) — актив Hub, який можна позичити на Avana під схвалену LP-заставу. Ставка позики залежить від використання активу плюс премії за ризик кожної застави, а погасити можна будь-коли.",
   "Earn yield on GHO, paid by LP borrowers.": "Отримуйте дохід на GHO, який сплачують LP-позичальники.",

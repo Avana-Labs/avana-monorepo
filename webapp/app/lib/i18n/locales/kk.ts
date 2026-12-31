@@ -1950,7 +1950,7 @@ const dict: TranslationDictionary = {
   "Simulated wallet. All activity is simulated.": "Симуляцияланған әмиян. Барлық әрекет симуляцияланған.",
   "This is taking longer than expected.": "Бұл күткеннен ұзаққа созылуда.",
   "You're in Practice Mode on the Sandbox.": "Сіз Sandbox-тағы Жаттығу режиміндесіз.",
-  "Practice Mode": "Жаттығу режимі",
+  "Practice Mode": "Жаттығу",
   "Redeem at {points} pts": "{points} ұпайға айырбастау",
   "{name} ({symbol}) is a Hub asset you can borrow on Avana against approved LP collateral. The borrow rate follows the asset's utilization plus each collateral's risk premium, and you can repay anytime.": "{name} ({symbol}) — Avana-да бекітілген LP кепіліне қарызға алуға болатын Hub активі. Қарыз мөлшерлемесі активтің пайдаланылуына әр кепілдің тәуекел үстемесін қосқанға сәйкес келеді, қарызды кез келген уақытта өтей аласыз.",
   "Earn yield on GHO, paid by LP borrowers.": "LP қарыз алушылар төлейтін GHO табысын табыңыз.",

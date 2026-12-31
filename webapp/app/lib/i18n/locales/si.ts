@@ -1951,7 +1951,7 @@ const dict: TranslationDictionary = {
   "Simulated wallet. All activity is simulated.": "අනුකරණය කළ wallet. සියලු ක්‍රියාකාරකම් අනුකරණයි.",
   "This is taking longer than expected.": "මෙයට බලාපොරොත්තු වූවාට වඩා කල් ගතවේ.",
   "You're in Practice Mode on the Sandbox.": "ඔබ Sandbox හි පුහුණු ප්‍රකාරයේ සිටී.",
-  "Practice Mode": "පුහුණු ප්‍රකාරය",
+  "Practice Mode": "පුහුණුව",
   "Redeem at {points} pts": "ලකුණු {points} කින් මුදවා ගන්න",
   "{name} ({symbol}) is a Hub asset you can borrow on Avana against approved LP collateral. The borrow rate follows the asset's utilization plus each collateral's risk premium, and you can repay anytime.": "{name} ({symbol}) යනු අනුමත LP ඇපයට එරෙහිව Avana හි ඔබට ණයට ගත හැකි Hub වත්කමකි. ණය අනුපාතය වත්කමේ භාවිතය සහ එක් එක් ඇපයේ අවදානම් අධිමිල අනුගමනය කරන අතර, ඔබට ඕනෑම වේලාවක ආපසු ගෙවිය හැක.",
   "Earn yield on GHO, paid by LP borrowers.": "LP ණය ගැනුම්කරුවන් ගෙවන, GHO මත ප්‍රතිලාභ උපයන්න.",
