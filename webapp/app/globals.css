@@ -1394,6 +1394,56 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
   }
 }
 
+/* The phone header (header.tsx) shows up to lg, so its panels (site-chrome/header-panel.tsx) open as bottom sheets up
+   to lg too. From md the rest of the app's dialogs are centred pop-ups, so only the header's sheets keep this frame;
+   they rest at their height and scroll inside, without the drag (sheet-drag.tsx drags below md only). */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .app-sheet[data-header-sheet] {
+    position: fixed !important;
+    inset: auto 0 0 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: var(--app-sheet-max, 60dvh) !important;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 1.25rem 1.25rem 0 0 !important;
+    background: hsl(var(--background)) !important;
+    box-shadow: 0 -12px 40px rgba(15, 23, 42, 0.16) !important;
+    padding-top: 1.375rem !important;
+    padding-bottom: calc(env(safe-area-inset-bottom) + 0.75rem) !important;
+  }
+
+  .app-sheet[data-header-sheet] > .app-sheet-body {
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .app-sheet[data-header-sheet][data-state="open"] {
+    animation: app-sheet-in var(--sheet-enter) var(--sheet-ease);
+  }
+
+  .app-sheet[data-header-sheet][data-state="closed"] {
+    animation: app-sheet-out var(--sheet-exit) var(--sheet-ease) forwards;
+  }
+
+  .app-sheet[data-header-sheet] [data-account-slot="activity"] ul > li:nth-child(n + 5) {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) and (prefers-reduced-motion: reduce) {
+  .app-sheet[data-header-sheet][data-state="open"],
+  .app-sheet[data-header-sheet][data-state="closed"] {
+    animation-duration: 1ms;
+  }
+}
+
 /* Reduced motion: a sheet does not slide or ease its height; it fades in and out briefly and snaps at once. */
 @media (max-width: 767px) and (prefers-reduced-motion: reduce) {
   .app-sheet {
