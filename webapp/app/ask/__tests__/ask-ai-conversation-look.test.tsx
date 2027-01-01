@@ -15,7 +15,7 @@ vi.mock("../components/ask-ai-side-panel", () => ({
 }))
 import { formatAskAIQuotes, splitAskAIQuotes } from "../components/ask-ai-quote"
 import { DirectUserMessage } from "../components/ask-ai-thread"
-import { ASK_AI_COLUMN_CLASS } from "../components/ask-ai-frame"
+import { ASK_AI_COLUMN_CLASS, ASK_AI_GREETING_CLASS, ASK_AI_WELCOME_CLASS } from "../components/ask-ai-frame"
 
 afterEach(cleanup)
 
@@ -54,6 +54,13 @@ describe("a question's bubble", () => {
     // A phone keeps its wider bubble.
     expect(bubble).toHaveClass("max-w-[85%]")
     expect(bubble).not.toHaveClass("bg-muted")
+  })
+})
+
+describe("a new chat's greeting", () => {
+  it("is 24/28.8 in the body's weight, 36 px above the input from 768 px", () => {
+    expect(ASK_AI_GREETING_CLASS.split(" ")).toEqual(expect.arrayContaining(["text-[24px]", "leading-[28.8px]", "font-normal"]))
+    expect(ASK_AI_WELCOME_CLASS.split(" ")).toContain("md:mb-9")
   })
 })
 

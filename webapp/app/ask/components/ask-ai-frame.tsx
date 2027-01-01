@@ -11,9 +11,11 @@ export const ASK_AI_MAIN_CLASS =
 /** The thread's column: 768 px inside its 16 px sides from 768 px up, where the words and the input line up. */
 export const ASK_AI_COLUMN_CLASS = "mx-auto flex w-full max-w-[50rem] flex-1 flex-col px-4"
 
-export const ASK_AI_WELCOME_CLASS = "flex flex-1 items-center justify-center px-4 text-center md:mb-8 md:flex-none"
+/** A new chat's greeting: 36 px above the input from 768px. */
+export const ASK_AI_WELCOME_CLASS = "flex flex-1 items-center justify-center px-4 text-center md:mb-9 md:flex-none"
 
-export const ASK_AI_GREETING_CLASS = "mb-0 text-balance text-[24px] font-normal leading-[30px] tracking-[-0.01em]"
+/** 24/28.8 in the body's own weight. */
+export const ASK_AI_GREETING_CLASS = "mb-0 text-balance text-[24px] font-normal leading-[28.8px] tracking-[-0.01em]"
 
 /** The input's box: white, 26 px corners, a soft three-layer shadow round it, no border or tint; in dark mode a raised surface. */
 export const ASK_AI_COMPOSER_SURFACE =

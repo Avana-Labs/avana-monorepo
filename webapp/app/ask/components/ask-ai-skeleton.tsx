@@ -163,7 +163,7 @@ export function AskAILoadingBody() {
               <>
                 <div aria-hidden className="hidden flex-1 md:block" />
                 <div data-testid="ask-ai-loading-welcome" className={ASK_AI_WELCOME_CLASS}>
-                  <h1 suppressHydrationWarning className={cn("min-h-[30px]", ASK_AI_GREETING_CLASS)}>
+                  <h1 suppressHydrationWarning className={cn("min-h-[28.8px]", ASK_AI_GREETING_CLASS)}>
                     {greeting}
                   </h1>
                   {/* Only in the server's HTML and the render that hydrates it: a script React creates on the client never
