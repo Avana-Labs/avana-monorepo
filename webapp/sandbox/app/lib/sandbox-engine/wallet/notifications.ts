@@ -875,8 +875,8 @@ export type DigestInputs = {
   now: number
   name: string | null
   alerts: FeedAlerts
-  /** Open Lend supplies: value, rate and page. */
-  supplies: ReadonlyArray<{ subject: string; slug: string; valueUsd: number; apyPct: number }>
+  /** Open Lend supplies: value, rate and page, and when each was opened. */
+  supplies: ReadonlyArray<{ subject: string; slug: string; valueUsd: number; apyPct: number; openedAt?: number }>
   /** Open loops: equity and net rate. */
   loops: ReadonlyArray<{ subject: string; slug: string; equityUsd: number; netApyPct: number | null }>
   /** Borrow markets and loops with debt, with their live health. */
@@ -998,10 +998,13 @@ export function buildDigest(input: DigestInputs): Digest {
     })
   }
 
-  // The brief: a day's interest at today's rates, the best performer, and moves on rates the wallet earns.
-  const earned =
-    input.supplies.reduce((sum, s) => sum + (s.valueUsd * s.apyPct) / 100, 0) / 365 +
-    input.loops.reduce((sum, l) => sum + (l.equityUsd * Math.max(0, l.netApyPct ?? 0)) / 100, 0) / 365
+  // The brief: the last day's Earn interest at today's rates, as Portfolio's Total earnings counts it (Earn deposits
+  // only, each from when it opened, so the day is never more than the total), the best performer, and moves on rates
+  // the wallet earns.
+  const earned = input.supplies.reduce((sum, s) => {
+    const open = s.openedAt === undefined ? 1 : Math.min(1, Math.max(0, (input.now - s.openedAt) / (24 * HOUR_MS)))
+    return sum + ((s.valueUsd * s.apyPct) / 100 / 365) * open
+  }, 0)
   const performers = [
     ...input.supplies.map((s) => ({ subject: s.subject, apyPct: s.apyPct, href: marketHref("earn", s.slug), weight: s.valueUsd })),
     ...input.loops.flatMap((l) =>
@@ -1036,7 +1039,7 @@ export function buildDigest(input: DigestInputs): Digest {
       periodMs: DIGEST_PERIOD_MS,
       netValueUsd: null,
       changeUsd: null,
-      earnedUsd: input.supplies.length + input.loops.length > 0 ? earned : null,
+      earnedUsd: input.supplies.length > 0 ? earned : null,
       best: best ? { subject: best.subject, apyPct: best.apyPct, href: best.href } : null,
       rateMoves: rateMoves.slice(0, 2),
     },
@@ -1103,6 +1106,7 @@ async function readDigestInputs(ctx: Ctx, wallet: string, alerts: FeedAlerts): P
         slug: p.marketSlug,
         valueUsd: usd6(p.suppliedUsd6),
         apyPct: p.supplyApyPct ?? rate?.apyPct ?? 0,
+        openedAt: p.openedAt,
       }
     })
   const loopRows = open.filter((p) => p.product === "multiply")

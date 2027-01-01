@@ -11,11 +11,15 @@ describe("portfolioBrief", () => {
     { subject: "ETH / GHO", equityUsd: 150_000, netApyPct: 44.79, href: "/leverage/markets/eth-gho" },
   ]
 
-  it("earns a day of the Portfolio's own rates, loops included", () => {
+  it("earns a day of the Earn deposits' own rates, as Total earnings counts them", () => {
     const { earnedUsd } = portfolioBrief(supplies, loops)
-    const expected = (300_000 * 4.82 + 100_000 * 25.59 + 150_000 * 44.79) / 100 / 365
-    expect(earnedUsd).toBeCloseTo(expected, 6)
-    expect(earnedUsd).toBeGreaterThan(165)
+    expect(earnedUsd).toBeCloseTo((300_000 * 4.82) / 100 / 365, 6)
+  })
+
+  // The bell said "$158.41 in the last 24 hours" beside Total earnings of $108.95.
+  it("never counts more than a deposit has earned in all", () => {
+    const young = [{ ...supplies[0]!, earnedUsd: 12.5 }]
+    expect(portfolioBrief(young, loops).earnedUsd).toBeCloseTo(12.5, 6)
   })
 
   it("names the best paying position at the rate its tab shows", () => {
@@ -25,7 +29,7 @@ describe("portfolioBrief", () => {
   it("knows nothing without a deposit or a loop, and never counts a losing loop as earnings", () => {
     expect(portfolioBrief([], [])).toEqual({ earnedUsd: null, best: null })
     const losing = portfolioBrief([], [{ subject: "X / Y", equityUsd: 1_000, netApyPct: -5, href: "/x" }])
-    expect(losing.earnedUsd).toBe(0)
+    expect(losing.earnedUsd).toBeNull()
   })
 
   it("replaces only the brief's earnings and best performer", () => {

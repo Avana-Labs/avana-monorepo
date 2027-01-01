@@ -338,6 +338,16 @@ describe("buildDigest", () => {
     expect(d.watch.find((w) => w.kind === "earn-idle")?.href).toBe("/earn/sandbox/usdt")
   })
 
+  // The bell's "earned in the last 24 hours" can never be more than Portfolio's Total earnings.
+  it("briefs only the last day's Earn interest, from when each deposit opened", () => {
+    const young = buildDigest({ ...base, supplies: [{ ...base.supplies[0]!, openedAt: NOW - 6 * 3_600_000 }] })
+    expect(young.brief.earnedUsd).toBeCloseTo(0.25, 5)
+    const older = buildDigest({ ...base, supplies: [{ ...base.supplies[0]!, openedAt: NOW - 3 * 86_400_000 }] })
+    expect(older.brief.earnedUsd).toBeCloseTo(1, 5)
+    const loopsOnly = buildDigest({ ...base, supplies: [], loops: [{ subject: "USDC / GHO", slug: "x", equityUsd: 50_000, netApyPct: 20 }] })
+    expect(loopsOnly.brief.earnedUsd).toBeNull()
+  })
+
   // "Leverage USDC/GHO up to 11.05%" (the catalog's estimate) beside the Leverage list's 20.81%.
   it("quotes a loop suggestion at the Loop list's Net APY", () => {
     const usdcLoops = MULTIPLY_MARKET_CATALOG.filter((m) => m.collateralAsset.symbol === "USDC" && m.ui.status === "active")
