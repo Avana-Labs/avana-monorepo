@@ -130,7 +130,7 @@ describe("Ask AI voice", () => {
     render(<Harness />)
     await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
     act(() => FakeRecognition.last.onresult?.({ results: [result("borrow", true)] }))
-    expect(input().value).toBe("borrow")
+    expect(input().value).toBe("Borrow")
     act(() => fireEvent.change(input(), { target: { value: "borrow GHO" } }))
     input().setSelectionRange(6, 6)
     act(() => FakeRecognition.last.onresult?.({ results: [result("borrow", true), result("20", true)] }))
@@ -184,7 +184,7 @@ describe("Ask AI voice", () => {
       await act(async () => fireEvent.click(screen.getByTestId("ask-ai-voice-stop")))
       await act(async () => void vi.advanceTimersByTime(2000))
       await flush()
-      expect(input().value).toBe("Deposit 1 GHO in Aave. right now.")
+      expect(input().value).toBe("Deposit 1 GHO in Aave. Right now.")
       expect(screen.queryByTestId("ask-ai-voice-stop")).toBeNull()
     } finally {
       vi.useRealTimers()
@@ -216,7 +216,7 @@ describe("Ask AI voice", () => {
       await act(async () => void vi.advanceTimersByTime(2000))
       act(() => FakeRecognition.last.onresult?.({ results: [result("repay my GHO", true)] }))
       await flush()
-      expect(input().value).toBe("repay my GHO")
+      expect(input().value).toBe("Repay my GHO")
     } finally {
       vi.useRealTimers()
     }
@@ -280,7 +280,7 @@ describe("Ask AI voice", () => {
     }
   })
 
-  it("Send while the server is still writing waits about 1.5 s, then sends the browser's words", async () => {
+  it("Send while the server is still writing waits up to 5 s, then sends the browser's words as a sentence", async () => {
     vi.useFakeTimers()
     try {
       Object.assign(window, { MediaRecorder: FakeMediaRecorder })
@@ -292,11 +292,11 @@ describe("Ask AI voice", () => {
       await act(async () => void vi.advanceTimersByTime(2000))
       act(() => FakeRecognition.last.onresult?.({ results: [result("repay my GHO", false)] }))
       await act(async () => fireEvent.click(screen.getByTestId("send")))
-      await act(async () => void vi.advanceTimersByTime(1000))
+      await act(async () => void vi.advanceTimersByTime(4500))
       expect(onSend).not.toHaveBeenCalled()
       await act(async () => void vi.advanceTimersByTime(600))
       await flush()
-      expect(onSend).toHaveBeenCalledWith("repay my GHO")
+      expect(onSend).toHaveBeenCalledWith("Repay my GHO")
     } finally {
       vi.useRealTimers()
     }
@@ -422,7 +422,7 @@ describe("Ask AI voice", () => {
       await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
       act(() => FakeRecognition.last.onresult?.({ results: [result("yes", true)] }))
       await act(async () => fireEvent.click(screen.getByTestId("ask-ai-voice-stop")))
-      expect((screen.getByTestId("input") as HTMLTextAreaElement).value).toBe("yes")
+      expect((screen.getByTestId("input") as HTMLTextAreaElement).value).toBe("Yes")
       expect(w[ASK_AI_PENDING_PROPOSAL]).toBe(true)
     } finally {
       hidden.mockRestore()

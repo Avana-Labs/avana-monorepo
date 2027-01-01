@@ -49,8 +49,11 @@ const SHORT_SESSION_MS = 2500
 const MAX_SHORT_SESSIONS = 5
 /** A spoken yes or no acts this long after it settles: "yes… but wait" settled at "yes", and the card ran. */
 export const ANSWER_SETTLE_MS = 700
-/** The longest a stop or a send waits for the server's transcript before keeping the browser's words. */
-export const POLISH_TIMEOUT_MS = 1500
+/**
+ * The longest a stop or a send waits for the server's transcript before keeping the browser's words. Long enough for a
+ * long last phrase: the server's words are written properly (capitals, punctuation), the browser's are not.
+ */
+export const POLISH_TIMEOUT_MS = 5000
 /** Without the browser's words the server's are the only ones: a stop waits this long at most, and later words still go in the box. */
 export const SERVER_ONLY_TIMEOUT_MS = 6000
 /** A phrase shorter than this waits for the next one before the server writes it: a lone word is easy to mishear. */
@@ -264,6 +267,18 @@ async function serverTranscript(blob: Blob, session: string): Promise<string | n
   }
 }
 
+/**
+ * Spoken words written as a sentence: a capital where a sentence starts (the box empty, or its text ending in . ! or ?)
+ * and, in English, "I" for "i". The server's words already are; the browser's come in lower case.
+ */
+export function asSentence(words: string, before: string, lang = "en"): string {
+  const starts = !before.trim() || /[.!?]["')\]]?\s*$/.test(before)
+  let text = starts ? words.replace(/^(\s*)(\p{Ll})/u, (_, space: string, letter: string) => space + letter.toUpperCase()) : words
+  if (/^en\b/i.test(lang)) text = text.replace(/(^|[\s"'(])i(?=$|[\s.,!?;:'’])/g, "$1I")
+  // A new sentence inside the words themselves: "... done. next ..." gets its capital too.
+  return text.replace(/([.!?]\s+)(\p{Ll})/gu, (_, end: string, letter: string) => end + letter.toUpperCase())
+}
+
 export function joinText(base: string, spoken: string): string {
   if (!spoken) return base
   return base.trim() ? `${base.trimEnd()} ${spoken}` : spoken
@@ -461,8 +476,8 @@ export function useVoiceInput({
       wroteAny = true
       return true
     }
-    /** Puts `words` where the shown words were (or at the caret), the shown words taken out. */
-    const place = (words: string) => {
+    /** Puts `words` where the shown words were (or at the caret), the shown words taken out; written ones as a sentence. */
+    const place = (words: string, written = false) => {
       const current = valueRef.current
       const caret = caretIn(current)
       const at = shownAt(current)
@@ -470,7 +485,7 @@ export function useVoiceInput({
       shown = null
       const text = at < 0 ? current : current.slice(0, at) + current.slice(at + gone)
       const where = at < 0 ? (caret ?? text.length) : at
-      const next = insertAtCaret(text, where, words)
+      const next = insertAtCaret(text, where, written ? asSentence(words, text.slice(0, where), document.documentElement.lang) : words)
       const added = next.text.length - text.length
       // The caret follows the words when it was on them; elsewhere it stays where the person put it.
       const mark = at < 0 ? where : at
@@ -486,7 +501,7 @@ export function useVoiceInput({
         return
       }
       if (edited()) return
-      place(words)
+      place(words, true)
     }
     /** A yes or no acts only in front of the person: said in another tab or on another page, it is just words. */
     const inView = () => mounted.current && document.visibilityState !== "hidden"

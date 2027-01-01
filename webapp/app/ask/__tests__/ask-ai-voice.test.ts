@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { isVoiceConfirm } from "../components/ask-ai-voice"
+import { asSentence, isVoiceConfirm } from "../components/ask-ai-voice"
 import { asProposal } from "../components/ask-ai-action-proposal"
 
 describe("Ask AI voice approval", () => {
@@ -30,5 +30,22 @@ describe("spoken yes and no in every app language", () => {
     expect(yesNoAnswer("Да!", "ru")).toBe("confirm")
     expect(yesNoAnswer("yes", "de")).toBe("confirm")
     expect(yesNoAnswer("what is my health factor?", "en")).toBeNull()
+  })
+})
+
+describe("Ask AI dictation written as sentences", () => {
+  it("starts a sentence with a capital, as the server writes it", () => {
+    expect(asSentence("what does earn pay", "")).toBe("What does earn pay")
+    expect(asSentence("and the fee", "Deposit 100 USDC.")).toBe("And the fee")
+    expect(asSentence("and the fee", "Deposit 100 USDC and")).toBe("and the fee")
+  })
+  it("writes I for i in English only", () => {
+    expect(asSentence("can i borrow, i'm new", "")).toBe("Can I borrow, I'm new")
+    expect(asSentence("i prestiti", "", "it")).toBe("I prestiti")
+    expect(asSentence("e i prestiti", "", "it")).toBe("E i prestiti")
+  })
+  it("capitalises each new sentence and leaves the server's own words as they are", () => {
+    expect(asSentence("done. next one", "")).toBe("Done. Next one")
+    expect(asSentence("Deposit 100 USDC in Earn.", "")).toBe("Deposit 100 USDC in Earn.")
   })
 })
