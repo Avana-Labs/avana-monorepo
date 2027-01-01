@@ -94,9 +94,9 @@ describe("the Borrow and Leverage list pages' phone bar", () => {
     expect(labels(listPhoneBar("loop", { ...ALL_HELD, leverage: false }))).toEqual(["Leverage"])
   })
 
-  it.each(["borrow", "loop"] as const)("%s: signed out, only the main button, phones only", async (page) => {
+  it.each(["borrow", "loop"] as const)("%s: signed out, only the main button, phones and tablets", async (page) => {
     const bar = await drawn(page, <ListPhoneBar page={page} />)
-    expect(screen.getByTestId(`${page}-phone-bar`)).toHaveClass("md:hidden")
+    expect(screen.getByTestId(`${page}-phone-bar`)).toHaveClass("lg:hidden")
     const main = within(bar).getByRole("link")
     expect(main.textContent).toBe(listPhoneBar(page).main.label)
     expect(main.getAttribute("href")).toBe(listPhoneBar(page).main.href)

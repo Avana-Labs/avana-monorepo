@@ -139,12 +139,15 @@ export function ActionMainButton({
         "grid gap-3",
         secondary ? "grid-cols-2" : "grid-cols-1",
         sticky &&
+          !pinnedToScreen &&
           "sticky bottom-0 z-20 -mx-4 bg-background px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:static md:mx-0 md:bg-transparent md:p-0",
         // The line and the bar's own ground belong to a bar with content under it, never to a button that simply follows its card.
         sticky &&
           pinned &&
           "before:absolute before:inset-x-0 before:-top-3 before:h-3 before:border-t before:border-border before:bg-background md:before:hidden",
-        pinnedToScreen && "max-md:fixed max-md:inset-x-0 max-md:mx-0 max-md:border-t max-md:border-border max-md:pt-3",
+        // Below lg (phones and tablets) the button sits in the one bar pinned to the screen's bottom, as every phone page acts.
+        pinnedToScreen &&
+          "max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-20 max-lg:mx-0 max-lg:border-t max-lg:border-border max-lg:bg-background max-lg:px-4 max-lg:pt-3 max-lg:pb-[calc(0.75rem+env(safe-area-inset-bottom))]",
         className,
       )}
       data-testid="action-footer"

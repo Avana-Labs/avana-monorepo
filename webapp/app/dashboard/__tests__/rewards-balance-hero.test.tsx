@@ -21,4 +21,14 @@ describe("rewards cards", () => {
     expect(sources.length).toBe(2)
     for (const src of sources) expect(src).toBe("/asset-icons/w128/ava.webp?v=6")
   })
+
+  it("keeps Redeem AVA in the pinned bar below lg, and in the card from lg", () => {
+    render(
+      <DisplayPreferencesProvider>
+        <PortfolioRewardsCards variant="hero" phoneBar claimableAmount={300} claimHref="/rewards/redeem" />
+      </DisplayPreferencesProvider>,
+    )
+    const cardAction = screen.getByRole("link", { name: "Redeem AVA" }).parentElement
+    expect(cardAction).toHaveClass("max-lg:hidden")
+  })
 })

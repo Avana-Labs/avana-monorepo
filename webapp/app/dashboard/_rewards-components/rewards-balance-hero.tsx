@@ -59,9 +59,10 @@ function FeeCard({
   action,
   size = "default",
   loading = false,
-  actionFromMd = false,
+  actionFromLg = false,
 }: {
-  actionFromMd?: boolean
+  /** Below lg the action lives in the pinned phone bar instead. */
+  actionFromLg?: boolean
   label: string
   value: string
   hidden: boolean
@@ -97,9 +98,9 @@ function FeeCard({
             )}
           </span>
         </div>
-        {hero ? null : actionFromMd ? <div className="max-md:hidden">{action}</div> : action}
+        {hero ? null : actionFromLg ? <div className="max-lg:hidden">{action}</div> : action}
       </div>
-      {hero && action ? <div className={cn("mt-4 flex", actionFromMd && "max-md:hidden")}>{action}</div> : null}
+      {hero && action ? <div className={cn("mt-4 flex", actionFromLg && "max-lg:hidden")}>{action}</div> : null}
     </div>
   )
 }
@@ -149,7 +150,7 @@ export function PortfolioRewardsCards({
       help={t("AVA you can redeem for a temporary fee discount.")}
       size={hero ? "hero" : "default"}
       loading={loading}
-      actionFromMd={phoneBar}
+      actionFromLg={phoneBar}
       action={
         claimHref ? (
           <Button asChild variant="brand" size="sm" className={claimClassName}>
@@ -201,7 +202,7 @@ export function RewardsPhoneBar({
       ? formatPoints(redeemMinPoints, t("Redeem at {points} AVA"))
       : "Redeem AVA"
   return (
-    <div className="md:hidden" data-testid="rewards-phone-bar">
+    <div className="lg:hidden" data-testid="rewards-phone-bar">
       <MobileDetailActionBar className="grid grid-cols-1">
         <PhoneActionPair main={{ key: "redeem", label, ...(redeemHref ? { href: redeemHref } : { disabled: true }) }} more={[]} />
       </MobileDetailActionBar>

@@ -42,6 +42,7 @@ vi.mock("@/app/components/action-page/action-flow-header", () => ({ ActionFlowHe
 
 import { BorrowActionPageClient } from "@/app/components/action-page/borrow-action-page-client"
 import { HomeBorrowLoadingPanel, type HomeBorrowLoadingKind } from "../home-borrow-loading"
+import { HomeWorkspaceCard } from "../home-workspace-card"
 
 function sessionFor(borrowState: BorrowSystemState) {
   return {
@@ -120,5 +121,19 @@ describe("Trade tab waiting forms", () => {
     const stack = screen.getByTestId("swap-style-field-stack")
     expect(within(stack).getByTestId("action-leverage-ruler")).toBeInTheDocument()
     expect(within(stack).queryByTestId("action-amount-card")).toBeNull()
+  })
+
+  it.each(KINDS)("%s keeps its one main button in the bar pinned below lg, as Swap does", async (kind) => {
+    render(
+      <HomeWorkspaceCard mode={kind} onModeChange={() => undefined}>
+        <BorrowActionPageClient kind={kind} embedded layout="home" closeHref="/" />
+      </HomeWorkspaceCard>,
+    )
+    await act(async () => undefined)
+    const bars = screen.getAllByTestId("action-footer")
+    expect(bars).toHaveLength(1)
+    expect(bars[0]).toHaveAttribute("data-pinned", "true")
+    expect(bars[0]!.className).toContain("max-lg:fixed")
+    expect(screen.getByTestId("home-pinned-button-room").className).toContain("lg:hidden")
   })
 })

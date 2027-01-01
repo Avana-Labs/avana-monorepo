@@ -46,6 +46,8 @@ export function ActionPageShell({
   const closeAction = useActionClose(closeHref, mode === "embedded")
   const inSheet = useContext(ActionInSheetContext)
   const pinPhoneButton = mode === "page" && density === "default" && !inSheet
+  // Home's Trade tabs pin their button as its Swap does: the Home card asks for it and keeps the room.
+  const pinnedByHome = useContext(PhonePinnedButtonContext) && mode === "embedded" && density === "home" && !inSheet
   const showChrome = !inSheet
   const showTitleBlock = showChrome && !hideTitle
   const showFlowHeader = showChrome && !hideClose && flowHeaderStage != null
@@ -100,7 +102,7 @@ export function ActionPageShell({
           density === "default" && inSheet && "max-w-none gap-4 px-0 pb-0",
           mode === "page" && density === "default" && !inSheet && "lg:max-w-[460px] lg:px-0",
           showFlowHeader && density === "default" && "pt-16 lg:pt-0",
-          pinPhoneButton && "max-md:pb-[calc(env(safe-area-inset-bottom)+6rem)]",
+          pinPhoneButton && "max-lg:pb-[calc(env(safe-area-inset-bottom)+6rem)]",
         )}
       >
         {/* No step row on desktop: the stepper is phone-only and its Close shows below lg (ActionFlowHeader). */}
@@ -116,7 +118,7 @@ export function ActionPageShell({
         {/* One gap between every stacked card and the button, on every surface: Swap's thin 4px Sell/Buy gap. On desktop
             an action's distortion wave stays in here (`actionWaveSurface`); the nearest card around it wins. */}
         <div className={cn("flex min-h-0 flex-1 flex-col gap-1")} data-wave-surface="">
-          <PhonePinnedButtonContext.Provider value={pinPhoneButton}>
+          <PhonePinnedButtonContext.Provider value={pinPhoneButton || pinnedByHome}>
             <MorphScope fromHref={mode === "page" ? closeHref : undefined}>{children}</MorphScope>
           </PhonePinnedButtonContext.Provider>
         </div>
