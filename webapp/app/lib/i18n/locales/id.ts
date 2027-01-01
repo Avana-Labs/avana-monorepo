@@ -240,6 +240,7 @@ const dict: TranslationDictionary = {
   Amount: "Jumlah",
   For: "Untuk",
   Wallet: "Dompet",
+  "Wallet LP": "LP dompet",
   Transactions: "Transaksi",
   Liquidation: "Likuidasi",
   Pledge: "Jaminkan",

@@ -241,6 +241,7 @@ const dict: TranslationDictionary = {
   Amount: "المبلغ",
   For: "لأجل",
   Wallet: "المحفظة",
+  "Wallet LP": "LP في المحفظة",
   Transactions: "المعاملات",
   Liquidation: "التصفية",
   Pledge: "رهن كضمان",

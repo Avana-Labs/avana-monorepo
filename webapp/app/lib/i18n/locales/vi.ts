@@ -234,6 +234,7 @@ const dict: TranslationDictionary = {
   "Amount": "Số lượng",
   "For": "Cho",
   "Wallet": "Ví",
+  "Wallet LP": "LP trong ví",
   "Transactions": "Giao dịch",
   "Liquidation": "Thanh lý",
   "Pledge": "Cầm cố",

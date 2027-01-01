@@ -245,6 +245,7 @@ const dict: TranslationDictionary = {
   Amount: "Tutar",
   For: "İçin",
   Wallet: "Cüzdan",
+  "Wallet LP": "Cüzdan LP",
   Transactions: "İşlemler",
   Liquidation: "Tasfiye",
   Pledge: "Teminat ver",

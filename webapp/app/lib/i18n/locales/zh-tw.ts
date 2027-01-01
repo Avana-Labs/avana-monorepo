@@ -234,6 +234,7 @@ const dict: TranslationDictionary = {
   "Amount": "金額",
   "For": "對象",
   "Wallet": "錢包",
+  "Wallet LP": "錢包 LP",
   "Transactions": "交易",
   "Liquidation": "清算",
   "Pledge": "抵押",

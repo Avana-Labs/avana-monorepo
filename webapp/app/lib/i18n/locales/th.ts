@@ -234,6 +234,7 @@ const dict: TranslationDictionary = {
   "Amount": "จำนวน",
   "For": "สำหรับ",
   "Wallet": "วอลเล็ท",
+  "Wallet LP": "LP ในวอลเล็ท",
   "Transactions": "ธุรกรรม",
   "Liquidation": "การชำระบัญชี",
   "Pledge": "วางหลักประกัน",

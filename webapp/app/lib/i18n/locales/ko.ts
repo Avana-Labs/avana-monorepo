@@ -237,6 +237,7 @@ const dict: TranslationDictionary = {
   Amount: "금액",
   For: "대상",
   Wallet: "지갑",
+  "Wallet LP": "지갑 LP",
   Transactions: "거래",
   Liquidation: "청산",
   Pledge: "담보 예치",

@@ -236,6 +236,7 @@ const dict: TranslationDictionary = {
   "Terms & Conditions": "条款和条件",
   "Privacy Policy": "隐私政策",
   Wallet: "钱包",
+  "Wallet LP": "钱包 LP",
   Retry: "重试",
   "We couldn't verify your onboarding status.": "我们无法验证你的 onboarding 状态。",
   "Reconnect your wallet and try again.": "请重新连接钱包后重试。",

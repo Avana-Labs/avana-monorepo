@@ -240,6 +240,7 @@ const dict: TranslationDictionary = {
   Amount: "Сумма",
   For: "Для",
   Wallet: "Кошелёк",
+  "Wallet LP": "LP в кошельке",
   Transactions: "Транзакции",
   Liquidation: "Ликвидация",
   Pledge: "Внести залог",

@@ -191,7 +191,7 @@ function MarkdownTable({ node, live = false }: { node?: HastNode; live?: boolean
           <tr className="[&>th]:border-b [&>th]:border-border [&>th]:py-2 [&>th]:pe-2 [&>th]:ps-0 [&>th]:text-start [&>th]:align-bottom [&>th]:font-medium [&>th]:text-foreground [&>th:last-child]:pe-0">
             {columns.map((column, index) => (
               <th key={index} scope="col" className={cn(figures.includes(index - 1) && "!text-end")}>
-                {index === 0 && column ? <TableCellText text={column} /> : column}
+                {index === 0 && column ? <TableCellText text={t(column)} /> : t(column)}
               </th>
             ))}
           </tr>

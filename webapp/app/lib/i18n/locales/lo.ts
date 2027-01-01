@@ -234,6 +234,7 @@ const dict: TranslationDictionary = {
   "Amount": "ຈຳນວນ",
   "For": "ສຳລັບ",
   "Wallet": "ກະເປົາ",
+  "Wallet LP": "LP ໃນກະເປົາ",
   "Transactions": "ທຸລະກຳ",
   "Liquidation": "ການຊຳລະບັນຊີ",
   "Pledge": "ຄ້ຳປະກັນ",

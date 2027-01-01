@@ -240,6 +240,7 @@ const dict: TranslationDictionary = {
   "Terms & Conditions": "Términos y condiciones",
   "Privacy Policy": "Política de privacidad",
   Wallet: "Billetera",
+  "Wallet LP": "LP en billetera",
   Retry: "Reintentar",
   "We couldn't verify your onboarding status.": "No pudimos verificar tu estado de onboarding.",
   "Reconnect your wallet and try again.": "Vuelve a conectar tu billetera e inténtalo de nuevo.",

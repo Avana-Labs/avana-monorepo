@@ -241,6 +241,7 @@ const dict: TranslationDictionary = {
   Amount: "राशि",
   For: "के लिए",
   Wallet: "वॉलेट",
+  "Wallet LP": "वॉलेट LP",
   Transactions: "लेनदेन",
   Liquidation: "लिक्विडेशन",
   Pledge: "गिरवी रखें",

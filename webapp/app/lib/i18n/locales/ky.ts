@@ -234,6 +234,7 @@ const dict: TranslationDictionary = {
   "Amount": "Сумма",
   "For": "Үчүн",
   "Wallet": "Капчык",
+  "Wallet LP": "Капчык LP",
   "Transactions": "Транзакциялар",
   "Liquidation": "Ликвидация",
   "Pledge": "Күрөөгө коюу",

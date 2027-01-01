@@ -238,6 +238,7 @@ const dict: TranslationDictionary = {
   Amount: "金額",
   For: "対象",
   Wallet: "ウォレット",
+  "Wallet LP": "ウォレットLP",
   Transactions: "取引",
   Liquidation: "清算",
   Pledge: "担保差入",

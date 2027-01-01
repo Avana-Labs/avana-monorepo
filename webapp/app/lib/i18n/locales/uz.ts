@@ -234,6 +234,7 @@ const dict: TranslationDictionary = {
   "Amount": "Miqdor",
   "For": "Uchun",
   "Wallet": "Hamyon",
+  "Wallet LP": "Hamyon LP",
   "Transactions": "Tranzaksiyalar",
   "Liquidation": "Likvidatsiya",
   "Pledge": "Garovga qoʻyish",
