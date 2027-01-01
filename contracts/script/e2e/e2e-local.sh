@@ -71,7 +71,8 @@ for a in out/AvanaAaveV4Payload.sol/AvanaAaveV4Payload.json \
   out-univ4/StateView.sol/StateView.json out-permit2/Permit2.sol/Permit2.json \
   out-aave-v3/AaveV3PoolBatch.sol/AaveV3PoolBatch.json \
   out-chainlink-ocr2/AccessControlledOCR2Aggregator.sol/AccessControlledOCR2Aggregator.json \
-  out-chainlink-proxy/EACAggregatorProxy.sol/EACAggregatorProxy.json external/multicall3/Multicall3.runtime.hex; do
+  out-chainlink-proxy/EACAggregatorProxy.sol/EACAggregatorProxy.json external/multicall3/Multicall3.runtime.hex \
+  ../packages/liquidator/out/FlashLiquidator.sol/FlashLiquidator.json; do
   need_file "$a" || MISSING="$MISSING build:$a"
 done
 if [ -n "$MISSING" ]; then
@@ -262,6 +263,7 @@ place_executor() {
     { record place-executor fail "could not place the executor stand-in at $dao"; return 1; }
 }
 
+DEPLOY_FAILED=""
 if [[ " $STEPS " == *" deploy "* ]]; then
   # A fresh deployment: no output of an earlier run may stand in for this one's.
   [ -z "$RESUME" ] && rm -f "$OUT"/{aave,world,avana,loop-hook,markets,manifest,scenarios,config-day2,config-exotic,config-hostile-fot,config-hostile-rebase,config-hostile-nodec}.json \
@@ -293,7 +295,8 @@ if [[ " $STEPS " == *" deploy "* ]]; then
     advance 432001 wait-listing-activate &&
     run_script 09-execute-listing-activate &&
     run_script 11-fund-keepers &&
-    run_script 13-routers
+    run_script 13-routers ||
+    DEPLOY_FAILED=1
 fi
 
 # Later releases: the operator's changes after the first deployment, through the same named steps, each acting only
@@ -327,12 +330,18 @@ grow() { # phase "generator [args]" config
 }
 GREW=""
 GROW_FAILED=""
+# Day 2 builds on the first deployment: after a failed deploy its steps would only fail on the missing outputs.
+[ -n "$DEPLOY_FAILED" ] && GROW_FAILED=deploy
 if [[ " $STEPS " == *" day2 "* ]]; then
-  grow day2 script/e2e/day2-additions.ts deployments-local/anvil/config-day2.json && GREW=1 || GROW_FAILED=day2
+  if [ -n "$GROW_FAILED" ]; then
+    record day2 not-run "the $GROW_FAILED phase failed"
+  else
+    grow day2 script/e2e/day2-additions.ts deployments-local/anvil/config-day2.json && GREW=1 || GROW_FAILED=day2
+  fi
 fi
 if [[ " $STEPS " == *" exotic "* ]]; then
   if [ -n "$GROW_FAILED" ]; then
-    record exotic not-run "the day2 phase failed"
+    record exotic not-run "the $GROW_FAILED phase failed"
   elif [ -f "$OUT/config-day2.json" ]; then
     grow exotic script/e2e/exotic-additions.ts deployments-local/anvil/config-exotic.json && GREW=1 || GROW_FAILED=exotic
   else

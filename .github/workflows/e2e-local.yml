@@ -81,6 +81,12 @@ jobs:
           FOUNDRY_PROFILE=chainlink-ocr2 forge build
           FOUNDRY_PROFILE=chainlink-proxy forge build
 
+      # 03-avana deploys the operator FlashLiquidator from packages/liquidator/out/ (the fs_permissions entry in
+      # contracts/foundry.toml), which only this build writes.
+      - name: Build the liquidator's contracts
+        working-directory: packages/liquidator
+        run: forge build
+
       - name: Rehearsal
         id: e2e
         env:
