@@ -13,6 +13,7 @@ import { HeroBalanceDisplay, type HeroBalanceVariant } from "./hero-balance-disp
 import type { HeroScrubSample } from "./hero-scrub"
 import { CHART_CONTROLS_ROW_CLASS, CHART_RANGE_OPTIONS, CHART_TAB_CLASS, type ChartFeed, type ChartPoint, type ChartRangeOption, type ChartValueFormat } from "./types"
 import { ChartSkeleton } from "./chart-skeleton"
+import { CHART_DOT_GRID_CLASS } from "./dot-grid"
 import { Skeleton } from "@/components/ui/skeleton"
 
 /** Masked axis characters shown when the privacy toggle hides amounts. */
@@ -277,7 +278,21 @@ export function MarketHeroChart({
         className={cn("relative", renderPlot && "flex flex-1 flex-col")}
         style={height ? { minHeight: height } : undefined}
       >
-      {loading ? (
+      {loading && renderPlot && loadingLook === "skeleton" ? (
+        // The drawn plot's own parts: its dot grid, then the legend's row with the ranges, so nothing changes shape when
+        // the lines land.
+        <div data-testid="hero-chart-pending" className="flex flex-1 flex-col">
+          <div aria-hidden className={cn("relative flex-1 animate-pulse [animation-duration:2.4s]", CHART_DOT_GRID_CLASS)} />
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 [container-type:inline-size]">
+            <div aria-hidden className="flex items-center gap-x-4">
+              {[0, 1, 2].map((index) => (
+                <Skeleton key={index} className="h-3 w-16 rounded-xs" />
+              ))}
+            </div>
+            {ranges}
+          </div>
+        </div>
+      ) : loading ? (
         <div aria-hidden className="relative h-[210px] sm:h-[240px]" style={height ? { height } : undefined}>
           {loadingLook === "skeleton" ? (
             // The plot's own box, so nothing moves when the chart lands.
