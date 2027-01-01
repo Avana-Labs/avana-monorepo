@@ -2,7 +2,8 @@ import path from "node:path"
 import process from "node:process"
 import { URL } from "node:url"
 import { execFileSync } from "node:child_process"
-import { readFileSync } from "node:fs"
+import { createHash } from "node:crypto"
+import { readdirSync, readFileSync } from "node:fs"
 import bundleAnalyzer from "@next/bundle-analyzer"
 import { withSentryConfig } from "@sentry/nextjs"
 import { sentryDeploymentFlag } from "./app/lib/monitoring/sentry-deployment-flag.mjs"
@@ -12,6 +13,19 @@ const isDev = process.env.NODE_ENV === "development"
 
 // Settings shows "v{version} · {commit}": the package version, and the deployment's commit (Vercel) or the
 // checkout's (a local build); empty when neither is known.
+// Avana's logo files keep their names when redrawn and browsers keep them a week: their addresses carry a digest of the
+// files' bytes (app/lib/brand-assets.ts), so a redrawn logo gets a new address and no browser shows the old one.
+function brandAssetVersion() {
+  const hash = createHash("sha1")
+  for (const folder of ["public", "public/illustrations"]) {
+    const files = readdirSync(new URL(`./${folder}/`, import.meta.url))
+      .filter((name) => /^(avana-.*\.(png|webp)|favicon\.svg|icon-\d+\.png)$/.test(name))
+      .sort()
+    for (const name of files) hash.update(name).update(readFileSync(new URL(`./${folder}/${name}`, import.meta.url)))
+  }
+  return hash.digest("hex").slice(0, 8)
+}
+
 const appVersion = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version ?? ""
 function buildCommit() {
   if (process.env.VERCEL_GIT_COMMIT_SHA) return process.env.VERCEL_GIT_COMMIT_SHA.slice(0, 7)
@@ -101,6 +115,7 @@ const nextConfig = {
     NEXT_PUBLIC_AVANA_HOSTED_BUILD: process.env.VERCEL ? "1" : "",
     NEXT_PUBLIC_AVANA_APP_VERSION: appVersion,
     NEXT_PUBLIC_AVANA_COMMIT: buildCommit(),
+    NEXT_PUBLIC_AVANA_BRAND_VERSION: brandAssetVersion(),
   },
   typescript: {
     // Skipped on every Vercel build: the type check ran the production build out of memory (SIGKILL), and CI
