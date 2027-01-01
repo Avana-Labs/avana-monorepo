@@ -19,7 +19,7 @@ function brandAssetVersion() {
   const hash = createHash("sha1")
   for (const folder of ["public", "public/illustrations"]) {
     const files = readdirSync(new URL(`./${folder}/`, import.meta.url))
-      .filter((name) => /^(avana-.*\.(png|webp)|favicon\.svg|icon-\d+\.png)$/.test(name))
+      .filter((name) => /^(avana-.*\.(png|webp|svg)|favicon\.svg|icon-\d+\.png)$/.test(name))
       .sort()
     for (const name of files) hash.update(name).update(readFileSync(new URL(`./${folder}/${name}`, import.meta.url)))
   }
