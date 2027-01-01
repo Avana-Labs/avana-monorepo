@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -67,4 +67,12 @@ describe("the chat list", () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
+  it("brings the archived chats into view when they open", () => {
+    const scrolled = vi.fn()
+    Element.prototype.scrollIntoView = scrolled
+    renderList({ archivedThreads: [{ threadId: "t-9", title: "Old chat", updatedAt: 0 }] })
+    fireEvent.click(screen.getByRole("button", { name: "Archived ({count})".replace("{count}", "1") }))
+    expect(screen.getByTestId("ask-ai-archived")).toBeInTheDocument()
+    expect(scrolled).toHaveBeenCalledWith({ block: "nearest", behavior: "smooth" })
+  })
 })

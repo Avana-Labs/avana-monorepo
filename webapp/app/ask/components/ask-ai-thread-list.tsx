@@ -249,6 +249,12 @@ export function AskAIThreadList({
       if (opener?.isConnected && asideRef.current?.contains(document.activeElement)) opener.focus({ preventScroll: true })
     }
   }, [drawer])
+  // Archived opens far down the list: it comes into view, so the press visibly does something.
+  const archivedRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (showArchived) archivedRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" })
+  }, [showArchived])
+
   const closeOnPhone = () => {
     if (typeof window !== "undefined" && window.matchMedia?.("(max-width: 1023px)").matches) onClose()
   }
@@ -670,7 +676,7 @@ export function AskAIThreadList({
                 {t("Archived ({count})").replace("{count}", String(archivedThreads.length))}
               </button>
               {showArchived ? (
-                <div className="flex flex-col gap-px">
+                <div ref={archivedRef} className="flex flex-col gap-px" data-testid="ask-ai-archived">
                   {archivedThreads.map((thread) =>
                     renaming === `archived:${thread.threadId}` ? (
                       renameForm(thread)
