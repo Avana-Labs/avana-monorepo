@@ -124,6 +124,8 @@ export function PortfolioLineChart({
     if (!shell || typeof ResizeObserver === "undefined") return
     const observer = new ResizeObserver(([entry]) => {
       if (!entry) return
+      // Not drawn (its tab is behind another): the chart keeps its size, as a 1x1 drawing would stretch when shown again.
+      if (entry.contentRect.width === 0 && entry.contentRect.height === 0) return
       const next = { width: Math.max(1, Math.round(entry.contentRect.width)), height: Math.max(1, Math.round(entry.contentRect.height)) }
       setSize((was) => (was.width === next.width && was.height === next.height ? was : next))
     })
