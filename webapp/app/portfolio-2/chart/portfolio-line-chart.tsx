@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode } from "react"
 import { CHART_DOT_GRID_CLASS } from "@/app/components/charts/dot-grid"
 import { monotoneLinePath } from "@/app/components/charts/hero-area-chart"
 import { HERO_CHART_FILL_OPACITY } from "@/app/components/charts/hero-chart-style"
@@ -18,6 +18,24 @@ export const HEALTH_FACTOR_CHART_CAP = 5
 const BOTTOM = 4
 /** The lines start a little under the card's top, so the chart sits low, near its legend. */
 const TOP = 28
+/** Stacked under the balance (phone and tablet), only the last point's pulse needs room over the lines. */
+const STACKED_TOP = 16
+const STACKED_QUERY = "(max-width: 1023.98px)"
+
+function subscribeStacked(listener: () => void) {
+  if (typeof window.matchMedia !== "function") return () => {}
+  const query = window.matchMedia(STACKED_QUERY)
+  query.addEventListener("change", listener)
+  return () => query.removeEventListener("change", listener)
+}
+
+function useStackedLayout(): boolean {
+  return useSyncExternalStore(
+    subscribeStacked,
+    () => typeof window.matchMedia === "function" && window.matchMedia(STACKED_QUERY).matches,
+    () => false,
+  )
+}
 /** Room right of the last point, for its dot and its pulse. */
 const RIGHT = 18
 
@@ -53,7 +71,7 @@ function nearest<T extends { time: number }>(points: readonly T[], time: number)
 const heightGroup = (line: PortfolioChartLine) => (line.area ? "balance" : line.scale)
 
 /** Every line laid out in the plot's box. With no value axis, the tooltip gives every value. */
-export function plotPortfolioLines(lines: readonly PortfolioChartLine[], width: number, height: number) {
+export function plotPortfolioLines(lines: readonly PortfolioChartLine[], width: number, height: number, top = TOP) {
   const sorted = lines.map((line) => ({
     line,
     points: [...line.points]
@@ -63,7 +81,7 @@ export function plotPortfolioLines(lines: readonly PortfolioChartLine[], width: 
   const times = sorted.flatMap(({ points }) => points.map((point) => point.time))
   const minTime = times.length ? Math.min(...times) : 0
   const span = Math.max(1, (times.length ? Math.max(...times) : 0) - minTime)
-  const plotHeight = Math.max(1, height - TOP - BOTTOM)
+  const plotHeight = Math.max(1, height - top - BOTTOM)
   const plotWidth = Math.max(1, width - RIGHT)
   const domains = new Map<string, { min: number; max: number }>()
   for (const group of new Set(sorted.map(({ line }) => heightGroup(line)))) {
@@ -81,11 +99,11 @@ export function plotPortfolioLines(lines: readonly PortfolioChartLine[], width: 
     const xy = points.map((point) => ({
       ...point,
       x: ((point.time - minTime) / span) * plotWidth,
-      y: TOP + ((max - point.value) / (max - min)) * plotHeight,
+      y: top + ((max - point.value) / (max - min)) * plotHeight,
     }))
     return { line, points: xy, path: monotoneLinePath(xy) }
   })
-  return { plotted, minTime, span, plotBottom: TOP + plotHeight }
+  return { plotted, minTime, span, plotTop: top, plotBottom: top + plotHeight }
 }
 
 type Tip = { x: number; time: string; rows: { id: string; label: string; color: string; value: string; y: number }[] }
@@ -135,7 +153,11 @@ export function PortfolioLineChart({
 
   // The plot is at least `height` tall and grows with its card (beside a taller Overview).
   const plotHeight = Math.max(height, size.height)
-  const { plotted, minTime, span, plotBottom } = useMemo(() => plotPortfolioLines(shown, width, plotHeight), [shown, width, plotHeight])
+  const top = useStackedLayout() ? STACKED_TOP : TOP
+  const { plotted, minTime, span, plotTop, plotBottom } = useMemo(
+    () => plotPortfolioLines(shown, width, plotHeight, top),
+    [shown, width, plotHeight, top],
+  )
   const balance = drawn[0]
   // A new range or line set drops the pointer's old reading.
   useEffect(() => setTip(null), [plotted])
@@ -240,7 +262,7 @@ export function PortfolioLineChart({
           </g>
           {tip ? (
             <g aria-hidden="true">
-              <line x1={tip.x} x2={tip.x} y1={TOP} y2={plotBottom} stroke="hsl(var(--muted-foreground))" strokeOpacity="0.35" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
+              <line x1={tip.x} x2={tip.x} y1={plotTop} y2={plotBottom} stroke="hsl(var(--muted-foreground))" strokeOpacity="0.35" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
               {tip.rows.map((row) => (
                 <circle key={row.id} cx={tip.x} cy={row.y} r="3.5" fill={row.color} stroke="hsl(var(--background))" strokeWidth="1.5" />
               ))}

@@ -360,9 +360,10 @@ export function MarketHeroChart({
             "min-w-0 rounded-radius-card px-3 pb-3 sm:px-4 lg:col-start-2 lg:row-span-2 lg:row-start-1",
             renderPlot && "flex flex-col",
             // A drawn plot carries the ranges under itself, on a lighter card that fades in from its left and top and
-            // a little toward its bottom and right (no hard edge or corner); the line chart keeps them on top.
+            // a little toward its bottom and right (no hard edge or corner); the line chart keeps them on top. On a phone
+            // the card's faded top shows nothing, so the plot starts at its edge, right under the balance.
             renderPlot
-              ? "relative pt-3 before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:bg-card/60 before:content-[''] before:[mask-image:linear-gradient(to_bottom,transparent,black_30%,black_75%,rgba(0,0,0,0.3)),linear-gradient(to_right,transparent,black_15%,black_85%,rgba(0,0,0,0.45))] before:[mask-composite:intersect] before:[-webkit-mask-composite:source-in]"
+              ? "relative pt-3 max-lg:pt-0 before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:bg-card/60 before:content-[''] before:[mask-image:linear-gradient(to_bottom,transparent,black_30%,black_75%,rgba(0,0,0,0.3)),linear-gradient(to_right,transparent,black_15%,black_85%,rgba(0,0,0,0.45))] before:[mask-composite:intersect] before:[-webkit-mask-composite:source-in]"
               : "bg-card pt-3.5",
           )}
           data-hero-chart-card=""
