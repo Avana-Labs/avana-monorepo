@@ -432,7 +432,8 @@ const LEND_LAYOUTS = fittedTableLayouts(
     deposits: { kind: "amount", from: "sm", contentPx: 140 },
     utilization: { kind: "ring", from: "lg", contentPx: 104 },
     available: { kind: "amount", from: "lg", contentPx: 133 },
-    action: { kind: "actionMore", from: "md" },
+    // Below lg the page acts from its one pinned bar: no row buttons.
+    action: { kind: "actionMore", from: "lg" },
   },
   "wallet",
 )

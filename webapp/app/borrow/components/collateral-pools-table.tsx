@@ -387,7 +387,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
   )
 })
 
-/** From lg: the pair, its fee APR, Total pledged, Max LTV, Utilization and the Pledge action; xl adds the Wallet balance. Below lg every figure shows and the table slides; the action shows from md. */
+/** From lg: the pair, its fee APR, Total pledged, Max LTV, Utilization and the Pledge action; xl adds the Wallet balance. Below lg every figure shows and the table slides; the action shows from lg. */
 const COLLATERAL_COLUMNS = {
   asset: { kind: "identity", contentPx: 234 },
   wallet: { kind: "rate", from: "xl", contentPx: 116 },
@@ -395,7 +395,8 @@ const COLLATERAL_COLUMNS = {
   pledged: { kind: "rate", from: "lg", contentPx: 110 },
   ltv: { kind: "rate", from: "sm", contentPx: 82 },
   utilization: { kind: "rate", from: "lg", contentPx: 104 },
-  action: { kind: "actionMore", from: "md" },
+  // Below lg the page acts from its one pinned bar: no row buttons.
+  action: { kind: "actionMore", from: "lg" },
 } as const
 const COLLATERAL_LAYOUTS = fittedTableLayouts(
   COLLATERAL_COLUMNS,
