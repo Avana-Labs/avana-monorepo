@@ -26,12 +26,14 @@ export function usePickerPrices(open: boolean, symbols: readonly string[]) {
         <HotMarketTrend series={trend?.points} up={up} />
         <span className="shrink-0 whitespace-nowrap text-right font-data text-[15px]" style={{ minWidth: columnWidth }}>
           <span className="block font-normal leading-6 text-foreground">{labelOf(symbol)}</span>
-          {/* A change that rounds to 0.00% says nothing: the row shows its price alone, as Hot markets does. */}
-          {Math.abs(change) >= 0.005 ? (
+          {/* Every row has its day's change: a flat one reads 0.00% with no arrow, one with no market series "—". */}
+          {trends === undefined ? null : Math.abs(change) >= 0.005 ? (
             <span className={cn("block text-[12px] leading-4", up ? "text-success" : "text-danger")}>
               {up ? "\u25B2" : "\u25BC"} {formatApy(Math.abs(change))}
             </span>
-          ) : null}
+          ) : (
+            <span className="block text-[12px] leading-4 text-muted-foreground">{trend ? formatApy(0) : "\u2014"}</span>
+          )}
         </span>
       </>
     )

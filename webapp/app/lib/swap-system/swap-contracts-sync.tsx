@@ -2,6 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react"
 import { useQuery } from "convex/react"
+import type { FunctionReturnType } from "convex/server"
 import { api } from "@/convex/_generated/api"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { SWAP_CHAIN_ID } from "./catalog"
@@ -46,27 +47,47 @@ function subscribe(listener: () => void) {
 }
 
 type ServedSwapExtras = { permit2?: string | null; v3Quoter?: string | null; pools?: ManifestSwapPool[] }
+type ServedSwapContracts = NonNullable<FunctionReturnType<typeof api.deployments.swapContractsOf>>
+
+function fromServed(contracts: ServedSwapContracts): SwapContracts {
+  const served = contracts as ServedSwapContracts & ServedSwapExtras
+  return {
+    chainId: served.chainId,
+    tokens: served.tokens,
+    feeRecipient: served.feeRecipient,
+    venues: served.venues ?? [],
+    permit2: served.permit2 ?? null,
+    v3Quoter: served.v3Quoter ?? null,
+    pools: served.pools ?? [],
+  }
+}
 
 function SwapContractsQuery() {
   const contracts = useQuery(api.deployments.swapContractsOf, { chainId: SWAP_CHAIN_ID })
   useEffect(() => {
     if (contracts === undefined) return
-    if (!contracts) {
-      setSwapContracts(null)
-      return
-    }
-    const served = contracts as typeof contracts & ServedSwapExtras
-    setSwapContracts({
-      chainId: served.chainId,
-      tokens: served.tokens,
-      feeRecipient: served.feeRecipient,
-      venues: served.venues ?? [],
-      permit2: served.permit2 ?? null,
-      v3Quoter: served.v3Quoter ?? null,
-      pools: served.pools ?? [],
-    })
+    setSwapContracts(contracts ? fromServed(contracts) : null)
   }, [contracts])
   return null
+}
+
+let reading: Promise<void> | null = null
+
+/**
+ * Reads the swap chain's contracts once, without a Convex session: a guest's Home has none, so its token picker
+ * listed every catalog token, ones the chain does not have among them. A session's own query replaces it.
+ */
+export function readSwapContractsOnce(): void {
+  const url = process.env.NEXT_PUBLIC_CONVEX_URL
+  if (current || reading || !hasConvexClient || !url || swapProviderFor(SWAP_CHAIN_ID) === null) return
+  reading = import("convex/browser")
+    .then(({ ConvexHttpClient }) => new ConvexHttpClient(url).query(api.deployments.swapContractsOf, { chainId: SWAP_CHAIN_ID }))
+    .then((served) => {
+      if (served && !current) setSwapContracts(fromServed(served))
+    })
+    .catch(() => {
+      reading = null
+    })
 }
 
 /** Loads the swap chain's swap contracts from Convex, on a chain with a swap provider (Uniswap or CoW). */
