@@ -30,7 +30,7 @@ const BAR_ASKED =
   /(?<!\p{L})(?:bars?|charts?|graphs?|visuali[sz]e|gráfic[oa]s?|grafic[oa]|graphiques?|diagramm\p{L}*|grafi[ek]\p{L}*|wykres\p{L}*|biểu đồ|diagram|bagan|chati|графи?к\p{L}*|диаграмм\p{L}*|діаграм\p{L}*|رسم بياني|مخطط|نمودار|גרף|चार्ट|ग्राफ़?|চার্ট|گراف|چارٹ)(?!\p{L})|图表|圖表|柱状图|長條圖|グラフ|チャート|차트|그래프|แผนภูมิ|กราฟ|ແຜນພູມ/iu
 // A comparison across a few things, answered in any form: drawn as bars only when no table shows the same figures.
 const COMPARED =
-  /(?<!\p{L})(?:compar\p{L}*|rank(?:ed|ing|s)?|highest|lowest|best|cheapest|vergleich\p{L}*|vergelijk\p{L}*|karşılaştır\p{L}*|porówna\p{L}*|bandingkan|сравн\p{L}*|порівня\p{L}*|so sánh|قارن|مقارنة|مقایسه|השווה|तुलना|তুলনা|موازنہ)(?!\p{L})|比较|比較|비교|เปรียบเทียบ/iu
+  /(?<!\p{L})(?:compar\p{L}*|rank(?:ed|ing|s)?|vergleich\p{L}*|vergelijk\p{L}*|karşılaştır\p{L}*|porówna\p{L}*|bandingkan|сравн\p{L}*|порівня\p{L}*|so sánh|قارن|مقارنة|مقایسه|השווה|तुलना|তুলনা|موازنہ)(?!\p{L})|比较|比較|비교|เปรียบเทียบ/iu
 const OTHER_KIND = /\b(?:pie|donut|doughnut|radar|spider|scatter|area|line)\b/i
 const BAR_LIMIT = 8
 const OWN = /\b(?:my|mine|i (?:hold|have|own)|portfolio|holdings?|wallet)\b/i
@@ -76,9 +76,13 @@ function barChartFor(asked: string, saved: Saved, markets: MarketPoint[], hideAm
   if (holdings.length >= 2)
     return { kind: "bar", title: "Value", unit: "usd", bars: largestFirst(holdings), ...(hideAmounts ? { hideAmounts: true } : {}), ...unless }
   const [title, key] = barFigure(asked)
+  // Each market once: two reads that both hold it (Earn and Borrow) never draw it twice.
+  const seen = new Set<string>()
   const bars = markets.flatMap((row) => {
     const value = row[key]
-    return typeof value === "number" ? [{ label: row.label, value }] : []
+    if (typeof value !== "number" || seen.has(row.label)) return []
+    seen.add(row.label)
+    return [{ label: row.label, value }]
   })
   if (bars.length < 2) return null
   return { kind: "bar", title, unit: key === "size" ? "usd" : "pct", bars: largestFirst(bars), ...unless }
