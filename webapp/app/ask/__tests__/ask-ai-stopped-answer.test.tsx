@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import type { ThreadMessage } from "@assistant-ui/react"
 import { getFunctionName } from "convex/server"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -45,7 +45,7 @@ vi.mock("@convex-dev/agent/react", () => ({ useUIMessages: () => messagesMock() 
 
 import { AskAIPageClient, markResumingAnswer, markStoppedAnswer } from "../ask-ai-page-client"
 import { preloadAskAIAnswerParts } from "../components/ask-ai-lazy"
-import { stoppedAnswerIn, withoutRemovedQuestions } from "../ask-ai-stopped-turn"
+import { stoppedAnswerIn, stoppedQuestionsIn, withoutRemovedQuestions } from "../ask-ai-stopped-turn"
 
 await preloadAskAIAnswerParts()
 
@@ -173,6 +173,81 @@ describe("a stopped answer", () => {
     expect(screen.queryByText("The response stopped")).toBeNull()
   })
 
+  it("every answer stopped with Stop reads You stopped, not only the last one the queue names", () => {
+    // Two answers stopped in one chat: the server's queue names only the later stopped turn (Resume goes on from it).
+    queue.rows = [{ id: "turn_later", promptMessageId: "u2", prompt: "And my debt?", status: "cancelled" }]
+    messagesMock.mockReturnValue({
+      status: "Exhausted",
+      loadMore: vi.fn(),
+      results: [
+        { id: "u1", role: "user", text: "What is my health factor?", _creationTime: 1, status: "success" },
+        { id: "a1", role: "assistant", text: "Your health", _creationTime: 2, status: "failed" },
+        { id: "u2", role: "user", text: "And my debt?", _creationTime: 3, status: "success" },
+        { id: "a2", role: "assistant", text: "Your debt", _creationTime: 4, status: "failed" },
+      ],
+    })
+    render(<AskAIPageClient />)
+    expect(screen.getAllByText("You stopped")).toHaveLength(2)
+    expect(screen.queryByText("The response stopped")).toBeNull()
+    // Resume only under the last one.
+    expect(screen.getAllByRole("button", { name: "Resume" })).toHaveLength(1)
+  })
+
+  it("keeps You stopped while a new question is answered, also on a page opened meanwhile", () => {
+    const answering = () => {
+      queue.rows = [
+        { id: "turn_stopped", promptMessageId: "u1", prompt: "What is my health factor?", status: "cancelled" },
+        { id: "turn_new", promptMessageId: "u2", prompt: "And my debt?", status: "running" },
+      ]
+      messagesMock.mockReturnValue({
+        status: "Exhausted",
+        loadMore: vi.fn(),
+        results: [
+          { id: "u1", role: "user", text: "What is my health factor?", _creationTime: 1, status: "success" },
+          { id: "a1", role: "assistant", text: "Your health", _creationTime: 2, status: "failed" },
+          { id: "u2", role: "user", text: "And my debt?", _creationTime: 3, status: "success" },
+          { id: "a2", role: "assistant", text: "Your debt", _creationTime: 4, status: "streaming" },
+        ],
+      })
+    }
+    queue.rows = [{ id: "turn_stopped", promptMessageId: "u1", prompt: "What is my health factor?", status: "cancelled" }]
+    asked({ text: "Your health", status: "failed" })
+    const { rerender } = render(<AskAIPageClient />)
+    expect(screen.getByText("You stopped")).toBeInTheDocument()
+    answering()
+    rerender(<AskAIPageClient />)
+    expect(screen.getByText("You stopped")).toBeInTheDocument()
+    expect(screen.queryByText("The response stopped")).toBeNull()
+    // A page opened while the new answer is written, with no queue row naming the stopped turn, reads the same.
+    cleanup()
+    answering()
+    queue.rows = [{ id: "turn_new", promptMessageId: "u2", prompt: "And my debt?", status: "running" }]
+    render(<AskAIPageClient />)
+    expect(screen.getByText("You stopped")).toBeInTheDocument()
+    expect(screen.queryByText("The response stopped")).toBeNull()
+  })
+
+  it("finds every answer cut short, except one in line, being written or failed", () => {
+    const msg = (id: string, role: "user" | "assistant", status?: "incomplete" | "complete" | "running") =>
+      ({ id, role, content: [{ type: "text", text: id }], ...(status ? { status: { type: status } } : {}) }) as unknown as ThreadMessage
+    const thread = [
+      msg("u1", "user"),
+      msg("a1", "assistant", "incomplete"),
+      msg("u2", "user"),
+      msg("a2", "assistant", "complete"),
+      msg("u3", "user"),
+      msg("a3", "assistant", "incomplete"),
+      msg("u4", "user"),
+      msg("a4", "assistant", "running"),
+      msg("u5", "user"),
+    ]
+    expect(stoppedQuestionsIn(thread, undefined)).toEqual(["u1", "u3"])
+    expect(stoppedQuestionsIn(thread, [{ promptMessageId: "u3", prompt: "u3", status: "cancelled" }])).toEqual(["u1", "u3"])
+    // Resumed or asked again (in line, being written), or failed: its own note, not "You stopped".
+    for (const status of ["queued", "running", "failed"])
+      expect(stoppedQuestionsIn(thread, [{ promptMessageId: "u1", prompt: "u1", status }])).toEqual(["u3"])
+  })
+
   it("finds the stopped answer past questions taken out of the queue, and never marks a failed or whole answer", () => {
     const msg = (id: string, role: "user" | "assistant", status?: "incomplete" | "complete") =>
       ({ id, role, content: [{ type: "text", text: id }], ...(status ? { status: { type: status } } : {}) }) as unknown as ThreadMessage
@@ -278,6 +353,22 @@ describe("the thread follows new content", () => {
     box.scrollHeight = 2400
     scrollTo(1300)
     expect(screen.getByTestId("ask-ai-scroll-to-latest")).toBeInTheDocument()
+  })
+})
+
+describe("the chat under the input", () => {
+  it("is its own layer, so no token icon in an answer draws over the input", () => {
+    asked({ text: "GHO earns more than USDC.", status: "success" })
+    render(<AskAIPageClient />)
+    const list = screen.getByTestId("ask-ai-message-list")
+    expect(list).toHaveClass("isolate")
+    const token = within(list).getAllByTestId("ask-ai-token")[0]!
+    // The pair's raised first icon stays inside the pair too.
+    expect(token.querySelector("[aria-hidden]")).toHaveClass("isolate")
+    // The input comes after the chat, outside its layer.
+    const input = screen.getByRole("textbox", { name: "Ask Avana a question" })
+    expect(list.contains(input)).toBe(false)
+    expect(list.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
 

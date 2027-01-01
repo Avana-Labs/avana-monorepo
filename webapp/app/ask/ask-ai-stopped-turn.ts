@@ -46,3 +46,20 @@ export function stoppedAnswerIn<T extends QueueRow>(messages: readonly ThreadMes
   }
   return null
 }
+
+/**
+ * Every question in the chat whose answer was stopped with Stop: its reply was cut short ("failed" as the agent keeps a
+ * reply that did not finish), and its turn is not in line, being written or failed. A reply that failed any other way
+ * is removed by the server, so one cut short and kept is a stopped answer. The queue names only the last stopped turn
+ * (for Resume), so every earlier one is found here, in the messages themselves: each reads "You stopped", never an error.
+ */
+export function stoppedQuestionsIn(messages: readonly ThreadMessage[], queue: readonly QueueRow[] | undefined): readonly string[] {
+  const busy = new Set(
+    (queue ?? []).filter((turn) => turn.status === "queued" || turn.status === "running" || turn.status === "failed").map((turn) => turn.promptMessageId),
+  )
+  return messages.flatMap((message, index) => {
+    if (message.role !== "user" || busy.has(message.id)) return []
+    const last = replyOf(messages, index).at(-1)
+    return last && "status" in last && last.status?.type === "incomplete" ? [message.id] : []
+  })
+}

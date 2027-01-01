@@ -166,6 +166,54 @@ describe("Resume under a stopped answer", () => {
   })
 })
 
+describe("answers stopped earlier in the chat", () => {
+  /** One chat with "Analyze my risk" stopped after "Your risk is", then a second question asked and claimed. */
+  async function stoppedThenAsked() {
+    const { t, owner, threadId, turnId, answer } = await stoppedTurn()
+    const later = await owner.mutation(api.askAI.enqueueTurn, { threadId, prompt: "And my debt?", clientRequestId: "resume-next" })
+    const claimed = await t.mutation(internal.askAI.claimQueuedTurn, { turnId: later.turnId })
+    const words = (text: string) =>
+      t.run((ctx) =>
+        ctx.runMutation(components.agent.messages.addMessages, {
+          threadId,
+          userId: SUBJECT,
+          promptMessageId: later.promptMessageId,
+          messages: [{ message: { role: "assistant", content: text }, status: "failed", error: "stopped" }],
+        }),
+      )
+    return { t, owner, threadId, turnId, later, attempt: claimed!.attempt, words, answer }
+  }
+
+  test("the queue names only the last stopped turn, so the page finds the earlier ones in the messages", async () => {
+    const { owner, threadId, turnId, later, words } = await stoppedThenAsked()
+    await words("Your debt is")
+    await owner.mutation(api.askAI.cancelRunningTurn, { threadId })
+    const queue = await owner.query(api.askAI.turnQueue, { threadId })
+    expect(queue).toEqual([expect.objectContaining({ id: later.turnId, status: "cancelled" })])
+    expect(queue.some((row) => row.id === turnId)).toBe(false)
+    // Both stopped answers keep their words, as the agent keeps a reply that did not finish: "failed".
+    const page = await owner.query(api.askAI.messages, { threadId, paginationOpts: { numItems: 50, cursor: null } })
+    expect(page.page.filter((message) => message.role === "assistant").map((message) => [message.text, message.status])).toEqual([
+      ["Your risk is", "failed"],
+      ["Your debt is", "failed"],
+    ])
+  })
+
+  test("a later question that fails, times out or is asked again leaves the earlier stopped answer's words", async () => {
+    const { t, later, attempt, answer } = await stoppedThenAsked()
+    await t.mutation(internal.askAI.failTurn, { turnId: later.turnId, attempt })
+    expect((await answer()).map((message) => message.text)).toEqual(["Your risk is"])
+  })
+
+  test("Retry under the last stopped answer clears only its own words", async () => {
+    const { owner, threadId, later, words, answer } = await stoppedThenAsked()
+    await words("Your debt is")
+    await owner.mutation(api.askAI.cancelRunningTurn, { threadId })
+    await owner.mutation(api.askAI.retryFailedTurn, { turnId: later.turnId })
+    expect((await answer()).map((message) => message.text)).toEqual(["Your risk is"])
+  })
+})
+
 describe("what the model is given on Resume", () => {
   const prompt = { _id: "u1", order: 3 }
   const row = (id: string, stepOrder: number, fields: { status: string; tool?: boolean; text?: string }) => ({ _id: id, order: 3, stepOrder, message: { role: "assistant" }, ...fields })

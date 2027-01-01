@@ -1027,7 +1027,7 @@ export const waitForProvider = internalMutation({
       lastProgressAt: undefined,
       updatedAt: now,
     })
-    await discardStrayAssistantMessage(ctx, turn.threadId, Boolean(turn.resuming))
+    await discardStrayAssistantMessage(ctx, turn, Boolean(turn.resuming))
     await ctx.scheduler.runAfter(delay, internal.askAIAgent.generateTurn, { turnId })
     return true
   },
@@ -1049,7 +1049,7 @@ export const timeoutRunningTurn = internalMutation({
     await releaseReservedTokens(ctx, turn.budgetReservationId)
     await releaseGenerationSlot(ctx, turnId)
     await ctx.db.patch(turnId, { status: "failed", timeoutOutcome: "timed_out", refundedAttempt: turn.attempt, updatedAt: Date.now() })
-    await discardStrayAssistantMessage(ctx, turn.threadId, Boolean(turn.resuming))
+    await discardStrayAssistantMessage(ctx, turn, Boolean(turn.resuming))
     // A message that got no reply never counts against the day's allowance (2 of 7 used quota unanswered).
     await refundAskAIMessage(ctx, turn.ownerSubject)
     await scheduleNextQueuedTurn(ctx, turn.threadId)
@@ -1291,7 +1291,7 @@ async function requeueTurn(ctx: MutationCtx, turn: Doc<"askAITurns">, { resuming
       .query("askAITurns")
       .withIndex("by_thread_status_created", (q) => q.eq("threadId", turn.threadId).eq("status", "running"))
       .first())
-  if (turn.status === "cancelled" && !resuming && !writing) await discardStrayAssistantMessage(ctx, turn.threadId)
+  if (turn.status === "cancelled" && !resuming && !writing) await discardStrayAssistantMessage(ctx, turn)
   await ctx.scheduler.runAfter(0, internal.askAIAgent.generateTurn, { turnId: turn._id })
 }
 
@@ -1492,19 +1492,25 @@ export const completeGeneratedTurn = internalMutation({
   },
 })
 
-// Remove any assistant message that never settled or has no visible text. A resumed answer's words (`keepWritten`) stay.
-async function discardStrayAssistantMessage(ctx: MutationCtx, threadId: string, keepWritten = false) {
-  const { page } = await listMessages(ctx, components.agent, {
-    threadId,
-    excludeToolMessages: true,
-    paginationOpts: { cursor: null, numItems: 20 },
-  })
+// Remove any assistant message that never settled or has no visible text. A resumed answer's words (`keepWritten`) stay,
+// and so do the words of another question's answer: an answer stopped earlier in the chat keeps what it wrote.
+async function discardStrayAssistantMessage(ctx: MutationCtx, turn: Doc<"askAITurns">, keepWritten = false) {
+  const [[prompt], { page }] = await Promise.all([
+    // A question whose message cannot be read (gone, or an id from elsewhere) has no answer of its own here: only empty messages go.
+    ctx.runQuery(components.agent.messages.getMessagesByIds, { messageIds: [turn.promptMessageId] }).catch(() => []),
+    listMessages(ctx, components.agent, {
+      threadId: turn.threadId,
+      excludeToolMessages: true,
+      paginationOpts: { cursor: null, numItems: 20 },
+    }),
+  ])
   const stale: GenericId<"messages">[] = []
   for (const message of page) {
     if (message.message?.role !== "assistant") continue
     const written = (message.text ?? "").trim().length > 0
     const settled = message.status === "success" && written
-    if (!settled && !(keepWritten && written)) stale.push(message._id as GenericId<"messages">)
+    const own = prompt != null && message.order === prompt.order
+    if (!settled && !(keepWritten && written) && (own || !written)) stale.push(message._id as GenericId<"messages">)
   }
   if (stale.length > 0) await ctx.runMutation(components.agent.messages.deleteByIds, { messageIds: stale })
 }
@@ -1530,7 +1536,7 @@ export const failTurn = internalMutation({
       updatedAt: Date.now(),
       ...(failureCode ? { failureCode } : {}),
     })
-    await discardStrayAssistantMessage(ctx, turn.threadId, Boolean(turn.resuming))
+    await discardStrayAssistantMessage(ctx, turn, Boolean(turn.resuming))
     await refundAskAIMessage(ctx, turn.ownerSubject)
     await scheduleNextQueuedTurn(ctx, turn.threadId)
   },

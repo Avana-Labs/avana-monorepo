@@ -1,7 +1,7 @@
 "use client"
 
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
-import { stoppedAnswerIn, withoutRemovedQuestions } from "./ask-ai-stopped-turn"
+import { stoppedAnswerIn, stoppedQuestionsIn, withoutRemovedQuestions } from "./ask-ai-stopped-turn"
 import { planStepsFrom, toolStepsFromParts, withRunningPlan, withWebSearchStatus } from "./components/ask-ai-tool-activity"
 import { setAskAIMentionSource, takeAskAIMentions } from "./components/ask-ai-mentions"
 import { reasoningFromParts } from "./components/ask-ai-reasoning"
@@ -1053,8 +1053,9 @@ function streamedProposals(parts: unknown): ThreadAssistantMessagePart[] {
   })
 }
 
-export function markStoppedAnswer(messages: readonly ThreadMessage[], promptMessageId?: string): readonly ThreadMessage[] {
-  return markAnswer(messages, promptMessageId, { type: "incomplete", reason: "cancelled" })
+export function markStoppedAnswer(messages: readonly ThreadMessage[], promptMessageIds?: string | readonly string[]): readonly ThreadMessage[] {
+  const ids = typeof promptMessageIds === "string" ? [promptMessageIds] : (promptMessageIds ?? [])
+  return ids.reduce((marked, id) => markAnswer(marked, id, { type: "incomplete", reason: "cancelled" }), messages)
 }
 
 /** Resume going on from a stopped answer: its words so far read as the answer being written, never as stopped. */
@@ -1827,10 +1828,11 @@ export function AskAIPageClient({
   // Resume is going on from a stopped answer: its words so far read as the answer being written until the rest arrives.
   const resumingPrompt = turnQueue?.find((turn) => "resuming" in turn && turn.resuming)?.promptMessageId
   // A question taken out of the queue was never asked: the chat leaves it out, so the answer above it stays the last one.
-  const shownMessages = useMemo(
-    () => markResumingAnswer(markStoppedAnswer([...withoutRemovedQuestions(persistedMessages, turnQueue)], stopped?.promptMessageId), resumingPrompt),
-    [persistedMessages, turnQueue, resumingPrompt, stopped?.promptMessageId],
-  )
+  // Every answer stopped with Stop reads "You stopped", the earlier ones too, not only the one the queue names.
+  const shownMessages = useMemo(() => {
+    const asked = withoutRemovedQuestions(persistedMessages, turnQueue)
+    return markResumingAnswer(markStoppedAnswer([...asked], stoppedQuestionsIn(asked, turnQueue)), resumingPrompt)
+  }, [persistedMessages, turnQueue, resumingPrompt])
   const stoppedPrompt = stopped?.prompt
   const retryStopped = useCallback(async () => {
     // A stopped answer the queue no longer names is asked again.
