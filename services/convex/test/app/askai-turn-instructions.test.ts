@@ -73,6 +73,17 @@ describe("what an LP is", () => {
   })
 })
 
+// "Use 2.59%" came back as the live 2.5911%, and "numbered" was ignored.
+describe("the user's own figures and shapes", () => {
+  it("follows the figure and the shape the user gives", () => {
+    for (const needs of [EVERY, PUBLIC]) {
+      const sent = askAIAgentInstructions(needs)
+      expect(sent).toContain("their figure as they wrote it in place of the live one")
+      expect(sent).toContain("their shape in place of the usual one")
+    }
+  })
+})
+
 describe("asks outside Avana", () => {
   // "A pizza poem, who won the World Cup and the weather in Paris" got the poem and the winner.
   it("declines a pile of asks outside Avana and finance, and still answers one everyday question", () => {
