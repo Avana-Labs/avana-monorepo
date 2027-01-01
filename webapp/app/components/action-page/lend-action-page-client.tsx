@@ -19,6 +19,7 @@ import { estimateLendPreview } from "@/app/lib/action-system/lend-estimate"
 import { resolveRequestedLendMarketId } from "@/app/lib/lend-system/market-ids"
 import type { ActionPreviewUi, ActionStage } from "@/app/lib/action-system/contracts"
 import { getActionDescriptor, actionPagePath } from "@/app/lib/action-system/contracts"
+import { replaceActionAddress } from "@/app/lib/action-system/action-links"
 import {
   lendDepositMax,
   sandboxDepositAmount,
@@ -699,6 +700,8 @@ export function LendActionPageClient({
           onAssetSelect={(id) => {
             setMarketId(id)
             setAmount("")
+            // The full page's address follows the asset the form now holds, so a reload opens it again.
+            if (!embedded && !sidebar) replaceActionAddress(actionPagePath("lend", kind, { market: id, ...actionReturnParams() }))
           }}
           onPrimary={() => void handlePrimary()}
           onSecondary={handleBack}

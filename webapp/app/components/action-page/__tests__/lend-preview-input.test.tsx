@@ -4,12 +4,14 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 const fixture = vi.hoisted(() => {
   const market = { marketId: "usdc", asset: { symbol: "USDC" }, assetPriceUsd: 1 }
+  const tsla = { marketId: "tsla", asset: { symbol: "TSLA" }, assetPriceUsd: 300 }
   const pending: ((value: unknown) => void)[] = []
   return {
     pending,
     warmActionWallet: vi.fn(),
+    replaceActionAddress: vi.fn(),
     session: {
-      state: { markets: { usdc: market }, positions: {}, walletBalances: { alice: { usdc: 100 } } },
+      state: { markets: { usdc: market, tsla }, positions: {}, walletBalances: { alice: { usdc: 100, tsla: 1 } } },
       transactionHistory: [],
       createIntent: (action: unknown) => action,
       previewTransaction: vi.fn(() => new Promise((resolve) => pending.push(resolve))),
@@ -20,6 +22,10 @@ const fixture = vi.hoisted(() => {
 vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({
   useAvanaIdentity: () => ({ walletId: "alice" }),
   useLendSessionContext: () => fixture.session,
+}))
+vi.mock("@/app/lib/action-system/action-links", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/lib/action-system/action-links")>()),
+  replaceActionAddress: fixture.replaceActionAddress,
 }))
 vi.mock("@/app/lib/fees/use-frontend-fee-rules", () => ({ useFrontendFeeRules: () => undefined }))
 vi.mock("@/app/lib/web3/wallet-gate", async (importOriginal) => ({
@@ -48,13 +54,16 @@ vi.mock("@/app/components/action-page/action-configure-stage", () => ({
     onAmountChange,
     preview,
     onPrimary,
+    onAssetSelect,
   }: {
     amount: string
     onAmountChange: (value: string) => void
     preview: { allowed: boolean } | null
     onPrimary: () => void
+    onAssetSelect?: (id: string) => void
   }) => (
     <>
+      <button onClick={() => onAssetSelect?.("tsla")}>Pick TSLA</button>
       <input aria-label="Amount" value={amount} onChange={(event) => onAmountChange(event.target.value)} />
       <button disabled={!preview?.allowed} onClick={onPrimary}>
         Review
@@ -85,5 +94,20 @@ describe("deposit preview attribution", () => {
     expect(screen.getByRole("button", { name: "Review" })).toBeDisabled()
     fireEvent.click(screen.getByRole("button", { name: "Review" }))
     expect(screen.queryByText("Review opened")).toBeNull()
+  })
+})
+
+// A full deposit page names its asset in the address: picking another one there writes it, so a reload keeps it.
+describe("deposit asset picker", () => {
+  it("writes the picked asset into the full page's address", () => {
+    render(<LendActionPageClient kind="deposit" initialMarketId="usdc" />)
+    fireEvent.click(screen.getByRole("button", { name: "Pick TSLA" }))
+    expect(fixture.replaceActionAddress).toHaveBeenCalledWith(expect.stringMatching(/tsla/))
+  })
+
+  it("leaves the address alone for a form inside another page", () => {
+    render(<LendActionPageClient kind="deposit" embedded initialMarketId="usdc" />)
+    fireEvent.click(screen.getByRole("button", { name: "Pick TSLA" }))
+    expect(fixture.replaceActionAddress).not.toHaveBeenCalled()
   })
 })
