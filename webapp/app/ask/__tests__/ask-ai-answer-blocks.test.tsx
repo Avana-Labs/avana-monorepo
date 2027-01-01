@@ -10,6 +10,16 @@ const SOURCES = [
   { domain: "docs.avana.cc", title: "Fees", locator: "", n: 2 },
 ]
 
+describe("table cells", () => {
+  it("keep a first mark that reads like a list or a heading", () => {
+    render(<AskAIMarkdown text={"| Step | What it does, in words long enough to read as text rather than a figure |\n|---|---|\n| 1. Deposit | - 5% goes to the pool, # 2 of the steps |\n| 2) Borrow | > 1% goes to the pool when you borrow against it |"} />)
+    expect(screen.getByText("1. Deposit")).toBeInTheDocument()
+    expect(screen.getByText("2) Borrow")).toBeInTheDocument()
+    expect(screen.getByText("- 5% goes to the pool, # 2 of the steps")).toBeInTheDocument()
+    expect(screen.getByText("> 1% goes to the pool when you borrow against it")).toBeInTheDocument()
+  })
+})
+
 describe("inline citations", () => {
   it("name a site by its address, and Avana's own reads by the app's name", () => {
     expect(citationSiteName("www.coinbureau.com")).toBe("coinbureau.com")

@@ -127,8 +127,11 @@ const withoutCitations = (cell: string) => cell.replace(CELL_CITATION, "").trim(
 
 /** A cell's text with its citations drawn as pills. */
 function TableCellText({ text }: { text: string }) {
-  return tokenMarkdown(/\[\d/.test(text) ? withCitationLinks(text) : text)
+  return tokenMarkdown(asInline(/\[\d/.test(text) ? withCitationLinks(text) : text))
 }
+
+/** A cell's words read as words: "1. Aave", "- 5%", "# 2" or "> 1%" keep their first mark, never turned into a list or heading. */
+const asInline = (text: string) => text.replace(/^(\s*)(\d{1,9})([.)])(?=\s|$)/, "$1$2\\$3").replace(/^(\s*)([-+*>]|#{1,6})(?=\s|$)/, "$1\\$2")
 
 const FIGURE = /^[-+−~≈<>]?\s?[$€£¥]?\s?[-+−]?\d[\d,.\s]*(?:%|[kKmMbB]|x|×|\s?[A-Za-z]{2,6})?$/
 export function figureColumns(rows: string[][], count: number): number[] {
@@ -146,7 +149,7 @@ export const holdsLongText = (rows: string[][]): boolean => rows.some((cells) =>
 
 /** A row's name: its market's icons and link when the answer linked the market it names. */
 function TableRowName({ name, href }: { name: string; href?: string }) {
-  if (!href) return <span className="block truncate">{tokenMarkdown(name)}</span>
+  if (!href) return <span className="block truncate">{tokenMarkdown(asInline(name))}</span>
   return (
     <Link href={href} className="flex min-w-0 items-center gap-2 text-primary underline-offset-2 hover:underline">
       <AskCardIcons symbols={marketIcons(name)} hug />
@@ -277,8 +280,18 @@ const INLINE_COMPONENTS = {
   a: MarkdownLink,
   img: ({ alt }: { alt?: string }) => <span>{alt}</span>,
 }
-const inlineMarkdown = (text: string) => (
-  <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={INLINE_COMPONENTS} allowedElements={["p", "strong", "em", "del", "code", "a", "span"]} unwrapDisallowed>
+
+/** An option's words: its amounts in the picked currency; its icons are drawn in front of it already. */
+const MONEY_REHYPE = [moneyWords]
+const MONEY_COMPONENTS = { ...INLINE_COMPONENTS, span: TokenWord }
+const moneyMarkdown = (text: string) => (
+  <ReactMarkdown
+    remarkPlugins={REMARK_PLUGINS}
+    rehypePlugins={MONEY_REHYPE}
+    components={MONEY_COMPONENTS}
+    allowedElements={["p", "strong", "em", "del", "code", "a", "span"]}
+    unwrapDisallowed
+  >
     {text}
   </ReactMarkdown>
 )
@@ -388,7 +401,7 @@ function MarkdownPre({ node }: { node?: unknown }) {
   const code = (node as HastNode | undefined)?.children?.find((child) => child.tagName === "code")
   const classes = code?.properties?.className
   const name = (Array.isArray(classes) ? classes : []).map(String).find((value) => value.startsWith("language-"))?.slice("language-".length)
-  if (isAskAIBlock(name)) return <AskAIAnswerBlock kind={name} text={textOf(code)} inline={name === "options" ? inlineMarkdown : tokenMarkdown} />
+  if (isAskAIBlock(name)) return <AskAIAnswerBlock kind={name} text={textOf(code)} inline={name === "options" ? moneyMarkdown : tokenMarkdown} />
   if (isChartFence(name, textOf(code))) return null
   return <AskAICodeBlock code={textOf(code)} language={name} />
 }
@@ -456,6 +469,11 @@ const MarkdownBlock = memo(function MarkdownBlock({ text, fade }: { text: string
     </ReactMarkdown>
   )
 })
+
+/** One line outside the answer's prose (its follow-up question): tokens with their icons, amounts in the picked currency. */
+export function AskAIInlineText({ text }: { text: string }) {
+  return tokenMarkdown(text)
+}
 
 /** Streamed prose is also an untrusted surface. Never load images. */
 export const AskAIMarkdown = memo(function AskAIMarkdown({ text, fade = false }: { text: string; fade?: boolean }) {
