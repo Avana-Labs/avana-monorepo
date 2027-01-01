@@ -72,6 +72,8 @@ export const wagmiConfig = createConfig(
 setConnectedWalletReader(() => getAccount(wagmiConfig).address)
 
 const connectKitTheme = {
+  // The app's own font (Diatype) in the Connect Wallet window, never ConnectKit's default.
+  "--ck-font-family": "var(--font-body), sans-serif",
   "--ck-overlay-background": "rgba(7, 9, 12, 0.72)",
   "--ck-overlay-backdrop-filter": "none",
 } as const
@@ -191,7 +193,8 @@ function ThemedConnectKitProvider({ children }: { children: ReactNode }) {
           <>
             {t("By connecting your wallet, you agree to the")}{" "}
             <a href={AVANA_EXTERNAL_LINKS.terms} target="_blank" rel="noopener noreferrer">
-              {t("Terms of Service")}
+              {/* The connect screen's own wording for the same link. */}
+              {t("Terms & Conditions")}
             </a>{" "}
             {t("and")}{" "}
             <a href={AVANA_EXTERNAL_LINKS.privacy} target="_blank" rel="noopener noreferrer">

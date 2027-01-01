@@ -23,7 +23,7 @@ describe("support topics, the swap price line and the wallet dialog's words", ()
     const dict = ((await import(`../locales/${code}.ts`)) as { default: TranslationDictionary }).default
     for (const key of KEYS) expect(dict[key], key).toBeTruthy()
     expect(dict["$1,000 of {pair}"]).toContain("{pair}")
-    for (const key of ["By connecting your wallet, you agree to the", "Terms of Service", "and", "Privacy Policy", "Unlimited"]) {
+    for (const key of ["By connecting your wallet, you agree to the", "Terms & Conditions", "and", "Privacy Policy", "Unlimited"]) {
       expect(dict[key], key).toBeTruthy()
     }
   })
