@@ -3,10 +3,9 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react"
 import { useRouter } from "next/navigation"
 import { ActionPageClient } from "@/app/components/action-page/action-page-client"
-import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
-import { ActionLoadingPanel, LoopLoadingPanel } from "@/app/components/action-page/action-session-loading"
+import { ActionLinkReading } from "@/app/components/action-page/action-link-reading"
 import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contracts"
-import { getActionDescriptor, resolveActionCloseHref } from "@/app/lib/action-system/contracts"
+import { resolveActionCloseHref } from "@/app/lib/action-system/contracts"
 import {
   actionLinkKey,
   actionLinkScope,
@@ -112,21 +111,6 @@ export function ReadableActionPage({
       {...(product === "borrow" && POOL_CHOICE_KINDS.has(kind) && !state?.position && !state?.debt ? { onMarketChange: choosePool } : {})}
       {...props}
     />
-  )
-}
-
-function ActionLinkReading({ product, kind, closeHref }: { product: ActionProduct; kind: ActionKind; closeHref: string }) {
-  const descriptor = getActionDescriptor(product, kind)
-  return (
-    <div aria-busy="true" data-testid="action-link-reading">
-      <ActionPageShell title={descriptor.title} closeHref={closeHref} mode="page" flowHeaderStage="configure">
-        {product === "loop" ? (
-          <LoopLoadingPanel kind={kind === "deleverage" || kind === "close" ? kind : "loop"} page />
-        ) : (
-          <ActionLoadingPanel label={descriptor.primaryVerb} page />
-        )}
-      </ActionPageShell>
-    </div>
   )
 }
 

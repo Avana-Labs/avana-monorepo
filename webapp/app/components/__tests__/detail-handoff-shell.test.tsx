@@ -1,14 +1,18 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-const navigation = vi.hoisted(() => ({ pathname: "/earn" }))
+const navigation = vi.hoisted(() => ({ pathname: "/earn", search: "" }))
 
-vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }))
+vi.mock("next/navigation", () => ({
+  usePathname: () => navigation.pathname,
+  useSearchParams: () => new URLSearchParams(navigation.search),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), prefetch: vi.fn(), refresh: vi.fn() }),
+}))
 vi.mock("@/app/lib/i18n/use-translation", () => ({
   useTranslation: () => ({ t: (key: string) => key, language: "en" }),
 }))
 
-import { RouteContentSkeleton } from "@/app/components/loading-states"
+import { DetailPageSkeleton, RouteContentSkeleton } from "@/app/components/loading-states"
 import { useMorphSource, type MorphTarget } from "@/app/components/morph"
 import { formatChartValue } from "@/app/components/charts/format"
 
@@ -50,5 +54,24 @@ describe("a first visit's shell from the row's data", () => {
     expect(chips?.querySelector('[data-testid="identity-address-pending"]')).not.toBeNull()
     expect(within(shell).getByText(formatChartValue("usdCompact", 78_060))).toBeTruthy()
     expect(within(shell).queryByText("$78.1K")).toBeNull()
+  })
+})
+
+describe("an action at its market page's address", () => {
+  it("waits in the action's own frame, never the market page's", () => {
+    navigation.pathname = "/earn/sepolia/gho"
+    navigation.search = "action=deposit"
+    const { getByTestId, queryByTestId } = render(<DetailPageSkeleton product="lend" />)
+    expect(getByTestId("action-link-reading").textContent).toContain("Deposit")
+    expect(queryByTestId("lend-market-detail-skeleton")).toBeNull()
+    navigation.search = ""
+  })
+
+  it("keeps the market page's frame without an action", () => {
+    navigation.pathname = "/earn/sepolia/gho"
+    navigation.search = ""
+    const { getByTestId, queryByTestId } = render(<DetailPageSkeleton product="lend" />)
+    expect(getByTestId("lend-market-detail-skeleton")).toBeTruthy()
+    expect(queryByTestId("action-link-reading")).toBeNull()
   })
 })
