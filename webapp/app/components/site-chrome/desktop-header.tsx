@@ -4,7 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useCallback, useLayoutEffect, useRef, useState } from "react"
 import { Moon, SunMedium } from "@/app/components/icons"
-import { BrandLogo } from "@/app/components/brand-logo"
+import { BrandIcon } from "@/app/components/brand-logo"
 import { LazySearchCommand } from "@/app/components/lazy-search-command"
 import { useTheme } from "@/app/components/theme-provider"
 import { WalletControl } from "@/app/components/wallet-control"
@@ -115,9 +115,9 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
         prefetch={prefetchNavigation("/")}
         aria-label={t("Home")}
         title={t("Home")}
-        className="inline-flex shrink-0 items-center pe-2 xl:pe-3"
+        className="inline-flex shrink-0 items-center pe-2 xl:pe-3 [&_img]:h-[30px] [&_img]:w-auto"
       >
-        <BrandLogo large />
+        <BrandIcon />
       </Link>
 
       {/* Sandbox | chain mode. Its size is fixed (see NetworkModeSwitch), so a switch never moves what follows. */}

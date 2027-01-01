@@ -6,30 +6,27 @@ type BrandLogoProps = {
   mobileOnly?: boolean
   className?: string
   visibleFrom?: "xl"
-  /** 40px tall, drawn from the logo's own vector file, so it is sharp at any size. */
-  large?: boolean
 }
 
 const TRANSPARENT_PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
 
 const HEADER_WORDMARK_PATH = brandAsset("/avana-wordmark-h36.png")
 const HEADER_WORDMARK_SRCSET = `${HEADER_WORDMARK_PATH} 1x, ${brandAsset("/avana-wordmark-h72.png")} 2x, ${brandAsset("/avana-wordmark-h108.png")} 3x`
-const LARGE_WORDMARK_PATH = brandAsset("/avana-wordmark.svg")
 const HEADER_ICON_PATH = brandAsset("/avana-icon-32.png")
 const HEADER_ICON_SRCSET = `${HEADER_ICON_PATH} 1x, ${brandAsset("/avana-icon-64.png")} 2x, ${brandAsset("/avana-icon-96.png")} 3x`
 const SITE_NAME = "Avana"
 
-export function BrandLogo({ mobileOnly = false, className, visibleFrom, large = false }: BrandLogoProps) {
+export function BrandLogo({ mobileOnly = false, className, visibleFrom }: BrandLogoProps) {
   const img = (
     <img
-      src={large ? LARGE_WORDMARK_PATH : HEADER_WORDMARK_PATH}
-      srcSet={large ? undefined : HEADER_WORDMARK_SRCSET}
+      src={HEADER_WORDMARK_PATH}
+      srcSet={HEADER_WORDMARK_SRCSET}
       alt={`${SITE_NAME} logo`}
-      width={large ? 101 : 91}
-      height={large ? 40 : 36}
+      width={91}
+      height={36}
       loading="eager"
       fetchPriority="high"
-      className={cn(mobileOnly ? "h-[60px] w-auto" : large ? "h-10 w-auto" : "h-[36px] w-auto", "dark:brightness-0 dark:invert")}
+      className={cn(mobileOnly ? "h-[60px] w-auto" : "h-[36px] w-auto", "dark:brightness-0 dark:invert")}
     />
   )
   return (
