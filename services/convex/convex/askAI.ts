@@ -21,6 +21,7 @@ import { internalMutation, internalQuery, mutation, query, type MutationCtx, typ
 import { ASK_AI_CONFIG, ASK_AI_IMAGE_LIMITS, baseContentType, isAskAIFileType, isAskAIImageType } from "./lib/askAI/config"
 import { assertPageMarketsBounds, assertSandboxSnapshotBounds, knownTimeZone, pageMarketsValidator, sandboxSnapshotValidator } from "./lib/askAI/sandboxSnapshot"
 import { priceChartWidgetValidator } from "./lib/askAI/widgets"
+import { assertPageChartBounds, pageChartValidator } from "./lib/askAI/utilizationChart"
 import { askAIMentionsValidator, cleanMentions } from "./lib/askAI/mentions"
 import { answerPlanValidator } from "./lib/askAI/answerPlan"
 import { titleFromPrompt, UNNAMED_THREAD } from "./lib/askAI/threadTitle"
@@ -711,6 +712,8 @@ export const enqueueTurn = mutation({
     aaveData: v.optional(v.boolean()),
     sandboxSnapshot: v.optional(sandboxSnapshotValidator),
     pageMarkets: v.optional(pageMarketsValidator),
+    /** A market's line as its page draws it, when the question asks for that chart (lib/askAI/utilizationChart.ts). */
+    pageChart: v.optional(pageChartValidator),
     /** The Memory switch: true lets this answer draw on the asker's earlier chats. Chats are kept either way. */
     memory: v.optional(v.boolean()),
     imageStorageIds: v.optional(v.array(v.id("_storage"))),
@@ -721,7 +724,7 @@ export const enqueueTurn = mutation({
   },
   handler: async (
     ctx,
-    { threadId: openThreadId, newThread, network, prompt, clientRequestId, model, aaveData, sandboxSnapshot, pageMarkets, memory, imageStorageIds, imageNames, timeZone, mentions },
+    { threadId: openThreadId, newThread, network, prompt, clientRequestId, model, aaveData, sandboxSnapshot, pageMarkets, pageChart, memory, imageStorageIds, imageNames, timeZone, mentions },
   ) => {
     if ((openThreadId === undefined) === (newThread === undefined))
       throw askAIError("ASK_AI_GENERATION_FAILED", "A message goes to one chat, an open one or a new one")
@@ -759,6 +762,13 @@ export const enqueueTurn = mutation({
         assertPageMarketsBounds(pageMarkets)
       } catch (error) {
         throw askAIError("ASK_AI_GENERATION_FAILED", error instanceof Error ? error.message : "Market rows are invalid")
+      }
+    }
+    if (pageChart) {
+      try {
+        assertPageChartBounds(pageChart)
+      } catch (error) {
+        throw askAIError("ASK_AI_GENERATION_FAILED", error instanceof Error ? error.message : "Chart is invalid")
       }
     }
     // Checked before the cost gate, so a refused file never spends a message.
@@ -803,6 +813,7 @@ export const enqueueTurn = mutation({
       // A connected wallet's live positions ("wallet") are taken only from a turn signed in with a wallet: a guest's tab could otherwise send any figures as a wallet's real ones.
       ...(sandboxSnapshot && (sandboxSnapshot.source !== "wallet" || wallet) ? { sandboxSnapshot } : {}),
       ...(pageMarkets?.length ? { pageMarkets } : {}),
+      ...(pageChart ? { pageChart } : {}),
     })
     for (const image of images) {
       if (image.claimed) continue
@@ -920,7 +931,7 @@ async function startQueuedTurn(ctx: MutationCtx, turn: Doc<"askAITurns">) {
     const row = await ctx.db.query("askAIImages").withIndex("by_storage", (q) => q.eq("storageId", id)).first()
     attachments.push({ url, contentType: baseContentType(file.contentType), ...(row?.name ? { name: row.name } : {}) })
   }
-  const shot = (await turnSnapshot(ctx, turn)).sandboxSnapshot
+  const { sandboxSnapshot: shot, pageChart } = await turnSnapshot(ctx, turn)
   const timeZone = turn.timeZone ?? shot?.timeZone
   const slotId = (await ctx.db.get(turnId))?.slotId
   return {
@@ -946,11 +957,12 @@ async function startQueuedTurn(ctx: MutationCtx, turn: Doc<"askAITurns">) {
       : (turn.network ?? thread.network ?? legacyNetworkOf(thread.ownerSubject)),
     ...(knownTimeZone(timeZone) ? { timeZone: timeZone! } : {}),
     ...(turn.mentions?.length ? { mentions: turn.mentions } : {}),
+    ...(pageChart ? { pageChart } : {}),
   }
 }
 
-/** What a message may carry, for the page to send only what this backend takes: 2, the current snapshot; 3, market rows with a Loop's section, borrowed token and page address; 4, the network an open chat is asked from. */
-export const ASK_AI_SEND_SHAPE = 4
+/** What a message may carry, for the page to send only what this backend takes: 2, the current snapshot; 3, market rows with a Loop's section, borrowed token and page address; 4, the network an open chat is asked from; 5, a market's chart line (`pageChart`). */
+export const ASK_AI_SEND_SHAPE = 5
 
 export const ANSWER_RESTARTS = 1
 

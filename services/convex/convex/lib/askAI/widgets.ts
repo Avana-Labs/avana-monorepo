@@ -48,6 +48,8 @@ export type AskAiWidget =
       type: "price_chart"
       range: "1D" | "7D" | "30D" | "90D" | "1Y"
       currency: "usd"
+      /** "utilization": an Earn market's utilization in percent, as its Earn page draws it; absent, a price in dollars. */
+      metric?: "utilization"
       series: {
         symbol: string
         name: string
@@ -65,6 +67,7 @@ export const priceChartWidgetValidator = v.object({
   type: v.literal("price_chart"),
   range: v.union(v.literal("1D"), v.literal("7D"), v.literal("30D"), v.literal("90D"), v.literal("1Y")),
   currency: v.literal("usd"),
+  metric: v.optional(v.literal("utilization")),
   series: v.array(
     v.object({
       symbol: v.string(),

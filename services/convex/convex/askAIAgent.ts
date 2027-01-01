@@ -60,7 +60,8 @@ import {
   loopCardOn,
 } from "./lib/askAI/actionIntent"
 import { questionWords } from "./lib/askAI/quotes"
-import { asksRecentMove, loadPriceChart, priceChartArgsFromPrompt } from "./lib/askAI/priceChart"
+import { asksRecentMove, asksUtilizationChart, loadPriceChart, priceChartArgsFromPrompt } from "./lib/askAI/priceChart"
+import { utilizationChartSummary, utilizationChartWidget } from "./lib/askAI/utilizationChart"
 import { isValidPriceChartWidget, type AskAiWidget } from "./lib/askAI/widgets"
 import type { AskAiRun } from "./lib/askAI/modeRun"
 import { projectionDaysFromPrompt } from "./lib/askAI/projectionWindow"
@@ -237,6 +238,8 @@ type PreparedTurn = {
   network?: AskAINetworkName
   /** What the person picked with "@" in the input (lib/askAI/mentions.ts). */
   mentions?: AskAIMention[]
+  /** A market's line as its page draws it, sent by the tab for a chart of it (lib/askAI/utilizationChart.ts). */
+  pageChart?: import("./lib/askAI/utilizationChart").PageChart
 }
 
 /** How-and-who words about Avana inside a position question (liquidation, cooldown, fees, Umbrella, how it works). */
@@ -1138,6 +1141,18 @@ const turnRun = {
                   actionCardGuidance(facts, sandboxTurn, needsAmount && { unclear: false }, connected),
                 ].join(" ")
             : settled,
+        }
+      } else if (route.tools.includes("price_chart") && asksUtilizationChart(turn.prompt)) {
+        const widget = turn.pageChart ? utilizationChartWidget(turn.pageChart, Date.now()) : null
+        prefetched = {
+          toolName: "price_chart",
+          payload: widget,
+          modelContext: widget ? utilizationChartSummary(widget) : { message: "No utilization history was sent with this question." },
+          widgets: widget ? [widget] : [],
+          sources: widget ? [{ domain: "avana", title: "Avana utilization history", locator: "", kind: "market" }] : [],
+          guidance: widget
+            ? "The utilization chart is shown under the reply. In one or two sentences give the utilization over the range: the latest, the change in percentage points, and the low and high. Never list the points, and never call it a price."
+            : "No chart could be drawn: say in one sentence that the utilization history is not available right now and that they can try again in a minute.",
         }
       } else if (route.tools.includes("price_chart")) {
         const args = priceChartArgsFromPrompt(turn.prompt)

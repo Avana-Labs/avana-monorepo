@@ -5,7 +5,7 @@ import { HELD_ACTION_KINDS, actionAskFromPrompt, normalizeAskAIPrompt } from "./
 import { ASK_AI_CONFIG } from "./config"
 import { BORROW_WORDS, OWN_WORDS, RATE_WORDS, asksCostOrPay, asksBorrowPremium, asksSafestLp } from "./moneyWords"
 import { splitQuotedPrompt } from "./quotes"
-import { isPriceChartRequest } from "./priceChart"
+import { asksUtilizationChart, isPriceChartRequest } from "./priceChart"
 import { borrowAskOf, shocksFromPrompt } from "./sandboxSnapshot"
 import { portfolioCardFor } from "./cardPolicy"
 import { ASK_AI_PRICE_SYMBOLS, namesAaveProtocol } from "./symbols"
@@ -642,6 +642,8 @@ function routeQuestion(message: string): AskAITurnRoute {
     if (PLEDGEABLE_PATTERN.test(normalized) && !analysis) return { ...plan(["read_portfolio"], 2, "fast"), intent: "position" }
     if (ACTIVITY_PATTERN.test(normalized)) return { ...plan(["read_activity"], 2, "fast"), intent: "position" }
   }
+  // "Chart USDC utilization over 30 days": the Earn page's utilization line, which the asker's tab sends with the question.
+  if (asksUtilizationChart(normalized)) return { ...plan(["price_chart"], 2, "fast"), category: "defi_lending", intent: "chart" }
   // "Chart ETH", "ETH price last 30 days", "compare WBTC and cbBTC": a CoinGecko price chart, never a rate table.
   if (!namesAave && isPriceChartRequest(normalized) && asksProductRates(normalized))
     return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "comparison" }
