@@ -81,6 +81,7 @@ import { api, components, internal } from "./_generated/api"
 import { internalAction, type ActionCtx } from "./_generated/server"
 import type { FunctionArgs } from "convex/server"
 import { englishTopicTerms, numberedKnowledgeTool, searchAvanaKnowledge, searchAvanaKnowledgeTool } from "./askAIRag"
+import { AVANA_KNOWLEDGE_CHUNKS } from "./askAICorpus.generated"
 import { createCitationBook } from "./lib/askAI/citations"
 import { createThinkingClock } from "./lib/askAI/thinking"
 import { answerPlan, settledPlan } from "./lib/askAI/answerPlan"
@@ -276,6 +277,20 @@ export function languageNote(message: string): string {
   return isEnglishMessage(message)
     ? "LANGUAGE: the user's latest message is in English, so the whole answer is in English, even where earlier replies in this chat are in another language."
     : "LANGUAGE: answer in the language of the user's latest message alone, whatever language earlier messages and replies in this chat are in. A message that is only a name, a token or a number keeps the chat's language."
+}
+
+/** The docs' one answer on what Avana charges: every fee question is answered from it, so two chats never give the fee a different scope. */
+const FEE_FACT = AVANA_KNOWLEDGE_CHUNKS.find((chunk) => chunk.locator === "What fees does Avana charge?")?.text.replace(/^[^\n]*\n\n/, "")
+export const FEE_FACT_NOTE = FEE_FACT
+  ? `Avana's fee, as the docs state it: ${FEE_FACT} When the question is about fees, give the rate and the actions it applies to from this, in full, never a shorter list.`
+  : undefined
+
+/** A question about the other network ("my Sepolia positions" asked in the Sandbox): never answered with this network's figures. */
+export function otherNetworkNote(network: "sandbox" | "sepolia", prompt: string): string | undefined {
+  const other = network === "sandbox" ? /\bsepolia\b/i.test(prompt) && "Ethereum Sepolia" : /\bsandbox\b/i.test(prompt) && "the Sandbox"
+  if (!other) return undefined
+  const here = network === "sandbox" ? "the Sandbox" : "Ethereum Sepolia"
+  return `The question is about ${other}, and this chat reads ${here}. For their positions or figures there, say in one sentence that they switch the network at the top of the app to see ${other}, and list none of ${here}'s positions for it. A general question about ${other} is answered as asked.`
 }
 
 export const NEWS_NOTE =
@@ -1615,6 +1630,8 @@ const turnRun = {
           standingInstructions(turn.network ?? (turn.sandbox ? "sandbox" : "sepolia"), standingRead),
           prefetched ? prefetchedInstructions(prefetched) : toolContext,
           route.intent === "news" && !prefetched ? NEWS_NOTE : undefined,
+          /\bfees?\b/i.test(topicText) ? FEE_FACT_NOTE : undefined,
+          otherNetworkNote(turn.network ?? (turn.sandbox ? "sandbox" : "sepolia"), turn.prompt),
           modelProposes && asksSuggestedActions(turn.prompt) ? SUGGESTED_ACTION_NOTE : undefined,
           ...attachmentNotes(turn.attachments),
           mixedNote,

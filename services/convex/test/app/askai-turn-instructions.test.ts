@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest"
 import { ASK_AI_AGENT_INSTRUCTIONS, askAIAgentInstructions } from "../../convex/lib/askAI/agentInstructions"
 import { applyAskAITurnPreferences, routeAskAITurn } from "../../convex/lib/askAI/domainGate"
+import { FEE_FACT_NOTE, otherNetworkNote } from "../../convex/askAIAgent"
 
 const EVERY = { tools: true, aave: true, actions: true, stress: true }
 const PUBLIC = { tools: false, aave: false, actions: false, stress: false }
@@ -59,4 +60,20 @@ describe("the model tier a turn runs on", () => {
       expect(tier(prompt)).toBe("reasoning")
     },
   )
+})
+
+describe("one fact for a fee, one network for a figure", () => {
+  // One chat said the fee was for "borrowing and repaying", another "borrowing, swaps and Leverage".
+  it("answers every fee question from the docs' one statement of the fee, with every action it applies to", () => {
+    expect(FEE_FACT_NOTE).toContain("0.10%")
+    for (const action of ["lending", "borrowing", "repaying", "swaps", "pledging", "Leverage", "Umbrella"]) expect(FEE_FACT_NOTE).toContain(action)
+    expect(FEE_FACT_NOTE).not.toContain("Avana FAQ >")
+  })
+
+  // A Sepolia question asked in the Sandbox got a wall of Sandbox positions.
+  it("never answers a question about the other network with this network's positions", () => {
+    expect(otherNetworkNote("sandbox", "What are my Sepolia positions?")).toContain("list none of the Sandbox's positions")
+    expect(otherNetworkNote("sepolia", "Show my Sandbox portfolio")).toContain("list none of Ethereum Sepolia's positions")
+    expect(otherNetworkNote("sandbox", "What are my positions?")).toBeUndefined()
+  })
 })
