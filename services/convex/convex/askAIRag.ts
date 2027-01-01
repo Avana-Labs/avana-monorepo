@@ -54,12 +54,61 @@ const AVANA_SEARCH_STOPWORDS = new Set([
   "with",
 ])
 
-function corpusTerms(value: string) {
-  return value
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((term) => term.length >= 2 && !AVANA_SEARCH_STOPWORDS.has(term))
+/**
+ * The docs are in English: a question in another language finds the same passages through the English word for its
+ * topic ("frais" and "手续费" find the fees answer that "fees" finds). Scripts written without spaces are matched inside
+ * the question, the rest as whole words.
+ */
+const TOPIC_WORDS: ReadonlyArray<{ english: string[]; words: string[]; inside?: string[] }> = [
+  {
+    english: ["fees", "fee"],
+    words: ["tarifa", "tarifas", "comisión", "comision", "comisiones", "frais", "commission", "commissions", "gebühr", "gebühren", "taxa", "taxas", "commissione", "commissioni", "tariffa", "tariffe", "ücret", "ücretler", "komisyon", "комиссия", "комиссии", "комиссию", "biaya", "phí", "opłata", "opłaty", "kosten", "vergoeding"],
+    inside: ["手续费", "费用", "手數料", "手数料", "수수료", "رسوم", "عمولة", "शुल्क", "ค่าธรรมเนียม"],
+  },
+  {
+    english: ["rewards", "ava", "points"],
+    words: ["recompensa", "recompensas", "récompense", "récompenses", "belohnung", "belohnungen", "prämien", "ricompensa", "ricompense", "premi", "ödül", "ödüller", "награда", "награды", "hadiah", "thưởng", "nagrody", "beloningen", "puntos", "pontos", "punti", "punkte"],
+    inside: ["奖励", "獎勵", "積分", "积分", "報酬", "リワード", "ポイント", "보상", "포인트", "مكافآت", "รางวัล"],
+  },
+  {
+    english: ["liquidation"],
+    words: ["liquidación", "liquidacion", "liquidation", "liquidazione", "liquidação", "liquidacao", "ликвидация", "tasfiye", "likuidasi", "likwidacja"],
+    inside: ["清算", "強制決済", "청산", "تصفية"],
+  },
+  {
+    english: ["health", "factor"],
+    words: ["salud", "santé", "gesundheitsfaktor", "saúde", "salute", "здоровья", "sağlık"],
+    inside: ["健康因子", "ヘルスファクター", "건강", "عامل الصحة"],
+  },
+  {
+    english: ["cooldown", "umbrella"],
+    words: ["enfriamiento", "refroidissement", "abkühlung", "resfriamento", "raffreddamento", "охлаждения"],
+    inside: ["冷却", "クールダウン", "쿨다운"],
+  },
+]
+
+/** The English topic words a question in another language stands for. */
+export function englishTopicTerms(value: string): string[] {
+  const text = value.toLowerCase()
+  const words = new Set(text.split(/[^\p{L}\p{N}]+/u))
+  return TOPIC_WORDS.flatMap((topic) =>
+    topic.words.some((word) => words.has(word)) || (topic.inside ?? []).some((word) => text.includes(word)) ? topic.english : [],
+  )
 }
+
+function corpusTerms(value: string) {
+  return [
+    ...value
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((term) => term.length >= 2 && !AVANA_SEARCH_STOPWORDS.has(term)),
+    ...englishTopicTerms(value),
+  ]
+}
+
+/** A short term ("ava", "lp", "hf") is matched as a word: inside "Avana" it matched every passage and found none. */
+const holds = (haystack: string, term: string) =>
+  term.length > 3 ? haystack.includes(term) : new RegExp(`(?<![\\p{L}\\p{N}])${term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "u").test(haystack)
 
 /** Fast local retrieval over the generated authoritative Avana corpus. */
 export function searchAvanaCorpus(query: string, limit: number = ASK_AI_CONFIG.ragResultLimit): AvanaSearchResult {
@@ -69,8 +118,8 @@ export function searchAvanaCorpus(query: string, limit: number = ASK_AI_CONFIG.r
   const ranked = AVANA_KNOWLEDGE_CHUNKS.map((chunk, index) => {
     const title = `${chunk.sourceTitle} ${chunk.locator}`.toLowerCase()
     const text = chunk.text.toLowerCase()
-    const matchedTerms = terms.filter((term) => title.includes(term) || text.includes(term))
-    const titleMatches = matchedTerms.filter((term) => title.includes(term)).length
+    const matchedTerms = terms.filter((term) => holds(title, term) || holds(text, term))
+    const titleMatches = matchedTerms.filter((term) => holds(title, term)).length
     const phraseBoost = normalizedQuery.length >= 8 && text.includes(normalizedQuery) ? 8 : 0
     return { chunk, index, score: matchedTerms.length * 3 + titleMatches * 2 + phraseBoost }
   })

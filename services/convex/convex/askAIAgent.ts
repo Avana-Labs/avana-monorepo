@@ -80,7 +80,7 @@ import { DEFAULT_FEE_RULES, type FeeRules } from "./lib/fees"
 import { api, components, internal } from "./_generated/api"
 import { internalAction, type ActionCtx } from "./_generated/server"
 import type { FunctionArgs } from "convex/server"
-import { numberedKnowledgeTool, searchAvanaKnowledge, searchAvanaKnowledgeTool } from "./askAIRag"
+import { englishTopicTerms, numberedKnowledgeTool, searchAvanaKnowledge, searchAvanaKnowledgeTool } from "./askAIRag"
 import { createCitationBook } from "./lib/askAI/citations"
 import { createThinkingClock } from "./lib/askAI/thinking"
 import { answerPlan, settledPlan } from "./lib/askAI/answerPlan"
@@ -985,8 +985,10 @@ const turnRun = {
       stopWhen: stepCountIs(ASK_AI_CONFIG.maxToolSteps),
       tools: turnTools,
     })
+    // The question with the English word for its topic: the same docs answer it in every language ("frais" reads the fees answer).
+    const topicText = [turn.prompt, ...englishTopicTerms(turn.prompt)].join(" ")
     const explainDocs =
-      PROTOCOL_EXPLAIN_PATTERN.test(turn.prompt) && !route.tools.some((tool) => ACTION_TOOL_NAMES.has(tool))
+      PROTOCOL_EXPLAIN_PATTERN.test(topicText) && !route.tools.some((tool) => ACTION_TOOL_NAMES.has(tool))
         ? searchAvanaKnowledge(turn.prompt, 3).then(citations.cite)
         : undefined
     // Every turn's whole position snapshot, read beside the turn's own data whatever its route or language ("Analyze my positions" said "Earn: No positions returned" beside 9 deposits; two-part questions lost the health factor).
@@ -1512,7 +1514,7 @@ const turnRun = {
       } else if (
         route.tools.includes("search_avana_knowledge") ||
         // A turn routed to no tool that still names an Avana product reads the docs: never "I can't speak to that" when the docs say it.
-        (route.tools.length === 0 && AVANA_PRODUCT_WORDS.test(turn.prompt))
+        (route.tools.length === 0 && AVANA_PRODUCT_WORDS.test(topicText))
       ) {
         const payload = citations.cite(await searchAvanaKnowledge(turn.prompt))
         prefetched = {

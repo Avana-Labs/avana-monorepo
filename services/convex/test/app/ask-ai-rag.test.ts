@@ -62,4 +62,25 @@ describe("Ask AI RAG availability", () => {
     expect(uniswap.entries.length).toBeGreaterThan(0)
     expect(uniswap.text).toMatch(/Uniswap v3/i)
   })
+
+  // In English the fee was 0.10%; asked in Spanish or French, "I don't have the fee here".
+  test.each([
+    "What fees does Avana charge?",
+    "¿Cuál es la comisión de Avana?",
+    "Quels sont les frais sur Avana ?",
+    "Welche Gebühren verlangt Avana?",
+    "Avana 的手续费是多少？",
+    "Avanaの手数料はいくらですか？",
+  ])("finds the same fees answer in any language: %s", (question) => {
+    const found = searchAvanaCorpus(question, 3)
+    expect(found.entries.map((entry) => entry.text).join("\n")).toContain("0.10%")
+  })
+
+  test.each(["What is AVA for?", "¿Para qué sirven las recompensas AVA?", "À quoi servent les récompenses AVA ?", "AVA 奖励有什么用？"])(
+    "finds what AVA is in any language: %s",
+    (question) => {
+      const found = searchAvanaCorpus(question, 6)
+      expect(found.entries.some((entry) => /What is AVA/.test(entry.text))).toBe(true)
+    },
+  )
 })
