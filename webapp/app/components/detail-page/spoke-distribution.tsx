@@ -28,6 +28,7 @@ import {
 } from "@/app/lib/ui/detail-table"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
+import { FitText } from "@/app/lib/ui/fit-text"
 import { VenueIcon } from "@/app/portfolio-2/tabs/group-primitives"
 import { PhoneFigureColumnCell, PhoneFigureColumnHeader } from "@/app/components/market-table-primitives"
 import { umbrellaCoverUsd } from "./umbrella-hub-supply"
@@ -38,6 +39,11 @@ type PhoneFigure = "borrowed" | "share" | "drawCap" | "utilization"
 const NAME_LINE = "block min-w-0 truncate"
 const NAME_LINK = cn(NAME_LINE, "tap-area-y relative text-foreground underline-offset-4 [--tap-min:24px] hover:underline")
 const CAPTION_LINE = cn(NAME_LINE, "mt-0.5 text-[12px] leading-4 text-muted-foreground")
+
+/** A Loop Spoke's markets in short: the first and how many more ("USDC / USDT +5"), or the one market. */
+export function loopMarketsShort(markets: readonly string[]): string {
+  return markets.length > 1 ? `${markets[0]} +${markets.length - 1}` : (markets[0] ?? "")
+}
 
 export type SpokeDistributionRow = {
   spoke: string
@@ -156,8 +162,9 @@ export function SpokeDistributionSection({
                         </span>
                       )}
                       {row.loop && row.loopMarkets?.length ? (
-                        <span className={CAPTION_LINE} title={row.loopMarkets.join(", ")}>
-                          {row.loopMarkets.join(", ")}
+                        // Every market where it fits, else the first and how many more ("USDC / USDT +5"), never cut.
+                        <span title={row.loopMarkets.join(", ")} className="block min-w-0">
+                          <FitText text={row.loopMarkets.join(", ")} short={loopMarketsShort(row.loopMarkets)} className={CAPTION_LINE} />
                         </span>
                       ) : row.other ? (
                         <span className={CAPTION_LINE}>{t("Not listed on Borrow")}</span>
