@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { memo, useCallback, useEffect, useMemo, useState } from "react"
 import { RowMoreMenu, type RowMoreItem } from "@/app/components/row-more-menu"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
+import { resolveLendMarketId } from "@/app/lib/lend-system/market-ids"
 import {
   TableWalletBalanceCell,
   repayDebtHref,
@@ -402,7 +403,7 @@ function AssetRowView({
   )
 }
 
-function lendRowMenu(
+export function lendRowMenu(
   t: (key: string) => string,
   wallet: ReturnType<typeof useDetailWalletBalances>,
   symbol: string,
@@ -411,8 +412,12 @@ function lendRowMenu(
 ): RowMoreItem[] {
   const debt = wallet.debtIn(symbol)
   const swap = swapFromHref(symbol, "/earn")
+  // Withdraw only with a deposit here, as the phone bar's Manage: a guest or an empty wallet has nothing to take out.
+  const deposited = wallet.hasDeposit(marketId) || wallet.hasDeposit(resolveLendMarketId(marketId))
   return [
-    { label: t("Withdraw"), icon: "withdraw", href: actionPagePath("lend", "withdraw", { market: marketId, return: "/earn" }) },
+    ...(deposited
+      ? [{ label: t("Withdraw"), icon: "withdraw", href: actionPagePath("lend", "withdraw", { market: marketId, return: "/earn" }) }]
+      : []),
     ...(debt ? [{ label: `${t("Repay")} ${symbol}`, icon: "repay", href: repayDebtHref(debt, "/earn") }] : []),
     { label: t("View details"), icon: "view", href: detailHref, group: "navigate" },
     ...(swap ? [{ label: `${t("Swap")} ${symbol}`, icon: "swap", group: "navigate" as const, href: swap }] : []),

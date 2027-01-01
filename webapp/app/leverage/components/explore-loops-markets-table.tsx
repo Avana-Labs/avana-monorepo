@@ -832,7 +832,9 @@ function useLoopPositionItems(row: LoopRow): RowMoreItem[] {
   const looped = positions?.find(
     (position) => position.marketSlug === row.poolSlug && !position.unpledged && position.debtValueUsd > 0,
   )
-  const params = { market: loopRowMarketId(row), ...(looped ? { position: looped.id } : {}), return: "/leverage" }
+  // Deleverage and Close act on an open loop in this pool: a guest or a wallet with none is never offered them, as the phone bar's Manage.
+  if (!looped) return []
+  const params = { market: loopRowMarketId(row), position: looped.id, return: "/leverage" }
   return [
     { label: t("Deleverage"), icon: "deleverage", href: actionPagePath("loop", "deleverage", params) },
     { label: t("Close"), icon: "close", href: actionPagePath("loop", "close", params) },
