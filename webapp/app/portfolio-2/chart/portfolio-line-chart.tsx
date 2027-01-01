@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent, type ReactNode } from "react"
 import { CHART_DOT_GRID_CLASS } from "@/app/components/charts/dot-grid"
-import { monotoneLinePath } from "@/app/components/charts/hero-area-chart"
 import { HERO_CHART_FILL_OPACITY } from "@/app/components/charts/hero-chart-style"
 import type { ChartPoint } from "@/app/components/charts/types"
 import { formatDate } from "@/app/lib/format"
@@ -72,6 +71,17 @@ function nearest<T extends { time: number }>(points: readonly T[], time: number)
 /** Each line on its own height, the balance, Borrowed and the health factor, so each one's moves show. */
 const heightGroup = (line: PortfolioChartLine) => (line.area ? "balance" : line.scale)
 
+/**
+ * The least change that fills a line's height: 2% of a dollar line's value, half a point of health factor. A smaller
+ * move, like a day's interest on a loan, stays a small move instead of a climb across the card.
+ */
+const leastSpan = (group: string, low: number, high: number) => (group === "ratio" ? 0.5 : Math.abs((low + high) / 2) * 0.02)
+
+/** Straight from point to point, as the value moved: a curve would overshoot each step into a bump that never happened. */
+function straightPath(points: readonly { x: number; y: number }[]): string {
+  return points.map((point, index) => `${index ? "L" : "M"} ${point.x.toFixed(2)} ${point.y.toFixed(2)}`).join(" ")
+}
+
 /** Every line laid out in the plot's box. With no value axis, the tooltip gives every value. */
 export function plotPortfolioLines(lines: readonly PortfolioChartLine[], width: number, height: number, top = TOP) {
   const sorted = lines.map((line) => ({
@@ -89,8 +99,14 @@ export function plotPortfolioLines(lines: readonly PortfolioChartLine[], width: 
   for (const group of new Set(sorted.map(({ line }) => heightGroup(line)))) {
     const values = sorted.filter(({ line }) => heightGroup(line) === group).flatMap(({ points }) => points.map((point) => point.value))
     if (!values.length) continue
-    const low = Math.min(...values)
-    const high = Math.max(...values)
+    let low = Math.min(...values)
+    let high = Math.max(...values)
+    const least = leastSpan(group, low, high)
+    if (high - low < least) {
+      const middle = (low + high) / 2
+      low = middle - least / 2
+      high = middle + least / 2
+    }
     // Each line fills its own height, so a day's moves show; a flat line sits in the middle, and Borrowed keeps more
     // air, off the card's edge.
     const pad = high > low ? (high - low) * (group === "usd" ? 0.3 : 0.1) : Math.max(1, Math.abs(high) * 0.5)
@@ -103,7 +119,7 @@ export function plotPortfolioLines(lines: readonly PortfolioChartLine[], width: 
       x: ((point.time - minTime) / span) * plotWidth,
       y: top + ((max - point.value) / (max - min)) * plotHeight,
     }))
-    return { line, points: xy, path: monotoneLinePath(xy) }
+    return { line, points: xy, path: straightPath(xy) }
   })
   return { plotted, minTime, span, plotTop: top, plotBottom: top + plotHeight }
 }
@@ -198,9 +214,6 @@ export function PortfolioLineChart({
       return next
     })
 
-  const last = plotted[0]?.points.at(-1)
-  const lead = plotted[0]?.line
-
   return (
     // From lg the plot and its legend sit at the card's foot, so the legend lines up with the Overview's last row.
     <div className="flex flex-1 flex-col lg:justify-end">
@@ -271,16 +284,22 @@ export function PortfolioLineChart({
                 <circle key={row.id} cx={tip.x} cy={row.y} r="3.5" fill={row.color} stroke="hsl(var(--background))" strokeWidth="1.5" />
               ))}
             </g>
-          ) : last && lead ? (
-            // The balance's live end pulses, as on the market charts.
-            <g aria-hidden="true" data-testid="portfolio2-live-dot">
-              <circle cx={last.x} cy={last.y} fill={lead.color} opacity="0.45">
-                <animate attributeName="r" values="4;14" dur="1.6s" repeatCount="indefinite" />
-                <animate attributeName="opacity" values="0.5;0" dur="1.6s" repeatCount="indefinite" />
-              </circle>
-              <circle cx={last.x} cy={last.y} r="3.5" fill={lead.color} stroke="hsl(var(--background))" strokeWidth="1.5" />
-            </g>
-          ) : null}
+          ) : (
+            // Every line is live, so each one's end pulses, as on the market charts.
+            plotted.map(({ line, points }) => {
+              const end = points.at(-1)
+              if (!end) return null
+              return (
+                <g key={line.id} aria-hidden="true" data-testid="portfolio2-live-dot">
+                  <circle cx={end.x} cy={end.y} fill={line.color} opacity="0.45">
+                    <animate attributeName="r" values="4;14" dur="1.6s" repeatCount="indefinite" />
+                    <animate attributeName="opacity" values="0.5;0" dur="1.6s" repeatCount="indefinite" />
+                  </circle>
+                  <circle cx={end.x} cy={end.y} r="3.5" fill={line.color} stroke="hsl(var(--background))" strokeWidth="1.5" />
+                </g>
+              )
+            })
+          )}
         </svg>
         {tip && tip.rows.length ? (
           <div
