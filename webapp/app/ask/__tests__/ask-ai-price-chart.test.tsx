@@ -44,7 +44,7 @@ describe("Ask AI price chart", () => {
     expect(link).toHaveAttribute("target", "_blank")
     expect(link.getAttribute("rel")).toContain("noopener")
     expect(screen.getByText("Data: CoinGecko")).toBeInTheDocument()
-    expect(screen.getByRole("img", { name: "ETH price over 30D" })).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "ETH price over 1M" })).toBeInTheDocument()
     // Dollar axis labels.
     expect(within(screen.getByTestId("ask-ai-price-axis")).getAllByText(/^\$/).length).toBeGreaterThan(0)
   })
@@ -62,7 +62,7 @@ describe("Ask AI price chart", () => {
     // A 0% day stays on the line: the change is from it (0 → 35.90).
     expect(screen.getByTestId("ask-ai-price-change")).toHaveTextContent("+35.90 pp")
     expect(screen.getByText("Data: Avana")).toBeInTheDocument()
-    expect(screen.getByRole("img", { name: "USDC utilization over 30D" })).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "USDC utilization over 1M" })).toBeInTheDocument()
     expect(screen.queryByRole("link", { name: /Open in TradingView/ })).toBeNull()
     expect(within(screen.getByTestId("ask-ai-price-axis")).getAllByText(/%$/).length).toBeGreaterThan(0)
   })
@@ -86,7 +86,7 @@ describe("Ask AI price chart range tabs", () => {
     // 3200 → 3360 is +5%, and the footer names the new line's source.
     expect(screen.getByTestId("ask-ai-price-change")).toHaveTextContent("+5.00%")
     expect(screen.getByText("Data: DefiLlama")).toBeInTheDocument()
-    expect(screen.getByRole("img", { name: "ETH price over 7D" })).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "ETH price over 1W" })).toBeInTheDocument()
     // Back to the answer's own range: no read, its own line.
     fireEvent.click(screen.getByRole("tab", { name: "1M" }))
     expect(read).toHaveBeenCalledTimes(1)
@@ -108,7 +108,8 @@ describe("Ask AI price chart range tabs", () => {
     const usdc: AskAIPriceChartData = { ...eth, metric: "utilization", series: [{ ...eth.series[0]!, symbol: "USDC", coingeckoId: "", source: "Avana" }] }
     render(<AskAIPriceChart widget={usdc} />)
     expect(screen.queryAllByRole("tab")).toHaveLength(0)
-    expect(screen.getByText("30D")).toBeInTheDocument()
+    // Named as the app's range tabs name it.
+    expect(screen.getByText("1M")).toBeInTheDocument()
   })
 
   it("reads a range once, and never keeps a line that is missing or short", async () => {

@@ -301,7 +301,7 @@ export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
           <ChartRangeSelector activeRange={tabOf(pending ?? range)} onRangeChange={choose} ranges={tabs} />
         ) : (
           <span className="rounded-full border border-border px-2 py-0.5 text-[12px] font-medium tabular-nums text-muted-foreground">
-            {widget.range}
+            {t(tabOf(widget.range))}
           </span>
         )
       }
@@ -355,10 +355,10 @@ export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
             role="img"
             aria-label={
               utilization
-                ? t("{symbol} utilization over {range}").replace("{symbol}", series[0]!.symbol).replace("{range}", range)
+                ? t("{symbol} utilization over {range}").replace("{symbol}", series[0]!.symbol).replace("{range}", t(tabOf(range)))
                 : compare
-                ? t("Price change of {symbols} over {range}").replace("{symbols}", series.map((s) => s.symbol).join(", ")).replace("{range}", range)
-                : t("{symbol} price over {range}").replace("{symbol}", series[0]!.symbol).replace("{range}", range)
+                ? t("Price change of {symbols} over {range}").replace("{symbols}", series.map((s) => s.symbol).join(", ")).replace("{range}", t(tabOf(range)))
+                : t("{symbol} price over {range}").replace("{symbol}", series[0]!.symbol).replace("{range}", t(tabOf(range)))
             }
             className="size-full overflow-visible"
             viewBox={`0 0 ${width} ${HEIGHT}`}
