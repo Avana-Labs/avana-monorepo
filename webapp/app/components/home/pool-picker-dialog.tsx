@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 import { venueIdentity } from "@/app/lib/detail-page/identity-tones"
 import { formatLpPoolDetail } from "@/app/lib/lend-system/market-labels"
 import { lpPickerLabel } from "@/app/lib/lend-system/lp-picker-label"
+import { usePoolRangeKey } from "@/app/lib/lend-system/use-pool-range"
 import type { PoolDialogMode } from "./types"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
@@ -43,6 +44,7 @@ export function PoolPickerDialog({
   browseHref?: string
 }) {
   const { exact } = useCurrency()
+  const rangeOf = usePoolRangeKey(open)
   const { t } = useTranslation()
   const guest = useTransactAccess() === "guest"
   const opener = useRef<HTMLElement | null>(null)
@@ -69,7 +71,7 @@ export function PoolPickerDialog({
     const status = getHealthStatus(hf)
     const sharedCredit = !isWallet && pool.ownCollateralUsd === 0 && pool.collateralUsd > 0
     // Two short lines, never cut.
-    const label = lpPickerLabel({ name: pool.name, venue: pool.venue, feeTier: pool.category })
+    const label = lpPickerLabel({ name: pool.name, venue: pool.venue, feeTier: pool.category, range: rangeOf(pool.id) })
     // A pool whose hook sets its fee says so: it read as a second copy of the plain pool of its pair.
     const detail = [formatLpPoolDetail(label.detail, t), row.dynamicFee ? t("Dynamic fee") : ""].filter(Boolean).join(" · ")
     const venueLogo = venueIdentity(pool.venue).logoSrc

@@ -9,15 +9,20 @@ import { ActionTokenPairIcon } from "@/app/components/action-page/action-token-i
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { lpPickerLabel } from "@/app/lib/lend-system/lp-picker-label"
+import { usePoolRangeKey } from "@/app/lib/lend-system/use-pool-range"
 import { formatLpPoolDetail } from "@/app/lib/lend-system/market-labels"
 import { venueIdentity } from "@/app/lib/detail-page/identity-tones"
 import { cn } from "@/lib/utils"
 import { PillChevron, assetPillClass } from "@/app/components/action-page/asset-pill"
 
 /** The pool's venue and fee tier as its picker row reads it ("v3 · 0.01%" with the venue's logo), so two pools of one pair never look alike. */
-export function PoolVenueAside({ pool }: { pool: Pick<HomeCollateralPool, "name" | "venue" | "feeTier" | "category"> }) {
+export function PoolVenueAside({ pool }: { pool: Pick<HomeCollateralPool, "id" | "name" | "venue" | "feeTier" | "category"> }) {
   const { t } = useTranslation()
-  const detail = formatLpPoolDetail(lpPickerLabel({ name: pool.name, venue: pool.venue, feeTier: pool.feeTier || pool.category }).detail, t)
+  const rangeOf = usePoolRangeKey()
+  const detail = formatLpPoolDetail(
+    lpPickerLabel({ name: pool.name, venue: pool.venue, feeTier: pool.feeTier || pool.category, range: rangeOf(pool.id) }).detail,
+    t,
+  )
   if (!detail) return null
   return (
     <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] leading-5 text-muted-foreground" data-testid="pool-venue">

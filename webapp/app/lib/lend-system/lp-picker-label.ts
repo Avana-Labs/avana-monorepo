@@ -5,6 +5,8 @@ export function lpPickerLabel(input: {
   name: string
   venue: string | null | undefined
   feeTier?: string | null
+  /** A band market's range ("Full range"), as the Portfolio rows pass it. */
+  range?: string | null
 }): LpPoolLabel {
   return lpPoolLabel(input)
 }
