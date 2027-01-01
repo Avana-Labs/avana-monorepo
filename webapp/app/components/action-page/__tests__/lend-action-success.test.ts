@@ -108,7 +108,7 @@ describe("the full withdraw receipt", () => {
   })
 })
 
-// The same rule for a deposit: its receipt dropped the balance, Wallet balance, Market and Lifetime earnings.
+// The same rule for a deposit: its receipt dropped the balance, Wallet balance, Market and Interest earned.
 describe("the deposit receipt", () => {
   const preview = {
     intent: { id: "deposit" },
@@ -130,7 +130,7 @@ describe("the deposit receipt", () => {
 
   it("keeps the review's rows in its order, each where it ended, the premium under the APY only", () => {
     const rows = lendReceiptRows(review)
-    expect(rows.map((row) => row.label)).toEqual(["Net balance", "Wallet balance", "Market", "Lifetime earnings"])
+    expect(rows.map((row) => row.label)).toEqual(["Net balance", "Wallet balance", "Market", "Interest earned"])
     expect(rows[0]!.value).toContain("54,607.51 USDT")
     expect(rows[1]!.value).toContain("USDT")
     expect(rows[1]!.value).not.toContain("→")

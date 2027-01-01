@@ -254,7 +254,7 @@ export function mapLendDepositPreviewToActionUi(
             ]
           : []),
         ...(afterEarned >= A_CENT
-          ? [{ id: "total-earned", label: "Lifetime earnings", value: formatActionUsd(afterEarned, { exact: true }) }]
+          ? [{ id: "total-earned", label: "Interest earned", value: formatActionUsd(afterEarned, { exact: true }) }]
           : []),
       ]),
     ],
