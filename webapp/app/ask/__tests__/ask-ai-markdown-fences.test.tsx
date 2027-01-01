@@ -30,3 +30,24 @@ describe("a chart the reply writes as code", () => {
     expect(container.querySelectorAll("p")).toHaveLength(1)
   })
 })
+
+// A table asked for came as a list, its figures on a line under each name.
+describe("a table the reply writes", () => {
+  it("is a table, its figures in their own columns", () => {
+    render(<AskAIMarkdown text={"| Market | APY | Deposits |\n| --- | --- | --- |\n| GHO | 4.06% | $68.06M |\n| USDC | 3.63% | $47.82M |"} />)
+    const table = screen.getByRole("table")
+    expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Market", "APY", "Deposits"])
+    expect(screen.getAllByTestId("ask-ai-table-row")).toHaveLength(2)
+    expect(table).toHaveTextContent("GHO4.06%$68.06M")
+  })
+
+  it("is a table whose cells wrap when they hold words", () => {
+    render(
+      <AskAIMarkdown
+        text={"| Step | What happens |\n| --- | --- |\n| Deposit | Your GHO goes into the Earn market and starts earning at once, paid every block |\n| Withdraw | You take it back whenever the market has the room |"}
+      />,
+    )
+    expect(screen.getByTestId("ask-ai-text-table")).toBeInTheDocument()
+    expect(screen.getAllByRole("cell")).toHaveLength(4)
+  })
+})

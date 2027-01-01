@@ -5,7 +5,8 @@ import Link from "next/link"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { safeAskAIUrl } from "@/convex/lib/askAI/sources"
-import { AskCard, AskCardRow, marketIcons } from "./ask-ai-card"
+import { AskCardIcons, marketIcons } from "./ask-ai-card"
+import { AskAIFitTable } from "./ask-ai-fit-table"
 import { currentHref } from "@/app/lib/stored-links"
 import { readActionAddress } from "@/app/lib/action-system/action-words"
 import { ASK_AI_ENTER_CLASS } from "./ask-ai-enter"
@@ -87,56 +88,70 @@ export function figureColumns(rows: string[][], count: number): number[] {
 const LONGEST_CELL = 48
 export const holdsLongText = (rows: string[][]): boolean => rows.some((cells) => cells.slice(1).some((cell) => cell.length > LONGEST_CELL))
 
+/** A row's name: its market's icons and link when the answer linked the market it names. */
+function TableRowName({ name, href }: { name: string; href?: string }) {
+  if (!href) return <span className="block truncate">{name}</span>
+  return (
+    <Link href={href} className="flex min-w-0 items-center gap-2 text-primary underline-offset-2 hover:underline">
+      <AskCardIcons symbols={marketIcons(name)} hug />
+      <span className="min-w-0 truncate">{name}</span>
+    </Link>
+  )
+}
+
+/**
+ * A table the answer wrote, drawn as a table. Figures only: the reply's own fitted table, which drops to one figure
+ * and a menu on a narrow screen. Words in the cells: a plain table whose cells wrap, so it never runs off a phone.
+ */
 function MarkdownTable({ node, live = false }: { node?: HastNode; live?: boolean }) {
   const { columns, rows, links } = markdownTableRows(node)
   if (columns.length < 2) return null
-  if (holdsLongText(rows))
+  const figures = figureColumns(rows, columns.length)
+  if (figures.length === columns.length - 1 && !holdsLongText(rows))
     return (
-      <dl className={cn("my-4 space-y-3", live && ASK_AI_ENTER_CLASS)} data-testid="ask-ai-text-rows">
-        {rows.map((cells, index) => (
-          <div key={`md-row-${index}`}>
-            <dt className="font-semibold">
-              {links[index] ? (
-                <Link href={links[index]!} className="text-primary underline underline-offset-2">
-                  {cells[0] ?? ""}
-                </Link>
-              ) : (
-                (cells[0] ?? "")
-              )}
-            </dt>
-            {cells.slice(1).map((cell, column) =>
-              cell ? <dd key={column}>{columns.length > 2 ? `${columns[column + 1] ?? ""}: ${cell}` : cell}</dd> : null,
-            )}
-          </div>
-        ))}
-      </dl>
+      <AskAIFitTable
+        variant="prose"
+        className={cn("my-4", live && ASK_AI_ENTER_CLASS)}
+        columns={columns}
+        contentKey={rows.map((cells) => cells.join("|")).join("\n")}
+        rightFigures={figures}
+        rows={rows.map((cells, index) => ({
+          id: `md-row-${index}`,
+          testId: "ask-ai-table-row",
+          name: <TableRowName name={cells[0] ?? ""} href={links[index]} />,
+          figures: columns.slice(1).map((_, at) => cells[at + 1] || "—"),
+        }))}
+      />
     )
   return (
-    <AskCard
-      className={cn("my-4", live && ASK_AI_ENTER_CLASS)}
-      testId="ask-ai-table-card"
-      title={columns[0]}
-      // A column name like the one beside it: small and grey on the same line, never the reply's heading style.
-      titleClassName="!m-0 !text-[12px] !font-medium !leading-5 !text-muted-foreground"
-      aside={<span className="text-[12px]">{columns[1]}</span>}
-    >
-      <div className="flex flex-col gap-0.5">
-        {rows.map((cells, index) => (
-          <AskCardRow
-            key={`md-row-${index}`}
-            testId="ask-ai-table-row"
-            icons={links[index] ? marketIcons(cells[0] ?? "") : undefined}
-            title={cells[0] ?? ""}
-            subtitle={columns
-              .slice(2)
-              .flatMap((column, at) => (cells[at + 2] ? [`${column} ${cells[at + 2]}`] : []))
-              .join(" / ")}
-            metric={cells[1]}
-            href={links[index]}
-          />
-        ))}
-      </div>
-    </AskCard>
+    <div className={cn("my-4 max-w-full overflow-x-auto", live && ASK_AI_ENTER_CLASS)} data-testid="ask-ai-text-table">
+      <table dir="auto" className="w-full border-separate border-spacing-0 text-start text-[14px] leading-5">
+        <thead>
+          <tr className="[&>th]:border-b [&>th]:border-border [&>th]:pb-2 [&>th]:pe-3 [&>th]:pt-1 [&>th]:text-start [&>th]:align-bottom [&>th]:font-medium [&>th]:text-foreground [&>th:last-child]:pe-0">
+            {columns.map((column, index) => (
+              <th key={index} scope="col">
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((cells, index) => (
+            <tr
+              key={`md-row-${index}`}
+              data-testid="ask-ai-table-row"
+              className="[&>td]:border-t [&>td]:border-border/50 [&>td]:py-2.5 [&>td]:pe-3 [&>td]:align-top [&>td]:[overflow-wrap:anywhere] [&>td:last-child]:pe-0 [&:first-child>td]:border-t-0"
+            >
+              {columns.map((_, at) => (
+                <td key={at} className={cn(at === 0 ? "font-medium text-foreground" : "text-foreground", figures.includes(at - 1) && "tabular-nums")}>
+                  {at === 0 && links[index] ? <TableRowName name={cells[0] ?? ""} href={links[index]} /> : cells[at] || (at === 0 ? "" : "—")}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 
