@@ -100,6 +100,7 @@ const dict: TranslationDictionary = {
   "Read your Aave positions": "သင့် Aave ပိုင်ဆိုင်မှုများ ဖတ်ခဲ့သည်",
   "Previewed it on Aave": "Aave တွင် ကြိုကြည့်ခဲ့သည်",
   "Searched the web": "ဝဘ်တွင် ရှာခဲ့သည်",
+  "Searching the web": "ဝဘ်တွင် ရှာနေသည်",
   "Thinking…": "စဉ်းစားနေသည်…",
   "Working it out…": "တွက်ချက်နေသည်…",
   "Still thinking…": "စဉ်းစားနေဆဲ…",

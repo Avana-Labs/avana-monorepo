@@ -100,6 +100,7 @@ const dict: TranslationDictionary = {
   "Read your Aave positions": "讀取了您的 Aave 部位",
   "Previewed it on Aave": "在 Aave 上預覽",
   "Searched the web": "搜尋了網路",
+  "Searching the web": "正在搜尋網路",
   "Thinking…": "思考中…",
   "Working it out…": "正在分析…",
   "Still thinking…": "還在思考…",

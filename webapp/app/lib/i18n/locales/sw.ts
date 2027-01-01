@@ -100,6 +100,7 @@ const dict: TranslationDictionary = {
   "Read your Aave positions": "Imesoma nafasi zako za Aave",
   "Previewed it on Aave": "Imeikagua kwenye Aave",
   "Searched the web": "Imetafuta mtandaoni",
+  "Searching the web": "Inatafuta mtandaoni",
   "Thinking…": "Inafikiri…",
   "Working it out…": "Inapiga hesabu…",
   "Still thinking…": "Bado inafikiri…",

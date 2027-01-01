@@ -3,7 +3,7 @@
 export { ASK_AI_SUGGESTIONS, askAISuggestionsFor } from "./ask-ai-suggestions"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { canFocusTypingOnOpen } from "@/app/lib/ui/typing-focus"
-import { AskAIPlanChecklist, AskAIToolActivity, type AskAIPlanStep, type AskAIToolStep } from "./ask-ai-tool-activity"
+import { AskAIPlanChecklist, AskAIToolActivity, SEARCHING_WEB, type AskAIPlanStep, type AskAIToolStep } from "./ask-ai-tool-activity"
 import { AskAIReasoningRow, type AskAIReasoning } from "./ask-ai-reasoning"
 import { AskAIAnswerContext, type AskAICitedSource } from "./ask-ai-answer-blocks"
 import { AskAIAnswerChartCard } from "./ask-ai-answer-chart"
@@ -631,7 +631,7 @@ function DirectAssistantMessage({
       <div className="flex flex-col gap-4" aria-live="polite" aria-atomic="false">
         {renderableContent.length === 0 && !failed ? (
           // Keep the live indicator for all of them so the chat never shows a blank turn.
-          <ThinkingIndicatorLive since={thinkingSince} label={waitsInLine(message) ? "One moment." : undefined} />
+          <ThinkingIndicatorLive since={thinkingSince} label={waitsInLine(message) ? "One moment." : (message.metadata?.custom as { searchingWeb?: unknown } | undefined)?.searchingWeb === true ? SEARCHING_WEB : undefined} />
         ) : (
           shownContent.map((part, index) => {
             const drawn = (

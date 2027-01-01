@@ -100,6 +100,7 @@ const dict: TranslationDictionary = {
   "Read your Aave positions": "An karanta matsayinka na Aave",
   "Previewed it on Aave": "An duba shi a Aave",
   "Searched the web": "An bincika intanet",
+  "Searching the web": "Ana bincika intanet",
   "Thinking…": "Ana tunani…",
   "Working it out…": "Ana warware shi…",
   "Still thinking…": "Har yanzu ana tunani…",

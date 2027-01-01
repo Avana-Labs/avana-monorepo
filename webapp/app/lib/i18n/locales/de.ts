@@ -100,6 +100,7 @@ const dict: TranslationDictionary = {
   "Read your Aave positions": "Aave-Positionen gelesen",
   "Previewed it on Aave": "Auf Aave simuliert",
   "Searched the web": "Web durchsucht",
+  "Searching the web": "Durchsucht das Web",
   "Thinking…": "Denkt nach…",
   "Working it out…": "Wird ausgearbeitet…",
   "Still thinking…": "Denkt noch nach…",

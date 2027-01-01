@@ -100,6 +100,7 @@ const dict: TranslationDictionary = {
   "Read your Aave positions": "Đã đọc vị thế Aave của bạn",
   "Previewed it on Aave": "Đã xem trước trên Aave",
   "Searched the web": "Đã tìm trên web",
+  "Searching the web": "Đang tìm trên web",
   "Thinking…": "Đang suy nghĩ…",
   "Working it out…": "Đang tính toán…",
   "Still thinking…": "Vẫn đang suy nghĩ…",

@@ -100,6 +100,7 @@ const dict: TranslationDictionary = {
   "Read your Aave positions": "Aave позицияларыңызды оқыдым",
   "Previewed it on Aave": "Aave-та алдын ала қарадым",
   "Searched the web": "Интернеттен іздедім",
+  "Searching the web": "Интернеттен іздеуде",
   "Thinking…": "Ойлануда…",
   "Working it out…": "Есептеп жатырмын…",
   "Still thinking…": "Әлі ойлануда…",

@@ -1,7 +1,7 @@
 "use client"
 
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
-import { planStepsFrom, toolStepsFromParts, withRunningPlan } from "./components/ask-ai-tool-activity"
+import { planStepsFrom, toolStepsFromParts, withRunningPlan, withWebSearchStatus } from "./components/ask-ai-tool-activity"
 import { setAskAIMentionSource, takeAskAIMentions } from "./components/ask-ai-mentions"
 import { reasoningFromParts } from "./components/ask-ai-reasoning"
 import { answerChartsFor } from "./answer-charts"
@@ -1872,7 +1872,9 @@ export function AskAIPageClient({
         createdAt: new Date(pendingTurn.startedAt + 1),
         metadata: { ...assistantMetadata(), custom: inLine ? { waiting: true } : {} },
       })
-    return withRunningPlan([...persistedMessages, ...transient], pendingTurn.promptMessageId, runningPlan)
+    const withPlan = withRunningPlan([...persistedMessages, ...transient], pendingTurn.promptMessageId, runningPlan)
+    // The turn's plan row says when the model is searching the web; without it the answer shows as it always has.
+    return withWebSearchStatus(withPlan, pendingTurn.promptMessageId, runningPlan)
   }, [inLine, pendingTurn, runningPlan, shownMessages])
   const messages = useMemo<readonly ThreadMessage[]>(
     () =>

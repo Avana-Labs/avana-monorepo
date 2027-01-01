@@ -100,6 +100,7 @@ const dict: TranslationDictionary = {
   "Read your Aave positions": "Aave 포지션 확인",
   "Previewed it on Aave": "Aave에서 시뮬레이션",
   "Searched the web": "웹 검색",
+  "Searching the web": "웹 검색 중",
   "Thinking…": "생각 중…",
   "Working it out…": "분석 중…",
   "Still thinking…": "아직 생각 중…",
