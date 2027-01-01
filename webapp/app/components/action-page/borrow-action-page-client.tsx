@@ -209,6 +209,7 @@ export function BorrowActionPageClient({
   initialDebtId,
   lpPairSymbols,
   assetSymbolHint,
+  keptMarketId,
   onMarketChange,
 }: {
   kind: Extract<ActionKind, "borrow" | "repay" | "supply" | "remove" | "claim">
@@ -224,6 +225,8 @@ export function BorrowActionPageClient({
   initialDebtId?: string
   lpPairSymbols?: readonly [string, string]
   assetSymbolHint?: string
+  /** The home card's pool from its last tab: this tab opens on it while the wallet holds something there for this action. */
+  keptMarketId?: string
   /** The pool the form is on, each time it changes: the action's address keeps it for a reload. */
   onMarketChange?: (marketId: string) => void
 }) {
@@ -342,7 +345,7 @@ export function BorrowActionPageClient({
   const [pledgeLp, setPledgeLp] = useState<{ marketId: string; usd6: bigint } | null>(null)
   const [marketId, setMarketId] = useState(
     isHomeZeroState
-      ? ""
+      ? (keptMarketId ?? "")
       : (resolvedInitialMarket ??
           (hasInvalidInitialMarket || kind !== "supply" ? "" : (session.collateralPools[0]?.id ?? ""))),
   )
@@ -421,7 +424,15 @@ export function BorrowActionPageClient({
         (lockedToPage ? null : (debtPositions[0] ?? null))
       )
     }
-    if (isHomeZeroState && !marketId) return null
+    // The home card repays the debt of the pool it is on (as its pool picker finds it), or none until one is picked.
+    if (isHomeZeroState) {
+      const spokeId = session.state.markets[marketId]?.spokeId
+      return (
+        debtPositions.find((position) => position.marketId === marketId) ??
+        (spokeId ? debtPositions.find((position) => position.spokeId === spokeId) : undefined) ??
+        null
+      )
+    }
     // Otherwise resolve to a real debt — the one in the currently selected market, else the sole/first debt.
     return debtPositions.find((position) => position.marketId === marketId) ?? debtPositions[0] ?? null
   }, [

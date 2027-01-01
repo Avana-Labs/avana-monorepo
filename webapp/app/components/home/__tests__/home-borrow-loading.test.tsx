@@ -7,7 +7,7 @@ import {
   selectBorrowCollateralPools,
   selectBorrowMarketSummaries,
 } from "@/app/lib/borrow-system/selectors"
-import { WALLET, chainBorrowState } from "@/app/lib/borrow-system/__tests__/borrow-account-fixtures"
+import { CHAIN_MARKETS, WALLET, chainBorrowState } from "@/app/lib/borrow-system/__tests__/borrow-account-fixtures"
 import { TransactAccessContext } from "@/app/lib/transact-access"
 
 const state = vi.hoisted(() => ({ session: null as unknown }))
@@ -135,5 +135,48 @@ describe("Trade tab waiting forms", () => {
     expect(bars[0]).toHaveAttribute("data-pinned", "true")
     expect(bars[0]!.className).toContain("max-lg:fixed")
     expect(screen.getByTestId("home-pinned-button-room").className).toContain("lg:hidden")
+  })
+})
+
+// Each tab is its own form: a tab switch opens the next one on the pool the last one was on, whenever the wallet holds something there for it.
+describe("the home card's pool across its tabs", () => {
+  const card = () => screen.getByTestId("home-workspace-card").textContent ?? ""
+  const renderTab = (kind: HomeBorrowLoadingKind, kept?: string) =>
+    render(
+      <HomeWorkspaceCard mode={kind} onModeChange={() => undefined}>
+        <BorrowActionPageClient kind={kind} embedded layout="home" closeHref="/" keptMarketId={kept} />
+      </HomeWorkspaceCard>,
+    )
+
+  it.each(["remove", "claim"] as const)("%s opens on the kept pool", async (kind) => {
+    state.session = sessionFor(chainBorrowState())
+    renderTab(kind, CHAIN_MARKETS.large.slug)
+    await act(async () => undefined)
+    expect(card()).toContain(CHAIN_MARKETS.large.name)
+    expect(screen.getByTestId("action-footer-primary").textContent).not.toBe("Select pool")
+  })
+
+  it("stays on Select pool for a pool the wallet holds nothing in", async () => {
+    state.session = sessionFor(chainBorrowState())
+    renderTab("remove", CHAIN_MARKETS.empty.slug)
+    await act(async () => undefined)
+    expect(card()).not.toContain(CHAIN_MARKETS.empty.name)
+    expect(screen.getByTestId("action-footer-primary").textContent).toBe("Select pool")
+  })
+
+  it("repays the kept pool's debt when the wallet owes in more than one", async () => {
+    const borrowState = chainBorrowState()
+    const account = borrowState.accounts[WALLET]!
+    const [debt] = account.debtPositions
+    account.debtPositions = [
+      debt!,
+      { ...debt!, id: "debt-2", marketId: CHAIN_MARKETS.large.slug, debtSharesUsd6: 7_000_000_000n, principalBorrowedUsd6: 7_000_000_000n },
+    ]
+    state.session = sessionFor(borrowState)
+    renderTab("repay", CHAIN_MARKETS.large.slug)
+    await act(async () => undefined)
+    expect(card()).toContain(CHAIN_MARKETS.large.name)
+    console.warn("CARD", card())
+    expect(card()).toMatch(/Outstanding debt: \$7,000\.00/)
   })
 })

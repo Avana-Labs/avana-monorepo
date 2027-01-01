@@ -44,12 +44,15 @@ export function HomePageWorkspaceRuntime({
 
 function HomePageWorkspace({ initialMode }: { initialMode: HomeMode }) {
   const [mode, setMode] = useState<HomeMode>(initialMode)
+  // The pool picked on one tab is the one the next tab opens on: each tab is its own form, remounted on a switch.
+  const [pool, setPool] = useState<string | undefined>(undefined)
   const { t } = useTranslation()
   // `cacheComponents` keeps a visited page alive (hidden) in React Activity, so Home came back on the last tab with its receipt ("Remove successful" after Earn → Trade).
   const [visit, setVisit] = useState(0)
   useEffect(
     () => () => {
       setMode(initialMode)
+      setPool(undefined)
       setVisit((n) => n + 1)
     },
     [initialMode],
@@ -63,7 +66,7 @@ function HomePageWorkspace({ initialMode }: { initialMode: HomeMode }) {
           <HomeSwapAction />
         ) : (
           <ActionLoadingLabelContext.Provider value={getActionDescriptor("borrow", mode).primaryVerb}>
-            <BorrowWorkspaceAction mode={mode} />
+            <BorrowWorkspaceAction mode={mode} pool={pool} onPoolChange={setPool} />
           </ActionLoadingLabelContext.Provider>
         )}
       </HomeWorkspaceCard>
@@ -71,7 +74,15 @@ function HomePageWorkspace({ initialMode }: { initialMode: HomeMode }) {
   )
 }
 
-function BorrowWorkspaceAction({ mode }: { mode: Exclude<HomeMode, "swap"> }) {
+function BorrowWorkspaceAction({
+  mode,
+  pool,
+  onPoolChange,
+}: {
+  mode: Exclude<HomeMode, "swap">
+  pool?: string
+  onPoolChange: (pool: string) => void
+}) {
   const session = useBorrowSessionContext()
   const [attempt, setAttempt] = useState(0)
   const load = useMarketsLoadState(session.availableCollateralPools.length > 0, attempt)
@@ -79,7 +90,15 @@ function BorrowWorkspaceAction({ mode }: { mode: Exclude<HomeMode, "swap"> }) {
   if (load === "failed") return <ActionSessionUnavailable onRetry={() => setAttempt((n) => n + 1)} />
   return (
     <ActionLoadingCollateralContext.Provider value="above">
-      <BorrowActionPageClient key={mode} kind={mode} embedded layout="home" closeHref="/" />
+      <BorrowActionPageClient
+        key={mode}
+        kind={mode}
+        embedded
+        layout="home"
+        closeHref="/"
+        keptMarketId={pool}
+        onMarketChange={onPoolChange}
+      />
     </ActionLoadingCollateralContext.Provider>
   )
 }
