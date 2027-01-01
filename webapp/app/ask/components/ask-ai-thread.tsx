@@ -624,7 +624,7 @@ function DirectAssistantMessage({
   const answerContext = useMemo(() => ({ sources: citedSources, ...(onFollowUp ? { onPick: onFollowUp } : {}) }), [citedSources, onFollowUp])
   return (
     <div
-      className={cn("group/msg px-2 text-[15px] leading-[25px] tracking-normal text-foreground md:px-0", afterQuestion && "mt-7")}
+      className={cn("group/msg px-2 text-[14.5px] leading-6 tracking-normal text-foreground md:px-0", afterQuestion && "mt-7")}
       {...{ [ASK_AI_ANSWER_ATTR]: "" }}
     >
       <AskAIAnswerContext.Provider value={answerContext}>

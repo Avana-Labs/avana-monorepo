@@ -369,7 +369,7 @@ export const AskAIMarkdown = memo(function AskAIMarkdown({ text, fade = false }:
     <div
       dir="auto"
       className={cn(
-        "aui-md break-words [&_strong]:font-medium [&_blockquote]:border-s-2 [&_blockquote]:border-foreground/15 [&_blockquote]:ps-3 [&_blockquote]:text-muted-foreground [&_hr]:border-border/60 [&_:not(pre)>code]:rounded-md [&_:not(pre)>code]:bg-muted [&_:not(pre)>code]:px-1.5 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-[0.85em]",
+        "aui-md break-words [&_strong]:font-normal [&_blockquote]:border-s-2 [&_blockquote]:border-foreground/15 [&_blockquote]:ps-3 [&_blockquote]:text-muted-foreground [&_hr]:border-border/60 [&_:not(pre)>code]:rounded-md [&_:not(pre)>code]:bg-muted [&_:not(pre)>code]:px-1.5 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-[0.85em]",
         styles.prose,
       )}
     >

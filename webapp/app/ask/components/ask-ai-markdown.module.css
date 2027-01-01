@@ -1,22 +1,26 @@
 /*
- * An answer's text at 15 px with 25 px lines. Its blocks are spaced by their top margin alone, set by the block before:
+ * An answer's text at 14.5 px with 24 px lines (the thread sets the size), in Diatype Light. Its blocks are spaced by their top margin alone, set by the block before:
  * 15 px between paragraphs and after a list, table or code, 8 px under a heading and between a paragraph and its list,
  * 24 px over a heading.
  */
+.prose {
+  font-weight: 300;
+}
+
 .prose > * {
   margin-top: 15px;
   margin-bottom: 0;
 }
 
-/* Headings, bold and list numbers share the app's medium weight (Tailwind's font-medium, 420 in Diatype). */
+/* Headings, bold and list numbers share the app's body weight (Tailwind's font-normal, 360 in Diatype): one step over the text. */
 .prose > :is(h1, h2, h3, h4) {
   margin-top: 24px;
-  font-weight: 420;
+  font-weight: 360;
 }
 
 .prose > h1,
 .prose > h2 {
-  line-height: 27px;
+  line-height: 26px;
 }
 
 .prose > h1 {
@@ -29,7 +33,7 @@
 
 .prose > :is(h3, h4) {
   font-size: 1em;
-  line-height: 25px;
+  line-height: 24px;
 }
 
 .prose > h1 + :is(h2, h3, h4) {
@@ -73,7 +77,7 @@
 
 /* The browser draws list numbers in tabular figures, which Diatype sets wide: they take the text's own figures. */
 .prose ol > li::marker {
-  font-weight: 420;
+  font-weight: 360;
   font-variant-numeric: normal;
 }
 

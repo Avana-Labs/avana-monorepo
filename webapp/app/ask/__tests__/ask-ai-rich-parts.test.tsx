@@ -103,6 +103,9 @@ describe("AskAIPageClient rich parts", () => {
     expect(actions).not.toHaveClass("animate-in")
     // The answer starts 52 px under the question's bubble: the list's 24 px gap and its own 28 px.
     expect(document.querySelector("[data-ask-ai-answer]")).toHaveClass("mt-7")
+    // Its words a step smaller (14.5/24) and lighter, bold one step over them at the body's weight.
+    expect(document.querySelector("[data-ask-ai-answer]")).toHaveClass("text-[14.5px]", "leading-6")
+    expect(document.querySelector("[data-ask-ai-answer] .aui-md")).toHaveClass("[&_strong]:font-normal")
     // 32 px round buttons with 20 px icons.
     for (const button of Array.from(actions.querySelectorAll("button"))) {
       expect(button).toHaveClass("size-8", "rounded-full", "hover:bg-black/5")
