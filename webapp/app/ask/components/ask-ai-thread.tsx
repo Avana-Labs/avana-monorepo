@@ -1041,7 +1041,8 @@ export function Composer({
                 ? "h-9 min-h-9 w-full resize-none overflow-hidden whitespace-nowrap bg-transparent py-1.5 ps-11 pe-24 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
                 : line
                   ? "max-h-48 min-h-9 w-full resize-none [field-sizing:content] bg-transparent py-1.5 ps-11 pe-24 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
-                  : "max-h-48 min-h-[5.25rem] w-full resize-none [field-sizing:content] bg-transparent px-2.5 pb-11 pt-1 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
+                  : // The button row's room is below the box, not padding inside it: long text scrolls within and stops above the +, mic and send.
+                    "mb-11 max-h-[9.25rem] min-h-10 w-full resize-none [field-sizing:content] bg-transparent px-2.5 pt-1 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
             }
           />
           <ComposerToolbar
