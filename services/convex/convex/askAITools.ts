@@ -185,10 +185,11 @@ export const standingContextForTurn = internalQuery({
   args: { turnId: v.id("askAITurns") },
   handler: async (ctx, { turnId }) => {
     const turn = await readRunningTurn(ctx, turnId)
-    if (turn.sandboxSnapshot) return standingContext(turn.sandboxSnapshot)
+    // A chain tab's page rows name the tokens its Borrow markets lend.
+    if (turn.sandboxSnapshot) return standingContext(turn.sandboxSnapshot, turn.pageMarkets ?? [])
     if (!turn.wallet) return null
     const onchain = await chainSnapshot(ctx, turn.wallet)
-    return onchain ? { ...standingContext(onchain), simulated: false, dataSource: "onchain", note: CHAIN_NOTE } : null
+    return onchain ? { ...standingContext(onchain, turn.pageMarkets ?? []), simulated: false, dataSource: "onchain", note: CHAIN_NOTE } : null
   },
 })
 

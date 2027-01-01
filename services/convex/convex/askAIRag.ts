@@ -81,6 +81,11 @@ const TOPIC_WORDS: ReadonlyArray<{ english: string[]; words: string[]; inside?: 
     inside: ["健康因子", "ヘルスファクター", "건강", "عامل الصحة"],
   },
   {
+    english: ["borrow", "collateral", "pledge"],
+    words: ["pinjam", "pinjaman", "meminjam", "jaminan", "agunan", "préstamo", "prestamo", "préstamos", "prestamos", "garantía", "garantia", "colateral", "emprunt", "emprunter", "emprunts", "garantie", "darlehen", "kredit", "leihen", "sicherheit", "empréstimo", "emprestimo", "empréstimos", "prestito", "garanzia", "collaterale", "lening", "lenen", "onderpand", "ödünç", "borç", "teminat", "займ", "заём", "кредит", "залог", "pożyczka", "zastaw", "vay"],
+    inside: ["thế chấp", "借款", "借贷", "借貸", "贷款", "貸款", "抵押", "担保", "擔保", "借入", "借り", "대출", "담보", "اقتراض", "قرض", "ضمان", "उधार", "ऋण", "जमानत", "กู้", "ค้ำประกัน"],
+  },
+  {
     english: ["cooldown", "umbrella"],
     words: ["enfriamiento", "refroidissement", "abkühlung", "resfriamento", "raffreddamento", "охлаждения"],
     inside: ["冷却", "クールダウン", "쿨다운"],
