@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { BrandIcon, BrandLogo } from "@/app/components/brand-logo"
 import { PageCloseButton } from "@/app/components/page-close-button"
@@ -16,6 +16,9 @@ function actionFlowStepIndex(stage: ActionStage) {
   return 3
 }
 
+/** A pick opens the picked pool's own address, a new page drawn while the picker is still up: the flow it starts keeps counting the Select step it came from. */
+let pickerShown = false
+
 function flowSteps(hasSelectStep: boolean) {
   return hasSelectStep ? ACTION_FLOW_STEPS : ACTION_FLOW_STEPS.slice(1)
 }
@@ -30,8 +33,14 @@ export function ActionFlowHeader({
   hasSelectStep?: boolean
 }) {
   const { t } = useTranslation()
-  const [picked, setPicked] = useState(stage === "select")
+  const [picked, setPicked] = useState(() => stage === "select" || pickerShown)
   if (stage === "select" && !picked) setPicked(true)
+  useEffect(() => {
+    pickerShown = stage === "select"
+    return () => {
+      pickerShown = false
+    }
+  }, [stage])
   const countsPicker = hasSelectStep ?? (picked || stage === "select")
   const steps = flowSteps(countsPicker)
   const activeIndex = Math.max(0, actionFlowStepIndex(stage) - (countsPicker ? 0 : 1))
