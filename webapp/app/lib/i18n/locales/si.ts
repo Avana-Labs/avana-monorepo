@@ -2985,7 +2985,7 @@ const dict: TranslationDictionary = {
   "Reserve status": "සංචිත තත්ත්වය",
   "Max liquidation bonus": "උපරිම ද්‍රවීකරණ ප්‍රසාද දීමනාව",
   "The response stopped": "ප්‍රතිචාරය නතර විය",
-  "Stopped": "නතර විය",
+  "You stopped": "ඔබ නැවැත්වූවා",
   "Copy answer": "පිළිතුර පිටපත් කරන්න",
   "Mark answer as helpful": "පිළිතුර ප්‍රයෝජනවත් ලෙස සලකුණු කරන්න",
   "Report a problem with this answer": "මෙම පිළිතුරේ ගැටලුවක් වාර්තා කරන්න",

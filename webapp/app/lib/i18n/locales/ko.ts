@@ -3177,7 +3177,7 @@ const dict: TranslationDictionary = {
   "Reserve status": "리저브 상태",
   "Max liquidation bonus": "최대 청산 보너스",
   "The response stopped": "응답이 중지되었습니다",
-  "Stopped": "중지됨",
+  "You stopped": "중지했어요",
   "Copy answer": "답변 복사",
   "Mark answer as helpful": "답변을 도움이 됨으로 표시",
   "Report a problem with this answer": "이 답변의 문제 신고",

@@ -3241,7 +3241,7 @@ const dict: TranslationDictionary = {
   "Reserve status": "Reservestatus",
   "Max liquidation bonus": "Max. Liquidationsbonus",
   "The response stopped": "Die Antwort wurde abgebrochen",
-  "Stopped": "Gestoppt",
+  "You stopped": "Du hast gestoppt",
   "Copy answer": "Antwort kopieren",
   "Mark answer as helpful": "Antwort als hilfreich markieren",
   "Report a problem with this answer": "Problem mit dieser Antwort melden",

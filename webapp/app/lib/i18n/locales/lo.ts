@@ -2984,7 +2984,7 @@ const dict: TranslationDictionary = {
   "Reserve status": "ສະຖານະສຳຮອງ",
   "Max liquidation bonus": "ໂບນັດການຊຳລະບັນຊີສູງສຸດ",
   "The response stopped": "ການຕອບກັບຢຸດລົງ",
-  "Stopped": "ຢຸດແລ້ວ",
+  "You stopped": "ທ່ານໄດ້ຢຸດ",
   "Copy answer": "ສຳເນົາຄຳຕອບ",
   "Mark answer as helpful": "ໝາຍຄຳຕອບວ່າເປັນປະໂຫຍດ",
   "Report a problem with this answer": "ລາຍງານບັນຫາຂອງຄຳຕອບນີ້",

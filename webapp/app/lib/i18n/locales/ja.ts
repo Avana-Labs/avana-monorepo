@@ -3209,7 +3209,7 @@ const dict: TranslationDictionary = {
   "Reserve status": "リザーブの状態",
   "Max liquidation bonus": "最大清算ボーナス",
   "The response stopped": "回答が停止しました",
-  "Stopped": "停止しました",
+  "You stopped": "停止しました",
   "Copy answer": "回答をコピー",
   "Mark answer as helpful": "回答を役に立ったと評価",
   "Report a problem with this answer": "この回答の問題を報告",

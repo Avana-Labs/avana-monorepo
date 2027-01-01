@@ -1047,6 +1047,19 @@ function streamedProposals(parts: unknown): ThreadAssistantMessagePart[] {
 }
 
 export function markStoppedAnswer(messages: readonly ThreadMessage[], promptMessageId?: string): readonly ThreadMessage[] {
+  return markAnswer(messages, promptMessageId, { type: "incomplete", reason: "cancelled" })
+}
+
+/** Resume going on from a stopped answer: its words so far read as the answer being written, never as stopped. */
+export function markResumingAnswer(messages: readonly ThreadMessage[], promptMessageId?: string): readonly ThreadMessage[] {
+  return markAnswer(messages, promptMessageId, { type: "running" })
+}
+
+function markAnswer(
+  messages: readonly ThreadMessage[],
+  promptMessageId: string | undefined,
+  status: { type: "incomplete"; reason: "cancelled" } | { type: "running" },
+): readonly ThreadMessage[] {
   if (!promptMessageId) return messages
   const promptIndex = messages.findIndex((message) => message.role === "user" && message.id === promptMessageId)
   if (promptIndex < 0) return messages
@@ -1054,7 +1067,7 @@ export function markStoppedAnswer(messages: readonly ThreadMessage[], promptMess
   const end = nextQuestion < 0 ? messages.length : nextQuestion
   return messages.map((message, index) =>
     index > promptIndex && index < end && message.role === "assistant" && message.status?.type === "incomplete"
-      ? ({ ...message, status: { type: "incomplete", reason: "cancelled" } } as ThreadMessage)
+      ? ({ ...message, status } as ThreadMessage)
       : message,
   )
 }
@@ -1289,6 +1302,7 @@ export function AskAIPageClient({
   const enqueueTurn = useMutation(api.askAI.enqueueTurn)
   const cancelQueuedTurn = useMutation(api.askAI.cancelQueuedTurn)
   const retryFailedTurn = useMutation(api.askAI.retryFailedTurn)
+  const resumeStoppedTurn = useMutation(api.askAI.resumeStoppedTurn)
   const cancelRunningTurn = useMutation(api.askAI.cancelRunningTurn)
   const {
     results: loadedMessages,
@@ -1787,11 +1801,13 @@ export function AskAIPageClient({
     [cancelQueuedTurn, handleNewMessage, turnQueue, pendingTurn?.id],
   )
 
-  // The chat's last answer stopped with Stop (turnQueue's cancelled turn): its reply reads "Stopped" and Retry asks again.
+  // The chat's last answer stopped with Stop (turnQueue's cancelled turn): its reply reads "You stopped" and Resume goes on with it.
   const stoppedTurn = turnQueue?.find((turn) => turn.status === "cancelled") ?? null
+  // Resume is going on from a stopped answer: its words so far read as the answer being written until the rest arrives.
+  const resumingPrompt = turnQueue?.find((turn) => "resuming" in turn && turn.resuming)?.promptMessageId
   const shownMessages = useMemo(
-    () => markStoppedAnswer(persistedMessages, stoppedTurn?.promptMessageId),
-    [persistedMessages, stoppedTurn?.promptMessageId],
+    () => markResumingAnswer(markStoppedAnswer(persistedMessages, stoppedTurn?.promptMessageId), resumingPrompt),
+    [persistedMessages, resumingPrompt, stoppedTurn?.promptMessageId],
   )
   const retryStopped = useCallback(async () => {
     if (!stoppedTurn) return
@@ -1801,6 +1817,18 @@ export function AskAIPageClient({
       await sendPrompt(stoppedTurn.prompt)
     }
   }, [retryFailedTurn, sendPrompt, stoppedTurn])
+  // Resume goes on with the same answer from its last word; a backend without it yet (send shape under 6) asks the
+  // question again, as Retry did, and so does a Resume the server refuses.
+  const resumeTaken = (liveQuota?.sendShape ?? 0) >= 6
+  const resumeStopped = useCallback(async () => {
+    if (!stoppedTurn) return
+    if (!resumeTaken) return retryStopped()
+    try {
+      await resumeStoppedTurn({ turnId: stoppedTurn.id })
+    } catch {
+      await retryStopped()
+    }
+  }, [resumeStoppedTurn, resumeTaken, retryStopped, stoppedTurn])
 
   /** Retry under a failed message: its turn runs again, or, when it never reached the server, the message is sent again. */
   const retryPending = useCallback(async () => {
@@ -2092,7 +2120,7 @@ export function AskAIPageClient({
           runningPrompt={pendingTurn?.error ? undefined : pendingTurn?.prompt}
           messages={messages}
           onRetry={retryPending}
-          onRetryStopped={stoppedTurn ? retryStopped : undefined}
+          onResumeStopped={stoppedTurn ? resumeStopped : undefined}
           onSend={sendPrompt}
           onCancelRunning={stopAnswer}
           onCancelQueued={async (turnId) => {

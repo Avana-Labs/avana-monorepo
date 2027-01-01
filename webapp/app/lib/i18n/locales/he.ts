@@ -2984,7 +2984,7 @@ const dict: TranslationDictionary = {
   "Reserve status": "סטטוס רזרבה",
   "Max liquidation bonus": "בונוס ליקווידציה מקסימלי",
   "The response stopped": "התשובה נעצרה",
-  "Stopped": "נעצר",
+  "You stopped": "עצרת",
   "Copy answer": "העתקת התשובה",
   "Mark answer as helpful": "סימון התשובה כמועילה",
   "Report a problem with this answer": "דיווח על בעיה בתשובה",

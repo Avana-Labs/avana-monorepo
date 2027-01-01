@@ -3,28 +3,47 @@ import type { ThreadMessage } from "@assistant-ui/react"
 import { getFunctionName } from "convex/server"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-// Stop: the answer reads a calm "Stopped" with Retry (not a red error), and Retry asks the stopped question again.
+// Stop: the answer reads a quiet "You stopped" with Resume (not a red error), and Resume goes on with the same answer.
 // Copy never throws when the browser refuses the clipboard.
 // One array for every other query: a new one each render would re-run the page's effects without end.
 // `parts`: the chat's saved parts, unread (undefined) unless a test gives them.
-const queue = vi.hoisted(() => ({ rows: [] as unknown[], none: [] as unknown[], parts: undefined as unknown[] | undefined }))
+// `quota`: the day's count as the backend sends it, with the send shape that says what it takes (6: Resume).
+const queue = vi.hoisted(() => ({ rows: [] as unknown[], none: [] as unknown[], parts: undefined as unknown[] | undefined, quota: undefined as unknown }))
 const mutation = vi.hoisted(() => vi.fn(async (_args?: unknown) => ({ threadId: "thread-test", title: "New Chat" })))
+// Which backend function each mutation call went to, in order; one stable function per name, as Convex gives.
+const sent = vi.hoisted(() => ({ calls: [] as Array<[string, unknown]>, fns: new Map<string, (args?: unknown) => Promise<unknown>>() }))
 vi.mock("../components/ask-ai-side-panel", () => ({ AskAISidePanel: () => null, AskAIPositionChip: () => null, AskAISettingsMenu: () => null, ASK_AI_COMPOSE_EVENT: "ask-ai:compose", ASK_AI_OPEN_SETTINGS_EVENT: "ask-ai:open-settings" }))
 vi.mock("convex/react", () => ({
   useAction: () => async () => ({ text: "Done" }),
   useQuery: (query: Parameters<typeof getFunctionName>[0], args: unknown) =>
-    args === "skip" ? queue.none : getFunctionName(query) === "askAI:turnQueue" ? queue.rows : getFunctionName(query) === "askAI:messageParts" ? queue.parts : queue.none,
+    args === "skip"
+      ? queue.none
+      : getFunctionName(query) === "askAI:turnQueue"
+        ? queue.rows
+        : getFunctionName(query) === "askAI:messageParts"
+          ? queue.parts
+          : getFunctionName(query) === "askAI:quota" && queue.quota
+            ? queue.quota
+            : queue.none,
   usePaginatedQuery: () => ({
     results: [{ threadId: "thread-test", title: "T", status: "active", updatedAt: 1 }],
     status: "Exhausted",
     loadMore: vi.fn(),
   }),
-  useMutation: () => mutation,
+  useMutation: (fn: Parameters<typeof getFunctionName>[0]) => {
+    const name = getFunctionName(fn)
+    if (!sent.fns.has(name))
+      sent.fns.set(name, (args?: unknown) => {
+        sent.calls.push([name, args])
+        return mutation(args)
+      })
+    return sent.fns.get(name)
+  },
 }))
 const messagesMock = vi.fn()
 vi.mock("@convex-dev/agent/react", () => ({ useUIMessages: () => messagesMock() }))
 
-import { AskAIPageClient, markStoppedAnswer } from "../ask-ai-page-client"
+import { AskAIPageClient, markResumingAnswer, markStoppedAnswer } from "../ask-ai-page-client"
 import { preloadAskAIAnswerParts } from "../components/ask-ai-lazy"
 
 await preloadAskAIAnswerParts()
@@ -36,9 +55,13 @@ afterEach(() => {
   window.localStorage.clear()
   queue.rows = queue.none
   queue.parts = undefined
+  queue.quota = undefined
   mutation.mockClear()
+  sent.calls = []
   messagesMock.mockReset()
 })
+
+const RESUME_BACKEND = { used: 1, limit: 50, resetsAt: Date.now() + 86_400_000, tokensUsed: 0, pausedUntil: null, sendShape: 6 }
 
 const asked = (assistant: Record<string, unknown>) =>
   messagesMock.mockReturnValue({
@@ -68,22 +91,97 @@ describe("a stopped answer", () => {
     expect(markStoppedAnswer(messages, undefined)).toBe(messages)
   })
 
-  it("reads Stopped with Retry, not a red error, and Retry asks the stopped question again", async () => {
+  it("reads a quiet You stopped with Resume, not a red error", () => {
     queue.rows = [{ id: "turn_stopped", promptMessageId: "u1", prompt: "What is my health factor?", status: "cancelled" }]
     asked({ text: "Your health", status: "failed" })
     render(<AskAIPageClient />)
-    expect(screen.getByTestId("ask-ai-stopped-note")).toHaveTextContent("Stopped")
+    const note = screen.getByTestId("ask-ai-stopped-note")
+    // 14 px in the muted grey, so it reads in light and dark alike.
+    expect(note).toHaveClass("text-[14px]", "text-muted-foreground")
+    expect(screen.getByText("You stopped")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Resume" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull()
+    expect(screen.queryByText("Stopped")).toBeNull()
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
     expect(screen.queryByText("The response stopped")).not.toBeInTheDocument()
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Retry" })))
-    expect(mutation).toHaveBeenCalledWith({ turnId: "turn_stopped" })
   })
 
-  it("keeps the words written before Stop and the question beside Stopped", () => {
+  it("Resume goes on with the same answer: no question asked again, no new bubble", async () => {
+    queue.quota = RESUME_BACKEND
+    queue.rows = [{ id: "turn_stopped", promptMessageId: "u1", prompt: "What is my health factor?", status: "cancelled" }]
+    asked({ text: "Your health", status: "failed" })
+    render(<AskAIPageClient />)
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Resume" })))
+    expect(sent.calls).toEqual([["askAI:resumeStoppedTurn", { turnId: "turn_stopped" }]])
+    expect(screen.getAllByText("What is my health factor?")).toHaveLength(1)
+  })
+
+  it("a backend without Resume yet asks the stopped question again, as Retry did, and never calls it", async () => {
+    queue.quota = { ...RESUME_BACKEND, sendShape: 5 }
+    queue.rows = [{ id: "turn_stopped", promptMessageId: "u1", prompt: "What is my health factor?", status: "cancelled" }]
+    asked({ text: "Your health", status: "failed" })
+    render(<AskAIPageClient />)
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Resume" })))
+    expect(sent.calls).toEqual([["askAI:retryFailedTurn", { turnId: "turn_stopped" }]])
+  })
+
+  it("a Resume the server refuses asks the stopped question again, as Retry did", async () => {
+    queue.quota = RESUME_BACKEND
+    queue.rows = [{ id: "turn_stopped", promptMessageId: "u1", prompt: "What is my health factor?", status: "cancelled" }]
+    asked({ text: "Your health", status: "failed" })
+    render(<AskAIPageClient />)
+    mutation.mockRejectedValueOnce(new Error("Could not find public function for 'askAI:resumeStoppedTurn'"))
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Resume" })))
+    expect(sent.calls).toEqual([
+      ["askAI:resumeStoppedTurn", { turnId: "turn_stopped" }],
+      ["askAI:retryFailedTurn", { turnId: "turn_stopped" }],
+    ])
+  })
+
+  it("only the chat's last answer has Resume", () => {
+    queue.rows = [{ id: "turn_stopped", promptMessageId: "u1", prompt: "What is my health factor?", status: "cancelled" }]
+    messagesMock.mockReturnValue({
+      status: "Exhausted",
+      loadMore: vi.fn(),
+      results: [
+        { id: "u1", role: "user", text: "What is my health factor?", _creationTime: 1, status: "success" },
+        { id: "a1", role: "assistant", text: "Your health", _creationTime: 2, status: "failed" },
+        { id: "u2", role: "user", text: "And my debt?", _creationTime: 3, status: "success" },
+        { id: "a2", role: "assistant", text: "Your debt is $120.", _creationTime: 4, status: "success" },
+      ],
+    })
+    render(<AskAIPageClient />)
+    expect(screen.getByText("You stopped")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Resume" })).toBeNull()
+  })
+
+  it("while Resume goes on, the words so far read as the answer being written", () => {
+    // Its own ids: a reply being written keeps where its reveal stood, which would carry over to the other tests' a1.
+    queue.rows = [{ id: "turn_resumed", promptMessageId: "u9", prompt: "What is my debt?", status: "queued", resuming: true }]
+    messagesMock.mockReturnValue({
+      status: "Exhausted",
+      loadMore: vi.fn(),
+      results: [
+        { id: "u9", role: "user", text: "What is my debt?", _creationTime: 1, status: "success" },
+        { id: "a9", role: "assistant", text: "Your debt is", _creationTime: 2, status: "failed" },
+      ],
+    })
+    render(<AskAIPageClient />)
+    expect(screen.queryByTestId("ask-ai-stopped-note")).toBeNull()
+    expect(screen.queryByText("The response stopped")).toBeNull()
+    const messages = [
+      { id: "u1", role: "user" },
+      { id: "a1", role: "assistant", status: { type: "incomplete", reason: "error" } },
+    ] as unknown as ThreadMessage[]
+    expect(markResumingAnswer(messages, "u1").map((message) => ("status" in message ? message.status : undefined))).toEqual([undefined, { type: "running" }])
+    expect(markResumingAnswer(messages, undefined)).toBe(messages)
+  })
+
+  it("keeps the words written before Stop and the question beside the note", () => {
     queue.rows = [{ id: "turn_stopped", promptMessageId: "u1", prompt: "What is my health factor?", status: "cancelled" }]
     asked({ text: "Your health factor is", status: "failed" })
     render(<AskAIPageClient />)
-    expect(screen.getByTestId("ask-ai-stopped-note")).toHaveTextContent("Stopped")
+    expect(screen.getByText("You stopped")).toBeInTheDocument()
     expect(screen.getByText(/Your health factor is/)).toBeInTheDocument()
     expect(screen.getByText("What is my health factor?")).toBeInTheDocument()
   })

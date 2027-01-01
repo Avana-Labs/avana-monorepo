@@ -2984,7 +2984,7 @@ const dict: TranslationDictionary = {
   "Reserve status": "Статус резерву",
   "Max liquidation bonus": "Макс. бонус ліквідатора",
   "The response stopped": "Відповідь зупинилася",
-  "Stopped": "Зупинено",
+  "You stopped": "Ви зупинили",
   "Copy answer": "Копіювати відповідь",
   "Mark answer as helpful": "Позначити відповідь як корисну",
   "Report a problem with this answer": "Повідомити про проблему з цією відповіддю",

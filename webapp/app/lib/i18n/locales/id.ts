@@ -3215,7 +3215,7 @@ const dict: TranslationDictionary = {
   "Reserve status": "Status cadangan",
   "Max liquidation bonus": "Bonus likuidasi maks",
   "The response stopped": "Respons berhenti",
-  "Stopped": "Dihentikan",
+  "You stopped": "Anda menghentikannya",
   "Copy answer": "Salin jawaban",
   "Mark answer as helpful": "Tandai jawaban sebagai membantu",
   "Report a problem with this answer": "Laporkan masalah pada jawaban ini",

@@ -3212,7 +3212,7 @@ const dict: TranslationDictionary = {
   "Reserve status": "Rezerv durumu",
   "Max liquidation bonus": "Maks. tasfiye bonusu",
   "The response stopped": "Yanıt durdu",
-  "Stopped": "Durduruldu",
+  "You stopped": "Durdurdun",
   "Copy answer": "Yanıtı kopyala",
   "Mark answer as helpful": "Yanıtı faydalı olarak işaretle",
   "Report a problem with this answer": "Bu yanıtla ilgili bir sorun bildir",

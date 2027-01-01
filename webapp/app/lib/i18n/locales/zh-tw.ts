@@ -2984,7 +2984,7 @@ const dict: TranslationDictionary = {
   "Reserve status": "儲備狀態",
   "Max liquidation bonus": "最高清算獎勵",
   "The response stopped": "回答已中止",
-  "Stopped": "已停止",
+  "You stopped": "您已停止",
   "Copy answer": "複製回答",
   "Mark answer as helpful": "將回答標記為有幫助",
   "Report a problem with this answer": "回報此回答的問題",

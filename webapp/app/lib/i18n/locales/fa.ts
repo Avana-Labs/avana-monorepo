@@ -2984,7 +2984,7 @@ const dict: TranslationDictionary = {
   "Reserve status": "وضعیت ذخیره",
   "Max liquidation bonus": "حداکثر پاداش تسویه",
   "The response stopped": "پاسخ متوقف شد",
-  "Stopped": "متوقف شد",
+  "You stopped": "شما متوقفش کردید",
   "Copy answer": "کپی پاسخ",
   "Mark answer as helpful": "علامت‌گذاری پاسخ به‌عنوان مفید",
   "Report a problem with this answer": "گزارش مشکل در این پاسخ",

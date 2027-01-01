@@ -2984,7 +2984,7 @@ const dict: TranslationDictionary = {
   "Reserve status": "Matsayin reserve",
   "Max liquidation bonus": "Iyakar ladar sayarwar tilas",
   "The response stopped": "Amsar ta tsaya",
-  "Stopped": "An tsaya",
+  "You stopped": "Ka tsayar",
   "Copy answer": "Kwafi amsa",
   "Mark answer as helpful": "Sanya amsa a matsayin mai amfani",
   "Report a problem with this answer": "Ba da rahoton matsala da wannan amsa",

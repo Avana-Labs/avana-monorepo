@@ -2984,7 +2984,7 @@ const dict: TranslationDictionary = {
   "Reserve status": "Hali ya akiba",
   "Max liquidation bonus": "Bonasi ya juu ya ufilisi",
   "The response stopped": "Jibu limesimama",
-  "Stopped": "Imesimamishwa",
+  "You stopped": "Umesimamisha",
   "Copy answer": "Nakili jibu",
   "Mark answer as helpful": "Weka alama jibu kuwa limesaidia",
   "Report a problem with this answer": "Ripoti tatizo la jibu hili",

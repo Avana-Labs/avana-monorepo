@@ -2984,7 +2984,7 @@ const dict: TranslationDictionary = {
   "Reserve status": "สถานะทุนสำรอง",
   "Max liquidation bonus": "โบนัสการชำระบัญชีสูงสุด",
   "The response stopped": "การตอบกลับหยุดลง",
-  "Stopped": "หยุดแล้ว",
+  "You stopped": "คุณหยุดไว้",
   "Copy answer": "คัดลอกคำตอบ",
   "Mark answer as helpful": "ทำเครื่องหมายว่าคำตอบมีประโยชน์",
   "Report a problem with this answer": "รายงานปัญหาของคำตอบนี้",

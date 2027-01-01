@@ -2984,7 +2984,7 @@ const dict: TranslationDictionary = {
   "Reserve status": "রিজার্ভের অবস্থা",
   "Max liquidation bonus": "সর্বোচ্চ লিকুইডেশন বোনাস",
   "The response stopped": "উত্তর থেমে গেছে",
-  "Stopped": "থেমেছে",
+  "You stopped": "আপনি থামিয়েছেন",
   "Copy answer": "উত্তর কপি করুন",
   "Mark answer as helpful": "উত্তরটি সহায়ক হিসেবে চিহ্নিত করুন",
   "Report a problem with this answer": "এই উত্তরে সমস্যা জানান",

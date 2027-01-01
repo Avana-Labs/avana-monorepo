@@ -29,7 +29,7 @@ export { AskAISpeedSwitch } from "./ask-ai-speed-switch"
 import { type ThreadMessage, ThreadPrimitive } from "@assistant-ui/react"
 import { useMutation } from "convex/react"
 import Link from "next/link"
-import { ArrowDown, ArrowUp, Check, Copy, FileText, MoreHorizontal, RefreshCw, Square, ThumbsDown, ThumbsUp, X } from "lucide-react"
+import { ArrowDown, ArrowUp, Check, Copy, FileText, MoreHorizontal, Square, ThumbsDown, ThumbsUp, X } from "lucide-react"
 import { AskAIChatMenu, type AskAIChatActions, type AskAIChatRef } from "./ask-ai-chat-menu"
 import { splitAskAIFollowUp } from "../follow-up"
 import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
@@ -497,25 +497,19 @@ function messageRenderKey(message: ThreadMessage): string {
   return typeof renderKey === "string" && renderKey ? renderKey : message.id
 }
 
-/** An answer stopped with Stop: a neutral "Stopped" with the error's Retry control (a red "The response stopped" read as a fault). */
-export function AskAIStoppedNote({ onRetry }: { onRetry?: () => void | Promise<void> }) {
+/** An answer stopped with Stop: a quiet "You stopped" line, and Resume to go on with the same answer from its last word. */
+export function AskAIStoppedNote({ onResume }: { onResume?: () => void | Promise<void> }) {
   const { t } = useTranslation()
   return (
-    <div
-      role="status"
-      data-testid="ask-ai-stopped-note"
-      className="flex w-full max-w-sm items-center gap-2.5 rounded-2xl bg-muted px-4 py-3 text-sm text-muted-foreground"
-    >
-      <Square className="size-3.5 shrink-0 fill-current" aria-hidden />
-      <p>{t("Stopped")}</p>
-      {onRetry ? (
+    <div role="status" data-testid="ask-ai-stopped-note" className="flex items-center gap-3 text-[14px] leading-5 text-muted-foreground">
+      <span>{t("You stopped")}</span>
+      {onResume ? (
         <button
           type="button"
-          onClick={() => void onRetry()}
-          className="ms-auto flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-background/60"
+          onClick={() => void onResume()}
+          className="inline-flex h-8 items-center rounded-full border border-border px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-hover"
         >
-          <RefreshCw className="size-3" aria-hidden />
-          {t("Retry")}
+          {t("Resume")}
         </button>
       ) : null}
     </div>
@@ -529,7 +523,7 @@ function DirectAssistantMessage({
   message,
   threadId,
   onRetry,
-  onRetryStopped,
+  onResumeStopped,
   latest = false,
   afterQuestion = false,
   thinkingSince,
@@ -540,7 +534,8 @@ function DirectAssistantMessage({
   /** Straight under a question: 52 px below its bubble (the list's 24 px and this 28). */
   afterQuestion?: boolean
   onRetry: () => void | Promise<void>
-  onRetryStopped?: () => void | Promise<void>
+  /** Resume under the chat's last answer, when it was stopped with Stop. */
+  onResumeStopped?: () => void | Promise<void>
   onFollowUp?: (prompt: string) => void
   latest?: boolean
   thinkingSince?: number
@@ -656,7 +651,7 @@ function DirectAssistantMessage({
         {failed && pausedUntil !== null ? (
           <AskAIPausedNote until={pausedUntil} />
         ) : stopped ? (
-          <AskAIStoppedNote onRetry={onRetryStopped} />
+          <AskAIStoppedNote onResume={onResumeStopped} />
         ) : failed ? (
           <ErrorState
             title={t("The response stopped")}
@@ -1238,7 +1233,7 @@ export function AskAIThread({
   runningPrompt,
   messages,
   onRetry,
-  onRetryStopped,
+  onResumeStopped,
   onSend,
   onCancelRunning,
   onCancelQueued,
@@ -1273,7 +1268,8 @@ export function AskAIThread({
   runningPrompt?: string
   messages: readonly ThreadMessage[]
   onRetry: () => void | Promise<void>
-  onRetryStopped?: () => void | Promise<void>
+  /** Resume under the chat's last answer, when it was stopped with Stop. */
+  onResumeStopped?: () => void | Promise<void>
   onSend: (prompt: string, images?: AskAISentImage[]) => void | Promise<void>
   onCancelRunning: () => void | Promise<void>
   onCancelQueued: (turnId: string) => void | Promise<void>
@@ -1676,7 +1672,7 @@ export function AskAIThread({
                         message={message}
                         threadId={threadId}
                         onRetry={onRetry}
-                        onRetryStopped={message === messages.at(-1) && !runningPrompt ? onRetryStopped : undefined}
+                        onResumeStopped={message === messages.at(-1) && !runningPrompt ? onResumeStopped : undefined}
                         latest={message === messages.at(-1)}
                         afterQuestion={messages[index - 1]?.role === "user"}
                         thinkingSince={messages[index - 1]?.createdAt?.getTime()}

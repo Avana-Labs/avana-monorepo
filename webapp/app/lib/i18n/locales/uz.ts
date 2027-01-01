@@ -2984,7 +2984,7 @@ const dict: TranslationDictionary = {
   "Reserve status": "Rezerv holati",
   "Max liquidation bonus": "Maks. likvidatsiya bonusi",
   "The response stopped": "Javob toʻxtadi",
-  "Stopped": "Toʻxtatildi",
+  "You stopped": "Siz toʻxtatdingiz",
   "Copy answer": "Javobni nusxalash",
   "Mark answer as helpful": "Javobni foydali deb belgilash",
   "Report a problem with this answer": "Bu javob boʻyicha muammo haqida xabar berish",

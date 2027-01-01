@@ -3220,7 +3220,7 @@ const dict: TranslationDictionary = {
   "Reserve status": "Reservestatus",
   "Max liquidation bonus": "Max. liquidatiebonus",
   "The response stopped": "Het antwoord is gestopt",
-  "Stopped": "Gestopt",
+  "You stopped": "Je hebt het gestopt",
   "Copy answer": "Antwoord kopiëren",
   "Mark answer as helpful": "Antwoord als nuttig markeren",
   "Report a problem with this answer": "Een probleem met dit antwoord melden",

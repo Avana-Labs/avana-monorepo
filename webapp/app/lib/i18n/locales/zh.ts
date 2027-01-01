@@ -3189,7 +3189,7 @@ const dict: TranslationDictionary = {
   "Reserve status": "储备状态",
   "Max liquidation bonus": "最高清算奖励",
   "The response stopped": "回答已停止",
-  "Stopped": "已停止",
+  "You stopped": "你已停止",
   "Copy answer": "复制回答",
   "Mark answer as helpful": "将回答标记为有帮助",
   "Report a problem with this answer": "报告此回答的问题",

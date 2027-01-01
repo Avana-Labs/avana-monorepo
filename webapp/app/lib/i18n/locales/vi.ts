@@ -2984,7 +2984,7 @@ const dict: TranslationDictionary = {
   "Reserve status": "Trạng thái reserve",
   "Max liquidation bonus": "Thưởng thanh lý tối đa",
   "The response stopped": "Phản hồi đã dừng",
-  "Stopped": "Đã dừng",
+  "You stopped": "Bạn đã dừng",
   "Copy answer": "Sao chép câu trả lời",
   "Mark answer as helpful": "Đánh dấu câu trả lời hữu ích",
   "Report a problem with this answer": "Báo lỗi câu trả lời này",

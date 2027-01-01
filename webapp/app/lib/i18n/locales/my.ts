@@ -2984,7 +2984,7 @@ const dict: TranslationDictionary = {
   "Reserve status": "Reserve အခြေအနေ",
   "Max liquidation bonus": "အများဆုံး အတင်းရောင်းချ ဆုကြေး",
   "The response stopped": "တုံ့ပြန်မှု ရပ်သွားသည်",
-  "Stopped": "ရပ်ပြီး",
+  "You stopped": "သင် ရပ်လိုက်သည်",
   "Copy answer": "အဖြေ ကူးယူရန်",
   "Mark answer as helpful": "အဖြေကို အသုံးဝင်သည်ဟု မှတ်ရန်",
   "Report a problem with this answer": "ဤအဖြေနှင့် ပတ်သက်သော ပြဿနာ အစီရင်ခံရန်",

@@ -3220,7 +3220,7 @@ const dict: TranslationDictionary = {
   "Reserve status": "Статус резерва",
   "Max liquidation bonus": "Макс. бонус ликвидации",
   "The response stopped": "Ответ остановлен",
-  "Stopped": "Остановлено",
+  "You stopped": "Вы остановили",
   "Copy answer": "Скопировать ответ",
   "Mark answer as helpful": "Отметить ответ как полезный",
   "Report a problem with this answer": "Сообщить о проблеме с этим ответом",
