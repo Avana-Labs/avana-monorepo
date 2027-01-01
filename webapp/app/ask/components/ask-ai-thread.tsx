@@ -23,7 +23,7 @@ import {
 import { AskAIImageViewer, useImageViewer } from "./ask-ai-image-viewer"
 import { publishAskAIContextUsage } from "./ask-ai-environment-store"
 import { AskAIActionProposal, type AskAIProposal } from "./ask-ai-action-proposal"
-import { ASK_AI_PROPOSAL_PENDING_EVENT, AskAIVoiceBar, AskAIVoiceButton, useVoiceInput, voiceErrorLabel } from "./ask-ai-voice"
+import { AskAIVoiceBar, AskAIVoiceButton, useVoiceInput, voiceErrorLabel } from "./ask-ai-voice"
 import { ASK_AI_COMPOSE_EVENT, AskAIPositionChip, AskAISettingsMenu } from "./ask-ai-side-panel"
 export { AskAISpeedSwitch } from "./ask-ai-speed-switch"
 import { type ThreadMessage, ThreadPrimitive } from "@assistant-ui/react"
@@ -61,6 +61,7 @@ import { AskAIThreadSkeleton } from "./ask-ai-skeleton"
 import { readAskAIEarlyText, resumeAskAIEarlyInput, takenAskAIEarlyText } from "./ask-ai-early-text"
 import { ASK_AI_COMPOSER_SURFACE, ASK_AI_GREETING_CLASS, ASK_AI_WELCOME_CLASS } from "./ask-ai-frame"
 import { AskAIRevealedWords, insertedRange, REVEAL_MS, type RevealedRange } from "./ask-ai-revealed-words"
+import { AskAIWorkingMark } from "./ask-ai-working-mark"
 import { MessageQueue } from "@/components/elements/message-queue"
 import { RetrievalChunks, type RetrievalChunk } from "@/components/elements/retrieval-chunks"
 import { Sources, type Source } from "@/components/elements/sources"
@@ -83,7 +84,13 @@ import { AskAIEnter, askAIPartKeys } from "./ask-ai-enter"
 import { AskCardIcons, marketIcons } from "./ask-ai-card"
 import { AskAIFinancialResultCard, type AskAIFinancialResult } from "./ask-ai-financial-result-card"
 import type { AskAiRun } from "@/convex/lib/askAI/modeRun"
-import { askAIQuestionTops, askAITableUnderPill, isAskAIThreadAtBottom, previousAskAIQuestionTop } from "./ask-ai-phone-scroll"
+import {
+  ASK_AI_QUESTION_GAP,
+  askAIQuestionTops,
+  askAITableUnderPill,
+  isAskAIThreadAtBottom,
+  previousAskAIQuestionTop,
+} from "./ask-ai-phone-scroll"
 
 
 /** Answers marked helpful on this device: the pressed thumb's first paint on a reload, until the server's feedback (the same on every device) is read. */
@@ -183,7 +190,7 @@ function ThinkingIndicatorLive({ label = "Thinking…", since }: { label?: strin
     <ThinkingIndicator
       label={stage ? t(stage.label) : t(label)}
       orb={stage?.orb ?? "working"}
-      elapsed={`${seconds}s`}
+      mark={<AskAIWorkingMark />}
       className="py-3"
     />
   )
@@ -311,7 +318,7 @@ export function DirectUserMessage({ message }: { message: ThreadMessage }) {
   const [timeShown, setTimeShown] = useState(false)
   return (
     <div
-      className="group/msg relative mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col items-end gap-2 px-2 text-[15px] leading-6 tracking-normal md:text-[16px] md:leading-[26px]"
+      className="group/msg relative mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col items-end gap-2 px-2 text-[15px] leading-[25px] tracking-normal"
       data-time-shown={timeShown || undefined}
       onPointerUp={(event) => {
         if (event.pointerType === "touch") setTimeShown((shown) => !shown)
@@ -610,7 +617,7 @@ function DirectAssistantMessage({
   )
   const answerContext = useMemo(() => ({ sources: citedSources, ...(onFollowUp ? { onPick: onFollowUp } : {}) }), [citedSources, onFollowUp])
   return (
-    <div className="group/msg px-2 text-[15px] leading-[25px] tracking-normal text-foreground md:text-[16px] md:leading-[26px]" {...{ [ASK_AI_ANSWER_ATTR]: "" }}>
+    <div className="group/msg px-2 text-[15px] leading-[25px] tracking-normal text-foreground" {...{ [ASK_AI_ANSWER_ATTR]: "" }}>
       <AskAIAnswerContext.Provider value={answerContext}>
       <div className="flex flex-col gap-4" aria-live="polite" aria-atomic="false">
         {renderableContent.length === 0 && !failed ? (
@@ -808,7 +815,6 @@ export function Composer({
   const hasReadyImage = attachments.drafts.some((draft) => draft.status === "ready")
   // No length limit a person meets (the 2,000 cap went).
   const tooLong = isOverAskAILimit(value)
-  const sentByVoiceRef = useRef(false)
   const submittingRef = useRef(false)
   const voice = useVoiceInput({ value, onChange, inputRef: textareaRef })
   const [quotes, setQuotes] = useState<string[]>([])
@@ -821,17 +827,6 @@ export function Composer({
     }
     window.addEventListener(ASK_AI_QUOTE_EVENT, onQuote)
     return () => window.removeEventListener(ASK_AI_QUOTE_EVENT, onQuote)
-  }, [])
-  const voiceRef = useRef(voice)
-  voiceRef.current = voice
-  useEffect(() => {
-    const onPending = () => {
-      if (!sentByVoiceRef.current || voiceRef.current.recording || !voiceRef.current.supported) return
-      sentByVoiceRef.current = false
-      void voiceRef.current.start({ quiet: true })
-    }
-    window.addEventListener(ASK_AI_PROPOSAL_PENDING_EVENT, onPending)
-    return () => window.removeEventListener(ASK_AI_PROPOSAL_PENDING_EVENT, onPending)
   }, [])
   const wasRecordingRef = useRef(false)
   useEffect(() => {
@@ -855,7 +850,6 @@ export function Composer({
       submittingRef.current = false
       return
     }
-    sentByVoiceRef.current = spoken
     voice.sent()
     let images: AskAISentImage[] = []
     flushSync(() => {
@@ -973,14 +967,8 @@ export function Composer({
           data-testid="ask-ai-working"
           className="pointer-events-none absolute -top-3.5 left-1/2 z-10 -translate-x-1/2"
         >
-          <span className="flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-2 shadow-sm">
-            {[0, 1, 2].map((dot) => (
-              <span
-                key={dot}
-                className="size-1.5 animate-pulse rounded-full bg-brand"
-                style={{ animationDelay: `${dot * 180}ms` }}
-              />
-            ))}
+          <span className="flex items-center rounded-full border border-border bg-card px-2 py-1 shadow-sm">
+            <AskAIWorkingMark />
           </span>
         </div>
       ) : null}
@@ -1029,7 +1017,8 @@ export function Composer({
           ) : null}
           <AskAIImageTray attachments={attachments} />
           {/* While the mic listens the box is the one row of ✕, wave and stop: its words come in at the stop. */}
-          <div className={cn("relative", voice.recording ? "hidden" : !thin && !line && "mb-11")}>
+          {/* A flex column, so the input sits in it as a block: no line gap under it to push the buttons off its middle. */}
+          <div className={cn("relative flex flex-col", voice.recording ? "hidden" : !thin && !line && "mb-11")}>
           <textarea
             ref={textareaRef}
             data-ask-ai-composer
@@ -1208,6 +1197,14 @@ export function AskAIStatusRow({
   )
 }
 
+/** Set by a send, taken by the next thread to mount: a first question moves to its new chat's page before its answer. */
+let askAIPendingHold = false
+function takeAskAIPendingHold() {
+  const held = askAIPendingHold
+  askAIPendingHold = false
+  return held
+}
+
 export function AskAIThread({
   threadsOpen,
   onToggleThreads,
@@ -1384,22 +1381,77 @@ export function AskAIThread({
     else viewport.scrollTop = top
   }
 
+  // A question just sent glides up to the top of the view and its answer is written below it, in room kept under the
+  // last turn; the thread then stays where it is while the answer grows, and the ↓ takes the reader to its end.
+  const listRef = useRef<HTMLDivElement>(null)
+  const composerBlockRef = useRef<HTMLDivElement>(null)
+  // A first question opens its new chat's page, where this thread starts again: the hold it asked for waits for it there.
+  const [heldAtMount] = useState(takeAskAIPendingHold)
+  const pinRef = useRef<"off" | "pending" | "on">(heldAtMount ? "pending" : "off")
+  const mountHoldRef = useRef(heldAtMount)
+  const [room, setRoom] = useState(0)
+  const lastQuestion = () => {
+    const questions = listRef.current?.querySelectorAll<HTMLElement>("[data-ask-ai-question] > *")
+    return questions?.[questions.length - 1] ?? null
+  }
+  const measureRoom = useCallback(() => {
+    const viewport = viewportRef.current
+    const list = listRef.current
+    const question = lastQuestion()
+    if (!viewport || !list || !question || pinRef.current === "off") return
+    const used = list.getBoundingClientRect().bottom - question.getBoundingClientRect().top
+    const composer = composerBlockRef.current?.offsetHeight ?? 0
+    const next = Math.max(0, Math.round(viewport.clientHeight - composer - ASK_AI_QUESTION_GAP - used))
+    setRoom((was) => (Math.abs(was - next) > 1 ? next : was))
+  }, [])
+  const questionToTop = useCallback(() => {
+    const viewport = viewportRef.current
+    const question = lastQuestion()
+    if (!viewport || !question) return
+    const top = question.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop - ASK_AI_QUESTION_GAP
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    if (typeof viewport.scrollTo === "function") viewport.scrollTo({ top: Math.max(0, top), behavior: reduced ? "auto" : "smooth" })
+    else viewport.scrollTop = Math.max(0, top)
+  }, [])
+  // Another chat opened drops the hold; a first question that creates its chat keeps it, so its answer is not followed either.
+  const heldThreadRef = useRef(threadId)
+  useEffect(() => {
+    const was = heldThreadRef.current
+    heldThreadRef.current = threadId
+    if (!was || was === threadId || pinRef.current === "pending") return
+    pinRef.current = "off"
+    setRoom(0)
+  }, [threadId])
+
   const send = (prompt: string, images?: AskAISentImage[]) => {
     stickToBottomRef.current = true
+    pinRef.current = "pending"
+    askAIPendingHold = true
     setShowScrollToLatest(false)
     return images ? onSend(prompt, images) : onSend(prompt)
   }
 
-  // A new turn or chat lands at its end at once; the same reply growing glides there.
+  // A new turn or chat lands at its end at once; the same reply growing glides there. A question just sent goes to the top instead.
   const turnSignature = `${messages.length}:${messages.at(-1)?.id ?? ""}:${runningPrompt ?? ""}:${queue.length}`
   const lastTurnRef = useRef(turnSignature)
   useLayoutEffect(() => {
-    if (!stickToBottomRef.current) return
     const newTurn = lastTurnRef.current !== turnSignature
     lastTurnRef.current = turnSignature
+    if (pinRef.current === "pending" && (newTurn || mountHoldRef.current) && lastQuestion()) {
+      pinRef.current = "on"
+      mountHoldRef.current = false
+      askAIPendingHold = false
+      stopFollowing()
+      measureRoom()
+      // Not cancelled when the answer's first words re-run this effect: the room is in by the next frame and the glide must start.
+      requestAnimationFrame(questionToTop)
+      return
+    }
+    if (pinRef.current === "on") return measureRoom()
+    if (!stickToBottomRef.current) return
     const frame = requestAnimationFrame(() => (newTurn ? scrollToLatest(false) : followLatest()))
     return () => cancelAnimationFrame(frame)
-  }, [scrollSignature, turnSignature, scrollToLatest, followLatest])
+  }, [scrollSignature, turnSignature, scrollToLatest, followLatest, measureRoom, questionToTop, stopFollowing])
 
   // A card that grows after its answer landed (form → review → receipt) keeps the thread at the bottom, so its buttons never end up under the composer.
   const contentRef = useRef<HTMLDivElement>(null)
@@ -1408,6 +1460,7 @@ export function AskAIThread({
     const viewport = viewportRef.current
     if (!content || typeof ResizeObserver === "undefined") return
     const observer = new ResizeObserver((entries) => {
+      if (pinRef.current === "on") return measureRoom()
       if (!stickToBottomRef.current) return
       if (entries.some((entry) => entry.target === viewport)) scrollToLatest(false)
       else followLatest()
@@ -1415,7 +1468,7 @@ export function AskAIThread({
     observer.observe(content)
     if (viewport) observer.observe(viewport)
     return () => observer.disconnect()
-  }, [scrollToLatest, followLatest])
+  }, [scrollToLatest, followLatest, measureRoom])
 
   return (
     <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
@@ -1566,7 +1619,7 @@ export function AskAIThread({
             if (movedUp) stopFollowing()
             if (atBottom) stickToBottomRef.current = true
             else if (movedUp) stickToBottomRef.current = false
-            setShowScrollToLatest(!stickToBottomRef.current)
+            setShowScrollToLatest(pinRef.current === "on" ? !atBottom : !stickToBottomRef.current)
             setShowPreviousMessage(
               !atBottom &&
                 previousAskAIQuestionTop(askAIQuestionTops(viewport), viewport.scrollTop) !== null &&
@@ -1592,7 +1645,7 @@ export function AskAIThread({
             ) : (
               <>
                 <AskAIQuoteButton />
-                <div className="mb-14 flex flex-col gap-y-6 empty:hidden">
+                <div ref={listRef} className="mb-14 flex flex-col gap-y-6 empty:hidden">
                   {canLoadMoreMessages ? (
                     <button
                       type="button"
@@ -1625,10 +1678,12 @@ export function AskAIThread({
                     ) : null,
                   )}
                 </div>
+                {room > 0 ? <div aria-hidden data-testid="ask-ai-answer-room" className="shrink-0" style={{ height: room }} /> : null}
               </>
             )}
 
             <div
+              ref={composerBlockRef}
               className={cn(
                 "flex flex-col gap-4 overflow-visible bg-background pb-4",
                 welcome ? "md:pb-0" : "sticky bottom-0 mt-auto rounded-t-3xl md:pb-6",
