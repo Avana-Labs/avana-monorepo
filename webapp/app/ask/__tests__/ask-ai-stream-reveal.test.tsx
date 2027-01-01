@@ -62,6 +62,15 @@ describe("a reply's words on screen", () => {
     runFrames(60 * 4)
     expect(result.current).toEqual([REPLY, false])
   })
+
+  it("show words a finished reply gains later at once, never writing it again", () => {
+    const table = "| Venue | Rate |\n|---|---:|\n| Curve | 5% |"
+    const grown = "| Venue | Rate | Available |\n|---|---:|---:|\n| Curve | 5% | $344.14K |"
+    const { result, rerender } = renderHook(({ text }) => useRevealedText(text, false), { initialProps: { text: table } })
+    expect(result.current).toEqual([table, false])
+    rerender({ text: grown })
+    expect(result.current).toEqual([grown, false])
+  })
 })
 
 describe("a reply's markdown while it is written", () => {

@@ -108,6 +108,17 @@ export function useRevealedText(text: string, streaming: boolean, revealKey?: st
   latest.current = text
   const writing = useRef(streaming)
   writing.current = streaming
+  // A finished answer that was shown whole and then gains words after its reads arrive (a venue table's added
+  // columns, amounts in another currency) shows them at once: it is never written again.
+  const [seen, setSeen] = useState(text)
+  if (text !== seen) {
+    setSeen(text)
+    if (!streaming && shown >= seen.length && text.length > shown) {
+      setShown(text.length)
+      cursor.current = text.length
+      pace.current = { ...pace.current, cursor: text.length }
+    }
+  }
   const playing = shown < text.length
 
   useEffect(() => {
