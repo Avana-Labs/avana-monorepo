@@ -103,7 +103,7 @@ it("previews a guest swap at oracle prices without loading a wallet session", as
   expect((await screen.findAllByTestId("action-details-closed")).at(-1)).toHaveTextContent("Avana fee $1.50")
 })
 
-it("pins the Swap button to a phone's bottom on Trade, with room kept under the form, and only that one button", () => {
+it("pins the Swap button to a phone's or tablet's bottom on Trade, with room kept under the form, and only that one button", () => {
   render(
     <TransactAccessContext.Provider value="guest">
       <TokenPricesContext.Provider value={{ eth: 3000, usdc: 1 }}>
@@ -113,12 +113,12 @@ it("pins the Swap button to a phone's bottom on Trade, with room kept under the 
   )
   const bars = screen.getAllByTestId("action-footer")
   expect(bars).toHaveLength(1)
-  // Fixed below 768 px only; from 768 up it stays under the card as before.
+  // Fixed below 1024 px (phones and tablets); from lg up it stays under the card.
   expect(bars[0]).toHaveAttribute("data-pinned", "true")
-  expect(bars[0]!.className).toContain("max-md:fixed")
-  expect(bars[0]!.className).toContain("md:static")
+  expect(bars[0]!.className).toContain("max-lg:fixed")
+  expect(bars[0]!.className).not.toContain("md:static")
   expect(within(bars[0]!).getByTestId("action-footer-primary")).toHaveTextContent("Get Started")
-  expect(screen.getByTestId("swap-pinned-button-room").className).toContain("md:hidden")
+  expect(screen.getByTestId("swap-pinned-button-room").className).toContain("lg:hidden")
 })
 
 it("keeps no second room on /actions/swap, whose page already keeps it", async () => {
@@ -163,9 +163,25 @@ it("reads a pasted exponent as its amount and refuses an e typed after a digit",
   )
   const sell = screen.getByRole("textbox", { name: "Sell" })
   fireEvent.change(sell, { target: { value: "2e3" } })
-  expect(sell).toHaveValue("2000")
-  fireEvent.change(sell, { target: { value: "2000e" } })
-  expect(sell).toHaveValue("2000")
+  expect(sell).toHaveValue("2,000")
+  fireEvent.change(sell, { target: { value: "2,000e" } })
+  expect(sell).toHaveValue("2,000")
+})
+
+// Sell read "100000000" beside Deposit's "99,999,999,999": the typed amount is grouped as every amount field's.
+it("groups a typed Sell amount as the Deposit field does, keeping its decimals as typed", () => {
+  render(
+    <TransactAccessContext.Provider value="guest">
+      <TokenPricesContext.Provider value={{ eth: 3000, usdc: 1 }}>
+        <HomeSwapAction />
+      </TokenPricesContext.Provider>
+    </TransactAccessContext.Provider>,
+  )
+  const sell = screen.getByRole("textbox", { name: "Sell" })
+  fireEvent.change(sell, { target: { value: "100000000" } })
+  expect(sell).toHaveValue("100,000,000")
+  fireEvent.change(sell, { target: { value: "123,456,789.123456" } })
+  expect(sell).toHaveValue("123,456,789.123456")
 })
 
 // The home Swap card shows the same collapsed quote row as /actions/swap once its server quote is in.
