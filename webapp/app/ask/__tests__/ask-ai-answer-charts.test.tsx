@@ -67,6 +67,14 @@ describe("answer charts", () => {
     expect(answerChartsFor("What is the Borrow APY for GHO against a USDT/WETH Leverage position?", { financialResults: [markets] })).toEqual([])
   })
 
+  // "ETH price $1,596.52" was drawn as an area chart with no dates beside the reply's own price card.
+  it("draw no area chart from a price sparkline that carries no dates", () => {
+    const visual = { kind: "price", label: "ETH price", value: "$1,596.52", delta: "+1.00%", points: [1580, 1590, 1596.52] }
+    expect(answerChartsFor("ETH price as an area chart", { visual } as never)).toEqual([])
+    const dated = { ...visual, timestamps: [1, 2, 3] }
+    expect(answerChartsFor("ETH price as an area chart", { visual: dated } as never)).toMatchObject([{ kind: "area", from: "visual" }])
+  })
+
   it("draw an area chart from the saved price series, in place of its line chart", () => {
     const widgets = [{ type: "price_chart", series: [{ symbol: "ETH", points: [{ t: 1, v: 3000 }, { t: 2, v: 3100 }] }] }]
     const [area] = answerChartsFor("ETH price as an area chart", { widgets })
