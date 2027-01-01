@@ -13,7 +13,7 @@ import type { LendTransactionHistoryItem, LendWalletReadSnapshot, LendYieldSnaps
 import { formatPercent, fixedDigits } from "@/app/lib/format"
 import { categorizeMarket, type MarketCategory } from "@/app/lib/markets/category"
 import { tokenDisplayName } from "@/app/lib/markets/token-names"
-import { marketHref } from "@/app/lib/market-address/book"
+import { knownMarketHref, marketHref } from "@/app/lib/market-address/book"
 
 export function formatTokenQuantity(value: number, symbol: string) {
   if (!Number.isFinite(value)) return `— ${symbol}`
@@ -361,6 +361,9 @@ export function buildLendPageData(_walletId: string, state?: LendSystemState): L
       apyChange24h: 0,
       tvl: formatCompactUsd(suppliedUsdOf(market)),
       tvlUsd: suppliedUsdOf(market),
+      suppliedTokens: market.totalSupplied,
+      ...(Number.isFinite(market.assetPriceUsd) && market.assetPriceUsd > 0 ? { unitPriceUsd: market.assetPriceUsd } : {}),
+      ...(market.usdTotals ? { usdTotals: true } : {}),
       // Unrounded: the hero averages it by TVL, so a market under 0.5% must still count.
       utilization: market.utilization * 100,
       type: market.riskTier,
@@ -376,6 +379,45 @@ export function buildLendPageData(_walletId: string, state?: LendSystemState): L
     featuredGho: buildLendFeaturedGho(markets),
     assetGroups,
   }
+}
+
+/**
+ * The Earn page rebuilt from the markets' live state, in place of the one the server rendered. The featured cards
+ * keep the served 24-hour lines (hourly points), and a market keeps its served page address where the browser's
+ * address book does not know it yet.
+ */
+export function withLiveLendMarkets(served: LendPageData, state: LendSystemState): LendPageData {
+  const live = buildLendPageData("guest-wallet", state)
+  const hrefs = new Map<string, string>()
+  for (const group of served.assetGroups) {
+    for (const row of group.rows as ReadonlyArray<{ marketId?: string; href?: string }>) {
+      if (row.marketId && row.href) hrefs.set(row.marketId, row.href)
+    }
+  }
+  for (const snapshot of served.featuredSnapshots) if (!hrefs.has(snapshot.marketId)) hrefs.set(snapshot.marketId, snapshot.href)
+  const lines = Object.fromEntries(
+    Object.entries(served.featuredAssets).map(([id, asset]) => [id, { points: asset.values ?? [], timestamps: asset.timestamps }]),
+  )
+  const servedHref = (id: string | undefined, href: string | undefined) =>
+    id && hrefs.has(id) && knownMarketHref("earn", id) === null ? hrefs.get(id) : href
+  return withFeaturedSparklines(
+    {
+      ...live,
+      featuredSnapshots: live.featuredSnapshots.map((snapshot) => ({
+        ...snapshot,
+        href: servedHref(snapshot.marketId, snapshot.href) ?? snapshot.href,
+      })),
+      assetGroups: live.assetGroups.map((group) => ({
+        ...group,
+        rows: group.rows.map((row) => {
+          const { marketId, href } = row as { marketId?: string; href?: string }
+          const kept = servedHref(marketId, href)
+          return kept === href ? row : { ...row, href: kept }
+        }),
+      })),
+    },
+    lines,
+  )
 }
 
 const STRATEGY_TIERS = [

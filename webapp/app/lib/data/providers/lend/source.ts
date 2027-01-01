@@ -1,4 +1,4 @@
-import { unstable_cache } from "next/cache"
+import { freshSharedCopy } from "@/app/lib/convex/fresh-copy"
 import type {
   DataSourceAdapter,
   DataSourceRequestContext,
@@ -70,16 +70,14 @@ export const liveLendPageSource: LendPageSource = {
       if (!client) return live.getPageData(context)
       // The rows' links are the markets' page addresses, from the address book.
       await loadChainMarketAddresses()
-      const keyParts = ["lend-page-v3", scopeKey]
-      const cached = unstable_cache(
-        async () =>
+      const keyParts = ["lend-page-v4", scopeKey]
+      const cached = () =>
+        freshSharedCopy(keyParts, LEND_PAGE_FRESH_SECONDS, async () =>
           lendPageFromState(
             mergeConvexLendSnapshots(emptyLendSystemState(WALLET_ID), await readLendMarketSnapshots(client)),
             (slugs) => readLendSparklines(client, slugs),
           ),
-        keyParts,
-        { revalidate: LEND_PAGE_FRESH_SECONDS },
-      )
+        )
       return { fetchedAt: new Date().toISOString(), data: await shareMarketRead(keyParts, cached) }
     } catch {
       // A failed read is never cached: the live path reads again, reports the failure and renders what it has.
