@@ -511,6 +511,11 @@ export function useVoiceInput({
     let reopenTimer: ReturnType<typeof setTimeout> | undefined
     let tape: Tape | null = null
     let recognition: Recognition | null = null
+    /** No words came from the browser or the server: silence, or the failure that stopped them. */
+    const noWords = () => {
+      if (wroteAny || lastDictation.current !== draft || draft.sent) return
+      if (!quiet || (failed && failed !== "silent")) setError(failed ?? "silent")
+    }
 
     const unwritten = () => wordsAfter(spoken, assigned)
     /** The browser's words not written yet go in the box as they are heard. */
@@ -580,18 +585,23 @@ export function useVoiceInput({
     const settle = async () => {
       if (over === "dropped") return release(valueRef.current)
       const said = spoken
-      let late = false
+      /** The server is still writing after the wait: its words go in as they come, and only none coming is silence. */
+      let writing: Promise<void> | null = null
       // Nothing written yet and the whole of it a yes or no: it answers the card.
       if (!wroteAny && said && answersCard(said) && answerCard(said)) return
       if (tape) {
         const last = tape.stop()
         closeMic()
-        // With live words from the browser a late part has a stand-in; without, the server's is the only one.
-        const result = await Promise.race([last, new Promise<null>((resolve) => setTimeout(() => resolve(null), browserLive ? POLISH_TIMEOUT_MS : SERVER_ONLY_TIMEOUT_MS))])
+        // With words from the browser a late part has a stand-in; without any, the server's are the only ones.
+        const standIn = browserLive && Boolean(said.trim())
+        const result = await Promise.race([last, new Promise<null>((resolve) => setTimeout(() => resolve(null), standIn ? POLISH_TIMEOUT_MS : SERVER_ONLY_TIMEOUT_MS))])
         // The server's words of the last part answered the card meanwhile.
         if (settled) return
-        late = result === null && !browserLive
-        if (result?.failed && !browserLive && !wroteAny) failed = "failed"
+        const failedAlone = (written: { failed: boolean }) => {
+          if (written.failed && !browserLive && !wroteAny) failed = "failed"
+        }
+        if (result) failedAlone(result)
+        else writing = last.then(failedAlone)
       }
       // Parts the server did not write in time: the browser's words for them stand in, in order.
       for (const part of inFlight.keys()) stoodIn.add(part)
@@ -599,7 +609,10 @@ export function useVoiceInput({
       inFlight.clear()
       assigned = wordCount(spoken)
       if (rest) insert(rest)
-      if (!wroteAny && !rest && !late && (!quiet || (failed && failed !== "silent"))) setError(failed ?? "silent")
+      if (!rest) {
+        if (writing) void writing.then(noWords)
+        else noWords()
+      }
       release(valueRef.current)
     }
     const stopListening = () => {
@@ -696,7 +709,13 @@ export function useVoiceInput({
             if (owned.delete(part) || over === "dropped") return
             // Written after the stop gave up waiting, with no browser words standing in: they still go in the box,
             // unless the box was sent meanwhile.
-            if (settled) return void (!stoodIn.has(part) && text && !draft.sent && insert(text))
+            if (settled) {
+              if (stoodIn.has(part) || !text || draft.sent) return
+              // Words came after all: no "No speech".
+              wroteAny = true
+              if (lastDictation.current === draft) setError(null)
+              return insert(text)
+            }
             // The server's words alone are a yes or no to the card (the browser may have none): it answers the card.
             if (text && !wroteAny && inFlight.size === 0 && (over || lastHeard <= ended) && answersCard(text) && answerCard(text)) return
             // The server could not write it, or heard nothing where the browser heard words: the browser's words go in.
@@ -818,6 +837,8 @@ export function useVoiceInput({
   const cancel = useCallback(() => session.current?.cancel(), [])
   const sent = useCallback(() => {
     if (lastDictation.current) lastDictation.current.sent = true
+    // The last dictation's error was about that question, not the next.
+    setError(null)
   }, [])
   return { supported, recording, finishing, error, wave, start, stop, takeOver, cancel, sent }
 }

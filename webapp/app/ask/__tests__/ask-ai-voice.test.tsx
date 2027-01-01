@@ -353,6 +353,66 @@ describe("Ask AI voice", () => {
     }
   })
 
+  it("words the server writes after the stop stopped waiting never leave a 'No speech'", async () => {
+    vi.useFakeTimers()
+    try {
+      Object.assign(window, { MediaRecorder: FakeMediaRecorder })
+      backend.on = true
+      // The browser hears nothing; the server takes longer than the stop waits.
+      backend.action.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve({ text: "Show my GHO borrow rate." }), 8000)))
+      render(<Harness />)
+      await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+      await act(async () => void vi.advanceTimersByTime(2000))
+      act(() => {
+        FakeRecognition.last.onerror?.({ error: "no-speech" })
+        FakeRecognition.last.onend?.()
+      })
+      await act(async () => fireEvent.click(screen.getByTestId("ask-ai-voice-stop")))
+      await act(async () => void vi.advanceTimersByTime(6500))
+      await flush()
+      expect(screen.getByTestId("ask-ai-mic").getAttribute("data-voice-error")).toBeNull()
+      await act(async () => void vi.advanceTimersByTime(2000))
+      await flush()
+      expect(input().value).toBe("Show my GHO borrow rate.")
+      expect(screen.getByTestId("ask-ai-mic").getAttribute("data-voice-error")).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("a dictation the server writes nothing for says 'No speech' once it is done, and the next question clears it", async () => {
+    vi.useFakeTimers()
+    try {
+      Object.assign(window, { MediaRecorder: FakeMediaRecorder })
+      backend.on = true
+      backend.action.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve({ text: "" }), 8000)))
+      function SentHarness() {
+        const [value, setValue] = useState("")
+        const voice = useVoiceInput({ value, onChange: setValue })
+        return (
+          <div>
+            {voice.recording ? <AskAIVoiceBar voice={voice} /> : <AskAIVoiceButton voice={voice} />}
+            <button data-testid="sent" onClick={() => voice.sent()} />
+          </div>
+        )
+      }
+      render(<SentHarness />)
+      await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+      await act(async () => void vi.advanceTimersByTime(2000))
+      await act(async () => fireEvent.click(screen.getByTestId("ask-ai-voice-stop")))
+      await act(async () => void vi.advanceTimersByTime(6500))
+      await flush()
+      expect(screen.getByTestId("ask-ai-mic").getAttribute("data-voice-error")).toBeNull()
+      await act(async () => void vi.advanceTimersByTime(2000))
+      await flush()
+      expect(screen.getByTestId("ask-ai-mic").getAttribute("data-voice-error")).toBe("silent")
+      act(() => fireEvent.click(screen.getByTestId("sent")))
+      expect(screen.getByTestId("ask-ai-mic").getAttribute("data-voice-error")).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("a yes said while another tab is in front answers no card", async () => {
     const w = window as unknown as Record<string, unknown>
     w[ASK_AI_PENDING_PROPOSAL] = true
