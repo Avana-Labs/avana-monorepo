@@ -74,8 +74,21 @@ import {
 import { ASK_AI_MAIN_CLASS } from "./components/ask-ai-frame"
 import { buildAaveCard } from "./components/ask-ai-aave-card"
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
-import { fixedDigits, formatMultiple, formatPercent, formatTokenAmount } from "@/app/lib/format"
-import { ASK_AI_AMOUNT_MASK, type AskAIFinancialResult } from "./components/ask-ai-financial-result-card"
+import { fixedDigits, formatApy, formatMultiple, formatPercent, formatTokenAmount } from "@/app/lib/format"
+import { ASK_AI_AMOUNT_MASK, ASK_AI_HOLDINGS_COLUMNS, type AskAIFinancialResult } from "./components/ask-ai-financial-result-card"
+import { holdingAmount } from "@/app/portfolio-2/tabs/holdings-table"
+import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
+import {
+  PORTFOLIO_WALLET_HREF,
+  collateralLinks,
+  debtLinks,
+  earnLinks,
+  loopLinks,
+  umbrellaLinks,
+  walletLinks,
+  walletLpLinks,
+  type AskAIHoldingLinks,
+} from "./ask-ai-holding-links"
 import { useOptionalDisplayPreferences } from "@/app/components/display-preferences"
 import {
   AskAIMessageImagesSubscriber,
@@ -428,7 +441,7 @@ function marketHref(market: Record<string, unknown>): string | undefined {
 }
 
 /** The unpledged LPs the read counts beyond the rows it lists (it lists 20 of 35): one line, so the table still adds up. */
-function unlistedLps(payload: Record<string, unknown>): Array<{ label: string; type: string; value: number; rate: null; premium: undefined }> {
+function unlistedLps(payload: Record<string, unknown>): Array<{ label: string; type: string; value: number; rate: null; premium: undefined; balance: null; links: AskAIHoldingLinks }> {
   const totals = asObject(payload.unpledgedLpTotals)
   const listed = Array.isArray(payload.unpledgedLps) ? payload.unpledgedLps.map(asObject) : []
   const count = typeof totals.count === "number" ? totals.count : 0
@@ -436,7 +449,10 @@ function unlistedLps(payload: Record<string, unknown>): Array<{ label: string; t
   const listedUsd = listed.reduce((sum, row) => sum + (typeof row.valueUsd === "number" ? row.valueUsd : 0), 0)
   const more = count - listed.length
   const rest = Math.round((valueUsd - listedUsd) * 100) / 100
-  return more > 0 && rest > 0 ? [{ label: `${more} more ${more === 1 ? "LP" : "LPs"}`, type: "Wallet LP", value: rest, rate: null, premium: undefined }] : []
+  // The Portfolio's Wallet tab lists every one of them.
+  return more > 0 && rest > 0
+    ? [{ label: `${more} more ${more === 1 ? "LP" : "LPs"}`, type: "Wallet LP", value: rest, rate: null, premium: undefined, balance: null, links: { href: PORTFOLIO_WALLET_HREF } }]
+    : []
 }
 
 const metricOf = (label: string, value: string | null, after?: string | null): AskAIMetric | null =>
@@ -557,36 +573,79 @@ export function buildFinancialCard(
         ["Umbrella", usd(t.umbrellaNetValueUsd)],
         ["Liquid", usd(t.liquidNetValueUsd ?? canonicalFromRows.liquid ?? t.liquidNetUsd ?? t.liquidUsd)],
       ].flatMap(([product, value], index) => (value ? [{ id: `product-${index}`, cells: [product ?? "", value] }] : []))
-      const ratePct = (value: unknown, unit: "APY") =>
-        typeof value === "number" && Number.isFinite(value) ? `${formatPercent(value)} ${unit}` : null
+      const ratePct = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? formatApy(value) : null)
       // A debt's own borrow APY too: the Debt rows read "—" beside a rate the read holds.
       const rateOf = (row: Record<string, unknown>) =>
-        ratePct(row.netApyPct ?? row.apyPct ?? row.borrowApyPct, "APY") ?? ratePct(typeof row.aprPct === "number" ? aprToApyPct(row.aprPct) : row.aprPct, "APY")
-      const named = (rows: Record<string, unknown>[] | null, type: (row: Record<string, unknown>) => string, sign = 1) =>
+        ratePct(row.netApyPct ?? row.apyPct ?? row.borrowApyPct) ?? ratePct(typeof row.aprPct === "number" ? aprToApyPct(row.aprPct) : row.aprPct)
+      const textOf = (value: unknown) => (typeof value === "string" && value ? value : null)
+      // A token amount as the Portfolio's Balance reads it; none held is "—", never "0.00 GHO".
+      const amountText = (amount: unknown, symbol: string) =>
+        typeof amount === "number" && Number.isFinite(amount) && amount > 0 ? maskAmount(holdingAmount(amount, symbol), hideAmounts) : null
+      // A debt's amount arrives written ("1,234.56 USDC"): the same figure, in the Balance column's form.
+      const owedText = (owed: unknown) => {
+        const [, amount = "", symbol = ""] = /^([\d,.]+)\s+(\S+)$/.exec(textOf(owed) ?? "") ?? []
+        return symbol ? amountText(Number(amount.replace(/,/g, "")), symbol) : null
+      }
+      const stakeTicker = (symbol: string) => (/^stk/i.test(symbol) ? symbol : `stk${formatTokenDisplaySymbol(symbol)}`)
+      type Holding = { balance: string | null; links: AskAIHoldingLinks; walletToken?: string; noRate?: boolean }
+      const named = (
+        rows: Record<string, unknown>[] | null,
+        type: (row: Record<string, unknown>) => string,
+        holding: (row: Record<string, unknown>, label: string) => Holding,
+        sign = 1,
+      ) =>
         (rows ?? []).flatMap((row) => {
           const label = typeof row.symbol === "string" ? row.symbol : typeof row.pair === "string" ? row.pair : null
           const value = typeof row.valueUsd === "number" ? row.valueUsd : typeof row.collateralUsd === "number" ? row.collateralUsd - Number(row.debtUsd ?? 0) : null
-          const premium = typeof row.riskPremiumPct === "number" && Number.isFinite(row.riskPremiumPct) && row.netApyPct == null ? row.riskPremiumPct : undefined
-          return label && value != null && Number.isFinite(value) ? [{ label, type: type(row), value: sign * value, rate: rateOf(row), premium }] : []
+          if (!label || value == null || !Number.isFinite(value)) return []
+          const { noRate, ...held } = holding(row, label)
+          const rate = noRate ? null : rateOf(row)
+          const premium = rate && typeof row.riskPremiumPct === "number" && Number.isFinite(row.riskPremiumPct) && row.netApyPct == null ? row.riskPremiumPct : undefined
+          return [{ label, type: type(row), value: sign * value, rate, premium, ...held }]
         })
+      const debts = (rawBorrow ?? []).filter((row) => row.state === "debt")
+      const debtAsset = (row: Record<string, unknown>) => textOf(row.assetId) ?? String(row.symbol ?? "").toLowerCase()
+      const debtOf = (marketId: string) => {
+        const debt = debts.find((row) => row.marketId === marketId)
+        return debt ? { asset: debtAsset(debt) } : undefined
+      }
+      const inMarket = (row: Record<string, unknown>, links: (marketId: string) => AskAIHoldingLinks) => {
+        const marketId = textOf(row.marketId)
+        return marketId ? links(marketId) : {}
+      }
       const listed = [
-        ...named(rawLend, () => "Earn"),
-        ...named((rawBorrow ?? []).filter((row) => row.state !== "debt"), (row) => (typeof row.venue === "string" ? `Collateral · ${row.venue}` : "Collateral")),
-        ...named((rawBorrow ?? []).filter((row) => row.state === "debt"), () => "Debt", -1),
-        ...named(rowsFor("loops"), (row) => (typeof row.leverage === "number" ? `Leverage · ${formatMultiple(row.leverage)}` : "Leverage")),
-        ...named(rowsFor("umbrella"), () => "Umbrella"),
-        ...named(rawLiquid, () => "Wallet"),
+        ...named(rawLend, () => "Earn", (row, symbol) => ({ balance: amountText(row.amount, symbol), links: earnLinks(symbol) })),
+        ...named(
+          (rawBorrow ?? []).filter((row) => row.state !== "debt"),
+          (row) => (typeof row.venue === "string" ? `Collateral · ${row.venue}` : "Collateral"),
+          (row, pair) => ({ balance: null, links: inMarket(row, (marketId) => collateralLinks(marketId, pair, debtOf(marketId))) }),
+        ),
+        ...named(debts, () => "Debt", (row) => ({ balance: owedText(row.owed), links: inMarket(row, (marketId) => debtLinks(marketId, debtAsset(row))) }), -1),
+        // A loop's APY is its Net APY, which the read does not hold: its borrow APY is not the position's.
+        ...named(
+          rowsFor("loops"),
+          (row) => (typeof row.leverage === "number" ? `Leverage · ${formatMultiple(row.leverage)}` : "Leverage"),
+          (row, pair) => ({ balance: null, links: inMarket(row, (marketId) => loopLinks(marketId, pair)), noRate: true }),
+        ),
+        ...named(rowsFor("umbrella"), () => "Umbrella", (row, symbol) => ({ balance: amountText(row.amount, stakeTicker(symbol)), links: umbrellaLinks(symbol) })),
+        ...named(rawLiquid, () => "Wallet", (row, symbol) => ({
+          balance: amountText(row.amount, formatTokenDisplaySymbol(symbol)),
+          links: walletLinks(symbol),
+          walletToken: symbol,
+        })),
         // The LPs the wallet holds and has not pledged: part of the net value, so part of what it holds.
-        ...named(rowsFor("unpledgedLps"), () => "Wallet LP"),
+        ...named(rowsFor("unpledgedLps"), () => "Wallet LP", (row) => ({ balance: null, links: inMarket(row, walletLpLinks) })),
         ...unlistedLps(p),
       ]
-      // A Rate column of dashes is noise: it shows only when most rows have a rate (one of fifty had one).
-      const withRates = listed.filter((row) => row.rate).length * 2 >= listed.length && listed.some((row) => row.rate)
+      // The Portfolio's columns: Asset (its kind on the line under it), APY, Balance and Value, a dash where the read has no figure.
       const positions = listed.map((row, index) => ({
         id: `position-${index}`,
         icons: marketIcons(row.label.replace(/^.*·\s*/, "")),
-        cells: [row.label, row.type, ...(withRates ? [row.rate ?? "—"] : []), usd(row.value) ?? ""],
-        ...(withRates && row.rate && row.premium !== undefined ? { premiums: { 2: row.premium } } : {}),
+        cells: [row.label, row.type, row.rate ?? "—", row.balance ?? "—", usd(row.value) ?? ""],
+        ...(row.rate && row.premium !== undefined ? { premiums: { 2: row.premium } } : {}),
+        ...(row.links.href ? { href: row.links.href } : {}),
+        ...(row.links.button ? { button: row.links.button } : {}),
+        ...("walletToken" in row && row.walletToken ? { walletToken: row.walletToken } : {}),
       }))
       const health = typeof p.lowestHealthFactor === "number" && Number.isFinite(p.lowestHealthFactor) ? fixedDigits(p.lowestHealthFactor, 2) : null
       const metrics = [
@@ -596,7 +655,7 @@ export function buildFinancialCard(
       return table(
         "portfolio",
         p.simulated === true ? "Your Sandbox portfolio" : "Your Avana portfolio",
-        positions.length ? ["Position", "Type", ...(withRates ? ["Rate"] : []), "Value"] : ["Product", "Value"],
+        positions.length ? [...ASK_AI_HOLDINGS_COLUMNS] : ["Product", "Value"],
         positions.length ? positions : productRows,
         metrics,
       )

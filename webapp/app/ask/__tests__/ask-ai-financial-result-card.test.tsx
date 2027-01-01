@@ -134,7 +134,7 @@ describe("Ask AI position risk card", () => {
   })
 })
 
-describe("the portfolio card's Rate column", () => {
+describe("the portfolio card's APY column", () => {
   it("gives a debt its borrow APY", () => {
     const card = buildFinancialCard("portfolio", {
       simulated: true,
@@ -142,18 +142,17 @@ describe("the portfolio card's Rate column", () => {
       lend: [{ symbol: "GHO", valueUsd: 1_000, apyPct: 4.06 }],
       borrow: [{ symbol: "USDC", valueUsd: 100, state: "debt", borrowApyPct: 7.02, venue: "Avana" }],
     }, "Show my positions")!
-    expect(card.columns).toContain("Rate")
-    expect(card.rows.find((row) => row.cells[0] === "USDC")?.cells).toContain("7.02% APY")
+    expect(card.columns).toEqual(["Asset", "Type", "APY", "Balance", "Value"])
+    expect(card.rows.find((row) => row.cells[0] === "USDC")?.cells[2]).toBe("7.02%")
   })
 
-  it("is left out when most rows have no rate", () => {
+  it("shows on every row, as the Portfolio's Tokens table: a dash where the read has no rate", () => {
     const card = buildFinancialCard("portfolio", {
       simulated: true,
       totals: { netValueUsd: 1_300 },
       lend: [{ symbol: "GHO", valueUsd: 1_000, apyPct: 4.06 }],
       liquid: [{ symbol: "ETH", valueUsd: 100 }, { symbol: "USDC", valueUsd: 100 }, { symbol: "WBTC", valueUsd: 100 }],
     }, "Show my positions")!
-    expect(card.columns).not.toContain("Rate")
-    expect(card.rows.every((row) => !row.cells.includes("—"))).toBe(true)
+    expect(card.rows.map((row) => row.cells[2])).toEqual(["4.06%", "—", "—", "—"])
   })
 })

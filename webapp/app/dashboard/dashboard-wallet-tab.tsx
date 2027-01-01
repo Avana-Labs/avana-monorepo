@@ -169,7 +169,7 @@ export type DashboardBorrowMarketMeta = {
 
 export type DashboardBorrowMarkets = Readonly<Record<string, DashboardBorrowMarketMeta>>
 
-function toBorrowVisual(symbol: string): BorrowAssetVisual {
+export function toBorrowVisual(symbol: string): BorrowAssetVisual {
   const meta = getTokenIconMeta(symbol)
   return {
     symbol: meta.symbol,

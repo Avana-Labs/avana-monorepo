@@ -11,6 +11,8 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { AskCard, AskCardIcons, AskCardRow, HealthMeter } from "./ask-ai-card"
 import { AskAIProposalPanelContext } from "./ask-ai-action-proposal"
 import { currentHref } from "@/app/lib/stored-links"
+import type { AskAIHoldingButton } from "../ask-ai-holding-links"
+import { AskAIHoldingsTable } from "./ask-ai-holdings-table"
 
 export type AskAIResultRow = {
   id: string
@@ -25,7 +27,19 @@ export type AskAIResultRow = {
   health?: [number | null, number | null]
   /** The action card a tap on the row opens. */
   action?: { product: "lend" | "loop"; kind: "deposit" | "loop"; marketId: string }
+  /** A holding's button and its ⋯ menu, as the Portfolio's row for it. */
+  button?: AskAIHoldingButton
+  /** A wallet token: its Earn APY, and its Deposit where Earn takes it, come from the Earn markets, as on the Portfolio. */
+  walletToken?: string
 }
+
+/** The holdings card's columns, the Portfolio's: the asset with its kind under it, then its APY, balance and value. */
+export const ASK_AI_HOLDINGS_COLUMNS = ["Asset", "Type", "APY", "Balance", "Value"] as const
+
+const isHoldingsTable = (result: AskAIFinancialResult) =>
+  result.kind === "portfolio" &&
+  result.columns?.length === ASK_AI_HOLDINGS_COLUMNS.length &&
+  result.columns.every((column, index) => column === ASK_AI_HOLDINGS_COLUMNS[index])
 
 export type AskAIFinancialResult = {
   kind: "portfolio" | "borrow_capacity" | "position_risk" | "market" | "pool"
@@ -154,6 +168,8 @@ export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialRes
   const metrics = step?.metrics ?? result.metrics
   const rows = step?.rows ?? result.rows
   const table = result.columns?.length && rows?.length ? { columns: result.columns, rows } : null
+  // The holdings read as the Portfolio's tables: their own header names the columns.
+  const holdings = table && isHoldingsTable(result) ? table.rows : null
   const notes = [
     ...(result.badges ?? []),
     ...(result.freshness === "stale" ? [t("Stale")] : result.freshness === "unavailable" ? [t("Unavailable")] : []),
@@ -176,7 +192,7 @@ export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialRes
           title
         )
       }
-      aside={table ? <span className="text-[12px]">{t(table.columns[leadColumnOf(table.columns)] ?? "")}</span> : null}
+      aside={table && !holdings ? <span className="text-[12px]">{t(table.columns[leadColumnOf(table.columns)] ?? "")}</span> : null}
       footer={
         notes.length
           ? notes.map((note, index) => (
@@ -228,7 +244,7 @@ export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialRes
           ))}
         </dl>
       ) : null}
-      {table ? <ResultRows columns={table.columns} rows={table.rows} /> : null}
+      {holdings ? <AskAIHoldingsTable rows={holdings} /> : table ? <ResultRows columns={table.columns} rows={table.rows} /> : null}
     </AskCard>
   )
 }
