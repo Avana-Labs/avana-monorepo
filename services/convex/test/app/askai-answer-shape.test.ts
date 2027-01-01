@@ -215,4 +215,8 @@ describe("a chain card for a visitor with no wallet", () => {
     expect(forVisitor(proposal, { sandbox: true })).not.toHaveProperty("walletConnected")
     expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/walletConnected false, the card asks them to connect a wallet first/)
   })
+
+  it("asks each how-to step to open with its action in bold, then its detail", () => {
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toContain('each line opens with its action in bold, then a few words of detail: "**Open Earn** and pick USDC."')
+  })
 })
