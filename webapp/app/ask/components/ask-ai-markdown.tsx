@@ -359,10 +359,19 @@ const tokenMarkdown = (text: string) => (
 
 const CHART_FENCES = new Set(["mermaid", "vega", "vega-lite", "vegalite", "plotly", "chart", "chartjs"])
 
-/** A fenced block written as a chart's code (a mermaid pie or radar, a vega-lite spec), not real code. */
+const TEXT_BAR = /[█▇▆▅▄▃▂▁■▉▊▋▌▍▎▏▓▒░]{2,}/
+
+/** Bars drawn in block characters, one a line ("GHO ████████ 5.05%"): half the block's lines or more, two at least. */
+function isTextBars(code: string): boolean {
+  const lines = code.split("\n").filter((line) => line.trim())
+  const bars = lines.filter((line) => TEXT_BAR.test(line)).length
+  return bars >= 2 && bars * 2 >= lines.length
+}
+
+/** A fenced block written as a chart's code (a mermaid pie or radar, a vega-lite spec) or drawn in text bars, not real code. */
 export function isChartFence(name: string | undefined, code: string): boolean {
   const language = (name ?? "").toLowerCase()
-  return CHART_FENCES.has(language) || (language === "json" && /"\$schema"\s*:\s*"[^"]*vega/.test(code))
+  return CHART_FENCES.has(language) || (language === "json" && /"\$schema"\s*:\s*"[^"]*vega/.test(code)) || isTextBars(code)
 }
 
 /**

@@ -4,7 +4,7 @@ import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import { planStepsFrom, toolStepsFromParts, withRunningPlan, withWebSearchStatus } from "./components/ask-ai-tool-activity"
 import { setAskAIMentionSource, takeAskAIMentions } from "./components/ask-ai-mentions"
 import { reasoningFromParts } from "./components/ask-ai-reasoning"
-import { answerChartsFor } from "./answer-charts"
+import { answerChartsFor, chartsBesideTables } from "./answer-charts"
 import {
   AskAIProposalPanelCloseContext,
   AskAIProposalPanelContext,
@@ -1186,7 +1186,14 @@ export function persistedAssistantParts(
     parts.push({ type: "data", name: "mode-run", data: rich.modeRun })
   for (const widget of rich?.widgets ?? [])
     if (isPriceChartWidget(widget) && !areaFrom.has("price")) parts.push({ type: "data", name: "price-chart", data: widget })
-  for (const chart of answerCharts) parts.push({ type: "data", name: "answer-chart", data: chart })
+  // A comparison's bars give way to a table of the same figures: the reply's own, or a card's rows.
+  const showsTable =
+    wroteOwnTable ||
+    parts.some((part) => {
+      const rows = part.type === "data" && part.name === "financial-result" ? asObject(part.data).rows : null
+      return Array.isArray(rows) && rows.length > 0
+    })
+  for (const chart of chartsBesideTables(answerCharts, showsTable)) parts.push({ type: "data", name: "answer-chart", data: chart })
   return parts
 }
 

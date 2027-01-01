@@ -20,6 +20,17 @@ describe("a chart the reply writes as code", () => {
     expect(isChartFence(undefined, "plain")).toBe(false)
   })
 
+  // "Show a bar chart of the Earn APYs" came back as bars drawn in block characters above the app's own bar chart.
+  it("counts bars drawn in text as a chart, never a table or a lone bar in real code", () => {
+    const bars = "GHO   [earn/sandbox/gho]   ████████████  5.05%\nUSDC  [earn/sandbox/usdc]  ██████████    4.52%\nARB   [earn/sandbox/arb]   ███████       3.44%"
+    expect(isChartFence(undefined, bars)).toBe(true)
+    expect(isChartFence("text", bars)).toBe(true)
+    expect(isChartFence("ts", 'const bar = "██"\nconst a = 1\nconst b = 2')).toBe(false)
+    const { container } = render(<AskAIMarkdown text={`Here it is.\n\n\`\`\`\n${bars}\n\`\`\``} />)
+    expect(container.querySelectorAll("pre")).toHaveLength(0)
+    expect(container.textContent).not.toContain("█")
+  })
+
   it("is never shown as code, and adds no line of its own; real code still shows", () => {
     const { container } = render(<AskAIMarkdown text={`Here it is.\n\n${PIE}\n\n${RADAR}\n\n${VEGA}\n\n\`\`\`ts\nconst a = 1\n\`\`\``} />)
     expect(container.querySelectorAll("pre")).toHaveLength(1)

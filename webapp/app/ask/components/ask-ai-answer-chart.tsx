@@ -5,7 +5,7 @@ import { formatDate, formatPercent } from "@/app/lib/format"
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { AskAIAnswerChart } from "../answer-charts"
-import { AskCard } from "./ask-ai-card"
+import { AskCard, AskCardIcons, marketIcons } from "./ask-ai-card"
 
 /** Quiet tones from the brand colour down to grey, one a slice or series. */
 const TONES = ["#978EFF", "#BAB7FF", "#6F66D9", "#8A8F98", "#C9CCD1", "#4B4F57"]
@@ -217,13 +217,49 @@ function RadarChart({ chart }: { chart: Extract<AskAIAnswerChart, { kind: "radar
   )
 }
 
-/** A pie, area, radar or scatter chart in an answer, in the same card frame and thin lines as the other charts. */
+function BarChart({ chart }: { chart: Extract<AskAIAnswerChart, { kind: "bar" }> }) {
+  const { t } = useTranslation()
+  const peak = Math.max(...chart.bars.map((bar) => Math.abs(bar.value)), 1e-9)
+  const total = chart.bars.reduce((sum, bar) => sum + bar.value, 0)
+  // Hidden balances: each holding's share of the whole, never its amount.
+  const shown = (value: number) =>
+    chart.hideAmounts ? formatPercent((value / (total || 1)) * 100, { dp: 1 }) : chart.unit === "pct" ? formatPercent(value) : usd(value)
+  return (
+    <ul aria-label={t(chart.title)} className="flex flex-col gap-1 px-2 py-1" data-testid="ask-ai-bar-chart">
+      {chart.bars.map((bar) => (
+        <li key={bar.label} className="flex min-w-0 items-center gap-3 py-1 max-sm:gap-2" data-testid="ask-ai-bar">
+          <span className="flex w-[34%] min-w-0 shrink-0 items-center gap-2 sm:w-44">
+            <AskCardIcons symbols={marketIcons(bar.label)} hug />
+            <span className="min-w-0 truncate text-[13px] leading-5 text-foreground" title={bar.label}>
+              {bar.label}
+            </span>
+          </span>
+          {/* The bar's length is its share of the largest figure; a negative one is drawn grey. */}
+          <span aria-hidden className="relative h-2 min-w-0 flex-1">
+            <span
+              className="absolute inset-y-0 start-0 rounded-[2px]"
+              style={{ width: `${Math.max(1.5, (Math.abs(bar.value) / peak) * 100)}%`, backgroundColor: bar.value < 0 ? TONES[3] : TONES[0] }}
+              data-testid="ask-ai-bar-fill"
+            />
+          </span>
+          <span dir="ltr" className="w-[4.75rem] shrink-0 text-end text-[13px] font-medium leading-5 tabular-nums text-foreground">
+            {shown(bar.value)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** A pie, area, radar, scatter or bar chart in an answer, in the same card frame and thin lines as the other charts. */
 export function AskAIAnswerChartCard({ chart }: { chart: AskAIAnswerChart }) {
   const { t } = useTranslation()
   return (
     <AskCard label={t(chart.title)} title={t(chart.title)} testId="ask-ai-answer-chart">
       {chart.kind === "pie" ? (
         <PieChart chart={chart} />
+      ) : chart.kind === "bar" ? (
+        <BarChart chart={chart} />
       ) : chart.kind === "area" ? (
         <AreaChart chart={chart} />
       ) : chart.kind === "scatter" ? (
