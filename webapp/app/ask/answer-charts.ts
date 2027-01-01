@@ -19,7 +19,8 @@ type Saved = {
 
 const PIE = /\b(?:pie|split|allocations?|allocated|breakdown|break(?:s)? down|mix|distribution|spread|diversif\w*)\b/i
 const AREA = /\barea\b/i
-const SCATTER = /\b(?:scatter|plot|versus|against|vs)\b|\brisk[- ](?:and|to)[- ](?:return|reward)\b/i
+// "Against" alone is how people borrow ("borrow GHO against my LP"), never a chart request.
+const SCATTER = /\b(?:scatter|plot|versus|vs)\b|\brisk[- ](?:and|to)[- ](?:return|reward)\b/i
 const RADAR = /\b(?:radar|spider|side[- ]by[- ]side|strengths?)\b/i
 
 const asObject = (value: unknown): Record<string, unknown> => (value && typeof value === "object" ? (value as Record<string, unknown>) : {})
@@ -47,16 +48,32 @@ export function portfolioSlices(payload: unknown): { label: string; value: numbe
 
 type MarketPoint = { label: string; apy: number | null; size: number | null; ltv: number | null; utilization: number | null }
 
-/** A market read's rows, each with the figures it holds: the page's rows first, else the providers'. */
+const PRODUCT_OF_SCOPE: Record<string, string> = { lend: "earn", multiply: "loop", asset: "borrow" }
+const productOf = (row: Record<string, unknown>) =>
+  typeof row.kind === "string" ? row.kind : typeof row.scope === "string" ? (PRODUCT_OF_SCOPE[row.scope] ?? row.scope) : "other"
+
+/** A market's size as its page gives it: an Earn or Leverage market's deposits, never what is still available to borrow. */
+function marketSize(row: Record<string, unknown>): number | null {
+  const product = productOf(row)
+  if (product === "earn") return first(row.suppliedUsd, row.tvlUsd)
+  if (product === "loop") return first(row.suppliedUsd)
+  return first(row.suppliedUsd, row.pledgedUsd, row.tvlUsd)
+}
+
+/** A market read's rows, each with the figures it holds: the page's rows first, else the providers'. The page's rows are of one product, the first one's, so a chart never sets a borrow APY beside a deposit APY. */
 export function marketPoints(payload: unknown): MarketPoint[] {
   const p = asObject(payload)
-  const own = (Array.isArray(p.markets) ? p.markets : []).map(asObject).map((row) => ({
-    label: String(row.name ?? row.symbol ?? row.slug ?? ""),
-    apy: first(row.netApyPct, row.supplyApyPct, row.borrowApyPct, row.apyPct),
-    size: first(row.suppliedUsd, row.listSuppliedUsd, row.pledgedUsd, row.tvlUsd, row.availableUsd),
-    ltv: first(row.maxLtvPct),
-    utilization: first(row.utilizationPct),
-  }))
+  const pageRows = (Array.isArray(p.markets) ? p.markets : []).map(asObject)
+  const lead = pageRows.find((row) => first(row.netApyPct, row.supplyApyPct, row.borrowApyPct, row.apyPct) !== null)
+  const own = pageRows
+    .filter((row) => !lead || productOf(row) === productOf(lead))
+    .map((row) => ({
+      label: String(row.name ?? row.symbol ?? row.slug ?? ""),
+      apy: first(row.netApyPct, row.supplyApyPct, row.borrowApyPct, row.apyPct),
+      size: marketSize(row),
+      ltv: first(row.maxLtvPct),
+      utilization: first(row.utilizationPct),
+    }))
   const providers = (Array.isArray(p.providerData) ? p.providerData : []).map(asObject).flatMap((entry) => {
     if (entry.kind === "token_price") return []
     const data = asObject(entry.data)

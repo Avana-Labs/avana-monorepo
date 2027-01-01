@@ -173,6 +173,32 @@ describe("the Sandbox markets Ask AI is sent", () => {
     expect(spokes.some((row) => row.kind === "borrow" && !row.collateral)).toBe(true)
   })
 
+  // Asked about a pair's Leverage market, the card listed the Borrow Spokes that take the pair's LP.
+  it("answers a pair's Leverage question with its Leverage markets, each sized by its deposits", async () => {
+    const { resolveSnapshotQuery } = await import("@sandbox/app/lib/sandbox-data/snapshot-resolver")
+    const { sandboxLoopMarkets } = await import("@/app/lib/sandbox-mode/loop-markets")
+    const loops = sandboxLoopMarkets(await resolveSnapshotQuery("markets:listMultiplyMarketSnapshots"))
+    const withPool = await Promise.all(
+      loops.map(async (market) => {
+        const [a, b] = market.pairLabel.split("/").map((token) => token.trim())
+        const rows = await sandboxMarketRows(`What is the borrow APY against my ${a} / ${b} LP?`)
+        return rows.some((row) => row.collateral) ? market : null
+      }),
+    )
+    const market = withPool.find(Boolean)!
+    const [a, b] = market.pairLabel.split("/").map((token) => token.trim())
+    const question = `What is the GHO deposit APY, and the Borrow APY against a ${a} / ${b} Leverage position?`
+    const rows = await sandboxMarketRows(question)
+    expect(rows.some((row) => row.collateral)).toBe(false)
+    const levered = rows.filter((row) => row.kind === "loop")
+    expect(levered.length).toBeGreaterThan(0)
+    const sameMarket = loops.find((loop) => loop.id === levered[0]!.slug)!
+    expect(levered[0]!.suppliedUsd).toBe(sameMarket.tvlUsd)
+    const answer = pageMarketsAnswer(rows, question)
+    expect(answer.markets.every((row) => row.kind !== "borrow")).toBe(true)
+    expect(answer.markets.some((row) => row.kind === "loop")).toBe(true)
+  })
+
   it("keeps a token's Earn row, and the pledged total, when one question asks of a deposit and a pool", async () => {
     const question = "GHO deposit APY and total GHO deposited? And for the GHO / USDC collateral market: total pledged and max LTV?"
     const rows = await sandboxMarketRows(question)

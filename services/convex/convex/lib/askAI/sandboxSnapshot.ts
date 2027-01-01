@@ -1041,15 +1041,14 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
     (kindWanted === "loop" || !scored.some((entry) => entry.row.kind === kindWanted && entry.exact > 0))
   const collateralRows = wholeKind ? [] : scored.filter((entry) => entry.row.collateral && entry.exact > 0)
   const oneMarket = collateralRows.length > 0 && namesPairAsMarket(text, collateralRows[0]!.row.collateral!)
+  // A Leverage question about a pair is answered from its Leverage markets: the Borrow Spokes that take the pair's LP are listed only when it has none.
+  const loopsOfPair = oneMarket && kindWanted === "loop" ? scored.filter((entry) => entry.row.kind === "loop" && samePair(entry.row.name, collateralRows[0]!.row.collateral!)) : []
   const relevant = safest.length
     ? safest.flatMap((row) => scored.filter((entry) => entry.row === row))
     : stableLoops.length
     ? stableLoops
     : oneMarket
-    ? [
-        ...collateralRows,
-        ...(kindWanted === "loop" ? scored.filter((entry) => entry.row.kind === "loop" && samePair(entry.row.name, collateralRows[0]!.row.collateral!)) : []),
-      ]
+    ? loopsOfPair.length ? loopsOfPair : collateralRows
     : wholeKind
       ? [
           ...scored.filter((entry) => entry.row.kind === kindWanted).sort((a, b) => rate(a.row) - rate(b.row) || a.index - b.index),
@@ -1079,7 +1078,7 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
       ...(premiumAsked ? premiumNotes(ranked.map(({ row }) => row), prompt) : []),
       ...(loops
         ? [
-            "A Leverage row's netApyPct is the Net APY the Leverage list shows, at its targetLeverage (say both), and maxLtvPct its Max LTV. That is the market at its highest multiple, never what the user's own Leverage position earns: their position's own multiple and Net APY are in their positions. Its borrowApyPct is the base borrow APY the Leverage page shows and riskPremiumPct the \"+X%\" its risk premium adds beside it (\"5.02% APY + 1.30% risk premium\"): call it the borrow APY, never an APY.",
+            "A Leverage row's netApyPct is the Net APY the Leverage list shows, at its targetLeverage (say both), and maxLtvPct its Max LTV. That is the market at its highest multiple, never what the user's own Leverage position earns: their position's own multiple and Net APY are in their positions. Its borrowApyPct is the base borrow APY the Leverage page shows and riskPremiumPct the \"+X%\" its risk premium adds beside it (\"5.02% APY + 1.30% risk premium\"): call it the borrow APY, never an APY. Its suppliedUsd is the market's deposits (its page's Total Deposits) and availableUsd what can still be borrowed: never call the available figure its size or deposits.",
             "A Leverage row's category is the Leverage page's section it is listed under (Stable Leverage, Blue-chip Leverage, Smart Leverage) and debt the token it borrows: one pair can be listed once for each token it borrows, so name the token when two rows share a pair.",
           ]
         : []),

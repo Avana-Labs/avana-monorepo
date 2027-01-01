@@ -46,6 +46,27 @@ describe("answer charts", () => {
     expect(radar?.kind === "radar" && radar.series.map((series) => series.label)).toEqual(["GHO", "USDC", "WETH"])
   })
 
+  it("size a Leverage market by its deposits, keep one product per chart, and read 'against' as borrowing", () => {
+    const mixed = {
+      kind: "market",
+      payload: {
+        pageRows: true,
+        markets: [
+          { kind: "loop", name: "USDT / WETH", netApyPct: 15.27, suppliedUsd: 407_740, availableUsd: 9_740_000 },
+          { kind: "loop", name: "USDC / WETH", netApyPct: 12.1, availableUsd: 5_000_000 },
+          { kind: "earn", name: "USDT", supplyApyPct: 2.4, suppliedUsd: 9_990_000 },
+          { kind: "borrow", name: "GHO", borrowApyPct: 5.45, tvlUsd: 188_690 },
+        ],
+      },
+    }
+    const points = marketPoints(mixed.payload)
+    expect(points.map((point) => point.label)).toEqual(["USDT / WETH", "USDC / WETH"])
+    expect(points[0]!.size).toBe(407_740)
+    // No deposits given: no size, never the available liquidity.
+    expect(points[1]!.size).toBeNull()
+    expect(answerChartsFor("What is the Borrow APY for GHO against a USDT/WETH Leverage position?", { financialResults: [markets] })).toEqual([])
+  })
+
   it("draw an area chart from the saved price series, in place of its line chart", () => {
     const widgets = [{ type: "price_chart", series: [{ symbol: "ETH", points: [{ t: 1, v: 3000 }, { t: 2, v: 3100 }] }] }]
     const [area] = answerChartsFor("ETH price as an area chart", { widgets })

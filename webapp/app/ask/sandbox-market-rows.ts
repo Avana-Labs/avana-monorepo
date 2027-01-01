@@ -316,6 +316,8 @@ export function sandboxMarketRowsFor(
         openingLeverage: num(loopOpeningLeverage(market)),
         debtPriceUsd: num(market.debt.priceUsd),
         ...borrowRate,
+        // The market's deposits, as its page's Total Deposits: a Leverage market's size, never its available liquidity.
+        suppliedUsd: num(market.tvlUsd),
         borrowedUsd: num(spokeLine?.loopBorrowedUsd),
         drawCapUsd: num(spokeLine?.drawCapUsd),
         availableUsd: num(market.availableLiquidityUsd),
@@ -353,7 +355,8 @@ export function sandboxMarketRowsFor(
   if (collateral.length && !everyOfKind.length && namesPairAsMarket(asked, collateral[0]!.collateral!)) {
     const loopsOfPair = wanted === "loop" ? rows.filter((row) => row.kind === "loop" && samePair(row.name, collateral[0]!.collateral!)) : []
     const earnOfNamed = asksDepositRate(asked) ? rows.filter((row) => row.kind === "earn" && score([row.name.toLowerCase()], words) >= 2) : []
-    return [...collateral, ...loopsOfPair, ...earnOfNamed].slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)
+    // A Leverage question about a pair is answered from its Leverage markets: the Borrow Spokes that take the pair's LP go only when it has none.
+    return [...(loopsOfPair.length ? [] : collateral), ...loopsOfPair, ...earnOfNamed].slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)
   }
   const scored = rows
     .map((row) => ({ row, score: score(row.kind === "loop" ? symbolsOf(row.name) : [row.name.toLowerCase()], words) }))
