@@ -45,6 +45,18 @@ describe("the column", () => {
   })
 })
 
+describe("a question's bubble", () => {
+  it("is a light purple tint with 22 px corners, 10 by 16 px padding, 16/24 text, at most 70% wide from 768 px", () => {
+    const message = { id: "u1", role: "user", content: [{ type: "text", text: "Borrow 20 GHO" }], createdAt: new Date(2026, 0, 2, 9, 30), attachments: [], metadata: { custom: {} } }
+    const { getByTestId } = render(<DirectUserMessage message={message as never} />)
+    const bubble = getByTestId("ask-ai-user-bubble")
+    expect(bubble).toHaveClass("bg-brand-soft", "dark:bg-brand/15", "text-foreground", "rounded-[22px]", "px-4", "py-2.5", "text-base", "leading-6", "md:max-w-[70%]")
+    // A phone keeps its wider bubble.
+    expect(bubble).toHaveClass("max-w-[85%]")
+    expect(bubble).not.toHaveClass("bg-muted")
+  })
+})
+
 describe("quotes", () => {
   it("go first in the question as > lines and come back out of it", () => {
     const sent = formatAskAIQuotes(["Health factor 1.81\non the ETH loop", "Fee APY 2.4%"], "Why so low?")

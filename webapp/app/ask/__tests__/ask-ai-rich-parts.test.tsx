@@ -101,6 +101,8 @@ describe("AskAIPageClient rich parts", () => {
     expect(actions).toHaveClass("gap-0", "text-[#8f8f8f]")
     // An answer read from history shows its row as it is; only one written on this page fades in.
     expect(actions).not.toHaveClass("animate-in")
+    // The answer starts 52 px under the question's bubble: the list's 24 px gap and its own 28 px.
+    expect(document.querySelector("[data-ask-ai-answer]")).toHaveClass("mt-7")
     // 32 px round buttons with 20 px icons.
     for (const button of Array.from(actions.querySelectorAll("button"))) {
       expect(button).toHaveClass("size-8", "rounded-full", "hover:bg-black/5")

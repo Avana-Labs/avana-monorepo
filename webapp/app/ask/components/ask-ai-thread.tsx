@@ -307,7 +307,7 @@ function UserBubbleText({ text }: { text: string }) {
   )
 }
 
-/** The person's message: its images first, a row of rounded thumbnails on the right that wraps, then a soft grey bubble with no border, its quotes first (muted, behind a rule) and then the words, a long one folded under "Show more". */
+/** The person's message: its images first, a row of rounded thumbnails on the right that wraps, then a light purple bubble with no border, its quotes first (muted, behind a rule) and then the words, a long one folded under "Show more". */
 export function DirectUserMessage({ message }: { message: ThreadMessage }) {
   const { t } = useTranslation()
   const text = message.content
@@ -366,7 +366,7 @@ export function DirectUserMessage({ message }: { message: ThreadMessage }) {
       {/* An image sent without words has no bubble until the saved question (the backend's own words) arrives. */}
       {text.trim() ? (
         <div
-          className="flex max-w-[85%] flex-col gap-2 rounded-2xl bg-muted px-4 py-3 text-foreground md:max-w-[75%] md:px-[18px] md:py-3.5"
+          className="flex max-w-[85%] flex-col gap-2 rounded-[22px] bg-brand-soft px-4 py-2.5 text-base leading-6 text-foreground md:max-w-[70%] dark:bg-brand/15"
           data-testid="ask-ai-user-bubble"
         >
           {quotes.map((quote, index) => (
@@ -531,11 +531,14 @@ function DirectAssistantMessage({
   onRetry,
   onRetryStopped,
   latest = false,
+  afterQuestion = false,
   thinkingSince,
   onFollowUp,
 }: {
   message: ThreadMessage
   threadId: string | null
+  /** Straight under a question: 52 px below its bubble (the list's 24 px and this 28). */
+  afterQuestion?: boolean
   onRetry: () => void | Promise<void>
   onRetryStopped?: () => void | Promise<void>
   onFollowUp?: (prompt: string) => void
@@ -620,7 +623,10 @@ function DirectAssistantMessage({
   )
   const answerContext = useMemo(() => ({ sources: citedSources, ...(onFollowUp ? { onPick: onFollowUp } : {}) }), [citedSources, onFollowUp])
   return (
-    <div className="group/msg px-2 text-[15px] leading-[25px] tracking-normal text-foreground md:px-0" {...{ [ASK_AI_ANSWER_ATTR]: "" }}>
+    <div
+      className={cn("group/msg px-2 text-[15px] leading-[25px] tracking-normal text-foreground md:px-0", afterQuestion && "mt-7")}
+      {...{ [ASK_AI_ANSWER_ATTR]: "" }}
+    >
       <AskAIAnswerContext.Provider value={answerContext}>
       <div className="flex flex-col gap-4" aria-live="polite" aria-atomic="false">
         {renderableContent.length === 0 && !failed ? (
@@ -1685,6 +1691,7 @@ export function AskAIThread({
                         onRetry={onRetry}
                         onRetryStopped={message === messages.at(-1) && !runningPrompt ? onRetryStopped : undefined}
                         latest={message === messages.at(-1)}
+                        afterQuestion={messages[index - 1]?.role === "user"}
                         thinkingSince={messages[index - 1]?.createdAt?.getTime()}
                         onFollowUp={
                           message === messages.at(-1) && !runningPrompt && messagesRemaining !== 0
