@@ -31,6 +31,19 @@ describe("the question box", () => {
     expect(box).toHaveClass("min-h-9", "placeholder:text-[#8f8f8f]")
   })
 
+  // Stop was a black circle: it is the send button's purple, with the white square.
+  it("draws Stop as a purple circle, and Send purple once there is something to send", () => {
+    const { rerender } = render(<Composer running value="" onChange={() => {}} onSend={() => {}} onCancel={() => {}} />)
+    expect(screen.getByRole("button", { name: "Stop generating" })).toHaveClass("rounded-full", "bg-brand", "text-white")
+    rerender(<Composer running={false} value="What is a health factor?" onChange={() => {}} onSend={() => {}} onCancel={() => {}} />)
+    const send = screen.getByRole("button", { name: "Send message" })
+    expect(send).toBeEnabled()
+    expect(send).toHaveClass("bg-brand", "text-white")
+    // Empty, it stays as it was: greyed out beside the mic.
+    rerender(<Composer running={false} value="" onChange={() => {}} onSend={() => {}} onCancel={() => {}} />)
+    expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled()
+  })
+
   // Arabic was typed left to right.
   it("takes its direction from what is typed", () => {
     render(<Composer running={false} value="ما هو معامل الصحة؟" onChange={() => {}} onSend={() => {}} onCancel={() => {}} />)

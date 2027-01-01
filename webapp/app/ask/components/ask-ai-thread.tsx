@@ -1147,7 +1147,7 @@ export function Composer({
                     type="button"
                     aria-label={t("Stop generating")}
                     onClick={() => void onCancel()}
-                    className="inline-flex size-9 items-center justify-center rounded-full bg-foreground text-background transition hover:bg-foreground/90"
+                    className="inline-flex size-9 items-center justify-center rounded-full bg-brand text-white transition hover:opacity-90"
                   >
                     <Square className="size-3 fill-current" />
                   </button>
