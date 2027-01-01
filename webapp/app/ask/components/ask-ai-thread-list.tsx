@@ -16,6 +16,7 @@ import {
 } from "lucide-react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react"
+import { useMediaQuery } from "@/app/lib/use-media-query"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -224,6 +225,30 @@ export function AskAIThreadList({
     else node.setAttribute("inert", "")
   }, [open])
 
+  // Under 1024px the open list is a drawer over the chat: a dialog, which Escape closes before it would leave Ask AI.
+  const phone = useMediaQuery("(max-width: 1023px)")
+  const drawer = open && phone
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+  useEffect(() => {
+    if (!drawer) return
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const aside = asideRef.current
+    if (aside && !aside.contains(document.activeElement)) aside.querySelector<HTMLElement>("button, a[href]")?.focus({ preventScroll: true })
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return
+      const target = event.target as HTMLElement | null
+      // A field being typed in keeps its own Escape (a rename is cancelled, not the list closed).
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return
+      event.preventDefault()
+      onCloseRef.current()
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => {
+      window.removeEventListener("keydown", onKeyDown)
+      if (opener?.isConnected && asideRef.current?.contains(document.activeElement)) opener.focus({ preventScroll: true })
+    }
+  }, [drawer])
   const closeOnPhone = () => {
     if (typeof window !== "undefined" && window.matchMedia?.("(max-width: 1023px)").matches) onClose()
   }
@@ -445,6 +470,8 @@ export function AskAIThreadList({
       <aside
         ref={asideRef}
         aria-label="Ask AI thread history"
+        role={drawer ? "dialog" : undefined}
+        aria-modal={drawer ? true : undefined}
         className={`absolute bottom-0 left-0 top-0 z-50 flex w-[min(86vw,300px)] flex-col overflow-hidden max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] border-r border-border/40 bg-background text-foreground transition-transform lg:static lg:z-auto lg:shrink-0 lg:border-r-0 lg:bg-muted/20 lg:transition-[width,padding] ${
           open ? "translate-x-0 p-3 lg:w-[260px]" : "-translate-x-full p-3 lg:w-0 lg:translate-x-0 lg:p-0"
         }`}
