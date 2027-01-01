@@ -115,6 +115,16 @@ describe("standing context", () => {
     expect(standing.totals).toMatchObject({ netValueUsd: 1_059_356.11, earnDepositedUsd: 299_931, lowestHealthFactor: 1.8 })
   })
 
+  // "I can't calculate unrealized P/L: no cost basis" beside a Portfolio showing Unrealized P/L and Total earnings.
+  test("carries the Portfolio's P/L and Total earnings, and says to quote them", () => {
+    const withPnl: SandboxSnapshot = { ...sandbox, pnl: { unrealizedPnlUsd: -1_618.123, totalEarningsUsd: 108.956, lps: [{ pair: "TRUMP / USDC", pnlUsd: -230.14 }] } }
+    assertSandboxSnapshotBounds(withPnl)
+    const standing = standingContext(withPnl) as Record<string, any>
+    expect(standing.profitAndLoss).toEqual({ unrealizedPnlUsd: -1_618.12, totalEarningsUsd: 108.96, byUnpledgedLp: [{ pair: "TRUMP / USDC", pnlUsd: -230.14 }] })
+    expect((standingContext(sandbox) as Record<string, any>).profitAndLoss).toBeUndefined()
+    expect(standingInstructions("sandbox", standing)).toContain("profitAndLoss holds the Portfolio's Unrealized P/L")
+  })
+
   test("never has an APR once the tab sends APYs; a deposit is its base APY with the premium beside it", () => {
     const text = JSON.stringify(standingContext(sandbox))
     expect(text).not.toMatch(/aprPct/)

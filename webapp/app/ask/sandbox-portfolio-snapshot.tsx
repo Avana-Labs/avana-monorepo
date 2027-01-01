@@ -25,6 +25,10 @@ import { entryOf } from "@/app/lib/sandbox-mode/umbrella-entry"
 import { depositMarketId } from "@/app/portfolio-2/tabs/earn-tab"
 import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
 import { weightedBorrowAprPct } from "@/app/portfolio-2/lp-account-model"
+import { useWalletHoldings } from "@/app/portfolio-2/tabs/use-wallet-holdings"
+import { tokenPnl } from "@/app/dashboard/dashboard-wallet-tab"
+import { buildLendBalanceMetrics } from "@/app/dashboard/dashboard-tab-metrics"
+import { readablePoolName } from "@/app/lib/pool-names"
 import { LOOP_SPOKES, loopBorrowRate, marketRowsForOlderBackend, pageMaxLtvPct } from "./sandbox-market-rows"
 
 const optionalMaxLtv = (maxLtvPct: number | undefined) => (maxLtvPct !== undefined ? { maxLtvPct } : {})
@@ -80,6 +84,8 @@ export type SandboxSnapshotInput = {
   }>
   umbrellaReserves?: ReadonlyArray<{ symbol: string; apyPct?: number; cooldownDays?: number; unstakeWindowDays?: number }>
   rewards?: { availablePoints: number; earnedPoints: number }
+  /** The Portfolio's Unrealized P/L, each unpledged LP's P/L and Total earnings, read as its Overview reads them. */
+  pnl?: { unrealizedPnlUsd?: number; totalEarningsUsd?: number; lps?: ReadonlyArray<{ pair: string; pnlUsd: number }> }
   prices?: ReadonlyArray<{ symbol: string; priceUsd: number }>
   source?: "sandbox" | "wallet"
   /** The asker's time zone, so Activity times are given as their app shows them (never UTC). */
@@ -157,6 +163,16 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
       : {}),
     ...(input.rewards && finite(input.rewards.availablePoints) != null && finite(input.rewards.earnedPoints) != null
       ? { rewards: { availablePoints: input.rewards.availablePoints, earnedPoints: input.rewards.earnedPoints } }
+      : {}),
+    ...(input.pnl
+      ? {
+          pnl: {
+            ...optionalFigures({ unrealizedPnlUsd: input.pnl.unrealizedPnlUsd, totalEarningsUsd: input.pnl.totalEarningsUsd }),
+            ...(input.pnl.lps?.length
+              ? { lps: rows(input.pnl.lps.filter((row) => finite(row.pnlUsd) != null)).map((row) => ({ pair: label(row.pair), pnlUsd: row.pnlUsd })) }
+              : {}),
+          },
+        }
       : {}),
     ...(input.prices?.length
       ? {
@@ -290,7 +306,7 @@ export function positionsStillLoading(snapshot: SandboxSnapshot | null | undefin
 }
 
 export function snapshotBeforeStanding(snapshot: SandboxSnapshot): SandboxSnapshot {
-  const { umbrellaReserves: _reserves, rewards: _rewards, prices: _prices, earnMarkets: _earnMarkets, ...older } = snapshot
+  const { umbrellaReserves: _reserves, rewards: _rewards, prices: _prices, earnMarkets: _earnMarkets, pnl: _pnl, ...older } = snapshot
   return {
     ...older,
     loops: older.loops.map(({ borrowApyPct: _loopApy, riskPremiumPct: _loopPremium, spoke: _spoke, ...row }) => row),
@@ -379,6 +395,22 @@ function RewardsReader({ walletId, onRead }: { walletId: string | null | undefin
   return null
 }
 
+/** The wallet's P/L as the Portfolio's Overview and Wallet tab read it (useWalletHoldings): the total and each unpledged LP's line. */
+function PnlReader({ walletId, onRead }: { walletId: string; onRead: (pnl: { unrealizedPnlUsd?: number; lps?: Array<{ pair: string; pnlUsd: number }> } | undefined) => void }) {
+  const holdings = useWalletHoldings(walletId)
+  const total = holdings.walletPnl?.pnlUsd
+  const lps = holdings.poolEntries.flatMap((entry) => {
+    const line = tokenPnl(entry.row, entry.unitBasis)
+    return line ? [{ pair: entry.facts.marketName ?? readablePoolName(entry.row.name), pnlUsd: line.pnlUsd }] : []
+  })
+  const key = JSON.stringify([total, lps])
+  useEffect(() => {
+    const read = JSON.parse(key) as [number | undefined, Array<{ pair: string; pnlUsd: number }>]
+    onRead(read[0] === undefined && !read[1].length ? undefined : { ...(read[0] !== undefined ? { unrealizedPnlUsd: read[0] } : {}), ...(read[1].length ? { lps: read[1] } : {}) })
+  }, [key, onRead])
+  return null
+}
+
 type SandboxUmbrellaSession = Parameters<typeof entryOf>[0] & { markets?: Record<string, { symbol: string }>; positions?: Record<string, { pendingRewardsUsd?: number }> }
 
 const SECONDS_PER_DAY = 86_400
@@ -454,6 +486,13 @@ export function SandboxPortfolioSnapshotSource({
     [umbrella.rows, umbrellaFigures],
   )
   const [rewards, setRewards] = useState<SandboxSnapshotInput["rewards"]>()
+  const [walletPnl, setWalletPnl] = useState<Omit<NonNullable<SandboxSnapshotInput["pnl"]>, "totalEarningsUsd">>()
+  // Total earnings as the Overview reads it: what the Earn deposits have earned, when every deposit's interest is known
+  // (none deposited and nothing earned is the Overview's dash, so no figure).
+  const lendMetrics = buildLendBalanceMetrics(lend.tabData ?? lend.data)
+  const nothingEarned = lendMetrics.totalSuppliedUsd <= 0 && !(lendMetrics.interestEarnedUsd > 0)
+  const totalEarningsUsd = lendMetrics.interestKnown === false || nothingEarned ? undefined : lendMetrics.interestEarnedUsd
+  const pnl = useMemo(() => (walletPnl || totalEarningsUsd !== undefined ? { ...walletPnl, ...(totalEarningsUsd !== undefined ? { totalEarningsUsd } : {}) } : undefined), [walletPnl, totalEarningsUsd])
   const priceFor = useCanonicalPriceFor()
 
   useEffect(() => {
@@ -478,6 +517,7 @@ export function SandboxPortfolioSnapshotSource({
           umbrella: stakes,
           ...(umbrellaFigures?.reserves.length ? { umbrellaReserves: umbrellaFigures.reserves } : {}),
           ...(rewards ? { rewards } : {}),
+          ...(pnl ? { pnl } : {}),
           prices: snapshotPrices(priceFor, [
             ...wallet.holdings.map((row) => row.symbol),
             ...supplies.map((row) => row.symbol),
@@ -490,13 +530,14 @@ export function SandboxPortfolioSnapshotSource({
           now: Date.now(),
         })
       : positionsLoadingSnapshot({ now: Date.now(), source, timeZone })
-  }, [activity, borrow.groups, figures, figuresSettled, supplies, loops.rows, loopsLoading, ready, snapshotRef, source, summary.walletBalanceUsd, timeZone, stakes, umbrellaFigures, rewards, priceFor, wallet.holdings, walletLps, borrowState])
+  }, [activity, borrow.groups, figures, figuresSettled, supplies, loops.rows, loopsLoading, ready, snapshotRef, source, summary.walletBalanceUsd, timeZone, stakes, umbrellaFigures, rewards, pnl, priceFor, wallet.holdings, walletLps, borrowState])
 
   useEffect(() => () => void (snapshotRef.current = null), [snapshotRef])
   const reader = <ActivityRowsReader onRead={setActivity} />
   const rewardsReader = (
     <ActivityBoundary onFailed={noop}>
       <RewardsReader walletId={walletId} onRead={setRewards} />
+      {walletId ? <PnlReader walletId={walletId} onRead={setWalletPnl} /> : null}
     </ActivityBoundary>
   )
   return (

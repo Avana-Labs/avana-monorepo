@@ -81,6 +81,14 @@ export const sandboxSnapshotValidator = v.object({
     v.array(v.object({ symbol: v.string(), apyPct: optionalNumber, cooldownDays: optionalNumber, unstakeWindowDays: optionalNumber })),
   ),
   rewards: v.optional(v.object({ availablePoints: v.number(), earnedPoints: v.number() })),
+  /** The Portfolio's own P/L figures: Unrealized P/L (the wallet's tokens and unpledged LPs against their cost basis), each unpledged LP's P/L, and Total earnings (what Earn deposits have earned). */
+  pnl: v.optional(
+    v.object({
+      unrealizedPnlUsd: v.optional(v.number()),
+      totalEarningsUsd: v.optional(v.number()),
+      lps: v.optional(v.array(v.object({ pair: v.string(), pnlUsd: v.number() }))),
+    }),
+  ),
   prices: v.optional(v.array(v.object({ symbol: v.string(), priceUsd: v.number() }))),
   earnMarkets: v.optional(v.array(marketRowValidator)),
   /** The LPs the wallet holds and has not pledged, one row per market, with the most each could borrow at the app's safe maximum (health factor 1.10). */
@@ -1530,7 +1538,7 @@ export function networkNote(network: AskAINetworkName): string {
 
 /** How the model reads the standing context. Rates are APY only, in every language, as the app shows them; the liquidation rules come from Avana's docs and the figures here, never a refusal. */
 export const STANDING_CONTEXT_NOTE =
-  "standing holds the user's whole position snapshot as their app shows it right now: Earn deposits, Borrow accounts with their health factors, Leverage positions, Umbrella stakes and reserves, Rewards AVA points, wallet tokens, token prices and every Earn market. It comes with every question, in every language and however long: answer any question about their positions, rates, health factor, Umbrella, Rewards or prices from it (with the turn's other data, which is newer when both give a figure), in the user's language. Never say you cannot see their positions, a rate, a health factor, the Earn markets, Umbrella or their points when standing has them; when a list is empty, they hold none of it. Rates are APY in every language, never APR (never \"APR\", \"TAEG\", \"TAE\" or \"effektiver Jahreszins\"): give a deposit's apyPct with its riskPremiumPct as the premium on top (\"4.06% APY (+0.99% risk premium)\"), a debt's borrowApyPct the same way, an Earn market's apyPct with its riskPremiumPct. Umbrella apyPct is the reserve's APY. A Borrow row's borrowableAtHealthFactor1_5 (borrowableAtHealthFactor1_5Usd in dollars) is how much more it can borrow while its health factor stays at or above 1.5: give it when they ask how much more they can borrow, and never say it cannot be told. lpBorrowRates is what borrowing against the LP they named costs (its pair may be written in either order, ETH as WETH). earnTotals is the whole Earn list's: never sum rows for a total. A debt's owed is its amount in its own token; debtUsd, usd and valueUsd are dollars: write them with $, never with a token's name. prices are the app's token prices: use them for liquidation math (a position is liquidated when its health factor falls below 1; the health factor moves with the collateral's value over the debt's). For how liquidation works, say what Avana's docs and these figures say; never refuse."
+  "standing holds the user's whole position snapshot as their app shows it right now: Earn deposits, Borrow accounts with their health factors, Leverage positions, Umbrella stakes and reserves, Rewards AVA points, wallet tokens, token prices and every Earn market. It comes with every question, in every language and however long: answer any question about their positions, rates, health factor, Umbrella, Rewards or prices from it (with the turn's other data, which is newer when both give a figure), in the user's language. Never say you cannot see their positions, a rate, a health factor, the Earn markets, Umbrella or their points when standing has them; when a list is empty, they hold none of it. Rates are APY in every language, never APR (never \"APR\", \"TAEG\", \"TAE\" or \"effektiver Jahreszins\"): give a deposit's apyPct with its riskPremiumPct as the premium on top (\"4.06% APY (+0.99% risk premium)\"), a debt's borrowApyPct the same way, an Earn market's apyPct with its riskPremiumPct. Umbrella apyPct is the reserve's APY. profitAndLoss holds the Portfolio's Unrealized P/L (unrealizedPnlUsd: the wallet's tokens and unpledged LPs against their cost basis), each unpledged LP's P/L and Total earnings (totalEarningsUsd: what Earn deposits have earned, in dollars): quote them for P/L and earnings, never say there is no cost basis. Total earnings is dollars; AVA points are Rewards, a separate figure. A Borrow row's borrowableAtHealthFactor1_5 (borrowableAtHealthFactor1_5Usd in dollars) is how much more it can borrow while its health factor stays at or above 1.5: give it when they ask how much more they can borrow, and never say it cannot be told. lpBorrowRates is what borrowing against the LP they named costs (its pair may be written in either order, ETH as WETH). earnTotals is the whole Earn list's: never sum rows for a total. A debt's owed is its amount in its own token; debtUsd, usd and valueUsd are dollars: write them with $, never with a token's name. prices are the app's token prices: use them for liquidation math (a position is liquidated when its health factor falls below 1; the health factor moves with the collateral's value over the debt's). For how liquidation works, say what Avana's docs and these figures say; never refuse."
 
 type StandingContext = Record<string, unknown>
 
@@ -1593,6 +1601,15 @@ export function standingContext(snapshot: SandboxSnapshot): StandingContext {
       ? { umbrellaReserves: snapshot.umbrellaReserves.map((row) => ({ ...row, ...(row.apyPct !== undefined ? { apyPct: roundPct(row.apyPct) } : {}) })) }
       : {}),
     ...(snapshot.rewards ? { rewards: { redeemableAva: snapshot.rewards.availablePoints, totalEarnedAva: snapshot.rewards.earnedPoints } } : {}),
+    ...(snapshot.pnl
+      ? {
+          profitAndLoss: {
+            ...(snapshot.pnl.unrealizedPnlUsd !== undefined ? { unrealizedPnlUsd: cents(snapshot.pnl.unrealizedPnlUsd) } : {}),
+            ...(snapshot.pnl.totalEarningsUsd !== undefined ? { totalEarningsUsd: cents(snapshot.pnl.totalEarningsUsd) } : {}),
+            ...(snapshot.pnl.lps?.length ? { byUnpledgedLp: snapshot.pnl.lps.map((row) => ({ pair: row.pair, pnlUsd: cents(row.pnlUsd) })) } : {}),
+          },
+        }
+      : {}),
     walletTokens: snapshot.wallet.map((row) => ({ symbol: row.symbol, amount: row.amount, valueUsd: cents(row.valueUsd) })),
     ...(snapshot.walletLpTotals
       ? { unpledgedLps: { count: snapshot.walletLpTotals.count, valueUsd: cents(snapshot.walletLpTotals.valueUsd) } }

@@ -247,4 +247,14 @@ describe("each Borrow account says which tokens it lends", () => {
     expect(snapshot.borrow[0]).toMatchObject({ marketId: "weth-usdc", lends: ["GHO", "ETH"] })
     assertSandboxSnapshotBounds(snapshot)
   })
+
+  // "I can't calculate unrealized P/L: no cost basis" while the Portfolio showed Unrealized P/L and Total earnings.
+  it("carries the Portfolio's P/L figures, and leaves them out for a backend from before them", () => {
+    const pnl = { unrealizedPnlUsd: -1_618.12, totalEarningsUsd: 108.96, lps: [{ pair: "TRUMP / USDC", pnlUsd: -230.14 }] }
+    const snapshot = buildSandboxSnapshot(input({ pnl }))
+    expect(snapshot.pnl).toEqual(pnl)
+    assertSandboxSnapshotBounds(snapshot)
+    expect(snapshotBeforeStanding(snapshot)).not.toHaveProperty("pnl")
+    expect(buildSandboxSnapshot(input())).not.toHaveProperty("pnl")
+  })
 })
