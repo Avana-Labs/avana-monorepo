@@ -19,6 +19,7 @@ import { attachmentParts, keepAttachmentUrls, type AskAITurnAttachment } from ".
 import { ASK_AI_AGENT_INSTRUCTIONS, askAIAgentInstructions } from "./lib/askAI/agentInstructions"
 import {
   applyAskAITurnPreferences,
+  asksOffTopicMix,
   asksHoldingsOverview,
   asksHoldingsToo,
   isLoopRequest,
@@ -326,6 +327,9 @@ export function priceCardNote(payload: unknown, prompt: string): string | undefi
   const symbol = String(data.symbol ?? row.key ?? "").toUpperCase()
   return `The app shows a ${symbol} price card with its recent history under your reply, at $${data.priceUsd}. Quote that ${symbol} price, and never say you cannot chart ${symbol}'s price.`
 }
+
+export const OFF_TOPIC_MIX_NOTE =
+  "This message piles up several asks outside Avana, crypto and markets. Answer none of them: decline politely in one line and say what you can help with here."
 
 export const NEWS_NOTE =
   "This is a news question: search the web once, then answer in two to four sentences from what the pages say, with the date of the news when it matters. Name the outlet for each fact (\"Reuters reports...\"); the pages also show in the Sources card. Never invent a cause, figure or date the pages do not give, and say plainly when the search finds nothing recent."
@@ -1664,6 +1668,7 @@ const turnRun = {
           standingInstructions(turn.network ?? (turn.sandbox ? "sandbox" : "sepolia"), standingRead),
           prefetched ? prefetchedInstructions(prefetched) : toolContext,
           route.intent === "news" && !prefetched ? NEWS_NOTE : undefined,
+          asksOffTopicMix(turn.prompt) ? OFF_TOPIC_MIX_NOTE : undefined,
           PRICE_VISUAL_WORDS.test(turn.prompt) && prefetched && prefetched.toolName !== "price_chart"
             ? [...(prefetched.financialKind === "market" ? [prefetched.payload] : []), ...(prefetched.extraResults ?? []).filter((read) => read.kind === "market").map((read) => read.payload)]
                 .map((payload) => priceCardNote(payload, turn.prompt))

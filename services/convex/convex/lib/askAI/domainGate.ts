@@ -488,6 +488,21 @@ const NETWORK_QUESTION_PATTERN =
   /\b(?:which|what)\s+(?:network|chain|blockchain|testnet|mainnet)\b|\b(?:network|chain)\s+(?:am|are)\s+(?:i|we)\b|\b(?:am|are)\s+(?:i|we)\s+(?:on|in|using)\s+(?:the\s+)?(?:sandbox|sepolia|mainnet|testnet|ethereum|a\s+testnet)\b|\bis\s+this\s+(?:the\s+)?(?:sandbox|sepolia|mainnet|testnet|real)\b/i
 export const isNetworkQuestion = (message: string) => NETWORK_QUESTION_PATTERN.test(message)
 
+/** Asks outside Avana, crypto and markets, by kind: one everyday question still gets its brief answer, a pile of them in one message does not. */
+const OFF_TOPIC_KINDS = [
+  /\b(?:poems?|haikus?|limericks?|songs?|lyrics|rap|sonnets?|bedtime story|short story|jokes?)\b/i,
+  /\b(?:world cup|super bowl|champions league|premier league|nba|nfl|mlb|nhl|olympics|grand prix|who won the|final score|match result)\b/i,
+  /\b(?:weather|forecast|temperature|raining|snowing|sunny)\b/i,
+  /\b(?:recipes?|how (?:do i|to) cook|bake a|pizza|pasta|dinner ideas?)\b/i,
+  /\b(?:horoscope|zodiac|celebrit(?:y|ies)|movie recommendations?|tv shows?)\b/i,
+]
+const FINANCE_WORDS = /\b(?:avana|crypto|defi|tokens?|eth|btc|usdc|gho|apy|rates?|markets?|prices?|borrow\w*|deposit\w*|leverage|lp|pool|stak\w*|portfolio|wallet|health factor|yield)\b/i
+
+/** Several asks outside Avana and finance in one message ("a pizza poem, who won the World Cup, Paris weather"): declined in one line. */
+export function asksOffTopicMix(message: string): boolean {
+  return OFF_TOPIC_KINDS.filter((kind) => kind.test(message)).length >= 2 && !FINANCE_WORDS.test(message)
+}
+
 export const asksRatesInAnyLanguage = (message: string) => RATE_WORDS.test(message) || asksCostOrPay(message)
 
 /** "What are the total deposits in Earn?", "how much is deposited on Avana": the markets' own totals, never the asker's position (a Sepolia guest was told "You don't have a position snapshot"). */

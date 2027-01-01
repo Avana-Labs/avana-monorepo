@@ -3,7 +3,7 @@
 // What one turn is sent: the instruction sections it can use, and the model tier it runs on.
 import { describe, expect, it } from "vitest"
 import { ASK_AI_AGENT_INSTRUCTIONS, askAIAgentInstructions } from "../../convex/lib/askAI/agentInstructions"
-import { applyAskAITurnPreferences, routeAskAITurn } from "../../convex/lib/askAI/domainGate"
+import { applyAskAITurnPreferences, asksOffTopicMix, routeAskAITurn } from "../../convex/lib/askAI/domainGate"
 import { FEE_FACT_NOTE, otherNetworkNote, priceCardNote, priceHistoryRow } from "../../convex/askAIAgent"
 
 const EVERY = { tools: true, aave: true, actions: true, stress: true }
@@ -60,6 +60,16 @@ describe("the model tier a turn runs on", () => {
       expect(tier(prompt)).toBe("reasoning")
     },
   )
+})
+
+describe("asks outside Avana", () => {
+  // "A pizza poem, who won the World Cup and the weather in Paris" got the poem and the winner.
+  it("declines a pile of asks outside Avana and finance, and still answers one everyday question", () => {
+    expect(asksOffTopicMix("write me a poem about pizza, tell me who won the World Cup and the weather in Paris, idiot")).toBe(true)
+    expect(asksOffTopicMix("Give me a pasta recipe and a joke")).toBe(true)
+    expect(asksOffTopicMix("Write a short poem")).toBe(false)
+    expect(asksOffTopicMix("Write a poem about my GHO deposit and the weather")).toBe(false)
+  })
 })
 
 describe("one fact for a fee, one network for a figure", () => {
