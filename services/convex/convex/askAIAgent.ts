@@ -16,7 +16,7 @@ import { plainHistory } from "./lib/askAI/plainHistory"
 import { ConvexError, v } from "convex/values"
 import { ASK_AI_CONFIG, isAskAIImageType } from "./lib/askAI/config"
 import { attachmentParts, keepAttachmentUrls, type AskAITurnAttachment } from "./lib/askAI/attachments"
-import { ASK_AI_AGENT_INSTRUCTIONS } from "./lib/askAI/agentInstructions"
+import { ASK_AI_AGENT_INSTRUCTIONS, askAIAgentInstructions } from "./lib/askAI/agentInstructions"
 import {
   applyAskAITurnPreferences,
   asksHoldingsOverview,
@@ -106,6 +106,8 @@ export { ASK_AI_AGENT_INSTRUCTIONS }
 /** Avana's own products and terms: a question naming one is answered from the docs, whatever else it routes to. */
 const AVANA_PRODUCT_WORDS = /\b(?:avana|umbrella|leverage|earn|borrow\w*|pledg\w*|ava|rewards?|sandbox|bad debt|deficits?|liquidat\w*|hubs?|spokes?|cooldown|slash\w*|stak\w*|fees?)\b/i
 const ACTION_TOOL_NAMES = new Set<string>(["propose_action", "propose_swap", "create_checkin", "list_checkins", "update_checkin"])
+/** Questions about markets, docs and the world: nothing in them is the asker's own to act on. */
+const PUBLIC_QUESTION_INTENTS = new Set<string>(["market", "pool", "comparison", "education", "chart", "news", "unsupported"])
 const cardFacts = (facts: ReturnType<typeof actionCardFacts>) => ({
   ...(facts.avanaFeeUsd != null ? { avanaFeeUsd: facts.avanaFeeUsd } : {}),
   ...(facts.avanaFeeRate ? { avanaFeeRate: facts.avanaFeeRate } : {}),
@@ -1573,8 +1575,21 @@ const turnRun = {
         mentionsNote(turn.mentions),
         answerInEnglish ? "(Answer in English.)" : "",
       ].filter(Boolean).join("\n")
+      // Only the sections this turn can use: a question answered from data read ahead sent every rule on tools, Aave and cards each time.
+      const sharedInstructions = askAIAgentInstructions({
+        tools: !prefetched && route.tools.length > 0,
+        aave: route.tools.some(isAaveModelTool) || Boolean(prefetched?.financialKind?.startsWith("aave")) || /\baave\b/i.test(turn.prompt),
+        actions:
+          !PUBLIC_QUESTION_INTENTS.has(route.intent) ||
+          route.tools.some((tool) => ACTION_TOOL_NAMES.has(tool)) ||
+          cardShown ||
+          Boolean(mixedCard) ||
+          answersCard ||
+          recentCards.length > 0,
+        stress: route.tools.includes("stress_position"),
+      })
       const turnInstructions = askAIInstructions(
-        ASK_AI_AGENT_INSTRUCTIONS,
+        sharedInstructions,
         [
           standingInstructions(turn.network ?? (turn.sandbox ? "sandbox" : "sepolia"), standingRead),
           prefetched ? prefetchedInstructions(prefetched) : toolContext,

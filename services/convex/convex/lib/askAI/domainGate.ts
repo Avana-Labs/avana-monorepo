@@ -98,6 +98,10 @@ const RISK_PATTERNS = [
   /\b(?:riskiest|most at risk|most risky|least safe|least healthy)\b/i,
 ]
 
+/** Asks for the health factor and nothing that weighs it: no what-if, no "safe", no why, no advice. */
+const HEALTH_FACTOR_LOOKUP =
+  /^(?!.*\b(?:if|when|should|why|safe|safer|risky|risk|worr\w*|close|near|danger\w*|liquidat\w*|improve|raise|increase|lower|reduce|explain|compare|drop\w*|fall\w*|crash\w*)\b)(?:what(?:'s| is| are)|show|tell me|give me|check)\b[^.?!]{0,40}\bhealth factors?\b[^.?!]{0,30}[.?!]?$/i
+
 const PROJECTION_PATTERN =
   /\b(?:will (?:i|we) (?:earn|make|get)|going to (?:earn|make)|projected|projection|forecast|over (?:a|the) (?:year|month|week)|in (?:a|one) year|per year|annually|next (?:year|month|week)|by (?:year|month) end|compounded?|over time)\b/i
 
@@ -675,7 +679,8 @@ function routeQuestion(message: string): AskAITurnRoute {
       if (PROJECTION_PATTERN.test(normalized)) return plan(["read_engine_snapshot"], 2, "fast")
       return plan(["read_portfolio"], 2, "fast")
     case "risk":
-      return plan(["read_position_risk"], 2, "reasoning")
+      // "What's my health factor?" reads one figure: the longer thinking is for a question that weighs it.
+      return plan(["read_position_risk"], 2, HEALTH_FACTOR_LOOKUP.test(normalized) ? "fast" : "reasoning")
     case "borrow_simulation":
       if (/\b(how much can i borrow|borrowing capacity)\b/i.test(normalized))
         return plan(["read_borrow_capacity"], 2, "reasoning")
