@@ -195,7 +195,7 @@ export const ASK_AI_RUNNING_TIMEOUT_MS = 90_000
 const MESSAGE_PARTS_READ_LIMIT = 500
 const MAX_FAILED_TURNS_IN_QUEUE = 50
 /** The last cancelled turns read to find the chat's stopped answer among questions taken out of the queue. */
-const CANCELLED_TURNS_READ_LIMIT = 20
+const CANCELLED_TURNS_READ_LIMIT = 50
 const QUEUED_TURNS_READ_LIMIT = ASK_AI_CONFIG.limits.messagesPerDay
 /** Never a refusal: a turn over either waits in its queue and starts when a slot frees (claimQueuedTurn retries it with backoff), so OpenAI's rate limits are not hit by a burst. */
 const MAX_CONCURRENT_GENERATIONS_PER_SUBJECT = 2
@@ -1182,13 +1182,17 @@ export const turnQueue = query({
           .order("desc")
           .take(MAX_FAILED_TURNS_IN_QUEUE),
         // The last stopped answer: its note's Resume goes on from it (resumeStoppedTurn). A question taken out of the
-        // queue is cancelled too but never started (no attempt): it is never the stopped answer.
+        // queue is cancelled too but never started (no attempt): it is never the stopped answer, and the chat leaves it
+        // out ("removed"), as it was never asked.
         ctx.db
           .query("askAITurns")
           .withIndex("by_thread_status_created", (q) => q.eq("threadId", threadId).eq("status", "cancelled"))
           .order("desc")
           .take(CANCELLED_TURNS_READ_LIMIT)
-          .then((rows) => rows.filter(wasStarted).slice(0, 1)),
+          .then((rows) => [
+            ...rows.filter(wasStarted).slice(0, 1),
+            ...rows.filter((row) => !wasStarted(row)).map((row) => ({ ...row, status: "removed" as const })),
+          ]),
       ])
     ).flat()
     return rows

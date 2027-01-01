@@ -45,7 +45,7 @@ vi.mock("@convex-dev/agent/react", () => ({ useUIMessages: () => messagesMock() 
 
 import { AskAIPageClient, markResumingAnswer, markStoppedAnswer } from "../ask-ai-page-client"
 import { preloadAskAIAnswerParts } from "../components/ask-ai-lazy"
-import { stoppedAnswerIn } from "../ask-ai-stopped-turn"
+import { stoppedAnswerIn, withoutRemovedQuestions } from "../ask-ai-stopped-turn"
 
 await preloadAskAIAnswerParts()
 
@@ -189,6 +189,19 @@ describe("a stopped answer", () => {
     expect(stoppedAnswerIn([msg("u1", "user"), msg("a1", "assistant", "complete"), msg("u2", "user")], [removed])).toBeNull()
     expect(stoppedAnswerIn(thread, [])).toBeNull()
     expect(stoppedAnswerIn(thread, undefined)).toBeNull()
+  })
+
+  it("leaves a question taken out of the queue out of the chat, so the stopped answer above it is the last one", () => {
+    const msg = (id: string, role: "user" | "assistant") => ({ id, role, content: [{ type: "text", text: id }] }) as unknown as ThreadMessage
+    const thread = [msg("u1", "user"), msg("a1", "assistant"), msg("u2", "user")]
+    const queue = [
+      { id: "t1", promptMessageId: "u1", prompt: "u1", status: "cancelled" },
+      { id: "t2", promptMessageId: "u2", prompt: "u2", status: "removed" },
+    ]
+    expect(withoutRemovedQuestions(thread, queue).map((message) => message.id)).toEqual(["u1", "a1"])
+    // Nothing removed: the chat as it is.
+    expect(withoutRemovedQuestions(thread, queue.slice(0, 1))).toBe(thread)
+    expect(withoutRemovedQuestions(thread, undefined)).toBe(thread)
   })
 
   it("while Resume goes on, the words so far read as the answer being written", () => {

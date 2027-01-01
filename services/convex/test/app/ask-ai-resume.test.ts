@@ -129,8 +129,12 @@ describe("Resume under a stopped answer", () => {
     const { owner, threadId, turnId, turn } = await stoppedTurn()
     const later = await owner.mutation(api.askAI.enqueueTurn, { threadId, prompt: "And my health factor?", clientRequestId: "resume-later" })
     await owner.mutation(api.askAI.cancelQueuedTurn, { turnId: later.turnId })
-    // The stopped answer is still the chat's stopped turn: its note keeps "You stopped" and Resume.
-    await expect(owner.query(api.askAI.turnQueue, { threadId })).resolves.toEqual([expect.objectContaining({ id: turnId, status: "cancelled" })])
+    // The stopped answer is still the chat's stopped turn: its note keeps "You stopped" and Resume. The question taken
+    // out is named apart, so the chat leaves it out.
+    await expect(owner.query(api.askAI.turnQueue, { threadId })).resolves.toEqual([
+      expect.objectContaining({ id: turnId, status: "cancelled" }),
+      expect.objectContaining({ id: later.turnId, status: "removed" }),
+    ])
     await owner.mutation(api.askAI.resumeStoppedTurn, { turnId })
     expect(await turn()).toMatchObject({ status: "queued", resuming: true })
   })
@@ -146,7 +150,10 @@ describe("Resume under a stopped answer", () => {
     const queued = await owner.mutation(api.askAI.enqueueTurn, { threadId, prompt: "And my health factor?", clientRequestId: "in-line" })
     await owner.mutation(api.askAI.cancelQueuedTurn, { turnId: queued.turnId })
     await owner.mutation(api.askAI.cancelRunningTurn, { threadId })
-    await expect(owner.query(api.askAI.turnQueue, { threadId })).resolves.toEqual([expect.objectContaining({ id: first.turnId, status: "cancelled" })])
+    await expect(owner.query(api.askAI.turnQueue, { threadId })).resolves.toEqual([
+      expect.objectContaining({ id: first.turnId, status: "cancelled" }),
+      expect.objectContaining({ id: queued.turnId, status: "removed" }),
+    ])
   })
 
   test("Retry under a stopped answer still asks afresh: the stopped words make way", async () => {

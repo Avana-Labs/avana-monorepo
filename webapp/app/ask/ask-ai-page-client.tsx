@@ -1,7 +1,7 @@
 "use client"
 
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
-import { stoppedAnswerIn } from "./ask-ai-stopped-turn"
+import { stoppedAnswerIn, withoutRemovedQuestions } from "./ask-ai-stopped-turn"
 import { planStepsFrom, toolStepsFromParts, withRunningPlan, withWebSearchStatus } from "./components/ask-ai-tool-activity"
 import { setAskAIMentionSource, takeAskAIMentions } from "./components/ask-ai-mentions"
 import { reasoningFromParts } from "./components/ask-ai-reasoning"
@@ -1826,9 +1826,10 @@ export function AskAIPageClient({
   const stoppedTurn = stopped?.turn ?? null
   // Resume is going on from a stopped answer: its words so far read as the answer being written until the rest arrives.
   const resumingPrompt = turnQueue?.find((turn) => "resuming" in turn && turn.resuming)?.promptMessageId
+  // A question taken out of the queue was never asked: the chat leaves it out, so the answer above it stays the last one.
   const shownMessages = useMemo(
-    () => markResumingAnswer(markStoppedAnswer(persistedMessages, stopped?.promptMessageId), resumingPrompt),
-    [persistedMessages, resumingPrompt, stopped?.promptMessageId],
+    () => markResumingAnswer(markStoppedAnswer([...withoutRemovedQuestions(persistedMessages, turnQueue)], stopped?.promptMessageId), resumingPrompt),
+    [persistedMessages, turnQueue, resumingPrompt, stopped?.promptMessageId],
   )
   const stoppedPrompt = stopped?.prompt
   const retryStopped = useCallback(async () => {

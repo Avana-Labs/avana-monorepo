@@ -5,6 +5,12 @@ type QueueRow = { status: string; promptMessageId: string; prompt: string }
 /** The chat's answer stopped with Stop: its question, and its turn when the queue names it (Resume goes on from it). */
 export type StoppedAnswer<T extends QueueRow> = { turn: T | null; promptMessageId: string; prompt: string }
 
+/** The chat as shown: a question taken out of the queue (a "removed" turn) was never asked, so it is left out. */
+export function withoutRemovedQuestions(messages: readonly ThreadMessage[], queue: readonly QueueRow[] | undefined): readonly ThreadMessage[] {
+  const removed = new Set((queue ?? []).filter((turn) => turn.status === "removed").map((turn) => turn.promptMessageId))
+  return removed.size ? messages.filter((message) => message.role !== "user" || !removed.has(message.id)) : messages
+}
+
 /** The messages answering the question at `index`, up to the next question. */
 function replyOf(messages: readonly ThreadMessage[], index: number): ThreadMessage[] {
   const next = messages.findIndex((message, at) => at > index && message.role === "user")
