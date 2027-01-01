@@ -71,7 +71,7 @@ import { sanitizeAskAISources } from "@/convex/lib/askAI/sources"
 import { api } from "@/convex/_generated/api"
 import type { AskAIUsage } from "@/convex/lib/askAI/chatProtocol"
 import { formatAskAIMessageTimestamp } from "@/app/lib/ask-ai/message-timestamp"
-import { askAIGreetingPick, forgetAskAIGreetingPick, formatAskAIGreeting, nextAskAIGreetingPick } from "@/app/lib/ask-ai/greeting"
+import { askAIGreetingPick, formatAskAIGreeting, nextAskAIGreetingPick } from "@/app/lib/ask-ai/greeting"
 import { cn } from "@/lib/utils"
 import { AskAIStarterRows } from "./ask-ai-starter-rows"
 import { ASK_AI_ANSWER_ATTR, ASK_AI_QUOTE_EVENT, AskAIQuoteBlock, AskAIQuoteButton, formatAskAIQuotes, splitAskAIQuotes } from "./ask-ai-quote"
@@ -1235,7 +1235,7 @@ export function AskAIThread({
     setGreetedEmpty(isEmpty)
     if (isEmpty) setGreetingAt({ pick: nextAskAIGreetingPick(greetingAt.pick), now: new Date() })
   }
-  useEffect(() => () => forgetAskAIGreetingPick(), [])
+  // One greeting for the page's whole visit: coming back from another page keeps it; only a new chat turns to another.
   const greeting = useMemo(
     () => formatAskAIGreeting(displayName, greetingAt.now, { guest, t, pick: greetingAt.pick, returning }),
     [displayName, greetingAt, guest, returning, t],

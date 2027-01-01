@@ -61,6 +61,7 @@ import { useAskAIProjects } from "./ask-ai-projects-data"
 import { useAskAIChatOptions } from "./ask-ai-chat-options-data"
 import type { AskAIChatActions, AskAIChatRef } from "./components/ask-ai-chat-menu"
 import { AskAIChatDialogs, AskAIChatToast, askAIShareUrl, type AskAIChatDialog, type AskAIChatNotice } from "./components/ask-ai-chat-dialogs"
+import { useKeptProfileName } from "@/app/lib/profile/kept-name"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { currentAskAIQuota } from "./components/ask-ai-quota-card"
 import {
@@ -102,6 +103,8 @@ import { marketHref as marketPageHref } from "@/app/lib/market-address/book"
 
 type EnqueueTurnArgs = FunctionArgs<typeof api.askAI.enqueueTurn>
 
+/** The chat list each wallet last read in this tab ("" for a guest). */
+const keptThreadLists = new Map<string, unknown>()
 const backendClient = async () => (await import("./ask-ai-convex-boundary")).askAIBackendClient()
 const CHAIN_MARKET_READS = {
   list: async () => (await readPublicOnce("markets:listMarketSnapshots")) ?? (await (await backendClient())?.query(api.markets.listMarketSnapshots, {})) ?? [],
@@ -1207,11 +1210,19 @@ export function AskAIPageClient({
     { preferences?: { name?: string; askAiLastThreadId?: string } } | null | undefined
   const savePreferences = useMutation(api.wallet.profiles.savePreferences)
   const lastViewedThreadId = walletProfile?.preferences?.askAiLastThreadId ?? null
-  const displayName = walletProfile?.preferences?.name ?? null
+  // The name this device last read greets at once; the live read replaces it, so the greeting never gains the name late.
+  const keptName = useKeptProfileName(siwe?.wallet, { loaded: walletProfile !== undefined && walletProfile !== null, name: walletProfile?.preferences?.name ?? null })
+  const displayName = walletProfile ? (walletProfile.preferences?.name ?? null) : (keptName?.name ?? null)
   // Sandbox always has its simulated wallet; elsewhere a viewer without a signed-in wallet is a guest.
   const sandbox = useIsSandbox()
   const identity = useContext(AvanaIdentityContext)
   const hasSession = identity !== null
+  // The chat list this tab last read for this wallet: coming back to Ask AI draws it at once while the live list loads.
+  const listOwner = identity?.walletId ?? ""
+  const keptThreads = threadPageStatus === "LoadingFirstPage" ? (keptThreadLists.get(listOwner) as typeof threads | undefined) : undefined
+  useEffect(() => {
+    if (threadPageStatus !== "LoadingFirstPage") keptThreadLists.set(listOwner, threads)
+  }, [listOwner, threadPageStatus, threads])
   const walletConnectedRef = useRef(false)
   walletConnectedRef.current = Boolean(identity?.walletId) && (sandbox || Boolean(siwe?.wallet))
   const guest = !sandbox && !siwe?.wallet
@@ -1945,7 +1956,7 @@ export function AskAIPageClient({
           }}
           open={threadsOpen}
           activeThreadId={resolvedActiveThreadId}
-          threads={threads}
+          threads={keptThreads ?? threads}
           onClose={() => setThreadsOpen(false)}
           onOpen={() => setThreadsOpen(true)}
           onNewThread={handleNewThread}
@@ -1979,7 +1990,7 @@ export function AskAIPageClient({
             setActiveThreadId(threadId)
           }}
           quota={quota}
-          loadingThreads={threadPageStatus === "LoadingFirstPage"}
+          loadingThreads={threadPageStatus === "LoadingFirstPage" && !keptThreads}
           canLoadMore={threadPageStatus === "CanLoadMore" && threads.length > 0}
           onLoadMore={() => loadMoreThreads(30)}
           canLoadMoreArchived={archivedPageStatus === "CanLoadMore" && archivedThreads.length > 0}

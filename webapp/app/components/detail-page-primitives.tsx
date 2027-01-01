@@ -1,7 +1,8 @@
 "use client"
 
-import { useLayoutEffect, type ReactNode } from "react"
+import { useId, useLayoutEffect, type ReactNode } from "react"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { primaryCtaClass } from "@/app/components/action-page/action-cta"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -47,8 +48,12 @@ export function DeferredDetailContent({
   className?: string
   placeholderClassName?: string
 }) {
+  // Coming back to a page draws what it already showed at once: no placeholder for a section seen a moment ago.
+  const pathname = usePathname()
+  const id = useId()
   return (
     <DeferredRender
+      rememberAs={`${pathname}#${id}`}
       className={className}
       initiallyVisible={process.env.NODE_ENV === "test"}
       rootMargin={DEFERRED_DETAIL_ROOT_MARGIN}

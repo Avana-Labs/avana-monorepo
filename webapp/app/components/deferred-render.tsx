@@ -10,7 +10,12 @@ type DeferredRenderProps = {
   rootMargin?: string
   /** Also mount once the page has loaded and the browser is idle, at the latest this many ms after that, even if the section never nears the viewport. */
   idleTimeoutMs?: number
+  /** A name for this section on its page: once it has shown, a later visit in the same tab draws it at once, never its placeholder again. */
+  rememberAs?: string
 }
+
+/** The sections already shown in this tab, by `rememberAs`. */
+const shownSections = new Set<string>()
 
 /** Runs `run` once the page has loaded and the browser is idle (at most `timeoutMs` later); returns a cancel. */
 export function whenPageIdle(run: () => void, timeoutMs: number): () => void {
@@ -61,9 +66,14 @@ export function DeferredRender({
   initiallyVisible = false,
   rootMargin = "200px 0px",
   idleTimeoutMs,
+  rememberAs,
 }: DeferredRenderProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
-  const [shouldRender, setShouldRender] = useState(initiallyVisible)
+  const [shouldRender, setShouldRender] = useState(() => initiallyVisible || (rememberAs != null && shownSections.has(rememberAs)))
+
+  useEffect(() => {
+    if (shouldRender && rememberAs != null) shownSections.add(rememberAs)
+  }, [rememberAs, shouldRender])
 
   useEffect(() => {
     const element = containerRef.current
