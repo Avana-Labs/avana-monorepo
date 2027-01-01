@@ -634,7 +634,12 @@ export function buildFinancialCard(
           walletToken: symbol,
         })),
         // The LPs the wallet holds and has not pledged: part of the net value, so part of what it holds.
-        ...named(rowsFor("unpledgedLps"), () => "Wallet LP", (row) => ({ balance: null, links: inMarket(row, walletLpLinks) })),
+        // Its venue on the grey line, as a pledged LP's: two pools of one pair ("crvUSD / USDC") never read the same.
+        ...named(
+          rowsFor("unpledgedLps"),
+          (row) => (typeof row.venue === "string" ? `Wallet LP · ${row.venue}` : "Wallet LP"),
+          (row) => ({ balance: null, links: inMarket(row, walletLpLinks) }),
+        ),
         ...unlistedLps(p),
       ]
       // The Portfolio's columns: Asset (its kind on the line under it), APY, Balance and Value, a dash where the read has no figure.
