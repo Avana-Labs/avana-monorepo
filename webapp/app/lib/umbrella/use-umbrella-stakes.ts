@@ -62,7 +62,7 @@ export function useUmbrellaStakes(): { rows: UmbrellaStakeRow[]; totalUsd: numbe
     let live = true
     const read = () => {
       if (document.hidden) return
-      void import("./stake-read")
+      void import("./stake-chain-read")
         .then(({ readUmbrellaStakes }) => readUmbrellaStakes(deployments, account))
         .then((stakes) => {
           if (!live) return

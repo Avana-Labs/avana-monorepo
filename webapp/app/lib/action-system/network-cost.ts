@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { chainIds, chainKey } from "@/app/lib/chains"
-import { chainRpcUrl } from "@/app/lib/web3/target-chain"
+import { chainRpcUrl } from "@/app/lib/web3/chain-rpc-url"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { formatActionNetworkFee } from "./formatters"

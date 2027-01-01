@@ -188,7 +188,7 @@ function useChainUmbrellaStakes(account: Address | null): UmbrellaStake[] {
       const now = Date.now()
       if (lastStakeRead.account === account && now - lastStakeRead.at < 5_000) return
       lastStakeRead = { account, at: now }
-      void import("@/app/lib/umbrella/stake-read")
+      void import("@/app/lib/umbrella/stake-chain-read")
         .then(({ readUmbrellaStakes }) => readUmbrellaStakes(deployments, account))
         .then((stakes) => {
           if (live) setStakes(account, stakes)

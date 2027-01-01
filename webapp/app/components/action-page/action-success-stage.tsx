@@ -6,7 +6,7 @@ import type { Hex } from "viem"
 import type { ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { ActionFooter } from "@/app/components/action-page/action-amount-card"
 import { TransactionReceipt, type TransactionReceiptData } from "@/app/components/action-page/transaction-receipt"
-import { chainPublicClient } from "@/app/lib/chain/public-client"
+import { loadChainPublicClient } from "@/app/lib/chain/chain-rpc"
 import { syntheticBlockFromTime } from "@/app/lib/action-system/synthetic-receipt"
 import { NETWORK_COST_UNAVAILABLE, useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { networkCostText } from "@/app/lib/action-system/network-cost-text"
@@ -56,10 +56,10 @@ export function ActionSuccessStage({
   const [sent] = useState(actionTransactionHashes)
   useEffect(() => {
     if (chainId === undefined || !hash || !/^0x[0-9a-fA-F]{64}$/.test(hash)) return
-    const client = chainPublicClient(chainId)
-    if (!client) return
     let cancelled = false
-    void client.getTransactionReceipt({ hash: hash as Hex }).then(async (receipt) => {
+    void loadChainPublicClient(chainId).then(async (client) => {
+      if (!client || cancelled) return
+      const receipt = await client.getTransactionReceipt({ hash: hash as Hex })
       const [block, paidEth] = await Promise.all([client.getBlock({ blockNumber: receipt.blockNumber }), actionPaidEth(client, chainId, hash, sent)])
       if (cancelled) return
       setConfirmed({

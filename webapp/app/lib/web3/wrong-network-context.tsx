@@ -1,7 +1,13 @@
 "use client"
 
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react"
-import { TARGET_CHAIN_ID, TARGET_CHAIN_NAME } from "@/app/lib/web3/target-chain"
+import { chainIds, defaultChainKey, walletChainName } from "@/app/lib/chains"
+
+// The default chain as `target-chain.ts` names it (TARGET_CHAIN_ID, TARGET_CHAIN_NAME), without the chain definitions it
+// imports: an action page reads this on both networks.
+const TARGET_KEY = defaultChainKey()
+const TARGET_CHAIN_ID = chainIds()[TARGET_KEY]
+const TARGET_CHAIN_NAME = walletChainName(TARGET_KEY)
 
 /**
  * Wrong-network state, published by the (lazily-mounted) wallet provider and read by the

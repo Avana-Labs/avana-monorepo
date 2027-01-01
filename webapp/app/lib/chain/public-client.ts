@@ -1,4 +1,14 @@
-import { createPublicClient, fallback, http, type Chain, type PublicClient, type Transport } from "viem"
+import {
+  BaseError,
+  ContractFunctionRevertedError,
+  ContractFunctionZeroDataError,
+  createPublicClient,
+  fallback,
+  http,
+  type Chain,
+  type PublicClient,
+  type Transport,
+} from "viem"
 import { APP_CHAINS } from "@/app/lib/web3/target-chain"
 import { PUBLIC_NODES } from "@/lib/public-nodes.mjs"
 
@@ -76,6 +86,14 @@ export function blockPollMs(chainId: number): number {
 export function withMulticall(chain: Chain): Chain {
   if (chain.contracts?.multicall3) return chain
   return { ...chain, contracts: { ...chain.contracts, multicall3: { address: MULTICALL3_ADDRESS } } }
+}
+
+/** Whether a contract refused a read (its account or price is broken), rather than the network failing to ask it. */
+export function isReadRefusal(error: unknown): boolean {
+  return (
+    error instanceof BaseError &&
+    error.walk((cause) => cause instanceof ContractFunctionRevertedError || cause instanceof ContractFunctionZeroDataError) !== null
+  )
 }
 
 /**

@@ -3,7 +3,7 @@
 import { useEffect } from "react"
 import type { Address } from "viem"
 import { Bell, GlobeOutline } from "@/app/components/icons"
-import { whenPageIdle } from "@/app/components/deferred-render"
+import { whenVisitorActive } from "@/app/components/deferred-render"
 import { preloadedComponent } from "@/app/components/preloaded-component"
 import { chainIds } from "@/app/lib/chains"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -39,10 +39,14 @@ export function DeferredLanguageMenu() {
   )
 }
 
-/** How long after the page's load the idle read of the router approvals may wait at most. */
+/** How long after the visitor first moves the idle read of the router approvals may wait at most. */
 const APPROVALS_IDLE_TIMEOUT_MS = 4000
 
-/** Reads the signed-in wallet's router approvals once the page is idle, while Settings lists them (One approval per token off), so the list is there when the wallet's panel opens. */
+/**
+ * Reads the signed-in wallet's router approvals once the page is idle after the visitor first moves, while Settings lists
+ * them (One approval per token off), so the list is there when the wallet's panel opens. Not during the page's own load:
+ * the read brings the chain client's code, which the page itself does not need.
+ */
 function useIdleRouterApprovals() {
   const { authedWallet, isSignedIn } = useSiweAuth()
   const { oneApprovalPerToken } = useAppSettings()
@@ -50,7 +54,7 @@ function useIdleRouterApprovals() {
   const wallet = isSignedIn && !oneApprovalPerToken ? (authedWallet as Address | null) : null
   useEffect(() => {
     if (!wallet) return
-    return whenPageIdle(() => {
+    return whenVisitorActive(() => {
       void import("@/app/lib/routers/router-approvals-cache")
         .then((cache) => cache.loadRouterApprovals(wallet, chainId))
         .catch(() => undefined)

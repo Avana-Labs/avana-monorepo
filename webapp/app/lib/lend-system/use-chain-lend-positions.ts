@@ -4,12 +4,12 @@ import { useEffect, useMemo, useRef } from "react"
 import { useAction, useConvexAuth} from "convex/react"
 import type { Address } from "viem"
 import { api } from "@/convex/_generated/api"
-import { chainPublicClient } from "@/app/lib/chain/public-client"
+import { hasChainRpc } from "@/app/lib/chain/chain-rpc"
 import { readDeviceCopy, saveDeviceCopy } from "@/app/lib/chain/device-copy"
 import { createRetry, onActionMined, onReadsDue, sharedReader, startFreshReads } from "@/app/lib/chain/shared-reads"
 import { useLendSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { useWalletActivity } from "@/app/lib/activity/use-wallet-activity"
-import { readChainLendPositions, type ChainLendRead, type LendHubAsset } from "@/app/lib/lend-system/chain-lend-positions"
+import type { ChainLendRead, LendHubAsset } from "@/app/lib/lend-system/chain-lend-positions"
 import {
   lendPrincipal,
   lendHistoryShares,
@@ -29,6 +29,9 @@ const DEVICE_COPY = "lend"
 const BASIS_COPY = "lend-basis"
 
 const isAddress = (value: string): value is Address => /^0x[0-9a-fA-F]{40}$/.test(value)
+
+/** The reader and its ABIs load with the first read: a page with no chain wallet (a guest's, the Sandbox's) never loads them. */
+const loadLendReader = () => import("@/app/lib/lend-system/chain-lend-positions")
 
 const refreshListeners = new Set<() => void>()
 
@@ -147,7 +150,7 @@ export function useChainLendPositions(walletId: string) {
   latestHubAssets.current = hubAssets
   const latestMarkets = useRef(state.markets)
   latestMarkets.current = state.markets
-  const readable = hubAssets?.filter((asset) => chainPublicClient(asset.chainId))
+  const readable = hubAssets?.filter((asset) => hasChainRpc(asset.chainId))
   const loaded = readable !== undefined && (readable.length === 0 || readable.some((asset) => state.markets[asset.slug] !== undefined))
 
   useEffect(() => {
@@ -169,7 +172,8 @@ export function useChainLendPositions(walletId: string) {
         return
       }
       inFlight = true
-      readChainLendPositions({ client: sharedReader, wallet, hubAssets, withShares: true })
+      loadLendReader()
+        .then(({ readChainLendPositions }) => readChainLendPositions({ client: sharedReader, wallet, hubAssets, withShares: true }))
         .then((next) => {
           const basis = principal.current?.wallet === wallet ? principal.current.value : null
           const p = basis && Object.fromEntries(hubAssets.flatMap((asset) => {
@@ -181,10 +185,10 @@ export function useChainLendPositions(walletId: string) {
             return matches ? [[asset.slug, basis.units[asset.slug]]] : []
           }))
           const unread = hubAssets
-            .filter((asset) => chainPublicClient(asset.chainId) && (next.supplied[asset.slug] === undefined || (next.supplied[asset.slug] > 0 && !latestMarkets.current[asset.slug])))
+            .filter((asset) => hasChainRpc(asset.chainId) && (next.supplied[asset.slug] === undefined || (next.supplied[asset.slug] > 0 && !latestMarkets.current[asset.slug])))
             .map((asset) => asset.slug)
           if (cancelled) return
-          const failed = hubAssets.some((asset) => chainPublicClient(asset.chainId) && next.supplied[asset.slug] === undefined)
+          const failed = hubAssets.some((asset) => hasChainRpc(asset.chainId) && next.supplied[asset.slug] === undefined)
           if (failed) retry.failed()
           else retry.worked()
           // Nothing answered (the RPC is down): the last figures stay instead of a page of unread markets.

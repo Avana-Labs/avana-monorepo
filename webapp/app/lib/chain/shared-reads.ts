@@ -1,6 +1,6 @@
-import { BaseError, ContractFunctionRevertedError, ContractFunctionZeroDataError, type Address, type PublicClient } from "viem"
+import type { Address, PublicClient } from "viem"
 import { chainProgress, subscribeChainProgress } from "@/app/lib/routers/wallet-steps"
-import { chainPublicClient } from "./public-client"
+import { hasChainRpc, loadChainPublicClient, loadedReadClients } from "./chain-rpc"
 import { everyWhileInUse } from "./visible-interval"
 
 /**
@@ -81,10 +81,15 @@ export function isBehind(error: unknown): boolean {
 
 /** Whether a contract refused a read (its account or price is broken), rather than the network failing to ask it. */
 export function isRefusal(error: unknown): boolean {
-  return (
-    error instanceof BaseError &&
-    error.walk((cause) => cause instanceof ContractFunctionRevertedError || cause instanceof ContractFunctionZeroDataError) !== null
-  )
+  // A refusal comes from a read, which loaded the read client's code first.
+  return loadedReadClients()?.isReadRefusal?.(error) ?? false
+}
+
+/** The chain's read client, its code loaded on the first read; the chain has an RPC (`hasChainRpc`). */
+async function readClient(chainId: number): Promise<PublicClient> {
+  const client = await loadChainPublicClient(chainId)
+  if (!client) throw new Error("RPC unavailable for this chain.")
+  return client
 }
 
 async function patiently<T>(read: () => Promise<T>): Promise<T> {
@@ -99,7 +104,7 @@ async function patiently<T>(read: () => Promise<T>): Promise<T> {
   return read()
 }
 
-function startSnapshot(chainId: number, client: PublicClient, options: { requested?: boolean; minedAt?: bigint } = {}): Snapshot {
+function startSnapshot(chainId: number, options: { requested?: boolean; minedAt?: bigint } = {}): Snapshot {
   const { minedAt } = options
   if (minedAt !== undefined && minedAt > (newest.get(chainId) ?? 0n)) newest.set(chainId, minedAt)
   let block: Promise<bigint> | null = null
@@ -109,7 +114,7 @@ function startSnapshot(chainId: number, client: PublicClient, options: { request
     mined: minedAt !== undefined,
     // Asked for with the first read, so a snapshot nobody reads costs nothing.
     block: () =>
-      (block ??= (minedAt !== undefined ? Promise.resolve(minedAt) : client.getBlockNumber({ cacheTime: 0 })).then(
+      (block ??= (minedAt !== undefined ? Promise.resolve(minedAt) : readClient(chainId).then((client) => client.getBlockNumber({ cacheTime: 0 }))).then(
         (head) => {
           const known = newest.get(chainId) ?? 0n
           const at = head > known ? head : known
@@ -132,13 +137,12 @@ function startSnapshot(chainId: number, client: PublicClient, options: { request
  * the pass is then at one block, even when a new snapshot starts meanwhile.
  */
 export function sharedReader(chainId: number): SharedReader | null {
-  const client = chainPublicClient(chainId)
-  if (!client) return null
+  if (!hasChainRpc(chainId)) return null
   const current = snapshots.get(chainId)
   // While the clock runs it alone retires a snapshot, so a reader that runs again for another reason (new prices from
   // Convex, a page opened) costs no read. A reader with no clock behind it goes by age; a hidden tab keeps what it has.
   const maxAge = !isVisible() || clock ? Infinity : REFRESH_MS
-  const snapshot = current && Date.now() - current.startedAt < maxAge ? current : startSnapshot(chainId, client)
+  const snapshot = current && Date.now() - current.startedAt < maxAge ? current : startSnapshot(chainId)
 
   const once = <T>(key: string, read: (blockNumber: bigint) => Promise<T>, answers = snapshot.answers): Promise<T> => {
     const known = answers.get(key)
@@ -153,13 +157,15 @@ export function sharedReader(chainId: number): SharedReader | null {
   return {
     readContract: ({ address, abi, functionName, args }) => {
       const call = { address, abi, functionName, args }
-      const read = (blockNumber: bigint) => client.readContract({ ...call, blockNumber } as Parameters<PublicClient["readContract"]>[0])
+      const read = async (blockNumber: bigint) =>
+        (await readClient(chainId)).readContract({ ...call, blockNumber } as Parameters<PublicClient["readContract"]>[0])
       return CONSTANT_READS.has(functionName) ? once(`${chainId}:${keyOf(call)}`, read, constants) : once(keyOf(call), read)
     },
-    getBalance: ({ address }) => once(`balance:${address.toLowerCase()}`, (blockNumber) => client.getBalance({ address, blockNumber })),
+    getBalance: ({ address }) =>
+      once(`balance:${address.toLowerCase()}`, async (blockNumber) => (await readClient(chainId)).getBalance({ address, blockNumber })),
     getLogs: ((args: { address?: Address; event?: { name?: string }; args?: unknown; fromBlock?: bigint; toBlock?: bigint }) =>
       once(`logs:${text([args.address, args.event?.name, args.args, args.fromBlock, args.toBlock]).toLowerCase()}`, (blockNumber) =>
-        client.getLogs({ ...args, toBlock: args.toBlock ?? blockNumber } as never),
+        readClient(chainId).then((client) => client.getLogs({ ...args, toBlock: args.toBlock ?? blockNumber } as never)),
       )) as unknown as PublicClient["getLogs"],
     getBlockNumber: () => snapshot.block(),
   }
@@ -180,9 +186,8 @@ export function startFreshReads(): void {
       if (!snapshot.mined) blind = true
       continue
     }
-    const client = chainPublicClient(chainId)
-    if (!client) continue
-    startSnapshot(chainId, client, { requested: true })
+    if (!hasChainRpc(chainId)) continue
+    startSnapshot(chainId, { requested: true })
     blind = true
   }
   clock?.ticked()
@@ -195,10 +200,9 @@ export function startFreshReads(): void {
 
 /** Reads from now on include the block an action was mined in; the same block twice starts nothing. */
 export function readFromBlock(chainId: number, block: bigint): void {
-  const client = chainPublicClient(chainId)
   const current = snapshots.get(chainId)
-  if (!client || (current?.mined && block <= (newest.get(chainId) ?? 0n))) return
-  startSnapshot(chainId, client, { minedAt: block })
+  if (!hasChainRpc(chainId) || (current?.mined && block <= (newest.get(chainId) ?? 0n))) return
+  startSnapshot(chainId, { minedAt: block })
   clock?.ticked()
   clearTimeout(catchUp)
 }
@@ -240,8 +244,7 @@ const isVisible = () => typeof document === "undefined" || document.visibilitySt
 function refreshAll() {
   clock?.ticked()
   for (const [chainId] of [...snapshots]) {
-    const client = chainPublicClient(chainId)
-    if (client) startSnapshot(chainId, client)
+    if (hasChainRpc(chainId)) startSnapshot(chainId)
   }
   for (const read of [...readers]) read()
 }

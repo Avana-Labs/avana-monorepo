@@ -4,10 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 const chain = vi.hoisted(() => ({ balance: 0n, nodeTip: 300_000_000n }))
 
-vi.mock("@/app/lib/web3/target-chain", async (original) => ({
-  ...(await original<typeof import("@/app/lib/web3/target-chain")>()),
-  chainRpcUrl: () => "rpc",
-}))
+vi.mock("@/app/lib/web3/chain-rpc-url", () => ({ chainRpcUrl: () => "rpc" }))
 vi.mock("@/app/lib/network-mode/client", async (original) => ({
   ...(await original<typeof import("@/app/lib/network-mode/client")>()),
   useIsSandbox: () => false,

@@ -12,6 +12,11 @@ vi.mock("@/app/lib/chain/public-client", () => ({
     },
   }),
 }))
+// The test accounts are on a local chain (31337), which this build does not read unless told to.
+vi.mock("@/app/lib/chain/chain-rpc", async (original) => ({
+  ...(await original<typeof import("@/app/lib/chain/chain-rpc")>()),
+  hasChainRpc: () => true,
+}))
 vi.mock("@/app/lib/borrow-system/current-account", () => ({
   readAccountData: async (_chain: unknown, account: { proxy: string }) => {
     if (account.proxy === BAD) throw new Error("execution reverted: 0xf9632e86")
