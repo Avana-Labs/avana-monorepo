@@ -53,6 +53,8 @@ import {
 } from "@/app/lib/ui/market-list-table"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
+import { nameRepeatsTicker } from "@/app/lib/markets/token-names"
+import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { formatTokenQuantity } from "@/app/lib/lend-system/read-model"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -292,7 +294,14 @@ function AssetRowView({
             </MorphPart>
           </MarketDetailLink>
         }
-        caption={<TokenTickerPriceLabel symbol={row.symbol} unitPriceUsd={row.unitPriceUsd} />}
+        // A name that is its ticker ("GHO") is not printed twice: the line under it is the price, as on Leverage.
+        caption={
+          <TokenTickerPriceLabel
+            symbol={row.symbol}
+            unitPriceUsd={row.unitPriceUsd}
+            noTicker={nameRepeatsTicker(row.name, formatTokenDisplaySymbol(row.symbol))}
+          />
+        }
         nameClassName={LIST_NAME}
         captionClassName={LIST_CAPTION}
         wrap
