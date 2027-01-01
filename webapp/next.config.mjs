@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { readdirSync, readFileSync } from "node:fs"
 import bundleAnalyzer from "@next/bundle-analyzer"
-import { withSentryConfig } from "@sentry/nextjs"
+import { withSentryConfig } from "@sentry/nextjs/config"
 import { sentryDeploymentFlag } from "./app/lib/monitoring/sentry-deployment-flag.mjs"
 import { assertBrowserRpc } from "./app/lib/web3/browser-rpc-guard.mjs"
 
