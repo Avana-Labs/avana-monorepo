@@ -13,6 +13,7 @@ import { generateText, stepCountIs } from "ai"
 import { fitAskAIContext } from "./lib/askAI/contextBudget"
 import { earlierChatMessages } from "./lib/askAI/chatMemory"
 import { plainHistory } from "./lib/askAI/plainHistory"
+import { withStoppedAnswer, type StoppedAnswer } from "./lib/askAI/resume"
 import { ConvexError, v } from "convex/values"
 import { ASK_AI_CONFIG, isAskAIImageType } from "./lib/askAI/config"
 import { attachmentParts, keepAttachmentUrls, type AskAITurnAttachment } from "./lib/askAI/attachments"
@@ -240,6 +241,8 @@ type PreparedTurn = {
   mentions?: AskAIMention[]
   /** A market's line as its page draws it, sent by the tab for a chart of it (lib/askAI/utilizationChart.ts). */
   pageChart?: import("./lib/askAI/utilizationChart").PageChart
+  /** Resume under a stopped answer: its words so far, which this run goes on from (lib/askAI/resume.ts). */
+  resume?: StoppedAnswer
 }
 
 /** How-and-who words about Avana inside a position question (liquidation, cooldown, fees, Umbrella, how it works). */
@@ -901,10 +904,13 @@ const turnRun = {
         }
       }
     }
-    const [savedCards, lastMessages] = await Promise.all([
+    const [savedCards, chatMessages] = await Promise.all([
       ctx.runQuery(internal.askAITools.recentCardsForTurn, { turnId: turn.turnId }).catch(() => []),
       lastMessagesOf(ctx, turn.threadId).catch(() => []),
     ])
+    // A resumed answer's own words are never the reply its question answers.
+    const resumedIds = new Set(turn.resume?.writtenIds ?? [])
+    const lastMessages = chatMessages.filter((message) => !resumedIds.has(message.id))
     // A card the network's form cannot run as written is never run or shown again: an ETH sell is left out, a Loop's dollars dropped.
     const recentCards = savedCards
       .filter((card) => card.status === "done" || !sellsGasEth(card.payload, Boolean(turn.sandbox)))
@@ -1777,7 +1783,8 @@ const turnRun = {
               ...args,
               search: turn.memory ? await earlierChatMessages(ctx, turn) : plainHistory(args.search),
               recent: plainHistory(args.recent),
-              existingResponses: plainHistory(args.existingResponses),
+              // Resume: the stopped words follow as the model's own reply so far, with the note to go on from them.
+              existingResponses: withStoppedAnswer(plainHistory(args.existingResponses), turn.resume),
             }),
           contextOptions: {
             recentMessages: ASK_AI_CONFIG.recentMessageLimit,
@@ -1939,7 +1946,8 @@ const turnRun = {
       const modeRun: AskAiRun | null = null
       let answer = await result.text
       let answerMessageId = assistantMessage._id
-      if (!answer.trim()) {
+      // A resumed answer that had nothing left to say is whole as it stands: never a second answer under it.
+      if (!answer.trim() && !turn.resume) {
         // A turn never ends with no prose (tool steps and nothing under them).
         const reads = steps.flatMap((step) => step.toolResults.map((toolResult) => ({ tool: toolResult.toolName, output: toolResult.output })))
         markProgress(true)
@@ -1970,7 +1978,12 @@ const turnRun = {
       await ctx.runMutation(internal.askAI.completeGeneratedTurn, {
         turnId: turn.turnId,
         assistantMessageId: answerMessageId,
-        ...(firstAnswerMessage._id !== answerMessageId ? { partsMessageId: firstAnswerMessage._id } : {}),
+        // A resumed answer shows under the stopped one's first message, so its cards go there.
+        ...(turn.resume
+          ? { partsMessageId: turn.resume.firstMessageId }
+          : firstAnswerMessage._id !== answerMessageId
+            ? { partsMessageId: firstAnswerMessage._id }
+            : {}),
         budgetReservationId: turn.budgetReservationId,
         attempt: turn.attempt,
         model: turnModel,

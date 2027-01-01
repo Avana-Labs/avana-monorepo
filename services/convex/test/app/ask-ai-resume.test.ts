@@ -1,0 +1,172 @@
+// @vitest-environment edge-runtime
+// SPDX-License-Identifier: BUSL-1.1
+// Copyright (c) 2026 Avana Labs
+// Resume under an answer stopped with Stop: the same answer goes on from its last word, is saved as one answer, and
+// is one more message of the day's 50, as Retry is. Retry still answers afresh.
+
+import { register as registerAgent } from "@convex-dev/agent/test"
+import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
+import { convexTest } from "convex-test"
+import { describe, expect, test } from "vitest"
+import { api, components, internal } from "../../convex/_generated/api"
+import schema from "../../convex/schema"
+import { fitAskAIContext } from "../../convex/lib/askAI/contextBudget"
+import { RESUME_NOTE, stoppedAnswerOf, withStoppedAnswer } from "../../convex/lib/askAI/resume"
+
+const modules = import.meta.glob("../../convex/**/*.*s")
+const SUBJECT = "ask-guest:resume"
+
+/** A turn that wrote "Your risk is" and was stopped there, as the running answer leaves it. */
+async function stoppedTurn(words = "Your risk is") {
+  const t = convexTest(schema, modules)
+  registerAgent(t)
+  registerRateLimiter(t)
+  const owner = t.withIdentity({ subject: SUBJECT })
+  const { threadId } = await owner.mutation(api.askAI.create, {})
+  const { turnId, promptMessageId } = await owner.mutation(api.askAI.enqueueTurn, { threadId, prompt: "Analyze my risk", clientRequestId: "resume" })
+  await t.mutation(internal.askAI.claimQueuedTurn, { turnId })
+  const partialId = words
+    ? await t.run(async (ctx) => {
+        const { messages } = await ctx.runMutation(components.agent.messages.addMessages, {
+          threadId,
+          userId: SUBJECT,
+          promptMessageId,
+          messages: [{ message: { role: "assistant", content: words }, status: "failed", error: "Cancelled by user" }],
+        })
+        return messages[0]!._id
+      })
+    : null
+  await owner.mutation(api.askAI.cancelRunningTurn, { threadId })
+  const quota = async () => (await owner.query(api.askAI.quota, {})).used
+  const turn = () => t.run((ctx) => ctx.db.get(turnId))
+  const answer = async () =>
+    (await t.run((ctx) => ctx.runQuery(components.agent.messages.listMessagesByThreadId, { threadId, order: "asc" }))).page.filter(
+      (message) => message.message?.role === "assistant",
+    )
+  return { t, owner, threadId, turnId, promptMessageId, partialId, quota, turn, answer }
+}
+
+describe("Resume under a stopped answer", () => {
+  test("keeps the stopped words, counts as one more message, and hands the run those words to go on from", async () => {
+    const { t, owner, threadId, turnId, partialId, quota, turn, answer } = await stoppedTurn()
+    expect(await quota()).toBe(1)
+    await owner.mutation(api.askAI.resumeStoppedTurn, { turnId })
+    // One more of the day's 50, exactly as Retry takes one.
+    expect(await quota()).toBe(2)
+    expect(await turn()).toMatchObject({ status: "queued", resuming: true })
+    expect((await answer()).map((message) => message.text)).toEqual(["Your risk is"])
+    await expect(owner.query(api.askAI.turnQueue, { threadId })).resolves.toMatchObject([{ status: "queued", resuming: true }])
+    const claimed = await t.mutation(internal.askAI.claimQueuedTurn, { turnId })
+    expect(claimed).toMatchObject({ attempt: 2, resume: { text: "Your risk is", firstMessageId: partialId, writtenIds: [partialId] } })
+  })
+
+  test("saves the rest after the stopped words in the same turn: one answer, whole in later history", async () => {
+    const { t, threadId, turnId, promptMessageId, partialId, owner, turn, answer } = await stoppedTurn()
+    await owner.mutation(api.askAI.resumeStoppedTurn, { turnId })
+    await t.mutation(internal.askAI.claimQueuedTurn, { turnId })
+    const restId = await t.run(async (ctx) => {
+      const { messages } = await ctx.runMutation(components.agent.messages.addMessages, {
+        threadId,
+        userId: SUBJECT,
+        promptMessageId,
+        messages: [{ message: { role: "assistant", content: "low, with a health factor of 2.1." }, status: "success" }],
+      })
+      return messages[0]!._id
+    })
+    await t.mutation(internal.askAI.completeGeneratedTurn, {
+      turnId,
+      attempt: 2,
+      assistantMessageId: restId,
+      partsMessageId: partialId!,
+      model: "m",
+      usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+      richParts: { sources: [] },
+    })
+    const saved = await answer()
+    // The same turn (order) as the stopped words, right after them: the chat joins a turn's replies into one answer.
+    expect(saved.map((message) => [message.text, message.status])).toEqual([
+      ["Your risk is", "success"],
+      ["low, with a health factor of 2.1.", "success"],
+    ])
+    expect(new Set(saved.map((message) => message.order)).size).toBe(1)
+    expect(await turn()).toMatchObject({ status: "complete" })
+    expect((await turn())?.resuming).toBeUndefined()
+    // Its cards and sources sit under the answer's first message, where the chat shows the whole answer.
+    const parts = await t.run((ctx) => ctx.db.query("askAIMessageParts").withIndex("by_message", (q) => q.eq("messageId", partialId!)).unique())
+    expect(parts).not.toBeNull()
+  })
+
+  test("a Resume that fails keeps the stopped words, and its Retry goes on from them again", async () => {
+    const { t, owner, turnId, quota, turn, answer } = await stoppedTurn()
+    await owner.mutation(api.askAI.resumeStoppedTurn, { turnId })
+    await t.mutation(internal.askAI.claimQueuedTurn, { turnId })
+    await t.mutation(internal.askAI.failTurn, { turnId, attempt: 2 })
+    // A failed reply gives its message back, as any failure does.
+    expect(await quota()).toBe(1)
+    expect((await answer()).map((message) => message.text)).toEqual(["Your risk is"])
+    await owner.mutation(api.askAI.retryFailedTurn, { turnId })
+    expect(await turn()).toMatchObject({ status: "queued", resuming: true })
+    expect(await t.mutation(internal.askAI.claimQueuedTurn, { turnId })).toMatchObject({ resume: { text: "Your risk is" } })
+  })
+
+  test("stopped before its first word, Resume answers afresh, as Retry does", async () => {
+    const { t, owner, turnId, quota, turn } = await stoppedTurn("")
+    expect(await quota()).toBe(0)
+    await owner.mutation(api.askAI.resumeStoppedTurn, { turnId })
+    expect(await quota()).toBe(1)
+    expect((await turn())?.resuming).toBeUndefined()
+    expect(await t.mutation(internal.askAI.claimQueuedTurn, { turnId })).not.toHaveProperty("resume")
+  })
+
+  test("only a stopped answer can be resumed, and only by its own asker", async () => {
+    const { t, owner, turnId } = await stoppedTurn()
+    await expect(t.withIdentity({ subject: "ask-guest:someone-else" }).mutation(api.askAI.resumeStoppedTurn, { turnId })).rejects.toThrow()
+    await owner.mutation(api.askAI.resumeStoppedTurn, { turnId })
+    await expect(owner.mutation(api.askAI.resumeStoppedTurn, { turnId })).rejects.toThrow("cannot be resumed")
+  })
+
+  test("Retry under a stopped answer still asks afresh: the stopped words make way", async () => {
+    const { t, owner, turnId, quota, turn, answer } = await stoppedTurn()
+    await owner.mutation(api.askAI.retryFailedTurn, { turnId })
+    expect(await quota()).toBe(2)
+    expect((await turn())?.resuming).toBeUndefined()
+    expect(await answer()).toEqual([])
+    expect(await t.mutation(internal.askAI.claimQueuedTurn, { turnId })).not.toHaveProperty("resume")
+  })
+})
+
+describe("what the model is given on Resume", () => {
+  const prompt = { _id: "u1", order: 3 }
+  const row = (id: string, stepOrder: number, fields: { status: string; tool?: boolean; text?: string }) => ({ _id: id, order: 3, stepOrder, message: { role: "assistant" }, ...fields })
+
+  test("the stopped words, in the order written; earlier turns and settled steps are not part of them", () => {
+    const rows = [
+      { _id: "old", order: 2, stepOrder: 1, status: "failed", text: "An older stopped answer", message: { role: "assistant" } },
+      { _id: "u1", order: 3, stepOrder: 0, status: "success", text: "Analyze my risk", message: { role: "user" } },
+      row("tool", 1, { status: "success", tool: true, text: "" }),
+      row("b", 3, { status: "failed", text: "with a health factor" }),
+      row("a", 2, { status: "failed", text: "Your risk is low, " }),
+      row("empty", 4, { status: "failed", text: " " }),
+    ]
+    expect(stoppedAnswerOf(rows, prompt)).toEqual({ text: "Your risk is low, with a health factor", firstMessageId: "tool", writtenIds: ["a", "b"] })
+    expect(stoppedAnswerOf([row("empty", 1, { status: "failed", text: "" })], prompt)).toBeNull()
+  })
+
+  test("goes on from its own words: they follow the question as its reply so far, with the note last", () => {
+    const question = { role: "user" as const, content: "Analyze my risk" }
+    const context = fitAskAIContext({
+      search: [],
+      recent: [{ role: "user", content: "Earlier" }],
+      inputMessages: [],
+      inputPrompt: [question],
+      existingResponses: withStoppedAnswer([], { text: "Your risk is" }),
+    })
+    expect(context.slice(-3)).toEqual([
+      question,
+      { role: "assistant", content: [{ type: "text", text: "Your risk is" }] },
+      { role: "user", content: [{ type: "text", text: RESUME_NOTE }] },
+    ])
+    expect(RESUME_NOTE).toMatch(/never repeat/i)
+    expect(withStoppedAnswer([question], undefined)).toEqual([question])
+  })
+})

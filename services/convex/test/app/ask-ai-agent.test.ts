@@ -44,7 +44,7 @@ describe("Ask AI generated-turn lifecycle", () => {
         .unique(),
     )
     await owner.mutation(api.askAI.cancelQueuedTurn, { turnId: row!._id })
-    // The last cancelled turn is listed too (the "Stopped" note retries it), never as queued or failed.
+    // The last cancelled turn is listed too (the note under it resumes it), never as queued or failed.
     await expect(owner.query(api.askAI.turnQueue, { threadId: thread.threadId })).resolves.toMatchObject([
       { prompt: "First question", status: "cancelled" },
       { prompt: "Second question", status: "queued" },
