@@ -125,23 +125,34 @@ export async function recordAskAIVoice(
   now = Date.now(),
   session?: string,
   estimate?: { id: string; seconds: number },
+  /** The whole dictation sent again at its stop: only speech its own parts have not counted yet counts. */
+  whole = false,
 ): Promise<boolean> {
   if (await askAIPausedUntil(ctx, subject, now)) return false
   const key = `v:${subject}`
   const row = await guardRow(ctx, key)
   const kept = (row?.recent ?? []).filter((event) => event.at > now - GUARD.voiceWindowMs)
   const dictation = session && VOICE_SESSION.test(session) ? dictationOf(kept, session, now) : undefined
-  const estimateText = estimate && VOICE_SESSION.test(estimate.id) ? `e:${estimate.id}` : undefined
+  const estimateId = estimate && VOICE_SESSION.test(estimate.id) ? `e:${estimate.id}` : undefined
+  // A part's estimate carries its dictation ("e:id|dictation"), the whole recording's ends in "|w": the whole counts only the speech beyond its parts'.
+  const estimateText = estimateId && (dictation ? `${estimateId}|${dictation}${whole ? "|w" : ""}` : estimateId)
+  const partsCounted = (tag: string) =>
+    kept.reduce((sum, event) => sum + (event.text?.startsWith("e:") && event.text.endsWith(`|${tag}`) ? (event.seconds ?? 0) : 0), 0)
+  const beyondParts = (text: string | undefined, spokenSeconds: number) => {
+    const tag = text?.endsWith("|w") ? text.slice(text.indexOf("|") + 1, -2) : undefined
+    return tag ? Math.max(0, spokenSeconds - partsCounted(tag)) : spokenSeconds
+  }
   // A recording's speech counts from the moment it is sent (an estimate from its size), so recordings sent all at once cannot pass before any is counted; its heard length replaces the estimate after.
-  const estimated = seconds !== undefined && estimateText ? kept.findIndex((event) => event.text === estimateText) : -1
+  const estimated = seconds !== undefined && estimateId ? kept.findIndex((event) => event.text === estimateId || event.text?.startsWith(`${estimateId}|`)) : -1
+  const estimatedSeconds = estimateText && estimate ? beyondParts(estimateText, estimate.seconds) : 0
   const recent = (
     estimated >= 0
-      ? kept.map((event, index) => (index === estimated ? { ...event, seconds } : event))
+      ? kept.map((event, index) => (index === estimated ? { ...event, seconds: beyondParts(event.text, seconds!) } : event))
       : seconds === undefined
         ? [
             ...kept,
             { at: now, ...(dictation ? { text: dictation } : {}) },
-            ...(estimateText && estimate!.seconds > 0 ? [{ at: now, seconds: estimate!.seconds, text: estimateText }] : []),
+            ...(estimateText && (estimatedSeconds > 0 || whole) ? [{ at: now, seconds: estimatedSeconds, text: estimateText }] : []),
           ]
         : [...kept, { at: now, seconds }]
   ).slice(-MAX_VOICE_RECENT)

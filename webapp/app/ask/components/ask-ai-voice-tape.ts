@@ -50,9 +50,19 @@ export type Tape = {
   /** Ends the part being recorded now (a phrase just ended), so its words are written while the next is recorded. Null when it is shorter than `minMs`. */
   cut: (minMs?: number) => number | null
   stop: () => Promise<{ text: string; failed: boolean }>
+  /**
+   * After `stop`: the whole recording written at once, so no pause splits a sentence. Null when it has one part only (its
+   * words are the whole), nothing was said, it grew past WHOLE_MAX_BYTES, it was dropped, or the server could not write it.
+   */
+  whole: () => Promise<string | null>
   /** Ends the recording and forgets it. */
   drop: () => void
 }
+
+/** The whole recording is kept up to this size, under the server's limit (askAIVoice.ts MAX_VOICE_BASE64: 1.05 MB once decoded). */
+export const WHOLE_MAX_BYTES = 1_000_000
+/** The whole recording hands over what it has this often, so its size is known while it records. */
+const WHOLE_SLICE_MS = 1000
 
 /** Without the browser's words, a part also ends at the first short pause after this long, so text comes in as people speak. */
 const SOFT_PART_MS = 6000
@@ -64,13 +74,17 @@ export function recordTape(
   mic: MediaStream,
   {
     transcribe,
+    transcribeWhole,
     measured,
     softCuts = () => false,
     eager,
     onCut,
     onPart,
   }: {
-    transcribe: (part: Blob) => Promise<string | null>
+    /** `number`: the part's number, as `onCut` and `onPart` give it. */
+    transcribe: (part: Blob, number: number) => Promise<string | null>
+    /** Writes the whole recording (Tape.whole); without it none is kept. */
+    transcribeWhole?: (recording: Blob) => Promise<string | null>
     measured: boolean
     /** Parts also end at short pauses (no live words from the browser to wait for); asked each time, as the browser can stop mid-way. */
     softCuts?: () => boolean
@@ -91,7 +105,37 @@ export function recordTape(
   let began = Date.now()
   let quietSince: number | null = null
   let index = -1
+  /** Parts sent to the server: the whole recording is written only when there are two or more. */
+  let sent = 0
   let parts: Promise<void> = Promise.resolve()
+  /** Settles once the last part has stopped (after `stop`). */
+  let lastStopped: Promise<void> = Promise.resolve()
+  /** The whole recording, from the mic opening to the stop, beside the parts; null once it grew too long or was dropped. */
+  let whole: { recorder: MediaRecorder; chunks: Blob[]; bytes: number; ended: Promise<Blob | null> } | null = null
+  const forgetWhole = () => {
+    const kept = whole
+    whole = null
+    if (kept?.recorder.state === "recording") kept.recorder.stop()
+  }
+  if (transcribeWhole) {
+    try {
+      const recorder = new MediaRecorder(mic)
+      let finish: (recording: Blob | null) => void = () => {}
+      const kept = { recorder, chunks: [] as Blob[], bytes: 0, ended: new Promise<Blob | null>((resolve) => (finish = resolve)) }
+      recorder.ondataavailable = (event) => {
+        if (whole !== kept) return
+        kept.bytes += event.data.size
+        kept.chunks.push(event.data)
+        // Too long to send at once: the parts' words stand.
+        if (kept.bytes > WHOLE_MAX_BYTES) forgetWhole()
+      }
+      recorder.onstop = () => finish(whole === kept ? new Blob(kept.chunks, { type: recorder.mimeType || "audio/webm" }) : null)
+      whole = kept
+      recorder.start(WHOLE_SLICE_MS)
+    } catch {
+      whole = null
+    }
+  }
   let recorder!: MediaRecorder
   let timer: ReturnType<typeof setTimeout> | undefined
   let ended: () => void = () => {}
@@ -117,7 +161,8 @@ export function recordTape(
         }
       }
       if (!dropped && said) {
-        const words = transcribe(new Blob(chunks, { type: part.mimeType || "audio/webm" }))
+        sent++
+        const words = transcribe(new Blob(chunks, { type: part.mimeType || "audio/webm" }), number)
         parts = parts.then(async () => {
           const heard = await words
           if (heard === null) failed = true
@@ -158,15 +203,27 @@ export function recordTape(
     cut: (minMs) => cutNow(minMs),
     stop: async () => {
       closing = true
+      if (whole?.recorder.state === "recording") whole.recorder.stop()
       if (recorder.state === "recording") {
         cutNow()
+        lastStopped = over
         await over
       }
       await parts
       return { text, failed }
     },
+    whole: async () => {
+      const kept = whole
+      if (!kept || !transcribeWhole) return null
+      const recording = await kept.ended
+      // The last part has stopped too: how many parts there were is known.
+      await lastStopped
+      if (!recording || dropped || whole !== kept || sent < 2) return null
+      return transcribeWhole(recording)
+    },
     drop: () => {
       dropped = true
+      forgetWhole()
       cutNow()
     },
   }

@@ -13,6 +13,7 @@ vi.mock("@/convex/_generated/api", () => ({ api: { askAIVoice: { transcribe: "tr
 
 import { useRef, useState } from "react"
 import { ASK_AI_PENDING_PROPOSAL, ASK_AI_VOICE_CONFIRM_EVENT, AskAIVoiceBar, AskAIVoiceButton, insertAtCaret, useVoiceInput } from "../components/ask-ai-voice"
+import { WHOLE_MAX_BYTES } from "../components/ask-ai-voice-tape"
 
 function Harness({ initial = "", onSend = vi.fn() }: { initial?: string; onSend?: (t: string) => void }) {
   const [value, setValue] = useState(initial)
@@ -184,7 +185,11 @@ describe("Ask AI voice", () => {
       await act(async () => fireEvent.click(screen.getByTestId("ask-ai-voice-stop")))
       await act(async () => void vi.advanceTimersByTime(2000))
       await flush()
-      expect(input().value).toBe("Deposit 1 GHO in Aave. Right now.")
+      // The server wrote the phrase after the pause in lower case: it goes on the same sentence.
+      expect(input().value).toBe("Deposit 1 GHO in Aave right now.")
+      // The first phrase went alone; the second with the text written before it.
+      expect((backend.action.mock.calls[0]![1] as { before?: string }).before).toBeUndefined()
+      expect((backend.action.mock.calls[1]![1] as { before?: string }).before).toBe("Deposit 1 GHO in Aave.")
       expect(screen.queryByTestId("ask-ai-voice-stop")).toBeNull()
     } finally {
       vi.useRealTimers()
@@ -275,6 +280,127 @@ describe("Ask AI voice", () => {
       expect(sessions).toHaveLength(2)
       expect(sessions[0]).toMatch(/^[A-Za-z0-9_-]{8,64}$/)
       expect(sessions[1]).toBe(sessions[0])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  /** Two phrases with a pause between, then Stop: the server's words for each part in order (the last, cut at the stop, heard nothing), then for the whole. */
+  async function twoPhrases(replies: unknown[], initial = "") {
+    Object.assign(window, { MediaRecorder: FakeMediaRecorder })
+    backend.on = true
+    for (const reply of replies) backend.action.mockResolvedValueOnce(reply)
+    render(<Harness initial={initial} />)
+    input().setSelectionRange(initial.length, initial.length)
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+    await act(async () => void vi.advanceTimersByTime(2000))
+    const heard = [result("what is the borrow rate for usdc", true)]
+    act(() => FakeRecognition.last.onresult?.({ results: heard }))
+    await flush()
+    await act(async () => void vi.advanceTimersByTime(2000))
+    heard.push(result("right now", true))
+    act(() => FakeRecognition.last.onresult?.({ results: heard }))
+    await flush()
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-voice-stop")))
+    await act(async () => void vi.advanceTimersByTime(2000))
+    await flush()
+    await flush()
+  }
+
+  it("a dictation cut into two parts finishes as one sentence, written from the whole recording", async () => {
+    vi.useFakeTimers()
+    try {
+      await twoPhrases([{ text: "What is the borrow rate for USDC?" }, { text: "Right now." }, { text: "" }, { text: "What is the borrow rate for USDC right now?" }], "Aave question:")
+      expect(input().value).toBe("Aave question: What is the borrow rate for USDC right now?")
+      expect(backend.action).toHaveBeenCalledTimes(4)
+      // The whole recording goes alone, with the same dictation id.
+      const [first, , , whole] = backend.action.mock.calls.map((call) => call[1] as { session?: string; before?: string })
+      expect(whole!.before).toBeUndefined()
+      expect(whole!.session).toBe(first!.session)
+      expect(screen.queryByTestId("ask-ai-voice-stop")).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("a whole recording that cannot be written leaves the parts' words, with no error", async () => {
+    vi.useFakeTimers()
+    try {
+      await twoPhrases([{ text: "What is the borrow rate for USDC?" }, { text: "Right now." }, { text: "" }, { error: "Could not hear that. Try again." }])
+      expect(backend.action).toHaveBeenCalledTimes(4)
+      expect(input().value).toBe("What is the borrow rate for USDC? Right now.")
+      expect(screen.getByTestId("ask-ai-mic").getAttribute("data-voice-error")).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("a recording too long to send at once leaves the parts' words", async () => {
+    vi.useFakeTimers()
+    // The whole recording (the one recorded in slices) grows past the server's size at once.
+    class LongRecorder extends FakeMediaRecorder {
+      start(slice?: number) {
+        super.start()
+        if (slice) this.ondataavailable?.({ data: new Blob([new Uint8Array(WHOLE_MAX_BYTES + 1)]) })
+      }
+    }
+    try {
+      Object.assign(window, { MediaRecorder: LongRecorder })
+      backend.on = true
+      backend.action.mockResolvedValueOnce({ text: "What is the borrow rate for USDC?" })
+      backend.action.mockResolvedValueOnce({ text: "right now?" })
+      backend.action.mockResolvedValueOnce({ text: "" })
+      backend.action.mockResolvedValue({ text: "never asked for" })
+      render(<Harness />)
+      await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+      await act(async () => void vi.advanceTimersByTime(2000))
+      const heard = [result("what is the borrow rate for usdc", true)]
+      act(() => FakeRecognition.last.onresult?.({ results: heard }))
+      await flush()
+      await act(async () => void vi.advanceTimersByTime(2000))
+      heard.push(result("right now", true))
+      act(() => FakeRecognition.last.onresult?.({ results: heard }))
+      await flush()
+      await act(async () => fireEvent.click(screen.getByTestId("ask-ai-voice-stop")))
+      await act(async () => void vi.advanceTimersByTime(2000))
+      await flush()
+      await flush()
+      // The three parts only (the last, cut at the stop, heard nothing): no whole recording.
+      expect(backend.action).toHaveBeenCalledTimes(3)
+      // The parts joined: the lower-case phrase goes on the sentence.
+      expect(input().value).toBe("What is the borrow rate for USDC right now?")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("a pause inside a sentence keeps it one sentence; a new sentence after it keeps its capital", async () => {
+    vi.useFakeTimers()
+    try {
+      Object.assign(window, { MediaRecorder: FakeMediaRecorder })
+      backend.on = true
+      backend.action.mockResolvedValueOnce({ text: "What is the borrow rate for USDC?" })
+      backend.action.mockResolvedValueOnce({ text: "right now?" })
+      backend.action.mockResolvedValueOnce({ text: "And for GHO?" })
+      render(<Harness />)
+      await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+      await act(async () => void vi.advanceTimersByTime(2000))
+      const heard = [result("what is the borrow rate for usdc", true)]
+      act(() => FakeRecognition.last.onresult?.({ results: heard }))
+      await flush()
+      expect(input().value).toBe("What is the borrow rate for USDC?")
+      await act(async () => void vi.advanceTimersByTime(2000))
+      heard.push(result("right now", true))
+      act(() => FakeRecognition.last.onresult?.({ results: heard }))
+      await flush()
+      expect(input().value).toBe("What is the borrow rate for USDC right now?")
+      expect((backend.action.mock.calls[1]![1] as { before?: string }).before).toBe("What is the borrow rate for USDC?")
+      await act(async () => void vi.advanceTimersByTime(2000))
+      heard.push(result("and for gho", true))
+      act(() => FakeRecognition.last.onresult?.({ results: heard }))
+      await flush()
+      expect(input().value).toBe("What is the borrow rate for USDC right now? And for GHO?")
+      expect((backend.action.mock.calls[2]![1] as { before?: string }).before).toBe("What is the borrow rate for USDC right now?")
     } finally {
       vi.useRealTimers()
     }

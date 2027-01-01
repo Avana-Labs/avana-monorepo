@@ -3,6 +3,7 @@
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { LoaderCircle, Mic, MicOff, Square, X } from "lucide-react"
 import { api } from "@/convex/_generated/api"
+import { MAX_VOICE_BEFORE, precedingText, VOICE_TICKERS, writtenNames } from "@/convex/lib/askAI/voiceWords"
 import { yesNoAnyLanguage as readYesNo, type CardAction } from "@/convex/lib/askAI/yesNo"
 import { askAIBackendClient, askAIDetachedAction } from "../ask-ai-convex-boundary"
 import { liveVoice, setLiveVoice, type LiveVoice } from "../voice-live"
@@ -216,14 +217,18 @@ const SPOKEN_WORDS: Array<[RegExp, string]> = [
   [/\bumbrella(?!\w)/gi, "Umbrella"],
   [/\bsepolia(?!\w)/gi, "Sepolia"],
   [/\b(?:lp|l(?:\. ?| )p\.?)(s?)(?!\w)/gi, "LP$1"],
-  ...["USDC", "USDT", "USDe", "USDS", "DAI", "GHO", "WETH", "ETH", "WBTC", "APY", "APR", "LTV"].map(
-    (ticker): [RegExp, string] => [new RegExp(spelled(ticker.toLowerCase()), "gi"), ticker],
-  ),
+  // The longest first: "w s t e t h" is wstETH before ETH could take its end.
+  ...[...VOICE_TICKERS, "DAI", "ETH", "APY", "APR", "LTV"]
+    .sort((a, b) => b.length - a.length)
+    .map((ticker): [RegExp, string] => [new RegExp(spelled(ticker.toLowerCase()), "gi"), ticker]),
 ]
+/** In Italian "dai" is a word ("from the"), not the ticker. */
+const ITALIAN_WORDS = SPOKEN_WORDS.filter(([, written]) => written !== "DAI")
 
-/** The words the browser heard, with Avana's own names and tickers written the way the app writes them. */
-export function avanaWords(heard: string): string {
-  return SPOKEN_WORDS.reduce((text, [said, written]) => text.replace(said, written), heard)
+/** The words the browser heard, with Avana's own names and tickers written the way the app writes them (the server's words get the same names). */
+export function avanaWords(heard: string, lang = "en"): string {
+  const rules = /^it\b/i.test(lang) ? ITALIAN_WORDS : SPOKEN_WORDS
+  return writtenNames(rules.reduce((text, [said, written]) => text.replace(said, written), heard))
 }
 
 /**
@@ -244,8 +249,8 @@ export function mergeSpoken(earlier: string, next: string): string {
 }
 
 /** All transcript text so far, finals and the live interim tail, in order. */
-export function transcriptOf(results: ArrayLike<RecognitionResult>): string {
-  return avanaWords(Array.from(results).reduce((text, r) => mergeSpoken(text, r[0]?.transcript ?? ""), ""))
+export function transcriptOf(results: ArrayLike<RecognitionResult>, lang?: string): string {
+  return avanaWords(Array.from(results).reduce((text, r) => mergeSpoken(text, r[0]?.transcript ?? ""), ""), lang)
 }
 
 /** One dictation's id: its phrases count as one recording for the server's bot guard. */
@@ -254,12 +259,22 @@ function dictationId(): string {
   return random.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64)
 }
 
-/** Speech to text on the server, which is given Avana's words (Aave, GHO, Umbrella). Null on any failure. */
-async function serverTranscript(blob: Blob, session: string): Promise<string | null> {
+/**
+ * Speech to text on the server, which is given Avana's words (Aave, GHO, Umbrella) and the end of what this dictation
+ * already wrote (`before`), so a phrase after a pause goes on the same sentence. Null on any failure.
+ */
+async function serverTranscript(blob: Blob, session: string, before: string, whole = false): Promise<string | null> {
   // Ask AI's own backend: in Sandbox the page client is the tab's simulated engine, which has no transcription. And a
   // call of its own: a part said on another page must still be written, with Ask AI's connection signed out there.
   try {
-    const result = await askAIDetachedAction(api.askAIVoice.transcribe, { audioBase64: await toBase64(blob), mimeType: blob.type, session })
+    const earlier = precedingText(before)
+    const result = await askAIDetachedAction(api.askAIVoice.transcribe, {
+      audioBase64: await toBase64(blob),
+      mimeType: blob.type,
+      session,
+      ...(earlier ? { before: earlier } : {}),
+      ...(whole ? { whole } : {}),
+    })
     // A server refusal (signed out, too long, not set up) is a failure, not silence.
     return result && "text" in result ? result.text.trim() : null
   } catch {
@@ -282,6 +297,20 @@ export function asSentence(words: string, before: string, lang = "en"): string {
 export function joinText(base: string, spoken: string): string {
   if (!spoken) return base
   return base.trim() ? `${base.trimEnd()} ${spoken}` : spoken
+}
+
+/**
+ * A phrase the server wrote starting in lower case goes on the sentence before it: the pause was not its end. Where
+ * `before` ends in a . ? or ! for that pause, its place and length (to take out); null to keep it: the phrase starts a new
+ * sentence, or the mark is not one ("...", "U.S.").
+ */
+export function pauseMark(before: string, words: string): { at: number; length: number } | null {
+  if (!/^\s*\p{Ll}/u.test(words)) return null
+  const end = /(\S*?)(\.|[?!]+)\s*$/u.exec(before)
+  if (!end) return null
+  const word = end[1] ?? ""
+  if (!word || /[.…?!]/.test(word)) return null
+  return { at: end.index + word.length, length: end[2]!.length }
 }
 
 /** Maps a speech-recognition error code to the label shown on the mic button. */
@@ -401,7 +430,7 @@ export function useVoiceInput({
     }
   }, [])
 
-  // Esc while recording stops the mic and keeps the words; it does not leave Ask AI (ask-page-client.tsx).
+  // Esc while recording stops the mic and keeps the words.
   useEffect(() => {
     if (!recording) return
     const onKeyDown = (event: KeyboardEvent) => {
@@ -440,8 +469,18 @@ export function useVoiceInput({
     const before = valueRef.current
     /** Words written while the page was away: the next page picks them up (live.end). */
     let away = ""
+    /** What this dictation wrote so far (its end only): each phrase goes to the server with it, to go on its sentence. */
+    let dictated = ""
     /** The browser's words not written yet, where they show in the box: each phrase's written words replace them. */
     let shown: { at: number; chunk: string } | null = null
+    /**
+     * The words this dictation wrote, in one piece: on the stop the whole recording's words replace them. Broken once the
+     * person typed inside or between them, or dictated somewhere else: the parts' words then stay.
+     */
+    let ours: { at: number; chunk: string } | null = null
+    let oursBroken = false
+    /** The whole recording's words went in: a part the server writes later is already in them. */
+    let wholeWritten = false
     /** Parts whose words the person changed in the box: theirs now, so nothing written later replaces them. */
     const owned = new Set<number>()
     /** Where the person's caret is in `text`; null when the box on screen holds other text. */
@@ -456,16 +495,17 @@ export function useVoiceInput({
       caretAfterWrite.current = caret
       onChangeRef.current(text)
     }
-    /** Where the shown words are in `text` now (the person may have typed before them); -1 when they were changed. */
-    const shownAt = (text: string) => {
-      if (!shown) return -1
-      const { at, chunk } = shown
+    /** Where `region`'s words are in `text` now (the person may have typed before them); -1 when they were changed. */
+    const locate = (text: string, region: { at: number; chunk: string } | null) => {
+      if (!region) return -1
+      const { at, chunk } = region
       if (text.slice(at, at + chunk.length) === chunk) return at
       let found = -1
       for (let i = text.indexOf(chunk); i >= 0; i = text.indexOf(chunk, i + 1))
         if (found < 0 || Math.abs(i - at) < Math.abs(found - at)) found = i
       return found
     }
+    const shownAt = (text: string) => locate(text, shown)
     /** The person changed the shown words: they keep them as typed. */
     const edited = () => {
       if (!shown || shownAt(valueRef.current) >= 0) return false
@@ -476,32 +516,80 @@ export function useVoiceInput({
       wroteAny = true
       return true
     }
-    /** Puts `words` where the shown words were (or at the caret), the shown words taken out; written ones as a sentence. */
-    const place = (words: string, written = false) => {
+    /**
+     * Puts `words` where the shown words were (or at the caret), the shown words taken out; written ones as a sentence.
+     * `server`: the server wrote them, so one starting in lower case goes on the sentence before it (pauseMark).
+     */
+    const place = (words: string, written = false, server = false) => {
       const current = valueRef.current
       const caret = caretIn(current)
       const at = shownAt(current)
       const gone = at < 0 ? 0 : shown!.chunk.length
+      const prior = written && ours ? locate(current, ours) : -1
       shown = null
       const text = at < 0 ? current : current.slice(0, at) + current.slice(at + gone)
       const where = at < 0 ? (caret ?? text.length) : at
-      const next = insertAtCaret(text, where, written ? asSentence(words, text.slice(0, where), document.documentElement.lang) : words)
+      const joined = server ? pauseMark(text.slice(0, where), words) : null
+      const cut = joined?.length ?? 0
+      const base = joined ? text.slice(0, joined.at) + text.slice(joined.at + cut) : text
+      const spot = where - cut
+      const next = insertAtCaret(base, spot, written ? asSentence(words, base.slice(0, spot), document.documentElement.lang) : words)
       const added = next.text.length - text.length
       // The caret follows the words when it was on them; elsewhere it stays where the person put it.
       const mark = at < 0 ? where : at
-      const after = caret === null || (caret >= mark && caret <= mark + gone) ? next.caret : caret > mark + gone ? caret - gone + added : caret
+      const after =
+        caret === null || (caret >= mark && caret <= mark + gone)
+          ? next.caret
+          : caret > mark + gone
+            ? caret - gone + added
+            : joined && caret > joined.at
+              ? caret - cut
+              : caret
       put(next.text, after)
-      return added > 0 ? { at: Math.min(where, text.length), chunk: next.text.slice(Math.min(where, text.length), Math.min(where, text.length) + added) } : null
+      const from = Math.min(spot, base.length)
+      const length = next.text.length - base.length
+      if (written && length > 0 && !oursBroken) {
+        if (!ours) ours = { at: from, chunk: next.text.slice(from, from + length) }
+        // The dictation's earlier words, unmoved (they are before the new ones), less the pause mark taken out of them.
+        else if (prior >= 0 && prior + ours.chunk.length <= mark) {
+          const end = prior + ours.chunk.length - (joined && joined.at >= prior && joined.at < prior + ours.chunk.length ? cut : 0)
+          if (from >= end && !next.text.slice(end, from).trim()) ours = { at: prior, chunk: next.text.slice(prior, from + length) }
+          else oursBroken = true
+        } else oursBroken = true
+      }
+      return length > 0 ? { at: from, chunk: next.text.slice(from, from + length) } : null
     }
-    /** Written words, where the browser's words for them showed. */
-    const insert = (words: string) => {
+    /** Written words, where the browser's words for them showed. `server`: the server wrote them (not the browser's stand-in). */
+    const insert = (words: string, server = false) => {
       if (!words.trim()) return
+      // Kept as the box reads it: a phrase that goes on the sentence before it drops that sentence's mark here too.
+      const mark = server ? pauseMark(dictated, words.trim()) : null
+      const earlier = mark ? dictated.slice(0, mark.at) + dictated.slice(mark.at + mark.length) : dictated
+      dictated = joinText(earlier, words.trim()).slice(-2 * MAX_VOICE_BEFORE)
       if (!mounted.current) {
         away = joinText(away, words.trim())
         return
       }
       if (edited()) return
-      place(words, true)
+      place(words, true, server)
+    }
+    /** The whole recording's words in place of the parts' words, where those are still the dictation's own, in one piece. */
+    const putWhole = (full: string) => {
+      if (!ours || oursBroken || !mounted.current || !full.trim()) return
+      const current = valueRef.current
+      const at = locate(current, ours)
+      // Much shorter than the parts' words: it was cut short, and the parts' words stand.
+      if (at < 0 || wordCount(full) * 2 < wordCount(ours.chunk)) return
+      const end = at + ours.chunk.length
+      // The spaces around the dictation's words stay.
+      const lead = /^\s*/.exec(ours.chunk)![0]
+      const trail = ours.chunk.trim() ? /\s*$/.exec(ours.chunk)![0] : ""
+      const words = lead + asSentence(full.trim(), current.slice(0, at) + lead, document.documentElement.lang) + trail
+      const caret = caretIn(current)
+      const after = caret === null || (caret > at && caret <= end) ? at + words.length : caret > end ? caret + words.length - ours.chunk.length : caret
+      put(current.slice(0, at) + words + current.slice(end), after)
+      ours = { at, chunk: words }
+      wholeWritten = true
     }
     /** A yes or no acts only in front of the person: said in another tab or on another page, it is just words. */
     const inView = () => mounted.current && document.visibilityState !== "hidden"
@@ -604,12 +692,17 @@ export function useVoiceInput({
       let writing: Promise<void> | null = null
       // Nothing written yet and the whole of it a yes or no: it answers the card.
       if (!wroteAny && said && answersCard(said) && answerCard(said)) return
+      /** The whole recording's words: what goes in the box in the end, so no pause splits a sentence. */
+      let whole: Promise<string | null> | null = null
+      let timeUp: Promise<null> = Promise.resolve(null)
       if (tape) {
         const last = tape.stop()
+        whole = tape.whole()
         closeMic()
         // With words from the browser a late part has a stand-in; without any, the server's are the only ones.
         const standIn = browserLive && Boolean(said.trim())
-        const result = await Promise.race([last, new Promise<null>((resolve) => setTimeout(() => resolve(null), standIn ? POLISH_TIMEOUT_MS : SERVER_ONLY_TIMEOUT_MS))])
+        timeUp = new Promise<null>((resolve) => setTimeout(() => resolve(null), standIn ? POLISH_TIMEOUT_MS : SERVER_ONLY_TIMEOUT_MS))
+        const result = await Promise.race([last, timeUp])
         // The server's words of the last part answered the card meanwhile.
         if (settled) return
         const failedAlone = (written: { failed: boolean }) => {
@@ -627,6 +720,12 @@ export function useVoiceInput({
       if (!rest) {
         if (writing) void writing.then(noWords)
         else noWords()
+      }
+      // Within the same wait; none in time, or none at all (too long, one part, failed): the parts' words stand.
+      if (whole) {
+        const full = await Promise.race([whole, timeUp])
+        if (settled) return
+        if (full) putWhole(full)
       }
       release(valueRef.current)
     }
@@ -659,7 +758,8 @@ export function useVoiceInput({
         if (!mounted.current) return
         const words = away
         away = ""
-        if (words) insert(words)
+        // Already in `dictated` (insert kept them while the page was away).
+        if (words && !edited()) place(words, true)
         showHeard()
       },
       takeOver: () => {
@@ -704,7 +804,11 @@ export function useVoiceInput({
       const cutAt = new Map<number, number>()
       try {
         tape = recordTape(mic, {
-          transcribe: (part) => serverTranscript(part, dictation),
+          // The earlier parts still being written count with their browser words.
+          transcribe: (part, number) =>
+            serverTranscript(part, dictation, joinText(dictated, [...inFlight].filter(([earlier]) => earlier < number).map(([, words]) => words).join(" "))),
+          // The whole dictation at once, for its final words; the parts' words show while it records.
+          transcribeWhole: (recording) => serverTranscript(recording, dictation, "", true),
           measured: stopLevel !== null,
           softCuts: () => !browserLive,
           eager: () => !wroteAny && inFlight.size === 0 && inView() && hasPendingProposal(),
@@ -725,11 +829,11 @@ export function useVoiceInput({
             // Written after the stop gave up waiting, with no browser words standing in: they still go in the box,
             // unless the box was sent meanwhile.
             if (settled) {
-              if (stoodIn.has(part) || !text || draft.sent) return
+              if (stoodIn.has(part) || !text || draft.sent || wholeWritten) return
               // Words came after all: no "No speech".
               wroteAny = true
               if (lastDictation.current === draft) setError(null)
-              return insert(text)
+              return insert(text, true)
             }
             // The server's words alone are a yes or no to the card (the browser may have none): it answers the card.
             if (text && !wroteAny && inFlight.size === 0 && (over || lastHeard <= ended) && answersCard(text) && answerCard(text)) return
@@ -738,7 +842,7 @@ export function useVoiceInput({
             if (words) {
               wroteAny = true
               lastHeard = Date.now()
-              insert(words)
+              insert(words, Boolean(text))
             }
             showHeard()
           },
@@ -768,7 +872,7 @@ export function useVoiceInput({
       if (over) return
       // Words the person changed in the box stay theirs; only what is heard next goes in.
       edited()
-      spoken = mergeSpoken(earlier, transcriptOf(event.results))
+      spoken = mergeSpoken(earlier, transcriptOf(event.results, engine.lang))
       lastHeard = Date.now()
       shortSessions = 0
       tape?.heard()

@@ -6,7 +6,8 @@ import { convexTest } from "convex-test"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { api } from "../../convex/_generated/api"
 import schema from "../../convex/schema"
-import { estimatedSeconds, MAX_VOICE_BASE64, spokenSeconds } from "../../convex/askAIVoice"
+import { estimatedSeconds, MAX_VOICE_BASE64, spokenSeconds, VOICE_VOCABULARY } from "../../convex/askAIVoice"
+import { MAX_VOICE_BEFORE } from "../../convex/lib/askAI/voiceWords"
 import { ASK_AI_PAUSED_MESSAGE, recordAskAIVoice } from "../../convex/lib/askAI/botGuard"
 import { ASK_AI_CONFIG } from "../../convex/lib/askAI/config"
 
@@ -107,6 +108,32 @@ describe("Ask AI voice pauses scripts only", () => {
     expect(await t.run((ctx) => recordAskAIVoice(ctx, "ask-guest:long", 1, now + 1))).toBe(false)
   })
 
+  test("the whole dictation sent again at its stop counts only speech its parts did not", async () => {
+    const t = voiceTest()
+    const now = Date.now()
+    const spokenBy = (subject: string) =>
+      t.run(async (ctx) => {
+        const row = await ctx.db.query("askAIBotGuard").withIndex("by_key", (q) => q.eq("key", `v:${subject}`)).unique()
+        return (row?.recent ?? []).reduce((sum, event) => sum + (event.seconds ?? 0), 0)
+      })
+    // Two parts of one dictation, 20 s each, estimated then heard.
+    for (const [i, id] of ["partone01", "parttwo02"].entries()) {
+      await t.run((ctx) => recordAskAIVoice(ctx, SUBJECT, undefined, now + i * 20_000, "dictation-whole", { id, seconds: 22 }))
+      await t.run((ctx) => recordAskAIVoice(ctx, SUBJECT, 20, now + i * 20_000 + 1_000, undefined, { id, seconds: 22 }))
+    }
+    expect(await spokenBy(SUBJECT)).toBe(40)
+    // The whole of it, 41 s heard: 1 s more than its parts, so 41 in all, not 81.
+    await t.run((ctx) => recordAskAIVoice(ctx, SUBJECT, undefined, now + 41_000, "dictation-whole", { id: "wholeone1", seconds: 44 }, true))
+    expect(await spokenBy(SUBJECT)).toBe(44)
+    await t.run((ctx) => recordAskAIVoice(ctx, SUBJECT, 41, now + 42_000, undefined, { id: "wholeone1", seconds: 44 }))
+    expect(await spokenBy(SUBJECT)).toBe(41)
+    // A "whole" recording no part of it was sent for counts in full.
+    await t.run((ctx) => recordAskAIVoice(ctx, "ask-guest:whole", undefined, now, "dictation-alone", { id: "wholetwo2", seconds: 30 }, true))
+    expect(await spokenBy("ask-guest:whole")).toBe(30)
+    await t.run((ctx) => recordAskAIVoice(ctx, "ask-guest:whole", 28, now + 1_000, undefined, { id: "wholetwo2", seconds: 30 }))
+    expect(await spokenBy("ask-guest:whole")).toBe(28)
+  })
+
   test("one dictation's phrases are one recording; its speech time still counts", async () => {
     const t = voiceTest()
     const now = Date.now()
@@ -142,6 +169,29 @@ describe("Ask AI voice pauses scripts only", () => {
     const owner = voiceTest().withIdentity({ subject: SUBJECT })
     for (let i = 0; i < GUARD.voiceBurstRecordings + 5; i++) expect(await owner.action(api.askAIVoice.transcribe, { ...AUDIO, session: "dictation-one" })).toEqual({ text: "hello" })
     expect(send).toHaveBeenCalledTimes(GUARD.voiceBurstRecordings + 5)
+  })
+
+  test("a phrase goes with the dictation's earlier text, and comes back with Avana's names and no echo of it", async () => {
+    process.env.OPENAI_API_KEY = "test"
+    const replies = ["right now?", "What is the borrow rate for USDC?", "Que rapporte le GHO dans Ambrello ?"]
+    const prompts: string[] = []
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      prompts.push(String((init?.body as FormData).get("prompt")))
+      return Response.json({ text: replies.shift(), usage: { seconds: 2 } })
+    })
+    const owner = voiceTest().withIdentity({ subject: "ask-guest:sentence" })
+    const before = "What is the borrow rate for USDC?"
+    expect(await owner.action(api.askAIVoice.transcribe, { ...AUDIO, session: "dictation-sentence", before })).toEqual({ text: "right now?" })
+    expect(prompts[0]!.endsWith(`\n\n${before}`)).toBe(true)
+    expect(prompts[0]).toContain("Words that may come up")
+    // The model wrote the earlier text back: nothing was said.
+    expect(await owner.action(api.askAIVoice.transcribe, { ...AUDIO, session: "dictation-sentence", before })).toEqual({ text: "" })
+    // A long one is cut to its end; none at all leaves the vocabulary alone.
+    const long = `${"x".repeat(5_000)} tail words`
+    expect(await owner.action(api.askAIVoice.transcribe, { ...AUDIO, session: "dictation-sentence", before: long })).toEqual({ text: "Que rapporte le GHO dans Umbrella ?" })
+    expect(prompts[1]!.endsWith(before)).toBe(true)
+    expect(prompts[2]!.length).toBeLessThanOrEqual(VOICE_VOCABULARY.length + 2 + MAX_VOICE_BEFORE)
+    expect(prompts[2]!.endsWith("tail words")).toBe(true)
   })
 
   test("a paused script's next recording is never sent to OpenAI", async () => {
