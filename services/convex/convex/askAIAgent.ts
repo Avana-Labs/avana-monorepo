@@ -88,6 +88,7 @@ import { AVANA_KNOWLEDGE_CHUNKS } from "./askAICorpus.generated"
 import { createCitationBook } from "./lib/askAI/citations"
 import { createThinkingClock } from "./lib/askAI/thinking"
 import { answerPlan, finishedPlan, settledPlan } from "./lib/askAI/answerPlan"
+import { createWebSearchStatus, WEB_SEARCH_TOOL } from "./lib/askAI/webSearchStatus"
 import { mentionsNote, type AskAIMention } from "./lib/askAI/mentions"
 import {
   readBorrowCapacityTool,
@@ -966,6 +967,10 @@ const turnRun = {
     // The docs passages this turn reads, numbered, so the answer can cite them as [1] (lib/askAI/citations.ts).
     const citations = createCitationBook()
     const thinking = createThinkingClock()
+    // While the model searches the web, the chat's status line reads "Searching the web" (lib/askAI/webSearchStatus.ts).
+    const webSearch = createWebSearchStatus((steps) =>
+      plan.length ? Promise.resolve() : ctx.runMutation(internal.askAI.setTurnPlan, { turnId: turn.turnId, attempt: turn.attempt, plan: steps }),
+    )
     let prefetched: PrefetchedTurnData | undefined
     let toolContext: string | undefined
     let cacheReadTokens = 0
@@ -1716,6 +1721,7 @@ const turnRun = {
       if (plan.length && prefetched)
         await ctx.runMutation(internal.askAI.setTurnPlan, { turnId: turn.turnId, attempt: turn.attempt, plan: settledPlan(plan, { readAhead: true, called: [] }) }).catch(() => undefined)
       await progressSent
+      if (route.tools.includes(WEB_SEARCH_TOOL) && !prefetched) await webSearch.clear()
       if (stopped.signal.aborted) return null
       let firstChunk = true
       const result = await turnAgent.streamText<typeof turnTools>(
@@ -1743,6 +1749,7 @@ const turnRun = {
           onChunk: ({ chunk }) => {
             if (chunk.type === "text-delta") watching = false
             thinking.chunk(chunk.type)
+            webSearch.chunk(chunk)
             markProgress(firstChunk)
             firstChunk = false
             if (/^(?:text|reasoning|tool|source|file)/.test(chunk.type)) begun = true
@@ -1798,6 +1805,7 @@ const turnRun = {
       )
       await result.consumeStream()
       await progressSent
+      await webSearch.settled()
       if (stopped.signal.aborted) return null
       const assistantMessage = result.savedMessages?.findLast((message) => message.message?.role === "assistant")
       if (!assistantMessage) throw new Error("Ask AI did not persist an assistant response")
