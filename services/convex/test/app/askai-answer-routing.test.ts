@@ -5,6 +5,7 @@
 import { describe, expect, test } from "vitest"
 import { isPledgeRequest, routeAskAITurn } from "../../convex/lib/askAI/domainGate"
 import { borrowAsk, pledgeAnswer, type UnpledgedLp } from "../../convex/lib/askAI/pledge"
+import { pickerAnswerOf } from "../../convex/askAIAgent"
 
 const lps: UnpledgedLp[] = [
   { pair: "weETH / ETH", venue: "Uniswap v3", marketId: "m-weeth-eth", valueUsd: 9_000, canBorrowIfPledgedUsd: 6_000 },
@@ -127,5 +128,32 @@ describe("borrowing against a named LP", () => {
     expect(borrowAsk("borrow $50 of USDC against my LP")).toEqual({ assetId: "usdc", amount: "50" })
     expect(borrowAsk("borrow some money against my LP")).toBeNull()
     expect(borrowAsk("borrow 100 dollars")).toBeNull()
+  })
+})
+
+// "borrow" → BRETT / WETH → "250 USDC" ended in "I can't create the borrow action from this chat right now".
+describe("the borrow picker's last step", () => {
+  const reply = "What token and amount should I borrow against BRETT / WETH?\n\n```options\nUSDC\nDAI\nWETH\nGHO\n```"
+
+  test("reads the amount as the borrow the picker was building, and opens its card", () => {
+    const request = pickerAnswerOf(reply, "250 USDC")
+    expect(request).toBe("Borrow 250 USDC against my BRETT / WETH LP")
+    expect(isPledgeRequest(request!)).toBe(true)
+    expect(routeAskAITurn(request!).tools).toContain("propose_action")
+    const pledged = [{ pair: "BRETT / WETH", venue: "Aerodrome", marketId: "m-brett-weth", valueUsd: 1_200, availableUsd: 400 }]
+    expect(pledgeAnswer(request!, lps, pledged)).toMatchObject({ kind: "card", proposal: { kind: "borrow", marketId: "m-brett-weth", assetId: "usdc", amount: "250" } })
+  })
+
+  test("reads the LP from however the question is put", () => {
+    expect(pickerAnswerOf("Got it, BRETT / WETH. Which token would you like to borrow, and how much?", "250 usdc")).toBe("Borrow 250 USDC against my BRETT / WETH LP")
+    expect(pickerAnswerOf("How much would you like to borrow against BRETT/WETH?\n→ What is a health factor?", "$250 USDC")).toBe("Borrow 250 USDC against my BRETT / WETH LP")
+  })
+
+  test("leaves every other reply alone", () => {
+    expect(pickerAnswerOf("Which LP do you want to borrow against, BRETT / WETH or WETH / cbBTC?", "250 USDC")).toBeNull()
+    expect(pickerAnswerOf("You can borrow against BRETT / WETH.", "250 USDC")).toBeNull()
+    expect(pickerAnswerOf(reply, "what is the APY?")).toBeNull()
+    expect(pickerAnswerOf(reply, "USDC")).toBeNull()
+    expect(pickerAnswerOf("What is your favourite token?", "250 USDC")).toBeNull()
   })
 })

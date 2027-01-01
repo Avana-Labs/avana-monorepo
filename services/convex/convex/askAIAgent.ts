@@ -133,6 +133,24 @@ export function offeredRequest(reply: string): { ask: ActionAsk; words: string }
   const ask = words ? actionAskFromPrompt(normalizeAskAIPrompt(words)) : null
   return words && ask ? { ask, words } : null
 }
+/**
+ * "250 USDC" answering "What token and amount should I borrow against BRETT / WETH?": the borrow the picker was
+ * building, in full, so the last step opens its card instead of reading as a question of its own. The reply must ask
+ * about a borrow and name one LP; a reply naming two leaves the choice open.
+ */
+export function pickerAnswerOf(reply: string, words: string): string | null {
+  const amount = /^\s*\$?(\d[\d,]*(?:\.\d+)?)\s*([a-z][a-z0-9.]{1,9})\s*[.!]?\s*$/i.exec(words)
+  if (!amount || !ASK_AI_PRICE_SYMBOLS.has(amount[2]!.toLowerCase())) return null
+  const text = reply.replace(/```[\s\S]*?(?:```|$)/g, " ").trim()
+  if (!asksSomething(text) || !/\bborrow/i.test(text)) return null
+  const pairs = new Map(
+    [...text.replace(/^→.*$/gm, " ").matchAll(/(?<![A-Za-z0-9.])([A-Za-z][A-Za-z0-9.]{1,11})\s*\/\s*([A-Za-z][A-Za-z0-9.]{1,11})(?![A-Za-z0-9.])/g)].map(
+      (pair) => [`${pair[1]} / ${pair[2]!.replace(/\.+$/, "")}`.toLowerCase(), `${pair[1]} / ${pair[2]!.replace(/\.+$/, "")}`],
+    ),
+  )
+  if (pairs.size !== 1) return null
+  return `Borrow ${amount[1]} ${amount[2]!.toUpperCase()} against my ${[...pairs.values()][0]} LP`
+}
 /** How often a running turn tells its watchdog it is still answering (well inside the watchdog's 90 s). */
 export const ASK_AI_PROGRESS_INTERVAL_MS = 15_000
 /** How often a turn with no word out yet asks whether it was stopped, so a Stop ends the paid call at once. */
@@ -872,6 +890,7 @@ const turnRun = {
       if (previous && earlier && !actionAskFromPrompt(normalizeAskAIPrompt(previous)) && routeAskAITurn(previous).tools.includes("search_markets"))
         followUpOf = previous.replaceAll(earlier, followUp[1]!.toUpperCase())
     }
+    if (!pickedAsk && !followUpOf && !watchAsked && !newRequest) followUpOf = pickerAnswerOf(lastReply, ownWords)
     // A short answer to a check-in's own question ("the lowest one", "3 then") stays with the check-in tools.
     let watchReplyOf: string | null = null
     if (!pickedAsk && !followUpOf && !watchAsked && !newRequest && asksSomething(lastReply) && ownWords.trim().split(/\s+/).length <= 8) {
