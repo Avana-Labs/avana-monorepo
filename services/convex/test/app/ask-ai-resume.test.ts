@@ -125,6 +125,30 @@ describe("Resume under a stopped answer", () => {
     await expect(owner.mutation(api.askAI.resumeStoppedTurn, { turnId })).rejects.toThrow("cannot be resumed")
   })
 
+  test("a later question taken out of the queue never takes the stopped answer's place", async () => {
+    const { owner, threadId, turnId, turn } = await stoppedTurn()
+    const later = await owner.mutation(api.askAI.enqueueTurn, { threadId, prompt: "And my health factor?", clientRequestId: "resume-later" })
+    await owner.mutation(api.askAI.cancelQueuedTurn, { turnId: later.turnId })
+    // The stopped answer is still the chat's stopped turn: its note keeps "You stopped" and Resume.
+    await expect(owner.query(api.askAI.turnQueue, { threadId })).resolves.toEqual([expect.objectContaining({ id: turnId, status: "cancelled" })])
+    await owner.mutation(api.askAI.resumeStoppedTurn, { turnId })
+    expect(await turn()).toMatchObject({ status: "queued", resuming: true })
+  })
+
+  test("a question taken out of the queue while the answer was still being written leaves that answer the stopped one", async () => {
+    const t = convexTest(schema, modules)
+    registerAgent(t)
+    registerRateLimiter(t)
+    const owner = t.withIdentity({ subject: SUBJECT })
+    const { threadId } = await owner.mutation(api.askAI.create, {})
+    const first = await owner.mutation(api.askAI.enqueueTurn, { threadId, prompt: "Analyze my risk", clientRequestId: "writing" })
+    await t.mutation(internal.askAI.claimQueuedTurn, { turnId: first.turnId })
+    const queued = await owner.mutation(api.askAI.enqueueTurn, { threadId, prompt: "And my health factor?", clientRequestId: "in-line" })
+    await owner.mutation(api.askAI.cancelQueuedTurn, { turnId: queued.turnId })
+    await owner.mutation(api.askAI.cancelRunningTurn, { threadId })
+    await expect(owner.query(api.askAI.turnQueue, { threadId })).resolves.toEqual([expect.objectContaining({ id: first.turnId, status: "cancelled" })])
+  })
+
   test("Retry under a stopped answer still asks afresh: the stopped words make way", async () => {
     const { t, owner, turnId, quota, turn, answer } = await stoppedTurn()
     await owner.mutation(api.askAI.retryFailedTurn, { turnId })

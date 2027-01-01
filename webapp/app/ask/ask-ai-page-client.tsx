@@ -1,6 +1,7 @@
 "use client"
 
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
+import { stoppedAnswerIn } from "./ask-ai-stopped-turn"
 import { planStepsFrom, toolStepsFromParts, withRunningPlan, withWebSearchStatus } from "./components/ask-ai-tool-activity"
 import { setAskAIMentionSource, takeAskAIMentions } from "./components/ask-ai-mentions"
 import { reasoningFromParts } from "./components/ask-ai-reasoning"
@@ -1819,32 +1820,36 @@ export function AskAIPageClient({
     [cancelQueuedTurn, handleNewMessage, turnQueue, pendingTurn?.id],
   )
 
-  // The chat's last answer stopped with Stop (turnQueue's cancelled turn): its reply reads "You stopped" and Resume goes on with it.
-  const stoppedTurn = turnQueue?.find((turn) => turn.status === "cancelled") ?? null
+  // The chat's last answer stopped with Stop (turnQueue's cancelled turn, never a question taken out of the queue): its
+  // reply reads "You stopped" and Resume goes on with it.
+  const stopped = useMemo(() => stoppedAnswerIn(persistedMessages, turnQueue), [persistedMessages, turnQueue])
+  const stoppedTurn = stopped?.turn ?? null
   // Resume is going on from a stopped answer: its words so far read as the answer being written until the rest arrives.
   const resumingPrompt = turnQueue?.find((turn) => "resuming" in turn && turn.resuming)?.promptMessageId
   const shownMessages = useMemo(
-    () => markResumingAnswer(markStoppedAnswer(persistedMessages, stoppedTurn?.promptMessageId), resumingPrompt),
-    [persistedMessages, resumingPrompt, stoppedTurn?.promptMessageId],
+    () => markResumingAnswer(markStoppedAnswer(persistedMessages, stopped?.promptMessageId), resumingPrompt),
+    [persistedMessages, resumingPrompt, stopped?.promptMessageId],
   )
+  const stoppedPrompt = stopped?.prompt
   const retryStopped = useCallback(async () => {
-    if (!stoppedTurn) return
+    // A stopped answer the queue no longer names is asked again.
+    if (!stoppedTurn) return stoppedPrompt ? sendPrompt(stoppedPrompt) : undefined
     try {
       await retryFailedTurn({ turnId: stoppedTurn.id })
     } catch {
       await sendPrompt(stoppedTurn.prompt)
     }
-  }, [retryFailedTurn, sendPrompt, stoppedTurn])
+  }, [retryFailedTurn, sendPrompt, stoppedPrompt, stoppedTurn])
   // Resume goes on with the same answer from its last word; a backend without it yet (send shape under 6) asks the
   // question again, as Retry did, and so does a Resume the server refuses.
   const resumeTaken = (liveQuota?.sendShape ?? 0) >= 6
   // A second press while the first is on its way does nothing: it would fail and ask the question again.
   const resuming = useRef(false)
   const resumeStopped = useCallback(async () => {
-    if (!stoppedTurn || resuming.current) return
+    if ((!stoppedTurn && !stoppedPrompt) || resuming.current) return
     resuming.current = true
     try {
-      if (!resumeTaken) return await retryStopped()
+      if (!resumeTaken || !stoppedTurn) return await retryStopped()
       try {
         await resumeStoppedTurn({ turnId: stoppedTurn.id })
       } catch {
@@ -1853,7 +1858,7 @@ export function AskAIPageClient({
     } finally {
       resuming.current = false
     }
-  }, [resumeStoppedTurn, resumeTaken, retryStopped, stoppedTurn])
+  }, [resumeStoppedTurn, resumeTaken, retryStopped, stoppedPrompt, stoppedTurn])
 
   /** Retry under a failed message: its turn runs again, or, when it never reached the server, the message is sent again. */
   const retryPending = useCallback(async () => {
@@ -2145,7 +2150,7 @@ export function AskAIPageClient({
           runningPrompt={pendingTurn?.error ? undefined : pendingTurn?.prompt}
           messages={messages}
           onRetry={retryPending}
-          onResumeStopped={stoppedTurn ? resumeStopped : undefined}
+          onResumeStopped={stopped ? resumeStopped : undefined}
           onSend={sendPrompt}
           onCancelRunning={stopAnswer}
           onCancelQueued={async (turnId) => {

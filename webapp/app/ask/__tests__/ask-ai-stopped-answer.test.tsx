@@ -45,6 +45,7 @@ vi.mock("@convex-dev/agent/react", () => ({ useUIMessages: () => messagesMock() 
 
 import { AskAIPageClient, markResumingAnswer, markStoppedAnswer } from "../ask-ai-page-client"
 import { preloadAskAIAnswerParts } from "../components/ask-ai-lazy"
+import { stoppedAnswerIn } from "../ask-ai-stopped-turn"
 
 await preloadAskAIAnswerParts()
 
@@ -153,6 +154,41 @@ describe("a stopped answer", () => {
     render(<AskAIPageClient />)
     expect(screen.getByText("You stopped")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Resume" })).toBeNull()
+  })
+
+  it("a later question taken out of the queue leaves the stopped answer its You stopped, never the red note", () => {
+    // The queue names the removed question (cancelled, never begun) as its last cancelled turn.
+    queue.rows = [{ id: "turn_removed", promptMessageId: "u2", prompt: "And my debt?", status: "cancelled" }]
+    messagesMock.mockReturnValue({
+      status: "Exhausted",
+      loadMore: vi.fn(),
+      results: [
+        { id: "u1", role: "user", text: "What is my health factor?", _creationTime: 1, status: "success" },
+        { id: "a1", role: "assistant", text: "Your health", _creationTime: 2, status: "failed" },
+        { id: "u2", role: "user", text: "And my debt?", _creationTime: 3, status: "success" },
+      ],
+    })
+    render(<AskAIPageClient />)
+    expect(screen.getByText("You stopped")).toBeInTheDocument()
+    expect(screen.queryByText("The response stopped")).toBeNull()
+  })
+
+  it("finds the stopped answer past questions taken out of the queue, and never marks a failed or whole answer", () => {
+    const msg = (id: string, role: "user" | "assistant", status?: "incomplete" | "complete") =>
+      ({ id, role, content: [{ type: "text", text: id }], ...(status ? { status: { type: status } } : {}) }) as unknown as ThreadMessage
+    const thread = [msg("u1", "user"), msg("a1", "assistant", "incomplete"), msg("u2", "user")]
+    const removed = { id: "t2", promptMessageId: "u2", prompt: "u2", status: "cancelled" }
+    // The queue's stopped turn with its reply is the stopped answer, as it always was.
+    const stopped = { id: "t1", promptMessageId: "u1", prompt: "u1", status: "cancelled" }
+    expect(stoppedAnswerIn(thread.slice(0, 2), [stopped])).toEqual({ turn: stopped, promptMessageId: "u1", prompt: "u1" })
+    // A removed question has no reply: the answer cut short before it is the stopped one, asked again on Resume.
+    expect(stoppedAnswerIn(thread, [removed])).toEqual({ turn: null, promptMessageId: "u1", prompt: "u1" })
+    // That answer's turn failed: it keeps its error and Retry.
+    expect(stoppedAnswerIn(thread, [{ id: "t1", promptMessageId: "u1", prompt: "u1", status: "failed" }, removed])).toBeNull()
+    // The answer before it is whole: nothing reads as stopped.
+    expect(stoppedAnswerIn([msg("u1", "user"), msg("a1", "assistant", "complete"), msg("u2", "user")], [removed])).toBeNull()
+    expect(stoppedAnswerIn(thread, [])).toBeNull()
+    expect(stoppedAnswerIn(thread, undefined)).toBeNull()
   })
 
   it("while Resume goes on, the words so far read as the answer being written", () => {
