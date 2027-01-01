@@ -8,7 +8,7 @@ import { api, internal } from "../../convex/_generated/api"
 import schema from "../../convex/schema"
 import { citedNumbers, createCitationBook, PASSAGE_BREAK } from "../../convex/lib/askAI/citations"
 import { createThinkingClock } from "../../convex/lib/askAI/thinking"
-import { answerPlan, settledPlan } from "../../convex/lib/askAI/answerPlan"
+import { answerPlan, finishedPlan, settledPlan } from "../../convex/lib/askAI/answerPlan"
 import { cleanMentions, mentionsNote } from "../../convex/lib/askAI/mentions"
 import { speechParts, spokenAnswer } from "../../convex/lib/askAI/speech"
 import { ASK_AI_AGENT_INSTRUCTIONS } from "../../convex/lib/askAI/agentInstructions"
@@ -82,6 +82,13 @@ describe("plan checklist", () => {
     const plan = answerPlan({ tools: ["read_position_risk", "stress_position"], maxSteps: 4 })
     expect(settledPlan(plan, { readAhead: true, called: [] }).every((step) => step.done)).toBe(true)
     expect(settledPlan(plan, { readAhead: false, called: ["read_position_risk"] })).toEqual([{ tool: "read_position_risk", done: true }, { tool: "stress_position" }])
+  })
+
+  // A finished answer read "1/2": the card step it did not need stayed open.
+  test("a finished answer lists only the steps that ran, each done", () => {
+    const plan = answerPlan({ tools: ["read_portfolio", "propose_action"], maxSteps: 3 })
+    expect(finishedPlan(plan, { readAhead: false, called: ["read_portfolio"] })).toEqual([{ tool: "read_portfolio", done: true }])
+    expect(finishedPlan(plan, { readAhead: true, called: [] })).toEqual([{ tool: "read_portfolio", done: true }, { tool: "propose_action", done: true }])
   })
 })
 

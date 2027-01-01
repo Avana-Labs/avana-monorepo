@@ -85,7 +85,7 @@ import { englishTopicTerms, numberedKnowledgeTool, searchAvanaKnowledge, searchA
 import { AVANA_KNOWLEDGE_CHUNKS } from "./askAICorpus.generated"
 import { createCitationBook } from "./lib/askAI/citations"
 import { createThinkingClock } from "./lib/askAI/thinking"
-import { answerPlan, settledPlan } from "./lib/askAI/answerPlan"
+import { answerPlan, finishedPlan, settledPlan } from "./lib/askAI/answerPlan"
 import { mentionsNote, type AskAIMention } from "./lib/askAI/mentions"
 import {
   readBorrowCapacityTool,
@@ -1969,7 +1969,7 @@ const turnRun = {
           ...(widgets.length > 0 ? { widgets } : {}),
           ...(modeRun ? { modeRun } : {}),
           ...(thinking.ms() !== null ? { thoughtMs: thinking.ms()! } : {}),
-          ...(plan.length ? { plan: settledPlan(plan, { readAhead: Boolean(prefetched), called: tools }) } : {}),
+          ...(finishedPlan(plan, { readAhead: Boolean(prefetched), called: tools }).length ? { plan: finishedPlan(plan, { readAhead: Boolean(prefetched), called: tools }) } : {}),
         },
       })
       await settleBudget()

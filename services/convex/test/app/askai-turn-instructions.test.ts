@@ -62,6 +62,17 @@ describe("the model tier a turn runs on", () => {
   )
 })
 
+// The reasoning read an LP as "limited partners".
+describe("what an LP is", () => {
+  it("reads LP as a liquidity-pool position in every turn", () => {
+    for (const needs of [EVERY, PUBLIC]) {
+      const sent = askAIAgentInstructions(needs)
+      expect(sent).toContain("LP means a liquidity-pool position")
+      expect(sent).toContain("never a limited partner")
+    }
+  })
+})
+
 describe("asks outside Avana", () => {
   // "A pizza poem, who won the World Cup and the weather in Paris" got the poem and the winner.
   it("declines a pile of asks outside Avana and finance, and still answers one everyday question", () => {
