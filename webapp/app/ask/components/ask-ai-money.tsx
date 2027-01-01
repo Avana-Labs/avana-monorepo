@@ -67,6 +67,38 @@ const textOf = (node: ReactNode): string =>
         ? textOf((node as { props: { children?: ReactNode } }).props.children)
         : ""
 
+type Currency = ReturnType<typeof useCurrency>
+
+/** An amount in the picked currency; a price under a dollar keeps its digits ("$0.9998"), as the app's prices do. */
+const shown = (value: { usd: number; compact: boolean }, currency: Currency) =>
+  value.compact ? currency.compact(value.usd) : Math.abs(value.usd) < 1 ? currency.price(value.usd) : currency.exact(value.usd)
+
+/**
+ * An answer's text as the screen shows it, for Copy: its dollar amounts in the picked currency, by the same rules as the
+ * answer's words, and never inside code.
+ */
+export function withPickedCurrency(text: string, currency: Currency): string {
+  if (currency.isUsd) return text
+  return text
+    .split(/(```[\s\S]*?```|`[^`\n]*`)/)
+    .map((piece, index) =>
+      index % 2
+        ? piece
+        : piece
+            .split("\n")
+            .map((line) =>
+              OTHER_CURRENCY.test(line)
+                ? line
+                : line.replace(MONEY, (written, digits: string) => {
+                    const value = plainAmount(digits) ? moneyValue(written) : null
+                    return value ? shown(value, currency) : written
+                  }),
+            )
+            .join("\n"),
+    )
+    .join("")
+}
+
 /** A dollar amount in an answer: as written in dollars, or in the picked currency at the app's rate. */
 export function AskAIMoney({ children }: { children?: ReactNode }) {
   const currency = useCurrency()
@@ -75,8 +107,7 @@ export function AskAIMoney({ children }: { children?: ReactNode }) {
   if (!value) return <span className="whitespace-nowrap">{children}</span>
   return (
     <span className="whitespace-nowrap" data-testid="ask-ai-money">
-      {/* A price under a dollar keeps its digits ("$0.9998"), as the app's prices do. */}
-      {value.compact ? currency.compact(value.usd) : Math.abs(value.usd) < 1 ? currency.price(value.usd) : currency.exact(value.usd)}
+      {shown(value, currency)}
     </span>
   )
 }

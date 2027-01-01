@@ -18,7 +18,7 @@ vi.mock("@/app/lib/currency/use-currency", () => ({
 }))
 
 import { AskAIMarkdown } from "../components/ask-ai-markdown"
-import { moneyValue } from "../components/ask-ai-money"
+import { moneyValue, withPickedCurrency } from "../components/ask-ai-money"
 
 afterEach(() => {
   cleanup()
@@ -26,6 +26,30 @@ afterEach(() => {
 })
 
 describe("dollar amounts in an answer", () => {
+  it("copy as the screen shows them, in the picked currency, never inside code", () => {
+    const eur = currencyContext("EUR")
+    const currency = {
+      ctx: eur,
+      compact: (usd: number) => formatCompactCurrency(usd, eur),
+      exact: (usd: number) => formatExactCurrency(usd, eur),
+      summary: (usd: number) => formatExactCurrency(usd, eur),
+      price: (usd: number) => formatPriceCurrency(usd, eur),
+      convert: (usd: number) => usd * eur.rate,
+      isUsd: false,
+    }
+    expect(withPickedCurrency("Borrow $1,000.50 more, about $2.5M.\n100 EUR is $108.\n`pay $5`", currency)).toBe(
+      `Borrow ${formatExactCurrency(1000.5, eur)} more, about ${formatCompactCurrency(2_500_000, eur)}.\n100 EUR is $108.\n\`pay $5\``,
+    )
+    expect(withPickedCurrency("Borrow $5.", { ...currency, isUsd: true })).toBe("Borrow $5.")
+  })
+
+  it("show in the picked currency inside an option, whose icons sit in front of it already", () => {
+    picked.currency = "EUR"
+    render(<AskAIMarkdown text={"```options\nBorrow $500 of USDC\nKeep it\n```"} />)
+    expect(screen.getByTestId("ask-ai-options").textContent).toContain(formatExactCurrency(500, currencyContext("EUR")))
+    expect(screen.queryAllByTestId("ask-ai-token")).toHaveLength(0)
+  })
+
   it("read a written amount, short or exact", () => {
     expect(moneyValue("$1,234.56")).toEqual({ usd: 1234.56, compact: false })
     expect(moneyValue("$40.6K")).toEqual({ usd: 40_600, compact: true })

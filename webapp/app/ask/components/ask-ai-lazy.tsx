@@ -59,6 +59,19 @@ const markdown = lazyPart(() =>
   ),
 )
 
+const inlineText = lazyPart(
+  () =>
+    import("./ask-ai-markdown").then(
+      (mod) => mod.AskAIInlineText as ComponentType<{ text: string }>,
+      () => PlainLine,
+    ),
+  null,
+)
+
+function PlainLine({ text }: { text: string }) {
+  return <>{text}</>
+}
+
 function PlainAnswer({ text }: { text: string; fade?: boolean }) {
   return <div className="aui-md whitespace-pre-wrap break-words">{text}</div>
 }
@@ -68,6 +81,8 @@ export const LazySwapPageClient = swap.Part
 export const LazyUmbrellaStakeCard = umbrella.Part
 export const LazyAskAiRunCards = runCards.Part
 export const LazyAskAIMarkdown = markdown.Part
+export const LazyAskAIInlineText = inlineText.Part
+export const useAskAIInlineTextReady = inlineText.useReady
 export const useAskAIMarkdownReady = markdown.useReady
 export const preloadAskAIMarkdown = markdown.preload
 

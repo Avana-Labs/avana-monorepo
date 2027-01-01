@@ -72,7 +72,9 @@ import { AskAIWorkingMark } from "./ask-ai-working-mark"
 import { MessageQueue } from "@/components/elements/message-queue"
 import { RetrievalChunks, type RetrievalChunk } from "@/components/elements/retrieval-chunks"
 import { Sources, type Source } from "@/components/elements/sources"
-import { LazyAskAIMarkdown, LazyAskAiRunCards, preloadAskAIMarkdown, useAskAIMarkdownReady } from "./ask-ai-lazy"
+import { useCurrency } from "@/app/lib/currency/use-currency"
+import { withPickedCurrency } from "./ask-ai-money"
+import { LazyAskAIInlineText, LazyAskAIMarkdown, LazyAskAiRunCards, useAskAIInlineTextReady, preloadAskAIMarkdown, useAskAIMarkdownReady } from "./ask-ai-lazy"
 import { settleMarkdown, useRevealedText } from "./ask-ai-reveal"
 import { AskAIAaveChart } from "./ask-ai-aave-chart"
 import { isPriceChartWidget, LazyAskAIPriceChart } from "./ask-ai-price-chart-lazy"
@@ -563,6 +565,8 @@ function DirectAssistantMessage({
   const lastText = message.content[lastTextIndex]
   const split = lastText?.type === "text" ? splitAskAIFollowUp(lastText.text) : null
   const followUp = split?.followUp ?? null
+  const inlineReady = useAskAIInlineTextReady()
+  const currency = useCurrency()
   const content =
     split && lastText?.type === "text" && split.text !== lastText.text
       ? message.content.map((part, index) => (index === lastTextIndex ? { ...lastText, text: split.text } : part))
@@ -571,6 +575,8 @@ function DirectAssistantMessage({
     .filter((part) => part.type === "text")
     .map((part) => part.text)
     .join("\n")
+  // Copied and read in the browser as the screen shows it: amounts in the picked currency.
+  const copiedText = withPickedCurrency(responseText, currency)
   const status = "status" in message ? message.status : undefined
   const complete = status?.type === "complete"
   const failed = status?.type === "incomplete"
@@ -677,7 +683,7 @@ function DirectAssistantMessage({
                 onClick={() => {
                   // As the app's other Copy buttons: a browser that refuses the clipboard (NotAllowedError, an unfocused tab) leaves the icon as it was, never an uncaught error.
                   void navigator.clipboard
-                    ?.writeText(responseText)
+                    ?.writeText(copiedText)
                     .then(() => {
                       setCopied(true)
                       if (copyResetRef.current) clearTimeout(copyResetRef.current)
@@ -689,7 +695,7 @@ function DirectAssistantMessage({
               >
                 {copied ? <Check className="size-5" /> : <Copy className="size-5" />}
               </button>
-              <AskAIReadAloudButton threadId={threadId} messageId={message.id} text={responseText} />
+              <AskAIReadAloudButton threadId={threadId} messageId={message.id} text={copiedText} />
               <button
                 type="button"
                 aria-label={t("Mark answer as helpful")}
@@ -745,7 +751,11 @@ function DirectAssistantMessage({
                 className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/60 bg-card px-3.5 py-1.5 text-left text-[14px] leading-5 text-foreground transition-colors hover:bg-muted"
               >
                 <ArrowUp className="size-4 shrink-0 rotate-45 text-muted-foreground" aria-hidden />
-                <span className="truncate">{followUp}</span>
+                <span className="truncate">
+                  {/* Its words as written until the part that draws icons and amounts has loaded. */}
+                  {inlineReady ? null : followUp}
+                  <LazyAskAIInlineText text={followUp} />
+                </span>
               </button>
             ) : null}
           </div>
