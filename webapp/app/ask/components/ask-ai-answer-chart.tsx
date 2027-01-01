@@ -135,6 +135,9 @@ function ScatterChart({ chart }: { chart: Extract<AskAIAnswerChart, { kind: "sca
   )
 }
 
+/** The room, in the chart's units, either side of the radar for its axis names. */
+export const RADAR_LABEL_ROOM = 38
+
 function RadarChart({ chart }: { chart: Extract<AskAIAnswerChart, { kind: "radar" }> }) {
   const { t } = useTranslation()
   const size = 200
@@ -148,9 +151,16 @@ function RadarChart({ chart }: { chart: Extract<AskAIAnswerChart, { kind: "radar
   }
   const shown = (axis: number, value: number | null) =>
     value === null ? "—" : chart.axes[axis] === "Size" ? usd(value) : formatPercent(value)
+  // Room either side for the axis names, which run outward from their corner, so a long one ("Utilization") is never cut.
+  const side = RADAR_LABEL_ROOM
   return (
     <div className="flex items-center gap-4 px-2 py-1 max-sm:flex-col max-sm:items-stretch" data-testid="ask-ai-radar-chart">
-      <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label={t(chart.title)} className="size-48 shrink-0 overflow-visible max-sm:self-center">
+      <svg
+        viewBox={`${-side} 0 ${size + side * 2} ${size}`}
+        role="img"
+        aria-label={t(chart.title)}
+        className="h-48 w-[17.25rem] max-w-full shrink-0 max-sm:self-center"
+      >
         {[0.5, 1].map((ring) => (
           <polygon
             key={ring}
@@ -163,11 +173,13 @@ function RadarChart({ chart }: { chart: Extract<AskAIAnswerChart, { kind: "radar
         ))}
         {chart.axes.map((axis, index) => {
           const [ex, ey] = point(index, 1)
-          const [lx, ly] = point(index, 1.24)
+          const [lx, ly] = point(index, 1.14)
+          const across = Math.cos((Math.PI * 2 * index) / chart.axes.length - Math.PI / 2)
+          const anchor = across > 0.3 ? "start" : across < -0.3 ? "end" : "middle"
           return (
             <g key={axis}>
               <line x1={center} y1={center} x2={ex} y2={ey} stroke="hsl(var(--border))" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-              <text x={lx} y={ly} textAnchor="middle" dominantBaseline="middle" className="fill-muted-foreground text-[10px]">
+              <text x={lx} y={ly} textAnchor={anchor} dominantBaseline="middle" className="fill-muted-foreground text-[10px]">
                 {t(axis)}
               </text>
             </g>
@@ -192,8 +204,11 @@ function RadarChart({ chart }: { chart: Extract<AskAIAnswerChart, { kind: "radar
               <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: TONES[index % TONES.length] }} />
               <span className="truncate">{series.label}</span>
             </span>
-            <span className="block truncate tabular-nums text-muted-foreground">
-              {chart.axes.map((axis, at) => `${t(axis)} ${shown(at, series.values[at] ?? null)}`).join(" · ")}
+            {/* Each figure whole on its line: a narrow card wraps them, never cuts the last off. */}
+            <span className="flex flex-wrap gap-x-2.5 gap-y-0.5 tabular-nums text-muted-foreground" data-testid="ask-ai-radar-figures">
+              {chart.axes.map((axis, at) => (
+                <span key={axis} className="whitespace-nowrap">{`${t(axis)} ${shown(at, series.values[at] ?? null)}`}</span>
+              ))}
             </span>
           </li>
         ))}
