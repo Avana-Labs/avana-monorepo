@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-const EMPTY = { pools: [], assets: [], lendMarkets: [], loopMarkets: [] }
+const EMPTY = { pools: [], assets: [], lendMarkets: [], loopMarkets: [], tokens: [] }
 
 function setNetworkCookie(mode: string) {
   document.cookie = `avana_network_mode=${mode}; path=/`

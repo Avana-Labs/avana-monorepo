@@ -62,6 +62,8 @@ type SearchResult = {
   keywords: string
   /** An asset's own ticker: a query that is exactly it ranks the asset above the markets that hold it. */
   symbol?: string
+  /** An asset's token address (lowercase): a pasted address finds it as its ticker does. */
+  address?: string
   visual?: BorrowAssetVisual | [BorrowAssetVisual, BorrowAssetVisual]
 }
 
@@ -134,7 +136,26 @@ function resultsFromIndex(
   const pools = sessions.borrow ? sessions.borrow.marketSummaries : (index?.pools ?? [])
   const assets = sessions.borrow ? sessions.borrow.borrowableAssets : (index?.assets ?? [])
   const lendMarkets = sessions.lend ? Object.values(sessions.lend.state.markets) : (index?.lendMarkets ?? [])
-  return getSearchResults(formatCompactCurrency, t, pools, assets, lendMarkets, index?.loopMarkets ?? [])
+  const loopMarkets = index?.loopMarkets ?? []
+  return getSearchResults(formatCompactCurrency, t, pools, assets, lendMarkets, loopMarkets, tokenAddresses(index?.tokens ?? [], loopMarkets))
+}
+
+/** Each token's address by its upper-case symbol: the chain's token list, then the Loop markets' own tokens. */
+function tokenAddresses(
+  tokens: readonly { symbol: string; address: string }[],
+  loopMarkets: readonly LoopMarket[],
+): ReadonlyMap<string, string> {
+  const out = new Map<string, string>()
+  const add = (symbol: string | undefined, address: string | undefined) => {
+    if (symbol && address && /^0x[0-9a-f]{40}$/i.test(address) && !out.has(symbol.toUpperCase())) {
+      out.set(symbol.toUpperCase(), address.toLowerCase())
+    }
+  }
+  for (const token of tokens) add(token.symbol, token.address)
+  for (const market of loopMarkets) {
+    for (const token of [market.token0, market.token1, market.debt]) add(token?.symbol, (token as { address?: string } | undefined)?.address)
+  }
+  return out
 }
 
 function getSearchResults(
@@ -144,7 +165,10 @@ function getSearchResults(
   hydratedAssets: BorrowableAsset[],
   lendMarkets: LendMarket[],
   loopMarkets: LoopMarket[] = [],
+  addresses: ReadonlyMap<string, string> = new Map(),
 ): SearchResult[] {
+  const addressOf = (symbol: string) => addresses.get(symbol.toUpperCase())
+  const addressWords = (symbols: readonly string[]) => symbols.map((symbol) => addressOf(symbol) ?? "").join(" ")
   const poolResults = hydratedPools.map((pool) => ({
     id: `pool-${pool.id}`,
     tab: "pools" as const,
@@ -162,7 +186,7 @@ function getSearchResults(
     href: marketHref("pool", pool.id),
     keywords: `${pool.name} ${pool.venue} ${pool.spoke} collateral lp pool liquidity ${pool.borrowableTokens
       .map((token) => token.symbol)
-      .join(" ")}`,
+      .join(" ")} ${addressWords(pool.visuals.map((visual) => visual.symbol))}`,
     visual: pool.visuals,
   }))
 
@@ -182,8 +206,9 @@ function getSearchResults(
     eyebrow: "Borrow asset",
     ...borrowMetric(asset),
     href: borrowAssetDetailPath(asset.id),
-    keywords: `${asset.id} ${asset.symbol} ${asset.name} borrow debt credit asset`,
+    keywords: `${asset.id} ${asset.symbol} ${asset.name} borrow debt credit asset ${addressWords([asset.symbol])}`,
     symbol: asset.symbol,
+    address: addressOf(asset.symbol),
     visual: asset.visual,
   }))
 
@@ -196,8 +221,9 @@ function getSearchResults(
     metric: `${formatApy(earnMarketApyFigures(market).baseApyPct)} APY`,
     ...premiumNote(earnMarketApyFigures(market).premiumApyPct),
     href: marketHref("earn", market.marketId),
-    keywords: `${market.marketId} ${market.asset.symbol} ${market.asset.name} lend deposit supply yield apy`,
+    keywords: `${market.marketId} ${market.asset.symbol} ${market.asset.name} lend deposit supply yield apy ${addressWords([market.asset.symbol])}`,
     symbol: market.asset.symbol,
+    address: addressOf(market.asset.symbol),
     visual: tokenVisual(market.asset.symbol),
   }))
 
@@ -212,7 +238,7 @@ function getSearchResults(
     eyebrow: "Leverage",
     metric: `${formatApy(market.netApyAtMax * 100)} ${t("Net APY")}`,
     href: marketHref("loop", market.id),
-    keywords: `${market.id} ${market.pairLabel} ${market.token0.symbol} ${market.token1.symbol} ${market.debt.symbol} loop leverage multiply`,
+    keywords: `${market.id} ${market.pairLabel} ${market.token0.symbol} ${market.token1.symbol} ${market.debt.symbol} loop leverage multiply ${addressWords([market.token0.symbol, market.token1.symbol, market.debt.symbol])}`,
     visual: [tokenVisual(market.token0.symbol), tokenVisual(market.token1.symbol)] as [BorrowAssetVisual, BorrowAssetVisual],
   }))
 

@@ -33,6 +33,7 @@ async function readSearchIndex(key: string, signal?: AbortSignal): Promise<Searc
       assets: Array.isArray(body.assets) ? body.assets : [],
       lendMarkets: Array.isArray(body.lendMarkets) ? body.lendMarkets : [],
       loopMarkets: Array.isArray(body.loopMarkets) ? body.loopMarkets : [],
+      tokens: Array.isArray(body.tokens) ? body.tokens : [],
     }
   } catch {
     return null
