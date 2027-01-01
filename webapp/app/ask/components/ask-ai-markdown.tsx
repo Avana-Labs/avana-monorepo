@@ -314,7 +314,7 @@ function TokenWord({ node: _node, children, ...props }: { node?: unknown; childr
   if (!symbol) return <span {...props}>{children}</span>
   return (
     <span className="whitespace-nowrap" data-testid="ask-ai-token">
-      <ActionTokenIcon symbol={symbol} size="pill" className="me-1 inline-flex size-[1.1em] align-[-0.2em] text-[7px]" />
+      <ActionTokenIcon symbol={symbol} size="pill" className="me-1 inline-flex size-4 align-[-3px] text-[7px]" />
       {children}
     </span>
   )
