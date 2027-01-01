@@ -383,11 +383,33 @@ class ActivityBoundary extends Component<{ children: ReactNode; onFailed: () => 
 const sandboxClient = (): ConvexReactClient => getSandboxConvexClient()
 const noop = () => undefined
 
+/** The quests the Rewards page credits as soon as it is open (rewards-page-client.tsx), with their points (Convex's CLIENT_QUEST_POINTS). */
+export const QUESTS_CREDITED_ON_SIGHT = { "connect-wallet": 25, "share-referral-link": 15 } as const
+
+/**
+ * "Total earned" as the Rewards page shows it: the wallet's earned points, with the quests the page credits on sight (a
+ * connected wallet, and the invite link once an invite counted) that the wallet has not been credited yet.
+ */
+export function rewardsPageEarned(rewards: { earnedPoints: number; completedQuests: ReadonlySet<string> }, hasWallet: boolean): number {
+  const done = rewards.completedQuests
+  const owed = !hasWallet
+    ? []
+    : [
+        ...(!done.has("connect-wallet") ? (["connect-wallet"] as const) : []),
+        ...(!done.has("share-referral-link") && (done.has("invite-first-wallet") || done.has("bring-3-active-users")) ? (["share-referral-link"] as const) : []),
+      ]
+  return owed.reduce((sum, quest) => sum + QUESTS_CREDITED_ON_SIGHT[quest], rewards.earnedPoints)
+}
+
 function RewardsReader({ walletId, onRead }: { walletId: string | null | undefined; onRead: (rewards: SandboxSnapshotInput["rewards"]) => void }) {
   const pageWallet = useRewardsWallet()
-  const rewards = useWalletRewards(walletId ?? pageWallet)
-  const availablePoints = rewards?.availablePoints
-  const earnedPoints = rewards?.earnedPoints
+  const wallet = walletId ?? pageWallet
+  const read = useWalletRewards(wallet)
+  // Only the live figure: a copy this device kept from an earlier visit is older than the Rewards page's.
+  const rewards = read?.kept ? undefined : read
+  const earnedPoints = rewards ? rewardsPageEarned(rewards, Boolean(wallet)) : undefined
+  // A quest credited on sight adds to the points that can be redeemed as well.
+  const availablePoints = rewards && earnedPoints !== undefined ? rewards.availablePoints + earnedPoints - rewards.earnedPoints : undefined
   useEffect(
     () => onRead(availablePoints === undefined || earnedPoints === undefined ? undefined : { availablePoints, earnedPoints }),
     [availablePoints, earnedPoints, onRead],
