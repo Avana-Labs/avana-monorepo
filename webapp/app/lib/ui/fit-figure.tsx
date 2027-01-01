@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
+import { flushSync } from "react-dom"
 import { cn } from "@/lib/utils"
 import { fitFigure, type FittedFigure } from "./stat-value-size"
 import { RollingNumber } from "@/app/components/motion/rolling-number"
@@ -35,6 +36,51 @@ function textWidth(text: string, style: CSSStyleDeclaration, px: number): number
   return width
 }
 
+type MeasureJob = { value: string; apply: (next: FittedFigure) => void }
+const pending = new Map<HTMLSpanElement, MeasureJob>()
+let flushQueued = false
+
+/**
+ * Every figure waiting to be measured, measured together: all the reads first, so a list of hundreds of figures lays
+ * the page out once, not once per figure (each read after a write lays out the whole page again, most of a phone's
+ * time on a long list). It runs just after the figures mount, before the page is painted.
+ */
+function measurePending() {
+  flushQueued = false
+  const jobs = [...pending]
+  pending.clear()
+  const reads = jobs.map(([element, job]) => {
+    if (!element.isConnected || !element.parentElement) return null
+    const width = element.clientWidth
+    if (!width) return null
+    const over = Boolean(element.style.fontSize) || element.textContent !== job.value || element.scrollWidth > width
+    return over
+      ? { job, width, own: getComputedStyle(element), basePx: parseFloat(getComputedStyle(element.parentElement).fontSize) }
+      : { job, width, own: null, basePx: 0 }
+  })
+  const fits = reads.flatMap((read) => {
+    if (!read) return []
+    const { job, width, own, basePx } = read
+    // clientWidth is rounded, so half a pixel over still fits.
+    const next: FittedFigure = own ? fitFigure(job.value, width + 0.5, basePx, (form) => textWidth(form, own, basePx)) : { text: job.value, scale: 1 }
+    return [{ job, next }]
+  })
+  if (fits.length === 0) return
+  const apply = () => fits.forEach(({ job, next }) => job.apply(next))
+  try {
+    flushSync(apply)
+  } catch {
+    apply()
+  }
+}
+
+function queueMeasure(element: HTMLSpanElement, job: MeasureJob) {
+  pending.set(element, job)
+  if (flushQueued) return
+  flushQueued = true
+  queueMicrotask(measurePending)
+}
+
 /** A figure that always fits its box, on one line, at its size: whole ("$1,234,567.89"), else compact ("$1.23M"). */
 export function FitFigure({
   value,
@@ -56,22 +102,13 @@ export function FitFigure({
   useIsomorphicLayoutEffect(() => {
     const element = box.current
     if (!element) return
-    const measure = () => {
-      const width = element.clientWidth
-      if (!width || !element.parentElement) return
-      let next: FittedFigure = { text: value, scale: 1 }
-      if (element.style.fontSize || element.textContent !== value || element.scrollWidth > width) {
-        const own = getComputedStyle(element)
-        const basePx = parseFloat(getComputedStyle(element.parentElement).fontSize)
-        // clientWidth is rounded, so half a pixel over still fits.
-        next = fitFigure(value, width + 0.5, basePx, (form) => textWidth(form, own, basePx))
-      }
+    const apply = (next: FittedFigure) =>
       setFitted((current) => {
         const shown = current?.of === value ? current : null
         const same = shown ? shown.text === next.text && shown.scale === next.scale : next.text === value && next.scale === 1
         return same ? current : { ...next, of: value }
       })
-    }
+    const measure = () => queueMeasure(element, { value, apply })
     measure()
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure)
     observer?.observe(element)
@@ -87,6 +124,7 @@ export function FitFigure({
     return () => {
       live = false
       observer?.disconnect()
+      pending.delete(element)
     }
   }, [value])
 
