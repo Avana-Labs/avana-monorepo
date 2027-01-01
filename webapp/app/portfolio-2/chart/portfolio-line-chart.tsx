@@ -186,7 +186,8 @@ export function PortfolioLineChart({
         onPointerLeave={clear}
         data-testid="portfolio2-line-chart"
       >
-        <svg role="img" aria-label={t("Market value trend")} className="size-full overflow-visible [direction:ltr]" viewBox={`0 0 ${width} ${plotHeight}`}>
+        {/* The drawing fills the box without sizing it: sized by its own viewBox, the box and the drawing would grow each other. */}
+        <svg role="img" aria-label={t("Market value trend")} className="absolute inset-0 size-full overflow-visible [direction:ltr]" viewBox={`0 0 ${width} ${plotHeight}`}>
           <defs>
             {/* The lines fade in a little from the left and the top, as the card under them does; the dates and dots stay whole. */}
             <linearGradient id="portfolio2-fade-left" x1="0" y1="0" x2="1" y2="0">
