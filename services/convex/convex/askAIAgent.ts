@@ -76,6 +76,7 @@ import {
   userTimeNote,
   withoutChainMarkets,
   snapshotPriceUsd,
+  holdsLpVenues,
   type AskAINetworkName,
 } from "./lib/askAI/sandboxSnapshot"
 import { THREAD_TITLE_INSTRUCTIONS, titleFromModel, UNNAMED_THREAD } from "./lib/askAI/threadTitle"
@@ -1855,6 +1856,10 @@ const turnRun = {
             ]
           : []),
       ])
+      // The LP venue rows the turn's own page rows hold, when no read saved them: the app shows each venue's figures beside a venue table the reply writes. Never read by the model.
+      const venuesSaved = [prefetched?.payload, ...(prefetched?.extraResults ?? []).map((entry) => entry.payload)].some(holdsLpVenues)
+      const venueRead: unknown = venuesSaved ? [] : await ctx.runQuery(internal.askAITools.lpVenuesForTurn, { turnId: turn.turnId }).catch(() => [])
+      const lpVenues = Array.isArray(venueRead) ? venueRead : []
       // One entry per financial tool call made. `payload` is the tool's result verbatim; `dataProvenance` is read defensively because it is added separately.
       const financialResults = withCardNetwork([
         ...(prefetched?.financialKind
@@ -1867,6 +1872,7 @@ const turnRun = {
             ]
           : []),
         ...(prefetched?.extraResults ?? []),
+        ...(lpVenues.length ? [{ kind: "market" as const, payload: { markets: [], providerData: [], lpVenues } }] : []),
         ...(mixedCard ? [mixedCard] : []),
         ...steps.flatMap((step) =>
           step.toolResults.flatMap((toolResult) => {

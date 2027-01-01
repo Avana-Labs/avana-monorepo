@@ -96,12 +96,13 @@ function borrowListRates(list: readonly ListRow[]): Map<string, ListRate> {
 }
 
 const COLLATERAL_POOLS_MAX = 4
-const COLLATERAL_ROWS_MAX = 12
+const COLLATERAL_ROWS_MAX = 24
 
 /**
  * "What does borrowing USDC against my cbBTC/WETH LP cost": each market of the LP the question names, with what
  * borrowing each asset against it costs (that market's own rate and premium, the Borrow page's selector for that
- * collateral) and the market's Max LTV and liquidation threshold. The data had none of these.
+ * collateral), the market's Max LTV, liquidation threshold and LP pledged, and what each asset has left to lend there.
+ * The data had none of these.
  * Only the assets the question names, else every asset the market lends, at most `COLLATERAL_ROWS_MAX` rows.
  */
 function collateralRowsFor(prompt: string, list: readonly ListRow[], words: ReadonlySet<string>, spokeNames: ReadonlyMap<string, string>): SandboxMarketRow[] {
@@ -123,7 +124,10 @@ function collateralRowsFor(prompt: string, list: readonly ListRow[], words: Read
     const assets = selectBorrowableAssets(state, LIST_WALLET, pool.slug)
     const asked = assets.filter((asset) => words.has(asset.symbol.toLowerCase()) && !pairTokens.has(asset.symbol.toLowerCase()))
     const venue = pool.spokeId ? spokeNames.get(pool.spokeId) : undefined
-    for (const asset of asked.length ? asked : assets) {
+    const lent = asked.length ? asked : assets
+    // A market's assets go whole or not at all, so what its venue has left to lend adds up.
+    if (rows.length > 0 && rows.length + lent.length > COLLATERAL_ROWS_MAX) continue
+    for (const asset of lent) {
       const rate = borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct)
       const premium = rate.premiumApyPct
       rows.push({
@@ -138,6 +142,8 @@ function collateralRowsFor(prompt: string, list: readonly ListRow[], words: Read
           maxLtvPct: pageMaxLtvPct(pool.maxLtvPct, pool.liquidationThresholdPct),
           liquidationThresholdPct: num(pool.liquidationThresholdPct ?? pool.maxLtvPct),
           pledgedUsd: num(pool.tvlUsd),
+          // What is left to borrow of this asset on this Spoke, the Borrowable list's "Available".
+          availableUsd: num(asset.availableUsd),
         }),
       })
     }

@@ -865,6 +865,30 @@ export function pageMarketsAnswer(rows: readonly SandboxMarketRow[], prompt: str
   }
 }
 
+/**
+ * Each asset an LP's venues lend against it, as the page rows carry them (its venue, the LP pledged there and what the
+ * asset has left to lend): saved with the answer so the app can show a venue's figures beside a table of the LP's venues
+ * the reply writes, in the viewer's currency. Never read by the model.
+ */
+export function lpVenueRows(rows: readonly SandboxMarketRow[]) {
+  return rows
+    .filter((row) => row.kind === "borrow" && row.collateral && row.spoke)
+    .slice(0, MARKET_ROWS_MAX)
+    .map((row) => ({
+      collateral: row.collateral!,
+      venueLabel: `${row.spoke!} · ${row.collateral!}`,
+      name: row.name,
+      ...(row.pledgedUsd !== undefined ? { pledgedUsd: cents(row.pledgedUsd) } : {}),
+      ...(row.availableUsd !== undefined ? { availableUsd: cents(row.availableUsd) } : {}),
+    }))
+}
+
+/** Whether a saved read already holds an LP's venue rows (a market row with its collateral). */
+export function holdsLpVenues(payload: unknown): boolean {
+  const markets = payload && typeof payload === "object" ? (payload as { markets?: unknown }).markets : undefined
+  return Array.isArray(markets) && markets.some((row) => Boolean(row && typeof row === "object" && (row as { collateral?: unknown }).collateral))
+}
+
 export const asksUmbrellaRates = (prompt: string) =>
   /\bumbrella\b/i.test(prompt) && !/\b(?:earn|borrow\w*|loops?|looping|deposits?|lend\w*|spokes?)\b/i.test(prompt)
 

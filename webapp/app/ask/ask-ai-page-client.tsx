@@ -17,6 +17,7 @@ import {
 } from "./components/ask-ai-action-proposal"
 import { marketIcons } from "./components/ask-ai-card"
 import { MARKDOWN_TABLE } from "./components/ask-ai-markdown-table"
+import { withVenueFigures } from "./ask-ai-venue-figures"
 import { AskAISidePanel } from "./components/ask-ai-side-panel"
 import { chatContextUsage } from "./components/ask-ai-environment-store"
 import { writeChatAddress } from "./chat-history"
@@ -1110,7 +1111,8 @@ export function persistedAssistantParts(
     hasMarkdownTable(written) &&
     portfolioCardFor(question).show &&
     (rich?.financialResults ?? []).some((entry) => entry.kind === "portfolio" && buildFinancialCard("portfolio", entry.payload, question, { hideAmounts })?.rows?.length)
-  const text = (listsHoldings && withoutMarkdownTables(written)) || written
+  // A table of an LP's venues shows what each has left to lend and the LP pledged there, from the rows it was written from.
+  const text = withVenueFigures((listsHoldings && withoutMarkdownTables(written)) || written, rich?.financialResults)
   // How the model worked it out (only when it thought), the multi-step plan, then the steps it ran, above the words.
   const reasoning = reasoningFromParts(streamedParts, rich?.thoughtMs ?? undefined)
   const plan = planStepsFrom(rich?.plan, steps, true)

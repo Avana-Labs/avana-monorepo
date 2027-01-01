@@ -16,6 +16,7 @@ import {
   asksOwnLoans,
   asksUmbrellaRates,
   pageMarketsAnswer,
+  lpVenueRows,
   sandboxMarkets,
   sandboxPledgeTargets,
   portfolioForQuestion,
@@ -608,6 +609,16 @@ export const searchMarketsForTurn = internalQuery({
     }
     // In Sandbox the chain's Avana markets are Sepolia's, never the Sandbox's: only prices and reference rows stay.
     return turn.sandboxSnapshot && turn.sandboxSnapshot.source !== "wallet" ? withoutChainMarkets(chain) : chain
+  },
+})
+
+/** The LP venue rows the turn's own page rows hold (the Sandbox's, or a chain tab's), saved with the answer for the app's venue figures. */
+export const lpVenuesForTurn = internalQuery({
+  args: { turnId: v.id("askAITurns") },
+  handler: async (ctx, { turnId }) => {
+    const turn = await readRunningTurn(ctx, turnId)
+    const inSandbox = turn.sandboxSnapshot && turn.sandboxSnapshot.source !== "wallet"
+    return lpVenueRows(inSandbox ? (turn.sandboxSnapshot?.markets ?? []) : (turn.pageMarkets ?? []))
   },
 })
 

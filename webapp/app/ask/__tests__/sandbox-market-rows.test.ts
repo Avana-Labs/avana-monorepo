@@ -221,6 +221,37 @@ describe("the Sandbox markets Ask AI is sent", () => {
     expect(answer.markets.some((row) => row.kind === "earn" && row.symbol === "GHO")).toBe(true)
     expect(answer.markets.some((row) => "pledgedUsd" in row)).toBe(true)
   })
+
+  it("gives each asset an LP's venue lends what the Borrowable list shows left of it, beside the LP pledged", async () => {
+    const question = "How is the USDC / USDT pool doing?"
+    const rows = (await sandboxMarketRows(question)).filter((row) => row.collateral)
+    expect(rows.length).toBeGreaterThan(0)
+    for (const name of new Set(rows.map((row) => row.name))) {
+      // The same asset on the same Spoke, as the Borrowable list's row for it reads.
+      const listed = await sandboxMarketRows(`What does it cost to borrow ${name}?`)
+      for (const row of rows.filter((entry) => entry.name === name)) {
+        const spoke = listed.find((entry) => entry.slug === row.slug && !entry.collateral)
+        expect(row.availableUsd).toBeGreaterThanOrEqual(0)
+        if (spoke) expect(row.availableUsd).toBe(spoke.availableUsd)
+        expect(row.pledgedUsd).toBeGreaterThan(0)
+      }
+    }
+    // The answer's rows keep both figures.
+    const answer = pageMarketsAnswer(rows, question)
+    expect(answer.markets.every((row) => "availableUsd" in row && "pledgedUsd" in row)).toBe(true)
+  })
+
+  it("keeps each venue's assets whole, so what it has left to lend adds up", () => {
+    const pool = (spoke: string) => ({ scope: "pool", slug: `${spoke}:usdc-usdt`, symbol: "USDC/USDT", name: "USDC / USDT", spokeId: spoke, venueLabel: `Venue ${spoke}`, maxLtvPct: 80, liquidationThresholdPct: 85, tvlUsd: 1_000_000 })
+    const assets = (spoke: string, count: number) =>
+      Array.from({ length: count }, (_, index) => ({ scope: "asset", slug: `${spoke}:t${index}`, symbol: `TK${index}`, spokeId: spoke, borrowAprPct: 3, availableUsd: 1_000 }))
+    const list = [pool("s1"), pool("s2"), pool("s3"), pool("s4"), ...assets("s1", 10), ...assets("s2", 10), ...assets("s3", 6), ...assets("s4", 3)]
+    const rows = sandboxMarketRowsFor("How is the USDC / USDT pool doing?", list, [])
+    const count = (spoke: string) => rows.filter((row) => row.slug.startsWith(`${spoke}:`)).length
+    // Six more would cut the third venue short: it is left out whole, and the fourth still fits.
+    expect([count("s1"), count("s2"), count("s3"), count("s4")]).toEqual([10, 10, 0, 3])
+    expect(rows.every((row) => row.availableUsd === 1_000 && row.pledgedUsd === 1_000_000)).toBe(true)
+  })
 })
 
 describe("the Market results card for Sandbox markets", () => {

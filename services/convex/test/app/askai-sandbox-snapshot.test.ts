@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest"
 import schema from "../../convex/schema"
 import { api, internal } from "../../convex/_generated/api"
 import type { Id } from "../../convex/_generated/dataModel"
-import type { SandboxSnapshot } from "../../convex/lib/askAI/sandboxSnapshot"
+import { holdsLpVenues, type SandboxSnapshot } from "../../convex/lib/askAI/sandboxSnapshot"
 
 const modules = import.meta.glob("../../convex/**/*.*s")
 function setup() {
@@ -259,6 +259,32 @@ describe("Ask AI answers a chain market question from the tab's page rows", () =
     expect(answer).toMatchObject({ pageRows: true, dataSource: "onchain" })
     expect((answer as { simulated?: unknown }).simulated).toBeUndefined()
     expect((answer as { markets: unknown[] }).markets[0]).toMatchObject({ borrowApyPct: 5.45, riskPremiumMinPct: 0.55, riskPremiumMaxPct: 1.2 })
+  })
+
+  it("saves an LP's venue rows, each with the LP pledged and what its asset has left to lend", async () => {
+    const t = setup()
+    const guest = t.withIdentity({ subject: "ask-guest:page-venues" })
+    const thread = await guest.mutation(api.askAI.create, {})
+    const venue = { kind: "borrow" as const, slug: "uni-v3-stable:usdc", spoke: "Uniswap v3 Stable", collateral: "USDC / USDT", maxLtvPct: 82, liquidationThresholdPct: 90.5 }
+    const turn = await guest.mutation(api.askAI.enqueueTurn, {
+      threadId: thread.threadId,
+      prompt: "How is the USDC / USDT pool doing?",
+      clientRequestId: "page-venues",
+      pageMarkets: [
+        { ...venue, name: "USDC", pledgedUsd: 63_766_890.004, availableUsd: 1_991_149 },
+        { ...venue, name: "GHO", slug: "uni-v3-stable:gho", pledgedUsd: 63_766_890.004 },
+        ...PAGE_MARKETS,
+      ],
+    })
+    await t.run((ctx) => ctx.db.patch(turn.turnId, { status: "running" }))
+    // Only the LP rows, to the cent; a figure a row lacks is left out, never zero.
+    expect(await t.query(internal.askAITools.lpVenuesForTurn, { turnId: turn.turnId })).toEqual([
+      { collateral: "USDC / USDT", venueLabel: "Uniswap v3 Stable · USDC / USDT", name: "USDC", pledgedUsd: 63_766_890, availableUsd: 1_991_149 },
+      { collateral: "USDC / USDT", venueLabel: "Uniswap v3 Stable · USDC / USDT", name: "GHO", pledgedUsd: 63_766_890 },
+    ])
+    // A read that already holds the LP's rows is saved as it is, with no second copy.
+    expect(holdsLpVenues({ markets: [{ name: "USDC", collateral: "USDC / USDT" }] })).toBe(true)
+    expect([holdsLpVenues({ markets: [{ name: "USDC" }] }), holdsLpVenues({ markets: "none" }), holdsLpVenues(null)]).toEqual([false, false, false])
   })
 
   it("refuses page rows past their bounds", async () => {
