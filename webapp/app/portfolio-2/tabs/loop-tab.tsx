@@ -233,7 +233,7 @@ function LoopKindGroup({ group, phone }: { group: ReturnType<typeof loopKindGrou
         count={group.rows.length === 1 ? t("1 position") : t("{count} positions").replace("{count}", String(group.rows.length))}
       />
       {phone ? (
-        <ul className="divide-y divide-border">
+        <ul className="space-y-3">
           {group.rows.map((row) => (
             <LoopAccountRow key={row.position.id} row={row} phone />
           ))}

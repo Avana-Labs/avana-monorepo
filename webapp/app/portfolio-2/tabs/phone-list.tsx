@@ -139,8 +139,8 @@ export function PhonePositionCard({
   const band = healthFactorBand(healthFactor ?? Number.POSITIVE_INFINITY)
   return (
     <li
-      // 40px between two positions, the gap between two groups on a phone, so cards never read as one.
-      className="relative py-5 transition-opacity first:pt-1 active:opacity-70"
+      // Each position in its own card, as the app's other cards, so it never hangs loose under its group's title.
+      className="relative rounded-radius-xl border border-border bg-background p-4 transition-opacity active:opacity-70"
       data-testid="portfolio2-phone-position"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
