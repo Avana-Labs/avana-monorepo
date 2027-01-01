@@ -10,7 +10,10 @@ import {
   AskAIMentionChips,
   matchMentions,
   mentionCandidates,
+  mentionIcons,
+  mentionPieces,
   mentionQueryAt,
+  shownMentions,
   takeAskAIMentions,
 } from "../components/ask-ai-mentions"
 import { AskAIReadAloudButton, stopAskAIReading } from "../components/ask-ai-read-aloud"
@@ -40,11 +43,48 @@ describe("@ mentions", () => {
         { kind: "position", label: "Earn USDC", id: "earn:USDC" },
         { kind: "position", label: "Borrow WETH / GHO", id: "borrow:m-1" },
         { kind: "market", label: "Earn GHO", id: "/earn/sepolia/gho" },
-        { kind: "token", label: "ETH", id: "ETH" },
+        { kind: "position", label: "ETH", id: "wallet:ETH" },
         { kind: "token", label: "WETH", id: "WETH" },
       ]),
     )
     expect(matchMentions(found, "gho").map((mention) => mention.label)).toEqual(["Borrow WETH / GHO", "Earn GHO", "GHO"])
+  })
+
+  it("offer everything the person holds, each with its icons: wallet tokens and LPs, Earn, Borrow and Leverage", () => {
+    const held = {
+      wallet: [{ symbol: "ETH" }],
+      walletLps: [{ pair: "TRUMP / USDC", marketId: "lp-1" }],
+      lend: [{ symbol: "USDC" }],
+      borrow: [{ pair: "WETH / GHO", marketId: "m-1" }],
+      loops: [{ pair: "Stable Loop · USDC / USDT", marketId: "l-1" }],
+    }
+    const found = mentionCandidates(held, [])
+    expect(found.filter((mention) => mention.kind === "position").map((mention) => mention.label)).toEqual([
+      "ETH",
+      "TRUMP / USDC",
+      "Earn USDC",
+      "Borrow WETH / GHO",
+      "Leverage Stable Loop · USDC / USDT",
+    ])
+    expect(matchMentions(found, "TRU").map((mention) => mention.label)).toEqual(["TRUMP / USDC", "TRUMP"])
+    // A token the wallet holds is listed once, as the holding.
+    expect(found.filter((mention) => mention.label === "ETH")).toEqual([{ kind: "position", label: "ETH", id: "wallet:ETH" }])
+    // Every holding is listed, however many: only the markets and tokens after them stop.
+    expect(shownMentions(matchMentions(found, "")).filter((mention) => mention.kind === "position")).toHaveLength(5)
+    expect(mentionIcons({ kind: "position", label: "Leverage Stable Loop · USDC / USDT" })).toEqual(["USDC", "USDT"])
+    expect(mentionIcons({ kind: "position", label: "ETH" })).toEqual(["ETH"])
+    expect(mentionIcons({ kind: "position", label: "TRUMP / USDC" })).toEqual(["TRUMP", "USDC"])
+  })
+
+  it("show a sent reference in the question as its chip showed it", () => {
+    act(() => addAskAIMention({ kind: "position", label: "Earn GHO", id: "earn:GHO" }))
+    act(() => void takeAskAIMentions())
+    expect(mentionPieces("What is @Earn GHO paying?")).toEqual([
+      { text: "What is ", mention: false },
+      { text: "@Earn GHO", mention: true },
+      { text: " paying?", mention: false },
+    ])
+    expect(mentionPieces("mail me@Earn GHOST")).toEqual([{ text: "mail me@Earn GHOST", mention: false }])
   })
 
   it("open on an @ the caret stands after, and not inside a word", () => {
@@ -71,19 +111,25 @@ describe("@ mentions", () => {
 })
 
 describe("Fast and Thorough", () => {
-  it("set the answer model, and go back to the app's own pick when pressed again", () => {
+  it("always show one as chosen: Fast, the app's own pick, until Thorough is pressed", () => {
     render(<AskAISpeedSwitch />)
     const fast = screen.getByRole("button", { name: "Fast" })
     const thorough = screen.getByRole("button", { name: "Thorough" })
-    expect(fast).toHaveAttribute("aria-pressed", "false")
+    expect(fast).toHaveAttribute("aria-pressed", "true")
+    expect(thorough).toHaveAttribute("aria-pressed", "false")
     fireEvent.click(thorough)
     expect(getAppSettings().askAiModel).toBe("thorough")
     expect(thorough).toHaveAttribute("aria-pressed", "true")
-    fireEvent.click(fast)
-    expect(getAppSettings().askAiModel).toBe("fast")
+    expect(fast).toHaveAttribute("aria-pressed", "false")
     fireEvent.click(fast)
     expect(getAppSettings().askAiModel).toBe("auto")
-    expect(fast).toHaveAttribute("aria-pressed", "false")
+    expect(fast).toHaveAttribute("aria-pressed", "true")
+    fireEvent.click(fast)
+    expect(getAppSettings().askAiModel).toBe("auto")
+    fireEvent.click(thorough)
+    fireEvent.click(thorough)
+    expect(getAppSettings().askAiModel).toBe("auto")
+    expect(fast).toHaveAttribute("aria-pressed", "true")
   })
 })
 

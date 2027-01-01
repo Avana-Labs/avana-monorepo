@@ -1,6 +1,6 @@
 import { connection } from "next/server"
 import type { Metadata } from "next"
-import { localizedTitle, serverTitleTranslator } from "@/app/lib/i18n/server-title"
+import { missingMarketTitle, serverTitleTranslator } from "@/app/lib/i18n/server-title"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { applyLendPreloadedOverlays, getLendMarketDetailFromConvex } from "@/app/lib/lend-detail/convex-detail"
 import { loadMarketHeroHistory } from "@/app/lib/detail-page/market-hero-history"
@@ -8,6 +8,7 @@ import { preloadDetailQuickStats } from "@/app/lib/detail-page/quick-stats-prelo
 import { readPreloadedQuickStats } from "@/app/lib/detail-page/apply-preloaded-overlays"
 import { marketOfRoute } from "@/app/lib/market-address/route-segments"
 import { NotFoundContent } from "@/app/not-found-content"
+import { sepoliaEarnTwin } from "@/app/lib/lend-detail/sepolia-twin"
 import { LendMarketDetailClientShell } from "./page-client-shell"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
@@ -28,7 +29,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const detail = market.found ? await getLendMarketDetailFromConvex(market.id) : null
   if (!detail)
     return {
-      title: await localizedTitle("Page not found"),
+      title: await missingMarketTitle(market),
       description: "Explore lend market details, supply APY, and available liquidity on Avana.",
     }
   const t = await serverTitleTranslator()
@@ -45,6 +46,11 @@ export default async function LendMarketDetailPage({ params }: PageProps) {
   await connection()
   const market = await marketOfPage(params)
   if (!market.found) {
+    if (market.otherNetwork === "sandbox") {
+      // A Sandbox token Sepolia also lists (USDC): its Sepolia market is offered in place of the Sandbox one.
+      const twin = await sepoliaEarnTwin((await params).token)
+      return <NotFoundContent otherNetwork="sandbox" product="earn" {...(twin ? { twin } : {})} />
+    }
     if (market.otherNetwork) return <NotFoundContent otherNetwork={market.otherNetwork} product="earn" />
     // Rendered, not thrown: the page runs after its loading frame has streamed, where a thrown notFound() fails that
     // boundary (React #419 in the console). The same 404 page shows.

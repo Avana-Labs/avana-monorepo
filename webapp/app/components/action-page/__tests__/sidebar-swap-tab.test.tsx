@@ -126,7 +126,7 @@ describe("a detail page's Swap tab", () => {
     fireEvent.change(screen.getByLabelText("Sell"), { target: { value: "1000" } })
     const toggle = await screen.findByTestId("swap-quote-summary-toggle")
     // One line: conversion · Avana fee · gas.
-    expect(toggle).toHaveTextContent(/^1 USDC = [\d.,]+ ETH\s*·\s*Avana fee \$[\d.,]+(\s*·\s*\$[\d.,]+)?$/)
+    expect(toggle).toHaveTextContent(/^1 USDC = [\d.,]+ ETH\s*·\s*Avana fee \$[\d.,]+(\s*·\s*~ \$[\d.,]+)?$/)
     fireEvent.click(toggle)
     const rows = within(screen.getByTestId("swap-quote-summary-details"))
       .getAllByTestId(/^metric-/)

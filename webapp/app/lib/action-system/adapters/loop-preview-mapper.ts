@@ -258,8 +258,13 @@ const equityUsd = (side: LoopTransactionPreview["before"]) => Math.max(0, side.c
 function powerUsd(preview: LoopTransactionPreview, at: "before" | "after"): number {
   const side = preview[at]
   const health = hfNumber(side.healthFactor)
+  // No debt has no finite health factor: its liquidation value is the collateral × the collateral factor, as the Borrow form reads it, so both sides keep the 1.10 margin.
+  const liquidationUsd =
+    health != null && Number.isFinite(health) && side.debtValueUsd > 0
+      ? health * side.debtValueUsd
+      : side.collateralValueUsd * preview.collateralFactor
   return borrowLimits({
-    liquidationValueUsd: health != null && Number.isFinite(health) ? health * side.debtValueUsd : null,
+    liquidationValueUsd: liquidationUsd,
     debtUsd: side.debtValueUsd,
     borrowPowerUsd: side.collateralValueUsd * preview.collateralFactor - side.debtValueUsd,
     liquidityUsd: null,

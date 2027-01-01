@@ -1,12 +1,10 @@
 import "server-only"
 import { publicConvexClient as convexClient, isNoDeploymentError, type PublicReadClient } from "@/app/lib/convex/server-client"
 import { api } from "@/convex/_generated/api"
-import type { LendConvexSnapshot } from "@/app/lib/lend-system/market-hydration"
+import { lendSnapshotsFromRows, type LendConvexSnapshot } from "@/app/lib/lend-system/market-hydration"
 import { reportServerFetchFailure } from "@/app/lib/detail-page/report-server-fetch-failure"
-import { isUsableConvexPrice } from "@/app/lib/prices/validated-convex-price"
 import { shareMarketRead } from "@/app/lib/detail-page/shared-market-read"
 import { readScopeKey } from "@/app/lib/convex/server-client"
-import { canonicalPriceUsd } from "@/app/lib/prices/canonical"
 
 export type { ConvexSeriesPoint } from "@/app/lib/borrow-system/market-hydration-server"
 export { fetchTokenPrices } from "@/app/lib/borrow-system/market-hydration-server"
@@ -59,39 +57,7 @@ export async function readLendMarketSnapshots(client: PublicReadClient): Promise
     client.query(api.markets.listLendMarketSnapshots, {}),
     client.query(api.prices.getPriceSnapshot, {}),
   ])
-  const priceBySymbol = new Map(
-    priceSnapshot.prices
-      .filter((row) => isUsableConvexPrice(row, Date.now(), priceSnapshot.status.invalidAfterMs))
-      .map((row) => [row.symbol.trim().toLowerCase(), row] as const),
-  )
-  return rows.map((row) => {
-    const price = priceBySymbol.get(row.symbol.trim().toLowerCase())
-    return {
-      slug: row.slug,
-      scope: row.scope,
-      name: row.name,
-      symbol: row.symbol,
-      ...(row.category ? { category: row.category } : {}),
-      ...(row.hubId ? { hubId: row.hubId } : {}),
-      ...(row.hubLabel ? { hubLabel: row.hubLabel } : {}),
-      ...(row.chainId !== undefined ? { chainId: row.chainId } : {}),
-      reserveFactorPct: row.reserveFactorPct,
-      rewardsApyPct: row.rewardsApyPct,
-      // Then the server price seed (layout's loadServerTokenPrices): Sandbox stocks (GOOGL, AAPL…) are priced there but not in the oracle snapshot, and without a price their token amounts read NaN.
-      assetPriceUsd: row.assetPriceUsd ?? price?.priceUsd ?? canonicalPriceUsd(row.symbol),
-      priceUpdatedAt: row.priceUpdatedAt ?? price?.updatedAt,
-      ...(row.assetPriceUsd === undefined ? { usdTotals: true } : {}),
-      suppliedUsd: row.suppliedUsd,
-      borrowedUsd: row.borrowedUsd,
-      availableUsd: row.availableUsd,
-      utilizationPct: row.utilizationPct,
-      supplyApyPct: row.supplyApyPct,
-      ...(typeof (row as { riskPremiumApyPct?: unknown }).riskPremiumApyPct === "number"
-        ? { riskPremiumApyPct: (row as { riskPremiumApyPct: number }).riskPremiumApyPct }
-        : {}),
-      borrowAprPct: row.borrowAprPct,
-    }
-  })
+  return lendSnapshotsFromRows(rows, priceSnapshot)
 }
 
 /** Each Lend market's supply APY (percent) for the last 24 hours, hourly, by slug. Empty when unreachable. */

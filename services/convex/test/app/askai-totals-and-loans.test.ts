@@ -47,6 +47,31 @@ describe("Earn totals", () => {
   })
 })
 
+describe("the Borrow page's Collateral pledged", () => {
+  const borrow = (name: string, rest: Partial<Row> = {}): Row => ({ kind: "borrow", name, slug: `a:${name.toLowerCase()}`, spoke: "Uniswap v4", borrowApyPct: 4, listSuppliedUsd: 40_130_000, ...rest })
+
+  it("gives the header's total, never a sum of the rows", () => {
+    const rows = [borrow("USDC", { collateral: "USDC / USDT", pledgedUsd: 1_000_000 }), borrow("GHO")]
+    const { note } = compactMarketContext(pageMarketsAnswer(rows, "What is the total collateral pledged?")) as { note: string[] }
+    expect(String(note)).toContain("$40,130,000 of collateral pledged")
+    expect(String(note)).toMatch(/never add up the rows' pledgedUsd/)
+    expect(note.every((line) => line.length <= 1_200)).toBe(true)
+    expect(standingContext({ ...BASE, markets: rows }).borrowTotals).toContain("$40,130,000 of collateral pledged")
+  })
+
+  it("is left out when the rows carry no total", () => {
+    const rows = [borrow("USDC", { listSuppliedUsd: undefined })]
+    expect(String(pageMarketsAnswer(rows, "What is the total collateral pledged?").note)).not.toMatch(/collateral pledged/)
+    expect(standingContext({ ...BASE, markets: rows })).not.toHaveProperty("borrowTotals")
+  })
+
+  it("is asked of the markets, and the asker's own of their position", () => {
+    for (const ask of ["What's the weather, and what is the total collateral pledged?", "how much collateral is pledged on Borrow?"])
+      expect(routeAskAITurn(ask).tools).toEqual(["search_markets"])
+    expect(routeAskAITurn("what is my total collateral pledged?").tools).not.toEqual(["search_markets"])
+  })
+})
+
 describe("the best Earn rate", () => {
   it("ranks by the base APY and the premium together, and states the total", () => {
     const answer = pageMarketsAnswer([earn("USDC", 2.42, 0.55), earn("AAVE", 2.41, 0.98)], "best deposit APY")

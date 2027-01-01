@@ -338,7 +338,7 @@ export function ActionAmountCard({
 
   const amountRow = (
     <div className="mt-1.5 flex items-center justify-between gap-3 max-[360px]:flex-col max-[360px]:items-start">
-      {readOnly ? (
+      {readOnly && !loading ? (
         <div
           ref={fit.containerRef}
           className={cn("relative min-w-0 flex-1 overflow-hidden", holdInputHeight && "flex min-h-10 items-center")}
@@ -423,7 +423,12 @@ export function ActionAmountCard({
               // Deterministic across SSR/client: the options are a role="listbox" in both the desktop popover and the mobile sheet, so don't key this off the client-only viewport query (that caused a hydration mismatch).
               aria-haspopup={!gated && !useDialogPicker ? "listbox" : undefined}
               aria-expanded={!gated && !useDialogPicker ? menuOpen : undefined}
-              aria-label={t("Change asset, current {asset}").replace("{asset}", assetLabel)}
+              // No token picked yet: the pill's own words ("Select token"), never "current Asset".
+              aria-label={
+                isAssetPlaceholder
+                  ? displayAssetLabel
+                  : t("Change asset, current {asset}").replace("{asset}", assetLabel)
+              }
               disabled={(readOnly && !allowAssetSwitchWhenReadOnly) || (gated && !gatedClickable)}
               className={cn(
                 assetPillClass({ empty: isAssetPlaceholder && !borrowSymbol, locked: gated }),

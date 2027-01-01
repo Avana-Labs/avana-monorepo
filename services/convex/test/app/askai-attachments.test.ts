@@ -62,13 +62,31 @@ describe("Ask AI file types", () => {
 })
 
 describe("no stored file runs in a browser", () => {
-  it("stores HTML and XML as plain text, so opening one shows its source; the model reads it the same", () => {
-    expect(askAIFileTypeFor("page.html", "text/html")).toBe("text/plain")
-    expect(askAIFileTypeFor("PAGE.HTM", "")).toBe("text/plain")
+  it("stores XML as plain text, so opening one shows its source; the model reads it the same", () => {
     expect(askAIFileTypeFor("feed.xml", "application/xml")).toBe("text/plain")
-    expect(askAIFileTypeFor("pasted", "text/html")).toBe("text/plain")
-    expect(askAIFileTypeFor("pasted", "application/xhtml+xml")).toBe("text/plain")
     expect(askAIFileTypeFor("logo.svg", "image/svg+xml")).toBeNull()
+  })
+
+  it("takes no page or script a computer runs when it is opened", () => {
+    for (const [name, type] of [
+      ["page.html", "text/html"],
+      ["PAGE.HTM", ""],
+      ["pasted", "text/html"],
+      ["pasted", "application/xhtml+xml"],
+      ["run.bat", ""],
+      ["run.ps1", ""],
+      ["run.vbs", "text/vbscript"],
+      ["run.sh", "application/x-sh"],
+      ["run.bash", ""],
+      ["run.zsh", ""],
+    ])
+      expect(askAIFileTypeFor(name!, type!)).toBeNull()
+    // Images, PDFs, tables, text and office documents are still taken.
+    expect(askAIFileTypeFor("chart.png", "image/png")).toBe("image/png")
+    expect(askAIFileTypeFor("statement.pdf", "")).toBe("application/pdf")
+    expect(askAIFileTypeFor("trades.csv", "")).toBe("text/csv")
+    expect(askAIFileTypeFor("notes.txt", "")).toBe("text/plain")
+    expect(askAIFileTypeFor("report.docx", "")).toBe("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
   })
 
   it("never lists a type a browser runs, so the server refuses one and the sweep deletes it", () => {

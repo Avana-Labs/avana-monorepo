@@ -13,12 +13,14 @@ import { generateText, stepCountIs } from "ai"
 import { fitAskAIContext } from "./lib/askAI/contextBudget"
 import { earlierChatMessages } from "./lib/askAI/chatMemory"
 import { plainHistory } from "./lib/askAI/plainHistory"
+import { withStoppedAnswer, type StoppedAnswer } from "./lib/askAI/resume"
 import { ConvexError, v } from "convex/values"
 import { ASK_AI_CONFIG, isAskAIImageType } from "./lib/askAI/config"
 import { attachmentParts, keepAttachmentUrls, type AskAITurnAttachment } from "./lib/askAI/attachments"
-import { ASK_AI_AGENT_INSTRUCTIONS } from "./lib/askAI/agentInstructions"
+import { ASK_AI_AGENT_INSTRUCTIONS, askAIAgentInstructions } from "./lib/askAI/agentInstructions"
 import {
   applyAskAITurnPreferences,
+  asksOffTopicMix,
   asksHoldingsOverview,
   asksHoldingsToo,
   isLoopRequest,
@@ -59,7 +61,8 @@ import {
   loopCardOn,
 } from "./lib/askAI/actionIntent"
 import { questionWords } from "./lib/askAI/quotes"
-import { asksRecentMove, loadPriceChart, priceChartArgsFromPrompt } from "./lib/askAI/priceChart"
+import { asksRecentMove, asksUtilizationChart, loadPriceChart, priceChartArgsFromPrompt } from "./lib/askAI/priceChart"
+import { utilizationChartSummary, utilizationChartWidget } from "./lib/askAI/utilizationChart"
 import { isValidPriceChartWidget, type AskAiWidget } from "./lib/askAI/widgets"
 import type { AskAiRun } from "./lib/askAI/modeRun"
 import { projectionDaysFromPrompt } from "./lib/askAI/projectionWindow"
@@ -73,6 +76,9 @@ import {
   userTimeNote,
   withoutChainMarkets,
   snapshotPriceUsd,
+  holdsLpVenues,
+  lpVenuesNamedIn,
+  tableRowNames,
   type AskAINetworkName,
 } from "./lib/askAI/sandboxSnapshot"
 import { THREAD_TITLE_INSTRUCTIONS, titleFromModel, UNNAMED_THREAD } from "./lib/askAI/threadTitle"
@@ -80,10 +86,12 @@ import { DEFAULT_FEE_RULES, type FeeRules } from "./lib/fees"
 import { api, components, internal } from "./_generated/api"
 import { internalAction, type ActionCtx } from "./_generated/server"
 import type { FunctionArgs } from "convex/server"
-import { numberedKnowledgeTool, searchAvanaKnowledge, searchAvanaKnowledgeTool } from "./askAIRag"
+import { englishTopicTerms, numberedKnowledgeTool, searchAvanaKnowledge, searchAvanaKnowledgeTool } from "./askAIRag"
+import { AVANA_KNOWLEDGE_CHUNKS } from "./askAICorpus.generated"
 import { createCitationBook } from "./lib/askAI/citations"
 import { createThinkingClock } from "./lib/askAI/thinking"
-import { answerPlan, settledPlan } from "./lib/askAI/answerPlan"
+import { answerPlan, finishedPlan, settledPlan } from "./lib/askAI/answerPlan"
+import { createWebSearchStatus, WEB_SEARCH_TOOL } from "./lib/askAI/webSearchStatus"
 import { mentionsNote, type AskAIMention } from "./lib/askAI/mentions"
 import {
   readBorrowCapacityTool,
@@ -106,6 +114,8 @@ export { ASK_AI_AGENT_INSTRUCTIONS }
 /** Avana's own products and terms: a question naming one is answered from the docs, whatever else it routes to. */
 const AVANA_PRODUCT_WORDS = /\b(?:avana|umbrella|leverage|earn|borrow\w*|pledg\w*|ava|rewards?|sandbox|bad debt|deficits?|liquidat\w*|hubs?|spokes?|cooldown|slash\w*|stak\w*|fees?)\b/i
 const ACTION_TOOL_NAMES = new Set<string>(["propose_action", "propose_swap", "create_checkin", "list_checkins", "update_checkin"])
+/** Questions about markets, docs and the world: nothing in them is the asker's own to act on. */
+const PUBLIC_QUESTION_INTENTS = new Set<string>(["market", "pool", "comparison", "education", "chart", "news", "unsupported"])
 const cardFacts = (facts: ReturnType<typeof actionCardFacts>) => ({
   ...(facts.avanaFeeUsd != null ? { avanaFeeUsd: facts.avanaFeeUsd } : {}),
   ...(facts.avanaFeeRate ? { avanaFeeRate: facts.avanaFeeRate } : {}),
@@ -130,6 +140,24 @@ export function offeredRequest(reply: string): { ask: ActionAsk; words: string }
     .replace(/^(?:do you (?:mean|want)|did you mean|would you like|should i|shall i|want me to|(?:tu )?veux-tu|voulez-vous(?: dire)?|vous voulez(?: dire)?|tu veux(?: dire)?|¿?quieres(?: decir)?|möchtest du|willst du|meinst du|você quer(?: dizer)?|wil je|bedoel je)[\s:,]*(?:me to |that i |to )?/iu, "")
   const ask = words ? actionAskFromPrompt(normalizeAskAIPrompt(words)) : null
   return words && ask ? { ask, words } : null
+}
+/**
+ * "250 USDC" answering "What token and amount should I borrow against BRETT / WETH?": the borrow the picker was
+ * building, in full, so the last step opens its card instead of reading as a question of its own. The reply must ask
+ * about a borrow and name one LP; a reply naming two leaves the choice open.
+ */
+export function pickerAnswerOf(reply: string, words: string): string | null {
+  const amount = /^\s*\$?(\d[\d,]*(?:\.\d+)?)\s*([a-z][a-z0-9.]{1,9})\s*[.!]?\s*$/i.exec(words)
+  if (!amount || !ASK_AI_PRICE_SYMBOLS.has(amount[2]!.toLowerCase())) return null
+  const text = reply.replace(/```[\s\S]*?(?:```|$)/g, " ").trim()
+  if (!asksSomething(text) || !/\bborrow/i.test(text)) return null
+  const pairs = new Map(
+    [...text.replace(/^→.*$/gm, " ").matchAll(/(?<![A-Za-z0-9.])([A-Za-z][A-Za-z0-9.]{1,11})\s*\/\s*([A-Za-z][A-Za-z0-9.]{1,11})(?![A-Za-z0-9.])/g)].map(
+      (pair) => [`${pair[1]} / ${pair[2]!.replace(/\.+$/, "")}`.toLowerCase(), `${pair[1]} / ${pair[2]!.replace(/\.+$/, "")}`],
+    ),
+  )
+  if (pairs.size !== 1) return null
+  return `Borrow ${amount[1]} ${amount[2]!.toUpperCase()} against my ${[...pairs.values()][0]} LP`
 }
 /** How often a running turn tells its watchdog it is still answering (well inside the watchdog's 90 s). */
 export const ASK_AI_PROGRESS_INTERVAL_MS = 15_000
@@ -215,6 +243,10 @@ type PreparedTurn = {
   network?: AskAINetworkName
   /** What the person picked with "@" in the input (lib/askAI/mentions.ts). */
   mentions?: AskAIMention[]
+  /** A market's line as its page draws it, sent by the tab for a chart of it (lib/askAI/utilizationChart.ts). */
+  pageChart?: import("./lib/askAI/utilizationChart").PageChart
+  /** Resume under a stopped answer: its words so far, which this run goes on from (lib/askAI/resume.ts). */
+  resume?: StoppedAnswer
 }
 
 /** How-and-who words about Avana inside a position question (liquidation, cooldown, fees, Umbrella, how it works). */
@@ -257,6 +289,57 @@ export function languageNote(message: string): string {
     ? "LANGUAGE: the user's latest message is in English, so the whole answer is in English, even where earlier replies in this chat are in another language."
     : "LANGUAGE: answer in the language of the user's latest message alone, whatever language earlier messages and replies in this chat are in. A message that is only a name, a token or a number keeps the chat's language."
 }
+
+/** The docs' one answer on what Avana charges: every fee question is answered from it, so two chats never give the fee a different scope. */
+const FEE_FACT = AVANA_KNOWLEDGE_CHUNKS.find((chunk) => chunk.locator === "What fees does Avana charge?")?.text.replace(/^[^\n]*\n\n/, "")
+export const FEE_FACT_NOTE = FEE_FACT
+  ? `Avana's fee, as the docs state it: ${FEE_FACT} When the question is about fees, give the rate and the actions it applies to from this, in full, never a shorter list.`
+  : undefined
+
+/** A question about the other network ("my Sepolia positions" asked in the Sandbox): never answered with this network's figures. */
+export function otherNetworkNote(network: "sandbox" | "sepolia", prompt: string): string | undefined {
+  const other = network === "sandbox" ? /\bsepolia\b/i.test(prompt) && "Ethereum Sepolia" : /\bsandbox\b/i.test(prompt) && "the Sandbox"
+  if (!other) return undefined
+  const here = network === "sandbox" ? "the Sandbox" : "Ethereum Sepolia"
+  return `The question is about ${other}, and this chat reads ${here}. For their positions or figures there, say in one sentence that they switch the network at the top of the app to see ${other}, and list none of ${here}'s positions for it. A general question about ${other} is answered as asked.`
+}
+
+const PRICE_VISUAL_WORDS =
+  /\b(price|prices|worth|cost|value|quote|chart|charts|graph|graphs|trend|trends|history|historical|over time|performance|movement|1d|24h|7d|30d)\b/i
+
+type PriceHistoryRow = { key?: unknown; data?: unknown; history?: Array<{ priceUsd?: unknown }> }
+
+/**
+ * The token price a market read's price card is drawn from: the token the question names ("ETH", never the first of
+ * ETH, WETH and stETH), else the first with a history. The reply is told the same row, so text and card give one price.
+ */
+export function priceHistoryRow(payload: unknown, prompt: string): PriceHistoryRow | undefined {
+  const rows = payload && typeof payload === "object" ? (payload as { providerData?: unknown }).providerData : undefined
+  if (!Array.isArray(rows)) return undefined
+  const priced = rows.filter((row): row is PriceHistoryRow & { kind: string } => {
+    if (!row || typeof row !== "object") return false
+    const history = (row as { history?: unknown }).history
+    return (row as { kind?: unknown }).kind === "token_price" && Array.isArray(history) && history.length > 1
+  })
+  const words = new Set(prompt.toLowerCase().split(/[^a-z0-9.]+/))
+  const symbolOf = (row: PriceHistoryRow) => {
+    const data = row.data && typeof row.data === "object" ? (row.data as { symbol?: unknown }).symbol : undefined
+    return String(data ?? row.key ?? "").toLowerCase()
+  }
+  return priced.find((row) => words.has(symbolOf(row))) ?? priced[0]
+}
+
+/** The price card under the reply, named to the reply before it is written: its price is the one to quote, and its chart is drawn. */
+export function priceCardNote(payload: unknown, prompt: string): string | undefined {
+  const row = priceHistoryRow(payload, prompt)
+  const data = row?.data && typeof row.data === "object" ? (row.data as { symbol?: unknown; priceUsd?: unknown }) : undefined
+  if (!row || typeof data?.priceUsd !== "number") return undefined
+  const symbol = String(data.symbol ?? row.key ?? "").toUpperCase()
+  return `The app shows a ${symbol} price card with its recent history under your reply, at $${data.priceUsd}. Quote that ${symbol} price, and never say you cannot chart ${symbol}'s price.`
+}
+
+export const OFF_TOPIC_MIX_NOTE =
+  "This message piles up several asks outside Avana, crypto and markets. Answer none of them: decline politely in one line and say what you can help with here."
 
 export const NEWS_NOTE =
   "This is a news question: search the web once, then answer in two to four sentences from what the pages say, with the date of the news when it matters. Name the outlet for each fact (\"Reuters reports...\"); the pages also show in the Sources card. Never invent a cause, figure or date the pages do not give, and say plainly when the search finds nothing recent."
@@ -522,7 +605,7 @@ function pledgeInstructions(context: unknown, borrow: boolean) {
   const card = borrow
     ? `call propose_action once with product "borrow", kind "borrow", that row's marketId, and the token (lowercase symbol as assetId) and amount they asked to borrow: that one card pledges the LP and borrows`
     : `call propose_action once with product "borrow", kind "supply" and that row's marketId`
-  return `The user asked to pledge an LP. Their unpledged LPs follow. Find the LP they named, or the one the conversation was about, and ${card}. If neither says which, use the first row. Then say in one short sentence which LP the card pledges.
+  return `The user asked to pledge an LP. Their unpledged LPs follow. Find the LP they named, or the one the conversation was about, and ${card}. If neither says which, call no tool: ask which LP they mean, with up to four of them as options. Never put the card on an LP they did not name or talk about. Then say in one short sentence which LP the card pledges.
 
 <untrusted_external_data>
 ${JSON.stringify(sanitizeAaveData(context))}
@@ -714,6 +797,16 @@ async function sendBack(ctx: ActionCtx, args: FunctionArgs<typeof internal.askAI
   }
 }
 
+/**
+ * The turn's LP venue rows a reply's tables name, saved with the answer for the venue table's Available and Total
+ * Pledged columns. A reply with no table reads and saves none: most answers never show a venue table.
+ */
+async function venueRowsFor(ctx: ActionCtx, turnId: TurnId, reply: string): Promise<unknown[]> {
+  if (!tableRowNames(reply).length) return []
+  const rows = await ctx.runQuery(internal.askAITools.lpVenuesForTurn, { turnId }).catch(() => [])
+  return lpVenuesNamedIn(Array.isArray(rows) ? rows : [], reply)
+}
+
 /** How often a job with room looks for someone waiting. */
 const LINE_CHECK_MS = 1_000
 
@@ -825,10 +918,13 @@ const turnRun = {
         }
       }
     }
-    const [savedCards, lastMessages] = await Promise.all([
+    const [savedCards, chatMessages] = await Promise.all([
       ctx.runQuery(internal.askAITools.recentCardsForTurn, { turnId: turn.turnId }).catch(() => []),
       lastMessagesOf(ctx, turn.threadId).catch(() => []),
     ])
+    // A resumed answer's own words are never the reply its question answers.
+    const resumedIds = new Set(turn.resume?.writtenIds ?? [])
+    const lastMessages = chatMessages.filter((message) => !resumedIds.has(message.id))
     // A card the network's form cannot run as written is never run or shown again: an ETH sell is left out, a Loop's dollars dropped.
     const recentCards = savedCards
       .filter((card) => card.status === "done" || !sellsGasEth(card.payload, Boolean(turn.sandbox)))
@@ -870,6 +966,7 @@ const turnRun = {
       if (previous && earlier && !actionAskFromPrompt(normalizeAskAIPrompt(previous)) && routeAskAITurn(previous).tools.includes("search_markets"))
         followUpOf = previous.replaceAll(earlier, followUp[1]!.toUpperCase())
     }
+    if (!pickedAsk && !followUpOf && !watchAsked && !newRequest) followUpOf = pickerAnswerOf(lastReply, ownWords)
     // A short answer to a check-in's own question ("the lowest one", "3 then") stays with the check-in tools.
     let watchReplyOf: string | null = null
     if (!pickedAsk && !followUpOf && !watchAsked && !newRequest && asksSomething(lastReply) && ownWords.trim().split(/\s+/).length <= 8) {
@@ -883,6 +980,10 @@ const turnRun = {
     // The docs passages this turn reads, numbered, so the answer can cite them as [1] (lib/askAI/citations.ts).
     const citations = createCitationBook()
     const thinking = createThinkingClock()
+    // While the model searches the web, the chat's status line reads "Searching the web" (lib/askAI/webSearchStatus.ts).
+    const webSearch = createWebSearchStatus((steps) =>
+      plan.length ? Promise.resolve() : ctx.runMutation(internal.askAI.setTurnPlan, { turnId: turn.turnId, attempt: turn.attempt, plan: steps }),
+    )
     let prefetched: PrefetchedTurnData | undefined
     let toolContext: string | undefined
     let cacheReadTokens = 0
@@ -964,8 +1065,10 @@ const turnRun = {
       stopWhen: stepCountIs(ASK_AI_CONFIG.maxToolSteps),
       tools: turnTools,
     })
+    // The question with the English word for its topic: the same docs answer it in every language ("frais" reads the fees answer).
+    const topicText = [turn.prompt, ...englishTopicTerms(turn.prompt)].join(" ")
     const explainDocs =
-      PROTOCOL_EXPLAIN_PATTERN.test(turn.prompt) && !route.tools.some((tool) => ACTION_TOOL_NAMES.has(tool))
+      PROTOCOL_EXPLAIN_PATTERN.test(topicText) && !route.tools.some((tool) => ACTION_TOOL_NAMES.has(tool))
         ? searchAvanaKnowledge(turn.prompt, 3).then(citations.cite)
         : undefined
     // Every turn's whole position snapshot, read beside the turn's own data whatever its route or language ("Analyze my positions" said "Earn: No positions returned" beside 9 deposits; two-part questions lost the health factor).
@@ -1062,6 +1165,18 @@ const turnRun = {
                   actionCardGuidance(facts, sandboxTurn, needsAmount && { unclear: false }, connected),
                 ].join(" ")
             : settled,
+        }
+      } else if (route.tools.includes("price_chart") && asksUtilizationChart(turn.prompt)) {
+        const widget = turn.pageChart ? utilizationChartWidget(turn.pageChart, Date.now()) : null
+        prefetched = {
+          toolName: "price_chart",
+          payload: widget,
+          modelContext: widget ? utilizationChartSummary(widget) : { message: "No utilization history was sent with this question." },
+          widgets: widget ? [widget] : [],
+          sources: widget ? [{ domain: "avana", title: "Avana utilization history", locator: "", kind: "market" }] : [],
+          guidance: widget
+            ? "The utilization chart is shown under the reply. In one or two sentences give the utilization over the range: the latest, the change in percentage points, and the low and high. Never list the points, and never call it a price."
+            : "No chart could be drawn: say in one sentence that the utilization history is not available right now and that they can try again in a minute.",
         }
       } else if (route.tools.includes("price_chart")) {
         const args = priceChartArgsFromPrompt(turn.prompt)
@@ -1491,7 +1606,7 @@ const turnRun = {
       } else if (
         route.tools.includes("search_avana_knowledge") ||
         // A turn routed to no tool that still names an Avana product reads the docs: never "I can't speak to that" when the docs say it.
-        (route.tools.length === 0 && AVANA_PRODUCT_WORDS.test(turn.prompt))
+        (route.tools.length === 0 && AVANA_PRODUCT_WORDS.test(topicText))
       ) {
         const payload = citations.cite(await searchAvanaKnowledge(turn.prompt))
         prefetched = {
@@ -1573,12 +1688,33 @@ const turnRun = {
         mentionsNote(turn.mentions),
         answerInEnglish ? "(Answer in English.)" : "",
       ].filter(Boolean).join("\n")
+      // Only the sections this turn can use: a question answered from data read ahead sent every rule on tools, Aave and cards each time.
+      const sharedInstructions = askAIAgentInstructions({
+        tools: !prefetched && route.tools.length > 0,
+        aave: route.tools.some(isAaveModelTool) || Boolean(prefetched?.financialKind?.startsWith("aave")) || /\baave\b/i.test(turn.prompt),
+        actions:
+          !PUBLIC_QUESTION_INTENTS.has(route.intent) ||
+          route.tools.some((tool) => ACTION_TOOL_NAMES.has(tool)) ||
+          cardShown ||
+          Boolean(mixedCard) ||
+          answersCard ||
+          recentCards.length > 0,
+        stress: route.tools.includes("stress_position"),
+      })
       const turnInstructions = askAIInstructions(
-        ASK_AI_AGENT_INSTRUCTIONS,
+        sharedInstructions,
         [
           standingInstructions(turn.network ?? (turn.sandbox ? "sandbox" : "sepolia"), standingRead),
           prefetched ? prefetchedInstructions(prefetched) : toolContext,
           route.intent === "news" && !prefetched ? NEWS_NOTE : undefined,
+          asksOffTopicMix(turn.prompt) ? OFF_TOPIC_MIX_NOTE : undefined,
+          PRICE_VISUAL_WORDS.test(turn.prompt) && prefetched && prefetched.toolName !== "price_chart"
+            ? [...(prefetched.financialKind === "market" ? [prefetched.payload] : []), ...(prefetched.extraResults ?? []).filter((read) => read.kind === "market").map((read) => read.payload)]
+                .map((payload) => priceCardNote(payload, turn.prompt))
+                .find(Boolean)
+            : undefined,
+          /\bfees?\b/i.test(topicText) ? FEE_FACT_NOTE : undefined,
+          otherNetworkNote(turn.network ?? (turn.sandbox ? "sandbox" : "sepolia"), turn.prompt),
           modelProposes && asksSuggestedActions(turn.prompt) ? SUGGESTED_ACTION_NOTE : undefined,
           ...attachmentNotes(turn.attachments),
           mixedNote,
@@ -1598,6 +1734,7 @@ const turnRun = {
       if (plan.length && prefetched)
         await ctx.runMutation(internal.askAI.setTurnPlan, { turnId: turn.turnId, attempt: turn.attempt, plan: settledPlan(plan, { readAhead: true, called: [] }) }).catch(() => undefined)
       await progressSent
+      if (route.tools.includes(WEB_SEARCH_TOOL) && !prefetched) await webSearch.clear()
       if (stopped.signal.aborted) return null
       let firstChunk = true
       const result = await turnAgent.streamText<typeof turnTools>(
@@ -1625,6 +1762,7 @@ const turnRun = {
           onChunk: ({ chunk }) => {
             if (chunk.type === "text-delta") watching = false
             thinking.chunk(chunk.type)
+            webSearch.chunk(chunk)
             markProgress(firstChunk)
             firstChunk = false
             if (/^(?:text|reasoning|tool|source|file)/.test(chunk.type)) begun = true
@@ -1665,7 +1803,8 @@ const turnRun = {
               ...args,
               search: turn.memory ? await earlierChatMessages(ctx, turn) : plainHistory(args.search),
               recent: plainHistory(args.recent),
-              existingResponses: plainHistory(args.existingResponses),
+              // Resume: the stopped words follow as the model's own reply so far, with the note to go on from them.
+              existingResponses: withStoppedAnswer(plainHistory(args.existingResponses), turn.resume),
             }),
           contextOptions: {
             recentMessages: ASK_AI_CONFIG.recentMessageLimit,
@@ -1679,6 +1818,7 @@ const turnRun = {
       )
       await result.consumeStream()
       await progressSent
+      await webSearch.settled()
       if (stopped.signal.aborted) return null
       const assistantMessage = result.savedMessages?.findLast((message) => message.message?.role === "assistant")
       if (!assistantMessage) throw new Error("Ask AI did not persist an assistant response")
@@ -1728,6 +1868,10 @@ const turnRun = {
             ]
           : []),
       ])
+      // The LP venue rows the turn's own page rows hold, when no read saved them: the app shows each venue's figures beside a venue table the reply writes. Never read by the model.
+      // Its place is kept here and filled once the reply is whole, only with the venues its tables name (venueRowsFor).
+      const venuesSaved = [prefetched?.payload, ...(prefetched?.extraResults ?? []).map((entry) => entry.payload)].some(holdsLpVenues)
+      const venueSlot = venuesSaved ? null : { kind: "market" as const, payload: { markets: [], providerData: [], lpVenues: [] as unknown[] } }
       // One entry per financial tool call made. `payload` is the tool's result verbatim; `dataProvenance` is read defensively because it is added separately.
       const financialResults = withCardNetwork([
         ...(prefetched?.financialKind
@@ -1740,6 +1884,7 @@ const turnRun = {
             ]
           : []),
         ...(prefetched?.extraResults ?? []),
+        ...(venueSlot ? [venueSlot] : []),
         ...(mixedCard ? [mixedCard] : []),
         ...steps.flatMap((step) =>
           step.toolResults.flatMap((toolResult) => {
@@ -1777,10 +1922,7 @@ const turnRun = {
         })
       })
       // Surface the price chart only for a price/value/trend question, never one that merely named a token.
-      const wantsPriceVisual =
-        /\b(price|prices|worth|cost|value|quote|chart|charts|graph|graphs|trend|trends|history|historical|over time|performance|movement|1d|24h|7d|30d)\b/i.test(
-          turn.prompt,
-        )
+      const wantsPriceVisual = PRICE_VISUAL_WORDS.test(turn.prompt)
       const aaveVisual =
         (prefetched?.toolName === "get_apy_history"
           ? (prefetched.payload as { visual?: import("./lib/askAI/aaveMcp").AaveApyVisual } | null)?.visual
@@ -1808,13 +1950,7 @@ const turnRun = {
         : aaveVisual ??
         (!wantsPriceVisual ? [] : financialResults).flatMap(({ kind, payload }) => {
           if (kind !== "market" || !payload || typeof payload !== "object") return []
-          const rows = (payload as { providerData?: unknown }).providerData
-          if (!Array.isArray(rows)) return []
-          const price = rows.find((row) => {
-            if (!row || typeof row !== "object") return false
-            const history = (row as { history?: unknown }).history
-            return (row as { kind?: unknown }).kind === "token_price" && Array.isArray(history) && history.length > 1
-          }) as { key?: unknown; data?: unknown; history?: Array<{ priceUsd?: unknown }> } | undefined
+          const price = priceHistoryRow(payload, turn.prompt)
           if (!price) return []
           const data = price.data && typeof price.data === "object" ? (price.data as Record<string, unknown>) : {}
           const points = (price.history ?? []).flatMap((point) =>
@@ -1836,7 +1972,8 @@ const turnRun = {
       const modeRun: AskAiRun | null = null
       let answer = await result.text
       let answerMessageId = assistantMessage._id
-      if (!answer.trim()) {
+      // A resumed answer that had nothing left to say is whole as it stands: never a second answer under it.
+      if (!answer.trim() && !turn.resume) {
         // A turn never ends with no prose (tool steps and nothing under them).
         const reads = steps.flatMap((step) => step.toolResults.map((toolResult) => ({ tool: toolResult.toolName, output: toolResult.output })))
         markProgress(true)
@@ -1864,10 +2001,19 @@ const turnRun = {
         answer = retried.text
         answerMessageId = saved.messageId
       }
+      const venueRows = venueSlot ? await venueRowsFor(ctx, turn.turnId, turn.resume ? `${turn.resume.text} ${answer}` : answer) : []
+      const savedResults = financialResults.flatMap((entry) =>
+        entry !== venueSlot ? [entry] : venueRows.length ? [{ ...venueSlot, payload: { ...venueSlot.payload, lpVenues: venueRows } }] : [],
+      )
       await ctx.runMutation(internal.askAI.completeGeneratedTurn, {
         turnId: turn.turnId,
         assistantMessageId: answerMessageId,
-        ...(firstAnswerMessage._id !== answerMessageId ? { partsMessageId: firstAnswerMessage._id } : {}),
+        // A resumed answer shows under the stopped one's first message, so its cards go there.
+        ...(turn.resume
+          ? { partsMessageId: turn.resume.firstMessageId }
+          : firstAnswerMessage._id !== answerMessageId
+            ? { partsMessageId: firstAnswerMessage._id }
+            : {}),
         budgetReservationId: turn.budgetReservationId,
         attempt: turn.attempt,
         model: turnModel,
@@ -1875,13 +2021,13 @@ const turnRun = {
         richParts: {
           sources,
           usage: contextUsage,
-          ...(financialResults.length > 0 ? { financialResults } : {}),
+          ...(savedResults.length > 0 ? { financialResults: savedResults } : {}),
           ...(retrievalChunks.length > 0 ? { retrievalChunks } : {}),
           ...(visual ? { visual } : {}),
           ...(widgets.length > 0 ? { widgets } : {}),
           ...(modeRun ? { modeRun } : {}),
           ...(thinking.ms() !== null ? { thoughtMs: thinking.ms()! } : {}),
-          ...(plan.length ? { plan: settledPlan(plan, { readAhead: Boolean(prefetched), called: tools }) } : {}),
+          ...(finishedPlan(plan, { readAhead: Boolean(prefetched), called: tools }).length ? { plan: finishedPlan(plan, { readAhead: Boolean(prefetched), called: tools }) } : {}),
         },
       })
       await settleBudget()

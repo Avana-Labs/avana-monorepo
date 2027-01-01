@@ -101,8 +101,8 @@ describe("the holdings card", () => {
     expect(rows).toEqual([
       ["GHO", "Umbrella"],
       ["GHO", "Wallet"],
-      ["USDC / GHO", "Wallet LP"],
-      ["USDC / USDT", "Wallet LP"],
+      ["USDC / GHO", "Wallet LP · Uniswap v3"],
+      ["USDC / USDT", "Wallet LP · Uniswap v3"],
       ["33 more LPs", "Wallet LP"],
     ])
     expect(card?.rows?.at(-1)?.cells.at(-1)).toBe("$35,900.00")

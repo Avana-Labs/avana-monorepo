@@ -94,9 +94,23 @@ describe("AskAIPageClient rich parts", () => {
       expect(timestamp).toHaveClass("px-2", "py-1.5")
       expect(timestamp).not.toHaveClass("pr-2", "mt-1.5")
     }
-    // The question's time takes no line of its own and shows on hover, as the answer's copy, rating and time do.
+    // The question's time takes no line of its own and shows on hover; the answer's copy, rating and time stay in view.
     expect(timestamps[0]).toHaveClass("absolute", "opacity-0", "group-hover/msg:opacity-100")
-    expect(screen.getByTestId("ask-ai-message-actions")).toHaveClass("opacity-0", "group-hover/msg:opacity-100", "group-focus-within/msg:opacity-100")
+    const actions = screen.getByTestId("ask-ai-message-actions")
+    expect(actions).not.toHaveClass("opacity-0")
+    expect(actions).toHaveClass("gap-0", "text-[#8f8f8f]")
+    // An answer read from history shows its row as it is; only one written on this page fades in.
+    expect(actions).not.toHaveClass("animate-in")
+    // The answer starts 52 px under the question's bubble: the list's 24 px gap and its own 28 px.
+    expect(document.querySelector("[data-ask-ai-answer]")).toHaveClass("mt-7")
+    // Its words a step smaller (14.5/24) and lighter, bold one step over them at the body's weight.
+    expect(document.querySelector("[data-ask-ai-answer]")).toHaveClass("text-[14.5px]", "leading-6")
+    expect(document.querySelector("[data-ask-ai-answer] .aui-md")).toHaveClass("[&_strong]:font-normal")
+    // 32 px round buttons with 20 px icons.
+    for (const button of Array.from(actions.querySelectorAll("button"))) {
+      expect(button).toHaveClass("size-8", "rounded-full", "hover:bg-black/5")
+      expect(button.querySelector("svg")).toHaveClass("size-5")
+    }
   })
 
   const portfolioPayload = {
@@ -134,7 +148,8 @@ describe("AskAIPageClient rich parts", () => {
     renderPortfolioAnswer(
       "What is my exact net value and the three canonical component values? Show the numbers that reconcile to the total.",
     )
-    expect(screen.getByText("Your net value is $753,687.87.")).toBeInTheDocument()
+    // The amount sits in its own span, so it can follow the picked currency.
+    expect(screen.getByText((_, node) => node?.tagName === "P" && node.textContent === "Your net value is $753,687.87.")).toBeInTheDocument()
     expect(screen.queryByRole("region", { name: "Your Avana portfolio" })).toBeNull()
   })
 
@@ -196,7 +211,9 @@ describe("AskAIPageClient rich parts", () => {
     const chart = screen.getByRole("img", { name: "WETH price: $4,321.12" })
     expect(chart).toBeInTheDocument()
     expect(chart.querySelector("path")).not.toBeInTheDocument()
-    expect(screen.getByText("ETH is $4,321.")).toBeInTheDocument()
+    // The sentence carries ETH's icon in front of the name, so it reads across a few elements.
+    expect(screen.getByText((_, element) => element?.tagName === "P" && element.textContent === "ETH is $4,321.")).toBeInTheDocument()
+    expect(screen.getAllByTestId("ask-ai-token")[0]).toHaveTextContent("ETH")
   })
 
   it("renders lending markets (APY + TVL) and drops the redundant lone price row", () => {

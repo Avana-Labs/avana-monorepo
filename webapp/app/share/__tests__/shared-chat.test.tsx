@@ -55,6 +55,9 @@ describe("a shared chat's page", () => {
     expect(screen.getByTestId("chart")).toBeInTheDocument()
     expect(screen.getByText("Attached files are not shown.")).toBeInTheDocument()
     expect(screen.getByText("Cards are not shown in a shared chat.")).toBeInTheDocument()
+    // Who said each, for a screen reader.
+    expect(screen.getByTestId("shared-question")).toHaveTextContent(/^You/)
+    expect(screen.getByTestId("shared-answer")).toHaveTextContent(/^Ask AI/)
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
   })

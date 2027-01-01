@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { lendDepositMax, lendWithdrawCloses, sandboxDepositAmount } from "@/app/lib/action-system/adapters/lend-preview-mapper"
+import { lendDepositMax, lendWithdrawCloses, depositAmountToSend } from "@/app/lib/action-system/adapters/lend-preview-mapper"
 import { lendReceiptRows, withdrawEarnedRows } from "@/app/components/action-page/lend-action-page-client"
 import { mapBorrowSuccessToActionUi } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
 import { mapLendDepositPreviewToActionUi, mapLendWithdrawPreviewToActionUi } from "@/app/lib/action-system/adapters/lend-preview-mapper"
@@ -108,7 +108,7 @@ describe("the full withdraw receipt", () => {
   })
 })
 
-// The same rule for a deposit: its receipt dropped the balance, Wallet balance, Market and Lifetime earnings.
+// The same rule for a deposit: its receipt dropped the balance, Wallet balance, Market and Interest earned.
 describe("the deposit receipt", () => {
   const preview = {
     intent: { id: "deposit" },
@@ -130,7 +130,7 @@ describe("the deposit receipt", () => {
 
   it("keeps the review's rows in its order, each where it ended, the premium under the APY only", () => {
     const rows = lendReceiptRows(review)
-    expect(rows.map((row) => row.label)).toEqual(["Net balance", "Wallet balance", "Market", "Lifetime earnings"])
+    expect(rows.map((row) => row.label)).toEqual(["Net balance", "Wallet balance", "Market", "Interest earned"])
     expect(rows[0]!.value).toContain("54,607.51 USDT")
     expect(rows[1]!.value).toContain("USDT")
     expect(rows[1]!.value).not.toContain("→")
@@ -182,14 +182,14 @@ describe("lendDepositMax", () => {
     expect(max).toBeGreaterThan(998.9)
   })
 
-  it("is sent whole in the Sandbox though the field shows it at two decimals", () => {
+  it("is sent whole on every network though the field shows it at two decimals", () => {
     const max = lendDepositMax(5_000.123456, 1)
     const shown = Math.floor(max * 100) / 100
     expect(shown).toBeLessThan(max)
-    const sent = sandboxDepositAmount(shown, 5_000.123456, 1)
+    const sent = depositAmountToSend(shown, 5_000.123456, 1)
     expect(5_000.123456 - sent - frontendFeeUsd("supply", sent)).toBeLessThan(2e-6)
-    expect(sandboxDepositAmount(100, 5_000.123456, 1)).toBe(100)
-    expect(sandboxDepositAmount(0.5, 0, 1)).toBe(0.5)
+    expect(depositAmountToSend(100, 5_000.123456, 1)).toBe(100)
+    expect(depositAmountToSend(0.5, 0, 1)).toBe(0.5)
   })
 
   it("fills the balance with the deposit and its fee, leaving no dust", () => {

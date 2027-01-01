@@ -75,7 +75,7 @@ function HeroMarketRowLink({ row, eager }: { row: HeroMarketRow; eager: boolean 
     >
       <div className="flex shrink-0 items-center">
         <TokenBubble visual={row.pool.visuals[0]} size="table" eager={eager} />
-        <TokenBubble visual={row.pool.visuals[1]} size="table" className="-ml-2.5" eager={eager} />
+        <TokenBubble visual={row.pool.visuals[1]} size="table" className="-ms-2.5" eager={eager} />
       </div>
 
       {/* Two lines: the pair, then one muted line "90% LTV · 4.40% APY" with the APR in its own color. The row is a

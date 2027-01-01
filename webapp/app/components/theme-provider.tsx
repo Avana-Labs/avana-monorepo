@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react"
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 
 export type Theme = "light" | "dark" | "system"
 
@@ -123,12 +123,21 @@ export function ThemeProvider({
   }, [])
 
   const resolvedTheme = theme === "system" ? systemTheme : theme
+  const applied = useRef(false)
 
   useLayoutEffect(() => {
     if (typeof window === "undefined") {
       return
     }
 
+    // The page's first script already set the theme: a first mount that agrees with it changes nothing, and stopping transitions there recalculated every element's style twice on each load.
+    const root = document.documentElement
+    const shown = root.classList.contains("dark") ? "dark" : "light"
+    if (!applied.current && shown === resolvedTheme && root.style.colorScheme === resolvedTheme) {
+      applied.current = true
+      return
+    }
+    applied.current = true
     if (disableTransitionOnChange) {
       applyThemeWithoutTransitions(resolvedTheme)
     } else {

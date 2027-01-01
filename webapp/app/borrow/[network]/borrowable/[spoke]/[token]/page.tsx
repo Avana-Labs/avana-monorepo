@@ -1,6 +1,6 @@
 import { connection } from "next/server"
 import type { Metadata } from "next"
-import { localizedTitle, serverTitleTranslator } from "@/app/lib/i18n/server-title"
+import { missingMarketTitle, serverTitleTranslator } from "@/app/lib/i18n/server-title"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { applyAssetPreloadedOverlays, getAssetDetailFromConvex } from "@/app/lib/borrow-detail/convex-detail"
 import { withUtilizationFeedFixture } from "@/app/lib/market-fixtures"
@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const market = await marketOfPage(params)
   const detail = market.found ? await getAssetDetailFromConvex(market.id) : null
   if (!detail)
-    return { title: await localizedTitle("Page not found"), description: "View asset details, borrow rates, and deposit data on Avana." }
+    return { title: await missingMarketTitle(market), description: "View asset details, borrow rates, and deposit data on Avana." }
   const t = await serverTitleTranslator()
   return buildSeoMetadata({
     title: `${detail.hero.symbol} · ${t("Borrow")}`,

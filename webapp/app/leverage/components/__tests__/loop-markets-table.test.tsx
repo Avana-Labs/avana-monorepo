@@ -160,7 +160,7 @@ describe("Loop table groups", () => {
   it("puts Borrowable right after Collateral, figures and their headers on the right", () => {
     const { container } = render(<ExploreLoopsMarketsTable rows={rows} pageSize={12} />)
     const headers = [...container.querySelector("thead tr")!.children].map((th) => th.textContent)
-    expect(headers.slice(0, 4)).toEqual(["Collateral·Max LTV", "Borrowable", "Max leverage", "Net APY↓"])
+    expect(headers.slice(0, 4)).toEqual(["Collateral·Max LTV", "Borrowable", "Target leverage", "Net APY↓"])
     for (const th of [...container.querySelector("thead tr")!.children].slice(2, 5)) expect(th).toHaveClass("text-end")
   })
 })

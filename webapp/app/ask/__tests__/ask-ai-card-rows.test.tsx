@@ -63,7 +63,7 @@ describe("a deposit's rate in the portfolio card", () => {
     }, "Show my positions")
     expect(card).not.toBeNull()
     render(<AskAIFinancialResultCard result={card!} />)
-    expect(screen.getByText("4.06% APY")).toBeInTheDocument()
+    expect(screen.getByText("4.06%")).toBeInTheDocument()
     expect(screen.getByTestId("risk-premium-label")).toHaveTextContent("+0.99%")
   })
 })

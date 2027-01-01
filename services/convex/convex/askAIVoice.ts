@@ -12,7 +12,7 @@ import { speechParts, spokenAnswer } from "./lib/askAI/speech"
 export const MAX_VOICE_BASE64 = 1_400_000
 
 export const VOICE_VOCABULARY =
-  "A question to Avana, a DeFi app: \"Deposit 100 USDC in Earn\", \"Emprunte 100 GHO\", \"What does Avana Earn pay?\". Words that may come up: Avana, Earn, Borrow, Leverage, Aave, GHO, stkGHO, USDC, USDT, USDe, USDS, DAI, ETH, WETH, wstETH, rETH, cbETH, WBTC, cbBTC, tBTC, UNI, LINK, Uniswap, Umbrella, Sepolia, Sandbox, LP, LTV, APY, APR, health factor, pledge, loop, deleverage, liquidation, unstake, cooldown."
+  "A question to Avana, a DeFi app: \"Deposit 100 USDC in Earn\", \"Emprunte 100 GHO\", \"What does Avana Earn pay?\". Words that may come up: Avana, Earn, Borrow, Leverage, Aave, GHO, stkGHO, USDC, USDT, USDe, USDS, DAI, ETH, WETH, wstETH, rETH, cbETH, WBTC, cbBTC, tBTC, UNI, LINK, Uniswap, Umbrella, Sepolia, Sandbox, LP, LTV, APY, APR, health factor, pledge, loop, deleverage, liquidation, unstake, cooldown. The same words in other languages: 清算, 清算リスク, ヘルスファクター, 担保, 借入, 健康因子, 抵押, 借款, 청산, 담보, تصفية, عامل الصحة, ضمان, اقتراض, likuidasi, jaminan, pinjaman, liquidación, préstamo, Liquidation, Kredit."
 
 /** OpenAI does not state how many tokens a second makes, so this takes twice the known ten: too short an estimate never pauses a person. */
 export function spokenSeconds(usage: unknown): number {

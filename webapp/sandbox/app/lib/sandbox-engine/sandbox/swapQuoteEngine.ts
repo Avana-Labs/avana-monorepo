@@ -54,6 +54,21 @@ export const SWAP_ENGINE_ASSETS: readonly SwapEngineAsset[] = [
   { id: "aapl", symbol: "AAPL", isLpToken: false, isSwapEnabled: true },
   { id: "nvda", symbol: "NVDA", isLpToken: false, isSwapEnabled: true },
   { id: "wsteth", symbol: "wstETH", isLpToken: false, isSwapEnabled: true },
+  // The Sandbox's other Earn assets.
+  { id: "usdg", symbol: "USDG", isLpToken: false, isSwapEnabled: true },
+  { id: "rlusd", symbol: "RLUSD", isLpToken: false, isSwapEnabled: true },
+  { id: "weeth", symbol: "weETH", isLpToken: false, isSwapEnabled: true },
+  { id: "btc", symbol: "BTC", isLpToken: false, isSwapEnabled: true },
+  { id: "crv", symbol: "CRV", isLpToken: false, isSwapEnabled: true },
+  { id: "ldo", symbol: "LDO", isLpToken: false, isSwapEnabled: true },
+  { id: "bal", symbol: "BAL", isLpToken: false, isSwapEnabled: true },
+  { id: "gno", symbol: "GNO", isLpToken: false, isSwapEnabled: true },
+  { id: "aero", symbol: "AERO", isLpToken: false, isSwapEnabled: true },
+  { id: "op", symbol: "OP", isLpToken: false, isSwapEnabled: true },
+  { id: "spcx", symbol: "SPCX", isLpToken: false, isSwapEnabled: true },
+  { id: "meta", symbol: "META", isLpToken: false, isSwapEnabled: true },
+  { id: "googl", symbol: "GOOGL", isLpToken: false, isSwapEnabled: true },
+  { id: "tsla", symbol: "TSLA", isLpToken: false, isSwapEnabled: true },
   { id: "eth-usdc-lp", symbol: "ETH/USDC LP", isLpToken: true, isSwapEnabled: false },
 ]
 

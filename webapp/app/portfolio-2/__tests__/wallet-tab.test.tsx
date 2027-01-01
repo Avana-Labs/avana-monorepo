@@ -253,8 +253,9 @@ describe("Portfolio 2 WalletTab", () => {
     expect(within(row).getByText("72%")).toBeTruthy()
     expect(within(row).queryByText(collateralPremiumLabel(3_500, 4)!)).toBeNull()
     expect(row.textContent).toContain("$700.00")
-    // No P/L to read: the range says so, in the P/L column.
-    expect(within(row).getByText("In range")).toBeTruthy()
+    // In range with no P/L to read: the P/L column shows "—", never a range badge.
+    expect(within(row).queryByText("In range")).toBeNull()
+    expect(within(row).getByText("—")).toBeTruthy()
     // The whole row opens its Pledge; no button inside it.
     expect(within(row).queryByRole("button")).toBeNull()
     // The row and its Pledge button open the same Pledge.
@@ -301,7 +302,8 @@ describe("Portfolio 2 WalletTab", () => {
 
     state.balances = [lp({ id: "lp-custom", sourcePositionId: "weth-usdc-custom", assetId: "weth-usdc-custom", inRange: true })]
     renderTab()
-    expect(within(rowWith("WETH / USDC")).getByText("In range")).toBeTruthy()
+    expect(within(rowWith("WETH / USDC")).queryByText("Out of range")).toBeNull()
+    expect(within(rowWith("WETH / USDC")).queryByText("In range")).toBeNull()
   })
 
   it("heads the Tokens table with its total and count, and lines its figures up on the right", () => {

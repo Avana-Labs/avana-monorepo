@@ -5,13 +5,14 @@ import { useKeptDraft } from "@/app/lib/action-system/use-kept-draft"
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import type { ReactNode } from "react"
 
-import { cutDecimals, localizeDecimalInput, maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
+import { cutDecimals, groupDecimalInput, maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { useAmountInput } from "@/app/components/action-page/use-amount-input"
+import { RestingCostLine } from "@/app/components/action-page/action-cost-line"
 import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-settings"
 import { DEFAULT_SELL_ASSET_ID, defaultSellAssetId } from "@/app/lib/swap-system/default-sell-asset"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 import { useCallback, useContext, useEffect, useMemo, useState, useRef } from "react"
-import { useFittedAmount } from "@/app/components/action-page/use-fitted-amount"
+import { useFittedAmount, useShrinkToFit } from "@/app/components/action-page/use-fitted-amount"
 import { preloadedComponent } from "@/app/components/preloaded-component"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
@@ -723,7 +724,7 @@ export function HomeSwapAction({
             </div>
           ) : null}
 
-          {/* On a phone the Swap button is pinned to the screen's bottom, as on /actions/swap; desktop keeps it under the card. */}
+          {/* Below lg the Swap button is pinned to the screen's bottom, as on /actions/swap; desktop keeps it under the card. */}
           <PhonePinnedButtonContext.Provider value>
             <ActionMainButton
               state={buttonState}
@@ -732,7 +733,10 @@ export function HomeSwapAction({
           </PhonePinnedButtonContext.Provider>
 
           {/* Below the button, so the quote landing never moves it (as on Uniswap). */}
-          {restriction ? (
+          {quoteAmount === null || !(quoteAmount > 0) ? (
+            // Before an amount there is no fee or gas line; its height is held so the button never moves when it lands.
+            <RestingCostLine />
+          ) : restriction ? (
             // An amount the button refuses ("Insufficient ETH") sends nothing: no fee, neither the refused amount's once its quote lands ("Avana fee $15.25") nor a $0.00, as on a refused Earn or Borrow amount.
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
               <ActionCostLine conversion={fallbackConversion} cost={gasCostLabel} />
@@ -751,14 +755,14 @@ export function HomeSwapAction({
               />
             </div>
           ) : (
-            // Before a buy token or an amount: the fee and the gas still show, as on every other action.
+            // An amount before a buy token: the fee at $0.00 and the gas, until the quote lands.
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
               <ActionCostLine fee={exact(0)} cost={gasCostLabel} />
             </div>
           )}
           {/* The pinned button's room, so it never covers the line above; /actions/swap's page keeps that room itself. */}
           {pinnedByPage ? null : (
-            <div aria-hidden className="h-[calc(env(safe-area-inset-bottom)+6rem)] shrink-0 md:hidden" data-testid="swap-pinned-button-room" />
+            <div aria-hidden className="h-[calc(env(safe-area-inset-bottom)+6rem)] shrink-0 lg:hidden" data-testid="swap-pinned-button-room" />
           )}
         </>
       ) : null}
@@ -824,9 +828,11 @@ function HomeSwapAssetField({
   const showDollarAmounts = useOptionalDisplayPreferences()?.showDollarAmounts ?? true
   const asset = SWAP_ASSETS.find((item) => item.id === assetId) ?? null
   const inputRef = useRef<HTMLInputElement>(null)
-  // The typed amount with the viewer's decimal separator ("0,5" in German); the quote is already written out.
+  // The typed amount grouped in the viewer's digits as Deposit's field ("99,999,999,999"; "0,5" in German); the quote is already written out.
   const fittedAmount = useFittedAmount(inputRef, amount, readOnly)
-  const display = readOnly ? fittedAmount : localizeDecimalInput(amount)
+  const display = readOnly ? fittedAmount : groupDecimalInput(amount)
+  // A long typed amount is drawn smaller to stay whole, as the other amount fields'.
+  useShrinkToFit(inputRef, display, !readOnly)
   const onInput = useAmountInput(inputRef, display, (typed) => onAmountChange?.(cutDecimals(typed, asset?.decimals ?? 18)))
   return (
     <SwapStyleField label={label} tone={tone} aside={aside} className="py-3">

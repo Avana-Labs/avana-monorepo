@@ -19,9 +19,10 @@ import { estimateLendPreview } from "@/app/lib/action-system/lend-estimate"
 import { resolveRequestedLendMarketId } from "@/app/lib/lend-system/market-ids"
 import type { ActionPreviewUi, ActionStage } from "@/app/lib/action-system/contracts"
 import { getActionDescriptor, actionPagePath } from "@/app/lib/action-system/contracts"
+import { replaceActionAddress } from "@/app/lib/action-system/action-links"
 import {
   lendDepositMax,
-  sandboxDepositAmount,
+  depositAmountToSend,
   mapLendDepositPreviewToActionUi,
   mapLendWithdrawPreviewToActionUi,
   lendWithdrawCloses,
@@ -266,8 +267,8 @@ export function LendActionPageClient({
       return
     }
     const parsed =
-      isSandbox && kind === "deposit"
-        ? sandboxDepositAmount(typed, getWalletBalanceForLendMarket(session.state, walletId, market), assetPriceUsd)
+      kind === "deposit"
+        ? depositAmountToSend(typed, getWalletBalanceForLendMarket(session.state, walletId, market), assetPriceUsd)
         : typed
 
     if (kind === "withdraw" && !position) {
@@ -443,8 +444,8 @@ export function LendActionPageClient({
       const typed = parsePositiveActionAmount(amount)
       if (typed == null) throw new Error(t("Enter a valid amount"))
       const parsed =
-        isSandbox && kind === "deposit"
-          ? sandboxDepositAmount(typed, getWalletBalanceForLendMarket(session.state, walletId, market), assetPriceUsd)
+        kind === "deposit"
+          ? depositAmountToSend(typed, getWalletBalanceForLendMarket(session.state, walletId, market), assetPriceUsd)
           : typed
       const action =
         kind === "deposit"
@@ -693,11 +694,14 @@ export function LendActionPageClient({
                 : null
           }
           assetSymbol={market.asset.symbol}
+          amountDecimals={market.asset.decimals}
           assetOptions={sidebar ? undefined : depositAssetOptions}
           selectedAssetId={market.marketId}
           onAssetSelect={(id) => {
             setMarketId(id)
             setAmount("")
+            // The full page's address follows the asset the form now holds, so a reload opens it again.
+            if (!embedded && !sidebar) replaceActionAddress(actionPagePath("lend", kind, { market: id, ...actionReturnParams() }))
           }}
           onPrimary={() => void handlePrimary()}
           onSecondary={handleBack}

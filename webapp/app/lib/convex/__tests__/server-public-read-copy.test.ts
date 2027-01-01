@@ -51,6 +51,20 @@ it("serves a new server instance from the shared copy, with no Convex call", asy
   expect(convex.calls).toHaveLength(1)
 })
 
+it("reads Convex again when the shared copy is over a minute old", async () => {
+  const read = () => publicConvexClient()!.query(api.markets.listMarketSnapshots, {})
+  await read()
+  const now = Date.now()
+  const later = vi.spyOn(Date, "now").mockReturnValue(now + 61_000)
+  try {
+    resetSharedReads()
+    await expect(read()).resolves.toEqual({ rows: [{ slug: "usdc", tvl: 1n }] })
+    expect(convex.calls).toHaveLength(2)
+  } finally {
+    later.mockRestore()
+  }
+})
+
 it("never keeps a failed read", async () => {
   convex.fail = true
   await expect(publicConvexClient()!.query(api.markets.listMarketSnapshots, {})).rejects.toThrow("Convex is down")

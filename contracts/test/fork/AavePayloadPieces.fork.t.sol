@@ -3,9 +3,11 @@ pragma solidity 0.8.28;
 
 // Copyright (c) 2026 Avana Labs
 
+import {AaveDeploymentPayload} from "../../script/deploy/06_AaveDeploymentPayload.s.sol";
 import {AActions, AReserveListing, ASpokeToAssetsAddition} from "../../script/deploy/lib/AavePayloads.sol";
 import {IAaveV4Spoke} from "../../src/dependencies/aave/IAaveV4Spoke.sol";
 import {ForkConstants} from "../utils/fixtures/ForkConstants.sol";
+import {AaveDeploymentPayloadBefore} from "./utils/AaveDeploymentPayloadBefore.sol";
 import {Test} from "forge-std/Test.sol";
 
 interface IPayloadStep {
@@ -143,7 +145,12 @@ contract AavePayloadPiecesForkTest is Test {
 
     function _before() private returns (IPayloadStep s) {
         s = IPayloadStep(makeAddr(string.concat("payloadBefore#", vm.toString(_runs++))));
-        vm.etch(address(s), vm.getDeployedCode("AaveDeploymentPayloadBefore.sol:AaveDeploymentPayloadBefore"));
+        vm.etch(
+            address(s),
+            vm.getDeployedCode(
+                string.concat("AaveDeploymentPayloadBefore.sol:", type(AaveDeploymentPayloadBefore).name)
+            )
+        );
         vm.allowCheatcodes(address(s));
     }
 
@@ -312,9 +319,14 @@ contract AavePayloadPiecesForkTest is Test {
     }
 
     /// @dev The step at a new address each run (a script starts with empty storage); script contracts exceed EIP-170.
+    /// A filtered `forge test` builds only src/ and what the matched tests import, so both payload contracts are
+    /// imported above: without that their artifacts are never built and `vm.getDeployedCode` finds none.
     function _script() internal returns (IPayloadStep s) {
         s = IPayloadStep(makeAddr(string.concat("payloadStep#", vm.toString(_runs++))));
-        vm.etch(address(s), vm.getDeployedCode("06_AaveDeploymentPayload.s.sol:AaveDeploymentPayload"));
+        vm.etch(
+            address(s),
+            vm.getDeployedCode(string.concat("06_AaveDeploymentPayload.s.sol:", type(AaveDeploymentPayload).name))
+        );
         vm.allowCheatcodes(address(s));
     }
 

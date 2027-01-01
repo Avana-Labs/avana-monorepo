@@ -9,6 +9,7 @@ import { AboutNewsSection } from "@/app/borrow/_detail/ui"
 import { DetailMobileActions, DetailPageFrame } from "@/app/borrow/_detail/ui/DetailPageFrame"
 import { QuickStatsGrid } from "@/app/borrow/_detail/pool-sections"
 import { normalizeGovernanceParameters } from "@/app/borrow/_detail/lib/governance-parameters"
+import { compactCapacityValue } from "@/app/lib/borrow-detail/risk-parameters"
 import { LendHero, LendHeroIdentity, LendHeroLinks, LendSidebar } from "@/app/earn/_detail"
 import { useLendSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
@@ -92,7 +93,7 @@ export function LendMarketDetailClient({ detail: served }: Props) {
     const stats = detail.quickStats.filter((stat) => keep.has(stat.id))
     const capacity = normalizeGovernanceParameters(detail.about)?.parameters.find((p) => p.id === "depositCapacity")
     if (capacity?.value && capacity.value !== "—") {
-      stats.push({ id: "depositCapacity", label: "Deposit capacity", value: capacity.value.replace(/^Unlimited .+$/, "Unlimited") })
+      stats.push({ id: "depositCapacity", label: "Deposit capacity", value: compactCapacityValue(capacity.value.replace(/^Unlimited .+$/, "Unlimited")) })
     }
     return { ...detail, quickStats: stats }
   }, [detail])

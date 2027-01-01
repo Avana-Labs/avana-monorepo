@@ -15,7 +15,8 @@ import {
   X,
 } from "lucide-react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react"
+import { useMediaQuery } from "@/app/lib/use-media-query"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -28,7 +29,7 @@ import {
 import { AskAIBetaNote, saveAskAIQuota } from "./ask-ai-quota-card"
 import { AskAIChatSearchDialog, AskAICheckinsDialog } from "./ask-ai-popups"
 import { takeAskAIEarlyClick } from "./ask-ai-skeleton"
-import { AskAIRail } from "./ask-ai-rail"
+import { ASK_AI_CHAT_LIST_ID, AskAIRail } from "./ask-ai-rail"
 import { AskAIChatMenu, type AskAIChatActions, type AskAIChatPlace } from "./ask-ai-chat-menu"
 
 type AskAIThreadSummary = {
@@ -85,6 +86,61 @@ const ROW_MENU_TRIGGER = `${THREAD_ACTION} lg:data-[state=open]:inline-flex`
 const ROW_MENU = "max-h-[min(70vh,420px)] min-w-[180px] max-w-[260px] overflow-y-auto"
 
 const GROUP_LABEL = "flex h-8 items-center px-2.5 text-[12px] font-medium leading-4 text-muted-foreground"
+
+/** A chat's own address: its row is a link to it, so it opens in a new tab too. */
+export const askAIChatHref = (threadId: string) => `/ask?chat=${encodeURIComponent(threadId)}`
+
+const CHAT_LINK = "[data-ask-chat-link]"
+const CHAT_MENU = "[data-ask-chat-menu]"
+
+/**
+ * The chat rows are one stop for the Tab key, not two a chat: the arrow keys go from chat to chat (Home and End to the
+ * ends), → to the chat's "…" and ← back. The stop is the open chat, else the last one focused, else the first.
+ */
+export function placeChatStop(list: HTMLElement, focused?: HTMLElement | null) {
+  const links = Array.from(list.querySelectorAll<HTMLElement>(CHAT_LINK))
+  const stop =
+    (focused && links.includes(focused) ? focused : null) ??
+    links.find((link) => link.hasAttribute("data-ask-chat-stop")) ??
+    links.find((link) => link.getAttribute("aria-current") === "page") ??
+    links[0]
+  for (const link of links) {
+    link.tabIndex = link === stop ? 0 : -1
+    link.toggleAttribute("data-ask-chat-stop", link === stop)
+  }
+}
+
+export function moveInChatList(event: KeyboardEvent<HTMLElement>) {
+  const target = event.target as HTMLElement
+  const list = event.currentTarget
+  const links = Array.from(list.querySelectorAll<HTMLElement>(CHAT_LINK))
+  if (target.matches(CHAT_MENU)) {
+    if (event.key !== "ArrowLeft") return
+    const link = target.closest("[data-testid='ask-ai-thread-row']")?.querySelector<HTMLElement>(CHAT_LINK)
+    if (!link) return
+    event.preventDefault()
+    link.focus()
+    return
+  }
+  const at = links.indexOf(target)
+  if (at < 0) return
+  const next =
+    event.key === "ArrowDown" ? links[at + 1] : event.key === "ArrowUp" ? links[at - 1] : event.key === "Home" ? links[0] : event.key === "End" ? links.at(-1) : undefined
+  if (event.key === "ArrowRight") {
+    const menu = target.closest("[data-testid='ask-ai-thread-row']")?.querySelector<HTMLElement>(CHAT_MENU)
+    if (!menu) return
+    event.preventDefault()
+    menu.focus()
+    return
+  }
+  if (!next) return
+  event.preventDefault()
+  placeChatStop(list, next)
+  next.focus()
+}
+
+/** A plain click opens the chat here; with a modifier key or the middle button the browser opens its link. */
+const opensHere = (event: MouseEvent<HTMLElement>) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
 const NO_THREADS: AskAIThreadSummary[] = []
 
 export function AskAIThreadList({
@@ -224,6 +280,41 @@ export function AskAIThreadList({
     else node.setAttribute("inert", "")
   }, [open])
 
+  // Under 1024px the open list is a drawer over the chat: a dialog, which Escape closes before it would leave Ask AI.
+  const phone = useMediaQuery("(max-width: 1023px)")
+  const drawer = open && phone
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+  useEffect(() => {
+    if (!drawer) return
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const aside = asideRef.current
+    if (aside && !aside.contains(document.activeElement)) aside.querySelector<HTMLElement>("button, a[href]")?.focus({ preventScroll: true })
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return
+      const target = event.target as HTMLElement | null
+      // A field being typed in keeps its own Escape (a rename is cancelled, not the list closed).
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return
+      event.preventDefault()
+      onCloseRef.current()
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => {
+      window.removeEventListener("keydown", onKeyDown)
+      if (opener?.isConnected && asideRef.current?.contains(document.activeElement)) opener.focus({ preventScroll: true })
+    }
+  }, [drawer])
+  // The chat rows: one Tab stop among them, placed again as rows come and go.
+  const listRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (listRef.current) placeChatStop(listRef.current)
+  })
+  // Archived opens far down the list: it comes into view, so the press visibly does something.
+  const archivedRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (showArchived) archivedRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" })
+  }, [showArchived])
+
   const closeOnPhone = () => {
     if (typeof window !== "undefined" && window.matchMedia?.("(max-width: 1023px)").matches) onClose()
   }
@@ -315,6 +406,7 @@ export function AskAIThreadList({
       <input
         autoFocus
         aria-label={`Rename ${thread.title}`}
+        dir="auto"
         value={draftTitle}
         maxLength={80}
         onChange={(event) => setDraftTitle(event.target.value)}
@@ -348,7 +440,7 @@ export function AskAIThreadList({
       onMove={onMoveThread ? (projectId) => void onMoveThread(thread.threadId, projectId).catch(() => {}) : undefined}
       onNewProject={() => openProjectForm(null, "", thread.threadId)}
     >
-      <button type="button" aria-label={t("Chat options")} title={t("Chat options")} className={ROW_MENU_TRIGGER}>
+      <button type="button" aria-label={t("Chat options")} title={t("Chat options")} className={ROW_MENU_TRIGGER} tabIndex={-1} data-ask-chat-menu="">
         <MoreHorizontal className="size-4" />
       </button>
     </AskAIChatMenu>
@@ -371,19 +463,26 @@ export function AskAIThreadList({
         onDragEnd={endDrag}
         className={`${THREAD_ROW} ${activeThreadId === thread.threadId ? "bg-muted" : ""} ${dragged?.threadId === thread.threadId ? "opacity-50" : ""}`}
       >
-        <button
-          type="button"
-          onClick={() => {
+        <a
+          href={askAIChatHref(thread.threadId)}
+          onClick={(event) => {
+            if (!opensHere(event)) return
+            event.preventDefault()
             onSelectThread(thread.threadId)
             closeOnPhone()
           }}
+          aria-current={activeThreadId === thread.threadId ? "page" : undefined}
+          draggable={false}
+          data-ask-chat-link=""
           title={thread.title}
+          // An Arabic title reads right to left whatever the app's language, as the message text does.
+          dir="auto"
           // One line, cut with "…": a long or renamed title never stacks (three lines); `title` shows it whole.
-          className="min-h-11 lg:min-h-9 min-w-0 flex-1 truncate px-2.5 py-2 text-left text-[14px] leading-5"
+          className="block min-h-11 lg:min-h-9 min-w-0 flex-1 truncate px-2.5 py-2 text-left text-[14px] leading-5"
           data-testid="ask-ai-thread-title"
         >
           {thread.title}
-        </button>
+        </a>
         {chatMenu(thread, rowKey, place)}
       </div>
     )
@@ -444,7 +543,10 @@ export function AskAIThreadList({
       )}
       <aside
         ref={asideRef}
+        id={ASK_AI_CHAT_LIST_ID}
         aria-label="Ask AI thread history"
+        role={drawer ? "dialog" : undefined}
+        aria-modal={drawer ? true : undefined}
         className={`absolute bottom-0 left-0 top-0 z-50 flex w-[min(86vw,300px)] flex-col overflow-hidden max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] border-r border-border/40 bg-background text-foreground transition-transform lg:static lg:z-auto lg:shrink-0 lg:border-r-0 lg:bg-muted/20 lg:transition-[width,padding] ${
           open ? "translate-x-0 p-3 lg:w-[260px]" : "-translate-x-full p-3 lg:w-0 lg:translate-x-0 lg:p-0"
         }`}
@@ -468,6 +570,8 @@ export function AskAIThreadList({
           <button
             type="button"
             aria-label="Close sidebar"
+            aria-expanded={open}
+            aria-controls={ASK_AI_CHAT_LIST_ID}
             onClick={onClose}
             className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
           >
@@ -476,7 +580,14 @@ export function AskAIThreadList({
         </div>
 
         {/* Not anchored: a first pin adds its group on top, and the browser scrolled the list down past it. */}
-        <div className="mt-5 min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]">
+        <div
+          ref={listRef}
+          className="mt-5 min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"
+          onKeyDown={moveInChatList}
+          onFocus={(event) => {
+            if ((event.target as HTMLElement).matches(CHAT_LINK)) placeChatStop(event.currentTarget, event.target as HTMLElement)
+          }}
+        >
           {pinnedThreads.length > 0 ? (
             <div role="group" className="mb-4" aria-label={t("Pinned")} data-testid="ask-ai-pinned">
               <p className={GROUP_LABEL}>{t("Pinned")}</p>
@@ -530,7 +641,7 @@ export function AskAIThreadList({
                             ) : (
                               <Folder className={NAV_ICON} aria-hidden />
                             )}
-                            <span className="min-w-0 truncate">{project.name}</span>
+                            <span dir="auto" className="min-w-0 truncate">{project.name}</span>
                           </button>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -643,7 +754,7 @@ export function AskAIThreadList({
                 {t("Archived ({count})").replace("{count}", String(archivedThreads.length))}
               </button>
               {showArchived ? (
-                <div className="flex flex-col gap-px">
+                <div ref={archivedRef} className="flex flex-col gap-px" data-testid="ask-ai-archived">
                   {archivedThreads.map((thread) =>
                     renaming === `archived:${thread.threadId}` ? (
                       renameForm(thread)
@@ -652,7 +763,7 @@ export function AskAIThreadList({
                         key={thread.threadId}
                         className={THREAD_ROW}
                       >
-                        <span title={thread.title} className="min-w-0 flex-1 truncate px-2.5 py-2 text-[14px] leading-5 text-muted-foreground">
+                        <span title={thread.title} dir="auto" className="min-w-0 flex-1 truncate px-2.5 py-2 text-[14px] leading-5 text-muted-foreground">
                           {thread.title}
                         </span>
                         <button

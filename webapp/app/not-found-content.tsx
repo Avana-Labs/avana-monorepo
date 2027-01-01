@@ -11,7 +11,13 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 export function NotFoundContent({
   otherNetwork,
   product,
-}: { otherNetwork?: "sandbox" | "sepolia" | null; product?: "borrow" | "earn" | "loop" } = {}) {
+  twin,
+}: {
+  otherNetwork?: "sandbox" | "sepolia" | null
+  product?: "borrow" | "earn" | "loop"
+  /** The same token's market on the tab's network, when it lists one. */
+  twin?: { href: string; symbol: string }
+} = {}) {
   const { t } = useTranslation()
   const [opening, setOpening] = useState(false)
   if (opening) return <OpenInNetwork mode="ethereum-sepolia" />
@@ -24,7 +30,7 @@ export function NotFoundContent({
         </button>
       </MessagePage>
     )
-  if (otherNetwork === "sandbox" && product) return <SandboxOnlyMarket product={product} network="Sepolia" />
+  if (otherNetwork === "sandbox" && product) return <SandboxOnlyMarket product={product} network="Sepolia" twin={twin} />
   return (
     <MessagePage
       title={t("Page not found")}

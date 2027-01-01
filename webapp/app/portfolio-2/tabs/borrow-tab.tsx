@@ -201,7 +201,7 @@ function BorrowSpokeGroup({ group }: { group: BorrowSpokeGroup }) {
     return (
       <section>
         {header}
-        <ul className="divide-y divide-border">
+        <ul className="space-y-3">
           {group.accounts.map((block) => (
             <BorrowAccountRow key={block.accountId} block={block} bands={bands} phone />
           ))}

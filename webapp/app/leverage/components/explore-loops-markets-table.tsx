@@ -1,6 +1,7 @@
 "use client"
 
 import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
+import { phonePairLabel } from "@/app/lib/pool-names"
 import * as React from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -116,12 +117,12 @@ const LOOP_GAP_CLASS = {
 } as const
 
 /**
- * Below lg the table's narrowest row: Collateral (locked, 168px on a phone, 220px from sm) and every figure column at its
+ * Below lg the table's narrowest row: Collateral (locked, 188px on a phone, 220px from sm) and every figure column at its
  * width above; a narrower box slides it.
  */
 const LOOP_SLIDE_MIN_CLASS = {
-  connected: "max-sm:min-w-[736px] sm:max-lg:min-w-[788px]",
-  guest: "max-sm:min-w-[616px] sm:max-lg:min-w-[668px]",
+  connected: "max-sm:min-w-[756px] sm:max-lg:min-w-[788px]",
+  guest: "max-sm:min-w-[636px] sm:max-lg:min-w-[668px]",
 } as const
 
 /** Borrowable starts one gap after the column before it, whose figure or name ends at its own edge. */
@@ -198,10 +199,15 @@ function measureLoopColumns(root: HTMLElement, connected: boolean) {
     return { box: table.parentElement, widths }
   })
   delete root.dataset.ruler
-  for (const { box, widths } of measured) {
-    if (!box || widths.some((width) => width === 0)) continue
-    columns.forEach((column, index) => box.style.setProperty(`--loop-w-${column}`, `${widths[index]}px`))
-    box.style.setProperty("--loop-content", `${widths.reduce((sum, width) => sum + width, 0)}px`)
+  // Every group's table takes the widest of each column across the page, so the columns line up down the page
+  // (Borrowable sat at a different x in each group).
+  const drawn = measured.filter(({ box, widths }) => box && widths.every((width) => width > 0))
+  if (drawn.length === 0) return
+  const shared = columns.map((_, index) => Math.max(...drawn.map(({ widths }) => widths[index]!)))
+  const content = `${shared.reduce((sum, width) => sum + width, 0)}px`
+  for (const { box } of drawn) {
+    columns.forEach((column, index) => box!.style.setProperty(`--loop-w-${column}`, `${shared[index]}px`))
+    box!.style.setProperty("--loop-content", content)
   }
 }
 
@@ -326,7 +332,8 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
   const [phoneFigure, setPhoneFigure] = React.useState<LoopPhoneFigure>("apy")
   const phoneFigures = [
     { id: "apy", label: t("Net APY") },
-    { id: "leverage", label: t("Max leverage") },
+    // The multiple the row's Net APY is quoted at, the highest before Risky; the form's slider runs on to Max LTV, so it is its target, not "Max".
+    { id: "leverage", label: t("Target leverage") },
     { id: "utilization", label: t("Utilization") },
   ] as const
   const query = search.trim().toLowerCase()
@@ -511,7 +518,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
           <th className={cn("px-3", BORROWABLE_GAP)} aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}>
             <SortHeaderButton label={t("Borrowable")} active={sortKey === "asset"} direction={sortDirection} onClick={() => toggleSort("asset")} />
           </th>
-          {figureHeader("leverage", t("Max leverage"))}
+          {figureHeader("leverage", t("Target leverage"))}
           <th
             className="px-3 text-end"
             aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}
@@ -704,7 +711,9 @@ const LoopTableRow = React.memo(function LoopTableRow({
           }
           name={
             <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
-              <span className="block truncate">{row.protocol}</span>
+              {/* Below md the pair drops the spaces round "/" as Borrow's does ("USDC/USDT"), so similar pairs stay apart. */}
+              <span className="block truncate max-md:hidden">{row.protocol}</span>
+              <span className="block truncate md:hidden">{phonePairLabel(row.protocol).name}</span>
             </MorphPart>
           }
           caption={
@@ -824,7 +833,9 @@ function useLoopPositionItems(row: LoopRow): RowMoreItem[] {
   const looped = positions?.find(
     (position) => position.marketSlug === row.poolSlug && !position.unpledged && position.debtValueUsd > 0,
   )
-  const params = { market: loopRowMarketId(row), ...(looped ? { position: looped.id } : {}), return: "/leverage" }
+  // Deleverage and Close act on an open loop in this pool: a guest or a wallet with none is never offered them, as the phone bar's Manage.
+  if (!looped) return []
+  const params = { market: loopRowMarketId(row), position: looped.id, return: "/leverage" }
   return [
     { label: t("Deleverage"), icon: "deleverage", href: actionPagePath("loop", "deleverage", params) },
     { label: t("Close"), icon: "close", href: actionPagePath("loop", "close", params) },

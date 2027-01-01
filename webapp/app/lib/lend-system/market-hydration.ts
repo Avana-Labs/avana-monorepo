@@ -3,6 +3,8 @@ import { INITIAL_LIQUIDITY_INDEX } from "@/app/lib/lend-system/model/constants"
 import { withLendFixture } from "@/app/lib/market-fixtures"
 import { categorizeMarket } from "@/app/lib/markets/category"
 import { marketTokenName } from "@/app/lib/markets/token-names"
+import { canonicalPriceUsd } from "@/app/lib/prices/canonical"
+import { isUsableConvexPrice } from "@/app/lib/prices/validated-convex-price"
 
 /** Lend state of a wallet before any market snapshot or chain read. Server-safe (no "use client"). */
 export function emptyLendSystemState(walletId: string, now = Date.now()): LendSystemState {
@@ -31,6 +33,53 @@ export type LendConvexSnapshot = {
   supplyApyPct: number
   riskPremiumApyPct?: number
   borrowAprPct?: number
+}
+
+/** A Lend row as Convex lists it (markets.listLendMarketSnapshots, or the "lend" rows of listMarketSnapshots). */
+export type LendSnapshotRow = Omit<LendConvexSnapshot, "usdTotals"> & { symbol: string; riskPremiumApyPct?: number }
+
+type PriceSnapshot = {
+  prices: ReadonlyArray<{ symbol: string; priceUsd: number; confidence?: number; status?: "fresh" | "stale" | "invalid"; updatedAt: number }>
+  status: { invalidAfterMs?: number }
+}
+
+/** Convex's Lend rows priced by its oracle snapshot: the server render and the live list build the Earn page from the same figures. */
+export function lendSnapshotsFromRows(
+  rows: ReadonlyArray<LendSnapshotRow>,
+  priceSnapshot: PriceSnapshot,
+  now = Date.now(),
+): LendConvexSnapshot[] {
+  const priceBySymbol = new Map(
+    priceSnapshot.prices
+      .filter((row) => isUsableConvexPrice(row, now, priceSnapshot.status.invalidAfterMs))
+      .map((row) => [row.symbol.trim().toLowerCase(), row] as const),
+  )
+  return rows.map((row) => {
+    const price = priceBySymbol.get(row.symbol.trim().toLowerCase())
+    return {
+      slug: row.slug,
+      scope: row.scope,
+      name: row.name,
+      symbol: row.symbol,
+      ...(row.category ? { category: row.category } : {}),
+      ...(row.hubId ? { hubId: row.hubId } : {}),
+      ...(row.hubLabel ? { hubLabel: row.hubLabel } : {}),
+      ...(row.chainId !== undefined ? { chainId: row.chainId } : {}),
+      reserveFactorPct: row.reserveFactorPct,
+      rewardsApyPct: row.rewardsApyPct,
+      // Then the server price seed (layout's loadServerTokenPrices): Sandbox stocks (GOOGL, AAPL…) are priced there but not in the oracle snapshot, and without a price their token amounts read NaN.
+      assetPriceUsd: row.assetPriceUsd ?? price?.priceUsd ?? canonicalPriceUsd(row.symbol),
+      priceUpdatedAt: row.priceUpdatedAt ?? price?.updatedAt,
+      ...(row.assetPriceUsd === undefined ? { usdTotals: true } : {}),
+      suppliedUsd: row.suppliedUsd,
+      borrowedUsd: row.borrowedUsd,
+      availableUsd: row.availableUsd,
+      utilizationPct: row.utilizationPct,
+      supplyApyPct: row.supplyApyPct,
+      ...(typeof row.riskPremiumApyPct === "number" ? { riskPremiumApyPct: row.riskPremiumApyPct } : {}),
+      borrowAprPct: row.borrowAprPct,
+    }
+  })
 }
 
 function finite(value: number | undefined): number | undefined {

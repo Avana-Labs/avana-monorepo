@@ -209,6 +209,7 @@ export function BorrowActionPageClient({
   initialDebtId,
   lpPairSymbols,
   assetSymbolHint,
+  keptMarketId,
   onMarketChange,
 }: {
   kind: Extract<ActionKind, "borrow" | "repay" | "supply" | "remove" | "claim">
@@ -224,6 +225,8 @@ export function BorrowActionPageClient({
   initialDebtId?: string
   lpPairSymbols?: readonly [string, string]
   assetSymbolHint?: string
+  /** The home card's pool from its last tab: this tab opens on it while the wallet holds something there for this action. */
+  keptMarketId?: string
   /** The pool the form is on, each time it changes: the action's address keeps it for a reload. */
   onMarketChange?: (marketId: string) => void
 }) {
@@ -342,7 +345,7 @@ export function BorrowActionPageClient({
   const [pledgeLp, setPledgeLp] = useState<{ marketId: string; usd6: bigint } | null>(null)
   const [marketId, setMarketId] = useState(
     isHomeZeroState
-      ? ""
+      ? (keptMarketId ?? "")
       : (resolvedInitialMarket ??
           (hasInvalidInitialMarket || kind !== "supply" ? "" : (session.collateralPools[0]?.id ?? ""))),
   )
@@ -407,6 +410,8 @@ export function BorrowActionPageClient({
         : debtPositions.filter((position) => debtMatchesAsset(session.state, position.assetId, initialAssetId))
       const inMarket = initialMarketId ? ofAsset.find((position) => position.marketId === initialMarketId) : undefined
       if (inMarket ?? ofAsset[0]) return inMarket ?? ofAsset[0]!
+      // An asset's own page repays only that asset: another token's debt is never shown as its outstanding debt.
+      if (sidebar) return null
     }
     if (initialMarketId) {
       return (
@@ -419,7 +424,15 @@ export function BorrowActionPageClient({
         (lockedToPage ? null : (debtPositions[0] ?? null))
       )
     }
-    if (isHomeZeroState && !marketId) return null
+    // The home card repays the debt of the pool it is on (as its pool picker finds it), or none until one is picked.
+    if (isHomeZeroState) {
+      const spokeId = session.state.markets[marketId]?.spokeId
+      return (
+        debtPositions.find((position) => position.marketId === marketId) ??
+        (spokeId ? debtPositions.find((position) => position.spokeId === spokeId) : undefined) ??
+        null
+      )
+    }
     // Otherwise resolve to a real debt — the one in the currently selected market, else the sole/first debt.
     return debtPositions.find((position) => position.marketId === marketId) ?? debtPositions[0] ?? null
   }, [
@@ -433,6 +446,7 @@ export function BorrowActionPageClient({
     marketId,
     resolvedInitialAsset,
     session.state.markets,
+    sidebar,
   ])
 
   // A linked or kept market stands only while the wallet holds something there the action can use (or the page is that pool's own); otherwise the wallet's largest account does, never a market it holds nothing in.
@@ -2139,6 +2153,8 @@ export function BorrowActionPageClient({
         <ActionConfigureStage
           // A full page on a phone: the action in the one bar pinned to the screen's bottom, as Loop's. The whole position or nothing: its figure is filled by a tap, never typed.
           amountReadOnly={wholePositionPledge}
+          // The whole position's figure waits as a placeholder until the wallet's LP is read and filled in: never "$0.00" first.
+          amountPending={wholePositionPledge && (reading || (pledgeFill !== null && amount !== pledgeFill))}
           networkCost={networkCost}
           stage={stage === "error" ? "configure" : stage}
           verb={descriptor.primaryVerb}

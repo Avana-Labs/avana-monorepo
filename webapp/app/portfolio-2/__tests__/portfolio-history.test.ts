@@ -35,10 +35,13 @@ describe("snapshotHistory", () => {
     expect(history.netValue[0]!.time).toBe(utcDayStart(NOW) - 3 * DAY)
   })
 
-  it("prefers the accounts' daily debt for Borrowed, then today's points, and skips points without a health factor", () => {
-    const debt = [{ time: utcDayStart(NOW) - DAY, value: 5, label: "a" }]
+  it("takes the accounts' daily debt only before the wallet's own points, and skips points without a health factor", () => {
+    const debt = [
+      { time: utcDayStart(NOW) - 3 * DAY, value: 4, label: "a" },
+      { time: utcDayStart(NOW) - DAY, value: 300, label: "b" },
+    ]
     const history = snapshotHistory([row(2, 20, null), row(1, 30), { ...row(0, 40), day: NOW - HOUR }], debt, NOW, label)
-    expect(history.borrowed.map((point) => point.value)).toEqual([5, 10])
+    expect(history.borrowed.map((point) => point.value)).toEqual([4, 5, 7.5, 10])
     expect(history.healthFactor.map((point) => point.value)).toEqual([1.5, 1.5])
   })
 

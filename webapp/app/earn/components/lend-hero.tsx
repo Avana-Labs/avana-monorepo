@@ -12,6 +12,7 @@ import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { RollingNumber } from "@/app/components/motion/rolling-number"
 import { STAT_LABEL_CLASS, STAT_VALUE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
+import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 
 const LEND_METRICS = [
   { key: "averageApy", label: "Avg APY" },
@@ -23,7 +24,10 @@ export function LendHero({ markets }: { markets: ReadonlyArray<LendPageData["mar
   const fc = useCurrency()
   const { t } = useTranslation()
 
-  const metrics = useMemo(() => aggregateLendHeroFromMarkets(markets), [markets])
+  // At the price each row shows, so the header is the sum of the groups below it.
+  const priceFor = useCanonicalPriceFor()
+  const shown = useMemo(() => markets.map((market) => ({ ...market, tvlUsd: shownTvlUsd(market, priceFor(market.symbol)) })), [markets, priceFor])
+  const metrics = useMemo(() => aggregateLendHeroFromMarkets(shown), [shown])
   const figure = (key: (typeof LEND_METRICS)[number]["key"]) => (
     <RollingNumber
       value={key === "averageApy" ? `${fixedDigits(metrics.weightedApy, 2)}%` : `${fixedDigits(metrics.weightedUtilization, 2)}%`}
@@ -70,4 +74,22 @@ export function LendHero({ markets }: { markets: ReadonlyArray<LendPageData["mar
       </div>
     </section>
   )
+}
+
+/** A market's deposits at the price its row shows: its tokens × that price, as the row reprices them (lend-asset-spokes rowTokenAmounts). */
+export function shownTvlUsd(
+  market: Pick<LendPageData["markets"][number], "tvlUsd" | "suppliedTokens" | "unitPriceUsd" | "usdTotals">,
+  shownPriceUsd: number | undefined,
+): number | undefined {
+  const { tvlUsd, suppliedTokens, unitPriceUsd, usdTotals } = market
+  const repriced =
+    !usdTotals &&
+    shownPriceUsd !== undefined &&
+    Number.isFinite(shownPriceUsd) &&
+    shownPriceUsd > 0 &&
+    unitPriceUsd !== undefined &&
+    shownPriceUsd !== unitPriceUsd &&
+    suppliedTokens !== undefined &&
+    Number.isFinite(suppliedTokens)
+  return repriced ? suppliedTokens * shownPriceUsd : tvlUsd
 }

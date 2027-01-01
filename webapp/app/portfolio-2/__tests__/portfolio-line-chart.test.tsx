@@ -29,6 +29,22 @@ describe("Portfolio line chart", () => {
     expect(plotted[2]!.points.map((point) => point.value)).toEqual([2.1, 5, 1.9])
   })
 
+  it("draws straight segments, and a day's cents of interest stay a small move", () => {
+    const interest: PortfolioChartLine[] = [
+      { ...LINES[0]!, points: series([1_000, 1_100, 1_050]) },
+      { ...LINES[1]!, points: series([20_000, 20_000.5, 20_001]) },
+    ]
+    const { plotted, plotTop, plotBottom } = plotPortfolioLines(interest, 600, 220)
+    expect(plotted[0]!.path).not.toMatch(/C/)
+    const borrowed = plotted[1]!.points.map((point) => point.y)
+    expect(Math.max(...borrowed) - Math.min(...borrowed)).toBeLessThan((plotBottom - plotTop) * 0.05)
+  })
+
+  it("marks the live end of every line, not only the balance", () => {
+    const { getAllByTestId } = render(<PortfolioLineChart lines={LINES} height={220} onScrub={() => undefined} />)
+    expect(getAllByTestId("portfolio2-live-dot")).toHaveLength(3)
+  })
+
   it("has no value axis, no date row and no third-party mark", () => {
     const { container } = render(<PortfolioLineChart lines={LINES} height={220} onScrub={() => undefined} />)
     // The tooltip gives the time and the value: the plot itself carries no words.

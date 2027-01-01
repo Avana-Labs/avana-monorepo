@@ -4,6 +4,9 @@ import { CalendarClock, Plus, Search } from "lucide-react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 
+/** The chat list's id: the buttons that open and close it name it (aria-controls). */
+export const ASK_AI_CHAT_LIST_ID = "ask-ai-chat-list"
+
 const RAIL_BUTTON =
   "inline-flex size-9 items-center justify-center rounded-lg text-foreground/70 transition-colors hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:outline-none"
 
@@ -40,7 +43,16 @@ export function AskAIRail({
       className={cn("hidden w-[52px] shrink-0 flex-col items-center bg-muted/20 md:flex", className)}
     >
       <div className="flex h-12 shrink-0 items-center">
-        <button type="button" aria-label="Open sidebar" title="Open sidebar" onClick={onOpen} className={RAIL_BUTTON}>
+        {/* Shown only while the chat list is closed. */}
+        <button
+          type="button"
+          aria-label="Open sidebar"
+          title="Open sidebar"
+          aria-expanded={false}
+          aria-controls={ASK_AI_CHAT_LIST_ID}
+          onClick={onOpen}
+          className={RAIL_BUTTON}
+        >
           <AskAISidebarGlyph />
         </button>
       </div>

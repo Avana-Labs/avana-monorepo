@@ -64,6 +64,7 @@ import {
   type SwapQuoteState,
 } from "@/app/lib/swap-system/swap-labels"
 import { ActionCostLine, SwapQuoteSummary } from "@/app/components/action-page/action-metrics"
+import { RestingCostLine } from "@/app/components/action-page/action-cost-line"
 import { ACTION_INSET_CLASS } from "@/app/components/action-page/action-surface-tokens"
 import { useSteadySwapDisplay } from "@/app/lib/swap-system/use-steady-swap-display"
 import { formatQuoteAmount, formatTokenAmount, fixedDigits } from "@/app/lib/format"
@@ -679,7 +680,10 @@ export function SwapPageClient({
             sticky={!embedded}
           />
           {/* Below the button, so the quote landing never moves it (as on Uniswap): rate and network cost on one line. */}
-          {restriction ? (
+          {quoteAmount === null || !(quoteAmount > 0) ? (
+            // Before an amount there is no fee or gas line; its height is held so the button never moves when it lands.
+            <RestingCostLine />
+          ) : restriction ? (
             // An amount the button refuses ("Insufficient ETH") sends nothing: no fee, before or after its quote lands, as a refused Earn or Borrow amount.
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
               <ActionCostLine conversion={fallbackConversion} cost={gasCostLabel} />
@@ -698,7 +702,7 @@ export function SwapPageClient({
               />
             </div>
           ) : (
-            // Before a buy token or an amount: the fee and the gas still show, as on every other action.
+            // An amount before a buy token: the fee at $0.00 and the gas, until the quote lands.
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
               <ActionCostLine fee={exact(0)} cost={gasCostLabel} />
             </div>

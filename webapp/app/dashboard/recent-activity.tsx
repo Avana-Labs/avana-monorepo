@@ -31,6 +31,7 @@ import { withoutIndexedSessionRows } from "@/app/lib/activity/indexed-session-ro
 import { useChainNowMs } from "@/app/lib/network-mode/chain-clock"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { activityReceiptLink, useActiveChainExplorerBase } from "@/app/lib/activity/receipt-links"
+import { explorerName, explorerTxUrl } from "@/app/lib/activity/explorer"
 import { cn } from "@/lib/utils"
 import { formatDate, formatPointsValue } from "@/app/lib/format"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
@@ -541,6 +542,10 @@ export function RecentActivity({
       walletLabel: walletLabel ?? (isHash(row.txHash) ? shortHash(row.txHash) : "—"),
       txHashShort: isHash(row.txHash) ? shortHash(row.txHash) : "—",
       ...(row.txHash ? { txHash: row.txHash } : {}),
+      // On a real network a mined row links its transaction on the explorer; Sandbox rows have only their receipt.
+      ...(!sandbox && explorerBase && isHash(row.txHash)
+        ? { explorerHref: explorerTxUrl(explorerBase, row.txHash), explorerLabel: explorerName(explorerBase) }
+        : {}),
     }
   }
 

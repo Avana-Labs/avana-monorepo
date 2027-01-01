@@ -1,5 +1,6 @@
 "use client"
 
+import { brandAsset } from "@/app/lib/brand-assets"
 import { useState } from "react"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { localIconSrc } from "@/app/lib/local-asset-icons"
@@ -39,7 +40,7 @@ function ActionTokenIconBase({
   if (symbol === "AVA") {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- tiny local icon at a fixed box: the image optimizer adds a request for nothing.
-      <img src="/avana-icon-64.png" alt="" className={cn(box, "object-contain dark:brightness-0 dark:invert", className)} />
+      <img src={brandAsset("/avana-icon-64.png")} alt="" className={cn(box, "object-contain dark:brightness-0 dark:invert", className)} />
     )
   }
 

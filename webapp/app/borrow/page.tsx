@@ -1,7 +1,7 @@
 import { connection } from "next/server"
 import type { Metadata } from "next"
 import { headers } from "next/headers"
-import { unstable_cache } from "next/cache"
+import { freshSharedCopy } from "@/app/lib/convex/fresh-copy"
 import { SchemaMarkup, buildWebPageSchema } from "@/app/components/seo/schema"
 import { scopedPublicConvexClient } from "@/app/lib/convex/server-client"
 import { borrowPageSourceFor, fetchBorrowPage } from "@/app/lib/data/providers/borrow"
@@ -25,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** The network mode is read outside the cache, which cannot read cookies; a failed read is never cached: the request reads again on its own. */
-const BORROW_LIST_ROWS_VERSION = "borrow-page-v3"
+const BORROW_LIST_ROWS_VERSION = "borrow-page-v4"
 
 async function readBorrowList() {
   const read = async (client?: Parameters<typeof borrowPageSourceFor>[0] | null) => {
@@ -36,7 +36,7 @@ async function readBorrowList() {
   try {
     const { client, scopeKey } = await scopedPublicConvexClient()
     if (client) {
-      return await unstable_cache(() => read(client), [BORROW_LIST_ROWS_VERSION, scopeKey], { revalidate: LEND_PAGE_FRESH_SECONDS })()
+      return await freshSharedCopy([BORROW_LIST_ROWS_VERSION, scopeKey], LEND_PAGE_FRESH_SECONDS, () => read(client))
     }
   } catch {
     // Read uncached below.

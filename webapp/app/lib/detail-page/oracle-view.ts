@@ -44,6 +44,17 @@ function chainFeed(source: OracleSourceView, token: string, explorerBase: string
   }
 }
 
+/** One row per feed: both tokens of a WBTC / cbBTC pool read the same BTC / USD feed, listed once. */
+function uniqueFeeds(feeds: OracleFeed[]): OracleFeed[] {
+  const seen = new Set<string>()
+  return feeds.filter((feed) => {
+    const key = feed.address ? feed.address.toLowerCase() : `${feed.pair}:${feed.priceUsd ?? ""}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
 export function chainOracleConfiguration({
   config,
   lp,
@@ -77,7 +88,7 @@ export function chainOracleConfiguration({
   const row = rows?.find((entry) => sameAddress(entry.address, sourceAddress))
   const feeds =
     config?.kind === "lp"
-      ? config.tokens.map((token) => chainFeed(token, token.symbol ?? "?", explorerBase))
+      ? uniqueFeeds(config.tokens.map((token) => chainFeed(token, token.symbol ?? "?", explorerBase)))
       : config?.kind === "asset"
         ? [chainFeed(config, symbol, explorerBase)]
         : []

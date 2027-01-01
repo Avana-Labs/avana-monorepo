@@ -35,3 +35,8 @@ export function answerPlan(route: { tools: readonly string[]; maxSteps: number }
 export function settledPlan(plan: readonly AnswerPlanStep[], { readAhead, called }: { readAhead: boolean; called: readonly string[] }): AnswerPlanStep[] {
   return plan.map((step) => (readAhead || step.done || called.includes(step.tool) ? { tool: step.tool, done: true } : { tool: step.tool }))
 }
+
+/** The plan of a finished answer: the steps that ran, each done. A step the answer did not need is dropped, so a finished answer never reads "1/2". */
+export function finishedPlan(plan: readonly AnswerPlanStep[], ran: { readAhead: boolean; called: readonly string[] }): AnswerPlanStep[] {
+  return settledPlan(plan, ran).filter((step) => step.done)
+}

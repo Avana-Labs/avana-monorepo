@@ -71,6 +71,7 @@ import {
 import { MorphPart, useMorphSource, type MorphIcon } from "@/app/components/morph"
 import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
+import { phonePairLabel } from "@/app/lib/pool-names"
 import { ASSET_ICON_CLASS, SECTION_TITLE_CLASS, TAB_CLASS } from "@/app/lib/ui/type-scale"
 import { VenueIcon } from "@/app/portfolio-2/tabs/group-primitives"
 import { sectionsForRows, useFirstPaintParts } from "@/app/lib/ui/use-first-paint-sections"
@@ -162,13 +163,6 @@ function SectionTabs({
       ))}
     </div>
   )
-}
-
-/** A pair's phone name: no spaces round "/" ("USDC/DAI/USDT"), a weighted pool's "80/20" moved to the caption. */
-export function phonePairLabel(label: string): { name: string; weights: string | null } {
-  const weighted = /^(\d+\/\d+)\s+(.+)$/.exec(label)
-  const name = (weighted ? weighted[2] : label).replace(/\s*\/\s*/g, "/")
-  return { name, weights: weighted ? weighted[1] : null }
 }
 
 function CollateralAssetCell({
@@ -393,7 +387,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
   )
 })
 
-/** From lg: the pair, its fee APR, Total pledged, Max LTV, Utilization and the Pledge action; xl adds the Wallet balance. Below lg every figure shows and the table slides; the action shows from md. */
+/** From lg: the pair, its fee APR, Total pledged, Max LTV, Utilization and the Pledge action; xl adds the Wallet balance. Below lg every figure shows and the table slides; the action shows from lg. */
 const COLLATERAL_COLUMNS = {
   asset: { kind: "identity", contentPx: 234 },
   wallet: { kind: "rate", from: "xl", contentPx: 116 },
@@ -401,7 +395,8 @@ const COLLATERAL_COLUMNS = {
   pledged: { kind: "rate", from: "lg", contentPx: 110 },
   ltv: { kind: "rate", from: "sm", contentPx: 82 },
   utilization: { kind: "rate", from: "lg", contentPx: 104 },
-  action: { kind: "actionMore", from: "md" },
+  // Below lg the page acts from its one pinned bar: no row buttons.
+  action: { kind: "actionMore", from: "lg" },
 } as const
 const COLLATERAL_LAYOUTS = fittedTableLayouts(
   COLLATERAL_COLUMNS,

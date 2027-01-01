@@ -1,8 +1,9 @@
+import { brandAsset } from "@/app/lib/brand-assets"
 import { cn } from "@/lib/utils"
 
-export const LOGO_UNFOLDS_LOOP = "/illustrations/avana-mark-unfolds.webp"
-export const LOGO_UNFOLDS_ONCE = "/illustrations/avana-mark-unfolds-once.webp"
-const STILL = "/illustrations/avana-mark-unfolded.webp"
+export const LOGO_UNFOLDS_LOOP = brandAsset("/illustrations/avana-mark-unfolds.webp")
+export const LOGO_UNFOLDS_ONCE = brandAsset("/illustrations/avana-mark-unfolds-once.webp")
+const STILL = brandAsset("/illustrations/avana-mark-unfolded.webp")
 
 export function LogoUnfolds({ once = false, className }: { once?: boolean; className?: string }) {
   return (

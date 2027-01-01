@@ -147,8 +147,8 @@ export function lendDepositMax(balance: number, priceUsd: number, feeAction: "su
   return Math.max(0, fits ? Math.max(proportional, capped) : proportional)
 }
 
-/** What a Sandbox deposit of the typed amount sends: `lendDepositMax` itself when the field holds Max, which it shows cut down to the token's decimals (that cut left 0.004981 of the token behind), else the typed amount. */
-export function sandboxDepositAmount(typed: number, balance: number, priceUsd: number): number {
+/** What a deposit of the typed amount sends: `lendDepositMax` itself when the field holds Max, which it shows cut down to the token's decimals (that cut left 0.004981 of the token behind), else the typed amount. */
+export function depositAmountToSend(typed: number, balance: number, priceUsd: number): number {
   const max = lendDepositMax(balance, priceUsd)
   return max > 0 && typed === Number(maxFillAmount(max, tokenInputDecimals(priceUsd))) ? max : typed
 }
@@ -254,7 +254,7 @@ export function mapLendDepositPreviewToActionUi(
             ]
           : []),
         ...(afterEarned >= A_CENT
-          ? [{ id: "total-earned", label: "Lifetime earnings", value: formatActionUsd(afterEarned, { exact: true }) }]
+          ? [{ id: "total-earned", label: "Interest earned", value: formatActionUsd(afterEarned, { exact: true }) }]
           : []),
       ]),
     ],

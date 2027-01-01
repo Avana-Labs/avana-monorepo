@@ -141,9 +141,14 @@ contract DeployAvana is RouterDeployment, DeploymentOutput {
         );
         if (c.operatorHelpers.length == 0) return s;
         string memory path = string.concat(vm.projectRoot(), "/", FLASH_LIQUIDATOR_ARTIFACT);
+        // Until packages/liquidator/out/ exists, Foundry refuses to read under it (the fs_permissions path cannot be
+        // resolved) instead of answering false, so a refusal also means the build is missing.
+        bool built;
+        try vm.exists(path) returns (bool found) {
+            built = found;
+        } catch {}
         require(
-            vm.exists(path),
-            "no FlashLiquidator artifact: build packages/liquidator/ first (forge build in packages/liquidator/)"
+            built, "no FlashLiquidator artifact: build packages/liquidator/ first (forge build in packages/liquidator/)"
         );
         for (uint256 h = 0; h < c.operatorHelpers.length; ++h) {
             s.flashLiquidators[h] = _deployOnce(

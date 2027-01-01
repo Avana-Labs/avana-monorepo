@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { ActionConfigureStage } from "@/app/components/action-page/action-configure-stage"
@@ -213,5 +214,84 @@ describe("ActionConfigureStage without a transacting wallet", () => {
     expect(cta).toBeDisabled()
     fireEvent.click(cta)
     expect(onPrimary).not.toHaveBeenCalled()
+  })
+})
+
+describe("ActionConfigureStage amount decimals", () => {
+  afterEach(() => cleanup())
+
+  const typed = `0.${"1".repeat(18)}`
+  function typeInto(props: Partial<ComponentProps<typeof ActionConfigureStage>>) {
+    cleanup()
+    const onAmountChange = vi.fn()
+    render(
+      <ActionConfigureStage stage="configure" verb="Deposit" amount="" onAmountChange={onAmountChange} preview={null} {...props} />,
+    )
+    fireEvent.change(screen.getByLabelText("Deposit amount"), { target: { value: typed } })
+    return onAmountChange.mock.calls.at(-1)?.[0]
+  }
+
+  it("stops a token's field at the places the token holds", () => {
+    expect(typeInto({ assetSymbol: "USDC" })).toBe("0.111111")
+    expect(typeInto({ assetSymbol: "WBTC" })).toBe("0.11111111")
+    expect(typeInto({ assetSymbol: "GHO" })).toBe(typed)
+  })
+
+  it("keeps the places a page states, and a pool's or a unit's figure as typed", () => {
+    expect(typeInto({ assetSymbol: "USDC", amountDecimals: 2 })).toBe("0.11")
+    expect(typeInto({ assetSymbol: "USDC", borrowSymbol: "USDe" })).toBe(typed)
+    expect(typeInto({ assetSymbol: "USDC", amountUnitLabel: "USD" })).toBe(typed)
+  })
+})
+
+// No fee or gas line under the button until there is an amount: its room is held so the button never moves.
+describe("the line under an action's button", () => {
+  afterEach(cleanup)
+  const stage = (amount: string, shown: ActionPreviewUi | null) =>
+    render(
+      <ActionConfigureStage
+        stage="configure"
+        verb="Borrow"
+        amount={amount}
+        onAmountChange={() => undefined}
+        preview={shown}
+        assetSymbol="USDC"
+        networkCost="borrow"
+        onPrimary={() => undefined}
+      />,
+    )
+
+  it("is empty before an amount", () => {
+    stage("", null)
+    expect(screen.queryByText(/Avana fee/)).toBeNull()
+    expect(screen.queryByTestId("action-details-line")).toBeNull()
+  })
+
+  it("is empty before an amount even when the form is quoted at rest", () => {
+    stage("", { ...preview, platformFeeLabel: "$0.00" })
+    expect(screen.queryByText(/Avana fee/)).toBeNull()
+    expect(screen.queryByTestId("action-details-line")).toBeNull()
+  })
+
+  it("is empty while there is nothing to send, quoted or not", () => {
+    render(
+      <ActionConfigureStage
+        stage="configure"
+        verb="Collect"
+        amount=""
+        onAmountChange={() => undefined}
+        preview={{ ...preview, platformFeeLabel: "$0.00" }}
+        emptyReason="No fees yet"
+        networkCost="borrow-claim"
+        hideAmountInput
+        onPrimary={() => undefined}
+      />,
+    )
+    expect(screen.queryByText(/Avana fee/)).toBeNull()
+  })
+
+  it("states the fee once the amount is quoted", () => {
+    stage("100", { ...preview, platformFeeLabel: "$0.10" })
+    expect(screen.getByTestId("action-details-line")).toHaveTextContent("Avana fee")
   })
 })

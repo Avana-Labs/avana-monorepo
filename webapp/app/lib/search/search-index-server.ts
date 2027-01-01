@@ -13,6 +13,9 @@ import { emptyLendSystemState, mergeConvexLendSnapshots } from "@/app/lib/lend-s
 import { fetchLendMarketSnapshots } from "@/app/lib/lend-system/market-hydration-server"
 import { fetchLoopPage } from "@/app/lib/loop-system/data-server"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
+import { api } from "@/convex/_generated/api"
+import { publicConvexClient } from "@/app/lib/convex/server-client"
+import { chainIds } from "@/app/lib/chains"
 
 export type SearchPoolRow = BorrowPoolRow & { availableToBorrowUsd?: number | null }
 
@@ -21,6 +24,19 @@ export type SearchIndex = {
   assets: BorrowableAsset[]
   lendMarkets: LendMarket[]
   loopMarkets: LoopMarket[]
+  /** The chain's tokens by symbol (none in the Sandbox), so a pasted token address finds its markets. */
+  tokens: Array<{ symbol: string; address: string }>
+}
+
+/** The chain's tokens from its release manifest; none in the Sandbox or when the read fails. */
+async function chainTokens(sandbox: boolean): Promise<SearchIndex["tokens"]> {
+  if (sandbox) return []
+  try {
+    const contracts = await publicConvexClient()?.query(api.deployments.swapContractsOf, { chainId: chainIds().ethereum })
+    return (contracts?.tokens ?? []).map(({ symbol, address }) => ({ symbol, address }))
+  } catch {
+    return []
+  }
 }
 
 export async function buildSearchIndex(): Promise<SearchIndex> {
@@ -31,12 +47,14 @@ export async function buildSearchIndex(): Promise<SearchIndex> {
     fetchCollateralMarketDocs(),
     isSandboxRequest(),
   ])
+  const tokens = await chainTokens(sandbox)
   const lend = mergeConvexLendSnapshots(emptyLendSystemState("search"), lendSnapshots)
   return {
     pools: borrow ? await searchPools(borrow.poolCatalog, docs, sandbox).catch(() => []) : [],
     assets: [...(borrow?.borrowableAssets ?? [])],
     lendMarkets: Object.values(lend.markets),
     loopMarkets: [...(loop?.markets ?? [])],
+    tokens,
   }
 }
 

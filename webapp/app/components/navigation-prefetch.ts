@@ -7,7 +7,11 @@ import { useSpeculativeLoading } from "@/app/lib/performance/speculative-loading
 export function useIntentPrefetch() {
   const router = useOptionalRouter()
   return (href: string) => {
-    const start = () => router?.prefetch(href, { kind: "full" })
+    const start = () => {
+      router?.prefetch(href, { kind: "full" })
+      // The page's code too: a row pressed soon after the list opened waited for it to download and run.
+      void import("./warm-code").then(({ loadPageCode }) => loadPageCode(href)).catch(() => undefined)
+    }
     return { onPointerEnter: start, onFocus: start, onTouchStart: start }
   }
 }

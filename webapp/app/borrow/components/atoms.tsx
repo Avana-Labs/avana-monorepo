@@ -83,7 +83,8 @@ export function TokenPairCell({
   subtitleTruncate?: boolean
 }) {
   const bubbleSize: TokenBubbleSize = size === "lg" ? "xl" : size === "md" ? "table" : "sm"
-  const offset = size === "lg" ? "-ml-3" : size === "md" ? "-ml-2.5" : "-ml-2"
+  // Logical, so the second icon overlaps the first in a right-to-left page too, and never eats the gap before the name.
+  const offset = size === "lg" ? "-ms-3" : size === "md" ? "-ms-2.5" : "-ms-2"
   const nameCls =
     size === "lg"
       ? "text-[15px] font-normal tracking-normal"

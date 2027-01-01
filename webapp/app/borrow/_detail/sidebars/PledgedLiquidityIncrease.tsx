@@ -37,6 +37,7 @@ import { ActionReviewStage } from "@/app/components/action-page/action-review-st
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
 import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
 import { useFrozenMarket } from "@/app/lib/borrow-system/use-frozen-markets"
+import { useTransactAccess } from "@/app/lib/transact-access"
 
 /**
  * The pool's Increase: adds both tokens to a pledged LP position, on the same action card as Pledge, Remove and
@@ -175,6 +176,10 @@ export function PledgedLiquidityIncrease({
     const row = balances?.find((b) => b.sourceType === "wallet" && (b.assetId === symbol || b.symbol?.toLowerCase() === symbol))
     return { amount: row?.amount ?? 0, exact: row?.exactAmount ?? String(row?.amount ?? 0) }
   }
+  // Both token cards alike: a guest sees no balance line, and a wallet holding none of a token reads "—", never "0.00".
+  const guest = useTransactAccess() === "guest"
+  const balanceText = (index: number) => (balanceOf(index).amount > 0 ? formatTokenAmount(balanceOf(index).amount) : "—")
+  const fillMax = (index: 0 | 1) => (balanceOf(index).amount > 0 ? () => setAmount(index, balanceOf(index).exact) : undefined)
 
   const parsed = decimals ? ([units(amounts[0], decimals[0]), units(amounts[1], decimals[1])] as const) : ([null, null] as const)
   const typedUsd = [0, 1].map((i) => Number(amounts[i]?.replace(/,/g, "") || 0) * priceUsd(i))
@@ -481,10 +486,11 @@ export function PledgedLiquidityIncrease({
         approxUsdLabel={exact(typedUsd[index]!)}
         assetLabel={symbols[index]!}
         assetSymbol={symbols[index]}
+        amountDecimals={decimals?.[index]}
         readOnly={readOnly}
-        balanceLabel={readOnly ? undefined : "Balance"}
-        balanceValue={readOnly ? undefined : formatTokenAmount(balanceOf(index).amount)}
-        onMax={readOnly ? undefined : () => setAmount(index, balanceOf(index).exact)}
+        balanceLabel={readOnly || guest ? undefined : "Balance"}
+        balanceValue={readOnly || guest ? undefined : balanceText(index)}
+        onMax={readOnly || guest ? undefined : fillMax(index)}
         variant="raised"
       />
     ) : null
@@ -553,8 +559,9 @@ export function PledgedLiquidityIncrease({
           preview={preview}
           showBalance={Boolean(symbols)}
           balanceLabel="Balance"
-          balanceValue={formatTokenAmount(balanceOf(0).amount)}
-          onMax={() => setAmount(0, balanceOf(0).exact)}
+          amountDecimals={decimals?.[0]}
+          balanceValue={balanceText(0)}
+          onMax={fillMax(0)}
           belowAmountSlot={tokenCard(1, false)}
           onPrimary={() => void review()}
           isPending={busy}

@@ -1,7 +1,8 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { Suspense, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
+import { ActionLinkReading, useAddressedAction } from "@/app/components/action-page/action-link-reading"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -344,6 +345,22 @@ function DetailSidebarShell({
 }
 
 export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
+  const page = <MarketPageSkeleton product={product} />
+  // An action's address is its market page's path with `?action=`: on the way to it, the action's own frame, never the
+  // page's. The address is read inside its own boundary (a prerender draws the page's frame there).
+  return (
+    <Suspense fallback={page}>
+      <ActionOrPageFrame page={page} />
+    </Suspense>
+  )
+}
+
+function ActionOrPageFrame({ page }: { page: ReactNode }) {
+  const action = useAddressedAction()
+  return action ? <ActionLinkReading {...action} /> : page
+}
+
+function MarketPageSkeleton({ product }: { product: DetailProduct }) {
   const { t } = useTranslation()
   const { key, hero } = useHereArmedMorph()
   const networkMode = useNetworkMode()

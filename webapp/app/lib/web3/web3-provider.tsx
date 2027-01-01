@@ -1,5 +1,6 @@
 "use client"
 
+import { brandAsset } from "@/app/lib/brand-assets"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { useTheme } from "@/app/components/theme-provider"
@@ -45,7 +46,7 @@ export const wagmiConfig = createConfig(
     appName: "Avana",
     appDescription: "Borrow against LP positions, lend and swap on Avana.",
     appUrl: appOrigin,
-    appIcon: `${appOrigin}/icon-512.png`,
+    appIcon: `${appOrigin}${brandAsset("/icon-512.png")}`,
     walletConnectProjectId,
     coinbaseWalletPreference: { options: "smartWalletOnly", telemetry: false },
     // Ethereum and Base of this network (ids and RPCs from env), each over its own transport.
@@ -71,6 +72,8 @@ export const wagmiConfig = createConfig(
 setConnectedWalletReader(() => getAccount(wagmiConfig).address)
 
 const connectKitTheme = {
+  // The app's own font (Diatype) in the Connect Wallet window, never ConnectKit's default.
+  "--ck-font-family": "var(--font-body), sans-serif",
   "--ck-overlay-background": "rgba(7, 9, 12, 0.72)",
   "--ck-overlay-backdrop-filter": "none",
 } as const
@@ -190,7 +193,8 @@ function ThemedConnectKitProvider({ children }: { children: ReactNode }) {
           <>
             {t("By connecting your wallet, you agree to the")}{" "}
             <a href={AVANA_EXTERNAL_LINKS.terms} target="_blank" rel="noopener noreferrer">
-              {t("Terms of Service")}
+              {/* The connect screen's own wording for the same link. */}
+              {t("Terms & Conditions")}
             </a>{" "}
             {t("and")}{" "}
             <a href={AVANA_EXTERNAL_LINKS.privacy} target="_blank" rel="noopener noreferrer">

@@ -29,6 +29,23 @@ export function formatNumber(value: number, options: Intl.NumberFormatOptions): 
   return formatter.format(value)
 }
 
+const intlDigits = new Map<string, number>()
+
+/** A currency written with no minor unit (yen, won): the app's list, or Intl's own digits for the code. */
+export function zeroDecimalCurrency(currency: CurrencyCode): boolean {
+  if (ZERO_DECIMAL_CURRENCIES.has(currency)) return true
+  let digits = intlDigits.get(currency)
+  if (digits === undefined) {
+    try {
+      digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2
+    } catch {
+      digits = 2
+    }
+    intlDigits.set(currency, digits)
+  }
+  return digits === 0
+}
+
 /** Below a hundredth, two decimals misstate an amount ("0.01" for 0.0058): it shows its own digits instead. */
 export const DUST_AMOUNT_BELOW = 0.01
 
@@ -78,7 +95,7 @@ export function formatCompactCurrency(usd: number, ctx: CurrencyContext): string
   const unit = (ctx.compactNumbers ?? getCompactNumbers()) ? compactUnit(abs, 2) : null
   if (unit) return `${sign}${ctx.symbol}${mantissa(abs / unit.divisor)}${unit.suffix}`
   // An amount that is not shortened always shows cents for decimal currencies ("$910.34", "$1,234,567.00"; JPY/KRW/etc. drop them), the same rule as formatCompactUsd/formatUsdExact.
-  const decimals = ZERO_DECIMAL_CURRENCIES.has(ctx.currency) ? 0 : 2
+  const decimals = zeroDecimalCurrency(ctx.currency) ? 0 : 2
   // Zero reads "$0.00" like every other dollar amount, never a bare "$0".
   if (Number(abs.toFixed(decimals)) === 0) return `${ctx.symbol}${formatNumber(0, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`
   return `${sign}${ctx.symbol}${formatNumber(abs, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`
@@ -131,7 +148,7 @@ export function formatActivityTokenAmount(amount: number, symbol: string): strin
 export function formatExactCurrency(usd: number, ctx: CurrencyContext): string {
   if (!Number.isFinite(usd)) return "—"
   const value = convertFromUsd(usd, ctx)
-  const decimals = ZERO_DECIMAL_CURRENCIES.has(ctx.currency) ? 0 : 2
+  const decimals = zeroDecimalCurrency(ctx.currency) ? 0 : 2
   return `${value < 0 ? "-" : ""}${ctx.symbol}${formatNumber(Math.abs(value), {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
@@ -142,7 +159,7 @@ export function formatExactCurrency(usd: number, ctx: CurrencyContext): string {
 export function formatFixedCurrency(usd: number, ctx: CurrencyContext, fractionDigits: number): string {
   if (!Number.isFinite(usd)) return "—"
   const value = convertFromUsd(usd, ctx)
-  const digits = ZERO_DECIMAL_CURRENCIES.has(ctx.currency) ? 0 : fractionDigits
+  const digits = zeroDecimalCurrency(ctx.currency) ? 0 : fractionDigits
   return `${value < 0 ? "-" : ""}${ctx.symbol}${formatNumber(Math.abs(value), {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
@@ -154,9 +171,12 @@ export function formatPriceCurrency(usd: number, ctx: CurrencyContext): string {
   if (!Number.isFinite(usd)) return "—"
   const value = convertFromUsd(usd, ctx)
   const abs = Math.abs(value)
+  // A currency with no minor unit reads whole from a thousand up ("¥7,960,846", never "¥7,960,846.43"); below it a unit
+  // price keeps the decimals that tell a stablecoin off its peg ("¥149.94").
+  const whole = abs >= 1_000 && zeroDecimalCurrency(ctx.currency)
   return `${value < 0 ? "-" : ""}${ctx.symbol}${formatNumber(abs, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: abs >= 100 ? 2 : abs >= 0.1 ? 4 : 6,
+    minimumFractionDigits: whole ? 0 : 2,
+    maximumFractionDigits: whole ? 0 : abs >= 100 ? 2 : abs >= 0.1 ? 4 : 6,
   })}`
 }
 
@@ -220,7 +240,7 @@ export function redenominateCompactUsd(value: string, ctx: CurrencyContext): str
   if (!match) return value
   const [, lessThan, sign, digits, suffix] = match
   if (lessThan) {
-    return `<${ctx.symbol}${ZERO_DECIMAL_CURRENCIES.has(ctx.currency) ? "1" : formatNumber(0.01, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    return `<${ctx.symbol}${zeroDecimalCurrency(ctx.currency) ? "1" : formatNumber(0.01, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   }
   const usd = Number(digits.replace(/,/g, "")) * compactSuffixValue(suffix)
   if (!Number.isFinite(usd)) return value

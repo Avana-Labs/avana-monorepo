@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest"
 import { assertSandboxSnapshotBounds } from "@/convex/lib/askAI/sandboxSnapshot"
+import { CLIENT_QUEST_POINTS } from "@/convex/lib/clientQuests"
 import {
   buildSandboxSnapshot,
   positionsLoadingSnapshot,
   positionsStillLoading,
+  QUESTS_CREDITED_ON_SIGHT,
+  rewardsPageEarned,
   snapshotBeforeMarkets,
   snapshotBeforeStanding,
   snapshotForOlderBackend,
@@ -246,5 +249,27 @@ describe("each Borrow account says which tokens it lends", () => {
     const snapshot = buildSandboxSnapshot(input({ borrowState }))
     expect(snapshot.borrow[0]).toMatchObject({ marketId: "weth-usdc", lends: ["GHO", "ETH"] })
     assertSandboxSnapshotBounds(snapshot)
+  })
+
+  // "I can't calculate unrealized P/L: no cost basis" while the Portfolio showed Unrealized P/L and Total earnings.
+  it("carries the Portfolio's P/L figures, and leaves them out for a backend from before them", () => {
+    const pnl = { unrealizedPnlUsd: -1_618.12, totalEarningsUsd: 108.96, lps: [{ pair: "TRUMP / USDC", pnlUsd: -230.14 }] }
+    const snapshot = buildSandboxSnapshot(input({ pnl }))
+    expect(snapshot.pnl).toEqual(pnl)
+    assertSandboxSnapshotBounds(snapshot)
+    expect(snapshotBeforeStanding(snapshot)).not.toHaveProperty("pnl")
+    expect(buildSandboxSnapshot(input())).not.toHaveProperty("pnl")
+  })
+
+  // Ask AI said 1,707 AVA earned while the Rewards page showed 1,722: the page credits the invite link's 15 on sight.
+  it("gives the Total earned the Rewards page shows, with the quests it credits on sight", () => {
+    const invited = { earnedPoints: 1_707, completedQuests: new Set(["connect-wallet", "invite-first-wallet"]) }
+    expect(rewardsPageEarned(invited, true)).toBe(1_722)
+    // The page credits only with a wallet open.
+    expect(rewardsPageEarned(invited, false)).toBe(1_707)
+    expect(rewardsPageEarned({ ...invited, completedQuests: new Set([...invited.completedQuests, "share-referral-link"]) }, true)).toBe(1_707)
+    expect(rewardsPageEarned({ earnedPoints: 100, completedQuests: new Set<string>() }, true)).toBe(125)
+    expect(rewardsPageEarned({ earnedPoints: 100, completedQuests: new Set<string>() }, false)).toBe(100)
+    for (const [quest, points] of Object.entries(QUESTS_CREDITED_ON_SIGHT)) expect(CLIENT_QUEST_POINTS[quest]).toBe(points)
   })
 })

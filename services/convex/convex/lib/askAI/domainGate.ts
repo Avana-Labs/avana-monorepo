@@ -5,7 +5,7 @@ import { HELD_ACTION_KINDS, actionAskFromPrompt, normalizeAskAIPrompt } from "./
 import { ASK_AI_CONFIG } from "./config"
 import { BORROW_WORDS, OWN_WORDS, RATE_WORDS, asksCostOrPay, asksBorrowPremium, asksSafestLp } from "./moneyWords"
 import { splitQuotedPrompt } from "./quotes"
-import { isPriceChartRequest } from "./priceChart"
+import { asksUtilizationChart, isPriceChartRequest } from "./priceChart"
 import { borrowAskOf, shocksFromPrompt } from "./sandboxSnapshot"
 import { portfolioCardFor } from "./cardPolicy"
 import { ASK_AI_PRICE_SYMBOLS, namesAaveProtocol } from "./symbols"
@@ -97,6 +97,10 @@ const RISK_PATTERNS = [
   /\b(?:lowest|worst|weakest)\s+health(?:\s*factor)?\b/i,
   /\b(?:riskiest|most at risk|most risky|least safe|least healthy)\b/i,
 ]
+
+/** Asks for the health factor and nothing that weighs it: no what-if, no "safe", no why, no advice. */
+const HEALTH_FACTOR_LOOKUP =
+  /^(?!.*\b(?:if|when|should|why|safe|safer|risky|risk|worr\w*|close|near|danger\w*|liquidat\w*|improve|raise|increase|lower|reduce|explain|compare|drop\w*|fall\w*|crash\w*)\b)(?:what(?:'s| is| are)|show|tell me|give me|check)\b[^.?!]{0,40}\bhealth factors?\b[^.?!]{0,30}[.?!]?$/i
 
 const PROJECTION_PATTERN =
   /\b(?:will (?:i|we) (?:earn|make|get)|going to (?:earn|make)|projected|projection|forecast|over (?:a|the) (?:year|month|week)|in (?:a|one) year|per year|annually|next (?:year|month|week)|by (?:year|month) end|compounded?|over time)\b/i
@@ -484,13 +488,30 @@ const NETWORK_QUESTION_PATTERN =
   /\b(?:which|what)\s+(?:network|chain|blockchain|testnet|mainnet)\b|\b(?:network|chain)\s+(?:am|are)\s+(?:i|we)\b|\b(?:am|are)\s+(?:i|we)\s+(?:on|in|using)\s+(?:the\s+)?(?:sandbox|sepolia|mainnet|testnet|ethereum|a\s+testnet)\b|\bis\s+this\s+(?:the\s+)?(?:sandbox|sepolia|mainnet|testnet|real)\b/i
 export const isNetworkQuestion = (message: string) => NETWORK_QUESTION_PATTERN.test(message)
 
+/** Asks outside Avana, crypto and markets, by kind: one everyday question still gets its brief answer, a pile of them in one message does not. */
+const OFF_TOPIC_KINDS = [
+  /\b(?:poems?|haikus?|limericks?|songs?|lyrics|rap|sonnets?|bedtime story|short story|jokes?)\b/i,
+  /\b(?:world cup|super bowl|champions league|premier league|nba|nfl|mlb|nhl|olympics|grand prix|who won the|final score|match result)\b/i,
+  /\b(?:weather|forecast|temperature|raining|snowing|sunny)\b/i,
+  /\b(?:recipes?|how (?:do i|to) cook|bake a|pizza|pasta|dinner ideas?)\b/i,
+  /\b(?:horoscope|zodiac|celebrit(?:y|ies)|movie recommendations?|tv shows?)\b/i,
+]
+const FINANCE_WORDS = /\b(?:avana|crypto|defi|tokens?|eth|btc|usdc|gho|apy|rates?|markets?|prices?|borrow\w*|deposit\w*|leverage|lp|pool|stak\w*|portfolio|wallet|health factor|yield)\b/i
+
+/** Several asks outside Avana and finance in one message ("a pizza poem, who won the World Cup, Paris weather"): declined in one line. */
+export function asksOffTopicMix(message: string): boolean {
+  return OFF_TOPIC_KINDS.filter((kind) => kind.test(message)).length >= 2 && !FINANCE_WORDS.test(message)
+}
+
 export const asksRatesInAnyLanguage = (message: string) => RATE_WORDS.test(message) || asksCostOrPay(message)
 
 /** "What are the total deposits in Earn?", "how much is deposited on Avana": the markets' own totals, never the asker's position (a Sepolia guest was told "You don't have a position snapshot"). */
 function asksMarketTotals(text: string): boolean {
   if (/\b(?:my|mine|i|i've|me|we|our)\b/i.test(text)) return false
+  if (!/\b(?:total|overall|how (?:much|many)|tvl)\b/i.test(text)) return false
+  // "What is the total collateral pledged?": the Borrow page's own header figure, which names no product.
+  if (/\b(?:collateral|lps?)\s+(?:(?:is|are)\s+)?pledged\b|\bpledged\s+(?:collateral|lps?)\b/i.test(text)) return true
   return (
-    /\b(?:total|overall|how (?:much|many)|tvl)\b/i.test(text) &&
     /\b(?:deposits?|deposited|supplied|supply|borrowed|borrows|tvl|markets?)\b/i.test(text) &&
     /\b(?:earn|avana|(?:the|this) (?:app|protocol|platform))\b/i.test(text)
   )
@@ -621,6 +642,8 @@ function routeQuestion(message: string): AskAITurnRoute {
     if (PLEDGEABLE_PATTERN.test(normalized) && !analysis) return { ...plan(["read_portfolio"], 2, "fast"), intent: "position" }
     if (ACTIVITY_PATTERN.test(normalized)) return { ...plan(["read_activity"], 2, "fast"), intent: "position" }
   }
+  // "Chart USDC utilization over 30 days": the Earn page's utilization line, which the asker's tab sends with the question.
+  if (asksUtilizationChart(normalized)) return { ...plan(["price_chart"], 2, "fast"), category: "defi_lending", intent: "chart" }
   // "Chart ETH", "ETH price last 30 days", "compare WBTC and cbBTC": a CoinGecko price chart, never a rate table.
   if (!namesAave && isPriceChartRequest(normalized) && asksProductRates(normalized))
     return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "comparison" }
@@ -675,7 +698,8 @@ function routeQuestion(message: string): AskAITurnRoute {
       if (PROJECTION_PATTERN.test(normalized)) return plan(["read_engine_snapshot"], 2, "fast")
       return plan(["read_portfolio"], 2, "fast")
     case "risk":
-      return plan(["read_position_risk"], 2, "reasoning")
+      // "What's my health factor?" reads one figure: the longer thinking is for a question that weighs it.
+      return plan(["read_position_risk"], 2, HEALTH_FACTOR_LOOKUP.test(normalized) ? "fast" : "reasoning")
     case "borrow_simulation":
       if (/\b(how much can i borrow|borrowing capacity)\b/i.test(normalized))
         return plan(["read_borrow_capacity"], 2, "reasoning")

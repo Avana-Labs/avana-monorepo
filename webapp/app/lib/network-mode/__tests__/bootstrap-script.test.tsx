@@ -69,6 +69,32 @@ describe("network mode bootstrap", () => {
     expect(replace).not.toHaveBeenCalled()
   })
 
+  // A visitor without a wallet who picked Sepolia opens a new tab on any page: it stays on Sepolia, as "/" does.
+  it("opens a new tab on any page on the network used last", () => {
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "11155111")
+    localStorage.setItem(LAST_VISIT_MODE_STORAGE_KEY, "ethereum-sepolia")
+    for (const path of ["/earn", "/borrow", "/leverage", "/rewards"]) {
+      sessionStorage.clear()
+      Object.defineProperty(window, "location", {
+        configurable: true,
+        value: { ...window.location, replace, reload, href: `http://localhost${path}`, pathname: path, search: "", hash: "" },
+      })
+      run("ethereum-sepolia")
+      expect(sessionStorage.getItem(NETWORK_MODE_STORAGE_KEY)).toBe("ethereum-sepolia")
+      expect(cookieMode()).toBe("ethereum-sepolia")
+    }
+    expect(localStorage.getItem(LAST_VISIT_MODE_STORAGE_KEY)).toBe("ethereum-sepolia")
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it("opens a new tab on Sandbox when Sandbox was used last, even after a chain was remembered", () => {
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "11155111")
+    localStorage.setItem(LAST_CHAIN_MODE_STORAGE_KEY, "ethereum-sepolia")
+    localStorage.setItem(LAST_VISIT_MODE_STORAGE_KEY, "sandbox")
+    run("sandbox")
+    expect(sessionStorage.getItem(NETWORK_MODE_STORAGE_KEY)).toBe("sandbox")
+  })
+
   // The website's Use Avana menu links each network: the link picks this tab's network once, then leaves the address.
   it("opens the network a link names, and drops it from the address", () => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "11155111")

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { phonePairLabel } from "@/app/borrow/components/collateral-pools-table"
+import { phonePairLabel } from "@/app/lib/pool-names"
 
 describe("phonePairLabel", () => {
   it("drops the spaces round each slash", () => {

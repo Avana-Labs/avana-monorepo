@@ -45,6 +45,8 @@ const BOOT_PRICE_WAIT_MS = 2_500
  * the screens' first interaction waits for it.
  */
 const BOOT_IDLE_TIMEOUT_MS = 3_000
+/** The pages whose first screen draws no figure of the session: Swap (the root) and Ask AI. */
+const BOOTS_AT_IDLE = /^\/(?:ask(?:\/.*)?)?$/
 /** Saving the session copies every table: it waits for changes to settle, then for an idle moment. */
 const PERSIST_DEBOUNCE_MS = 2_000
 const PERSIST_IDLE_TIMEOUT_MS = 2_000
@@ -197,7 +199,9 @@ export function getSandboxEngine(): Promise<SandboxEngine> {
     const stocks = stored ? null : stockPriceRows(Date.now())
     // Its failure is handled where it is used, which may be seconds later.
     stocks?.catch(() => undefined)
-    await whenIdle(BOOT_IDLE_TIMEOUT_MS)
+    // A page that draws the session's figures is waiting for them: a busy phone is never idle while it loads, and the
+    // wait held every figure back for up to the whole timeout.
+    if (BOOTS_AT_IDLE.test(window.location.pathname)) await whenIdle(BOOT_IDLE_TIMEOUT_MS)
     purgeLegacyLocalSessionCaches()
     const loadSeed = () =>
       import("@sandbox/app/lib/sandbox-data/engine-seed.json").then((m: any) => (m.default ?? m) as EngineSeed)

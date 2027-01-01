@@ -109,13 +109,14 @@ export const ASK_AI_FILE_TYPES: ReadonlyArray<{ mime: string; extensions: readon
   { mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", extensions: [".pptx"] },
   { mime: "application/vnd.ms-powerpoint", extensions: [".ppt", ".pot", ".ppa", ".pps", ".pwz", ".wiz"] },
   { mime: "application/vnd.apple.keynote", extensions: [".key"] },
-  // Text and code. HTML and XML are stored as plain text: the model reads their source the same, and a browser that
-  // opens the file's storage URL shows that source instead of running a page or its scripts. No type a browser runs
-  // (HTML, XML, SVG) is ever stored, so the server refuses one and the hourly sweep deletes it.
+  // Text and code. XML is stored as plain text: the model reads its source the same, and a browser that opens the
+  // file's storage URL shows that source. No type a browser runs (HTML, XML, SVG) is ever stored, so the server refuses
+  // one and the hourly sweep deletes it. Pages and scripts a computer runs when opened (HTML, .bat, .ps1, .vbs, shell
+  // scripts) are not taken at all.
   {
     mime: "text/plain",
-    extensions: [".txt", ".text", ".log", ".conf", ".def", ".dic", ".in", ".list", ".nws", ".bat", ".cfg", ".html", ".htm", ".xml"],
-    also: ["text/html", "text/xml", "application/xml", "application/xhtml+xml"],
+    extensions: [".txt", ".text", ".log", ".conf", ".def", ".dic", ".in", ".list", ".nws", ".cfg", ".xml"],
+    also: ["text/xml", "application/xml"],
   },
   { mime: "text/markdown", extensions: [".md", ".markdown"], also: ["text/x-markdown"] },
   { mime: "text/css", extensions: [".css"] },
@@ -137,10 +138,6 @@ export const ASK_AI_FILE_TYPES: ReadonlyArray<{ mime: string; extensions: readon
   { mime: "text/x-rust", extensions: [".rs"], also: ["application/x-rust"] },
   { mime: "text/x-ruby", extensions: [".rb"], also: ["application/x-ruby"] },
   { mime: "text/x-php", extensions: [".php"], also: ["application/x-php", "application/x-httpd-php"] },
-  { mime: "text/x-sh", extensions: [".sh", ".ksh"], also: ["application/x-sh", "application/x-shellscript", "text/x-shellscript"] },
-  { mime: "text/x-bash", extensions: [".bash"], also: ["application/x-bash"] },
-  { mime: "text/x-zsh", extensions: [".zsh"] },
-  { mime: "application/x-powershell", extensions: [".ps1"] },
   { mime: "application/x-sql", extensions: [".sql"], also: ["text/x-sql", "application/sql"] },
   { mime: "text/x-scala", extensions: [".scala"], also: ["application/x-scala"] },
   { mime: "text/x-kotlin", extensions: [".kt", ".kts"] },
@@ -161,7 +158,6 @@ export const ASK_AI_FILE_TYPES: ReadonlyArray<{ mime: string; extensions: readon
   { mime: "text/x-awk", extensions: [".awk"], also: ["application/x-awk"] },
   { mime: "text/x-lisp", extensions: [".lisp", ".lsp", ".el"] },
   { mime: "text/x-asm", extensions: [".asm", ".s"] },
-  { mime: "text/vbscript", extensions: [".vbs"] },
   { mime: "text/x-tex", extensions: [".tex"], also: ["application/x-tex"] },
   { mime: "text/x-rst", extensions: [".rst"] },
   { mime: "text/x-diff", extensions: [".diff"] },

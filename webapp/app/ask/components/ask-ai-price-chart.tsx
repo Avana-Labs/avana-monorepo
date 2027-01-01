@@ -8,6 +8,8 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { formatChartAxis, formatChartValue } from "@/app/components/charts/format"
 import { HERO_CHART_FILL_OPACITY, HERO_CHART_TONES } from "@/app/components/charts/hero-chart-style"
 import { TokenIcon } from "@/app/components/token-icon"
+import { ChartRangeSelector } from "@/app/components/charts/chart-range-selector"
+import type { ChartRangeOption } from "@/app/components/charts/types"
 import { AskCard } from "./ask-ai-card"
 import { linePath, scaleX, scaleY, valueOnLine, type PlotBox } from "@/app/portfolio-2/chart/combo-chart-model"
 import type { ChartPoint } from "@/app/components/charts/types"
@@ -27,6 +29,8 @@ export type AskAIPriceChartData = {
   type: "price_chart"
   range: AskAIPriceChartRange
   currency: "usd"
+  /** "utilization": an Earn market's utilization in percent, as its Earn page draws it; absent, a price. */
+  metric?: "utilization"
   series: AskAIPriceChartSeries[]
   asOf: number
 }
@@ -73,12 +77,13 @@ export function tradingViewHref(symbol: string | null | undefined): string | nul
   return `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(symbol)}`
 }
 
-export function cleanPriceSeries(series: readonly AskAIPriceChartSeries[] | undefined): AskAIPriceChartSeries[] {
+/** A price is never zero or less; a utilization may be 0%. */
+export function cleanPriceSeries(series: readonly AskAIPriceChartSeries[] | undefined, keepZero = false): AskAIPriceChartSeries[] {
   return (series ?? [])
     .map((entry) => ({
       ...entry,
       points: (entry.points ?? [])
-        .filter((point) => Number.isFinite(point?.t) && Number.isFinite(point?.v) && point.v > 0)
+        .filter((point) => Number.isFinite(point?.t) && Number.isFinite(point?.v) && (keepZero ? point.v >= 0 : point.v > 0))
         .sort((a, b) => a.t - b.t)
         .slice(-MAX_POINTS),
     }))
@@ -111,9 +116,64 @@ const HOVER_FORMAT: Record<AskAIPriceChartRange, Intl.DateTimeFormatOptions> = {
   "1Y": { month: "short", day: "numeric", year: "numeric" },
 }
 
+/** The ranges as the app's other charts name their tabs: 7D is "1W", 30D "1M", 90D "3M". */
+const RANGE_TABS: ReadonlyArray<readonly [AskAIPriceChartRange, ChartRangeOption]> = [
+  ["1D", "1D"],
+  ["7D", "1W"],
+  ["30D", "1M"],
+  ["90D", "3M"],
+  ["1Y", "1Y"],
+]
+const tabOf = (range: AskAIPriceChartRange) => RANGE_TABS.find(([own]) => own === range)?.[1] ?? "1M"
+const rangeOf = (tab: ChartRangeOption) => RANGE_TABS.find(([, option]) => option === tab)?.[0] ?? null
+
+/** Each range read once a page: a chart drawn again, or a second chart of the same tokens, reads none again. */
+const loadedRanges = new Map<string, Promise<AskAIPriceChartSeries[] | null>>()
+
+/**
+ * The chart's tokens at another range, from the same price lines (`/api/ask-price-chart`), each keeping its name and
+ * link. Null when any line is not there: that range's tab is then taken away.
+ */
+export function loadPriceRange(
+  series: readonly AskAIPriceChartSeries[],
+  range: AskAIPriceChartRange,
+  read: typeof fetch = fetch,
+): Promise<AskAIPriceChartSeries[] | null> {
+  const symbols = series.map((entry) => entry.symbol).join(",")
+  const key = `${symbols}:${range}`
+  const known = loadedRanges.get(key)
+  if (known) return known
+  const loading = (async () => {
+    try {
+      const response = await read(`/api/ask-price-chart?${new URLSearchParams({ symbols, range })}`)
+      if (!response.ok) return null
+      const body = (await response.json()) as { series?: Array<{ symbol?: unknown; points?: unknown; source?: unknown }> }
+      const lines = series.map((entry) => {
+        const line = body.series?.find((candidate) => candidate.symbol === entry.symbol)
+        const points = Array.isArray(line?.points) ? (line.points as AskAIPriceChartSeries["points"]) : []
+        return { ...entry, points, source: typeof line?.source === "string" ? line.source : entry.source }
+      })
+      return cleanPriceSeries(lines).length === series.length ? lines : null
+    } catch {
+      return null
+    }
+  })()
+  loadedRanges.set(key, loading)
+  // A miss is tried again next time, never kept.
+  void loading.then((lines) => {
+    if (!lines) loadedRanges.delete(key)
+  })
+  return loading
+}
+
 function signedPct(value: number | null): string {
   if (value == null || !Number.isFinite(value)) return "—"
   return `${value >= 0 ? "+" : "−"}${fixedDigits(Math.abs(value), 2)}%`
+}
+
+/** A rate's change is its points ("33.80% → 35.90%" reads +2.10 pp), as the Earn page's chart reads it. */
+function signedPoints(value: number): string {
+  return `${value >= 0 ? "+" : "−"}${fixedDigits(Math.abs(value), 2)} pp`
 }
 
 function axisPct(value: number): string {
@@ -125,9 +185,17 @@ export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
   const { t } = useTranslation()
   useCurrency()
   const gradientId = useId().replace(/:/g, "")
-  const series = useMemo(() => cleanPriceSeries(widget.series), [widget.series])
+  const utilization = widget.metric === "utilization"
+  // The range shown: the answer's own, or a tab's, once its lines are read. A utilization line has no other range here.
+  const [range, setRange] = useState<AskAIPriceChartRange>(widget.range)
+  const [pending, setPending] = useState<AskAIPriceChartRange | null>(null)
+  const [read, setRead] = useState<Partial<Record<AskAIPriceChartRange, AskAIPriceChartSeries[]>>>({})
+  const [missing, setMissing] = useState<AskAIPriceChartRange[]>([])
+  const asked = useRef<AskAIPriceChartRange | null>(null)
+  const drawn = range === widget.range ? widget.series : (read[range] ?? widget.series)
+  const series = useMemo(() => cleanPriceSeries(drawn, utilization), [utilization, drawn])
   const colors = useMemo(() => seriesColors(series.map((entry) => entry.symbol)), [series])
-  const compare = series.length > 1
+  const compare = series.length > 1 && !utilization
   const lines = useMemo<ChartPoint[][]>(
     () =>
       series.map((entry) => {
@@ -165,9 +233,39 @@ export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
   const xTickCount = width < 480 ? 3 : 5
   const xTicks = Array.from({ length: xTickCount }, (_, i) => time.min + ((time.max - time.min) * i) / (xTickCount - 1))
   // Whole dollars on the axis, except for assets under $10, which keep their cents.
-  const formatY = (value: number) => (compare ? axisPct(value) : rawMax < 10 ? formatChartValue("price", value) : formatChartAxis("usd", value))
+  const formatY = (value: number) =>
+    utilization
+      ? `${fixedDigits(value, rawMax - rawMin < 5 ? 1 : 0)}%`
+      : compare
+        ? axisPct(value)
+        : rawMax < 10
+          ? formatChartValue("price", value)
+          : formatChartAxis("usd", value)
 
   if (series.length === 0) return null
+
+  const tabbed = !utilization && series.every((entry) => Boolean(entry.coingeckoId))
+  const tabs = RANGE_TABS.filter(([own]) => own === widget.range || !missing.includes(own)).map(([, tab]) => tab)
+  const choose = (tab: ChartRangeOption) => {
+    const next = rangeOf(tab)
+    if (!next || next === (pending ?? range)) return
+    asked.current = next
+    setHoverTime(null)
+    if (next === widget.range || read[next]) {
+      setPending(null)
+      setRange(next)
+      return
+    }
+    setPending(next)
+    void loadPriceRange(widget.series, next).then((lines) => {
+      if (asked.current !== next) return
+      setPending(null)
+      if (lines) {
+        setRead((known) => ({ ...known, [next]: lines }))
+        setRange(next)
+      } else setMissing((known) => (known.includes(next) ? known : [...known, next]))
+    })
+  }
 
   const onMove = (event: PointerEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
@@ -181,33 +279,44 @@ export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
     const points = entry.points.map((p) => ({ time: p.t, value: p.v, label: "" }))
     const price = hoverTime == null ? entry.points.at(-1)!.v : (valueOnLine(points, hoverTime) ?? entry.points.at(-1)!.v)
     const first = entry.points[0]!.v
-    return { price, changePct: ((price - first) / first) * 100 }
+    return { price, changePct: ((price - first) / first) * 100, changePoints: price - first }
   }
-  const title =
-    series.length === 1
+  const title = utilization
+    ? t("{symbol} utilization").replace("{symbol}", series[0]!.symbol)
+    : series.length === 1
       ? t("{symbol} price").replace("{symbol}", series[0]!.symbol)
       : series.map((entry) => entry.symbol).join(" · ")
   const links = series.flatMap((entry) => {
     const href = tradingViewHref(entry.tradingViewSymbol)
     return href ? [{ symbol: entry.symbol, href }] : []
   })
-  const readoutTime = hoverTime == null ? null : formatDate(new Date(hoverTime), HOVER_FORMAT[widget.range] ?? DATE_FORMAT["30D"])
+  const readoutTime = hoverTime == null ? null : formatDate(new Date(hoverTime), HOVER_FORMAT[range] ?? DATE_FORMAT["30D"])
 
   return (
     <AskCard
       label={title}
       title={title}
       aside={
-        <span className="rounded-full border border-border px-2 py-0.5 text-[12px] font-medium tabular-nums text-muted-foreground">
-          {widget.range}
-        </span>
+        tabbed && tabs.length > 1 ? (
+          <ChartRangeSelector activeRange={tabOf(pending ?? range)} onRangeChange={choose} ranges={tabs} />
+        ) : (
+          <span className="rounded-full border border-border px-2 py-0.5 text-[12px] font-medium tabular-nums text-muted-foreground">
+            {t(tabOf(widget.range))}
+          </span>
+        )
       }
     >
-      <div data-testid="ask-ai-price-chart" data-range={widget.range} className="flex flex-col gap-3 px-2 py-1">
+      <div
+        data-testid="ask-ai-price-chart"
+        data-range={range}
+        aria-busy={pending ? true : undefined}
+        className={cn("flex flex-col gap-3 px-2 py-1 transition-opacity duration-150", pending && "opacity-60")}
+      >
         {/* The readout: each asset's price and change, at the hovered time while the pointer is on the chart. */}
         <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
           {series.map((entry, index) => {
-            const { price, changePct } = at(index)
+            const { price, changePct, changePoints } = at(index)
+            const change = utilization ? changePoints : changePct
             return (
               <div key={entry.coingeckoId || entry.symbol} className="flex min-w-0 items-center gap-2" data-testid="ask-ai-price-legend">
                 {compare ? <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: colors[index] }} /> : null}
@@ -216,14 +325,14 @@ export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
                   {compare ? <div className="text-[12px] leading-4 text-muted-foreground">{entry.symbol}</div> : null}
                   <div className="flex items-baseline gap-2">
                     <span dir="ltr" className={cn("font-data tabular-nums text-foreground", compare ? "text-[15px]" : "text-[22px] leading-7")}>
-                      {formatChartValue("price", price)}
+                      {utilization ? `${fixedDigits(price, 2)}%` : formatChartValue("price", price)}
                     </span>
                     <span
                       dir="ltr"
-                      className={cn("text-[13px] tabular-nums", changePct >= 0 ? "text-success" : "text-destructive")}
+                      className={cn("text-[13px] tabular-nums", change >= 0 ? "text-success" : "text-destructive")}
                       data-testid="ask-ai-price-change"
                     >
-                      {signedPct(changePct)}
+                      {utilization ? signedPoints(changePoints) : signedPct(changePct)}
                     </span>
                   </div>
                 </div>
@@ -245,9 +354,11 @@ export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
           <svg
             role="img"
             aria-label={
-              compare
-                ? t("Price change of {symbols} over {range}").replace("{symbols}", series.map((s) => s.symbol).join(", ")).replace("{range}", widget.range)
-                : t("{symbol} price over {range}").replace("{symbol}", series[0]!.symbol).replace("{range}", widget.range)
+              utilization
+                ? t("{symbol} utilization over {range}").replace("{symbol}", series[0]!.symbol).replace("{range}", t(tabOf(range)))
+                : compare
+                ? t("Price change of {symbols} over {range}").replace("{symbols}", series.map((s) => s.symbol).join(", ")).replace("{range}", t(tabOf(range)))
+                : t("{symbol} price over {range}").replace("{symbol}", series[0]!.symbol).replace("{range}", t(tabOf(range)))
             }
             className="size-full overflow-visible"
             viewBox={`0 0 ${width} ${HEIGHT}`}
@@ -360,7 +471,7 @@ export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
                   textAnchor={index === 0 ? "start" : index === xTicks.length - 1 ? "end" : "middle"}
                   className="fill-muted-foreground font-data text-[12px] font-normal"
                 >
-                  {formatDate(new Date(tick), DATE_FORMAT[widget.range] ?? DATE_FORMAT["30D"])}
+                  {formatDate(new Date(tick), DATE_FORMAT[range] ?? DATE_FORMAT["30D"])}
                 </text>
               ))}
             </g>

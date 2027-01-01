@@ -1,11 +1,13 @@
 "use client"
 
+import { brandAsset } from "@/app/lib/brand-assets"
 import { useState } from "react"
 import type { ThreadMessage } from "@assistant-ui/react"
 import { ChevronRight, LoaderCircle, X } from "lucide-react"
 import { DrawnCheck } from "@/app/components/motion/drawn-check"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
+import { ShimmerLabel } from "@/lib/surfaces"
 import { localIconSrc } from "@/app/lib/local-asset-icons"
 
 export type AskAIToolStep = { id: string; name: string; state: "running" | "done" | "failed" }
@@ -13,7 +15,7 @@ export type AskAIToolStep = { id: string; name: string; state: "running" | "done
 type Source = "avana" | "aave" | "uniswap" | "web"
 
 const SOURCE: Record<Source, { label: string; icon?: string }> = {
-  avana: { label: "Avana", icon: "/avana-icon-32.png" },
+  avana: { label: "Avana", icon: brandAsset("/avana-icon-32.png") },
   aave: { label: "Aave", icon: localIconSrc("/asset-icons/aave.png") },
   uniswap: { label: "Uniswap", icon: localIconSrc("/asset-icons/uni.png") },
   web: { label: "Web" },
@@ -49,6 +51,10 @@ const TOOLS: Record<string, { label: string; source: Source }> = {
   read_aave_preview: { label: "Previewed it on Aave", source: "aave" },
   web_search: { label: "Searched the web", source: "web" },
 }
+
+const WEB_SEARCH = "web_search"
+/** The status line's words while the model searches the web. */
+export const SEARCHING_WEB = "Searching the web"
 
 export function toolStepsFromParts(parts: unknown): AskAIToolStep[] {
   if (!Array.isArray(parts)) return []
@@ -90,13 +96,16 @@ export function AskAIToolActivity({ steps, streaming }: { steps: readonly AskAIT
   const { t } = useTranslation()
   const [opened, setOpened] = useState<boolean | null>(null)
   const working = steps.some((step) => step.state === "running")
+  const searching = steps.some((step) => step.state === "running" && step.name === WEB_SEARCH)
   const open = opened ?? (streaming || working)
   if (steps.length === 0) return null
-  const title = working
-    ? t("Using tools…")
-    : steps.length === 1
-      ? t("Used 1 tool")
-      : t("Used {count} tools").replace("{count}", String(steps.length))
+  const title = searching
+    ? t(SEARCHING_WEB)
+    : working
+      ? t("Using tools…")
+      : steps.length === 1
+        ? t("Used 1 tool")
+        : t("Used {count} tools").replace("{count}", String(steps.length))
 
   return (
     <div data-testid="ask-ai-tool-activity" className="text-[14px] leading-5">
@@ -107,9 +116,9 @@ export function AskAIToolActivity({ steps, streaming }: { steps: readonly AskAIT
         className="inline-flex max-w-full items-center gap-1.5 py-0.5 text-left text-muted-foreground transition-colors hover:text-foreground"
       >
         {working ? <LoaderCircle aria-hidden className="size-3.5 shrink-0 animate-spin text-brand" /> : null}
-        <span key={title} className="text-swap-in min-w-0 truncate">
+        <ShimmerLabel key={title} active={searching} className="text-swap-in min-w-0 truncate">
           {title}
-        </span>
+        </ShimmerLabel>
         <ChevronRight aria-hidden className={cn("size-3.5 shrink-0 transition-transform duration-200 rtl:-scale-x-100", open && "rotate-90 rtl:-rotate-90")} />
       </button>
       {/* Rows fold with a grid-rows transition, so the line's height moves smoothly. */}
@@ -125,7 +134,9 @@ export function AskAIToolActivity({ steps, streaming }: { steps: readonly AskAIT
             return (
               <li key={step.id} className="text-swap-in flex items-center gap-2 py-1 first:mt-1.5 last:mb-0.5">
                 <StepMark state={step.state} />
-                <span className="min-w-0 truncate text-muted-foreground">{t(tool?.label ?? "Used a tool")}</span>
+                <span className="min-w-0 truncate text-muted-foreground">
+                  {t(step.name === WEB_SEARCH && step.state === "running" ? SEARCHING_WEB : (tool?.label ?? "Used a tool"))}
+                </span>
                 <SourceChip source={tool?.source ?? "avana"} />
               </li>
             )
@@ -237,4 +248,31 @@ export function withRunningPlan(
   const content = [...answer.content]
   content.splice(at < 0 ? content.length : at, 0, { type: "data", name: "plan", data: steps })
   return messages.map((message, index) => (index === answerIndex ? ({ ...answer, content } as ThreadMessage) : message))
+}
+
+/** The running turn's plan row holds a web step that is not done yet: the model is searching the web right now. */
+export function searchesWebNow(plan: unknown): boolean {
+  return (
+    Array.isArray(plan) &&
+    plan.some((entry) => {
+      const { tool, done } = (entry && typeof entry === "object" ? entry : {}) as { tool?: unknown; done?: unknown }
+      return tool === WEB_SEARCH && done !== true
+    })
+  )
+}
+
+/** While the model searches the web, the answer being written says so: its status line reads "Searching the web". */
+export function withWebSearchStatus(
+  messages: readonly ThreadMessage[],
+  promptMessageId: string | undefined,
+  plan: unknown,
+): readonly ThreadMessage[] {
+  if (!promptMessageId || !searchesWebNow(plan)) return messages
+  const promptIndex = messages.findIndex((message) => message.role === "user" && message.id === promptMessageId)
+  if (promptIndex < 0) return messages
+  const answerIndex = messages.findIndex((message, index) => index > promptIndex && message.role === "assistant")
+  const answer = messages[answerIndex]
+  if (!answer || answer.status?.type !== "running") return messages
+  const metadata = { ...answer.metadata, custom: { ...answer.metadata?.custom, searchingWeb: true } }
+  return messages.map((message, index) => (index === answerIndex ? ({ ...answer, metadata } as ThreadMessage) : message))
 }

@@ -133,7 +133,8 @@ export function swapNetworkCostLabel(
       : quote.networkFeeAmount !== undefined
         ? quote.networkFeeAmount * inputPriceUsd
         : quote.networkFeeUsd
-  return Number.isFinite(usd) && usd > 0 ? formatUsd(usd) : "—"
+  // An estimate, as every action's network cost reads it ("~ $0.24").
+  return Number.isFinite(usd) && usd > 0 ? `~ ${formatUsd(usd)}` : "—"
 }
 
 /** The status line for an amount the Swap form can't swap, by the reason the swap rules give. `{amount}` is the limit with its token ("0.001 ETH"); `{symbol}` is the token the swap spends. */

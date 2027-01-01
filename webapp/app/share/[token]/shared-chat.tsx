@@ -33,7 +33,9 @@ export function SharedChat({ title, sharedAt, messages }: { title: string; share
             const { quotes, body } = splitAskAIQuotes(message.text)
             return (
               <div key={index} className="flex flex-col items-end gap-2" data-testid="shared-question">
-                <div className="flex max-w-[85%] flex-col gap-2 whitespace-pre-wrap rounded-2xl bg-muted px-4 py-3 [overflow-wrap:anywhere] md:max-w-[75%]">
+                {/* Who said it, for a screen reader: the bubbles show it only by their place. */}
+                <span className="sr-only">{t("You")}</span>
+                <div dir="auto" className="flex max-w-[85%] flex-col gap-2 whitespace-pre-wrap rounded-2xl bg-muted px-4 py-3 [overflow-wrap:anywhere] md:max-w-[75%]">
                   {quotes.map((quote, at) => (
                     <AskAIQuoteBlock key={at} text={quote} />
                   ))}
@@ -48,6 +50,7 @@ export function SharedChat({ title, sharedAt, messages }: { title: string; share
           if (!text.trim() && charts.length === 0 && message.cards === 0) return null
           return (
             <div key={index} className="flex min-w-0 flex-col gap-4" data-testid="shared-answer">
+              <span className="sr-only">{t("Ask AI")}</span>
               {text.trim() ? <AskAIMarkdown text={text} /> : null}
               {charts.map((chart, at) => (
                 <LazyAskAIPriceChart key={at} widget={chart} />

@@ -3,6 +3,7 @@ import { ConvexHttpClient } from "convex/browser"
 import { io, unstable_cache } from "next/cache"
 import { convexToJson, jsonToConvex, type Value } from "convex/values"
 import { getFunctionName, type FunctionArgs, type FunctionReference, type FunctionReturnType } from "convex/server"
+import { isFreshCopy } from "./fresh-copy"
 import { createPublicMetadataCache, fetchWithReadDeadline } from "@/app/lib/detail-page/public-metadata-cache"
 import { requestCache } from "@/app/lib/detail-page/request-cache"
 import { reportServerFetchFailure } from "@/app/lib/detail-page/report-server-fetch-failure"
@@ -23,7 +24,7 @@ const sharedReads = createPublicMetadataCache(SHARED_READ_SECONDS * 1_000, 2_048
  * With the instance's own copy in front, a figure is about a minute old at most while pages are visited.
  */
 export const PUBLIC_READ_FRESH_SECONDS = 30
-const PUBLIC_READ_KEY = "public-read-v1"
+const PUBLIC_READ_KEY = "public-read-v2"
 
 /** Tests only: forget every kept read. */
 export const resetSharedReads = () => sharedReads.clear()
@@ -43,11 +44,12 @@ export function isShareableRead(args: unknown): boolean {
 async function sharedCopy<T>(url: string, name: string, args: unknown, read: () => Promise<T>): Promise<T> {
   if (!isShareableRead(args)) return read()
   let readFailed = false
+  let copy: { json: ReturnType<typeof convexToJson>; readAt: number }
   try {
-    const json = await unstable_cache(
+    copy = await unstable_cache(
       async () => {
         try {
-          return convexToJson((await read()) as Value)
+          return { json: convexToJson((await read()) as Value), readAt: Date.now() }
         } catch (error) {
           readFailed = true
           throw error
@@ -56,11 +58,12 @@ async function sharedCopy<T>(url: string, name: string, args: unknown, read: () 
       [PUBLIC_READ_KEY, url, name, JSON.stringify(args)],
       { revalidate: PUBLIC_READ_FRESH_SECONDS },
     )()
-    return jsonToConvex(json) as T
   } catch (error) {
     if (readFailed) throw error
     return read()
   }
+  // A copy older than a minute is not shown: the cache hands it out however old it is while it refreshes.
+  return isFreshCopy(copy.readAt) ? (jsonToConvex(copy.json) as T) : read()
 }
 
 function sharedReader(url: string, live: ConvexHttpClient): PublicReadClient {

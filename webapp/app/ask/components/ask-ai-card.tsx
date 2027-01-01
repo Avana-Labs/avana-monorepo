@@ -9,7 +9,7 @@ import { VenueIcon } from "@/app/portfolio-2/tabs/group-primitives"
 import { cn } from "@/lib/utils"
 
 /** A token the app can draw: it has artwork or its own colours. Any other word ("Uniswap", "Show") would draw as letters in a grey circle. */
-function isToken(symbol: string): boolean {
+export function isToken(symbol: string): boolean {
   const meta = getTokenIconMeta(symbol)
   return Boolean(meta.iconUrl) || meta.bgClass !== "bg-muted"
 }

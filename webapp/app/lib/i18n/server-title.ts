@@ -23,3 +23,9 @@ export async function serverTitleTranslator(): Promise<(key: string) => string> 
   const dict = loadedDictionary(language)
   return (key) => translateWith(dict, key)
 }
+
+/** The tab title of a market page that is not found: a market of the other network is named as that network's, as its screen says. */
+export async function missingMarketTitle(market: { found: boolean; otherNetwork?: "sandbox" | "sepolia" | null }): Promise<string> {
+  const other = market.found ? null : (market.otherNetwork ?? null)
+  return localizedTitle(other === "sandbox" ? "This is a Sandbox asset." : other === "sepolia" ? "This is a Sepolia asset." : "Page not found")
+}

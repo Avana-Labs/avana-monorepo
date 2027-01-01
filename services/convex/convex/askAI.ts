@@ -21,6 +21,7 @@ import { internalMutation, internalQuery, mutation, query, type MutationCtx, typ
 import { ASK_AI_CONFIG, ASK_AI_IMAGE_LIMITS, baseContentType, isAskAIFileType, isAskAIImageType } from "./lib/askAI/config"
 import { assertPageMarketsBounds, assertSandboxSnapshotBounds, knownTimeZone, pageMarketsValidator, sandboxSnapshotValidator } from "./lib/askAI/sandboxSnapshot"
 import { priceChartWidgetValidator } from "./lib/askAI/widgets"
+import { assertPageChartBounds, pageChartValidator } from "./lib/askAI/utilizationChart"
 import { askAIMentionsValidator, cleanMentions } from "./lib/askAI/mentions"
 import { answerPlanValidator } from "./lib/askAI/answerPlan"
 import { titleFromPrompt, UNNAMED_THREAD } from "./lib/askAI/threadTitle"
@@ -43,6 +44,7 @@ import {
 import { jobHasTakers, releaseGenerationSlot, shardsInUse, takeGenerationSlot, takeNextTurn, tidyShard } from "./lib/askAI/generationSlots"
 import { saveTurnSnapshot, turnSnapshot } from "./lib/askAI/turnSnapshot"
 import { withoutProviderData } from "./lib/askAI/providerData"
+import { stoppedAnswerOf, type StoppedAnswer } from "./lib/askAI/resume"
 import { normalizeWallet, tryNormalizeWallet } from "./lib/wallet"
 import { emailSettings } from "./lib/supportEmail"
 
@@ -192,6 +194,8 @@ export const ASK_AI_RUNNING_TIMEOUT_MS = 90_000
 /** Read bounds only (how many saved rows one query returns), never a limit on what a person sends. */
 const MESSAGE_PARTS_READ_LIMIT = 500
 const MAX_FAILED_TURNS_IN_QUEUE = 50
+/** The last cancelled turns read to find the chat's stopped answer among questions taken out of the queue. */
+const CANCELLED_TURNS_READ_LIMIT = 50
 const QUEUED_TURNS_READ_LIMIT = ASK_AI_CONFIG.limits.messagesPerDay
 /** Never a refusal: a turn over either waits in its queue and starts when a slot frees (claimQueuedTurn retries it with backoff), so OpenAI's rate limits are not hit by a burst. */
 const MAX_CONCURRENT_GENERATIONS_PER_SUBJECT = 2
@@ -711,6 +715,8 @@ export const enqueueTurn = mutation({
     aaveData: v.optional(v.boolean()),
     sandboxSnapshot: v.optional(sandboxSnapshotValidator),
     pageMarkets: v.optional(pageMarketsValidator),
+    /** A market's line as its page draws it, when the question asks for that chart (lib/askAI/utilizationChart.ts). */
+    pageChart: v.optional(pageChartValidator),
     /** The Memory switch: true lets this answer draw on the asker's earlier chats. Chats are kept either way. */
     memory: v.optional(v.boolean()),
     imageStorageIds: v.optional(v.array(v.id("_storage"))),
@@ -721,7 +727,7 @@ export const enqueueTurn = mutation({
   },
   handler: async (
     ctx,
-    { threadId: openThreadId, newThread, network, prompt, clientRequestId, model, aaveData, sandboxSnapshot, pageMarkets, memory, imageStorageIds, imageNames, timeZone, mentions },
+    { threadId: openThreadId, newThread, network, prompt, clientRequestId, model, aaveData, sandboxSnapshot, pageMarkets, pageChart, memory, imageStorageIds, imageNames, timeZone, mentions },
   ) => {
     if ((openThreadId === undefined) === (newThread === undefined))
       throw askAIError("ASK_AI_GENERATION_FAILED", "A message goes to one chat, an open one or a new one")
@@ -759,6 +765,13 @@ export const enqueueTurn = mutation({
         assertPageMarketsBounds(pageMarkets)
       } catch (error) {
         throw askAIError("ASK_AI_GENERATION_FAILED", error instanceof Error ? error.message : "Market rows are invalid")
+      }
+    }
+    if (pageChart) {
+      try {
+        assertPageChartBounds(pageChart)
+      } catch (error) {
+        throw askAIError("ASK_AI_GENERATION_FAILED", error instanceof Error ? error.message : "Chart is invalid")
       }
     }
     // Checked before the cost gate, so a refused file never spends a message.
@@ -803,6 +816,7 @@ export const enqueueTurn = mutation({
       // A connected wallet's live positions ("wallet") are taken only from a turn signed in with a wallet: a guest's tab could otherwise send any figures as a wallet's real ones.
       ...(sandboxSnapshot && (sandboxSnapshot.source !== "wallet" || wallet) ? { sandboxSnapshot } : {}),
       ...(pageMarkets?.length ? { pageMarkets } : {}),
+      ...(pageChart ? { pageChart } : {}),
     })
     for (const image of images) {
       if (image.claimed) continue
@@ -920,9 +934,10 @@ async function startQueuedTurn(ctx: MutationCtx, turn: Doc<"askAITurns">) {
     const row = await ctx.db.query("askAIImages").withIndex("by_storage", (q) => q.eq("storageId", id)).first()
     attachments.push({ url, contentType: baseContentType(file.contentType), ...(row?.name ? { name: row.name } : {}) })
   }
-  const shot = (await turnSnapshot(ctx, turn)).sandboxSnapshot
+  const { sandboxSnapshot: shot, pageChart } = await turnSnapshot(ctx, turn)
   const timeZone = turn.timeZone ?? shot?.timeZone
   const slotId = (await ctx.db.get(turnId))?.slotId
+  const resume = turn.resuming ? await stoppedAnswer(ctx, turn) : null
   return {
     ...(slotId ? { slotId } : {}),
     ...(attempt === 1 && turn.firstTitle ? { firstTitle: turn.firstTitle } : {}),
@@ -946,11 +961,33 @@ async function startQueuedTurn(ctx: MutationCtx, turn: Doc<"askAITurns">) {
       : (turn.network ?? thread.network ?? legacyNetworkOf(thread.ownerSubject)),
     ...(knownTimeZone(timeZone) ? { timeZone: timeZone! } : {}),
     ...(turn.mentions?.length ? { mentions: turn.mentions } : {}),
+    ...(pageChart ? { pageChart } : {}),
+    ...(resume ? { resume } : {}),
   }
 }
 
-/** What a message may carry, for the page to send only what this backend takes: 2, the current snapshot; 3, market rows with a Loop's section, borrowed token and page address; 4, the network an open chat is asked from. */
-export const ASK_AI_SEND_SHAPE = 4
+/** The words an answer stopped with Stop shows, for Resume to go on from (lib/askAI/resume.ts). */
+async function stoppedAnswer(ctx: MutationCtx, turn: Doc<"askAITurns">): Promise<StoppedAnswer | null> {
+  const [prompt] = await ctx.runQuery(components.agent.messages.getMessagesByIds, { messageIds: [turn.promptMessageId] })
+  if (!prompt) return null
+  const { page } = await ctx.runQuery(components.agent.messages.listMessagesByThreadId, {
+    threadId: turn.threadId,
+    order: "desc",
+    paginationOpts: { cursor: null, numItems: 40 },
+  })
+  return stoppedAnswerOf(page, prompt)
+}
+
+/** A resumed answer is whole: the words kept from before Stop count as its own, in the chat and in later questions' history. */
+async function settleResumedAnswer(ctx: MutationCtx, turn: Doc<"askAITurns">) {
+  if (!turn.resuming) return
+  const stopped = await stoppedAnswer(ctx, turn)
+  for (const messageId of stopped?.writtenIds ?? [])
+    await ctx.runMutation(components.agent.messages.updateMessage, { messageId, patch: { status: "success" } })
+}
+
+/** What a message may carry, for the page to send only what this backend takes: 2, the current snapshot; 3, market rows with a Loop's section, borrowed token and page address; 4, the network an open chat is asked from; 5, a market's chart line (`pageChart`); 6, Resume under a stopped answer (`resumeStoppedTurn`). */
+export const ASK_AI_SEND_SHAPE = 6
 
 export const ANSWER_RESTARTS = 1
 
@@ -985,7 +1022,7 @@ export const waitForProvider = internalMutation({
       lastProgressAt: undefined,
       updatedAt: now,
     })
-    await discardStrayAssistantMessage(ctx, turn.threadId)
+    await discardStrayAssistantMessage(ctx, turn.threadId, Boolean(turn.resuming))
     await ctx.scheduler.runAfter(delay, internal.askAIAgent.generateTurn, { turnId })
     return true
   },
@@ -1007,7 +1044,7 @@ export const timeoutRunningTurn = internalMutation({
     await releaseReservedTokens(ctx, turn.budgetReservationId)
     await releaseGenerationSlot(ctx, turnId)
     await ctx.db.patch(turnId, { status: "failed", timeoutOutcome: "timed_out", refundedAttempt: turn.attempt, updatedAt: Date.now() })
-    await discardStrayAssistantMessage(ctx, turn.threadId)
+    await discardStrayAssistantMessage(ctx, turn.threadId, Boolean(turn.resuming))
     // A message that got no reply never counts against the day's allowance (2 of 7 used quota unanswered).
     await refundAskAIMessage(ctx, turn.ownerSubject)
     await scheduleNextQueuedTurn(ctx, turn.threadId)
@@ -1033,10 +1070,11 @@ async function completeWithSavedAnswer(ctx: MutationCtx, turn: Doc<"askAITurns">
       message._creationTime >= turn.updatedAt && message.status === "success" && !message.tool && message.message?.role === "assistant" && (message.text ?? "").trim() !== "",
   )
   if (!answered) return false
+  await settleResumedAnswer(ctx, turn)
   await recordTurnOutcome(ctx, turn, "completed")
   await releaseReservedTokens(ctx, turn.budgetReservationId)
   await releaseGenerationSlot(ctx, turn._id)
-  await ctx.db.patch(turn._id, { status: "complete", timeoutOutcome: "completed", updatedAt: Date.now() })
+  await ctx.db.patch(turn._id, { status: "complete", timeoutOutcome: "completed", resuming: undefined, updatedAt: Date.now() })
   await scheduleNextQueuedTurn(ctx, turn.threadId)
   return true
 }
@@ -1120,6 +1158,9 @@ export const restartWaitingTurns = internalMutation({
   },
 })
 
+/** A turn that began writing at least once: Stop stopped it part-way, where a question taken out of the queue never began. */
+const wasStarted = (turn: Doc<"askAITurns">) => turn.attempt !== undefined
+
 export const turnQueue = query({
   args: { threadId: v.string() },
   handler: async (ctx, { threadId }) => {
@@ -1140,12 +1181,18 @@ export const turnQueue = query({
           .withIndex("by_thread_status_created", (q) => q.eq("threadId", threadId).eq("status", "failed"))
           .order("desc")
           .take(MAX_FAILED_TURNS_IN_QUEUE),
-        // The last stopped answer: its "Stopped" note retries this turn (retryFailedTurn).
+        // The last stopped answer: its note's Resume goes on from it (resumeStoppedTurn). A question taken out of the
+        // queue is cancelled too but never started (no attempt): it is never the stopped answer, and the chat leaves it
+        // out ("removed"), as it was never asked.
         ctx.db
           .query("askAITurns")
           .withIndex("by_thread_status_created", (q) => q.eq("threadId", threadId).eq("status", "cancelled"))
           .order("desc")
-          .take(1),
+          .take(CANCELLED_TURNS_READ_LIMIT)
+          .then((rows) => [
+            ...rows.filter(wasStarted).slice(0, 1),
+            ...rows.filter((row) => !wasStarted(row)).map((row) => ({ ...row, status: "removed" as const })),
+          ]),
       ])
     ).flat()
     return rows
@@ -1159,6 +1206,8 @@ export const turnQueue = query({
         ...(row.status === "queued" && (row.waitingSince !== undefined || row.providerRetries) ? { waiting: true } : {}),
         ...(row.failureCode ? { failureCode: row.failureCode } : {}),
         ...(row.status === "running" && row.plan?.length ? { plan: row.plan } : {}),
+        // Resume is going on from a stopped answer: the page shows those words as the answer being written.
+        ...(row.resuming && (row.status === "queued" || row.status === "running") ? { resuming: true } : {}),
       }))
   },
 })
@@ -1193,32 +1242,53 @@ export const retryFailedTurn = mutation({
     if (turn.ownerSubject !== ownerSubject || (turn.status !== "failed" && turn.status !== "cancelled"))
       throw new Error("Ask AI turn cannot be retried")
     await requireOwnedThread(ctx, turn.threadId)
-    // Same gate as enqueue: a retry is a message (bot guard and the 50 a day), and waits for a slot like any turn.
-    const budgetReservationId = await enforceAskAICostGate(ctx, ownerSubject, {
-      // A retry counts toward the bot guard's pace, never its repeated-text rule: Retry after a failure repeats the words.
-      message: { text: "", hasImages: false },
-    })
-    await ctx.db.patch(turnId, {
-      status: "queued",
-      timeoutOutcome: "pending",
-      budgetReservationId,
-      failureCode: undefined,
-      providerRetries: undefined,
-      answerRestarts: undefined,
-      nextCapacityRetryAt: undefined,
-      updatedAt: Date.now(),
-    })
-    // Only with no answer being written in the chat: that one's unsaved reply must stay.
-    const writing =
-      turn.status === "cancelled" &&
-      (await ctx.db
-        .query("askAITurns")
-        .withIndex("by_thread_status_created", (q) => q.eq("threadId", turn.threadId).eq("status", "running"))
-        .first())
-    if (turn.status === "cancelled" && !writing) await discardStrayAssistantMessage(ctx, turn.threadId)
-    await ctx.scheduler.runAfter(0, internal.askAIAgent.generateTurn, { turnId })
+    // A Resume that failed keeps its words: its Retry goes on from them again, never writing the answer a second time.
+    await requeueTurn(ctx, turn, { resuming: turn.status === "failed" && turn.resuming === true })
   },
 })
+
+/** Resume under an answer stopped with Stop: the same answer goes on from its last word (lib/askAI/resume.ts). */
+export const resumeStoppedTurn = mutation({
+  args: { turnId: v.id("askAITurns") },
+  handler: async (ctx, { turnId }) => {
+    const turn = await ctx.db.get(turnId)
+    if (!turn) throw new Error("Ask AI turn not found")
+    const ownerSubject = await requireOwnerSubject(ctx)
+    if (turn.ownerSubject !== ownerSubject || turn.status !== "cancelled") throw new Error("Ask AI turn cannot be resumed")
+    await requireOwnedThread(ctx, turn.threadId)
+    // Stopped before its first word, there is nothing to go on from: it is answered afresh, as Retry does.
+    await requeueTurn(ctx, turn, { resuming: (await stoppedAnswer(ctx, turn)) !== null })
+  },
+})
+
+/** Retry and Resume put the turn back in line as one more message: the same gate, the same 50 a day. */
+async function requeueTurn(ctx: MutationCtx, turn: Doc<"askAITurns">, { resuming }: { resuming: boolean }) {
+  // Same gate as enqueue: a retry is a message (bot guard and the 50 a day), and waits for a slot like any turn.
+  const budgetReservationId = await enforceAskAICostGate(ctx, turn.ownerSubject, {
+    // A retry counts toward the bot guard's pace, never its repeated-text rule: Retry after a failure repeats the words.
+    message: { text: "", hasImages: false },
+  })
+  await ctx.db.patch(turn._id, {
+    status: "queued",
+    timeoutOutcome: "pending",
+    budgetReservationId,
+    failureCode: undefined,
+    providerRetries: undefined,
+    answerRestarts: undefined,
+    nextCapacityRetryAt: undefined,
+    resuming: resuming || undefined,
+    updatedAt: Date.now(),
+  })
+  // Only with no answer being written in the chat: that one's unsaved reply must stay. A resumed answer keeps its words.
+  const writing =
+    turn.status === "cancelled" &&
+    (await ctx.db
+      .query("askAITurns")
+      .withIndex("by_thread_status_created", (q) => q.eq("threadId", turn.threadId).eq("status", "running"))
+      .first())
+  if (turn.status === "cancelled" && !resuming && !writing) await discardStrayAssistantMessage(ctx, turn.threadId)
+  await ctx.scheduler.runAfter(0, internal.askAIAgent.generateTurn, { turnId: turn._id })
+}
 
 // The reply counts once it has words the person can read; a step, reasoning or a tool call alone shows nothing.
 const isShownWords = (part: unknown) => {
@@ -1407,17 +1477,18 @@ export const completeGeneratedTurn = internalMutation({
       })
       await adjustAskAICostBucket(ctx, turn.ownerSubject, Date.now(), usage.totalTokens, 0)
     }
+    await settleResumedAnswer(ctx, turn)
     const now = Date.now()
     await recordTurnOutcome(ctx, turn, "completed")
     await releaseGenerationSlot(ctx, turnId)
-    await ctx.db.patch(turn._id, { status: "complete", timeoutOutcome: "completed", updatedAt: now })
+    await ctx.db.patch(turn._id, { status: "complete", timeoutOutcome: "completed", resuming: undefined, updatedAt: now })
     await ctx.db.patch(thread._id, { updatedAt: now })
     await scheduleNextQueuedTurn(ctx, turn.threadId)
   },
 })
 
-// Remove any assistant message that never settled or has no visible text.
-async function discardStrayAssistantMessage(ctx: MutationCtx, threadId: string) {
+// Remove any assistant message that never settled or has no visible text. A resumed answer's words (`keepWritten`) stay.
+async function discardStrayAssistantMessage(ctx: MutationCtx, threadId: string, keepWritten = false) {
   const { page } = await listMessages(ctx, components.agent, {
     threadId,
     excludeToolMessages: true,
@@ -1426,8 +1497,9 @@ async function discardStrayAssistantMessage(ctx: MutationCtx, threadId: string) 
   const stale: GenericId<"messages">[] = []
   for (const message of page) {
     if (message.message?.role !== "assistant") continue
-    const settled = message.status === "success" && (message.text ?? "").trim().length > 0
-    if (!settled) stale.push(message._id as GenericId<"messages">)
+    const written = (message.text ?? "").trim().length > 0
+    const settled = message.status === "success" && written
+    if (!settled && !(keepWritten && written)) stale.push(message._id as GenericId<"messages">)
   }
   if (stale.length > 0) await ctx.runMutation(components.agent.messages.deleteByIds, { messageIds: stale })
 }
@@ -1453,7 +1525,7 @@ export const failTurn = internalMutation({
       updatedAt: Date.now(),
       ...(failureCode ? { failureCode } : {}),
     })
-    await discardStrayAssistantMessage(ctx, turn.threadId)
+    await discardStrayAssistantMessage(ctx, turn.threadId, Boolean(turn.resuming))
     await refundAskAIMessage(ctx, turn.ownerSubject)
     await scheduleNextQueuedTurn(ctx, turn.threadId)
   },

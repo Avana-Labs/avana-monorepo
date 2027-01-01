@@ -19,9 +19,15 @@ type YahooChart = {
 
 const compact = (value: number) => Number(value.toPrecision(6))
 
+/** Tokens a swap picker lists on a chain whose day's line the price feed's list leaves out. */
+const TREND_ONLY_LLAMA_IDS: Readonly<Record<string, string>> = {
+  tbtc: "coingecko:tbtc",
+  usds: "coingecko:usds",
+}
+
 async function tokenTrends(): Promise<PriceTrends> {
   const { TOKEN_LLAMA_IDS, isPlausibleTokenPrice } = await import("@sandbox/app/lib/sandbox-engine/prices")
-  const entries = Object.entries(TOKEN_LLAMA_IDS)
+  const entries = Object.entries({ ...TREND_ONLY_LLAMA_IDS, ...TOKEN_LLAMA_IDS })
   const start = Math.floor(Date.now() / 1000) - 86_400
   const batches: Array<typeof entries> = []
   for (let at = 0; at < entries.length; at += TOKENS_PER_REQUEST) batches.push(entries.slice(at, at + TOKENS_PER_REQUEST))

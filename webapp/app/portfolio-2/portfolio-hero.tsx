@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState, type ReactNode } from "react"
-import { safeReadParsed, safeSetItem } from "@/app/lib/safe-local-storage"
+import { useKeptProfileName } from "@/app/lib/profile/kept-name"
 import { useConvexAuth } from "convex/react"
 import { isAddress } from "viem"
 import { WalletAvatar } from "@/app/components/wallet-avatar"
@@ -56,8 +56,6 @@ function useDisplayName(): DisplayName {
   return useDisplayNameWithConvex()
 }
 
-const nameKey = (wallet: string) => `avana:profile-name:v1:${wallet.toLowerCase()}`
-
 function useDisplayNameWithConvex(): DisplayName {
   const { isAuthenticated, isLoading } = useConvexAuth()
   const { walletId } = useAvanaIdentity()
@@ -67,24 +65,7 @@ function useDisplayNameWithConvex(): DisplayName {
   const loaded = asked && profile !== undefined
   const name = profile?.preferences?.name ?? null
   // The name this device last read paints at once after a refresh; the live read then replaces it.
-  const hydrated = useHydrated()
-  const kept = useMemo(
-    () =>
-      hydrated && walletId
-        ? safeReadParsed<{ name: string | null } | null>(
-            nameKey(walletId),
-            (raw) => {
-              const value: unknown = JSON.parse(raw)
-              return { name: typeof value === "string" && value ? value : null }
-            },
-            () => null,
-          )
-        : null,
-    [hydrated, walletId],
-  )
-  useEffect(() => {
-    if (loaded && walletId) safeSetItem(nameKey(walletId), JSON.stringify(name))
-  }, [loaded, name, walletId])
+  const kept = useKeptProfileName(walletId, { loaded, name })
   if (loaded) return { name, loading: false }
   if (kept) return { name: kept.name, loading: false }
   return { name: null, loading: isLoading || asked }

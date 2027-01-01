@@ -143,7 +143,7 @@ export function isAmountGroupChar(char: string | undefined, locale: string = get
 export type AmountFieldSelection = { start: number; end: number }
 
 /** A typed comma marks thousands only when the app's language and the device both group with it: a comma keypad under an English page still types decimals. */
-function commaOnlyGroups(locale: string): boolean {
+export function commaOnlyGroups(locale: string = getActiveLocale()): boolean {
   const device = typeof navigator === "undefined" ? undefined : navigator.language
   return localeSeparators(locale).group === "," && (!device || localeSeparators(device).group === ",")
 }
@@ -205,8 +205,9 @@ export function readGroupedDecimalInput(
     }
     middle = [...inserted].filter(isDigit).join("")
   } else if (inserted.length === 1) {
-    // "1,000" typed in English is a thousand; the field writes the mark itself. "0,5" keeps its decimal.
-    middle = inserted === "," && (commaGrouped ? /^[1-9]\d*$/ : /^[1-9]\d{0,2}$/).test(keptBefore) && commaOnlyGroups(locale) ? "" : DECIMAL
+    // A first comma is read as the decimal ("1,5" is 1.5) until a third digit follows it ("1,000"); one after a
+    // thousands comma marks thousands too, and the field writes the mark itself.
+    middle = inserted === "," && commaGrouped && /^[1-9]\d*$/.test(keptBefore) && commaOnlyGroups(locale) ? "" : DECIMAL
   } else {
     middle = sanitizeDecimalInput(inserted, locale).replace(".", DECIMAL)
   }

@@ -74,6 +74,28 @@ export function portfolioCardFor(question: string | undefined): PortfolioCardDec
   return { show }
 }
 
+/**
+ * How many cards an answer showed under its words, as the Ask AI page draws its saved reads: every action or swap card,
+ * a holdings card only when the question asks to see the holdings, and the other reads that make a card. A read the page
+ * never draws is not counted: the position snapshot read beside a question, a lone token price shown as its chart, or a
+ * read that needed a wallet.
+ */
+export function shownCardCount(parts: unknown, question: string | undefined): number {
+  const record = (parts && typeof parts === "object" ? parts : {}) as { financialResults?: unknown; visual?: unknown }
+  const entries = (Array.isArray(record.financialResults) ? record.financialResults : []) as Array<{ kind?: unknown; payload?: unknown }>
+  const holdings = portfolioCardFor(question).show
+  return entries.filter((entry) => {
+    if (!entry || typeof entry !== "object") return false
+    if (entry.kind === "action" || entry.kind === "swap") return true
+    const payload = (entry.payload && typeof entry.payload === "object" ? entry.payload : {}) as { walletRequired?: unknown; providerData?: unknown }
+    if (payload.walletRequired === true) return false
+    if (entry.kind === "portfolio") return holdings
+    const rows = Array.isArray(payload.providerData) ? payload.providerData : []
+    const lonePrice = entry.kind === "market" && rows.length === 1 && (rows[0] as { kind?: unknown } | null)?.kind === "token_price"
+    return !(lonePrice && record.visual)
+  }).length
+}
+
 /** An action card shown earlier in the chat, with what became of it. Nothing saved for it is "waiting": it never ran. */
 export type RecentCard = {
   kind: "action" | "swap"

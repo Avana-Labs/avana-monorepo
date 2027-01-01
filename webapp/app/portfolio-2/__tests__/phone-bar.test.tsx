@@ -86,11 +86,11 @@ describe("the Portfolio's phone bar, by tab", () => {
     expect(query(bar("lend", { deposits: ["usdc", "gho"] }).more[0]!.href).get("market")).toBeNull()
   })
 
-  it("Wallet: Swap, and Deposit only when a token can be deposited", () => {
-    expect(labels(bar("wallet", {}))).toEqual(["Swap"])
+  it("Wallet: Borrow, and Deposit only when a token can be deposited", () => {
+    expect(labels(bar("wallet", {}))).toEqual(["Borrow"])
     const model = bar("wallet", { depositable: ["usdc", "gho"] })
-    expect(labels(model)).toEqual(["Swap", "Deposit"])
-    expect(model.main.href).toBe("/?action=swap")
+    expect(labels(model)).toEqual(["Borrow", "Deposit"])
+    expect(query(model.main.href).get("return")).toBe("/portfolio?tab=wallet")
     expect(query(model.more[0]!.href).get("return")).toBe("/portfolio?tab=wallet")
   })
 })

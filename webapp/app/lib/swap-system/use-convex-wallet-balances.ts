@@ -12,7 +12,7 @@ import { isAddress, type Address } from "viem"
 import { api } from "@/convex/_generated/api"
 import { useTabRead } from "@/app/lib/convex/tab-state"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
-import { chainPublicClient } from "@/app/lib/chain/public-client"
+import { hasChainRpc } from "@/app/lib/chain/chain-rpc"
 import { readDeviceCopy, saveDeviceCopy } from "@/app/lib/chain/device-copy"
 import { createRetry, isRefusal, onActionMined, onReadsDue, sharedReader, startFreshReads } from "@/app/lib/chain/shared-reads"
 import { chainIds } from "@/app/lib/chains"
@@ -134,7 +134,7 @@ function useChainWalletRead(walletId: string | null | undefined): ChainWalletRea
   const contracts = useFastQuery(api.deployments.swapContractsOf, wallet ? { chainId } : "skip", { persist: true })
   const markets = useFastQuery(api.collateralMarkets.listForWallet, wallet ? { chainId } : "skip", { persist: true })
   // A chain without an RPC on this network has nothing to read.
-  const key = wallet && chainPublicClient(chainId) ? `${chainId}:${wallet}` : null
+  const key = wallet && hasChainRpc(chainId) ? `${chainId}:${wallet}` : null
   const balances = useSyncExternalStore(
     useCallback((listener: () => void) => (key ? subscribeBalances(key, listener) : () => {}), [key]),
     () => (key ? balancesSnapshot(key) : null),

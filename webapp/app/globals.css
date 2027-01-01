@@ -1676,28 +1676,41 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
   }
 }
 
-/* Ask AI's reply as it is written: each new word rises out of a soft blur, so the text grows like a stream. */
+/* Ask AI's reply as it is written: each new word inks in where it will stay, quickly, with nothing moving. */
 .ask-word-in {
-  animation: ask-word-in 460ms var(--ease-out-quint) both;
+  animation: ask-word-in 70ms linear both;
 }
 
 @keyframes ask-word-in {
   from {
     opacity: 0;
-    filter: blur(5px);
-    transform: translateY(0.3em);
   }
-}
-
-/* Inline-block so the word can rise; a long address or link still wraps inside the reply's width. */
-.ask-word-in {
-  display: inline-block;
-  max-width: 100%;
-  overflow-wrap: anywhere;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ask-word-in {
+    animation: none;
+  }
+}
+
+/* Ask AI working: the Avana icon's blades unfold one after another, hold, then fold back, over and over. */
+.ask-mark-blade {
+  animation: ask-mark-blade 1400ms ease-in-out infinite both;
+}
+
+@keyframes ask-mark-blade {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  30%,
+  70% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-mark-blade {
     animation: none;
   }
 }
@@ -1772,6 +1785,32 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
 @media (prefers-reduced-motion: reduce) {
   .beam-border::before,
   .beam-border::after {
+    animation: none;
+  }
+}
+
+/* Dictated words come into Ask AI's input faint and purple, then take the text's own colour (ask-ai-revealed-words.tsx). */
+@keyframes ask-ai-word-in {
+  0% {
+    opacity: 0.2;
+    color: hsl(var(--brand));
+  }
+  35% {
+    opacity: 1;
+    color: hsl(var(--brand));
+  }
+  100% {
+    opacity: 1;
+    color: hsl(var(--foreground));
+  }
+}
+
+.ask-ai-word-in {
+  animation: ask-ai-word-in 750ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-ai-word-in {
     animation: none;
   }
 }

@@ -61,3 +61,20 @@ export function sepoliaAddressToLookUp(pathname: string, search = ""): { kind: M
   if (!address || address === "no-market" || address.network !== "sepolia" || sepoliaPaths.has(address.path)) return null
   return { kind: address.kind, path: address.path }
 }
+
+const loopPaths = [...SANDBOX_MARKET_ADDRESSES, ...SEPOLIA_MARKET_ADDRESSES].flatMap((entry) => (entry.kind === "loop" ? [entry.path.toLowerCase()] : []))
+
+/**
+ * A Leverage address with no `?borrow=`, or with a debt the pair is not lent in: the pair's page with the debt it is
+ * (the first listed), for the address to open that page; null for any other address.
+ */
+export function leveragePairPage(pathname: string, search = ""): string | null {
+  const parts = pathname.split("/").filter(Boolean).map(segment)
+  const [page, network, ...rest] = parts
+  if (page !== "leverage" || (network !== "sandbox" && network !== "sepolia") || rest.length !== 2) return null
+  const base = `/${parts.join("/")}?borrow=`
+  const borrow = new URLSearchParams(search).get("borrow")
+  const pairs = loopPaths.filter((path) => path.startsWith(base))
+  if (borrow && pairs.includes(base + segment(borrow))) return null
+  return pairs[0] ?? null
+}

@@ -179,6 +179,16 @@ const NOT_A_HISTORY =
 const RECENT_WINDOW = /\b(?:today|24 ?h(?:ours?|rs?)?|1d|(?:last|past) day|(?:this|last|past) week|7d)\b/i
 const RECENT_MOVE = /\b(?:mov(?:e|ed|es|ing|ement)|chang(?:e|ed|es)|perform(?:ed|ing|ance)?|up|down|doing|did .{1,20} do)\b/i
 
+const UTILIZATION_WORDS = words(
+  "utili[sz]ation|utilisation|utilización|utilização|utilizzo|utilisasi|auslastung|benutting|wykorzystanie|kullanım oranı|использовани\\p{L}*|використання",
+  "利用率|使用率|이용률|उपयोग दर|معدل الاستخدام",
+)
+const HISTORY_WORDS = words("history|historical|trend|over time|histori\\p{L}*|verlauf|geschiedenis|история|історія")
+
+/** "Chart USDC utilization over 30 days": an Earn market's utilization line, as its Earn page draws it, never a price chart. */
+export const asksUtilizationChart = (prompt: string) =>
+  UTILIZATION_WORDS.test(prompt) && (CHART_WORDS.test(prompt) || PAST_WINDOW.test(prompt) || HISTORY_WORDS.test(prompt))
+
 export const asksRecentMove = (prompt: string) =>
   RECENT_WINDOW.test(prompt) && RECENT_MOVE.test(prompt) && !/\bmy\b/i.test(prompt) && chartSymbolsFromPrompt(prompt).length > 0
 

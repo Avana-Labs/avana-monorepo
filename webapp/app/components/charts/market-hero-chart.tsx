@@ -2,7 +2,7 @@
 
 import { fixedDigits } from "@/app/lib/format"
 import dynamic from "next/dynamic"
-import { useCallback, useMemo, useState, type ReactNode } from "react"
+import { useCallback, useMemo, useState, type CSSProperties, type ReactNode } from "react"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
@@ -13,6 +13,7 @@ import { HeroBalanceDisplay, type HeroBalanceVariant } from "./hero-balance-disp
 import type { HeroScrubSample } from "./hero-scrub"
 import { CHART_CONTROLS_ROW_CLASS, CHART_RANGE_OPTIONS, CHART_TAB_CLASS, type ChartFeed, type ChartPoint, type ChartRangeOption, type ChartValueFormat } from "./types"
 import { ChartSkeleton } from "./chart-skeleton"
+import { CHART_DOT_GRID_CLASS } from "./dot-grid"
 import { Skeleton } from "@/components/ui/skeleton"
 
 /** Masked axis characters shown when the privacy toggle hides amounts. */
@@ -277,7 +278,25 @@ export function MarketHeroChart({
         className={cn("relative", renderPlot && "flex flex-1 flex-col")}
         style={height ? { minHeight: height } : undefined}
       >
-      {loading ? (
+      {loading && renderPlot && loadingLook === "skeleton" ? (
+        // The drawn plot's own parts: its dot grid, then the legend's row with the ranges, so nothing changes shape when
+        // the lines land.
+        <div data-testid="hero-chart-pending" className="flex flex-1 flex-col lg:justify-end">
+          <div
+            aria-hidden
+            className={cn("relative flex-1 animate-pulse [animation-duration:2.4s] lg:h-[var(--plot-min-h)] lg:flex-none", CHART_DOT_GRID_CLASS)}
+            style={height ? ({ "--plot-min-h": `${height}px` } as CSSProperties) : undefined}
+          />
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 [container-type:inline-size]">
+            <div aria-hidden className="flex items-center gap-x-4">
+              {[0, 1, 2].map((index) => (
+                <Skeleton key={index} className="h-3 w-16 rounded-xs" />
+              ))}
+            </div>
+            {ranges}
+          </div>
+        </div>
+      ) : loading ? (
         <div aria-hidden className="relative h-[210px] sm:h-[240px]" style={height ? { height } : undefined}>
           {loadingLook === "skeleton" ? (
             // The plot's own box, so nothing moves when the chart lands.
@@ -333,7 +352,10 @@ export function MarketHeroChart({
       // A phone reads the balance, the chart, then the panel; from lg the balance and the panel run down the
       // chart's left, as tall as its card. The card holds the line's tabs and ranges on its top row.
       <div
-        className="grid gap-y-6 max-lg:gap-y-5 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-8 xl:grid-cols-[minmax(0,17.5rem)_minmax(0,1fr)] xl:gap-x-10"
+        className={cn(
+          "grid gap-y-6 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-8 xl:grid-cols-[minmax(0,17.5rem)_minmax(0,1fr)] xl:gap-x-10",
+          renderPlot ? "max-lg:gap-y-3" : "max-lg:gap-y-5",
+        )}
         data-hero-chart-split=""
       >
         <div className="min-w-0 lg:pt-4">
@@ -345,9 +367,10 @@ export function MarketHeroChart({
             "min-w-0 rounded-radius-card px-3 pb-3 sm:px-4 lg:col-start-2 lg:row-span-2 lg:row-start-1",
             renderPlot && "flex flex-col",
             // A drawn plot carries the ranges under itself, on a lighter card that fades in from its left and top and
-            // a little toward its bottom and right (no hard edge or corner); the line chart keeps them on top.
+            // a little toward its bottom and right (no hard edge or corner); the line chart keeps them on top. On a phone
+            // the card's faded top shows nothing, so the plot starts at its edge, right under the balance.
             renderPlot
-              ? "relative pt-3 before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:bg-card/60 before:content-[''] before:[mask-image:linear-gradient(to_bottom,transparent,black_30%,black_75%,rgba(0,0,0,0.3)),linear-gradient(to_right,transparent,black_15%,black_85%,rgba(0,0,0,0.45))] before:[mask-composite:intersect] before:[-webkit-mask-composite:source-in]"
+              ? "relative pt-3 max-lg:pb-1 max-lg:pt-0 lg:pb-2 before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:bg-card/60 before:content-[''] before:[mask-image:linear-gradient(to_bottom,transparent,black_30%,black_75%,rgba(0,0,0,0.3)),linear-gradient(to_right,transparent,black_15%,black_85%,rgba(0,0,0,0.45))] before:[mask-composite:intersect] before:[-webkit-mask-composite:source-in]"
               : "bg-card pt-3.5",
           )}
           data-hero-chart-card=""

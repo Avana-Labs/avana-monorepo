@@ -1,16 +1,22 @@
 "use client"
 
-import { memo, useMemo, type ReactNode } from "react"
+import { createElement, memo, useMemo, type ComponentProps, type ReactNode } from "react"
 import Link from "next/link"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { safeAskAIUrl } from "@/convex/lib/askAI/sources"
-import { AskCard, AskCardRow, marketIcons } from "./ask-ai-card"
+import { AskCardIcons, isToken, marketIcons } from "./ask-ai-card"
+import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
+import { AskAIFitTable } from "./ask-ai-fit-table"
+import { AskAIMoney, moneyWords } from "./ask-ai-money"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { currentHref } from "@/app/lib/stored-links"
 import { readActionAddress } from "@/app/lib/action-system/action-words"
 import { ASK_AI_ENTER_CLASS } from "./ask-ai-enter"
 import { cn } from "@/lib/utils"
-import { AskAIAnswerBlock, AskAICitationChip, citationNumber, isAskAIBlock, withCitationLinks } from "./ask-ai-answer-blocks"
+import { AskAIAnswerBlock, AskAICitationChip, citationNumbers, isAskAIBlock, withCitationLinks } from "./ask-ai-answer-blocks"
+import { AskAICodeBlock } from "./ask-ai-code-block"
+import styles from "./ask-ai-markdown.module.css"
 
 const REMARK_PLUGINS = [remarkGfm]
 
@@ -39,7 +45,40 @@ function fadeWords() {
   return walk
 }
 
-const FADE_WORDS = [fadeWords]
+const HEADING = /^h[1-6]$/
+const HEADING_NUMBER = /^\s*\d{1,2}[.)]\s+/
+
+/** A heading reads without the number an answer put in front of it: "4. Main risks" is "Main risks". A number alone stays. */
+export function withoutHeadingNumber(text: string): string {
+  const plain = text.replace(HEADING_NUMBER, "")
+  return plain.trim() ? plain : text
+}
+
+function plainHeadings() {
+  const firstText = (node: HastNode): HastNode | undefined => {
+    for (const child of node.children ?? []) {
+      if (child.type === "text") return child.value?.trim() ? child : undefined
+      const found = child.type === "element" ? firstText(child) : undefined
+      if (found) return found
+    }
+    return undefined
+  }
+  const walk = (node: HastNode) => {
+    for (const child of node.children ?? []) {
+      if (child.type !== "element") continue
+      if (!HEADING.test(child.tagName ?? "")) {
+        walk(child)
+        continue
+      }
+      const text = firstText(child)
+      if (text?.value) text.value = withoutHeadingNumber(text.value)
+    }
+  }
+  return walk
+}
+
+const PLAIN_HEADINGS = [plainHeadings, moneyWords, tokenWords]
+const FADE_WORDS = [plainHeadings, moneyWords, tokenWords, fadeWords]
 
 function textOf(node: HastNode | undefined): string {
   if (!node) return ""
@@ -70,8 +109,29 @@ export function markdownTableRows(node: HastNode | undefined): { columns: string
     const anchor = first?.tagName === "a" ? first : elements(first, "a")[0]
     return appMarketLink(anchor?.properties?.href)
   })
-  return { columns: header ? cellsOf(header).map((cell) => textOf(cell).trim()) : [], rows: body.map((row) => cellsOf(row).map((cell) => textOf(cell).trim())), links }
+  return { columns: header ? cellsOf(header).map((cell) => textOf(cell).trim()) : [], rows: body.map((row) => cellsOf(row).map((cell) => cellText(cell).trim())), links }
 }
+
+/** A cell's text, its citations kept as "[1]" so the cell draws them as pills again (a citation is a link by now). */
+function cellText(node: HastNode | undefined): string {
+  if (!node) return ""
+  if (node.type === "text") return node.value ?? ""
+  const cited = node.tagName === "a" ? citationNumbers(String(node.properties?.href ?? "")) : null
+  if (cited) return `[${cited.join(", ")}]`
+  return (node.children ?? []).map(cellText).join("")
+}
+
+const CELL_CITATION = /\s*\[\d{1,2}(?:\s*,\s*\d{1,2})*\]/g
+/** A cell as its figures read, without its citations. */
+const withoutCitations = (cell: string) => cell.replace(CELL_CITATION, "").trim()
+
+/** A cell's text with its citations drawn as pills. */
+function TableCellText({ text }: { text: string }) {
+  return tokenMarkdown(asInline(/\[\d/.test(text) ? withCitationLinks(text) : text))
+}
+
+/** A cell's words read as words: "1. Aave", "- 5%", "# 2" or "> 1%" keep their first mark, never turned into a list or heading. */
+const asInline = (text: string) => text.replace(/^(\s*)(\d{1,9})([.)])(?=\s|$)/, "$1$2\\$3").replace(/^(\s*)([-+*>]|#{1,6})(?=\s|$)/, "$1\\$2")
 
 const FIGURE = /^[-+−~≈<>]?\s?[$€£¥]?\s?[-+−]?\d[\d,.\s]*(?:%|[kKmMbB]|x|×|\s?[A-Za-z]{2,6})?$/
 export function figureColumns(rows: string[][], count: number): number[] {
@@ -87,56 +147,83 @@ export function figureColumns(rows: string[][], count: number): number[] {
 const LONGEST_CELL = 48
 export const holdsLongText = (rows: string[][]): boolean => rows.some((cells) => cells.slice(1).some((cell) => cell.length > LONGEST_CELL))
 
+/** A row's name: its market's icons and link when the answer linked the market it names. */
+function TableRowName({ name, href }: { name: string; href?: string }) {
+  if (!href) return <span className="block truncate">{tokenMarkdown(asInline(name))}</span>
+  return (
+    <Link href={href} className="flex min-w-0 items-center gap-2 text-primary underline-offset-2 hover:underline">
+      <AskCardIcons symbols={marketIcons(name)} hug />
+      <span className="min-w-0 truncate">{name}</span>
+    </Link>
+  )
+}
+
+/**
+ * A table the answer wrote, drawn as a table. Figures only: the reply's own fitted table, which drops to one figure
+ * and a menu on a narrow screen. Words in the cells: a plain table whose cells wrap, so it never runs off a phone.
+ */
 function MarkdownTable({ node, live = false }: { node?: HastNode; live?: boolean }) {
+  const { t } = useTranslation()
   const { columns, rows, links } = markdownTableRows(node)
   if (columns.length < 2) return null
-  if (holdsLongText(rows))
+  const plainRows = rows.map((cells) => cells.map(withoutCitations))
+  const figures = figureColumns(plainRows, columns.length)
+  if (figures.length === columns.length - 1 && !holdsLongText(plainRows))
     return (
-      <dl className={cn("my-4 space-y-3", live && ASK_AI_ENTER_CLASS)} data-testid="ask-ai-text-rows">
-        {rows.map((cells, index) => (
-          <div key={`md-row-${index}`}>
-            <dt className="font-semibold">
-              {links[index] ? (
-                <Link href={links[index]!} className="text-primary underline underline-offset-2">
-                  {cells[0] ?? ""}
-                </Link>
-              ) : (
-                (cells[0] ?? "")
-              )}
-            </dt>
-            {cells.slice(1).map((cell, column) =>
-              cell ? <dd key={column}>{columns.length > 2 ? `${columns[column + 1] ?? ""}: ${cell}` : cell}</dd> : null,
-            )}
-          </div>
-        ))}
-      </dl>
+      <AskAIFitTable
+        variant="prose"
+        className={cn(live && ASK_AI_ENTER_CLASS)}
+        columns={columns}
+        // Its heading names the tokens with their icons in front, as the answer's words do ("USDC / USDT venue").
+        title={columns[0] ? <TableCellText text={t(columns[0])} /> : undefined}
+        contentKey={rows.map((cells) => cells.join("|")).join("\n")}
+        rightFigures={figures}
+        rows={rows.map((cells, index) => ({
+          id: `md-row-${index}`,
+          testId: "ask-ai-table-row",
+          name: <TableRowName name={plainRows[index]?.[0] ?? ""} href={links[index]} />,
+          figures: columns.slice(1).map((_, at) => (cells[at + 1] ? <TableCellText text={cells[at + 1]!} /> : "—")),
+        }))}
+      />
     )
   return (
-    <AskCard
-      className={cn("my-4", live && ASK_AI_ENTER_CLASS)}
-      testId="ask-ai-table-card"
-      title={columns[0]}
-      // A column name like the one beside it: small and grey on the same line, never the reply's heading style.
-      titleClassName="!m-0 !text-[12px] !font-medium !leading-5 !text-muted-foreground"
-      aside={<span className="text-[12px]">{columns[1]}</span>}
-    >
-      <div className="flex flex-col gap-0.5">
-        {rows.map((cells, index) => (
-          <AskCardRow
-            key={`md-row-${index}`}
-            testId="ask-ai-table-row"
-            icons={links[index] ? marketIcons(cells[0] ?? "") : undefined}
-            title={cells[0] ?? ""}
-            subtitle={columns
-              .slice(2)
-              .flatMap((column, at) => (cells[at + 2] ? [`${column} ${cells[at + 2]}`] : []))
-              .join(" / ")}
-            metric={cells[1]}
-            href={links[index]}
-          />
-        ))}
-      </div>
-    </AskCard>
+    // Cells wrap their words down to a readable width (wider on a phone, so a cell keeps to two lines); a table wider than a phone then scrolls sideways in its own box.
+    <div className={cn("max-w-full overflow-x-auto", live && ASK_AI_ENTER_CLASS)} data-testid="ask-ai-text-table">
+      <table dir="auto" className="w-full border-separate border-spacing-0 text-start text-[14px] leading-5">
+        <thead>
+          <tr className="[&>th]:border-b [&>th]:border-border [&>th]:py-2 [&>th]:pe-2 [&>th]:ps-0 [&>th]:text-start [&>th]:align-bottom [&>th]:font-medium [&>th]:text-foreground [&>th:last-child]:pe-0">
+            {columns.map((column, index) => (
+              <th key={index} scope="col" className={cn(figures.includes(index - 1) && "!text-end")}>
+                {index === 0 && column ? <TableCellText text={t(column)} /> : t(column)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((cells, index) => (
+            <tr
+              key={`md-row-${index}`}
+              data-testid="ask-ai-table-row"
+              className="[&>td]:min-w-24 max-sm:[&>td]:min-w-32 [&>td]:border-t [&>td]:border-black/5 [&>td]:py-2 [&>td]:pe-2 [&>td]:ps-0 [&>td]:align-top [&>td]:[overflow-wrap:anywhere] dark:[&>td]:border-white/[0.06] [&>td:last-child]:pe-0 [&:first-child>td]:border-t-0"
+            >
+              {columns.map((_, at) => (
+                <td key={at} className={cn("text-foreground", figures.includes(at - 1) && "whitespace-nowrap text-end tabular-nums")}>
+                  {at === 0 && links[index] ? (
+                    <TableRowName name={plainRows[index]?.[0] ?? ""} href={links[index]} />
+                  ) : cells[at] ? (
+                    <TableCellText text={cells[at]!} />
+                  ) : at === 0 ? (
+                    ""
+                  ) : (
+                    "—"
+                  )}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 
@@ -168,8 +255,8 @@ function withTodaysAddress(href: string | undefined): string | undefined {
 }
 
 function MarkdownLink({ href, children }: { href?: string; children?: ReactNode }) {
-  const cited = citationNumber(href)
-  if (cited !== null) return <AskAICitationChip n={cited} />
+  const cited = citationNumbers(href)
+  if (cited) return <AskAICitationChip numbers={cited} />
   const inApp = appMarketLink(href)
   if (inApp)
     return (
@@ -193,25 +280,156 @@ const INLINE_COMPONENTS = {
   a: MarkdownLink,
   img: ({ alt }: { alt?: string }) => <span>{alt}</span>,
 }
-const inlineMarkdown = (text: string) => (
-  <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={INLINE_COMPONENTS} allowedElements={["p", "strong", "em", "del", "code", "a", "span"]} unwrapDisallowed>
+
+/** An option's words: its amounts in the picked currency; its icons are drawn in front of it already. */
+const MONEY_REHYPE = [moneyWords]
+const MONEY_COMPONENTS = { ...INLINE_COMPONENTS, span: TokenWord }
+const moneyMarkdown = (text: string) => (
+  <ReactMarkdown
+    remarkPlugins={REMARK_PLUGINS}
+    rehypePlugins={MONEY_REHYPE}
+    components={MONEY_COMPONENTS}
+    allowedElements={["p", "strong", "em", "del", "code", "a", "span"]}
+    unwrapDisallowed
+  >
     {text}
   </ReactMarkdown>
 )
 
-/** A fenced block named options, steps or warning is drawn as its answer block; any other is code. */
-function MarkdownPre({ node, children }: { node?: unknown; children?: ReactNode }) {
+/** A word that may be a token symbol; a real one has two capitals or more ("USDC", "wstETH"), so "Earn" never is. */
+const TOKEN_WORD = /(?<![\w.-])[A-Za-z][A-Za-z0-9]{1,11}(?![\w-])/g
+const PAIR_JOIN = /^\s*\/\s*$/
+
+const tokenSymbol = (word: string) => (word.match(/[A-Z]/g)?.length ?? 0) >= 2 && isToken(word)
+
+/**
+ * The tokens an answer names, marked so each is drawn with its icon in front, and a pool's pair ("USDC / USDT") with
+ * both; never inside code or a link (a market's link draws its own icons).
+ */
+export function tokenWords() {
+  const walk = (node: HastNode) => {
+    if (!node.children || node.tagName === "code" || node.tagName === "pre" || node.tagName === "a") return
+    node.children = node.children.flatMap((child): HastNode[] => {
+      if (child.type !== "text" || !child.value) {
+        walk(child)
+        return [child]
+      }
+      const text = child.value
+      const found = [...text.matchAll(TOKEN_WORD)].filter((match) => tokenSymbol(match[0])).map((match) => ({ at: match.index!, word: match[0] }))
+      if (!found.length) return [child]
+      const out: HastNode[] = []
+      let last = 0
+      for (let k = 0; k < found.length; k++) {
+        const { at, word } = found[k]!
+        const next = found[k + 1]
+        const joined = next && PAIR_JOIN.test(text.slice(at + word.length, next.at))
+        const end = joined ? next.at + next.word.length : at + word.length
+        if (at > last) out.push({ type: "text", value: text.slice(last, at) })
+        out.push({
+          type: "element",
+          tagName: "span",
+          properties: joined ? { dataToken: word, dataPair: next.word } : { dataToken: word },
+          children: [{ type: "text", value: text.slice(at, end) }],
+        })
+        last = end
+        if (joined) k++
+      }
+      if (last < text.length) out.push({ type: "text", value: text.slice(last) })
+      return out
+    })
+  }
+  return walk
+}
+
+const TOKEN_ICON = "inline-flex size-4 text-[7px]"
+
+/** A token an answer names: its icon just before its name (a pair's two icons, overlapping), kept on one line. */
+function TokenWord({ node: _node, children, ...props }: { node?: unknown; children?: ReactNode; "data-token"?: string; "data-pair"?: string; "data-money"?: string } & ComponentProps<"span">) {
+  const symbol = props["data-token"]
+  const pair = props["data-pair"]
+  if (props["data-money"] !== undefined) return <AskAIMoney>{children}</AskAIMoney>
+  if (!symbol) return <span {...props}>{children}</span>
+  return (
+    <span className="whitespace-nowrap" data-testid="ask-ai-token">
+      <span className="me-1 inline-flex align-[-3px]" aria-hidden>
+        <ActionTokenIcon symbol={symbol} size="pill" className={cn(TOKEN_ICON, "relative z-10")} />
+        {pair ? <ActionTokenIcon symbol={pair} size="pill" className={cn(TOKEN_ICON, "-ms-1.5")} /> : null}
+      </span>
+      {children}
+    </span>
+  )
+}
+
+const TOKEN_COMPONENTS = { ...INLINE_COMPONENTS, span: TokenWord }
+const TOKEN_REHYPE = [moneyWords, tokenWords]
+
+/** One line of an answer block or a table cell, with each token it names drawn with its icon. */
+const tokenMarkdown = (text: string) => (
+  <ReactMarkdown
+    remarkPlugins={REMARK_PLUGINS}
+    rehypePlugins={TOKEN_REHYPE}
+    components={TOKEN_COMPONENTS}
+    allowedElements={["p", "strong", "em", "del", "code", "a", "span"]}
+    unwrapDisallowed
+  >
+    {text}
+  </ReactMarkdown>
+)
+
+const CHART_FENCES = new Set(["mermaid", "vega", "vega-lite", "vegalite", "plotly", "chart", "chartjs"])
+
+const TEXT_BAR = /[█▇▆▅▄▃▂▁■▉▊▋▌▍▎▏▓▒░]{2,}/
+
+/** Bars drawn in block characters, one a line ("GHO ████████ 5.05%"): half the block's lines or more, two at least. */
+function isTextBars(code: string): boolean {
+  const lines = code.split("\n").filter((line) => line.trim())
+  const bars = lines.filter((line) => TEXT_BAR.test(line)).length
+  return bars >= 2 && bars * 2 >= lines.length
+}
+
+/** A fenced block written as a chart's code (a mermaid pie or radar, a vega-lite spec) or drawn in text bars, not real code. */
+export function isChartFence(name: string | undefined, code: string): boolean {
+  const language = (name ?? "").toLowerCase()
+  return CHART_FENCES.has(language) || (language === "json" && /"\$schema"\s*:\s*"[^"]*vega/.test(code)) || isTextBars(code)
+}
+
+/**
+ * A fenced block named options, steps or warning is drawn as its answer block; a chart the reply wrote as code is
+ * never shown (the app draws its own charts from the answer's reads); any other is code.
+ */
+function MarkdownPre({ node }: { node?: unknown }) {
   const code = (node as HastNode | undefined)?.children?.find((child) => child.tagName === "code")
   const classes = code?.properties?.className
   const name = (Array.isArray(classes) ? classes : []).map(String).find((value) => value.startsWith("language-"))?.slice("language-".length)
-  if (isAskAIBlock(name)) return <AskAIAnswerBlock kind={name} text={textOf(code)} inline={inlineMarkdown} />
-  return <pre>{children}</pre>
+  if (isAskAIBlock(name)) return <AskAIAnswerBlock kind={name} text={textOf(code)} inline={name === "options" ? moneyMarkdown : tokenMarkdown} />
+  if (isChartFence(name, textOf(code))) return null
+  return <AskAICodeBlock code={textOf(code)} language={name} />
+}
+
+type TextBlockProps = { node?: unknown; children?: ReactNode }
+/** A block of text that takes its own direction from its words: an Arabic or Hebrew answer reads right to left, an English one left to right. */
+const directed = <Tag extends "p" | "li" | "ul" | "ol" | "h1" | "h2" | "h3" | "h4" | "blockquote">(Tag: Tag) =>
+  function DirectedBlock({ node: _node, ...props }: TextBlockProps) {
+    return createElement(Tag, { dir: "auto", ...props })
+  }
+const TEXT_BLOCKS = {
+  p: directed("p"),
+  li: directed("li"),
+  ul: directed("ul"),
+  ol: directed("ol"),
+  h1: directed("h1"),
+  h2: directed("h2"),
+  h3: directed("h3"),
+  h4: directed("h4"),
+  blockquote: directed("blockquote"),
 }
 
 // Made once: a new component each render would draw every link and table again on every word.
 const COMPONENTS = {
+  ...TEXT_BLOCKS,
   a: MarkdownLink,
   img: ({ alt }: { alt?: string }) => <span>{alt}</span>,
+  span: TokenWord,
   pre: MarkdownPre,
   table: ({ node }: { node?: unknown }) => <MarkdownTable node={node as HastNode | undefined} />,
 }
@@ -246,17 +464,28 @@ export function markdownBlocks(text: string): string[] {
 
 const MarkdownBlock = memo(function MarkdownBlock({ text, fade }: { text: string; fade: boolean }) {
   return (
-    <ReactMarkdown remarkPlugins={REMARK_PLUGINS} rehypePlugins={fade ? FADE_WORDS : undefined} components={fade ? LIVE_COMPONENTS : COMPONENTS}>
+    <ReactMarkdown remarkPlugins={REMARK_PLUGINS} rehypePlugins={fade ? FADE_WORDS : PLAIN_HEADINGS} components={fade ? LIVE_COMPONENTS : COMPONENTS}>
       {text}
     </ReactMarkdown>
   )
 })
 
+/** One line outside the answer's prose (its follow-up question): tokens with their icons, amounts in the picked currency. */
+export function AskAIInlineText({ text }: { text: string }) {
+  return tokenMarkdown(text)
+}
+
 /** Streamed prose is also an untrusted surface. Never load images. */
 export const AskAIMarkdown = memo(function AskAIMarkdown({ text, fade = false }: { text: string; fade?: boolean }) {
   const blocks = useMemo(() => markdownBlocks(withCitationLinks(withoutEmptyCents(bulletsAsList(text)))), [text])
   return (
-    <div className="aui-md break-words [&_p]:my-3.5 [&_>*:first-child]:mt-0 [&_>*:last-child]:mb-0 [&_ul]:my-3.5 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-3.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1.5 [&_li]:pl-1 [&_li>p]:my-1 [&_li::marker]:text-muted-foreground [&_ul_ul]:my-1 [&_ol_ol]:my-1 [&_strong]:font-semibold [&_h1]:mb-2 [&_h1]:mt-6 [&_h1]:text-[1.25em] [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:mt-6 [&_h2]:text-[1.15em] [&_h2]:font-semibold [&_h3]:mb-1.5 [&_h3]:mt-5 [&_h3]:font-semibold [&_blockquote]:my-3.5 [&_blockquote]:border-l-2 [&_blockquote]:border-foreground/15 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_hr]:my-6 [&_hr]:border-border/60 [&_:not(pre)>code]:rounded-md [&_:not(pre)>code]:bg-muted [&_:not(pre)>code]:px-1.5 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-[0.85em] [&_pre]:my-3.5 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-muted [&_pre]:px-4 [&_pre]:py-3 [&_pre]:font-mono [&_pre]:text-[13px] [&_pre]:leading-5">
+    <div
+      dir="auto"
+      className={cn(
+        "aui-md break-words [&_strong]:font-normal [&_blockquote]:border-s-2 [&_blockquote]:border-foreground/15 [&_blockquote]:ps-3 [&_blockquote]:text-muted-foreground [&_hr]:border-border/60 [&_:not(pre)>code]:rounded-md [&_:not(pre)>code]:bg-muted [&_:not(pre)>code]:px-1.5 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-[0.85em]",
+        styles.prose,
+      )}
+    >
       {blocks.map((block, index) => (
         <MarkdownBlock key={index} text={block} fade={fade} />
       ))}

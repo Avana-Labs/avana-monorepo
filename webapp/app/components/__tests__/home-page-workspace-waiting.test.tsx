@@ -42,13 +42,17 @@ describe("Trade tabs before their code is in", () => {
     render(<HomePageWorkspaceRuntime initialMode={mode} />)
     expect(waitingBoxes()).toEqual(boxes)
     expect(screen.getByTestId("action-footer-primary")).toBeInTheDocument()
-    expect(screen.getByText(/Avana fee/)).toBeInTheDocument()
+    // No fee or gas line before an amount: only its held room under the button.
+    expect(screen.queryByText(/Avana fee/)).toBeNull()
+    expect(screen.getByTestId("action-cost-slot")).toBeInTheDocument()
   })
 
   it.each(TABS)("the guest $mode tab draws its full form at once", ({ mode, boxes }) => {
     render(<HomeWorkspaceLoading mode={mode} />)
     expect(waitingBoxes()).toEqual(boxes)
     expect(screen.getByTestId("action-footer-primary")).toBeInTheDocument()
-    expect(screen.getByText(/Avana fee/)).toBeInTheDocument()
+    // No fee or gas line before an amount: only its held room under the button.
+    expect(screen.queryByText(/Avana fee/)).toBeNull()
+    expect(screen.getByTestId("action-cost-slot")).toBeInTheDocument()
   })
 })

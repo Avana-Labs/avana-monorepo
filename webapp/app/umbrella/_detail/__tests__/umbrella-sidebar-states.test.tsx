@@ -106,10 +106,10 @@ describe("Umbrella action card states", () => {
     expect(mainButton()).toHaveAttribute("href", umbrellaSwapHref("GHO"))
     expect(umbrellaSwapHref("GHO")).toBe("/?action=swap&to=gho&return=%2Fumbrella")
     // Under the button only the one details line may follow (the Swap pattern), never a status or note.
-    // It sits in the held min-h-5 slot, which is empty or holds that line alone.
+    // It sits in the held min-h-8 slot, which is empty or holds that line alone.
     const under = mainButton().nextElementSibling
     if (under) {
-      expect(under).toHaveClass("min-h-5")
+      expect(under).toHaveClass("min-h-8")
       expect(under.children.length).toBeLessThanOrEqual(1)
       if (under.firstElementChild) expect(under.firstElementChild).toHaveAttribute("data-testid", "action-details-line")
     }

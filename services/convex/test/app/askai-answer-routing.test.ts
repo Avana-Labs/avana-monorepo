@@ -5,6 +5,7 @@
 import { describe, expect, test } from "vitest"
 import { isPledgeRequest, routeAskAITurn } from "../../convex/lib/askAI/domainGate"
 import { borrowAsk, pledgeAnswer, type UnpledgedLp } from "../../convex/lib/askAI/pledge"
+import { pickerAnswerOf } from "../../convex/askAIAgent"
 
 const lps: UnpledgedLp[] = [
   { pair: "weETH / ETH", venue: "Uniswap v3", marketId: "m-weeth-eth", valueUsd: 9_000, canBorrowIfPledgedUsd: 6_000 },
@@ -95,6 +96,28 @@ describe("borrowing against a named LP", () => {
     expect(pledgeAnswer("Borrow 100 GHO against my WBTC/USDT LP", lps).kind).toBe("none")
   })
 
+  // "Borrow 250 USDC against my BRETT / WETH LP" pledged the whole WETH / cbBTC LP: only WETH was read from the pair.
+  test("reads both sides of a written pair, so another LP with one of its tokens is never picked", () => {
+    const held: UnpledgedLp[] = [
+      { pair: "WETH / cbBTC", venue: "Uniswap v3", marketId: "m-weth-cbbtc", valueUsd: 10_211, canBorrowIfPledgedUsd: 7_000 },
+      { pair: "USDC / DAI", venue: "Uniswap v3", marketId: "m-usdc-dai", valueUsd: 2_000, canBorrowIfPledgedUsd: 1_500 },
+    ]
+    const pledged = [{ pair: "BRETT / WETH", venue: "Aerodrome", marketId: "m-brett-weth", valueUsd: 1_200, availableUsd: 400 }]
+    // Already pledged: the plain Borrow card on its own account.
+    expect(pledgeAnswer("Borrow 250 USDC against my BRETT / WETH LP", held, pledged)).toMatchObject({
+      kind: "card",
+      pledged: true,
+      proposal: { product: "borrow", kind: "borrow", marketId: "m-brett-weth", assetId: "usdc", amount: "250" },
+    })
+    // Neither held nor pledged: no card at all.
+    expect(pledgeAnswer("Borrow 250 USDC against my PEPE/WETH LP", held, pledged).kind).toBe("none")
+    expect(pledgeAnswer("Pledge my PEPE / WETH LP", held, pledged).kind).toBe("none")
+    expect(pledgeAnswer("Borrow 250 USDC against my PEPE LP", held, pledged).kind).toBe("none")
+    expect(pledgeAnswer("Pledge my LP", held, pledged)).toMatchObject({ kind: "card", lp: { marketId: "m-weth-cbbtc" } })
+    // "ETH" in a written pair is still WETH.
+    expect(pledgeAnswer("Borrow 100 GHO against my ETH/cbBTC LP", held, pledged)).toMatchObject({ kind: "card", lp: { marketId: "m-weth-cbbtc" } })
+  })
+
   test("still opens the plain Pledge card on a pledge request", () => {
     const answer = pledgeAnswer("pledge my USDC/DAI LP", lps)
     expect(answer.kind === "card" && answer.proposal).toMatchObject({ kind: "supply", marketId: "m-usdc-dai", amount: "2000.00" })
@@ -105,5 +128,32 @@ describe("borrowing against a named LP", () => {
     expect(borrowAsk("borrow $50 of USDC against my LP")).toEqual({ assetId: "usdc", amount: "50" })
     expect(borrowAsk("borrow some money against my LP")).toBeNull()
     expect(borrowAsk("borrow 100 dollars")).toBeNull()
+  })
+})
+
+// "borrow" → BRETT / WETH → "250 USDC" ended in "I can't create the borrow action from this chat right now".
+describe("the borrow picker's last step", () => {
+  const reply = "What token and amount should I borrow against BRETT / WETH?\n\n```options\nUSDC\nDAI\nWETH\nGHO\n```"
+
+  test("reads the amount as the borrow the picker was building, and opens its card", () => {
+    const request = pickerAnswerOf(reply, "250 USDC")
+    expect(request).toBe("Borrow 250 USDC against my BRETT / WETH LP")
+    expect(isPledgeRequest(request!)).toBe(true)
+    expect(routeAskAITurn(request!).tools).toContain("propose_action")
+    const pledged = [{ pair: "BRETT / WETH", venue: "Aerodrome", marketId: "m-brett-weth", valueUsd: 1_200, availableUsd: 400 }]
+    expect(pledgeAnswer(request!, lps, pledged)).toMatchObject({ kind: "card", proposal: { kind: "borrow", marketId: "m-brett-weth", assetId: "usdc", amount: "250" } })
+  })
+
+  test("reads the LP from however the question is put", () => {
+    expect(pickerAnswerOf("Got it, BRETT / WETH. Which token would you like to borrow, and how much?", "250 usdc")).toBe("Borrow 250 USDC against my BRETT / WETH LP")
+    expect(pickerAnswerOf("How much would you like to borrow against BRETT/WETH?\n→ What is a health factor?", "$250 USDC")).toBe("Borrow 250 USDC against my BRETT / WETH LP")
+  })
+
+  test("leaves every other reply alone", () => {
+    expect(pickerAnswerOf("Which LP do you want to borrow against, BRETT / WETH or WETH / cbBTC?", "250 USDC")).toBeNull()
+    expect(pickerAnswerOf("You can borrow against BRETT / WETH.", "250 USDC")).toBeNull()
+    expect(pickerAnswerOf(reply, "what is the APY?")).toBeNull()
+    expect(pickerAnswerOf(reply, "USDC")).toBeNull()
+    expect(pickerAnswerOf("What is your favourite token?", "250 USDC")).toBeNull()
   })
 })

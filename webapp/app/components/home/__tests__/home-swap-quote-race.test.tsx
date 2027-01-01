@@ -1,6 +1,6 @@
 import { lazy, Suspense, type ComponentType } from "react"
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, expect, it, vi } from "vitest"
 import { HomeSwapAction } from "../home-swap-action"
 import { SwapSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { TokenPricesContext } from "@/app/lib/prices/token-prices-context"
@@ -29,6 +29,10 @@ vi.mock("@/app/lib/currency/use-currency", () => ({
 vi.mock("@/app/lib/action-system/action-submit-runtime", () => ({
   runActionSubmitFlow: async ({ execute }: { execute: () => Promise<unknown> }) => execute(),
 }))
+// The token picker loads on first open; loaded here, so its first load does not eat the wait for its dialog.
+beforeAll(async () => {
+  await Promise.all([import("@/app/components/home/token-picker-dialog"), import("@/app/lib/chain/public-client")])
+})
 afterEach(() => cleanup())
 
 function quoteOf(id: string, estimatedOutputAmount: number): SwapQuote {

@@ -1,6 +1,6 @@
 "use client"
 
-import { lazy, Suspense, useSyncExternalStore, type ComponentProps } from "react"
+import { lazy, Suspense, useSyncExternalStore, type ComponentProps, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { mono, ShimmerLabel } from "@/lib/surfaces"
 import type { OrbState } from "thinking-orbs"
@@ -25,6 +25,7 @@ export function ThinkingIndicator({
   label,
   elapsed,
   orb = "working",
+  mark,
   className,
   ...props
 }: Omit<ComponentProps<"div">, "children" | "label" | "elapsed"> & {
@@ -32,6 +33,8 @@ export function ThinkingIndicator({
   elapsed?: string
   /** The orb's motion for this stage of the work. */
   orb?: OrbState
+  /** Drawn in the orb's place when given. */
+  mark?: ReactNode
 }) {
   // Visitors who ask for less motion see the orb still.
   const still = useSyncExternalStore(
@@ -48,11 +51,13 @@ export function ThinkingIndicator({
       className={cn("text-foreground/55 flex items-center gap-2.5 text-sm", className)}
       {...props}
     >
-      <span aria-hidden className="inline-flex size-5 shrink-0 items-center justify-center">
-        <Suspense fallback={dot}>
-          <ThinkingOrb state={orb} size={20} color={ORB_INK} paused={still} />
-        </Suspense>
-      </span>
+      {mark ?? (
+        <span aria-hidden className="inline-flex size-5 shrink-0 items-center justify-center">
+          <Suspense fallback={dot}>
+            <ThinkingOrb state={orb} size={20} color={ORB_INK} paused={still} />
+          </Suspense>
+        </span>
+      )}
       <ShimmerLabel key={label} className="text-swap-in relative inline-block leading-none">
         {label}
       </ShimmerLabel>

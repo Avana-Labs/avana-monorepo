@@ -1,13 +1,10 @@
 // @vitest-environment jsdom
 import { renderHook, waitFor } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 const chain = vi.hoisted(() => ({ balance: 0n, nodeTip: 300_000_000n }))
 
-vi.mock("@/app/lib/web3/target-chain", async (original) => ({
-  ...(await original<typeof import("@/app/lib/web3/target-chain")>()),
-  chainRpcUrl: () => "rpc",
-}))
+vi.mock("@/app/lib/web3/chain-rpc-url", () => ({ chainRpcUrl: () => "rpc" }))
 vi.mock("@/app/lib/network-mode/client", async (original) => ({
   ...(await original<typeof import("@/app/lib/network-mode/client")>()),
   useIsSandbox: () => false,
@@ -38,6 +35,10 @@ vi.mock("@/app/lib/chain/shared-reads", () => ({
 
 import { useEthShortfall, useNetworkCost } from "../network-cost"
 
+// The gas read loads the chain read client on first use; loaded here, so its first load does not eat the waits below.
+beforeAll(async () => {
+  await import("@/app/lib/chain/public-client")
+})
 afterEach(() => window.localStorage.clear())
 
 describe("useEthShortfall", () => {

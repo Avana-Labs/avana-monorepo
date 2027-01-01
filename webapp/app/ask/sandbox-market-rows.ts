@@ -5,6 +5,8 @@ import { loopBorrowApyParts } from "@/app/lib/loop-system/detail"
 import { loopOpeningLeverage, loopRulerMax } from "@/app/lib/loop-system/leverage-limits"
 import { emptyBorrowSystemState, mergeConvexMarketSnapshots, type ConvexMarketSnapshot } from "@/app/lib/borrow-system/market-hydration"
 import { selectBorrowableAssets } from "@/app/lib/borrow-system/selectors"
+import { buildBorrowPageData } from "@/app/lib/borrow-system/read-model"
+import { borrowOnlyTotals } from "@/app/lib/borrow-system/borrow-only-totals"
 import { loopMarketsFromRows, type ServerLoopMarketRow } from "@/app/lib/loop-system/data"
 import { withDebtReserveFixture, withLendFixture } from "@/app/lib/market-fixtures"
 import { BORROW_WORDS, DEPOSIT_WORDS, PREMIUM_WORDS, RATE_WORDS, asksSafestLp } from "@/convex/lib/askAI/moneyWords"
@@ -94,12 +96,13 @@ function borrowListRates(list: readonly ListRow[]): Map<string, ListRate> {
 }
 
 const COLLATERAL_POOLS_MAX = 4
-const COLLATERAL_ROWS_MAX = 12
+const COLLATERAL_ROWS_MAX = 24
 
 /**
  * "What does borrowing USDC against my cbBTC/WETH LP cost": each market of the LP the question names, with what
  * borrowing each asset against it costs (that market's own rate and premium, the Borrow page's selector for that
- * collateral) and the market's Max LTV and liquidation threshold. The data had none of these.
+ * collateral), the market's Max LTV, liquidation threshold and LP pledged, and what each asset has left to lend there.
+ * The data had none of these.
  * Only the assets the question names, else every asset the market lends, at most `COLLATERAL_ROWS_MAX` rows.
  */
 function collateralRowsFor(prompt: string, list: readonly ListRow[], words: ReadonlySet<string>, spokeNames: ReadonlyMap<string, string>): SandboxMarketRow[] {
@@ -121,7 +124,10 @@ function collateralRowsFor(prompt: string, list: readonly ListRow[], words: Read
     const assets = selectBorrowableAssets(state, LIST_WALLET, pool.slug)
     const asked = assets.filter((asset) => words.has(asset.symbol.toLowerCase()) && !pairTokens.has(asset.symbol.toLowerCase()))
     const venue = pool.spokeId ? spokeNames.get(pool.spokeId) : undefined
-    for (const asset of asked.length ? asked : assets) {
+    const lent = asked.length ? asked : assets
+    // A market's assets go whole or not at all, so what its venue has left to lend adds up.
+    if (rows.length > 0 && rows.length + lent.length > COLLATERAL_ROWS_MAX) continue
+    for (const asset of lent) {
       const rate = borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct)
       const premium = rate.premiumApyPct
       rows.push({
@@ -136,6 +142,8 @@ function collateralRowsFor(prompt: string, list: readonly ListRow[], words: Read
           maxLtvPct: pageMaxLtvPct(pool.maxLtvPct, pool.liquidationThresholdPct),
           liquidationThresholdPct: num(pool.liquidationThresholdPct ?? pool.maxLtvPct),
           pledgedUsd: num(pool.tvlUsd),
+          // What is left to borrow of this asset on this Spoke, the Borrowable list's "Available".
+          availableUsd: num(asset.availableUsd),
         }),
       })
     }
@@ -230,6 +238,27 @@ function collateralsBySpoke(list: readonly ListRow[]): Map<string, string[]> {
   return new Map([...spokes].map(([id, names]) => [id, [...names].slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)]))
 }
 
+/**
+ * The Borrow page's "Collateral pledged", as its header adds it up (`buildBorrowPageData`, then `borrowOnlyTotals`):
+ * every LP market's pledged collateral, less the Leverage pools the Borrow page leaves to Leverage (each pair whose
+ * pool `loopPoolSlugs` names, on its Spoke). Asked for the total pledged, the rows listed were summed, or none given.
+ */
+export function borrowPledgedUsd(list: readonly ListRow[], loopPoolSlugs: ReadonlySet<string> = new Set()): number | undefined {
+  if (!list.some((row) => row.scope === "pool")) return undefined
+  const state = mergeConvexMarketSnapshots(emptyBorrowSystemState(LIST_WALLET, 0), list as unknown as ConvexMarketSnapshot[])
+  const page = buildBorrowPageData(state, LIST_WALLET)
+  const pairOf = (pool: (typeof page.poolCatalog)[number]) => `${pool.spoke.toLowerCase()}|${formatBorrowPairLabel(pool)}`
+  const loopPairs = new Set(page.poolCatalog.filter((pool) => loopPoolSlugs.has(pool.id)).map(pairOf))
+  const pools = page.poolCatalog.map((pool) => (loopPairs.has(pairOf(pool)) ? { ...pool, loopPool: true } : pool))
+  return num(borrowOnlyTotals(page.heroMetrics, pools, page.borrowableAssets).totalTvlUsd)
+}
+
+/** Each Borrow row carries the Borrow page's pledged total (`listSuppliedUsd`), as each Earn row carries Earn's. */
+function withPledgedTotal(rows: readonly SandboxMarketRow[], pledgedUsd: number | undefined): SandboxMarketRow[] {
+  if (pledgedUsd === undefined) return [...rows]
+  return rows.map((row) => (row.kind === "borrow" ? { ...row, listSuppliedUsd: pledgedUsd } : row))
+}
+
 function withListTotals(rows: readonly SandboxMarketRow[]): SandboxMarketRow[] {
   const earn = rows.filter((row) => row.kind === "earn")
   const total = (key: "suppliedUsd" | "borrowedUsd") =>
@@ -316,6 +345,8 @@ export function sandboxMarketRowsFor(
         openingLeverage: num(loopOpeningLeverage(market)),
         debtPriceUsd: num(market.debt.priceUsd),
         ...borrowRate,
+        // The market's deposits, as its page's Total Deposits: a Leverage market's size, never its available liquidity.
+        suppliedUsd: num(market.tvlUsd),
         borrowedUsd: num(spokeLine?.loopBorrowedUsd),
         drawCapUsd: num(spokeLine?.drawCapUsd),
         availableUsd: num(market.availableLiquidityUsd),
@@ -353,7 +384,8 @@ export function sandboxMarketRowsFor(
   if (collateral.length && !everyOfKind.length && namesPairAsMarket(asked, collateral[0]!.collateral!)) {
     const loopsOfPair = wanted === "loop" ? rows.filter((row) => row.kind === "loop" && samePair(row.name, collateral[0]!.collateral!)) : []
     const earnOfNamed = asksDepositRate(asked) ? rows.filter((row) => row.kind === "earn" && score([row.name.toLowerCase()], words) >= 2) : []
-    return [...collateral, ...loopsOfPair, ...earnOfNamed].slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)
+    // A Leverage question about a pair is answered from its Leverage markets: the Borrow Spokes that take the pair's LP go only when it has none.
+    return [...(loopsOfPair.length ? [] : collateral), ...loopsOfPair, ...earnOfNamed].slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)
   }
   const scored = rows
     .map((row) => ({ row, score: score(row.kind === "loop" ? symbolsOf(row.name) : [row.name.toLowerCase()], words) }))
@@ -526,7 +558,8 @@ export async function sandboxMarketRows(prompt: string, own: readonly OwnEarnDep
       return [market.poolSlug, line ?? {}] as const
     }),
   )
-  return sandboxMarketRowsFor(prompt, list, loops, new Map(lines))
+  // The Sandbox's Borrow page reads no Leverage pools to leave out: its header is every LP market's.
+  return withPledgedTotal(sandboxMarketRowsFor(prompt, list, loops, new Map(lines)), borrowPledgedUsd(list))
 }
 
 export async function sandboxEarnMarkets(own: readonly OwnEarnDeposit[] = []): Promise<SandboxMarketRow[]> {
@@ -565,7 +598,7 @@ async function productMarketRows(
   prompt: string,
   read: { list: () => Promise<unknown>; loops: () => Promise<unknown> },
 ): Promise<SandboxMarketRow[]> {
-  if (!asksSafestLp(prompt) && ![MARKET_QUESTION, BORROW_WORDS, DEPOSIT_WORDS, RATE_WORDS, PREMIUM_WORDS].some((words) => words.test(prompt))) return []
+  if (!asksSafestLp(prompt) && ![MARKET_QUESTION, BORROW_WORDS, DEPOSIT_WORDS, RATE_WORDS, PREMIUM_WORDS, COLLATERAL_WORDS].some((words) => words.test(prompt))) return []
   const [listed, loopRows] = await Promise.all([read.list(), read.loops().catch(() => [])])
   const list = Array.isArray(listed) ? (listed as ListRow[]) : []
   if (!list.length) return []
@@ -574,5 +607,6 @@ async function productMarketRows(
   const loops = Array.isArray(loopRows)
     ? loopMarketsFromRows(loopRows as ServerLoopMarketRow[], (slug) => ({ assets: selectBorrowableAssets(state, LIST_WALLET, slug) }))
     : []
-  return sandboxMarketRowsFor(prompt, list, loops, undefined, false)
+  const loopPoolSlugs = new Set(Array.isArray(loopRows) ? (loopRows as ServerLoopMarketRow[]).map((row) => row.slug) : [])
+  return withPledgedTotal(sandboxMarketRowsFor(prompt, list, loops, undefined, false), borrowPledgedUsd(list, loopPoolSlugs))
 }

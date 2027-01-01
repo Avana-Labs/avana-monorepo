@@ -1,0 +1,139 @@
+/*
+ * An answer's text at 14.5 px with 24 px lines (the thread sets the size), in Diatype Light. Its blocks are spaced by their top margin alone, set by the block before:
+ * 15 px between paragraphs and after a list, table or code, 8 px under a heading and between a paragraph and its list,
+ * 24 px over a heading.
+ */
+.prose {
+  font-weight: 300;
+}
+
+.prose > * {
+  margin-top: 15px;
+  margin-bottom: 0;
+}
+
+/* Headings, bold and list numbers share the app's body weight (Tailwind's font-normal, 360 in Diatype): one step over the text. */
+.prose > :is(h1, h2, h3, h4) {
+  margin-top: 24px;
+  font-weight: 360;
+}
+
+.prose > h1,
+.prose > h2 {
+  line-height: 26px;
+}
+
+.prose > h1 {
+  font-size: 1.2em;
+}
+
+.prose > h2 {
+  font-size: 1.067em;
+}
+
+.prose > :is(h3, h4) {
+  font-size: 1em;
+  line-height: 24px;
+}
+
+.prose > h1 + :is(h2, h3, h4) {
+  margin-top: 16px;
+}
+
+.prose > :is(h1, h2, h3, h4) + :not(h1, h2, h3, h4) {
+  margin-top: 8px;
+}
+
+.prose > p + :is(ul, ol) {
+  margin-top: 8px;
+}
+
+.prose > hr,
+.prose > hr + * {
+  margin-top: 24px;
+}
+
+.prose > :first-child {
+  margin-top: 0;
+}
+
+/* Lists: markers in the text's own colour, numbers at the headings' weight, no gap between items. 32 px of indent at 16 px text is 30 px at 15. */
+.prose :is(ul, ol) {
+  padding-inline-start: 30px;
+}
+
+.prose ul {
+  list-style-type: disc;
+}
+
+.prose ol {
+  list-style-type: decimal;
+}
+
+.prose li {
+  margin: 0;
+  padding-inline-start: 4px;
+}
+
+/* The browser draws list numbers in tabular figures, which Diatype sets wide: they take the text's own figures. */
+.prose ol > li::marker {
+  font-weight: 360;
+  font-variant-numeric: normal;
+}
+
+.prose li > :is(ul, ol),
+.prose li > p {
+  margin: 0;
+}
+
+.prose li > p + p {
+  margin-top: 8px;
+}
+
+/* Code the answer wrote: a soft card, its language and Copy button over the code. */
+.code {
+  overflow: hidden;
+  border: 1px solid rgb(0 0 0 / 0.05);
+  border-radius: 24px;
+  background: #f3f3f3;
+  color: hsl(var(--foreground));
+}
+
+:global(.dark) .code {
+  border-color: rgb(255 255 255 / 0.06);
+  background: hsl(var(--muted));
+}
+
+.comment {
+  color: #6e6e6e;
+}
+.string {
+  color: #2f7d32;
+}
+.number,
+.literal {
+  color: #9a5b00;
+}
+.keyword {
+  color: #a626a4;
+}
+.function {
+  color: #5448d6;
+}
+
+:global(.dark) .comment {
+  color: #8f8f8f;
+}
+:global(.dark) .string {
+  color: #98c379;
+}
+:global(.dark) .number,
+:global(.dark) .literal {
+  color: #e5a066;
+}
+:global(.dark) .keyword {
+  color: #d38ee8;
+}
+:global(.dark) .function {
+  color: #bab7ff;
+}

@@ -3,6 +3,7 @@
 import { type ReactNode } from "react"
 import type { HomeMode } from "@/app/lib/home-view-model"
 import { DetailActionTabs } from "@/app/components/detail-action-tabs"
+import { PhonePinnedButtonContext } from "@/app/components/action-page/phone-pinned-button"
 
 export const HOME_MODE_ITEMS: Array<{ value: HomeMode; label: string }> = [
   { value: "swap", label: "Swap" },
@@ -37,7 +38,11 @@ export function HomeWorkspaceCard({
           />
         </div>
 
-        <div className="mt-3 flex flex-col gap-2">{children}</div>
+        {/* Below lg every tab's main button sits in the one bar pinned to the screen's bottom, Swap's and the Trade tabs' alike; the room under the form keeps it from covering the last line. */}
+        <PhonePinnedButtonContext.Provider value>
+          <div className="mt-3 flex flex-col gap-2">{children}</div>
+        </PhonePinnedButtonContext.Provider>
+        <div aria-hidden className="h-[calc(env(safe-area-inset-bottom)+6rem)] lg:hidden" data-testid="home-pinned-button-room" />
       </div>
     </section>
   )

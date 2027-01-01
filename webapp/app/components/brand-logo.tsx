@@ -1,3 +1,4 @@
+import { brandAsset } from "@/app/lib/brand-assets"
 import { cn } from "@/lib/utils"
 /* eslint-disable @next/next/no-img-element */
 
@@ -9,8 +10,12 @@ type BrandLogoProps = {
 
 const TRANSPARENT_PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
 
-const HEADER_WORDMARK_PATH = "/avana-wordmark-h36.png"
-const HEADER_WORDMARK_SRCSET = "/avana-wordmark-h36.png 1x, /avana-wordmark-h72.png 2x, /avana-wordmark-h108.png 3x"
+const HEADER_WORDMARK_PATH = brandAsset("/avana-wordmark-h36.png")
+const HEADER_WORDMARK_SRCSET = `${HEADER_WORDMARK_PATH} 1x, ${brandAsset("/avana-wordmark-h72.png")} 2x, ${brandAsset("/avana-wordmark-h108.png")} 3x`
+// The logo's own icon files (Avana Icon Personal and White), their canvas cropped to the icon: purple in the light
+// theme, white in the dark one.
+const HEADER_ICON_PURPLE = brandAsset("/avana-icon-purple.svg")
+const HEADER_ICON_WHITE = brandAsset("/avana-icon-white.svg")
 const SITE_NAME = "Avana"
 
 export function BrandLogo({ mobileOnly = false, className, visibleFrom }: BrandLogoProps) {
@@ -43,23 +48,16 @@ export function BrandLogo({ mobileOnly = false, className, visibleFrom }: BrandL
 
 type BrandIconProps = {
   className?: string
-  mono?: boolean
 }
 
-export function BrandIcon({ className, mono = false }: BrandIconProps) {
+/** The Avana icon, 32 px tall: Avana purple in the light theme, white in the dark one. */
+export function BrandIcon({ className }: BrandIconProps) {
+  const icon = "h-8 w-auto"
   return (
-    <span className={cn("inline-flex items-center overflow-hidden", className)}>
+    <span className={cn("inline-flex size-8 items-center justify-center overflow-hidden", className)}>
       {/* Plain img avoids next/image SSR markup drift in the mobile header. */}
-      <img
-        src="/avana-icon-32.png"
-        srcSet="/avana-icon-32.png 1x, /avana-icon-64.png 2x, /avana-icon-96.png 3x"
-        alt="Avana logo"
-        width={32}
-        height={32}
-        loading="eager"
-        fetchPriority="high"
-        className={cn("h-8 w-8 dark:brightness-0 dark:invert", mono && "brightness-0")}
-      />
+      <img src={HEADER_ICON_PURPLE} alt="Avana logo" width={29} height={32} loading="eager" fetchPriority="high" className={cn(icon, "dark:hidden")} data-testid="brand-icon" />
+      <img src={HEADER_ICON_WHITE} alt="" aria-hidden width={29} height={32} loading="eager" className={cn(icon, "hidden dark:block")} />
     </span>
   )
 }

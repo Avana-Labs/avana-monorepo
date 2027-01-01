@@ -15,6 +15,7 @@ vi.mock("../components/ask-ai-side-panel", () => ({
 }))
 import { formatAskAIQuotes, splitAskAIQuotes } from "../components/ask-ai-quote"
 import { DirectUserMessage } from "../components/ask-ai-thread"
+import { ASK_AI_COLUMN_CLASS, ASK_AI_GREETING_CLASS, ASK_AI_WELCOME_CLASS } from "../components/ask-ai-frame"
 
 afterEach(cleanup)
 
@@ -31,6 +32,35 @@ describe("a question's time", () => {
     // A mouse click is not a tap: hover shows it.
     fireEvent.pointerUp(container.firstElementChild!, { pointerType: "mouse" })
     expect(time.className).not.toMatch(/(^|\s)opacity-100(\s|$)/)
+  })
+})
+
+describe("the column", () => {
+  // From 768 px the question and the input share one 768 px column: no inset of the message's own.
+  it("is 768 px inside its sides, and a message adds no inset of its own from 768 px up", () => {
+    expect(ASK_AI_COLUMN_CLASS.split(" ")).toEqual(expect.arrayContaining(["max-w-[50rem]", "px-4"]))
+    const message = { id: "u1", role: "user", content: [{ type: "text", text: "Borrow 20 GHO" }], createdAt: new Date(2026, 0, 2, 9, 30), attachments: [], metadata: { custom: {} } }
+    const { container } = render(<DirectUserMessage message={message as never} />)
+    expect(container.firstElementChild).toHaveClass("px-2", "md:px-0")
+  })
+})
+
+describe("a question's bubble", () => {
+  it("is a light purple tint with 22 px corners, 10 by 16 px padding, 16/24 text, at most 70% wide from 768 px", () => {
+    const message = { id: "u1", role: "user", content: [{ type: "text", text: "Borrow 20 GHO" }], createdAt: new Date(2026, 0, 2, 9, 30), attachments: [], metadata: { custom: {} } }
+    const { getByTestId } = render(<DirectUserMessage message={message as never} />)
+    const bubble = getByTestId("ask-ai-user-bubble")
+    expect(bubble).toHaveClass("bg-brand-soft", "dark:bg-brand/15", "text-foreground", "rounded-[22px]", "px-4", "py-2.5", "text-base", "leading-6", "md:max-w-[70%]")
+    // A phone keeps its wider bubble.
+    expect(bubble).toHaveClass("max-w-[85%]")
+    expect(bubble).not.toHaveClass("bg-muted")
+  })
+})
+
+describe("a new chat's greeting", () => {
+  it("is 24/28.8 in the body's weight, 36 px above the input from 768 px", () => {
+    expect(ASK_AI_GREETING_CLASS.split(" ")).toEqual(expect.arrayContaining(["text-[24px]", "leading-[28.8px]", "font-normal"]))
+    expect(ASK_AI_WELCOME_CLASS.split(" ")).toContain("md:mb-9")
   })
 })
 

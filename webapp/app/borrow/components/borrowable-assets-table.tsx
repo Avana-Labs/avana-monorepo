@@ -25,6 +25,8 @@ import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { cn } from "@/lib/utils"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { TickerPriceFlip } from "@/app/lib/ui/token-ticker-price-label"
+import { nameRepeatsTicker } from "@/app/lib/markets/token-names"
+import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { RowMoreMenu } from "@/app/components/row-more-menu"
 import { TableWalletBalanceCell, repayDebtHref, swapFromHref, useDetailWalletBalances, useWalletConnected } from "@/app/borrow/_detail/ui/detail-wallet-balances"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
@@ -170,6 +172,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
             <TickerPriceFlip
               symbol={asset.symbol}
               detail={`${compact(asset.totalBorrowedUsd + asset.availableUsd)} ${t("Draw cap")}`}
+              noTicker={nameRepeatsTicker(asset.name, formatTokenDisplaySymbol(asset.symbol))}
             />
           }
           nameClassName={LIST_NAME}
@@ -272,7 +275,8 @@ const LOAN_LAYOUTS = fittedTableLayouts(
     borrows: { kind: "amount", from: "lg", contentPx: 133 },
     utilization: { kind: "ring", from: "lg", contentPx: 104 },
     available: { kind: "amount", from: "sm", contentPx: 136 },
-    action: { kind: "actionMore", from: "md" },
+    // Below lg the page acts from its one pinned bar: no row buttons.
+    action: { kind: "actionMore", from: "lg" },
   },
   "wallet",
 )

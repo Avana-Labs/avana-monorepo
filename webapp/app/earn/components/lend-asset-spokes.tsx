@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { memo, useCallback, useEffect, useMemo, useState } from "react"
 import { RowMoreMenu, type RowMoreItem } from "@/app/components/row-more-menu"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
+import { resolveLendMarketId } from "@/app/lib/lend-system/market-ids"
 import {
   TableWalletBalanceCell,
   repayDebtHref,
@@ -53,6 +54,8 @@ import {
 } from "@/app/lib/ui/market-list-table"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
+import { nameRepeatsTicker } from "@/app/lib/markets/token-names"
+import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { formatTokenQuantity } from "@/app/lib/lend-system/read-model"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -292,7 +295,14 @@ function AssetRowView({
             </MorphPart>
           </MarketDetailLink>
         }
-        caption={<TokenTickerPriceLabel symbol={row.symbol} unitPriceUsd={row.unitPriceUsd} />}
+        // A name that is its ticker ("GHO") is not printed twice: the line under it is the price, as on Leverage.
+        caption={
+          <TokenTickerPriceLabel
+            symbol={row.symbol}
+            unitPriceUsd={row.unitPriceUsd}
+            noTicker={nameRepeatsTicker(row.name, formatTokenDisplaySymbol(row.symbol))}
+          />
+        }
         nameClassName={LIST_NAME}
         captionClassName={LIST_CAPTION}
         wrap
@@ -393,7 +403,7 @@ function AssetRowView({
   )
 }
 
-function lendRowMenu(
+export function lendRowMenu(
   t: (key: string) => string,
   wallet: ReturnType<typeof useDetailWalletBalances>,
   symbol: string,
@@ -402,8 +412,12 @@ function lendRowMenu(
 ): RowMoreItem[] {
   const debt = wallet.debtIn(symbol)
   const swap = swapFromHref(symbol, "/earn")
+  // Withdraw only with a deposit here, as the phone bar's Manage: a guest or an empty wallet has nothing to take out.
+  const deposited = wallet.hasDeposit(marketId) || wallet.hasDeposit(resolveLendMarketId(marketId))
   return [
-    { label: t("Withdraw"), icon: "withdraw", href: actionPagePath("lend", "withdraw", { market: marketId, return: "/earn" }) },
+    ...(deposited
+      ? [{ label: t("Withdraw"), icon: "withdraw", href: actionPagePath("lend", "withdraw", { market: marketId, return: "/earn" }) }]
+      : []),
     ...(debt ? [{ label: `${t("Repay")} ${symbol}`, icon: "repay", href: repayDebtHref(debt, "/earn") }] : []),
     { label: t("View details"), icon: "view", href: detailHref, group: "navigate" },
     ...(swap ? [{ label: `${t("Swap")} ${symbol}`, icon: "swap", group: "navigate" as const, href: swap }] : []),
@@ -418,7 +432,8 @@ const LEND_LAYOUTS = fittedTableLayouts(
     deposits: { kind: "amount", from: "sm", contentPx: 140 },
     utilization: { kind: "ring", from: "lg", contentPx: 104 },
     available: { kind: "amount", from: "lg", contentPx: 133 },
-    action: { kind: "actionMore", from: "md" },
+    // Below lg the page acts from its one pinned bar: no row buttons.
+    action: { kind: "actionMore", from: "lg" },
   },
   "wallet",
 )

@@ -1,5 +1,6 @@
 "use client"
 
+import { brandAsset } from "@/app/lib/brand-assets"
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { HEADER_ICON_BUTTON_CLASS } from "./chrome-styles"
@@ -27,7 +28,7 @@ export const IconTrigger = forwardRef<HTMLButtonElement, TriggerProps & { label:
 /** The icon of a network menu entry: the Avana mark for Sandbox, Base for Base networks, Ethereum otherwise. */
 export function networkIconSrc(code: string): string {
   const key = code.toLowerCase()
-  if (key === "sandbox") return "/avana-icon-32.png"
+  if (key === "sandbox") return brandAsset("/avana-icon-32.png")
   if (key.includes("base")) return localIconSrc("/asset-icons/base.png")
   return localIconSrc("/asset-icons/eth.png")
 }

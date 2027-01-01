@@ -550,3 +550,14 @@ describe("Reduce leverage states what the chain will repay", () => {
     expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("1.02×")
   })
 })
+
+// With no position there is nothing to send: no fee or gas line under the button, only the way to open one.
+describe("Deleverage and Close with no position", () => {
+  it.each(["deleverage", "close"] as const)("%s shows no cost line", async (kind) => {
+    state.session = sessionWith([])
+    render(<LoopActionPageClient kind={kind} embedded sidebar initialMarketId={market.id} onRequestClose={() => undefined} />)
+    await act(async () => undefined)
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Open a position")
+    expect(screen.queryByText(/Avana fee/)).toBeNull()
+  })
+})

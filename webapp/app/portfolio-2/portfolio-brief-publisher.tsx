@@ -24,6 +24,7 @@ export default function PortfolioBriefPublisher() {
       valueUsd: inv.suppliedUsd,
       apyPct: inv.apyPct,
       href: marketHref("earn", depositMarketId(inv, lend.lendSession.state.markets)),
+      earnedUsd: inv.earnedUsd,
     }))
     const loopRows = loops.rows.map((row) => ({
       subject: row.market.pairLabel,

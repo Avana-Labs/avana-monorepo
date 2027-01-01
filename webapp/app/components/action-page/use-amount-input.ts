@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, type ChangeEvent, type RefObject } 
 import {
   amountCaretOf,
   amountCaretPosition,
+  commaOnlyGroups,
   readGroupedDecimalInput,
   type AmountCaret,
 } from "@/app/lib/action-system/amount-input"
@@ -49,6 +50,8 @@ export function useAmountInput(
   })
 
   const commaGrouped = useRef(false)
+  // A comma read as the decimal in a language that groups with commas: a third digit after it makes it thousands.
+  const commaDecimal = useRef(false)
 
   return (event: ChangeEvent<HTMLInputElement>) => {
     const { value, selectionStart } = event.target
@@ -59,9 +62,16 @@ export function useAmountInput(
     if (/^e$/i.test(inserted) && /\d$/.test(value.slice(0, selection!.start))) exponentAfter.current = display
     else if (exponentAfter.current !== display || !/^[\d+-]$/.test(inserted)) exponentAfter.current = null
     if (exponentAfter.current === null) {
-      const plain = readGroupedDecimalInput(value, display, undefined, selection, commaGrouped.current)
+      let plain = readGroupedDecimalInput(value, display, undefined, selection, commaGrouped.current)
+      if (!plain.includes(".")) commaDecimal.current = false
+      else if (inserted === "," && !commaGrouped.current && commaOnlyGroups()) commaDecimal.current = true
+      const atEnd = selection !== null && selection.end === display.length
+      if (commaDecimal.current && atEnd && /^\d$/.test(inserted) && /^[1-9]\d{0,2}\.\d{3}$/.test(plain)) {
+        plain = plain.replace(".", "")
+        commaDecimal.current = false
+        commaGrouped.current = true
+      }
       if (!plain) commaGrouped.current = false
-      else if (inserted === "," && !plain.includes(".")) commaGrouped.current = true
       onTyped(plain)
     }
     // An edit that changes nothing (a letter, a digit past the token's decimals) gets its text back with no new render: the caret goes back too.

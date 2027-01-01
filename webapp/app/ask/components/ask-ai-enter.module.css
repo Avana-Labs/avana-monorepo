@@ -1,7 +1,7 @@
-/* A card that arrives in a reply being written: a short fade and rise, its rows in light sequence, its chart line drawn in once. */
+/* A card that arrives in a reply being written: a short fade in place, its rows in light sequence, its chart line drawn in once. */
 .enter {
   --ask-enter-ease: cubic-bezier(0.22, 0.8, 0.22, 1);
-  animation: ask-enter 420ms var(--ask-enter-ease) backwards;
+  animation: ask-enter 140ms linear backwards;
   animation-delay: var(--ask-enter-delay, 0ms);
 }
 
@@ -38,14 +38,12 @@
 @keyframes ask-enter {
   from {
     opacity: 0;
-    transform: translateY(8px);
   }
 }
 
 @keyframes ask-enter-row {
   from {
     opacity: 0;
-    transform: translateY(4px);
   }
 }
 

@@ -43,6 +43,22 @@ describe("ActionAmountCard", () => {
     expect(onAmountChange).toHaveBeenLastCalledWith("0.111111")
   })
 
+  it("names the picked token to a screen reader, and the pill's own words before one is picked", () => {
+    const options = [
+      { id: "usdc", label: "USD Coin", symbol: "USDC" },
+      { id: "gho", label: "GHO", symbol: "GHO" },
+    ]
+    const { rerender } = render(
+      <ActionAmountCard {...baseProps} assetLabel="Asset" assetSymbol="Asset" assetOptions={options} onAssetSelect={() => {}} />,
+    )
+    expect(screen.getByRole("button", { name: "Select token" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /current Asset/ })).toBeNull()
+    rerender(
+      <ActionAmountCard {...baseProps} assetLabel="USDC" assetSymbol="USDC" assetOptions={options} selectedAssetId="usdc" onAssetSelect={() => {}} />,
+    )
+    expect(screen.getByRole("button", { name: "Change asset, current USDC" })).toBeInTheDocument()
+  })
+
   it("shows the balance as a clickable shortcut that fills the balance", () => {
     const onMax = vi.fn()
     render(<ActionAmountCard {...baseProps} balanceLabel="Balance" balanceValue="1.28 ETH" onMax={onMax} />)

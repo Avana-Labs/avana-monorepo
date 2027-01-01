@@ -7,5 +7,5 @@ export function HeaderBrand() {
 }
 
 export function MobileHeaderBrand() {
-  return <BrandIcon mono />
+  return <BrandIcon />
 }

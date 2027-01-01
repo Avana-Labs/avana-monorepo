@@ -6,9 +6,7 @@ const { useQuery, rpc } = vi.hoisted(() => ({ useQuery: vi.fn(() => undefined), 
 vi.mock("@/app/lib/convex/tab-state", async () => ({ useTabRead: (await import("convex/react")).useQuery, tabPartOf: () => null }))
 vi.mock("convex/react", () => ({ useQuery }))
 vi.mock("@/app/lib/convex/has-convex-client", () => ({ hasConvexClient: true }))
-vi.mock("@/app/lib/chain/public-client", () => ({
-  chainPublicClient: () => (rpc.set ? { watchBlockNumber: () => () => {} } : null),
-}))
+vi.mock("@/app/lib/chain/chain-rpc", () => ({ hasChainRpc: () => rpc.set }))
 
 import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import { chainIds } from "@/app/lib/chains"

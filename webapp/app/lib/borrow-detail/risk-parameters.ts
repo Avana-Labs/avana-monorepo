@@ -2,6 +2,7 @@ import type { AboutCard, QuickStat } from "@/app/lib/borrow-detail"
 import type { ProtocolParameterRow } from "@/app/lib/borrow-detail/protocol-parameters"
 import { formatMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { plainFigure } from "@/app/lib/currency/locale-digits"
+import { compactFigure } from "@/app/lib/action-system/compact-before-after"
 import { reserveChangeName } from "@/app/lib/detail-page/governance-display"
 import { LIQUIDATION_BONUS_HELP } from "./metric-help"
 import { BORROW_CAP_STAT } from "./pool-key-stats"
@@ -95,6 +96,14 @@ const LEND_RISK_PARAMETERS = [
     fallback: "—",
   },
 ] as const
+
+/** A cap in Key Statistics, in the compact form of the dollar figures beside it: "10,000,000 USDC" reads "10.00M USDC" next to "$9.99M". */
+export function compactCapacityValue(value: string): string {
+  const match = plainFigure(value.trim()).match(/^(\d+(?:\.\d+)?)\s+(\S+)$/)
+  if (!match) return value
+  const amount = Number(match[1])
+  return Number.isFinite(amount) && amount >= 10_000 ? `${compactFigure(amount)} ${match[2]}` : value
+}
 
 export const RISK_PARAMETER_LABELS = LEND_RISK_PARAMETERS.map((spec) => (spec.label === "Deposit capacity" ? "Pledge capacity" : spec.label))
 

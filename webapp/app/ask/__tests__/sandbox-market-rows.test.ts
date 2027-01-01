@@ -57,6 +57,19 @@ describe("the Sandbox markets Ask AI is sent", () => {
     expect(() => assertSandboxSnapshotBounds(shot)).not.toThrow()
   })
 
+  it("carries the Borrow page's Collateral pledged on each Borrow row, as its header adds it up", async () => {
+    const rows = await sandboxMarketRows("What's the weather, and what is the total collateral pledged?")
+    const { resolveSnapshotQuery } = await import("@sandbox/app/lib/sandbox-data/snapshot-resolver")
+    const { emptyBorrowSystemState, mergeConvexMarketSnapshots } = await import("@/app/lib/borrow-system/market-hydration")
+    const { buildBorrowPageData } = await import("@/app/lib/borrow-system/read-model")
+    const listed = (await resolveSnapshotQuery("markets:listBorrowMarketSnapshots")) as never[]
+    const header = buildBorrowPageData(mergeConvexMarketSnapshots(emptyBorrowSystemState("w", 0), listed), "w").heroMetrics.totalTvlUsd
+    const borrow = rows.filter((row) => row.kind === "borrow")
+    expect(header).toBeGreaterThan(0)
+    expect(borrow.length).toBeGreaterThan(0)
+    expect(borrow.every((row) => row.listSuppliedUsd !== undefined && Math.abs(row.listSuppliedUsd - header) < 0.01)).toBe(true)
+  })
+
   it("finds the LP a question names in either token order, ETH as WETH, ahead of other pairs of those tokens", async () => {
     for (const prompt of ["max USDC against my cbBTC/WETH LP", "max USDC against my ETH/cbBTC LP"]) {
       const rows = await sandboxMarketRows(prompt)
@@ -173,6 +186,32 @@ describe("the Sandbox markets Ask AI is sent", () => {
     expect(spokes.some((row) => row.kind === "borrow" && !row.collateral)).toBe(true)
   })
 
+  // Asked about a pair's Leverage market, the card listed the Borrow Spokes that take the pair's LP.
+  it("answers a pair's Leverage question with its Leverage markets, each sized by its deposits", async () => {
+    const { resolveSnapshotQuery } = await import("@sandbox/app/lib/sandbox-data/snapshot-resolver")
+    const { sandboxLoopMarkets } = await import("@/app/lib/sandbox-mode/loop-markets")
+    const loops = sandboxLoopMarkets(await resolveSnapshotQuery("markets:listMultiplyMarketSnapshots"))
+    const withPool = await Promise.all(
+      loops.map(async (market) => {
+        const [a, b] = market.pairLabel.split("/").map((token) => token.trim())
+        const rows = await sandboxMarketRows(`What is the borrow APY against my ${a} / ${b} LP?`)
+        return rows.some((row) => row.collateral) ? market : null
+      }),
+    )
+    const market = withPool.find(Boolean)!
+    const [a, b] = market.pairLabel.split("/").map((token) => token.trim())
+    const question = `What is the GHO deposit APY, and the Borrow APY against a ${a} / ${b} Leverage position?`
+    const rows = await sandboxMarketRows(question)
+    expect(rows.some((row) => row.collateral)).toBe(false)
+    const levered = rows.filter((row) => row.kind === "loop")
+    expect(levered.length).toBeGreaterThan(0)
+    const sameMarket = loops.find((loop) => loop.id === levered[0]!.slug)!
+    expect(levered[0]!.suppliedUsd).toBe(sameMarket.tvlUsd)
+    const answer = pageMarketsAnswer(rows, question)
+    expect(answer.markets.every((row) => row.kind !== "borrow")).toBe(true)
+    expect(answer.markets.some((row) => row.kind === "loop")).toBe(true)
+  })
+
   it("keeps a token's Earn row, and the pledged total, when one question asks of a deposit and a pool", async () => {
     const question = "GHO deposit APY and total GHO deposited? And for the GHO / USDC collateral market: total pledged and max LTV?"
     const rows = await sandboxMarketRows(question)
@@ -181,6 +220,37 @@ describe("the Sandbox markets Ask AI is sent", () => {
     const answer = pageMarketsAnswer(rows, question)
     expect(answer.markets.some((row) => row.kind === "earn" && row.symbol === "GHO")).toBe(true)
     expect(answer.markets.some((row) => "pledgedUsd" in row)).toBe(true)
+  })
+
+  it("gives each asset an LP's venue lends what the Borrowable list shows left of it, beside the LP pledged", async () => {
+    const question = "How is the USDC / USDT pool doing?"
+    const rows = (await sandboxMarketRows(question)).filter((row) => row.collateral)
+    expect(rows.length).toBeGreaterThan(0)
+    for (const name of new Set(rows.map((row) => row.name))) {
+      // The same asset on the same Spoke, as the Borrowable list's row for it reads.
+      const listed = await sandboxMarketRows(`What does it cost to borrow ${name}?`)
+      for (const row of rows.filter((entry) => entry.name === name)) {
+        const spoke = listed.find((entry) => entry.slug === row.slug && !entry.collateral)
+        expect(row.availableUsd).toBeGreaterThanOrEqual(0)
+        if (spoke) expect(row.availableUsd).toBe(spoke.availableUsd)
+        expect(row.pledgedUsd).toBeGreaterThan(0)
+      }
+    }
+    // The answer's rows keep both figures.
+    const answer = pageMarketsAnswer(rows, question)
+    expect(answer.markets.every((row) => "availableUsd" in row && "pledgedUsd" in row)).toBe(true)
+  })
+
+  it("keeps each venue's assets whole, so what it has left to lend adds up", () => {
+    const pool = (spoke: string) => ({ scope: "pool", slug: `${spoke}:usdc-usdt`, symbol: "USDC/USDT", name: "USDC / USDT", spokeId: spoke, venueLabel: `Venue ${spoke}`, maxLtvPct: 80, liquidationThresholdPct: 85, tvlUsd: 1_000_000 })
+    const assets = (spoke: string, count: number) =>
+      Array.from({ length: count }, (_, index) => ({ scope: "asset", slug: `${spoke}:t${index}`, symbol: `TK${index}`, spokeId: spoke, borrowAprPct: 3, availableUsd: 1_000 }))
+    const list = [pool("s1"), pool("s2"), pool("s3"), pool("s4"), ...assets("s1", 10), ...assets("s2", 10), ...assets("s3", 6), ...assets("s4", 3)]
+    const rows = sandboxMarketRowsFor("How is the USDC / USDT pool doing?", list, [])
+    const count = (spoke: string) => rows.filter((row) => row.slug.startsWith(`${spoke}:`)).length
+    // Six more would cut the third venue short: it is left out whole, and the fourth still fits.
+    expect([count("s1"), count("s2"), count("s3"), count("s4")]).toEqual([10, 10, 0, 3])
+    expect(rows.every((row) => row.availableUsd === 1_000 && row.pledgedUsd === 1_000_000)).toBe(true)
   })
 })
 

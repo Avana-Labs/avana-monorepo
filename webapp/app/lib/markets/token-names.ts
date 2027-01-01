@@ -6,8 +6,9 @@ let names: Map<string, string> | null = null
 
 function nameMap(): Map<string, string> {
   if (names) return names
-  names = new Map(Object.entries(EXTRA_NAMES))
-  for (const asset of SWAP_ASSETS) names.set(asset.symbol.toUpperCase(), asset.name)
+  // The app's one naming ("Coinbase ETH") wins; the swap catalog only names tokens it leaves out.
+  names = new Map(SWAP_ASSETS.map((asset) => [asset.symbol.toUpperCase(), asset.name]))
+  for (const [symbol, name] of Object.entries(EXTRA_NAMES)) names.set(symbol, name)
   return names
 }
 

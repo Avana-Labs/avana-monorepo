@@ -53,7 +53,7 @@ export function listPhoneBar(page: ListPhoneBarPage, held: ListPhoneBarHoldings 
 /** The wallet's positions are read in their own chunk, only where a session is mounted: a guest's list page never loads them. */
 const HeldListPhoneBar = lazy(() => import("./list-phone-bar-holdings").then((mod) => ({ default: mod.HeldListPhoneBar })))
 
-/** Phones only, pinned at the bottom: the page's main action and Manage. */
+/** Phones and tablets (below lg), pinned at the bottom: the page's main action and Manage. */
 export function ListPhoneBar({ page }: { page: ListPhoneBarPage }) {
   const sessions = useOptionalAvanaSessions()
   const empty = <ListPhoneBarView page={page} bar={listPhoneBar(page)} />
@@ -67,7 +67,7 @@ export function ListPhoneBar({ page }: { page: ListPhoneBarPage }) {
 
 export function ListPhoneBarView({ page, bar }: { page: ListPhoneBarPage; bar: ListPhoneBarModel }) {
   return (
-    <div className="md:hidden" data-testid={`${page}-phone-bar`}>
+    <div className="lg:hidden" data-testid={`${page}-phone-bar`}>
       <MobileDetailActionBar className={bar.more.length > 0 ? "grid grid-cols-2 gap-3" : "grid grid-cols-1"}>
         <PhoneActionPair main={bar.main} more={bar.more} />
       </MobileDetailActionBar>

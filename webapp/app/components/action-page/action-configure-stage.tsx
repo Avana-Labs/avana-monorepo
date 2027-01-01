@@ -5,10 +5,12 @@ import type { ActionMetricRow, ActionPreviewUi, ActionStage } from "@/app/lib/ac
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
 import { ACTION_INFO_TOOLTIPS } from "@/app/lib/action-system/metric-tooltips"
 import { ActionAmountCard, type ActionAssetOption } from "@/app/components/action-page/action-amount-card"
+import { COST_LINE_SLOT_CLASS } from "@/app/components/action-page/action-cost-line"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
 import { actionVerbLabel, mainButtonState, MAIN_BUTTON_LABELS } from "@/app/lib/action-system/main-button"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { parsePositiveActionAmount } from "@/app/lib/action-system/amount-input"
+import { tokenDecimalsOf } from "@/app/lib/swap-system/token-decimals"
 import { ActionLeverageRuler } from "@/app/components/action-page/action-leverage-ruler"
 import { ActionOutcomeBanner, ActionWalletToast } from "@/app/components/action-page/action-banners"
 import {
@@ -71,6 +73,8 @@ type ActionConfigureStageProps = {
   canGoBack?: boolean
   hideAmountInput?: boolean
   amountReadOnly?: boolean
+  /** The amount is not known yet (a whole position still being read): the figure and its value wait as placeholders, and no fee shows. */
+  amountPending?: boolean
   amountVariant?: "card" | "inset" | "raised"
   amountFooter?: ReactNode
   showBalance?: boolean
@@ -150,9 +154,10 @@ export function ActionConfigureAmountSection({
   inputLabel,
   amountUsdLabel,
   amountUsdLoading = false,
+  amountLoading = false,
   displayAmount,
   allowAssetSwitchWhenReadOnly,
-}: { amountUsdLoading?: boolean } & Pick<
+}: { amountUsdLoading?: boolean; amountLoading?: boolean } & Pick<
   ActionConfigureStageProps,
   | "verb"
   | "amount"
@@ -189,15 +194,18 @@ export function ActionConfigureAmountSection({
 >) {
   const { exact } = useCurrency()
   const pillLabel = assetLabel ?? assetSymbol ?? preview?.amountLabel.split(" ").slice(-1)[0] ?? "Asset"
+  // A token's field stops at the places the token holds (USDC 6, WBTC 8); a pool's or a unit's figure keeps the default.
+  const fieldDecimals = amountDecimals ?? (borrowSymbol || amountUnitLabel ? undefined : tokenDecimalsOf(assetSymbol ?? pillLabel))
 
   return (
     <ActionAmountCard
       label={inputLabel ?? verb}
       amount={displayAmount ?? amount}
       onAmountChange={onAmountChange}
-      amountDecimals={amountDecimals}
+      amountDecimals={fieldDecimals}
       approxUsdLabel={amountUsdLabel ?? preview?.amountUsdLabel ?? exact(0)}
       usdLoading={amountUsdLoading}
+      loading={amountLoading}
       assetLabel={pillLabel}
       unitLabel={amountUnitLabel}
       footer={amountFooter}
@@ -259,6 +267,7 @@ export function ActionConfigureStage({
   canGoBack = false,
   hideAmountInput = false,
   amountReadOnly = false,
+  amountPending = false,
   amountVariant = "raised",
   hideAssetSelector = false,
   homeLayout = false,
@@ -353,8 +362,8 @@ export function ActionConfigureStage({
         ? primaryLabel
         : gasShort && !blockedReason
           ? STATUS_LINES.insufficient
-          : firstPreviewPending && !blockedReason
-            ? // Held, not clickable, on the action's own words until its first preview lands.
+          : (firstPreviewPending || amountPending) && !blockedReason
+            ? // Held, not clickable, on the action's own words until its first preview (or its amount) lands.
               t(verb)
             : !blockedReason && !isValid && amountEntered && !quotePending
               ? STATUS_LINES.invalidAmount
@@ -373,17 +382,20 @@ export function ActionConfigureStage({
   const showStandaloneLeverage = Boolean(onMultiplierChange) && !(homeLayout && showStackedAmount)
   // A blocked/invalid action has no valid projection — the engine returns after === before, so showing the metrics would misrepresent a SAFE, unchanged position.
   const previewBlocked = Boolean(shownPreview && !shownPreview.allowed && shownPreview.blockedReason)
-  // Before any amount or wallet the line still states the fee and the gas, so every action shows both, always: the fee is $0.00 until there is an amount to take it from.
+  // The fee and the gas an action's own rows may leave out: a quoted action always states both.
   const restingCostRows: ActionMetricRow[] = [
     { id: "summary-fee", label: "Avana fee", value: formatActionUsd(0, { exact: true }), tooltip: ACTION_INFO_TOOLTIPS.fee },
     ...(networkCostLabel && networkCostLabel !== NETWORK_COST_UNAVAILABLE
       ? [{ id: "summary-network-cost", label: "Network cost", value: networkCostLabel, tooltip: ACTION_INFO_TOOLTIPS.networkCost }]
       : []),
   ]
-  const detailRows = !summaryPreview
-    ? networkCost === undefined
-      ? []
-      : restingCostRows
+  // Before an entered amount's first quote, no figure is known yet: the line waits empty (its height is held below) rather
+  // than reading a fee of $0.00 that turns into the real one a moment later.
+  // Before an amount (a form that takes one, even one quoted at rest), or with nothing to send ("No fees yet", "Adjust
+  // leverage"), there is no fee or gas line: it lands with the amount's quote, in the slot held below.
+  const awaitingAmount = !amountEntered && (amountRequired ?? (!hideAmountInput && !amountReadOnly))
+  const detailRows = firstPreviewPending || amountPending || !summaryPreview || emptyReason || awaitingAmount
+    ? []
     : claimSummary
       ? claimSummaryRows(summaryPreview)
       : // A blocked action sends nothing: its line states no fee, neither the refused amount's ("Repay debt first" over
@@ -426,6 +438,9 @@ export function ActionConfigureStage({
           amountUnitLabel={amountUnitLabel}
           inputLabel={inputLabel}
           amountUsdLabel={amountUsdLabel}
+          // An entered amount's value waits for its first quote as a placeholder, never "$0.00" first.
+          amountUsdLoading={firstPreviewPending && amountUsdLabel === undefined}
+          amountLoading={amountPending}
           displayAmount={displayAmount}
           allowAssetSwitchWhenReadOnly={allowAssetSwitchWhenReadOnly}
             />
@@ -464,9 +479,9 @@ export function ActionConfigureStage({
       ) : null}
 
       {/* Everything read-only, as one line under the button (Swap's pattern): the chevron opens the rows. */}
-      {/* The line's 20px is held from the first render, so nothing below moves when the gas estimate lands. */}
+      {/* The line's height is held from the first render, so nothing below moves when it lands with an amount. */}
       {isConfigureVisibleStage(stage) ? (
-        <div className="min-h-5">
+        <div className={COST_LINE_SLOT_CLASS}>
           {detailRows.length + (detailsMore ? 1 : 0) > 0 ? <ActionDetailsLine rows={detailRows} more={detailsMore} /> : null}
         </div>
       ) : null}

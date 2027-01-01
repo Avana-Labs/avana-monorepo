@@ -8,6 +8,10 @@ export type LendMarket = {
   apyChange24h: number
   tvl: string
   tvlUsd?: number
+  /** Tokens deposited and the unit price `tvlUsd` is at, so the header reprices them as the rows do. */
+  suppliedTokens?: number
+  unitPriceUsd?: number
+  usdTotals?: boolean
   utilization: number
   type: string
   protocol: string

@@ -73,6 +73,10 @@ export async function readAskAIAnswer({ threadId, messageId, text }: { threadId:
   if (!speakInBrowser(text, key)) setReading(null)
 }
 
+/** Each button in the row under an answer: a 32 px circle with a 20 px icon, a faint fill on hover. */
+export const ASK_AI_ACTION_BUTTON_CLASS =
+  "inline-flex size-8 items-center justify-center rounded-full hover:bg-black/5 hover:text-foreground dark:hover:bg-white/[0.06]"
+
 /** The speaker beside an answer's copy and thumbs: reads it aloud; pressed again, it stops. */
 export function AskAIReadAloudButton({ threadId, messageId, text }: { threadId: string | null; messageId: string; text: string }) {
   const { t } = useTranslation()
@@ -87,10 +91,10 @@ export function AskAIReadAloudButton({ threadId, messageId, text }: { threadId: 
       aria-label={mine ? t("Stop reading") : t("Read aloud")}
       aria-pressed={Boolean(mine)}
       onClick={() => (mine ? stopAskAIReading() : void readAskAIAnswer({ threadId, messageId, text }))}
-      className={cn("inline-flex size-7 items-center justify-center rounded-md hover:bg-muted hover:text-foreground", mine && "text-foreground")}
+      className={cn(ASK_AI_ACTION_BUTTON_CLASS, mine && "text-foreground")}
       data-testid="ask-ai-read-aloud"
     >
-      {mine === "loading" ? <LoaderCircle className="size-4 animate-spin" /> : mine ? <Square className="size-3.5 fill-current" /> : <Volume2 className="size-4" />}
+      {mine === "loading" ? <LoaderCircle className="size-5 animate-spin" /> : mine ? <Square className="size-4 fill-current" /> : <Volume2 className="size-5" />}
     </button>
   )
 }

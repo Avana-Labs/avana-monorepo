@@ -1,7 +1,7 @@
 "use client"
 
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
-import { LoaderCircle, Mic, MicOff, Square } from "lucide-react"
+import { LoaderCircle, Mic, MicOff, Square, X } from "lucide-react"
 import { api } from "@/convex/_generated/api"
 import { yesNoAnyLanguage as readYesNo, type CardAction } from "@/convex/lib/askAI/yesNo"
 import { askAIBackendClient, askAIDetachedAction } from "../ask-ai-convex-boundary"
@@ -49,8 +49,11 @@ const SHORT_SESSION_MS = 2500
 const MAX_SHORT_SESSIONS = 5
 /** A spoken yes or no acts this long after it settles: "yes… but wait" settled at "yes", and the card ran. */
 export const ANSWER_SETTLE_MS = 700
-/** The longest a stop or a send waits for the server's transcript before keeping the browser's words. */
-export const POLISH_TIMEOUT_MS = 1500
+/**
+ * The longest a stop or a send waits for the server's transcript before keeping the browser's words. Long enough for a
+ * long last phrase: the server's words are written properly (capitals, punctuation), the browser's are not.
+ */
+export const POLISH_TIMEOUT_MS = 5000
 /** Without the browser's words the server's are the only ones: a stop waits this long at most, and later words still go in the box. */
 export const SERVER_ONLY_TIMEOUT_MS = 6000
 /** A phrase shorter than this waits for the next one before the server writes it: a lone word is easy to mishear. */
@@ -264,6 +267,18 @@ async function serverTranscript(blob: Blob, session: string): Promise<string | n
   }
 }
 
+/**
+ * Spoken words written as a sentence: a capital where a sentence starts (the box empty, or its text ending in . ! or ?)
+ * and, in English, "I" for "i". The server's words already are; the browser's come in lower case.
+ */
+export function asSentence(words: string, before: string, lang = "en"): string {
+  const starts = !before.trim() || /[.!?]["')\]]?\s*$/.test(before)
+  let text = starts ? words.replace(/^(\s*)(\p{Ll})/u, (_, space: string, letter: string) => space + letter.toUpperCase()) : words
+  if (/^en\b/i.test(lang)) text = text.replace(/(^|[\s"'(])i(?=$|[\s.,!?;:'’])/g, "$1I")
+  // A new sentence inside the words themselves: "... done. next ..." gets its capital too.
+  return text.replace(/([.!?]\s+)(\p{Ll})/gu, (_, end: string, letter: string) => end + letter.toUpperCase())
+}
+
 export function joinText(base: string, spoken: string): string {
   if (!spoken) return base
   return base.trim() ? `${base.trimEnd()} ${spoken}` : spoken
@@ -307,7 +322,7 @@ export type VoiceInput = {
   finishing: boolean
   error: VoiceError | null
   wave: number[]
-  /** `quiet`: opened by the app to hear a yes or no, so silence is not an error. */
+  /** Opens the mic, from a press on the mic button only: one the app asks for by itself (`quiet`) is refused. */
   start: (options?: { quiet?: boolean }) => Promise<void>
   /**
    * Stops and keeps the words; resolves with the input's text once the last words are in: at most POLISH_TIMEOUT_MS,
@@ -317,6 +332,8 @@ export type VoiceInput = {
   stop: (options?: { now?: boolean }) => Promise<string>
   /** Stops listening and leaves the input alone. */
   takeOver: () => void
+  /** Stops listening and puts the input back as it was before the mic opened: nothing said goes in. */
+  cancel: () => void
   /** The box's words were sent: words the server returns late for the last dictation are dropped, not put in the next message. */
   sent: () => void
 }
@@ -351,7 +368,7 @@ export function useVoiceInput({
   const inputRefRef = useRef(inputRef)
   inputRefRef.current = inputRef
   const caretAfterWrite = useRef<number | null>(null)
-  const session = useRef<{ stop: (now?: boolean) => Promise<string>; takeOver: () => void; back: () => void } | null>(null)
+  const session = useRef<{ stop: (now?: boolean) => Promise<string>; takeOver: () => void; cancel: () => void; back: () => void } | null>(null)
   /** The last dictation: once its words were sent, nothing it hears later goes in the box. */
   const lastDictation = useRef<{ sent: boolean } | null>(null)
   // The browser is asking for the mic: a second tap must not open another one.
@@ -397,9 +414,9 @@ export function useVoiceInput({
   }, [recording])
 
   const start = useCallback(async (options?: { quiet?: boolean }) => {
-    if (session.current || opening.current) return
+    // Nothing is heard unasked: the mic never opens by itself, as for the answer to a card.
+    if (options?.quiet || session.current || opening.current) return
     opening.current = true
-    const quiet = Boolean(options?.quiet)
     setError(null)
     let mic: MediaStream
     try {
@@ -419,6 +436,8 @@ export function useVoiceInput({
     }
     const draft = { sent: false }
     lastDictation.current = draft
+    /** The box as it was when the mic opened: a cancel puts it back. */
+    const before = valueRef.current
     /** Words written while the page was away: the next page picks them up (live.end). */
     let away = ""
     /** The browser's words not written yet, where they show in the box: each phrase's written words replace them. */
@@ -457,8 +476,8 @@ export function useVoiceInput({
       wroteAny = true
       return true
     }
-    /** Puts `words` where the shown words were (or at the caret), the shown words taken out. */
-    const place = (words: string) => {
+    /** Puts `words` where the shown words were (or at the caret), the shown words taken out; written ones as a sentence. */
+    const place = (words: string, written = false) => {
       const current = valueRef.current
       const caret = caretIn(current)
       const at = shownAt(current)
@@ -466,7 +485,7 @@ export function useVoiceInput({
       shown = null
       const text = at < 0 ? current : current.slice(0, at) + current.slice(at + gone)
       const where = at < 0 ? (caret ?? text.length) : at
-      const next = insertAtCaret(text, where, words)
+      const next = insertAtCaret(text, where, written ? asSentence(words, text.slice(0, where), document.documentElement.lang) : words)
       const added = next.text.length - text.length
       // The caret follows the words when it was on them; elsewhere it stays where the person put it.
       const mark = at < 0 ? where : at
@@ -482,7 +501,7 @@ export function useVoiceInput({
         return
       }
       if (edited()) return
-      place(words)
+      place(words, true)
     }
     /** A yes or no acts only in front of the person: said in another tab or on another page, it is just words. */
     const inView = () => mounted.current && document.visibilityState !== "hidden"
@@ -507,6 +526,10 @@ export function useVoiceInput({
     let reopenTimer: ReturnType<typeof setTimeout> | undefined
     let tape: Tape | null = null
     let recognition: Recognition | null = null
+    /** No words came from the browser or the server: silence, or the failure that stopped them. */
+    const noWords = () => {
+      if (!wroteAny && lastDictation.current === draft && !draft.sent) setError(failed ?? "silent")
+    }
 
     const unwritten = () => wordsAfter(spoken, assigned)
     /** The browser's words not written yet go in the box as they are heard. */
@@ -521,7 +544,8 @@ export function useVoiceInput({
     /** The browser's live words are coming in. It can stop mid-way (no speech service): the server's are then the only ones. */
     let browserLive = Boolean(Speech)
     const stopLevel = listenLevel(mic, (level) => {
-      setWave((prev) => [...prev.slice(-(WAVE_SAMPLES - 1)), level])
+      // Stopped: the wave holds still while the last words are written.
+      if (!over) setWave((prev) => [...prev.slice(-(WAVE_SAMPLES - 1)), level])
       tape?.level(level)
       // With the browser's speech service only words count: a fan or a street is not someone talking.
       if (!recognition && level >= SILENCE) lastHeard = Date.now()
@@ -576,18 +600,23 @@ export function useVoiceInput({
     const settle = async () => {
       if (over === "dropped") return release(valueRef.current)
       const said = spoken
-      let late = false
+      /** The server is still writing after the wait: its words go in as they come, and only none coming is silence. */
+      let writing: Promise<void> | null = null
       // Nothing written yet and the whole of it a yes or no: it answers the card.
       if (!wroteAny && said && answersCard(said) && answerCard(said)) return
       if (tape) {
         const last = tape.stop()
         closeMic()
-        // With live words from the browser a late part has a stand-in; without, the server's is the only one.
-        const result = await Promise.race([last, new Promise<null>((resolve) => setTimeout(() => resolve(null), browserLive ? POLISH_TIMEOUT_MS : SERVER_ONLY_TIMEOUT_MS))])
+        // With words from the browser a late part has a stand-in; without any, the server's are the only ones.
+        const standIn = browserLive && Boolean(said.trim())
+        const result = await Promise.race([last, new Promise<null>((resolve) => setTimeout(() => resolve(null), standIn ? POLISH_TIMEOUT_MS : SERVER_ONLY_TIMEOUT_MS))])
         // The server's words of the last part answered the card meanwhile.
         if (settled) return
-        late = result === null && !browserLive
-        if (result?.failed && !browserLive && !wroteAny) failed = "failed"
+        const failedAlone = (written: { failed: boolean }) => {
+          if (written.failed && !browserLive && !wroteAny) failed = "failed"
+        }
+        if (result) failedAlone(result)
+        else writing = last.then(failedAlone)
       }
       // Parts the server did not write in time: the browser's words for them stand in, in order.
       for (const part of inFlight.keys()) stoodIn.add(part)
@@ -595,7 +624,10 @@ export function useVoiceInput({
       inFlight.clear()
       assigned = wordCount(spoken)
       if (rest) insert(rest)
-      if (!wroteAny && !rest && !late && (!quiet || (failed && failed !== "silent"))) setError(failed ?? "silent")
+      if (!rest) {
+        if (writing) void writing.then(noWords)
+        else noWords()
+      }
       release(valueRef.current)
     }
     const stopListening = () => {
@@ -641,6 +673,22 @@ export function useVoiceInput({
         tape?.drop()
         release(valueRef.current)
       },
+      cancel: () => {
+        if (settled) return
+        // Late words from the server are dropped too (onPart checks `over`).
+        over = "dropped"
+        away = ""
+        const engine = recognition
+        recognition = null
+        if (engine) {
+          engine.onend = null
+          ;(engine.abort ?? engine.stop).call(engine)
+        }
+        tape?.drop()
+        inFlight.clear()
+        if (mounted.current) put(before, before.length)
+        release(before)
+      },
     }
     setWave([])
     setRecording(true)
@@ -650,7 +698,7 @@ export function useVoiceInput({
 
     // The browser's words go in at once, but it mishears names and drops words: each phrase of the recording is
     // rewritten by the server's speech model.
-    if (typeof MediaRecorder !== "undefined" && (!Speech || (!quiet && askAIBackendClient()))) {
+    if (typeof MediaRecorder !== "undefined" && (!Speech || askAIBackendClient())) {
       const dictation = dictationId()
       /** When each part ended: a yes in it acts only if nothing was said after it. */
       const cutAt = new Map<number, number>()
@@ -676,7 +724,13 @@ export function useVoiceInput({
             if (owned.delete(part) || over === "dropped") return
             // Written after the stop gave up waiting, with no browser words standing in: they still go in the box,
             // unless the box was sent meanwhile.
-            if (settled) return void (!stoodIn.has(part) && text && !draft.sent && insert(text))
+            if (settled) {
+              if (stoodIn.has(part) || !text || draft.sent) return
+              // Words came after all: no "No speech".
+              wroteAny = true
+              if (lastDictation.current === draft) setError(null)
+              return insert(text)
+            }
             // The server's words alone are a yes or no to the card (the browser may have none): it answers the card.
             if (text && !wroteAny && inFlight.size === 0 && (over || lastHeard <= ended) && answersCard(text) && answerCard(text)) return
             // The server could not write it, or heard nothing where the browser heard words: the browser's words go in.
@@ -726,9 +780,8 @@ export function useVoiceInput({
         answerTimer = setTimeout(() => void session.current?.stop(), ANSWER_SETTLE_MS)
         return
       }
-      // A phrase ended: the server writes it while the next one is recorded. Opened for a yes, or with no server,
-      // the browser's own words go in.
-      if (final && !quiet) {
+      // A phrase ended: the server writes it while the next one is recorded. With no server the browser's own words go in.
+      if (final) {
         if (tape) tape.cut(MIN_PART_MS)
         else {
           const words = unwritten()
@@ -773,11 +826,6 @@ export function useVoiceInput({
     }
     engine.onend = () => {
       if (over) return
-      // Opened to hear a yes or no: one session, and silence is no answer.
-      if (quiet) {
-        over = "kept"
-        return void settle()
-      }
       // The browser closed its session in a pause, not the person: keep the words and keep listening.
       if (failed && failed !== "silent") return withoutEngine()
       earlier = spoken
@@ -795,10 +843,13 @@ export function useVoiceInput({
     [],
   )
   const takeOver = useCallback(() => session.current?.takeOver(), [])
+  const cancel = useCallback(() => session.current?.cancel(), [])
   const sent = useCallback(() => {
     if (lastDictation.current) lastDictation.current.sent = true
+    // The last dictation's error was about that question, not the next.
+    setError(null)
   }, [])
-  return { supported, recording, finishing, error, wave, start, stop, takeOver, sent }
+  return { supported, recording, finishing, error, wave, start, stop, takeOver, cancel, sent }
 }
 
 /**
@@ -814,12 +865,22 @@ export function waveBarHeight(level: number) {
 const ROUND = "inline-flex size-9 shrink-0 items-center justify-center rounded-full transition"
 const ICON = "size-[18px]"
 
-/** The idle mic button, on the right where Send goes while the input is empty; an error shows as its 2-word label. */
-export function AskAIVoiceButton({ voice, disabled }: { voice: VoiceInput; disabled?: boolean }) {
+type Translate = (text: string) => string
+
+/** A mic error's 2-word label. */
+export function voiceErrorLabel(t: Translate, error: VoiceError | null): string | null {
+  return error === "blocked" ? t("Mic blocked") : error === "silent" ? t("No speech") : error === "failed" ? t("Voice failed") : null
+}
+
+/**
+ * The idle mic button, on the right where Send goes while the input is empty; an error shows as its 2-word label. On the
+ * one-line input (`iconOnly`) the error is the crossed mic alone and its label goes in the empty input, so the box never grows for it.
+ */
+export function AskAIVoiceButton({ voice, disabled, iconOnly = false }: { voice: VoiceInput; disabled?: boolean; iconOnly?: boolean }) {
   const { t } = useTranslation()
   if (!voice.supported) return null
   const { error } = voice
-  const errorLabel = error === "blocked" ? t("Mic blocked") : error === "silent" ? t("No speech") : error === "failed" ? t("Voice failed") : null
+  const errorLabel = voiceErrorLabel(t, error)
   return (
     <>
     <span role="status" className="sr-only">{errorLabel}</span>
@@ -833,19 +894,20 @@ export function AskAIVoiceButton({ voice, disabled }: { voice: VoiceInput; disab
       className={cn(
         ROUND,
         "gap-1.5 disabled:opacity-40",
-        errorLabel ? "w-auto px-3 text-xs font-medium text-destructive hover:bg-muted" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+        errorLabel ? "text-xs font-medium text-danger hover:bg-muted" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+        errorLabel && !iconOnly && "w-auto px-3",
       )}
     >
       {error ? <MicOff className={ICON} /> : <Mic className={ICON} />}
-      {errorLabel ? <span>{errorLabel}</span> : null}
+      {errorLabel && !iconOnly ? <span>{errorLabel}</span> : null}
     </button>
     </>
   )
 }
 
 /**
- * While recording: a light wave from the + to the stop square, as wide as the row, under
- * the words, which stay in the input, so there is no cancel.
+ * While recording, the input's one row: ✕ where the + was, the wave, and the stop circle. The words are written in the
+ * box, which stays out of sight until the stop: they come in then (AskAIRevealedWords).
  */
 export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {
   const { t } = useTranslation()
@@ -858,17 +920,27 @@ export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {
   const bars = [...Array<number>(Math.max(0, WAVE_SAMPLES - voice.wave.length)).fill(0), ...voice.wave.slice(-WAVE_SAMPLES)]
   return (
     <>
-      {/* Only the bars and Stop: the words go straight in the box. */}
+      <button
+        type="button"
+        aria-label={t("Cancel")}
+        title={t("Cancel")}
+        data-testid="ask-ai-voice-cancel"
+        disabled={voice.finishing}
+        onClick={() => voice.cancel()}
+        className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-foreground transition hover:bg-muted disabled:opacity-40"
+      >
+        <X aria-hidden className="size-[18px]" strokeWidth={1.75} />
+      </button>
       <div
         aria-hidden
         data-testid="ask-ai-voice-wave"
-        className="flex h-8 min-w-0 flex-1 items-center justify-end gap-1 overflow-hidden px-1 text-muted-foreground"
+        className="flex h-9 min-w-0 flex-1 items-center justify-end gap-[2px] overflow-hidden px-2 text-foreground/25"
       >
         {bars.map((level, i) => (
           <span
             key={i}
             className="w-[2px] shrink-0 rounded-full bg-current"
-            style={{ height: `${waveBarHeight(level)}px`, opacity: level < SILENCE ? 0.5 : 1 }}
+            style={{ height: `${waveBarHeight(level)}px`, opacity: level < SILENCE ? 0.6 : 1 }}
           />
         ))}
       </div>
@@ -881,9 +953,9 @@ export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {
         aria-pressed
         data-testid="ask-ai-voice-stop"
         onClick={() => void voice.stop({ now: true })}
-        className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground transition hover:bg-muted-foreground/20"
+        className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-muted"
       >
-        {voice.finishing ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : <Square className="size-3 fill-current" />}
+        {voice.finishing ? <LoaderCircle aria-hidden className="size-4 animate-spin text-muted-foreground" /> : <Square className="size-3 fill-current" />}
       </button>
     </>
   )

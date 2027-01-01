@@ -6,6 +6,7 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { storedPreferenceFields } from "./lib/preferences.ts";
 import { pageMarketsValidator, sandboxSnapshotValidator } from "./lib/askAI/sandboxSnapshot.ts";
+import { pageChartValidator } from "./lib/askAI/utilizationChart.ts";
 
 const address = v.string();
 const hex = v.string();
@@ -1369,6 +1370,8 @@ export default defineSchema({
     /** Which run of the turn this is (1, then one more per Retry): an earlier run still at work can change nothing. */
     attempt: v.optional(v.number()),
     refundedAttempt: v.optional(v.number()),
+    /** Resume under a stopped answer: this run goes on from its words so far instead of answering afresh (lib/askAI/resume.ts). */
+    resuming: v.optional(v.boolean()),
     status: v.union(
       v.literal("queued"),
       v.literal("running"),
@@ -1391,6 +1394,7 @@ export default defineSchema({
     turnId: v.id("askAITurns"),
     sandboxSnapshot: v.optional(sandboxSnapshotValidator),
     pageMarkets: v.optional(pageMarketsValidator),
+    pageChart: v.optional(pageChartValidator),
   }).index("by_turn", ["turnId"]),
 
   askAIGenerationSlots: defineTable({

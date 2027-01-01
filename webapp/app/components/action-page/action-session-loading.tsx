@@ -178,7 +178,7 @@ export function ActionLoadingPanel({
       {collateral === "below" ? <WaitingCollateralCard inset /> : null}
       {children}
       <WaitingButton button={button} page={page} />
-      {cost ? <RestingCostLine action={cost} /> : null}
+      {cost ? <RestingCostLine /> : null}
       {guest ? null : <span className="sr-only">{t("Loading wallet position")}</span>}
     </div>
   )

@@ -16,6 +16,7 @@ import {
   asksOwnLoans,
   asksUmbrellaRates,
   pageMarketsAnswer,
+  lpVenueRows,
   sandboxMarkets,
   sandboxPledgeTargets,
   portfolioForQuestion,
@@ -185,10 +186,11 @@ export const standingContextForTurn = internalQuery({
   args: { turnId: v.id("askAITurns") },
   handler: async (ctx, { turnId }) => {
     const turn = await readRunningTurn(ctx, turnId)
-    if (turn.sandboxSnapshot) return standingContext(turn.sandboxSnapshot)
+    // A chain tab's page rows name the tokens its Borrow markets lend.
+    if (turn.sandboxSnapshot) return standingContext(turn.sandboxSnapshot, turn.pageMarkets ?? [])
     if (!turn.wallet) return null
     const onchain = await chainSnapshot(ctx, turn.wallet)
-    return onchain ? { ...standingContext(onchain), simulated: false, dataSource: "onchain", note: CHAIN_NOTE } : null
+    return onchain ? { ...standingContext(onchain, turn.pageMarkets ?? []), simulated: false, dataSource: "onchain", note: CHAIN_NOTE } : null
   },
 })
 
@@ -565,6 +567,15 @@ export function chainBorrowRows(
   })
 }
 
+/** "Is there a PEPE / WETH market?": whether a market is listed here is answered from every market the network lists. */
+const ASKS_LISTED = /\b(?:is there|are there|do you (?:have|list|support|offer)|does avana (?:have|list|support|offer)|exists?|listed|available on avana)\b/i
+
+/** Every market this network lists, by page, as their lists name them. */
+export function listedMarkets(rows: ReadonlyArray<{ scope: string; name?: string; symbol?: string }>) {
+  const names = (scope: string) => [...new Set(rows.filter((row) => row.scope === scope).map((row) => cutText(row.name || row.symbol || "")).filter(Boolean))].slice(0, 80)
+  return { earn: names("lend"), borrowAgainstLps: names("pool"), leverage: names("multiply") }
+}
+
 export const searchMarketsForTurn = internalQuery({
   args: { turnId: v.id("askAITurns"), query: v.string(), limit: v.optional(v.number()) },
   handler: async (ctx, { turnId, query: text, limit }) => {
@@ -584,10 +595,30 @@ export const searchMarketsForTurn = internalQuery({
       if (rows.length) return { ...pageMarketsAnswer(rows, text), providerData: [] }
     }
     const chain = await searchMarketsFor(ctx, { query: text, limit })
-    if (turn.pageMarkets?.length && !inSandbox && !priceQuestion && !otherProtocol)
-      return { ...pageMarketsAnswer(turn.pageMarkets, text), providerData: chain.providerData }
+    if (turn.pageMarkets?.length && !inSandbox && !priceQuestion && !otherProtocol) {
+      const answer = pageMarketsAnswer(turn.pageMarkets, text)
+      if (!ASKS_LISTED.test(text)) return { ...answer, providerData: chain.providerData }
+      const world = await loadWorld(ctx)
+      const listed = listedMarkets(await snapshotRows(ctx, world, Math.floor(Date.now() / 1000)))
+      return {
+        ...answer,
+        listedOnThisNetwork: listed,
+        note: [...answer.note, "listedOnThisNetwork names every market this network lists, by page: a market in none of them is not listed here, and you say so."],
+        providerData: chain.providerData,
+      }
+    }
     // In Sandbox the chain's Avana markets are Sepolia's, never the Sandbox's: only prices and reference rows stay.
     return turn.sandboxSnapshot && turn.sandboxSnapshot.source !== "wallet" ? withoutChainMarkets(chain) : chain
+  },
+})
+
+/** The LP venue rows the turn's own page rows hold (the Sandbox's, or a chain tab's), saved with the answer for the app's venue figures. */
+export const lpVenuesForTurn = internalQuery({
+  args: { turnId: v.id("askAITurns") },
+  handler: async (ctx, { turnId }) => {
+    const turn = await readRunningTurn(ctx, turnId)
+    const inSandbox = turn.sandboxSnapshot && turn.sandboxSnapshot.source !== "wallet"
+    return lpVenueRows(inSandbox ? (turn.sandboxSnapshot?.markets ?? []) : (turn.pageMarkets ?? []))
   },
 })
 

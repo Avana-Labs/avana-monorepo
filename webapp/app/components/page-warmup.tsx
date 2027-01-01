@@ -37,7 +37,7 @@ export function PageWarmup() {
     // Once the visitor is active: the page's own load fetches no other page, and a link's hover or touch still fetches its page first.
     const cancel = whenVisitorActive(() => {
       warm()
-      if (canLoadSpeculatively()) void import("./warm-code").then(({ warmCode }) => warmCode())
+      if (canLoadSpeculatively()) void import("./warm-code").then(({ warmCode }) => warmCode(undefined, window.location.pathname))
       for (const event of ACTIVITY) window.addEventListener(event, warm, { passive: true })
     }, WARMUP_TIMEOUT_MS)
     return () => {
