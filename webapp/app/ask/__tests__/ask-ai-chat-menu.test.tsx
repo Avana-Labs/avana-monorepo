@@ -33,6 +33,12 @@ function openDialog(dialog: AskAIChatDialog, over: Partial<AskAIChatDialogAction
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }))
 
 describe("a chat's pop-ups", () => {
+  it("closes the share pop-up from its close button", () => {
+    const { onClose } = openDialog({ kind: "share", chat: CHAT })
+    expect(screen.getByRole("button", { name: "Create link" })).toBeInTheDocument()
+    press("Close")
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
 
   it("deletes only after the confirm, and says so when it fails", async () => {
     const onDelete = vi.fn(async () => {})
