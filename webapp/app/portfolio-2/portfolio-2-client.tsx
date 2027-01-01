@@ -106,6 +106,10 @@ export function Portfolio2Client() {
   ]
   // Wallet is the page's overview: it alone holds the balance, the chart and the rail; every other tab is its list.
   const walletOpen = tab === "wallet"
+  // Once shown, Wallet's balance, chart, list and rail stay built while another tab is open, unseen: leaving and
+  // coming back redrew all of them, the page's slowest press on a phone. A page opened on another tab builds none.
+  const [walletKept, setWalletKept] = useState(walletOpen)
+  if (walletOpen && !walletKept) setWalletKept(true)
 
   return (
     // Every figure on the page keeps its column's size: compact ("$25.00M") before smaller.
@@ -124,9 +128,9 @@ export function Portfolio2Client() {
         <PortfolioActionPills className="shrink-0" />
       </div>
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_268px] lg:gap-x-6 lg:gap-y-0 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-x-12">
-        {walletOpen ? (
+        {walletKept ? (
           <>
-            <div className="min-w-0 lg:col-span-2 lg:row-start-2">
+            <div hidden={!walletOpen} className="min-w-0 lg:col-span-2 lg:row-start-2">
               <PortfolioHero
                 figures={figures}
                 history={history}
@@ -135,7 +139,9 @@ export function Portfolio2Client() {
                 overview={<PortfolioOverview walletId={walletId} figures={figures} lend={lend} pending={figuresPending} />}
               />
             </div>
-            <div aria-hidden className="hidden h-px bg-border lg:col-span-2 lg:row-start-3 lg:mb-8 lg:mt-10 lg:block" />
+            {walletOpen ? (
+              <div aria-hidden className="hidden h-px bg-border lg:col-span-2 lg:row-start-3 lg:mb-8 lg:mt-10 lg:block" />
+            ) : null}
           </>
         ) : null}
 
@@ -155,26 +161,31 @@ export function Portfolio2Client() {
               tabClassName={cn(PORTFOLIO_TAB_CLASS, "max-sm:flex-none")}
             />
           </div>
-          <div className={cn("mt-[18px] min-w-0 lg:row-start-4 lg:mt-0", walletOpen ? "lg:col-start-1" : "lg:col-span-2")}>
-            {tab === "wallet" ? (
+          {walletKept ? (
+            <div hidden={!walletOpen} className="mt-[18px] min-w-0 lg:col-start-1 lg:row-start-4 lg:mt-0">
               <WalletTab walletId={walletId} pending={figuresPending} pageOpening={!pageDrawn} />
-            ) : tab === "lend" ? (
-              <EarnTab lend={lend} />
-            ) : tab === "borrow" ? (
-              <BorrowTab groups={borrow.tabGroups} loaded={borrow.tabLoaded || !walletId} />
-            ) : tab === "loop" ? (
-              <LoopTab loops={loops.tab} />
-            ) : (
-              <Suspense fallback={null}>
-                <ActivityTab />
-              </Suspense>
-            )}
-          </div>
+            </div>
+          ) : null}
+          {walletOpen ? null : (
+            <div className="mt-[18px] min-w-0 lg:col-span-2 lg:row-start-4 lg:mt-0">
+              {tab === "lend" ? (
+                <EarnTab lend={lend} />
+              ) : tab === "borrow" ? (
+                <BorrowTab groups={borrow.tabGroups} loaded={borrow.tabLoaded || !walletId} />
+              ) : tab === "loop" ? (
+                <LoopTab loops={loops.tab} />
+              ) : (
+                <Suspense fallback={null}>
+                  <ActivityTab />
+                </Suspense>
+              )}
+            </div>
+          )}
         </section>
 
-        {walletOpen ? (
-          <RailSlot className="lg:col-start-2 lg:row-start-4">
-            <PortfolioRail className="lg:col-start-2 lg:row-start-4" />
+        {walletKept ? (
+          <RailSlot className={cn("lg:col-start-2 lg:row-start-4", !walletOpen && "hidden")}>
+            <PortfolioRail className={cn("lg:col-start-2 lg:row-start-4", !walletOpen && "hidden")} />
           </RailSlot>
         ) : null}
       </div>
