@@ -489,6 +489,25 @@ export const list = query({
   },
 })
 
+/** How many messages one search reads: a person's best matches, never all they wrote. */
+const SEARCHED_MESSAGES = 40
+
+/** The line of a message a search result shows: from a little before the first word searched for, in plain text. */
+export function searchSnippet(text: string, needle: string, length = 140): string {
+  const plain = text.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`#>|]+/g, " ").replace(/\s+/g, " ").trim()
+  const lower = plain.toLowerCase()
+  const at = needle
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => lower.indexOf(word))
+    .filter((index) => index >= 0)
+    .sort((a, b) => a - b)[0]
+  if (at === undefined || at < 30) return plain.slice(0, length)
+  const start = plain.lastIndexOf(" ", at - 20) + 1
+  return `…${plain.slice(start, start + length - 1)}`
+}
+
 export const searchThreads = query({
   /** `network` is taken from pages built before the one chat list, and not used. */
   args: { query: v.string(), network: v.optional(askAINetworkValidator) },
@@ -496,7 +515,7 @@ export const searchThreads = query({
     const needle = text.trim().slice(0, 200)
     if (!needle) return []
     const ownerSubject = await requireOwnerSubject(ctx)
-    const [titled, turns] = await Promise.all([
+    const [titled, turns, said] = await Promise.all([
       ctx.db
         .query("askAIThreads")
         .withSearchIndex("search_title", (q) => q.search("title", needle).eq("ownerSubject", ownerSubject).eq("status", "active"))
@@ -505,6 +524,10 @@ export const searchThreads = query({
         .query("askAITurns")
         .withSearchIndex("search_prompt", (q) => q.search("prompt", needle).eq("ownerSubject", ownerSubject))
         .take(50),
+      // The words of every message, the answers' too ("health" finds a chat whose answers say "health factor"), through the messages' own search index.
+      ctx
+        .runQuery(components.agent.messages.textSearch, { searchAllMessagesForUserId: ownerSubject, text: needle, limit: SEARCHED_MESSAGES })
+        .catch(() => []),
     ])
     const seen = new Set<string>()
     const hits: { threadId: string; title: string; updatedAt: number; snippet?: string }[] = []
@@ -520,6 +543,16 @@ export const searchThreads = query({
         .withIndex("by_thread", (q) => q.eq("threadId", turn.threadId))
         .first()
       if (thread) add(thread, turn.prompt.slice(0, 140))
+    }
+    for (const message of said) {
+      if (seen.has(message.threadId) || message.status !== "success" || !message.text?.trim()) continue
+      seen.add(message.threadId)
+      const thread = await ctx.db
+        .query("askAIThreads")
+        .withIndex("by_thread", (q) => q.eq("threadId", message.threadId))
+        .first()
+      // Only the caller's own chat: a message's user is who wrote in it, the chat's owner is who holds it now.
+      if (thread && thread.ownerSubject === ownerSubject) add(thread, searchSnippet(message.text, needle))
     }
     for (const thread of titled) if (!seen.has(thread.threadId)) add(thread)
     return hits.slice(0, 20)
