@@ -95,6 +95,8 @@ export function AskAIConvexBoundary({ children }: { children: ReactNode }) {
   // What the bot check said when it refused this browser, shown as it is.
   const [refusal, setRefusal] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
+  // A refused browser keeps the page's own empty view until the person does something, then sees why Ask AI cannot answer.
+  const [refusalSeen, setRefusalSeen] = useState(false)
 
   useEffect(() => {
     if (!askAIConvexClient || getSiweSession() || getAskAIGuestToken()) {
@@ -145,8 +147,17 @@ export function AskAIConvexBoundary({ children }: { children: ReactNode }) {
   if (hasValidSiwe) return <>{children}</>
   // A sign-in that ended asks for a new one: never this browser's guest, with other chats and another 50.
   if (lapsed && !siwe) return <AskAISignInAgain />
-  if (loading) return <AskAILoadingBody />
   const shownError: GuestSessionError | null = askAIConvexClient ? error : "not_configured"
+  const refusedUnseen = !loading && shownError === "refused" && !refusalSeen
+  if (loading || refusedUnseen) {
+    const see = refusedUnseen ? () => setRefusalSeen(true) : undefined
+    // One tree for both, so the empty view stays in place (never drawn again) when the refusal comes.
+    return (
+      <div className="contents" onPointerDownCapture={see} onKeyDownCapture={see} onInputCapture={see}>
+        <AskAILoadingBody quiet={refusedUnseen} />
+      </div>
+    )
+  }
   if (shownError) {
     return (
       <main className="flex min-h-[50vh] flex-col items-center justify-center gap-4 px-6 text-sm text-muted-foreground">

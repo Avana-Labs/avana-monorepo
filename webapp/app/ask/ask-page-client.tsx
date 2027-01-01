@@ -9,7 +9,7 @@ import { askAIKeyboardRootStyle, useAskAIKeyboardHeight } from "./components/ask
 import { AskAIConvexBoundary } from "./ask-ai-convex-boundary"
 
 const loadAskAIPage = () => import("./ask-ai-page-client").then((mod) => mod.AskAIPageClient)
-const AskAIPageClient = dynamic(loadAskAIPage, { ssr: false, loading: AskAILoadingBody })
+const AskAIPageClient = dynamic(loadAskAIPage, { ssr: false, loading: () => <AskAILoadingBody /> })
 
 /** The original focused `/ask` chrome, now containing the assistant-ui runtime. */
 export function AskPageClient() {
