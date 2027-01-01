@@ -5,15 +5,23 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 
 type HastNode = { type: string; value?: string; tagName?: string; properties?: Record<string, unknown>; children?: HastNode[] }
 
-/** A dollar amount as an answer writes it: "$1,234.56", "$40.6K", "$1.2 M". Never inside a word or after another "$". */
-const MONEY = /(?<![\w$])\$\s?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?:\s?([KMB])(?![A-Za-z]))?/g
+/**
+ * A dollar amount as an answer writes it: "$1,234.56", "$40.6K", "$1.2 M". Never inside a word or after another "$", never
+ * an amount grouped another way ("$1.234,56", "$1,23,456"), and never one end of a range ("$1–2M").
+ */
+const MONEY =
+  /(?<![\w$]|[\d%KMB]\s?[–—-]\s?)\$\s?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?:\s?([KMB])(?![A-Za-z]))?(?![.,]?\d|[A-Za-z]|\s?[KMB](?![A-Za-z]))(?!\s?[–—-]\s?\$?\d)/g
+/** A sentence naming dollars or another currency is about money in that currency: its amounts stay as written. */
+const OTHER_CURRENCY = /\b(?:USD|EUR|GBP|JPY|CNY|INR|dollars?|d[óo]lar(?:es)?|dollari|dollaro)\b|US\$|[€£¥₹]/i
+/** "$12.500" reads as twelve and a half only to an American: three decimals after a whole amount are left as written. */
+const plainAmount = (digits: string) => !/^[1-9][\d,]*\.\d{3,}$/.test(digits)
 const SCALE: Record<string, number> = { K: 1e3, M: 1e6, B: 1e9 }
 
 /** The dollar amount a text names, in dollars, or null when it names none. */
 export function moneyValue(text: string): { usd: number; compact: boolean } | null {
   // Its own copy: a shared global pattern keeps its place between calls.
   const match = new RegExp(`^(?:${MONEY.source})$`).exec(text)
-  if (!match) return null
+  if (!match || !plainAmount(match[1]!)) return null
   const amount = Number(match[1]!.replace(/,/g, ""))
   const scale = match[2] ? SCALE[match[2]]! : 1
   return Number.isFinite(amount) ? { usd: amount * scale, compact: Boolean(match[2]) } : null
@@ -32,9 +40,11 @@ export function moneyWords() {
         return [child]
       }
       const text = child.value
+      if (OTHER_CURRENCY.test(text)) return [child]
       const out: HastNode[] = []
       let last = 0
       for (const match of text.matchAll(MONEY)) {
+        if (!plainAmount(match[1]!)) continue
         const at = match.index!
         if (at > last) out.push({ type: "text", value: text.slice(last, at) })
         out.push({ type: "element", tagName: "span", properties: { dataMoney: "usd" }, children: [{ type: "text", value: match[0] }] })
@@ -65,7 +75,8 @@ export function AskAIMoney({ children }: { children?: ReactNode }) {
   if (!value) return <span className="whitespace-nowrap">{children}</span>
   return (
     <span className="whitespace-nowrap" data-testid="ask-ai-money">
-      {value.compact ? currency.compact(value.usd) : currency.exact(value.usd)}
+      {/* A price under a dollar keeps its digits ("$0.9998"), as the app's prices do. */}
+      {value.compact ? currency.compact(value.usd) : Math.abs(value.usd) < 1 ? currency.price(value.usd) : currency.exact(value.usd)}
     </span>
   )
 }

@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { currencyContext, formatCompactCurrency, formatExactCurrency } from "@/app/lib/currency/format"
+import { currencyContext, formatCompactCurrency, formatExactCurrency, formatPriceCurrency } from "@/app/lib/currency/format"
 
 const picked = vi.hoisted(() => ({ currency: "USD" as "USD" | "EUR" }))
 
@@ -11,6 +11,7 @@ vi.mock("@/app/lib/currency/use-currency", () => ({
       ctx,
       compact: (usd: number) => formatCompactCurrency(usd, ctx),
       exact: (usd: number) => formatExactCurrency(usd, ctx),
+      price: (usd: number) => formatPriceCurrency(usd, ctx),
       isUsd: picked.currency === "USD",
     }
   },
@@ -30,6 +31,29 @@ describe("dollar amounts in an answer", () => {
     expect(moneyValue("$40.6K")).toEqual({ usd: 40_600, compact: true })
     expect(moneyValue("$1.2 M")).toEqual({ usd: 1_200_000, compact: true })
     expect(moneyValue("US$5")).toBeNull()
+  })
+
+  it("leave amounts grouped another way, ranges and three-decimal whole amounts as written", () => {
+    picked.currency = "EUR"
+    render(
+      <AskAIMarkdown
+        text={"Il vaut $1.234,56, soit $2,5 Mio. Range $1–2M, or $1M–$2M. Lakh $1,23,456. Odd $12.500. Down -$5 today."}
+      />,
+    )
+    const amounts = screen.getAllByTestId("ask-ai-money").map((node) => node.textContent)
+    expect(amounts).toEqual([formatExactCurrency(5, currencyContext("EUR"))])
+    expect(document.body.textContent).toContain("$1.234,56")
+    expect(document.body.textContent).toContain("$1–2M")
+    expect(document.body.textContent).toContain("$1M–$2M")
+    expect(document.body.textContent).toContain("$1,23,456")
+    expect(document.body.textContent).toContain("$12.500")
+  })
+
+  it("keep a price's digits, and leave a sentence about dollars or another currency alone", () => {
+    picked.currency = "EUR"
+    render(<AskAIMarkdown text={"USDC trades at $0.9998.\n\n100 EUR is about $108 in USD."} />)
+    expect(screen.getAllByTestId("ask-ai-money").map((node) => node.textContent)).toEqual([formatPriceCurrency(0.9998, currencyContext("EUR"))])
+    expect(document.body.textContent).toContain("100 EUR is about $108 in USD.")
   })
 
   it("stay as written in dollars", () => {
