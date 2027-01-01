@@ -883,6 +883,40 @@ export function lpVenueRows(rows: readonly SandboxMarketRow[]) {
     }))
 }
 
+/** A markdown table as the app finds one in a reply: two or more lines in a row that start and end with "|". */
+const WRITTEN_TABLE = /(?:^[ \t]*\|.*\|[ \t]*(?:\r?\n|$)){2,}/gm
+/** A name as the app compares venue names: letters and digits only, lower case. */
+const nameKey = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "")
+
+/** The first cell of each row under a table's header the reply writes, as the app reads a venue's name from it. */
+export function tableRowNames(text: string): string[] {
+  return [...text.matchAll(WRITTEN_TABLE)].flatMap(([block]) =>
+    block
+      .replace(/\r?\n$/, "")
+      .split(/\r?\n/)
+      .slice(2)
+      .map((line) => {
+        const cell = line.trim().replace(/^\|/, "").split("|")[0] ?? ""
+        return nameKey(cell.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*`_]/g, "").split("·")[0]!)
+      })
+      .filter(Boolean),
+  )
+}
+
+/**
+ * The LP venue rows a reply's own tables name (a row starts with the venue's name, "Uniswap v3 Stable"): only those are
+ * saved with the answer, for the app's Available and Total Pledged columns beside that table. A reply with no such
+ * table saves none.
+ */
+export function lpVenuesNamedIn<T extends { venueLabel: string }>(rows: readonly T[], reply: string): T[] {
+  const names = tableRowNames(reply)
+  if (!names.length) return []
+  return rows.filter((row) => {
+    const spoke = nameKey(row.venueLabel.split(" · ")[0] ?? "")
+    return spoke !== "" && names.some((name) => name.startsWith(spoke))
+  })
+}
+
 /** Whether a saved read already holds an LP's venue rows (a market row with its collateral). */
 export function holdsLpVenues(payload: unknown): boolean {
   const markets = payload && typeof payload === "object" ? (payload as { markets?: unknown }).markets : undefined

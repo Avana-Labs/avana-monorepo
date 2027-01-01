@@ -77,6 +77,8 @@ import {
   withoutChainMarkets,
   snapshotPriceUsd,
   holdsLpVenues,
+  lpVenuesNamedIn,
+  tableRowNames,
   type AskAINetworkName,
 } from "./lib/askAI/sandboxSnapshot"
 import { THREAD_TITLE_INSTRUCTIONS, titleFromModel, UNNAMED_THREAD } from "./lib/askAI/threadTitle"
@@ -793,6 +795,16 @@ async function sendBack(ctx: ActionCtx, args: FunctionArgs<typeof internal.askAI
       await new Promise((resolve) => setTimeout(resolve, 200 * attempt + Math.random() * 300))
     }
   }
+}
+
+/**
+ * The turn's LP venue rows a reply's tables name, saved with the answer for the venue table's Available and Total
+ * Pledged columns. A reply with no table reads and saves none: most answers never show a venue table.
+ */
+async function venueRowsFor(ctx: ActionCtx, turnId: TurnId, reply: string): Promise<unknown[]> {
+  if (!tableRowNames(reply).length) return []
+  const rows = await ctx.runQuery(internal.askAITools.lpVenuesForTurn, { turnId }).catch(() => [])
+  return lpVenuesNamedIn(Array.isArray(rows) ? rows : [], reply)
 }
 
 /** How often a job with room looks for someone waiting. */
@@ -1857,9 +1869,9 @@ const turnRun = {
           : []),
       ])
       // The LP venue rows the turn's own page rows hold, when no read saved them: the app shows each venue's figures beside a venue table the reply writes. Never read by the model.
+      // Its place is kept here and filled once the reply is whole, only with the venues its tables name (venueRowsFor).
       const venuesSaved = [prefetched?.payload, ...(prefetched?.extraResults ?? []).map((entry) => entry.payload)].some(holdsLpVenues)
-      const venueRead: unknown = venuesSaved ? [] : await ctx.runQuery(internal.askAITools.lpVenuesForTurn, { turnId: turn.turnId }).catch(() => [])
-      const lpVenues = Array.isArray(venueRead) ? venueRead : []
+      const venueSlot = venuesSaved ? null : { kind: "market" as const, payload: { markets: [], providerData: [], lpVenues: [] as unknown[] } }
       // One entry per financial tool call made. `payload` is the tool's result verbatim; `dataProvenance` is read defensively because it is added separately.
       const financialResults = withCardNetwork([
         ...(prefetched?.financialKind
@@ -1872,7 +1884,7 @@ const turnRun = {
             ]
           : []),
         ...(prefetched?.extraResults ?? []),
-        ...(lpVenues.length ? [{ kind: "market" as const, payload: { markets: [], providerData: [], lpVenues } }] : []),
+        ...(venueSlot ? [venueSlot] : []),
         ...(mixedCard ? [mixedCard] : []),
         ...steps.flatMap((step) =>
           step.toolResults.flatMap((toolResult) => {
@@ -1989,6 +2001,10 @@ const turnRun = {
         answer = retried.text
         answerMessageId = saved.messageId
       }
+      const venueRows = venueSlot ? await venueRowsFor(ctx, turn.turnId, turn.resume ? `${turn.resume.text} ${answer}` : answer) : []
+      const savedResults = financialResults.flatMap((entry) =>
+        entry !== venueSlot ? [entry] : venueRows.length ? [{ ...venueSlot, payload: { ...venueSlot.payload, lpVenues: venueRows } }] : [],
+      )
       await ctx.runMutation(internal.askAI.completeGeneratedTurn, {
         turnId: turn.turnId,
         assistantMessageId: answerMessageId,
@@ -2005,7 +2021,7 @@ const turnRun = {
         richParts: {
           sources,
           usage: contextUsage,
-          ...(financialResults.length > 0 ? { financialResults } : {}),
+          ...(savedResults.length > 0 ? { financialResults: savedResults } : {}),
           ...(retrievalChunks.length > 0 ? { retrievalChunks } : {}),
           ...(visual ? { visual } : {}),
           ...(widgets.length > 0 ? { widgets } : {}),

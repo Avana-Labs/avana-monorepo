@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest"
 import schema from "../../convex/schema"
 import { api, internal } from "../../convex/_generated/api"
 import type { Id } from "../../convex/_generated/dataModel"
-import { holdsLpVenues, type SandboxSnapshot } from "../../convex/lib/askAI/sandboxSnapshot"
+import { holdsLpVenues, lpVenuesNamedIn, tableRowNames, type SandboxSnapshot } from "../../convex/lib/askAI/sandboxSnapshot"
 
 const modules = import.meta.glob("../../convex/**/*.*s")
 function setup() {
@@ -285,6 +285,26 @@ describe("Ask AI answers a chain market question from the tab's page rows", () =
     // A read that already holds the LP's rows is saved as it is, with no second copy.
     expect(holdsLpVenues({ markets: [{ name: "USDC", collateral: "USDC / USDT" }] })).toBe(true)
     expect([holdsLpVenues({ markets: [{ name: "USDC" }] }), holdsLpVenues({ markets: "none" }), holdsLpVenues(null)]).toEqual([false, false, false])
+  })
+
+  it("keeps only the venue rows a reply's own tables name, and none for a reply with no table", () => {
+    const venue = (spoke: string, name: string) => ({ collateral: "USDC / USDT", venueLabel: `${spoke} · USDC / USDT`, name, pledgedUsd: 1, availableUsd: 2 })
+    const rows = [venue("Uniswap v3 Stable", "USDC"), venue("Uniswap v3 Stable", "GHO"), venue("Curve Stable", "USDC"), venue("Aerodrome Basic Stable", "USDC")]
+    const table = [
+      "Your LP can be pledged at two venues:",
+      "",
+      "| USDC / USDT venue | Max LTV | Liquidation at |",
+      "| --- | ---: | ---: |",
+      "| [**Uniswap v3 Stable**](/borrow/uni) | 82.00% | 90.50% |",
+      "| Curve Stable · USDC / USDT | 80.00% | 88.00% |",
+    ].join("\n")
+    expect(lpVenuesNamedIn(rows, table)).toEqual(rows.slice(0, 3))
+    expect(lpVenuesNamedIn(rows, table.replace(/\n/g, "\r\n"))).toEqual(rows.slice(0, 3))
+    // Most answers write no venue table: nothing is saved with them.
+    expect(lpVenuesNamedIn(rows, "Your health factor is 2.10: you are safe.")).toEqual([])
+    expect(lpVenuesNamedIn(rows, "| Asset | APY |\n| --- | --- |\n| USDC | 4.10% |")).toEqual([])
+    // A table header alone names no venue.
+    expect(tableRowNames("| Uniswap v3 Stable | 82% |\n| --- | --- |")).toEqual([])
   })
 
   it("refuses page rows past their bounds", async () => {
