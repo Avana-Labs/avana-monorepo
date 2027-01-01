@@ -10,6 +10,7 @@ import {
   buildFeed,
   DEFAULT_FEED_ALERTS,
   liveLoopHealthFactor,
+  loopDeleverageHref,
   stepHealthAlerts,
   type FeedNames,
   type FeedRecords,
@@ -356,5 +357,18 @@ describe("buildDigest", () => {
     const loopNetApyPct = new Map(usdcLoops.map((m) => [m.id, m.id === pick.id ? 20.81 : 1] as const))
     const d = buildDigest({ ...base, holdings: [{ symbol: "USDC", valueUsd: 5_000 }], loopNetApyPct })
     expect(d.watch.find((w) => w.kind === "loop-fit")).toMatchObject({ id: `loop-fit:${pick.id}`, ratePct: 20.81 })
+  })
+})
+
+// A loop under its alert offers "Deleverage": the button opens the pair's page on that tab, not on Leverage.
+describe("a loop's health item", () => {
+  it("opens its pair's page on the Deleverage tab", () => {
+    const market = MULTIPLY_MARKET_CATALOG.find((m) => m.ui.status === "active")!
+    const href = loopDeleverageHref(market.id)
+    expect(href).toMatch(/^\/leverage\/sandbox\/.+\?borrow=[^&]+&tab=deleverage$/)
+  })
+
+  it("leads to the Leverage list for a market it does not know", () => {
+    expect(loopDeleverageHref("no-such-market")).toBe("/leverage")
   })
 })

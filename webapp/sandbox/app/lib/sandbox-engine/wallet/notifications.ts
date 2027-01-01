@@ -850,6 +850,13 @@ function loopHref(multiplyId: string): string {
   return market ? sandboxLoopMarketHref(market.id, market.borrowAsset.symbol) : "/leverage"
 }
 
+/** Where a loop's health item leads: its pair's page on the Deleverage tab (`?tab=`, as the page's tab bar writes it). */
+export function loopDeleverageHref(multiplyId: string): string {
+  const href = loopHref(multiplyId)
+  if (href === "/leverage") return href
+  return `${href}${href.includes("?") ? "&" : "?"}tab=deleverage`
+}
+
 /** A held token worth less than this is not an opportunity. */
 const IDLE_MIN_USD = 50
 /** A Lend rate below this is not worth suggesting. */
@@ -1142,7 +1149,8 @@ async function readDigestInputs(ctx: Ctx, wallet: string, alerts: FeedAlerts): P
     digestPositions.push({
       key: `loop:${p.marketSlug}`,
       subject: records.names.market("multiply", p.marketSlug) ?? p.marketSlug,
-      href: loopHref(p.marketSlug),
+      // Its button is "Deleverage".
+      href: loopDeleverageHref(p.marketSlug),
       healthFactor: hf,
       at: p.lastUpdatedAt,
     })
