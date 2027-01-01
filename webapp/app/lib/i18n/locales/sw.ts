@@ -57,6 +57,8 @@ const dict: TranslationDictionary = {
   "{symbol} price": "Bei ya {symbol}",
   "Price change of {symbols} over {range}": "Mabadiliko ya bei ya {symbols} kwa {range}",
   "{symbol} price over {range}": "Bei ya {symbol} kwa {range}",
+  "{symbol} utilization": "Matumizi ya {symbol}",
+  "{symbol} utilization over {range}": "Matumizi ya {symbol} kwa {range}",
   "Open in TradingView": "Fungua kwenye TradingView",
   "Data: CoinGecko": "Data: CoinGecko",
   "+{amount} pledged through Loop": "+{amount} imewekwa dhamana kupitia Loop",

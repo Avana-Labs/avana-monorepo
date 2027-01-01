@@ -57,6 +57,8 @@ const dict: TranslationDictionary = {
   "{symbol} price": "{symbol}-Preis",
   "Price change of {symbols} over {range}": "Preisänderung von {symbols} über {range}",
   "{symbol} price over {range}": "{symbol}-Preis über {range}",
+  "{symbol} utilization": "{symbol}-Auslastung",
+  "{symbol} utilization over {range}": "{symbol}-Auslastung über {range}",
   "Open in TradingView": "In TradingView öffnen",
   "Data: CoinGecko": "Daten: CoinGecko",
   "+{amount} pledged through Loop": "+{amount} über Loop hinterlegt",

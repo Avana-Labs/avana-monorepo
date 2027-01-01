@@ -27,6 +27,8 @@ export type AskAIPriceChartData = {
   type: "price_chart"
   range: AskAIPriceChartRange
   currency: "usd"
+  /** "utilization": an Earn market's utilization in percent, as its Earn page draws it; absent, a price. */
+  metric?: "utilization"
   series: AskAIPriceChartSeries[]
   asOf: number
 }
@@ -73,12 +75,13 @@ export function tradingViewHref(symbol: string | null | undefined): string | nul
   return `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(symbol)}`
 }
 
-export function cleanPriceSeries(series: readonly AskAIPriceChartSeries[] | undefined): AskAIPriceChartSeries[] {
+/** A price is never zero or less; a utilization may be 0%. */
+export function cleanPriceSeries(series: readonly AskAIPriceChartSeries[] | undefined, keepZero = false): AskAIPriceChartSeries[] {
   return (series ?? [])
     .map((entry) => ({
       ...entry,
       points: (entry.points ?? [])
-        .filter((point) => Number.isFinite(point?.t) && Number.isFinite(point?.v) && point.v > 0)
+        .filter((point) => Number.isFinite(point?.t) && Number.isFinite(point?.v) && (keepZero ? point.v >= 0 : point.v > 0))
         .sort((a, b) => a.t - b.t)
         .slice(-MAX_POINTS),
     }))
@@ -116,6 +119,11 @@ function signedPct(value: number | null): string {
   return `${value >= 0 ? "+" : "−"}${fixedDigits(Math.abs(value), 2)}%`
 }
 
+/** A rate's change is its points ("33.80% → 35.90%" reads +2.10 pp), as the Earn page's chart reads it. */
+function signedPoints(value: number): string {
+  return `${value >= 0 ? "+" : "−"}${fixedDigits(Math.abs(value), 2)} pp`
+}
+
 function axisPct(value: number): string {
   const abs = Math.abs(value)
   return `${value > 0 ? "+" : value < 0 ? "−" : ""}${fixedDigits(abs, abs >= 10 ? 0 : 1)}%`
@@ -125,9 +133,10 @@ export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
   const { t } = useTranslation()
   useCurrency()
   const gradientId = useId().replace(/:/g, "")
-  const series = useMemo(() => cleanPriceSeries(widget.series), [widget.series])
+  const utilization = widget.metric === "utilization"
+  const series = useMemo(() => cleanPriceSeries(widget.series, utilization), [utilization, widget.series])
   const colors = useMemo(() => seriesColors(series.map((entry) => entry.symbol)), [series])
-  const compare = series.length > 1
+  const compare = series.length > 1 && !utilization
   const lines = useMemo<ChartPoint[][]>(
     () =>
       series.map((entry) => {
@@ -165,7 +174,14 @@ export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
   const xTickCount = width < 480 ? 3 : 5
   const xTicks = Array.from({ length: xTickCount }, (_, i) => time.min + ((time.max - time.min) * i) / (xTickCount - 1))
   // Whole dollars on the axis, except for assets under $10, which keep their cents.
-  const formatY = (value: number) => (compare ? axisPct(value) : rawMax < 10 ? formatChartValue("price", value) : formatChartAxis("usd", value))
+  const formatY = (value: number) =>
+    utilization
+      ? `${fixedDigits(value, rawMax - rawMin < 5 ? 1 : 0)}%`
+      : compare
+        ? axisPct(value)
+        : rawMax < 10
+          ? formatChartValue("price", value)
+          : formatChartAxis("usd", value)
 
   if (series.length === 0) return null
 
@@ -181,10 +197,11 @@ export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
     const points = entry.points.map((p) => ({ time: p.t, value: p.v, label: "" }))
     const price = hoverTime == null ? entry.points.at(-1)!.v : (valueOnLine(points, hoverTime) ?? entry.points.at(-1)!.v)
     const first = entry.points[0]!.v
-    return { price, changePct: ((price - first) / first) * 100 }
+    return { price, changePct: ((price - first) / first) * 100, changePoints: price - first }
   }
-  const title =
-    series.length === 1
+  const title = utilization
+    ? t("{symbol} utilization").replace("{symbol}", series[0]!.symbol)
+    : series.length === 1
       ? t("{symbol} price").replace("{symbol}", series[0]!.symbol)
       : series.map((entry) => entry.symbol).join(" · ")
   const links = series.flatMap((entry) => {
@@ -207,7 +224,8 @@ export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
         {/* The readout: each asset's price and change, at the hovered time while the pointer is on the chart. */}
         <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
           {series.map((entry, index) => {
-            const { price, changePct } = at(index)
+            const { price, changePct, changePoints } = at(index)
+            const change = utilization ? changePoints : changePct
             return (
               <div key={entry.coingeckoId || entry.symbol} className="flex min-w-0 items-center gap-2" data-testid="ask-ai-price-legend">
                 {compare ? <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: colors[index] }} /> : null}
@@ -216,14 +234,14 @@ export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
                   {compare ? <div className="text-[12px] leading-4 text-muted-foreground">{entry.symbol}</div> : null}
                   <div className="flex items-baseline gap-2">
                     <span dir="ltr" className={cn("font-data tabular-nums text-foreground", compare ? "text-[15px]" : "text-[22px] leading-7")}>
-                      {formatChartValue("price", price)}
+                      {utilization ? `${fixedDigits(price, 2)}%` : formatChartValue("price", price)}
                     </span>
                     <span
                       dir="ltr"
-                      className={cn("text-[13px] tabular-nums", changePct >= 0 ? "text-success" : "text-destructive")}
+                      className={cn("text-[13px] tabular-nums", change >= 0 ? "text-success" : "text-destructive")}
                       data-testid="ask-ai-price-change"
                     >
-                      {signedPct(changePct)}
+                      {utilization ? signedPoints(changePoints) : signedPct(changePct)}
                     </span>
                   </div>
                 </div>
@@ -245,7 +263,9 @@ export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
           <svg
             role="img"
             aria-label={
-              compare
+              utilization
+                ? t("{symbol} utilization over {range}").replace("{symbol}", series[0]!.symbol).replace("{range}", widget.range)
+                : compare
                 ? t("Price change of {symbols} over {range}").replace("{symbols}", series.map((s) => s.symbol).join(", ")).replace("{range}", widget.range)
                 : t("{symbol} price over {range}").replace("{symbol}", series[0]!.symbol).replace("{range}", widget.range)
             }

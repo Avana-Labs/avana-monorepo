@@ -57,6 +57,8 @@ const dict: TranslationDictionary = {
   "{symbol} price": "{symbol} စျေးနှုန်း",
   "Price change of {symbols} over {range}": "{range} အတွင်း {symbols} ၏ စျေးနှုန်းပြောင်းလဲမှု",
   "{symbol} price over {range}": "{range} အတွင်း {symbol} စျေးနှုန်း",
+  "{symbol} utilization": "{symbol} အသုံးပြုနှုန်း",
+  "{symbol} utilization over {range}": "{range} အတွင်း {symbol} အသုံးပြုနှုန်း",
   "Open in TradingView": "TradingView တွင် ဖွင့်ရန်",
   "Data: CoinGecko": "ဒေတာ: CoinGecko",
   "+{amount} pledged through Loop": "Loop မှတစ်ဆင့် +{amount} ပေါင်နှံထားသည်",

@@ -14,7 +14,7 @@ export type AskAIRadarAxis = "APY" | "Size" | "Max LTV" | "Utilization"
 type Saved = {
   financialResults?: Array<{ kind?: string; payload: unknown }>
   visual?: { kind?: string; label?: string; points?: number[]; timestamps?: number[] }
-  widgets?: Array<{ type?: string; series?: Array<{ symbol?: string; points?: { t: number; v: number }[] }> }>
+  widgets?: Array<{ type?: string; metric?: string; series?: Array<{ symbol?: string; points?: { t: number; v: number }[] }> }>
 }
 
 const PIE = /\b(?:pie|split|allocations?|allocated|breakdown|break(?:s)? down|mix|distribution|spread|diversif\w*)\b/i
@@ -130,10 +130,18 @@ export function answerChartsFor(question: string | undefined, saved: Saved | und
     if (points.length >= 3) charts.push({ kind: "scatter", title: "APY and size", points })
   }
   if (AREA.test(asked)) {
-    const series = saved.widgets?.find((widget) => widget.type === "price_chart")?.series?.[0]
+    const widget = saved.widgets?.find((entry) => entry.type === "price_chart")
+    const series = widget?.series?.[0]
+    const utilization = widget?.metric === "utilization"
     const visual = saved.visual
     if (series?.points && series.points.length >= 2)
-      charts.push({ kind: "area", title: `${series.symbol ?? ""} price`.trim(), points: series.points.map((point) => ({ t: point.t, v: point.v })), unit: "usd", from: "price" })
+      charts.push({
+        kind: "area",
+        title: `${series.symbol ?? ""} ${utilization ? "utilization" : "price"}`.trim(),
+        points: series.points.map((point) => ({ t: point.t, v: point.v })),
+        unit: utilization ? "pct" : "usd",
+        from: "price",
+      })
     // A read's sparkline without dates is its own price card already: an area chart of it has no time to show.
     else if (visual?.points && visual.points.length >= 2 && visual.timestamps?.length === visual.points.length)
       charts.push({

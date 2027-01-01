@@ -1204,6 +1204,9 @@ export function AskAIPageClient({
   // A message in an open chat names the network it is asked from (send shape 4): a chat started on the other network is answered for this one.
   const askedFromRef = useRef(false)
   askedFromRef.current = (liveQuota?.sendShape ?? 0) >= 4
+  // A market's chart line, as its page draws it, goes only to a backend that takes it (send shape 5).
+  const pageChartRef = useRef(false)
+  pageChartRef.current = (liveQuota?.sendShape ?? 0) >= 5
   const openingChatRef = useRef<{ view: number; threadId: Promise<string | null> } | null>(null)
   const siwe = useLiveSiweToken()
   const walletProfile = useQuery(api.wallet.profiles.getMine, siwe?.wallet ? {} : "skip") as
@@ -1607,6 +1610,10 @@ export function AskAIPageClient({
         attempts.push(base)
         const pageMarkets = sandbox ? [] : shaped(await chainMarketRows(prompt, CHAIN_MARKET_READS).catch(() => []))
         if (pageMarkets.length) attempts.unshift({ ...attempts[0]!, pageMarkets })
+        const pageChart = pageChartRef.current
+          ? await import("./page-chart").then(({ utilizationPageChart }) => utilizationPageChart(prompt, currentNetworkMode())).catch(() => null)
+          : null
+        if (pageChart) attempts.unshift({ ...attempts[0]!, pageChart })
         const timeZone = askerTimeZone()
         if (timeZone) attempts.unshift({ ...attempts[0]!, timeZone })
         if (mentions.length) attempts.unshift({ ...attempts[0]!, mentions: [...mentions] })

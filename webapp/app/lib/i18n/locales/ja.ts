@@ -57,6 +57,8 @@ const dict: TranslationDictionary = {
   "{symbol} price": "{symbol}の価格",
   "Price change of {symbols} over {range}": "{range}の{symbols}の価格変動",
   "{symbol} price over {range}": "{range}の{symbol}の価格",
+  "{symbol} utilization": "{symbol}の利用率",
+  "{symbol} utilization over {range}": "{range}の{symbol}の利用率",
   "Open in TradingView": "TradingViewで開く",
   "Data: CoinGecko": "データ：CoinGecko",
   "+{amount} pledged through Loop": "+{amount} はループ経由の担保",

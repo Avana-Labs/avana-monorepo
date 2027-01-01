@@ -57,6 +57,8 @@ const dict: TranslationDictionary = {
   "{symbol} price": "Farashin {symbol}",
   "Price change of {symbols} over {range}": "Sauyin farashin {symbols} cikin {range}",
   "{symbol} price over {range}": "Farashin {symbol} cikin {range}",
+  "{symbol} utilization": "Amfanin {symbol}",
+  "{symbol} utilization over {range}": "Amfanin {symbol} cikin {range}",
   "Open in TradingView": "Buɗe a TradingView",
   "Data: CoinGecko": "Bayanai: CoinGecko",
   "+{amount} pledged through Loop": "+{amount} an jinginar ta Loop",

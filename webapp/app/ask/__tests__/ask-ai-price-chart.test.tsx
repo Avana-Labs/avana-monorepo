@@ -44,6 +44,24 @@ describe("Ask AI price chart", () => {
     // Dollar axis labels.
     expect(within(screen.getByTestId("ask-ai-price-axis")).getAllByText(/^\$/).length).toBeGreaterThan(0)
   })
+
+  it("draws a market's utilization in percent, its change in points, from Avana, with no TradingView link", () => {
+    const usdc: AskAIPriceChartData = {
+      ...eth,
+      metric: "utilization",
+      series: [{ symbol: "USDC", name: "USDC", coingeckoId: "", tradingViewSymbol: null, points: [...line(33.8, 35.9), { t: START - DAY, v: 0 }], source: "Avana" }],
+    }
+    render(<AskAIPriceChart widget={usdc} />)
+    const chart = screen.getByTestId("ask-ai-price-chart")
+    expect(screen.getByRole("heading", { name: "USDC utilization" })).toBeInTheDocument()
+    expect(within(chart).getByText("35.90%")).toBeInTheDocument()
+    // A 0% day stays on the line: the change is from it (0 → 35.90).
+    expect(screen.getByTestId("ask-ai-price-change")).toHaveTextContent("+35.90 pp")
+    expect(screen.getByText("Data: Avana")).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "USDC utilization over 30D" })).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: /Open in TradingView/ })).toBeNull()
+    expect(within(screen.getByTestId("ask-ai-price-axis")).getAllByText(/%$/).length).toBeGreaterThan(0)
+  })
 })
 
 describe("price chart helpers", () => {
