@@ -873,6 +873,7 @@ export function Composer({
     compact && !focused && !value && quotes.length === 0 && attachments.drafts.length === 0 && !voice.recording && !tooLong && !dragging
   const [opened, setOpened] = useState(false)
   const hadWordsRef = useRef(false)
+  const micWasOpenRef = useRef(false)
   const mustOpen = quotes.length > 0 || attachments.drafts.length > 0 || voice.recording
   // Focus alone never changes the box's height: a focused empty box in a chat stays one line, as on the welcome, and
   // opens to its two rows only once the words wrap.
@@ -880,11 +881,14 @@ export function Composer({
   useLayoutEffect(() => {
     const cleared = hadWordsRef.current && !value
     hadWordsRef.current = Boolean(value)
+    // The mic held the box open: at the stop it goes back to the size its words need, measured on the next pass.
+    const micClosed = micWasOpenRef.current && !voice.recording
+    micWasOpenRef.current = voice.recording
     if (mustOpen) return setOpened(true)
-    if (cleared) return setOpened(false)
+    if (cleared || micClosed) return setOpened(false)
     const el = textareaRef.current
     if (line && el && value && el.scrollHeight > ONE_LINE_PX) setOpened(true)
-  }, [line, mustOpen, value])
+  }, [line, mustOpen, value, voice.recording])
   // "@" opens a picker of the person's positions, the network's markets and tokens; a pick becomes a chip under the box.
   const [mentionAt, setMentionAt] = useState<{ start: number; query: string } | null>(null)
   const [mentionActive, setMentionActive] = useState(0)
@@ -1084,7 +1088,10 @@ export function Composer({
               thin
                 ? "h-9 min-h-9 w-full resize-none overflow-hidden whitespace-nowrap bg-transparent py-1.5 pl-11 pr-24 text-base rtl:pl-24 rtl:pr-11 leading-6 outline-none placeholder:text-muted-foreground/60"
                 : line
-                  ? "max-h-48 min-h-9 w-full resize-none [field-sizing:content] bg-transparent py-1.5 pl-11 pr-24 text-base rtl:pl-24 rtl:pr-11 leading-6 outline-none placeholder:text-muted-foreground/60"
+                  ? cn(
+                      "max-h-48 min-h-9 w-full resize-none [field-sizing:content] bg-transparent py-1.5 pl-11 pr-24 text-base rtl:pl-24 rtl:pr-11 leading-6 outline-none placeholder:text-muted-foreground/60",
+                      shownReveal && "text-transparent [caret-color:hsl(var(--foreground))]",
+                    )
                   : // The button row's room is below the box (its wrapper's margin), not padding inside it: long text scrolls within and stops above the +, mic and send.
                     cn(
                       "max-h-[9.25rem] min-h-10 w-full resize-none [field-sizing:content] bg-transparent px-2.5 pt-1 text-base leading-6 outline-none placeholder:text-muted-foreground/60",
@@ -1092,8 +1099,13 @@ export function Composer({
                     )
             }
           />
-          {shownReveal && !thin && !line ? (
-            <AskAIRevealedWords reveal={shownReveal} inputRef={textareaRef} onDone={() => setReveal(null)} className="px-2.5 pt-1 text-base leading-6" />
+          {shownReveal && !thin ? (
+            <AskAIRevealedWords
+              reveal={shownReveal}
+              inputRef={textareaRef}
+              onDone={() => setReveal(null)}
+              className={line ? "py-1.5 pl-11 pr-24 text-base leading-6 rtl:pl-24 rtl:pr-11" : "px-2.5 pt-1 text-base leading-6"}
+            />
           ) : null}
           </div>
           <ComposerToolbar
@@ -1114,7 +1126,8 @@ export function Composer({
                 <button
                   type="submit"
                   aria-label={t("Send message")}
-                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-brand text-white transition hover:opacity-90"
+                  disabled={voice.finishing}
+                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-brand text-white transition hover:opacity-90 disabled:opacity-40"
                 >
                   <ArrowUp className="size-[18px]" />
                 </button>

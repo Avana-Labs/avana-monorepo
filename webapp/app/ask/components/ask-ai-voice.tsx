@@ -530,7 +530,8 @@ export function useVoiceInput({
     /** The browser's live words are coming in. It can stop mid-way (no speech service): the server's are then the only ones. */
     let browserLive = Boolean(Speech)
     const stopLevel = listenLevel(mic, (level) => {
-      setWave((prev) => [...prev.slice(-(WAVE_SAMPLES - 1)), level])
+      // Stopped: the wave holds still while the last words are written.
+      if (!over) setWave((prev) => [...prev.slice(-(WAVE_SAMPLES - 1)), level])
       tape?.level(level)
       // With the browser's speech service only words count: a fan or a street is not someone talking.
       if (!recognition && level >= SILENCE) lastHeard = Date.now()

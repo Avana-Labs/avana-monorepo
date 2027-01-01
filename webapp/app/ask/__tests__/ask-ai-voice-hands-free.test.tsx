@@ -218,6 +218,35 @@ describe("voice, hands-free: say the request, say yes, one wallet prompt", () =>
   })
 })
 
+describe("the box after the stop", () => {
+  function PillChat() {
+    const [value, setValue] = useState("")
+    return <Composer pill running={false} value={value} onChange={setValue} onSend={() => {}} onCancel={() => {}} />
+  }
+
+  it("goes back to the one-line box its words need, not the tall one the mic held open", async () => {
+    render(<PillChat />)
+    const input = () => screen.getByLabelText("Ask Avana a question") as HTMLTextAreaElement
+    expect(input().parentElement!.className).not.toContain("mb-11")
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+    const rec = FakeRecognition.last
+    act(() => rec.hear("show my GHO rate"))
+    await act(async () => void vi.advanceTimersByTime(700))
+    // The browser takes a moment to end: meanwhile the wave holds still and Send waits, dimmed.
+    rec.stop = () => {}
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-voice-stop")))
+    const wave = () => screen.getByTestId("ask-ai-voice-wave").innerHTML
+    const frozen = wave()
+    await act(async () => void vi.advanceTimersByTime(700))
+    expect(wave()).toBe(frozen)
+    expect(screen.getByLabelText("Send message")).toBeDisabled()
+    await act(async () => rec.onend?.())
+    expect(input().value).toBe("show my GHO rate")
+    expect(input().parentElement!.className).not.toContain("mb-11")
+    expect(input().parentElement!.className).not.toContain("hidden")
+  })
+})
+
 describe("one message per Send", () => {
   it("a second press in the instant after Send does not send the same words again", async () => {
     const press = () => fireEvent.keyDown(screen.getByLabelText("Ask Avana a question"), { key: "Enter" })
