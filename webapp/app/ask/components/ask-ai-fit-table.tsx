@@ -134,7 +134,7 @@ export function AskAIFitTable({
           <tr
             className={
               prose
-                ? "text-left text-[14px] [&>th]:whitespace-nowrap [&>th]:border-b [&>th]:border-border [&>th]:pb-2 [&>th]:pt-1 [&>th]:font-medium [&>th]:text-foreground [&>th:first-child]:pl-0"
+                ? "text-left text-[14px] leading-5 [&>th]:whitespace-nowrap [&>th]:border-b [&>th]:border-border [&>th]:!py-2 [&>th]:!pe-2 [&>th]:!ps-0 [&>th]:font-medium [&>th]:text-foreground [&>th:last-child]:!pe-0"
                 : TABLE_HEADER_ROW
             }
           >
@@ -182,8 +182,10 @@ export function AskAIFitTable({
             <tr
               key={row.id}
               className={cn(
-                "[&>td]:border-t [&>td]:border-border/50",
-                prose && "[&>td:first-child]:pl-0 [&>td:last-child]:pr-0 [&>td]:align-top [&>td]:py-2.5 [&:first-child>td]:border-t-0",
+                "[&>td]:border-t",
+                prose
+                  ? "text-[14px] leading-5 [&>td]:border-black/5 dark:[&>td]:border-white/[0.06] [&>td]:align-top [&>td]:!py-2 [&>td]:!pe-2 [&>td]:!ps-0 [&>td:last-child]:!pe-0 [&:first-child>td]:border-t-0"
+                  : "[&>td]:border-border/50",
                 row.className,
               )}
               data-testid={row.testId}

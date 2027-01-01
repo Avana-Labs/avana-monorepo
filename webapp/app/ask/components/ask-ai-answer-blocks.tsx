@@ -25,10 +25,11 @@ export function blockLines(text: string): string[] {
     .filter(Boolean)
 }
 
-const CITATION = /\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\](?!\()/g
+/** One citation ("[1]", "[1, 2]") or several side by side ("[1][2]"), never a link's text ("[1](…)"). */
+const CITATION = /(?:\[\d{1,2}(?:\s*,\s*\d{1,2})*\](?!\())+/g
 const FENCED = /(^```[\s\S]*?^```)/m
 
-/** "[1]" and "[1, 2]" in a reply become links the markdown draws as citation chips ("#cite-1"); code is left alone. */
+/** "[1]", "[1, 2]" and "[1][2]" in a reply become one link the markdown draws as a citation pill ("#cite-1-2"); code is left alone. */
 export function withCitationLinks(text: string): string {
   if (!text.includes("[")) return text
   return text
@@ -36,27 +37,32 @@ export function withCitationLinks(text: string): string {
     .map((part, index) =>
       index % 2 === 1
         ? part
-        : part.replace(CITATION, (_whole, numbers: string) =>
-            numbers
-              .split(",")
-              .map((n) => `[${n.trim()}](#cite-${n.trim()})`)
-              .join(""),
-          ),
+        : part.replace(CITATION, (whole) => {
+            const numbers = [...new Set(whole.match(/\d{1,2}/g) ?? [])]
+            return `[${numbers.join(", ")}](#cite-${numbers.join("-")})`
+          }),
     )
     .join("")
 }
 
-/** The number a citation link stands for, or null for any other link. */
-export function citationNumber(href: string | undefined): number | null {
-  const match = /^#cite-(\d{1,2})$/.exec(href ?? "")
-  return match ? Number(match[1]) : null
+/** The numbers a citation link stands for, or null for any other link. */
+export function citationNumbers(href: string | undefined): number[] | null {
+  const match = /^#cite-(\d{1,2}(?:-\d{1,2})*)$/.exec(href ?? "")
+  return match ? match[1]!.split("-").map(Number) : null
 }
 
-/** A small numbered chip inside a sentence: it opens the exact source behind the claim. Before the answer is saved it is the number alone. */
-export function AskAICitationChip({ n }: { n: number }) {
+/** A source's site as a citation pill names it: its address without "www.". */
+export const citationSiteName = (domain: string): string => domain.trim().replace(/^www\./i, "")
+
+/**
+ * A small pill inside a sentence naming the site behind the claim, "+1" when it rests on more than one: it opens the
+ * exact sources. Before the answer is saved it holds the numbers alone.
+ */
+export function AskAICitationChip({ numbers }: { numbers: number[] }) {
   const { t } = useTranslation()
-  const { sources } = useContext(AskAIAnswerContext)
-  const source = sources.find((entry) => entry.n === n)
+  const { sources: all } = useContext(AskAIAnswerContext)
+  const sources = numbers.flatMap((n) => all.filter((entry) => entry.n === n))
+  const source = sources[0]
   const [open, setOpen] = useState(false)
   // Near the column's far edge the card opens toward the text instead, so it is never cut off.
   const [alignEnd, setAlignEnd] = useState(false)
@@ -84,45 +90,52 @@ export function AskAICitationChip({ n }: { n: number }) {
       document.removeEventListener("keydown", close)
     }
   }, [open])
-  const chip =
-    "mx-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-muted px-1 align-[2px] text-[11px] font-medium leading-none tabular-nums text-muted-foreground"
+  const pill =
+    "mx-0.5 inline-flex h-5 max-w-[12rem] items-center gap-1 rounded-full bg-[#f3f3f3] px-1.5 align-[1px] text-[12px] font-normal leading-4 text-muted-foreground dark:bg-muted"
+  const label = t("Source {n}").replace("{n}", numbers.join(", "))
   if (!source)
     return (
-      <span className={chip} data-testid="ask-ai-citation">
-        {n}
+      <span className={cn(pill, "tabular-nums")} data-testid="ask-ai-citation">
+        {numbers.join(", ")}
       </span>
     )
+  const more = sources.length - 1
   return (
     <span ref={ref} className="relative inline-block">
       <button
         type="button"
-        aria-label={t("Source {n}").replace("{n}", String(n))}
+        aria-label={label}
         aria-expanded={open}
         onClick={toggle}
-        className={cn(chip, "transition-colors hover:bg-hover hover:text-foreground", open && "bg-hover text-foreground")}
+        className={cn(pill, "transition-colors hover:bg-hover hover:text-foreground", open && "bg-hover text-foreground")}
         data-testid="ask-ai-citation"
       >
-        {n}
+        <span className="truncate">{citationSiteName(source.domain)}</span>
+        {more > 0 ? <span className="shrink-0 tabular-nums">+{more}</span> : null}
       </button>
       {open ? (
         <span
           role="dialog"
           aria-label={source.title}
           className={cn(
-            "absolute top-full z-30 mt-1.5 flex w-64 max-w-[80vw] flex-col gap-1 rounded-radius-xl border border-border bg-popover p-3 text-start text-[13px] leading-5 text-popover-foreground shadow-md",
+            "absolute top-full z-30 mt-1.5 flex w-64 max-w-[80vw] flex-col gap-3 rounded-radius-xl border border-border bg-popover p-3 text-start text-[13px] leading-5 text-popover-foreground shadow-md",
             alignEnd ? "end-0" : "start-0",
           )}
           data-testid="ask-ai-citation-source"
         >
-          <span className="truncate text-[12px] text-muted-foreground">{source.domain}</span>
-          <span className="line-clamp-2 font-medium">{source.title}</span>
-          {source.locator ? <span className="truncate text-[12px] text-muted-foreground">{source.locator}</span> : null}
-          {source.url ? (
-            <a href={source.url} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-flex items-center gap-1 self-start text-[12px] text-foreground underline-offset-2 hover:underline">
-              {t("Open source")}
-              <ArrowUpRight className="size-3" aria-hidden />
-            </a>
-          ) : null}
+          {sources.map((entry, index) => (
+            <span key={`${entry.n}-${index}`} className="flex flex-col gap-1">
+              <span className="truncate text-[12px] text-muted-foreground">{entry.domain}</span>
+              <span className="line-clamp-2 font-medium">{entry.title}</span>
+              {entry.locator ? <span className="truncate text-[12px] text-muted-foreground">{entry.locator}</span> : null}
+              {entry.url ? (
+                <a href={entry.url} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-flex items-center gap-1 self-start text-[12px] text-foreground underline-offset-2 hover:underline">
+                  {t("Open source")}
+                  <ArrowUpRight className="size-3" aria-hidden />
+                </a>
+              ) : null}
+            </span>
+          ))}
         </span>
       ) : null}
     </span>
@@ -134,7 +147,7 @@ function OptionsBlock({ lines, inline }: { lines: string[]; inline: (text: strin
   const { t } = useTranslation()
   const { onPick } = useContext(AskAIAnswerContext)
   return (
-    <div role="group" dir="auto" aria-label={t("Which did you mean?")} className="my-3.5 flex flex-wrap gap-2" data-testid="ask-ai-options">
+    <div role="group" dir="auto" aria-label={t("Which did you mean?")} className="flex flex-wrap gap-2" data-testid="ask-ai-options">
       {lines.map((line) => {
         const plain = line.replace(/\*\*|__|`/g, "")
         return (
@@ -156,20 +169,14 @@ function OptionsBlock({ lines, inline }: { lines: string[]; inline: (text: strin
   )
 }
 
-/** A how-to: numbered steps in the quiet card frame. */
+/** A how-to: a plain numbered list, drawn as the answer's other lists are. */
 function StepsBlock({ lines, inline }: { lines: string[]; inline: (text: string) => ReactNode }) {
   return (
     // dir="auto": an Arabic or Hebrew how-to reads right to left, its numbers on the right.
-    <ol dir="auto" className="my-3.5 flex list-none flex-col gap-2.5 rounded-radius-xl border border-border bg-background px-4 py-3.5 !ps-4" data-testid="ask-ai-steps">
+    <ol dir="auto" data-testid="ask-ai-steps">
       {lines.map((line, index) => (
-        <li key={`${index}-${line}`} className="!my-0 flex items-start gap-3 !ps-0 text-[15px] leading-[25px]">
-          <span
-            aria-hidden
-            className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-border text-[11px] font-medium tabular-nums text-muted-foreground md:mt-[3px]"
-          >
-            {index + 1}
-          </span>
-          <span dir="auto" className="min-w-0">{inline(line)}</span>
+        <li key={`${index}-${line}`} dir="auto">
+          {inline(line)}
         </li>
       ))}
     </ol>
@@ -180,7 +187,7 @@ function StepsBlock({ lines, inline }: { lines: string[]; inline: (text: string)
 function WarningBlock({ lines, inline }: { lines: string[]; inline: (text: string) => ReactNode }) {
   const { t } = useTranslation()
   return (
-    <div role="note" dir="auto" aria-label={t("Warning")} className="my-3.5 flex items-start gap-2.5 rounded-radius-xl border border-warning/40 bg-warning/10 px-3.5 py-3 text-[14px] leading-[22px]" data-testid="ask-ai-warning">
+    <div role="note" dir="auto" aria-label={t("Warning")} className="flex items-start gap-2.5 rounded-radius-xl border border-warning/40 bg-warning/10 px-3.5 py-3 text-[14px] leading-[22px]" data-testid="ask-ai-warning">
       <TriangleAlert className="mt-[3px] size-4 shrink-0 text-warning" aria-hidden />
       <div className="min-w-0">{lines.map((line, index) => <p key={index} dir="auto" className="!my-0">{inline(line)}</p>)}</div>
     </div>

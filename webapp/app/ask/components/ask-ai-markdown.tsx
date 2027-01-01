@@ -11,7 +11,9 @@ import { currentHref } from "@/app/lib/stored-links"
 import { readActionAddress } from "@/app/lib/action-system/action-words"
 import { ASK_AI_ENTER_CLASS } from "./ask-ai-enter"
 import { cn } from "@/lib/utils"
-import { AskAIAnswerBlock, AskAICitationChip, citationNumber, isAskAIBlock, withCitationLinks } from "./ask-ai-answer-blocks"
+import { AskAIAnswerBlock, AskAICitationChip, citationNumbers, isAskAIBlock, withCitationLinks } from "./ask-ai-answer-blocks"
+import { AskAICodeBlock } from "./ask-ai-code-block"
+import styles from "./ask-ai-markdown.module.css"
 
 const REMARK_PLUGINS = [remarkGfm]
 
@@ -40,7 +42,40 @@ function fadeWords() {
   return walk
 }
 
-const FADE_WORDS = [fadeWords]
+const HEADING = /^h[1-6]$/
+const HEADING_NUMBER = /^\s*\d{1,2}[.)]\s+/
+
+/** A heading reads without the number an answer put in front of it: "4. Main risks" is "Main risks". A number alone stays. */
+export function withoutHeadingNumber(text: string): string {
+  const plain = text.replace(HEADING_NUMBER, "")
+  return plain.trim() ? plain : text
+}
+
+function plainHeadings() {
+  const firstText = (node: HastNode): HastNode | undefined => {
+    for (const child of node.children ?? []) {
+      if (child.type === "text") return child.value?.trim() ? child : undefined
+      const found = child.type === "element" ? firstText(child) : undefined
+      if (found) return found
+    }
+    return undefined
+  }
+  const walk = (node: HastNode) => {
+    for (const child of node.children ?? []) {
+      if (child.type !== "element") continue
+      if (!HEADING.test(child.tagName ?? "")) {
+        walk(child)
+        continue
+      }
+      const text = firstText(child)
+      if (text?.value) text.value = withoutHeadingNumber(text.value)
+    }
+  }
+  return walk
+}
+
+const PLAIN_HEADINGS = [plainHeadings]
+const FADE_WORDS = [plainHeadings, fadeWords]
 
 function textOf(node: HastNode | undefined): string {
   if (!node) return ""
@@ -71,7 +106,26 @@ export function markdownTableRows(node: HastNode | undefined): { columns: string
     const anchor = first?.tagName === "a" ? first : elements(first, "a")[0]
     return appMarketLink(anchor?.properties?.href)
   })
-  return { columns: header ? cellsOf(header).map((cell) => textOf(cell).trim()) : [], rows: body.map((row) => cellsOf(row).map((cell) => textOf(cell).trim())), links }
+  return { columns: header ? cellsOf(header).map((cell) => textOf(cell).trim()) : [], rows: body.map((row) => cellsOf(row).map((cell) => cellText(cell).trim())), links }
+}
+
+/** A cell's text, its citations kept as "[1]" so the cell draws them as pills again (a citation is a link by now). */
+function cellText(node: HastNode | undefined): string {
+  if (!node) return ""
+  if (node.type === "text") return node.value ?? ""
+  const cited = node.tagName === "a" ? citationNumbers(String(node.properties?.href ?? "")) : null
+  if (cited) return `[${cited.join(", ")}]`
+  return (node.children ?? []).map(cellText).join("")
+}
+
+const CELL_CITATION = /\s*\[\d{1,2}(?:\s*,\s*\d{1,2})*\]/g
+/** A cell as its figures read, without its citations. */
+const withoutCitations = (cell: string) => cell.replace(CELL_CITATION, "").trim()
+
+/** A cell's text with its citations drawn as pills. */
+function TableCellText({ text }: { text: string }) {
+  if (!/\[\d/.test(text)) return <>{text}</>
+  return inlineMarkdown(withCitationLinks(text))
 }
 
 const FIGURE = /^[-+−~≈<>]?\s?[$€£¥]?\s?[-+−]?\d[\d,.\s]*(?:%|[kKmMbB]|x|×|\s?[A-Za-z]{2,6})?$/
@@ -106,30 +160,32 @@ function TableRowName({ name, href }: { name: string; href?: string }) {
 function MarkdownTable({ node, live = false }: { node?: HastNode; live?: boolean }) {
   const { columns, rows, links } = markdownTableRows(node)
   if (columns.length < 2) return null
-  const figures = figureColumns(rows, columns.length)
-  if (figures.length === columns.length - 1 && !holdsLongText(rows))
+  const plainRows = rows.map((cells) => cells.map(withoutCitations))
+  const figures = figureColumns(plainRows, columns.length)
+  if (figures.length === columns.length - 1 && !holdsLongText(plainRows))
     return (
       <AskAIFitTable
         variant="prose"
-        className={cn("my-4", live && ASK_AI_ENTER_CLASS)}
+        className={cn(live && ASK_AI_ENTER_CLASS)}
         columns={columns}
         contentKey={rows.map((cells) => cells.join("|")).join("\n")}
         rightFigures={figures}
         rows={rows.map((cells, index) => ({
           id: `md-row-${index}`,
           testId: "ask-ai-table-row",
-          name: <TableRowName name={cells[0] ?? ""} href={links[index]} />,
-          figures: columns.slice(1).map((_, at) => cells[at + 1] || "—"),
+          name: <TableRowName name={plainRows[index]?.[0] ?? ""} href={links[index]} />,
+          figures: columns.slice(1).map((_, at) => (cells[at + 1] ? <TableCellText text={cells[at + 1]!} /> : "—")),
         }))}
       />
     )
   return (
-    <div className={cn("my-4 max-w-full overflow-x-auto", live && ASK_AI_ENTER_CLASS)} data-testid="ask-ai-text-table">
+    // Cells wrap their words down to a readable width; a table wider than a phone then scrolls sideways in its own box.
+    <div className={cn("max-w-full overflow-x-auto", live && ASK_AI_ENTER_CLASS)} data-testid="ask-ai-text-table">
       <table dir="auto" className="w-full border-separate border-spacing-0 text-start text-[14px] leading-5">
         <thead>
-          <tr className="[&>th]:border-b [&>th]:border-border [&>th]:pb-2 [&>th]:pe-3 [&>th]:pt-1 [&>th]:text-start [&>th]:align-bottom [&>th]:font-medium [&>th]:text-foreground [&>th:last-child]:pe-0">
+          <tr className="[&>th]:border-b [&>th]:border-border [&>th]:py-2 [&>th]:pe-2 [&>th]:ps-0 [&>th]:text-start [&>th]:align-bottom [&>th]:font-medium [&>th]:text-foreground [&>th:last-child]:pe-0">
             {columns.map((column, index) => (
-              <th key={index} scope="col">
+              <th key={index} scope="col" className={cn(figures.includes(index - 1) && "!text-end")}>
                 {column}
               </th>
             ))}
@@ -140,11 +196,19 @@ function MarkdownTable({ node, live = false }: { node?: HastNode; live?: boolean
             <tr
               key={`md-row-${index}`}
               data-testid="ask-ai-table-row"
-              className="[&>td]:border-t [&>td]:border-border/50 [&>td]:py-2.5 [&>td]:pe-3 [&>td]:align-top [&>td]:[overflow-wrap:anywhere] [&>td:last-child]:pe-0 [&:first-child>td]:border-t-0"
+              className="[&>td]:min-w-24 [&>td]:border-t [&>td]:border-black/5 [&>td]:py-2 [&>td]:pe-2 [&>td]:ps-0 [&>td]:align-top [&>td]:[overflow-wrap:anywhere] dark:[&>td]:border-white/[0.06] [&>td:last-child]:pe-0 [&:first-child>td]:border-t-0"
             >
               {columns.map((_, at) => (
-                <td key={at} className={cn(at === 0 ? "font-medium text-foreground" : "text-foreground", figures.includes(at - 1) && "tabular-nums")}>
-                  {at === 0 && links[index] ? <TableRowName name={cells[0] ?? ""} href={links[index]} /> : cells[at] || (at === 0 ? "" : "—")}
+                <td key={at} className={cn("text-foreground", figures.includes(at - 1) && "whitespace-nowrap text-end tabular-nums")}>
+                  {at === 0 && links[index] ? (
+                    <TableRowName name={plainRows[index]?.[0] ?? ""} href={links[index]} />
+                  ) : cells[at] ? (
+                    <TableCellText text={cells[at]!} />
+                  ) : at === 0 ? (
+                    ""
+                  ) : (
+                    "—"
+                  )}
                 </td>
               ))}
             </tr>
@@ -183,8 +247,8 @@ function withTodaysAddress(href: string | undefined): string | undefined {
 }
 
 function MarkdownLink({ href, children }: { href?: string; children?: ReactNode }) {
-  const cited = citationNumber(href)
-  if (cited !== null) return <AskAICitationChip n={cited} />
+  const cited = citationNumbers(href)
+  if (cited) return <AskAICitationChip numbers={cited} />
   const inApp = appMarketLink(href)
   if (inApp)
     return (
@@ -226,13 +290,13 @@ export function isChartFence(name: string | undefined, code: string): boolean {
  * A fenced block named options, steps or warning is drawn as its answer block; a chart the reply wrote as code is
  * never shown (the app draws its own charts from the answer's reads); any other is code.
  */
-function MarkdownPre({ node, children }: { node?: unknown; children?: ReactNode }) {
+function MarkdownPre({ node }: { node?: unknown }) {
   const code = (node as HastNode | undefined)?.children?.find((child) => child.tagName === "code")
   const classes = code?.properties?.className
   const name = (Array.isArray(classes) ? classes : []).map(String).find((value) => value.startsWith("language-"))?.slice("language-".length)
   if (isAskAIBlock(name)) return <AskAIAnswerBlock kind={name} text={textOf(code)} inline={inlineMarkdown} />
   if (isChartFence(name, textOf(code))) return null
-  return <pre>{children}</pre>
+  return <AskAICodeBlock code={textOf(code)} language={name} />
 }
 
 type TextBlockProps = { node?: unknown; children?: ReactNode }
@@ -292,7 +356,7 @@ export function markdownBlocks(text: string): string[] {
 
 const MarkdownBlock = memo(function MarkdownBlock({ text, fade }: { text: string; fade: boolean }) {
   return (
-    <ReactMarkdown remarkPlugins={REMARK_PLUGINS} rehypePlugins={fade ? FADE_WORDS : undefined} components={fade ? LIVE_COMPONENTS : COMPONENTS}>
+    <ReactMarkdown remarkPlugins={REMARK_PLUGINS} rehypePlugins={fade ? FADE_WORDS : PLAIN_HEADINGS} components={fade ? LIVE_COMPONENTS : COMPONENTS}>
       {text}
     </ReactMarkdown>
   )
@@ -302,7 +366,13 @@ const MarkdownBlock = memo(function MarkdownBlock({ text, fade }: { text: string
 export const AskAIMarkdown = memo(function AskAIMarkdown({ text, fade = false }: { text: string; fade?: boolean }) {
   const blocks = useMemo(() => markdownBlocks(withCitationLinks(withoutEmptyCents(bulletsAsList(text)))), [text])
   return (
-    <div dir="auto" className="aui-md break-words [&_p]:my-3.5 [&_>*:first-child]:mt-0 [&_>*:last-child]:mb-0 [&_ul]:my-3.5 [&_ul]:list-disc [&_ul]:ps-6 [&_ol]:my-3.5 [&_ol]:list-decimal [&_ol]:ps-6 [&_li]:my-1.5 [&_li]:ps-1 [&_li>p]:my-1 [&_li::marker]:text-muted-foreground [&_ul_ul]:my-1 [&_ol_ol]:my-1 [&_strong]:font-medium [&_h1]:mb-2 [&_h1]:mt-6 [&_h1]:text-[1.2em] [&_h1]:font-medium [&_h2]:mb-2 [&_h2]:mt-6 [&_h2]:text-[1.067em] [&_h2]:font-medium [&_h3]:mb-1.5 [&_h3]:mt-5 [&_h3]:font-medium [&_blockquote]:my-3.5 [&_blockquote]:border-s-2 [&_blockquote]:border-foreground/15 [&_blockquote]:ps-3 [&_blockquote]:text-muted-foreground [&_hr]:my-6 [&_hr]:border-border/60 [&_:not(pre)>code]:rounded-md [&_:not(pre)>code]:bg-muted [&_:not(pre)>code]:px-1.5 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-[0.85em] [&_pre]:my-3.5 [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-muted [&_pre]:px-4 [&_pre]:py-3 [&_pre]:font-mono [&_pre]:text-[13px] [&_pre]:leading-5">
+    <div
+      dir="auto"
+      className={cn(
+        "aui-md break-words [&_strong]:font-medium [&_blockquote]:border-s-2 [&_blockquote]:border-foreground/15 [&_blockquote]:ps-3 [&_blockquote]:text-muted-foreground [&_hr]:border-border/60 [&_:not(pre)>code]:rounded-md [&_:not(pre)>code]:bg-muted [&_:not(pre)>code]:px-1.5 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-[0.85em]",
+        styles.prose,
+      )}
+    >
       {blocks.map((block, index) => (
         <MarkdownBlock key={index} text={block} fade={fade} />
       ))}
