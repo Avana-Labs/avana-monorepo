@@ -1,6 +1,7 @@
 "use client"
 
 import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
+import { phonePairLabel } from "@/app/lib/pool-names"
 import * as React from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -116,12 +117,12 @@ const LOOP_GAP_CLASS = {
 } as const
 
 /**
- * Below lg the table's narrowest row: Collateral (locked, 168px on a phone, 220px from sm) and every figure column at its
+ * Below lg the table's narrowest row: Collateral (locked, 188px on a phone, 220px from sm) and every figure column at its
  * width above; a narrower box slides it.
  */
 const LOOP_SLIDE_MIN_CLASS = {
-  connected: "max-sm:min-w-[736px] sm:max-lg:min-w-[788px]",
-  guest: "max-sm:min-w-[616px] sm:max-lg:min-w-[668px]",
+  connected: "max-sm:min-w-[756px] sm:max-lg:min-w-[788px]",
+  guest: "max-sm:min-w-[636px] sm:max-lg:min-w-[668px]",
 } as const
 
 /** Borrowable starts one gap after the column before it, whose figure or name ends at its own edge. */
@@ -704,7 +705,9 @@ const LoopTableRow = React.memo(function LoopTableRow({
           }
           name={
             <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
-              <span className="block truncate">{row.protocol}</span>
+              {/* Below md the pair drops the spaces round "/" as Borrow's does ("USDC/USDT"), so similar pairs stay apart. */}
+              <span className="block truncate max-md:hidden">{row.protocol}</span>
+              <span className="block truncate md:hidden">{phonePairLabel(row.protocol).name}</span>
             </MorphPart>
           }
           caption={

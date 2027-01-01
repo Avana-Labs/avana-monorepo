@@ -71,6 +71,7 @@ import {
 import { MorphPart, useMorphSource, type MorphIcon } from "@/app/components/morph"
 import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
+import { phonePairLabel } from "@/app/lib/pool-names"
 import { ASSET_ICON_CLASS, SECTION_TITLE_CLASS, TAB_CLASS } from "@/app/lib/ui/type-scale"
 import { VenueIcon } from "@/app/portfolio-2/tabs/group-primitives"
 import { sectionsForRows, useFirstPaintParts } from "@/app/lib/ui/use-first-paint-sections"
@@ -162,13 +163,6 @@ function SectionTabs({
       ))}
     </div>
   )
-}
-
-/** A pair's phone name: no spaces round "/" ("USDC/DAI/USDT"), a weighted pool's "80/20" moved to the caption. */
-export function phonePairLabel(label: string): { name: string; weights: string | null } {
-  const weighted = /^(\d+\/\d+)\s+(.+)$/.exec(label)
-  const name = (weighted ? weighted[2] : label).replace(/\s*\/\s*/g, "/")
-  return { name, weights: weighted ? weighted[1] : null }
 }
 
 function CollateralAssetCell({
