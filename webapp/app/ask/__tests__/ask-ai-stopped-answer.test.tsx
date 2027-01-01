@@ -114,7 +114,12 @@ describe("the thread follows new content", () => {
     expect(screen.queryByTestId("ask-ai-scroll-to-latest")).toBeNull()
     // The reader scrolls up: the thread stays where they are.
     scrollTo(900)
-    expect(screen.getByTestId("ask-ai-scroll-to-latest")).toBeInTheDocument()
+    const down = screen.getByTestId("ask-ai-scroll-to-latest")
+    expect(down).toBeInTheDocument()
+    // From 768px: a flat 32 px circle, #fcfcfc with a thin edge, its 20 px arrow 24 px above the input.
+    expect(down).toHaveClass("-top-14", "md:size-8", "md:bg-[#fcfcfc]", "md:border-black/10", "md:shadow-none")
+    expect(down.querySelectorAll("svg")).toHaveLength(1)
+    expect(down.querySelector("svg")).toHaveClass("size-5")
   })
 
   it("a wheel up lets go even while the page grows", () => {

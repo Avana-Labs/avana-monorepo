@@ -29,7 +29,7 @@ export { AskAISpeedSwitch } from "./ask-ai-speed-switch"
 import { type ThreadMessage, ThreadPrimitive } from "@assistant-ui/react"
 import { useMutation } from "convex/react"
 import Link from "next/link"
-import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, FileText, MoreHorizontal, RefreshCw, Square, ThumbsDown, ThumbsUp, X } from "lucide-react"
+import { ArrowDown, ArrowUp, Check, Copy, FileText, MoreHorizontal, RefreshCw, Square, ThumbsDown, ThumbsUp, X } from "lucide-react"
 import { AskAIChatMenu, type AskAIChatActions, type AskAIChatRef } from "./ask-ai-chat-menu"
 import { splitAskAIFollowUp } from "../follow-up"
 import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
@@ -1726,11 +1726,10 @@ export function AskAIThread({
                   aria-label={t("Scroll to latest")}
                   onClick={() => scrollToLatest(true)}
                   data-testid="ask-ai-scroll-to-latest"
-                  // Phones: a round ↓ on a soft blurred fill; from 768px the small chevron, as before.
-                  className="absolute -top-14 left-1/2 z-10 inline-flex size-10 -translate-x-1/2 items-center justify-center rounded-full border border-border/60 bg-popover/85 text-popover-foreground shadow-md backdrop-blur-md transition hover:bg-popover md:-top-12 md:size-9 md:border-border md:bg-card md:text-muted-foreground md:backdrop-blur-none md:hover:bg-card md:hover:text-foreground"
+                  // Phones: a round ↓ on a soft blurred fill. From 768px a flat 32 px circle with a thin edge, 24 px above the input.
+                  className="absolute -top-14 left-1/2 z-10 inline-flex size-10 -translate-x-1/2 items-center justify-center rounded-full border border-border/60 bg-popover/85 text-popover-foreground shadow-md backdrop-blur-md transition hover:bg-popover md:size-8 md:border-black/10 md:bg-[#fcfcfc] md:text-foreground md:shadow-none md:backdrop-blur-none md:hover:bg-[#fcfcfc] md:dark:border-white/10 md:dark:bg-card md:dark:hover:bg-card"
                 >
-                  <ArrowDown className="size-5 md:hidden" aria-hidden />
-                  <ChevronDown className="hidden size-4 md:block" aria-hidden />
+                  <ArrowDown className="size-5" aria-hidden />
                 </button>
               ) : null}
               {runningPrompt && queue.length ? (
