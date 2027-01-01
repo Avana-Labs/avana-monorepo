@@ -55,8 +55,8 @@ export function HoverFlip({
   )
 }
 
-/** Token line: the ticker, flipping to `detail` (a unit price, "$18.5M Supply"); ticker alone without one. With
- * `noTicker` (the name above is already the ticker) only `detail` shows. */
+/** Token line: the ticker, flipping to `detail` (a unit price, "$18.5M Supply") on hover; ticker alone without one, and on
+ * touch (no hover to flip it). With `noTicker` (the name above is already the ticker) only `detail` shows. */
 export function TickerPriceFlip({
   symbol,
   detail,
@@ -69,7 +69,7 @@ export function TickerPriceFlip({
   if (noTicker) return detail === undefined ? null : <span className="block truncate">{detail}</span>
   const ticker = formatTokenDisplaySymbol(symbol)
   if (detail === undefined) return <>{ticker}</>
-  return <HoverFlip front={ticker} back={detail} />
+  return <HoverFlip front={ticker} back={detail} touch={ticker} />
 }
 
 /** `TickerPriceFlip` with the live canonical (DefiLlama) unit price. */

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
-import { nameRepeatsTicker, tokenRowName } from "@/app/lib/markets/token-names"
+import { marketTokenName, nameRepeatsTicker, tokenDisplayName, tokenRowName } from "@/app/lib/markets/token-names"
+import { EXTRA_NAMES } from "@/app/lib/markets/extra-token-names"
+import { SWAP_ASSETS } from "@/app/lib/swap-system/catalog"
 
 describe("a token row prints its token once", () => {
   it("names a token given only by its ticker with the catalog's name", () => {
@@ -19,5 +21,20 @@ describe("a token row prints its token once", () => {
   it("leaves the ticker beside a name that differs", () => {
     expect(nameRepeatsTicker("USD Coin", "USDC")).toBe(false)
     expect(nameRepeatsTicker(" gho ", "GHO")).toBe(true)
+  })
+})
+
+describe("one name per token everywhere", () => {
+  it("names cbETH and cbBTC the app's way, whatever a listing calls them", () => {
+    expect(tokenDisplayName("cbETH")).toBe("Coinbase ETH")
+    expect(tokenDisplayName("CBBTC")).toBe("Coinbase BTC")
+    expect(marketTokenName("cbETH", "Coinbase Wrapped Staked ETH")).toBe("Coinbase ETH")
+  })
+
+  it("gives the swap picker the same name as every list", () => {
+    for (const asset of SWAP_ASSETS) {
+      const canonical = EXTRA_NAMES[asset.symbol.toUpperCase()]
+      if (canonical) expect(asset.name, asset.symbol).toBe(canonical)
+    }
   })
 })
