@@ -129,6 +129,26 @@ describe("Ask AI guest quota holds per person", () => {
     await expect(t.withIdentity({ subject: "ask-guest:earlier-b" }).query(api.askAI.quota, {})).resolves.toMatchObject({ used: 0 })
   })
 
+  // One browser is one guest on both networks: two people asking from one browser profile at once each take one.
+  test("each question takes one from the day, asked on Sepolia or in the Sandbox, a resend included", async () => {
+    const t = askAITest()
+    await t.mutation(api.askAI.recordGuestMint, { ip: "203.0.113.7", secret: SECRET, guestSubject: "ask-guest:both-networks", userAgent: CHROME, language: "en" })
+    const owner = t.withIdentity({ subject: "ask-guest:both-networks" })
+    const pageMarkets = [{ kind: "loop" as const, name: "USDT / WETH", slug: "usdt-weth--gho", netApyPct: 15.27, suppliedUsd: 407_740, availableUsd: 9_740_000 }]
+    const sepolia = { network: "sepolia" as const, pageMarkets, timeZone: "America/New_York" }
+    const first = await owner.mutation(api.askAI.enqueueTurn, { newThread: { network: "sepolia" }, prompt: "What is the GHO deposit APY?", clientRequestId: "sepolia-1", ...sepolia })
+    await expect(owner.query(api.askAI.quota, {})).resolves.toMatchObject({ used: 1 })
+    // The same send again (a dropped connection) is the same question.
+    await owner.mutation(api.askAI.enqueueTurn, { threadId: first.threadId, prompt: "What is the GHO deposit APY?", clientRequestId: "sepolia-1", ...sepolia })
+    await expect(owner.query(api.askAI.quota, {})).resolves.toMatchObject({ used: 1 })
+    vi.setSystemTime(Date.now() + 20_000)
+    await owner.mutation(api.askAI.enqueueTurn, { threadId: first.threadId, prompt: "Deposit 10 USDC in Earn", clientRequestId: "sepolia-2", ...sepolia })
+    await expect(owner.query(api.askAI.quota, {})).resolves.toMatchObject({ used: 2 })
+    vi.setSystemTime(Date.now() + 20_000)
+    await owner.mutation(api.askAI.enqueueTurn, { newThread: { network: "sandbox" }, network: "sandbox", prompt: "What is my health factor?", clientRequestId: "sandbox-1" })
+    await expect(owner.query(api.askAI.quota, {})).resolves.toMatchObject({ used: 3 })
+  })
+
   test("an answer that never came gives its message back", async () => {
     const t = askAITest()
     await t.mutation(api.askAI.recordGuestMint, { ip: "203.0.113.7", secret: SECRET, guestSubject: "ask-guest:unanswered", userAgent: CHROME, language: "en" })
