@@ -1,0 +1,32 @@
+import { cleanup, render, screen } from "@testing-library/react"
+import { afterEach, describe, expect, it } from "vitest"
+import { AskAIMarkdown, isChartFence } from "../components/ask-ai-markdown"
+
+afterEach(cleanup)
+
+const PIE = '```mermaid\npie showData\n  title Portfolio by category\n  "Earn" : 600\n  "Borrow" : 300\n```'
+const RADAR = "```mermaid\nradar-beta\n  axis a[\"APY\"], b[\"Utilization\"]\n```"
+const VEGA = '```json\n{ "$schema": "https://vega.github.io/schema/vega-lite/v5.json", "mark": { "type": "point" }, "data": { "values": [] } }\n```'
+
+// A pie, radar or scatter asked for by name came out as its raw code, a vega-lite spec 1,084 px tall.
+describe("a chart the reply writes as code", () => {
+  it("is told from real code", () => {
+    expect(isChartFence("mermaid", 'pie showData\n"A" : 1')).toBe(true)
+    expect(isChartFence("mermaid", "radar-beta\naxis a")).toBe(true)
+    expect(isChartFence("vega-lite", '{"mark":"circle"}')).toBe(true)
+    expect(isChartFence("json", '{"$schema":"https://vega.github.io/schema/vega-lite/v5.json","mark":"arc"}')).toBe(true)
+    expect(isChartFence("json", '{"a": 1}')).toBe(false)
+    expect(isChartFence("ts", "const a = 1")).toBe(false)
+    expect(isChartFence(undefined, "plain")).toBe(false)
+  })
+
+  it("is never shown as code, and adds no line of its own; real code still shows", () => {
+    const { container } = render(<AskAIMarkdown text={`Here it is.\n\n${PIE}\n\n${RADAR}\n\n${VEGA}\n\n\`\`\`ts\nconst a = 1\n\`\`\``} />)
+    expect(container.querySelectorAll("pre")).toHaveLength(1)
+    expect(container.textContent).not.toContain("$schema")
+    expect(container.textContent).not.toContain("showData")
+    expect(screen.getByText("Here it is.")).toBeInTheDocument()
+    expect(container.querySelector("pre")).toHaveTextContent("const a = 1")
+    expect(container.querySelectorAll("p")).toHaveLength(1)
+  })
+})

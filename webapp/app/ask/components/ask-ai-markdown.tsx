@@ -199,12 +199,24 @@ const inlineMarkdown = (text: string) => (
   </ReactMarkdown>
 )
 
-/** A fenced block named options, steps or warning is drawn as its answer block; any other is code. */
+const CHART_FENCES = new Set(["mermaid", "vega", "vega-lite", "vegalite", "plotly", "chart", "chartjs"])
+
+/** A fenced block written as a chart's code (a mermaid pie or radar, a vega-lite spec), not real code. */
+export function isChartFence(name: string | undefined, code: string): boolean {
+  const language = (name ?? "").toLowerCase()
+  return CHART_FENCES.has(language) || (language === "json" && /"\$schema"\s*:\s*"[^"]*vega/.test(code))
+}
+
+/**
+ * A fenced block named options, steps or warning is drawn as its answer block; a chart the reply wrote as code is
+ * never shown (the app draws its own charts from the answer's reads); any other is code.
+ */
 function MarkdownPre({ node, children }: { node?: unknown; children?: ReactNode }) {
   const code = (node as HastNode | undefined)?.children?.find((child) => child.tagName === "code")
   const classes = code?.properties?.className
   const name = (Array.isArray(classes) ? classes : []).map(String).find((value) => value.startsWith("language-"))?.slice("language-".length)
   if (isAskAIBlock(name)) return <AskAIAnswerBlock kind={name} text={textOf(code)} inline={inlineMarkdown} />
+  if (isChartFence(name, textOf(code))) return null
   return <pre>{children}</pre>
 }
 
