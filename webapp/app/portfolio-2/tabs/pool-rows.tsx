@@ -161,13 +161,14 @@ const PoolRow = memo(function PoolRow({
   // A failed or zero feed: the LP's value is unknown, never "$0.00".
   const value = row.priceUnavailable ? t("Price unavailable") : m(exact(row.valueUsd))
   if (phone) {
-    // Out of range says so (only the Value cell does); in range, the value's move as the Tokens rows read it.
+    // Out of range says so (only the Value cell does); in range, the value's move as the Tokens rows read it, or nothing
+    // while there is no move to read (never "In range" where the move goes).
     const status =
       facts.inRange !== false && unitBasis !== undefined && !row.priceUnavailable ? (
         <PnlLine row={row} priceUsdAtClaim={unitBasis} exact={exact} showBalance={showDollarAmounts} className={WALLET_PNL_CLASS} />
-      ) : (
+      ) : facts.inRange === false ? (
         rangeStatus
-      )
+      ) : undefined
     return (
       <PhoneListRow
         testId={testId}
@@ -184,7 +185,7 @@ const PoolRow = memo(function PoolRow({
     )
   }
   const ltv = facts.ltvPct != null ? m(formatMaxLtvPct(facts.ltvPct, facts.liquidationThresholdPct ?? undefined)) : DASH
-  // In range, the value's move as the Tokens rows read it; out of range, or with no move to read, the range says so.
+  // In range, the value's move as the Tokens rows read it ("—" while there is none to read); out of range, the range says so.
   const pnl = facts.inRange !== false && !row.priceUnavailable ? tokenPnl(row, unitBasis) : null
   return (
     <HoldingsRow
@@ -205,12 +206,12 @@ const PoolRow = memo(function PoolRow({
         ) : (
           <HoldingsFigure key="value" value={value} cents />
         ),
-        pnl || !rangeStatus ? (
-          <PnlFigure key="pnl" pnl={pnl} exact={exact} masked={!showDollarAmounts} />
-        ) : (
-          <HoldingsChip key="pnl" tone={facts.inRange ? "positive" : "warning"}>
+        facts.inRange === false && rangeStatus ? (
+          <HoldingsChip key="pnl" tone="warning">
             {rangeStatus}
           </HoldingsChip>
+        ) : (
+          <PnlFigure key="pnl" pnl={pnl} exact={exact} masked={!showDollarAmounts} />
         ),
       ]}
     />
