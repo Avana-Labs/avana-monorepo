@@ -148,7 +148,8 @@ describe("AskAIPageClient rich parts", () => {
     renderPortfolioAnswer(
       "What is my exact net value and the three canonical component values? Show the numbers that reconcile to the total.",
     )
-    expect(screen.getByText("Your net value is $753,687.87.")).toBeInTheDocument()
+    // The amount sits in its own span, so it can follow the picked currency.
+    expect(screen.getByText((_, node) => node?.tagName === "P" && node.textContent === "Your net value is $753,687.87.")).toBeInTheDocument()
     expect(screen.queryByRole("region", { name: "Your Avana portfolio" })).toBeNull()
   })
 

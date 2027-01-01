@@ -1,0 +1,71 @@
+"use client"
+
+import type { ReactNode } from "react"
+import { useCurrency } from "@/app/lib/currency/use-currency"
+
+type HastNode = { type: string; value?: string; tagName?: string; properties?: Record<string, unknown>; children?: HastNode[] }
+
+/** A dollar amount as an answer writes it: "$1,234.56", "$40.6K", "$1.2 M". Never inside a word or after another "$". */
+const MONEY = /(?<![\w$])\$\s?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?:\s?([KMB])(?![A-Za-z]))?/g
+const SCALE: Record<string, number> = { K: 1e3, M: 1e6, B: 1e9 }
+
+/** The dollar amount a text names, in dollars, or null when it names none. */
+export function moneyValue(text: string): { usd: number; compact: boolean } | null {
+  // Its own copy: a shared global pattern keeps its place between calls.
+  const match = new RegExp(`^(?:${MONEY.source})$`).exec(text)
+  if (!match) return null
+  const amount = Number(match[1]!.replace(/,/g, ""))
+  const scale = match[2] ? SCALE[match[2]]! : 1
+  return Number.isFinite(amount) ? { usd: amount * scale, compact: Boolean(match[2]) } : null
+}
+
+/**
+ * The dollar amounts an answer writes, marked so each shows in the currency the person picked, as the app's cards do;
+ * never inside code or a link.
+ */
+export function moneyWords() {
+  const walk = (node: HastNode) => {
+    if (!node.children || node.tagName === "code" || node.tagName === "pre" || node.tagName === "a") return
+    node.children = node.children.flatMap((child): HastNode[] => {
+      if (child.type !== "text" || !child.value) {
+        walk(child)
+        return [child]
+      }
+      const text = child.value
+      const out: HastNode[] = []
+      let last = 0
+      for (const match of text.matchAll(MONEY)) {
+        const at = match.index!
+        if (at > last) out.push({ type: "text", value: text.slice(last, at) })
+        out.push({ type: "element", tagName: "span", properties: { dataMoney: "usd" }, children: [{ type: "text", value: match[0] }] })
+        last = at + match[0].length
+      }
+      if (!out.length) return [child]
+      if (last < text.length) out.push({ type: "text", value: text.slice(last) })
+      return out
+    })
+  }
+  return walk
+}
+
+const textOf = (node: ReactNode): string =>
+  typeof node === "string" || typeof node === "number"
+    ? String(node)
+    : Array.isArray(node)
+      ? node.map(textOf).join("")
+      : node && typeof node === "object" && "props" in node
+        ? textOf((node as { props: { children?: ReactNode } }).props.children)
+        : ""
+
+/** A dollar amount in an answer: as written in dollars, or in the picked currency at the app's rate. */
+export function AskAIMoney({ children }: { children?: ReactNode }) {
+  const currency = useCurrency()
+  const written = textOf(children)
+  const value = currency.isUsd ? null : moneyValue(written)
+  if (!value) return <span className="whitespace-nowrap">{children}</span>
+  return (
+    <span className="whitespace-nowrap" data-testid="ask-ai-money">
+      {value.compact ? currency.compact(value.usd) : currency.exact(value.usd)}
+    </span>
+  )
+}

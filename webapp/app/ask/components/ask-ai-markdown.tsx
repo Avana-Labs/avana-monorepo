@@ -8,6 +8,7 @@ import { safeAskAIUrl } from "@/convex/lib/askAI/sources"
 import { AskCardIcons, isToken, marketIcons } from "./ask-ai-card"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { AskAIFitTable } from "./ask-ai-fit-table"
+import { AskAIMoney, moneyWords } from "./ask-ai-money"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { currentHref } from "@/app/lib/stored-links"
 import { readActionAddress } from "@/app/lib/action-system/action-words"
@@ -76,8 +77,8 @@ function plainHeadings() {
   return walk
 }
 
-const PLAIN_HEADINGS = [plainHeadings, tokenWords]
-const FADE_WORDS = [plainHeadings, tokenWords, fadeWords]
+const PLAIN_HEADINGS = [plainHeadings, moneyWords, tokenWords]
+const FADE_WORDS = [plainHeadings, moneyWords, tokenWords, fadeWords]
 
 function textOf(node: HastNode | undefined): string {
   if (!node) return ""
@@ -330,9 +331,10 @@ export function tokenWords() {
 const TOKEN_ICON = "inline-flex size-4 text-[7px]"
 
 /** A token an answer names: its icon just before its name (a pair's two icons, overlapping), kept on one line. */
-function TokenWord({ node: _node, children, ...props }: { node?: unknown; children?: ReactNode; "data-token"?: string; "data-pair"?: string } & ComponentProps<"span">) {
+function TokenWord({ node: _node, children, ...props }: { node?: unknown; children?: ReactNode; "data-token"?: string; "data-pair"?: string; "data-money"?: string } & ComponentProps<"span">) {
   const symbol = props["data-token"]
   const pair = props["data-pair"]
+  if (props["data-money"] !== undefined) return <AskAIMoney>{children}</AskAIMoney>
   if (!symbol) return <span {...props}>{children}</span>
   return (
     <span className="whitespace-nowrap" data-testid="ask-ai-token">
@@ -346,7 +348,7 @@ function TokenWord({ node: _node, children, ...props }: { node?: unknown; childr
 }
 
 const TOKEN_COMPONENTS = { ...INLINE_COMPONENTS, span: TokenWord }
-const TOKEN_REHYPE = [tokenWords]
+const TOKEN_REHYPE = [moneyWords, tokenWords]
 
 /** One line of an answer block or a table cell, with each token it names drawn with its icon. */
 const tokenMarkdown = (text: string) => (
