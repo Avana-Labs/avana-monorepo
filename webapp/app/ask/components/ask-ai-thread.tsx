@@ -979,24 +979,11 @@ export function Composer({
         void submit()
       }}
     >
-      {running ? (
-        <div
-          aria-hidden
-          data-testid="ask-ai-working"
-          className="pointer-events-none absolute -top-3.5 left-1/2 z-10 -translate-x-1/2"
-        >
-          <span className="flex items-center rounded-full border border-border bg-card px-2 py-1 shadow-sm">
-            <AskAIWorkingMark />
-          </span>
-        </div>
-      ) : null}
       {mentionAt ? <AskAIMentionPicker options={mentionOptions} active={mentionActive} onPick={pickMention} onHover={setMentionActive} /> : null}
       <ElementComposer className="max-w-none">
-        {/* While an answer is being written, a soft purple light runs round the box (globals.css `.beam-border`). */}
         {/* Images can be dropped anywhere on the box. */}
         <ComposerBar
-          className={`beam-border relative cursor-text ${ASK_AI_COMPOSER_SURFACE} ${thin || line ? ASK_AI_COMPOSER_LINE_PAD : ""}`}
-          data-beam={running ? "on" : undefined}
+          className={`relative cursor-text ${ASK_AI_COMPOSER_SURFACE} ${thin || line ? ASK_AI_COMPOSER_LINE_PAD : ""}`}
           dragActive={dragging}
           onClick={focusComposer}
           onDragOver={(event) => {

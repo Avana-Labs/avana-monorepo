@@ -44,6 +44,16 @@ describe("the question box", () => {
     expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled()
   })
 
+  // While an answer is written the box stays as it is: no light round it and no dots over it, only Stop.
+  it("runs no light round the box and shows no dots over it while an answer is written", () => {
+    render(<Composer running value="" onChange={() => {}} onSend={() => {}} onCancel={() => {}} />)
+    const bar = screen.getByRole("textbox", { name: "Ask Avana a question" }).closest("[data-slot='composer-bar']")!
+    expect(bar).not.toHaveClass("beam-border")
+    expect(bar).not.toHaveAttribute("data-beam")
+    expect(screen.queryByTestId("ask-ai-working")).toBeNull()
+    expect(screen.getByRole("button", { name: "Stop generating" })).toBeInTheDocument()
+  })
+
   // Arabic was typed left to right.
   it("takes its direction from what is typed", () => {
     render(<Composer running={false} value="ما هو معامل الصحة؟" onChange={() => {}} onSend={() => {}} onCancel={() => {}} />)
