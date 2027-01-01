@@ -1472,7 +1472,11 @@ export function AskAIPageClient({
     return () => setAskAIMentionSource(null)
   }, [sandbox])
 
-  const hideAmounts = useOptionalDisplayPreferences()?.showDollarAmounts === false
+  const displayPreferences = useOptionalDisplayPreferences()
+  const hideAmounts = displayPreferences?.showDollarAmounts === false
+  // The app's own figures in an answer (a card's values, a venue table's added columns) are written in the picked
+  // currency, so they are written again when it or its rate changes.
+  const shownCurrency = `${displayPreferences?.currency ?? "USD"}:${displayPreferences?.ratesVersion ?? 0}`
   const persistedMessages = useMemo<ThreadMessage[]>(() => {
     let lastQuestion: string | undefined
     return messageResults.flatMap((message): ThreadMessage[] => {
@@ -1528,7 +1532,7 @@ export function AskAIPageClient({
         ]
       return []
     })
-  }, [feedbackByMessage, feedbackRead, filesByMessage, hideAmounts, imagesByMessage, localFiles, localImages, messageResults, richPartsByMessage])
+  }, [feedbackByMessage, feedbackRead, filesByMessage, hideAmounts, imagesByMessage, localFiles, localImages, messageResults, richPartsByMessage, shownCurrency])
 
   // Chats are always kept: leaving a chat, starting a new one or leaving Ask AI never deletes it, whatever the Memory switch says.
 
@@ -1834,13 +1838,20 @@ export function AskAIPageClient({
   // Resume goes on with the same answer from its last word; a backend without it yet (send shape under 6) asks the
   // question again, as Retry did, and so does a Resume the server refuses.
   const resumeTaken = (liveQuota?.sendShape ?? 0) >= 6
+  // A second press while the first is on its way does nothing: it would fail and ask the question again.
+  const resuming = useRef(false)
   const resumeStopped = useCallback(async () => {
-    if (!stoppedTurn) return
-    if (!resumeTaken) return retryStopped()
+    if (!stoppedTurn || resuming.current) return
+    resuming.current = true
     try {
-      await resumeStoppedTurn({ turnId: stoppedTurn.id })
-    } catch {
-      await retryStopped()
+      if (!resumeTaken) return await retryStopped()
+      try {
+        await resumeStoppedTurn({ turnId: stoppedTurn.id })
+      } catch {
+        await retryStopped()
+      }
+    } finally {
+      resuming.current = false
     }
   }, [resumeStoppedTurn, resumeTaken, retryStopped, stoppedTurn])
 
