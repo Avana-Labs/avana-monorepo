@@ -55,6 +55,13 @@ describe("SwapPageClient", () => {
     expect(screen.getAllByText(/Step 1 of 3/).length).toBeGreaterThan(0)
   })
 
+  // No fee or gas line under the button before an amount: only the room it lands in.
+  it("shows no fee or gas line before an amount", () => {
+    renderSwap()
+    expect(screen.getByTestId("action-cost-slot")).toBeInTheDocument()
+    expect(screen.queryByText(/Avana fee/)).toBeNull()
+  })
+
   it("renders the canonical swap page", () => {
     renderSwap()
 

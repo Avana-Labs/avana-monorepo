@@ -161,7 +161,7 @@ export function SidebarShellPanel({ children, button }: { children: ReactNode; b
           <div className="flex min-h-0 flex-1 flex-col gap-1">
             {children}
             <SidebarShellButton button={button} />
-            {/* The form's fee line under its button; the gas fills in once the form has its action. */}
+            {/* The room for the form's fee line under its button, which shows once there is an amount. */}
             <RestingCostLine />
           </div>
         </div>

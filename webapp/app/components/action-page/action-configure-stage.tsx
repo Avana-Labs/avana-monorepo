@@ -5,6 +5,7 @@ import type { ActionMetricRow, ActionPreviewUi, ActionStage } from "@/app/lib/ac
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
 import { ACTION_INFO_TOOLTIPS } from "@/app/lib/action-system/metric-tooltips"
 import { ActionAmountCard, type ActionAssetOption } from "@/app/components/action-page/action-amount-card"
+import { COST_LINE_SLOT_CLASS } from "@/app/components/action-page/action-cost-line"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
 import { actionVerbLabel, mainButtonState, MAIN_BUTTON_LABELS } from "@/app/lib/action-system/main-button"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
@@ -381,7 +382,7 @@ export function ActionConfigureStage({
   const showStandaloneLeverage = Boolean(onMultiplierChange) && !(homeLayout && showStackedAmount)
   // A blocked/invalid action has no valid projection — the engine returns after === before, so showing the metrics would misrepresent a SAFE, unchanged position.
   const previewBlocked = Boolean(shownPreview && !shownPreview.allowed && shownPreview.blockedReason)
-  // Before any amount or wallet the line still states the fee and the gas, so every action shows both, always: the fee is $0.00 until there is an amount to take it from.
+  // The fee and the gas an action's own rows may leave out: a quoted action always states both.
   const restingCostRows: ActionMetricRow[] = [
     { id: "summary-fee", label: "Avana fee", value: formatActionUsd(0, { exact: true }), tooltip: ACTION_INFO_TOOLTIPS.fee },
     ...(networkCostLabel && networkCostLabel !== NETWORK_COST_UNAVAILABLE
@@ -390,12 +391,11 @@ export function ActionConfigureStage({
   ]
   // Before an entered amount's first quote, no figure is known yet: the line waits empty (its height is held below) rather
   // than reading a fee of $0.00 that turns into the real one a moment later.
-  const detailRows = firstPreviewPending || amountPending
+  // Before an amount (a form that takes one, even one quoted at rest), or with nothing to send ("No fees yet", "Adjust
+  // leverage"), there is no fee or gas line: it lands with the amount's quote, in the slot held below.
+  const awaitingAmount = !amountEntered && (amountRequired ?? (!hideAmountInput && !amountReadOnly))
+  const detailRows = firstPreviewPending || amountPending || !summaryPreview || emptyReason || awaitingAmount
     ? []
-    : !summaryPreview
-    ? networkCost === undefined
-      ? []
-      : restingCostRows
     : claimSummary
       ? claimSummaryRows(summaryPreview)
       : // A blocked action sends nothing: its line states no fee, neither the refused amount's ("Repay debt first" over
@@ -479,9 +479,9 @@ export function ActionConfigureStage({
       ) : null}
 
       {/* Everything read-only, as one line under the button (Swap's pattern): the chevron opens the rows. */}
-      {/* The line's 20px is held from the first render, so nothing below moves when the gas estimate lands. */}
+      {/* The line's height is held from the first render, so nothing below moves when it lands with an amount. */}
       {isConfigureVisibleStage(stage) ? (
-        <div className="min-h-5">
+        <div className={COST_LINE_SLOT_CLASS}>
           {detailRows.length + (detailsMore ? 1 : 0) > 0 ? <ActionDetailsLine rows={detailRows} more={detailsMore} /> : null}
         </div>
       ) : null}

@@ -243,3 +243,55 @@ describe("ActionConfigureStage amount decimals", () => {
     expect(typeInto({ assetSymbol: "USDC", amountUnitLabel: "USD" })).toBe(typed)
   })
 })
+
+// No fee or gas line under the button until there is an amount: its room is held so the button never moves.
+describe("the line under an action's button", () => {
+  afterEach(cleanup)
+  const stage = (amount: string, shown: ActionPreviewUi | null) =>
+    render(
+      <ActionConfigureStage
+        stage="configure"
+        verb="Borrow"
+        amount={amount}
+        onAmountChange={() => undefined}
+        preview={shown}
+        assetSymbol="USDC"
+        networkCost="borrow"
+        onPrimary={() => undefined}
+      />,
+    )
+
+  it("is empty before an amount", () => {
+    stage("", null)
+    expect(screen.queryByText(/Avana fee/)).toBeNull()
+    expect(screen.queryByTestId("action-details-line")).toBeNull()
+  })
+
+  it("is empty before an amount even when the form is quoted at rest", () => {
+    stage("", { ...preview, platformFeeLabel: "$0.00" })
+    expect(screen.queryByText(/Avana fee/)).toBeNull()
+    expect(screen.queryByTestId("action-details-line")).toBeNull()
+  })
+
+  it("is empty while there is nothing to send, quoted or not", () => {
+    render(
+      <ActionConfigureStage
+        stage="configure"
+        verb="Collect"
+        amount=""
+        onAmountChange={() => undefined}
+        preview={{ ...preview, platformFeeLabel: "$0.00" }}
+        emptyReason="No fees yet"
+        networkCost="borrow-claim"
+        hideAmountInput
+        onPrimary={() => undefined}
+      />,
+    )
+    expect(screen.queryByText(/Avana fee/)).toBeNull()
+  })
+
+  it("states the fee once the amount is quoted", () => {
+    stage("100", { ...preview, platformFeeLabel: "$0.10" })
+    expect(screen.getByTestId("action-details-line")).toHaveTextContent("Avana fee")
+  })
+})

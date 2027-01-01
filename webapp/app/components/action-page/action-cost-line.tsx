@@ -2,10 +2,8 @@
 
 import { type ReactNode } from "react"
 import { FuelStation } from "@/app/components/icons"
-import { ACTION_INSET_CLASS } from "@/app/components/action-page/action-surface-tokens"
 import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contracts"
-import { formatActionUsd } from "@/app/lib/action-system/formatters"
-import { NETWORK_COST_UNAVAILABLE, useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
+import { NETWORK_COST_UNAVAILABLE, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 
@@ -94,16 +92,10 @@ export function restingCostAction(product: ActionProduct, kind: ActionKind): Net
   return RESTING_COST[product]?.[kind] ?? null
 }
 
-/** The cost line as a form shows it under its button before any amount (ActionConfigureStage): the fee at $0.00 and the action's gas, in the same 20px slot, so a waiting form has the line from its first paint and nothing moves when the form takes over. */
-export function RestingCostLine({ action }: { action?: NetworkCostAction | null }) {
-  const cost = useNetworkCostLabel(action ?? undefined)
-  return (
-    <div className="min-h-5">
-      <div className={ACTION_INSET_CLASS}>
-        <div className="py-1.5 text-[13px] leading-5 tabular-nums text-foreground">
-          <ActionCostLine fee={formatActionUsd(0, { exact: true })} cost={cost} />
-        </div>
-      </div>
-    </div>
-  )
+/** The room under a form's button before any amount: no fee or gas line until there is an amount, and the line's height held so nothing moves when it lands (ActionConfigureStage's slot). */
+export function RestingCostLine() {
+  return <div aria-hidden className={COST_LINE_SLOT_CLASS} data-testid="action-cost-slot" />
 }
+
+/** The height of the one line under an action's button (its 6px padding on each side of a 20px line). */
+export const COST_LINE_SLOT_CLASS = "min-h-8"

@@ -560,11 +560,4 @@ describe("Deleverage and Close with no position", () => {
     expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Open a position")
     expect(screen.queryByText(/Avana fee/)).toBeNull()
   })
-
-  it("keeps the cost line while there is a position to close", async () => {
-    state.session = sessionWith([position])
-    render(<LoopActionPageClient kind="close" embedded sidebar initialMarketId={market.id} onRequestClose={() => undefined} />)
-    await act(async () => undefined)
-    expect(screen.getAllByText(/Avana fee/).length).toBeGreaterThan(0)
-  })
 })

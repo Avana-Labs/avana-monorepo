@@ -100,7 +100,8 @@ describe("Trade tab waiting forms", () => {
         expect(waiting).toEqual({ ...loaded, button: "Select pool" })
         expect(loaded.button).toBe("Enter amount")
       } else expect(waiting).toEqual(loaded)
-      expect(waiting.costLine).toBe(true)
+      // No fee or gas line before an amount, waiting or loaded.
+      expect(waiting.costLine).toBe(false)
       // Collateral and its amount or share; Collect has the Collateral box alone.
       expect(waiting.boxes).toHaveLength(kind === "claim" ? 1 : 2)
     })

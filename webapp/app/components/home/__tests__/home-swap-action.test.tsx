@@ -136,6 +136,25 @@ it("keeps no second room on /actions/swap, whose page already keeps it", async (
   expect(screen.queryByTestId("swap-pinned-button-room")).toBeNull()
 })
 
+// No fee or gas line under the button before an amount; it lands with the amount in the room held for it.
+it("shows no fee or gas line before an amount", async () => {
+  render(
+    <TransactAccessContext.Provider value="guest">
+      <TokenPricesContext.Provider value={{ eth: 3000, usdc: 1 }}>
+        <HomeSwapAction />
+      </TokenPricesContext.Provider>
+    </TransactAccessContext.Provider>,
+  )
+  expect(screen.getByTestId("action-cost-slot")).toBeInTheDocument()
+  expect(screen.queryByText(/Avana fee/)).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: /^Buy asset/ }))
+  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("option", { name: "USD Coin (USDC)" }))
+  expect(screen.queryByText(/Avana fee/)).toBeNull()
+  fireEvent.change(screen.getByRole("textbox", { name: "Sell" }), { target: { value: "1" } })
+  expect((await screen.findAllByTestId("action-details-closed")).at(-1)).toHaveTextContent("Avana fee")
+  expect(screen.queryByTestId("action-cost-slot")).toBeNull()
+})
+
 // A wrap charges no Avana fee, so its estimate keeps the whole amount and the line reads $0.00.
 it("estimates ETH to WETH one to one with no Avana fee", async () => {
   render(

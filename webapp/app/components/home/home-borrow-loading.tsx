@@ -1,7 +1,7 @@
 "use client"
 
 import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
-import { RestingCostLine, restingCostAction } from "@/app/components/action-page/action-cost-line"
+import { RestingCostLine } from "@/app/components/action-page/action-cost-line"
 import { ActionLeverageRuler } from "@/app/components/action-page/action-leverage-ruler"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
 import { usePendingAmount, usePendingAmountKey, writePendingAmount } from "@/app/components/action-page/pending-amount"
@@ -60,7 +60,7 @@ export function HomeBorrowLoadingPanel({ kind }: { kind: HomeBorrowLoadingKind }
               : { kind: "input" }
         }
       />
-      <RestingCostLine action={restingCostAction("borrow", kind)} />
+      <RestingCostLine />
       {guest ? null : <span className="sr-only">{t("Loading wallet position")}</span>}
     </div>
   )

@@ -7,6 +7,7 @@ import type { ReactNode } from "react"
 
 import { cutDecimals, groupDecimalInput, maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { useAmountInput } from "@/app/components/action-page/use-amount-input"
+import { RestingCostLine } from "@/app/components/action-page/action-cost-line"
 import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-settings"
 import { DEFAULT_SELL_ASSET_ID, defaultSellAssetId } from "@/app/lib/swap-system/default-sell-asset"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
@@ -732,7 +733,10 @@ export function HomeSwapAction({
           </PhonePinnedButtonContext.Provider>
 
           {/* Below the button, so the quote landing never moves it (as on Uniswap). */}
-          {restriction ? (
+          {quoteAmount === null || !(quoteAmount > 0) ? (
+            // Before an amount there is no fee or gas line; its height is held so the button never moves when it lands.
+            <RestingCostLine />
+          ) : restriction ? (
             // An amount the button refuses ("Insufficient ETH") sends nothing: no fee, neither the refused amount's once its quote lands ("Avana fee $15.25") nor a $0.00, as on a refused Earn or Borrow amount.
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
               <ActionCostLine conversion={fallbackConversion} cost={gasCostLabel} />
@@ -751,7 +755,7 @@ export function HomeSwapAction({
               />
             </div>
           ) : (
-            // Before a buy token or an amount: the fee and the gas still show, as on every other action.
+            // An amount before a buy token: the fee at $0.00 and the gas, until the quote lands.
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
               <ActionCostLine fee={exact(0)} cost={gasCostLabel} />
             </div>
