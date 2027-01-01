@@ -87,7 +87,7 @@ describe("answer blocks", () => {
     // The list numbers the steps itself: no drawn dots, no card around them, no other type.
     expect(steps.tagName).toBe("OL")
     expect(steps.className).not.toMatch(/border|rounded|list-none/)
-    expect(steps.querySelector("[aria-hidden], .font-medium, .text-muted-foreground")).toBeNull()
+    expect(steps.querySelector(".bg-brand-soft, .font-medium, .text-muted-foreground")).toBeNull()
     expect(screen.getAllByTestId("ask-ai-step").map((item) => item.textContent)).toEqual(["Open Borrow and pick a pool.", "Pick GHO", "Press Borrow"])
     expect(screen.getAllByTestId("ask-ai-step")[0]!.querySelector("strong")).toHaveTextContent("Open Borrow")
     expect(screen.getByRole("note", { name: "Warning" })).toHaveTextContent("Below 1.0 you can be liquidated.")
@@ -97,8 +97,22 @@ describe("answer blocks", () => {
     render(<AskAIMarkdown text={"```steps\nOpen Earn and pick **USDC**.\nSwap wstETH for GHO in `USDT` mode\nRead [DAI](https://example.com) notes\n```"} />)
     const tokens = screen.getAllByTestId("ask-ai-token")
     expect(tokens.map((token) => token.textContent)).toEqual(["USDC", "wstETH", "GHO"])
-    for (const token of tokens) expect(token.firstElementChild?.tagName).toMatch(/IMG|SPAN/)
     expect(screen.getAllByTestId("ask-ai-step")[0]).toHaveTextContent("Open Earn and pick USDC.")
+  })
+
+  it("put a token's icon in front of it anywhere in an answer, and both icons in front of a pool's pair", () => {
+    const { container } = render(<AskAIMarkdown text={"## How GHO is doing\n\nGHO earns 4% and the USDC / USDT pool pays more; WETH/USDC too.\n\n- Borrow GHO"} />)
+    const tokens = screen.getAllByTestId("ask-ai-token")
+    expect(tokens.map((token) => token.textContent)).toEqual(["GHO", "GHO", "USDC / USDT", "WETH/USDC", "GHO"])
+    const icons = (token: HTMLElement) => token.querySelector("[aria-hidden]")!.children.length
+    expect(tokens.map(icons)).toEqual([1, 1, 2, 2, 1])
+    expect(container.querySelector("h2 [data-testid=ask-ai-token]")).toHaveTextContent("GHO")
+    expect(container.querySelector("p")).toHaveTextContent("GHO earns 4% and the USDC / USDT pool pays more; WETH/USDC too.")
+  })
+
+  it("put token icons in a table's cells", () => {
+    render(<AskAIMarkdown text={"| Pool | Note |\n| --- | --- |\n| USDC / USDT | Pays in GHO |"} />)
+    expect(screen.getAllByTestId("ask-ai-token").map((token) => token.textContent)).toEqual(["USDC / USDT", "GHO"])
   })
 
   it("keep any other fenced block as code", () => {

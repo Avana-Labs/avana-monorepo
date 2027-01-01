@@ -210,7 +210,9 @@ describe("AskAIPageClient rich parts", () => {
     const chart = screen.getByRole("img", { name: "WETH price: $4,321.12" })
     expect(chart).toBeInTheDocument()
     expect(chart.querySelector("path")).not.toBeInTheDocument()
-    expect(screen.getByText("ETH is $4,321.")).toBeInTheDocument()
+    // The sentence carries ETH's icon in front of the name, so it reads across a few elements.
+    expect(screen.getByText((_, element) => element?.tagName === "P" && element.textContent === "ETH is $4,321.")).toBeInTheDocument()
+    expect(screen.getAllByTestId("ask-ai-token")[0]).toHaveTextContent("ETH")
   })
 
   it("renders lending markets (APY + TVL) and drops the redundant lone price row", () => {

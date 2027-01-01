@@ -75,8 +75,8 @@ function plainHeadings() {
   return walk
 }
 
-const PLAIN_HEADINGS = [plainHeadings]
-const FADE_WORDS = [plainHeadings, fadeWords]
+const PLAIN_HEADINGS = [plainHeadings, tokenWords]
+const FADE_WORDS = [plainHeadings, tokenWords, fadeWords]
 
 function textOf(node: HastNode | undefined): string {
   if (!node) return ""
@@ -125,8 +125,7 @@ const withoutCitations = (cell: string) => cell.replace(CELL_CITATION, "").trim(
 
 /** A cell's text with its citations drawn as pills. */
 function TableCellText({ text }: { text: string }) {
-  if (!/\[\d/.test(text)) return <>{text}</>
-  return inlineMarkdown(withCitationLinks(text))
+  return tokenMarkdown(/\[\d/.test(text) ? withCitationLinks(text) : text)
 }
 
 const FIGURE = /^[-+−~≈<>]?\s?[$€£¥]?\s?[-+−]?\d[\d,.\s]*(?:%|[kKmMbB]|x|×|\s?[A-Za-z]{2,6})?$/
@@ -145,7 +144,7 @@ export const holdsLongText = (rows: string[][]): boolean => rows.some((cells) =>
 
 /** A row's name: its market's icons and link when the answer linked the market it names. */
 function TableRowName({ name, href }: { name: string; href?: string }) {
-  if (!href) return <span className="block truncate">{name}</span>
+  if (!href) return <span className="block truncate">{tokenMarkdown(name)}</span>
   return (
     <Link href={href} className="flex min-w-0 items-center gap-2 text-primary underline-offset-2 hover:underline">
       <AskCardIcons symbols={marketIcons(name)} hug />
@@ -279,56 +278,78 @@ const inlineMarkdown = (text: string) => (
   </ReactMarkdown>
 )
 
-/** A word written as a token symbol: two capitals or more ("USDC", "wstETH", "cbBTC"), so "Earn" or "Open" never is. */
-const TOKEN_WORD = /(?<![\w./-])([A-Za-z][A-Za-z0-9]{1,11})(?![\w/-])/g
+/** A word that may be a token symbol; a real one has two capitals or more ("USDC", "wstETH"), so "Earn" never is. */
+const TOKEN_WORD = /(?<![\w.-])[A-Za-z][A-Za-z0-9]{1,11}(?![\w-])/g
+const PAIR_JOIN = /^\s*\/\s*$/
 
-/** The tokens a step names, marked so each is drawn with its icon; never inside code or a link. */
+const tokenSymbol = (word: string) => (word.match(/[A-Z]/g)?.length ?? 0) >= 2 && isToken(word)
+
+/**
+ * The tokens an answer names, marked so each is drawn with its icon in front, and a pool's pair ("USDC / USDT") with
+ * both; never inside code or a link (a market's link draws its own icons).
+ */
 export function tokenWords() {
   const walk = (node: HastNode) => {
-    if (!node.children || node.tagName === "code" || node.tagName === "a") return
+    if (!node.children || node.tagName === "code" || node.tagName === "pre" || node.tagName === "a") return
     node.children = node.children.flatMap((child): HastNode[] => {
       if (child.type !== "text" || !child.value) {
         walk(child)
         return [child]
       }
+      const text = child.value
+      const found = [...text.matchAll(TOKEN_WORD)].filter((match) => tokenSymbol(match[0])).map((match) => ({ at: match.index!, word: match[0] }))
+      if (!found.length) return [child]
       const out: HastNode[] = []
       let last = 0
-      for (const match of child.value.matchAll(TOKEN_WORD)) {
-        const word = match[1]!
-        if ((word.match(/[A-Z]/g)?.length ?? 0) < 2 || !isToken(word)) continue
-        if (match.index! > last) out.push({ type: "text", value: child.value.slice(last, match.index) })
-        out.push({ type: "element", tagName: "span", properties: { dataToken: word }, children: [{ type: "text", value: word }] })
-        last = match.index! + word.length
+      for (let k = 0; k < found.length; k++) {
+        const { at, word } = found[k]!
+        const next = found[k + 1]
+        const joined = next && PAIR_JOIN.test(text.slice(at + word.length, next.at))
+        const end = joined ? next.at + next.word.length : at + word.length
+        if (at > last) out.push({ type: "text", value: text.slice(last, at) })
+        out.push({
+          type: "element",
+          tagName: "span",
+          properties: joined ? { dataToken: word, dataPair: next.word } : { dataToken: word },
+          children: [{ type: "text", value: text.slice(at, end) }],
+        })
+        last = end
+        if (joined) k++
       }
-      if (!out.length) return [child]
-      if (last < child.value.length) out.push({ type: "text", value: child.value.slice(last) })
+      if (last < text.length) out.push({ type: "text", value: text.slice(last) })
       return out
     })
   }
   return walk
 }
 
-/** A token in a step: its icon just before its name, the two kept together on one line. */
-function TokenWord({ node: _node, children, ...props }: { node?: unknown; children?: ReactNode; "data-token"?: string } & ComponentProps<"span">) {
+const TOKEN_ICON = "inline-flex size-4 text-[7px]"
+
+/** A token an answer names: its icon just before its name (a pair's two icons, overlapping), kept on one line. */
+function TokenWord({ node: _node, children, ...props }: { node?: unknown; children?: ReactNode; "data-token"?: string; "data-pair"?: string } & ComponentProps<"span">) {
   const symbol = props["data-token"]
+  const pair = props["data-pair"]
   if (!symbol) return <span {...props}>{children}</span>
   return (
     <span className="whitespace-nowrap" data-testid="ask-ai-token">
-      <ActionTokenIcon symbol={symbol} size="pill" className="me-1 inline-flex size-4 align-[-3px] text-[7px]" />
+      <span className="me-1 inline-flex align-[-3px]" aria-hidden>
+        <ActionTokenIcon symbol={symbol} size="pill" className={cn(TOKEN_ICON, "relative z-10")} />
+        {pair ? <ActionTokenIcon symbol={pair} size="pill" className={cn(TOKEN_ICON, "-ms-1.5")} /> : null}
+      </span>
       {children}
     </span>
   )
 }
 
-const STEP_COMPONENTS = { ...INLINE_COMPONENTS, span: TokenWord }
-const STEP_REHYPE = [tokenWords]
+const TOKEN_COMPONENTS = { ...INLINE_COMPONENTS, span: TokenWord }
+const TOKEN_REHYPE = [tokenWords]
 
-/** A step's line: as any block line, with each token it names drawn with its icon. */
-const stepMarkdown = (text: string) => (
+/** One line of an answer block or a table cell, with each token it names drawn with its icon. */
+const tokenMarkdown = (text: string) => (
   <ReactMarkdown
     remarkPlugins={REMARK_PLUGINS}
-    rehypePlugins={STEP_REHYPE}
-    components={STEP_COMPONENTS}
+    rehypePlugins={TOKEN_REHYPE}
+    components={TOKEN_COMPONENTS}
     allowedElements={["p", "strong", "em", "del", "code", "a", "span"]}
     unwrapDisallowed
   >
@@ -352,7 +373,7 @@ function MarkdownPre({ node }: { node?: unknown }) {
   const code = (node as HastNode | undefined)?.children?.find((child) => child.tagName === "code")
   const classes = code?.properties?.className
   const name = (Array.isArray(classes) ? classes : []).map(String).find((value) => value.startsWith("language-"))?.slice("language-".length)
-  if (isAskAIBlock(name)) return <AskAIAnswerBlock kind={name} text={textOf(code)} inline={name === "steps" ? stepMarkdown : inlineMarkdown} />
+  if (isAskAIBlock(name)) return <AskAIAnswerBlock kind={name} text={textOf(code)} inline={name === "options" ? inlineMarkdown : tokenMarkdown} />
   if (isChartFence(name, textOf(code))) return null
   return <AskAICodeBlock code={textOf(code)} language={name} />
 }
@@ -380,6 +401,7 @@ const COMPONENTS = {
   ...TEXT_BLOCKS,
   a: MarkdownLink,
   img: ({ alt }: { alt?: string }) => <span>{alt}</span>,
+  span: TokenWord,
   pre: MarkdownPre,
   table: ({ node }: { node?: unknown }) => <MarkdownTable node={node as HastNode | undefined} />,
 }
