@@ -25,6 +25,8 @@ import { parkWhileHidden } from "@/app/lib/convex/park-hidden-socket"
 const GUEST_SESSION_ERRORS = {
   unavailable: "Ask AI is temporarily unavailable. Try again in a moment.",
   not_configured: "Ask AI is not set up on this server yet. Contact Avana Support.",
+  // The bot check refused this browser: no Retry, which would be refused the same way. Its words are the server's own.
+  refused: "Ask AI is temporarily unavailable. Try again in a moment.",
 } as const
 type GuestSessionError = keyof typeof GUEST_SESSION_ERRORS
 export const GUEST_SESSION_WAIT_MS = 15_000
@@ -90,6 +92,8 @@ export function AskAIConvexBoundary({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(() => Boolean(askAIConvexClient && !getSiweSession() && !guest))
   const { t } = useTranslation()
   const [error, setError] = useState<GuestSessionError | null>(null)
+  // What the bot check said when it refused this browser, shown as it is.
+  const [refusal, setRefusal] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -108,6 +112,12 @@ export function AskAIConvexBoundary({ children }: { children: ReactNode }) {
       .then(async (response) => {
         // Signed in on the server, not yet on this page: Ask goes on with the wallet once the page has it.
         if (response.status === 409) return
+        if (response.status === 403) {
+          const body = (await response.json().catch(() => null)) as { error?: unknown } | null
+          setRefusal(typeof body?.error === "string" && body.error.trim() ? body.error : null)
+          setError("refused")
+          return
+        }
         if (response.status === 503) {
           const body = (await response.json().catch(() => null)) as { code?: string } | null
           setError(body?.code === "not_configured" ? "not_configured" : "unavailable")
@@ -140,8 +150,8 @@ export function AskAIConvexBoundary({ children }: { children: ReactNode }) {
   if (shownError) {
     return (
       <main className="flex min-h-[50vh] flex-col items-center justify-center gap-4 px-6 text-sm text-muted-foreground">
-        <p role="alert">{t(GUEST_SESSION_ERRORS[shownError])}</p>
-        {shownError === "not_configured" ? null : (
+        <p role="alert">{shownError === "refused" && refusal ? refusal : t(GUEST_SESSION_ERRORS[shownError])}</p>
+        {shownError === "not_configured" || shownError === "refused" ? null : (
           <button
             type="button"
             onClick={() => {
