@@ -2139,6 +2139,8 @@ export function BorrowActionPageClient({
         <ActionConfigureStage
           // A full page on a phone: the action in the one bar pinned to the screen's bottom, as Loop's. The whole position or nothing: its figure is filled by a tap, never typed.
           amountReadOnly={wholePositionPledge}
+          // The whole position's figure waits as a placeholder until the wallet's LP is read and filled in: never "$0.00" first.
+          amountPending={wholePositionPledge && (reading || (pledgeFill !== null && amount !== pledgeFill))}
           networkCost={networkCost}
           stage={stage === "error" ? "configure" : stage}
           verb={descriptor.primaryVerb}

@@ -338,7 +338,7 @@ export function ActionAmountCard({
 
   const amountRow = (
     <div className="mt-1.5 flex items-center justify-between gap-3 max-[360px]:flex-col max-[360px]:items-start">
-      {readOnly ? (
+      {readOnly && !loading ? (
         <div
           ref={fit.containerRef}
           className={cn("relative min-w-0 flex-1 overflow-hidden", holdInputHeight && "flex min-h-10 items-center")}

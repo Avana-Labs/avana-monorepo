@@ -71,6 +71,8 @@ type ActionConfigureStageProps = {
   canGoBack?: boolean
   hideAmountInput?: boolean
   amountReadOnly?: boolean
+  /** The amount is not known yet (a whole position still being read): the figure and its value wait as placeholders, and no fee shows. */
+  amountPending?: boolean
   amountVariant?: "card" | "inset" | "raised"
   amountFooter?: ReactNode
   showBalance?: boolean
@@ -150,9 +152,10 @@ export function ActionConfigureAmountSection({
   inputLabel,
   amountUsdLabel,
   amountUsdLoading = false,
+  amountLoading = false,
   displayAmount,
   allowAssetSwitchWhenReadOnly,
-}: { amountUsdLoading?: boolean } & Pick<
+}: { amountUsdLoading?: boolean; amountLoading?: boolean } & Pick<
   ActionConfigureStageProps,
   | "verb"
   | "amount"
@@ -198,6 +201,7 @@ export function ActionConfigureAmountSection({
       amountDecimals={amountDecimals}
       approxUsdLabel={amountUsdLabel ?? preview?.amountUsdLabel ?? exact(0)}
       usdLoading={amountUsdLoading}
+      loading={amountLoading}
       assetLabel={pillLabel}
       unitLabel={amountUnitLabel}
       footer={amountFooter}
@@ -259,6 +263,7 @@ export function ActionConfigureStage({
   canGoBack = false,
   hideAmountInput = false,
   amountReadOnly = false,
+  amountPending = false,
   amountVariant = "raised",
   hideAssetSelector = false,
   homeLayout = false,
@@ -353,8 +358,8 @@ export function ActionConfigureStage({
         ? primaryLabel
         : gasShort && !blockedReason
           ? STATUS_LINES.insufficient
-          : firstPreviewPending && !blockedReason
-            ? // Held, not clickable, on the action's own words until its first preview lands.
+          : (firstPreviewPending || amountPending) && !blockedReason
+            ? // Held, not clickable, on the action's own words until its first preview (or its amount) lands.
               t(verb)
             : !blockedReason && !isValid && amountEntered && !quotePending
               ? STATUS_LINES.invalidAmount
@@ -380,7 +385,11 @@ export function ActionConfigureStage({
       ? [{ id: "summary-network-cost", label: "Network cost", value: networkCostLabel, tooltip: ACTION_INFO_TOOLTIPS.networkCost }]
       : []),
   ]
-  const detailRows = !summaryPreview
+  // Before an entered amount's first quote, no figure is known yet: the line waits empty (its height is held below) rather
+  // than reading a fee of $0.00 that turns into the real one a moment later.
+  const detailRows = firstPreviewPending || amountPending
+    ? []
+    : !summaryPreview
     ? networkCost === undefined
       ? []
       : restingCostRows
@@ -426,6 +435,9 @@ export function ActionConfigureStage({
           amountUnitLabel={amountUnitLabel}
           inputLabel={inputLabel}
           amountUsdLabel={amountUsdLabel}
+          // An entered amount's value waits for its first quote as a placeholder, never "$0.00" first.
+          amountUsdLoading={firstPreviewPending && amountUsdLabel === undefined}
+          amountLoading={amountPending}
           displayAmount={displayAmount}
           allowAssetSwitchWhenReadOnly={allowAssetSwitchWhenReadOnly}
             />
