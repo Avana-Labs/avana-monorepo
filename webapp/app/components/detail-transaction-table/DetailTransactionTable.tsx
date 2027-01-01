@@ -2,6 +2,7 @@
 
 import type * as React from "react"
 import { Fragment, useEffect, useRef } from "react"
+import { ArrowUpRight } from "@/app/components/icons"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
 import type { DetailTransactionRow } from "@/app/lib/detail-page/transaction-history"
 import { formatRelativeTime } from "@/app/lib/detail-page/transaction-history"
@@ -530,18 +531,35 @@ export function DetailTransactionRows({
                       key={column.id}
                       className={cn(cellClass, "font-data text-[13px] font-normal tabular-nums text-foreground")}
                     >
-                      {row.walletHref ? (
-                        <a
-                          href={row.walletHref}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="block w-full truncate whitespace-nowrap text-foreground underline-offset-2 hover:underline"
-                        >
-                          {walletText}
-                        </a>
-                      ) : (
-                        <span className="block w-full truncate whitespace-nowrap">{walletText}</span>
-                      )}
+                      <div className="flex min-w-0 items-center gap-3">
+                        {row.walletHref ? (
+                          <a
+                            href={row.walletHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block min-w-0 flex-1 truncate whitespace-nowrap text-foreground underline-offset-2 hover:underline"
+                          >
+                            {walletText}
+                          </a>
+                        ) : (
+                          <span className="block min-w-0 flex-1 truncate whitespace-nowrap">{walletText}</span>
+                        )}
+                        {row.explorerHref ? (
+                          // From lg, a mined row's transaction on the explorer, at the row's end; a phone opens the row.
+                          <a
+                            href={row.explorerHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(event) => event.stopPropagation()}
+                            onKeyDown={(event) => event.stopPropagation()}
+                            aria-label={`${row.explorerLabel ?? ""} ${row.txHashShort}`.trim()}
+                            className="hidden shrink-0 items-center gap-0.5 font-sans text-[13px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline lg:inline-flex"
+                          >
+                            {row.explorerLabel}
+                            <ArrowUpRight aria-hidden className="size-3.5" strokeWidth={1.5} />
+                          </a>
+                        ) : null}
+                      </div>
                     </td>
                   )
                 })}
