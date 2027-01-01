@@ -55,6 +55,7 @@ async function typeInto(input: HTMLInputElement, text: string) {
 const CASES: Array<[typed: string, amount: string]> = [
   ["0.5", "0.5"],
   ["0,5", "0.5"],
+  ["1,5", "1.5"],
   ["0.25", "0.25"],
   ["1.000,5", "1000.5"],
   ["1,000.5", "1000.5"],
