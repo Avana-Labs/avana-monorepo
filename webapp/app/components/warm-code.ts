@@ -43,12 +43,45 @@ const idle = () =>
     else window.setTimeout(resolve, 50)
   })
 
+const segmentsOf = (path: string) => path.split("/").filter(Boolean)
+
+// The key of the page code that serves an address, or null: "/earn/sandbox/usdc" is the Earn detail page's.
+export function pageCodeKeyOf(href: string): string | null {
+  // An action's address is its market page's with `?action=`, and the action route serves it.
+  if (/[?&]action=/.test(href)) return null
+  const segments = segmentsOf(href.split(/[?#]/)[0] ?? "")
+  for (const key of Object.keys(PAGE_CODE)) {
+    const pattern = segmentsOf(key)
+    if (pattern.length === segments.length && pattern.every((part, at) => part === "*" || part === segments[at])) return key
+  }
+  return null
+}
+
+/** Starts loading the code of the page a link opens: begun on a hover, focus or touch, it is on its way before the press lands. */
+export function loadPageCode(href: string): void {
+  const key = pageCodeKeyOf(href)
+  if (key) void PAGE_CODE[key]!().catch(() => undefined)
+}
+
+/** The pages a list's rows open: their code goes first, as a row is the likeliest next press there. */
+const ROWS_OPEN: Record<string, readonly string[]> = {
+  "/earn": ["/earn/*/*"],
+  "/borrow": ["/borrow/*/collateral/*/*", "/borrow/*/borrowable/*/*"],
+  "/leverage": ["/leverage/*/*/*"],
+}
+
+/** `parts` with the code of the pages `pathname`'s rows open moved to the front. */
+export function partsFrom(pathname: string, parts: readonly (() => Promise<unknown>)[]): readonly (() => Promise<unknown>)[] {
+  const first = (ROWS_OPEN[pathname] ?? []).map((key) => PAGE_CODE[key]!).filter((part) => parts.includes(part))
+  return first.length === 0 ? parts : [...first, ...parts.filter((part) => !first.includes(part))]
+}
+
 let started = false
 
-export async function warmCode(parts = PARTS): Promise<void> {
+export async function warmCode(parts = PARTS, pathname = ""): Promise<void> {
   if (started) return
   started = true
-  for (const load of parts) {
+  for (const load of partsFrom(pathname, parts)) {
     await idle()
     await load().catch(() => undefined)
   }
