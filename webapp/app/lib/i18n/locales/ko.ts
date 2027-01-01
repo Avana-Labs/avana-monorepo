@@ -3169,6 +3169,7 @@ const dict: TranslationDictionary = {
   "Asset configuration update": "자산 설정 업데이트",
   "Spoke configuration update": "Spoke 설정 업데이트",
   "Market offboarding": "마켓 상장 폐지",
+  "Pool listed": "풀 상장",
   "Collateral risk": "담보 리스크",
   "Reserve status": "리저브 상태",
   "Max liquidation bonus": "최대 청산 보너스",

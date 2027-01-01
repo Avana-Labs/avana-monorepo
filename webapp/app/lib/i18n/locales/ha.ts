@@ -2976,6 +2976,7 @@ const dict: TranslationDictionary = {
   "Asset configuration update": "Sabunta saitin kadara",
   "Spoke configuration update": "Sabunta saitin Spoke",
   "Market offboarding": "Cire kasuwa",
+  "Pool listed": "An jera tafki",
   "Collateral risk": "Haɗarin jingina",
   "Reserve status": "Matsayin reserve",
   "Max liquidation bonus": "Iyakar ladar sayarwar tilas",

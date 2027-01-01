@@ -2976,6 +2976,7 @@ const dict: TranslationDictionary = {
   "Asset configuration update": "Актив конфигурациясынын жаңыртылышы",
   "Spoke configuration update": "Spoke конфигурациясынын жаңыртылышы",
   "Market offboarding": "Рынокту чыгаруу",
+  "Pool listed": "Пул тизмеге кошулду",
   "Collateral risk": "Күрөө тобокели",
   "Reserve status": "Резервдин абалы",
   "Max liquidation bonus": "Макс ликвидация бонусу",

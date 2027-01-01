@@ -2976,6 +2976,7 @@ const dict: TranslationDictionary = {
   "Asset configuration update": "ອັບເດດການຕັ້ງຄ່າຊັບສິນ",
   "Spoke configuration update": "ອັບເດດການຕັ້ງຄ່າ Spoke",
   "Market offboarding": "ການຖອນຕະຫຼາດອອກ",
+  "Pool listed": "ລົງລາຍການພູລ",
   "Collateral risk": "ຄວາມສ່ຽງຫຼັກຊັບຄ້ຳປະກັນ",
   "Reserve status": "ສະຖານະສຳຮອງ",
   "Max liquidation bonus": "ໂບນັດການຊຳລະບັນຊີສູງສຸດ",

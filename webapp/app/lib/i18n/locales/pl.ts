@@ -2976,6 +2976,7 @@ const dict: TranslationDictionary = {
   "Asset configuration update": "Zmiana konfiguracji aktywa",
   "Spoke configuration update": "Zmiana konfiguracji Spoke",
   "Market offboarding": "Wycofanie rynku",
+  "Pool listed": "Pula dodana",
   "Collateral risk": "Ryzyko zabezpieczenia",
   "Reserve status": "Stan rezerwy",
   "Max liquidation bonus": "Maks. bonus likwidacyjny",

@@ -3173,6 +3173,7 @@ const dict: TranslationDictionary = {
   "Asset configuration update": "تحديث إعدادات الأصل",
   "Spoke configuration update": "تحديث إعدادات Spoke",
   "Market offboarding": "إيقاف إدراج السوق",
+  "Pool listed": "إدراج المجمع",
   "Collateral risk": "مخاطر الضمان",
   "Reserve status": "حالة الاحتياطي",
   "Max liquidation bonus": "أقصى مكافأة تصفية",

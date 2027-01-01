@@ -3207,6 +3207,7 @@ const dict: TranslationDictionary = {
   "Asset configuration update": "Pembaruan konfigurasi aset",
   "Spoke configuration update": "Pembaruan konfigurasi Spoke",
   "Market offboarding": "Penghapusan pasar",
+  "Pool listed": "Pool terdaftar",
   "Collateral risk": "Risiko jaminan",
   "Reserve status": "Status cadangan",
   "Max liquidation bonus": "Bonus likuidasi maks",

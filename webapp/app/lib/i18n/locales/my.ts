@@ -2976,6 +2976,7 @@ const dict: TranslationDictionary = {
   "Asset configuration update": "ပိုင်ဆိုင်မှု သတ်မှတ်ချက် ပြင်ဆင်မှု",
   "Spoke configuration update": "Spoke သတ်မှတ်ချက် ပြင်ဆင်မှု",
   "Market offboarding": "စျေးကွက် ဖယ်ရှားခြင်း",
+  "Pool listed": "Pool စာရင်းသွင်းခြင်း",
   "Collateral risk": "အပေါင် အန္တရာယ်",
   "Reserve status": "Reserve အခြေအနေ",
   "Max liquidation bonus": "အများဆုံး အတင်းရောင်းချ ဆုကြေး",

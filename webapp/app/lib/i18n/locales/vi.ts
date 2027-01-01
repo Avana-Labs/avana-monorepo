@@ -2976,6 +2976,7 @@ const dict: TranslationDictionary = {
   "Asset configuration update": "Cập nhật cấu hình tài sản",
   "Spoke configuration update": "Cập nhật cấu hình Spoke",
   "Market offboarding": "Gỡ niêm yết thị trường",
+  "Pool listed": "Niêm yết pool",
   "Collateral risk": "Rủi ro tài sản thế chấp",
   "Reserve status": "Trạng thái reserve",
   "Max liquidation bonus": "Thưởng thanh lý tối đa",

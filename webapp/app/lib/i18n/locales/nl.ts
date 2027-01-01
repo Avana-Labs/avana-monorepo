@@ -3212,6 +3212,7 @@ const dict: TranslationDictionary = {
   "Asset configuration update": "Assetconfiguratie bijgewerkt",
   "Spoke configuration update": "Spoke-configuratie bijgewerkt",
   "Market offboarding": "Markt van de lijst gehaald",
+  "Pool listed": "Pool genoteerd",
   "Collateral risk": "Onderpandrisico",
   "Reserve status": "Reservestatus",
   "Max liquidation bonus": "Max. liquidatiebonus",

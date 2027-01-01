@@ -2976,6 +2976,7 @@ const dict: TranslationDictionary = {
   "Asset configuration update": "Sasisho la mpangilio wa mali",
   "Spoke configuration update": "Sasisho la mpangilio wa Spoke",
   "Market offboarding": "Kuondoa soko",
+  "Pool listed": "Pool imeorodheshwa",
   "Collateral risk": "Hatari ya dhamana",
   "Reserve status": "Hali ya akiba",
   "Max liquidation bonus": "Bonasi ya juu ya ufilisi",

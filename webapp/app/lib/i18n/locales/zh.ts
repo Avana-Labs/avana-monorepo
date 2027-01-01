@@ -3181,6 +3181,7 @@ const dict: TranslationDictionary = {
   "Asset configuration update": "资产配置更新",
   "Spoke configuration update": "Spoke 配置更新",
   "Market offboarding": "市场下架",
+  "Pool listed": "资金池上线",
   "Collateral risk": "抵押品风险",
   "Reserve status": "储备状态",
   "Max liquidation bonus": "最高清算奖励",

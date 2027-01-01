@@ -2976,6 +2976,7 @@ const dict: TranslationDictionary = {
   "Asset configuration update": "עדכון הגדרות נכס",
   "Spoke configuration update": "עדכון הגדרות Spoke",
   "Market offboarding": "הוצאת שוק",
+  "Pool listed": "רישום מאגר",
   "Collateral risk": "סיכון בטוחה",
   "Reserve status": "סטטוס רזרבה",
   "Max liquidation bonus": "בונוס ליקווידציה מקסימלי",

@@ -3201,6 +3201,7 @@ const dict: TranslationDictionary = {
   "Asset configuration update": "資産設定の更新",
   "Spoke configuration update": "Spoke 設定の更新",
   "Market offboarding": "マーケットの上場廃止",
+  "Pool listed": "プール上場",
   "Collateral risk": "担保リスク",
   "Reserve status": "リザーブの状態",
   "Max liquidation bonus": "最大清算ボーナス",

@@ -2976,6 +2976,7 @@ const dict: TranslationDictionary = {
   "Asset configuration update": "อัปเดตการตั้งค่าสินทรัพย์",
   "Spoke configuration update": "อัปเดตการตั้งค่า Spoke",
   "Market offboarding": "การนำตลาดออก",
+  "Pool listed": "ลิสต์พูล",
   "Collateral risk": "ความเสี่ยงหลักประกัน",
   "Reserve status": "สถานะทุนสำรอง",
   "Max liquidation bonus": "โบนัสการชำระบัญชีสูงสุด",
