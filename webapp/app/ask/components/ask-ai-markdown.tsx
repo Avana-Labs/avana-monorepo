@@ -1,6 +1,6 @@
 "use client"
 
-import { memo, useMemo, type ReactNode } from "react"
+import { createElement, memo, useMemo, type ReactNode } from "react"
 import Link from "next/link"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
@@ -239,7 +239,7 @@ type TextBlockProps = { node?: unknown; children?: ReactNode }
 /** A block of text that takes its own direction from its words: an Arabic or Hebrew answer reads right to left, an English one left to right. */
 const directed = <Tag extends "p" | "li" | "ul" | "ol" | "h1" | "h2" | "h3" | "h4" | "blockquote">(Tag: Tag) =>
   function DirectedBlock({ node: _node, ...props }: TextBlockProps) {
-    return <Tag dir="auto" {...props} />
+    return createElement(Tag, { dir: "auto", ...props })
   }
 const TEXT_BLOCKS = {
   p: directed("p"),
