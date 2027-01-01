@@ -407,6 +407,8 @@ export function BorrowActionPageClient({
         : debtPositions.filter((position) => debtMatchesAsset(session.state, position.assetId, initialAssetId))
       const inMarket = initialMarketId ? ofAsset.find((position) => position.marketId === initialMarketId) : undefined
       if (inMarket ?? ofAsset[0]) return inMarket ?? ofAsset[0]!
+      // An asset's own page repays only that asset: another token's debt is never shown as its outstanding debt.
+      if (sidebar) return null
     }
     if (initialMarketId) {
       return (
@@ -433,6 +435,7 @@ export function BorrowActionPageClient({
     marketId,
     resolvedInitialAsset,
     session.state.markets,
+    sidebar,
   ])
 
   // A linked or kept market stands only while the wallet holds something there the action can use (or the page is that pool's own); otherwise the wallet's largest account does, never a market it holds nothing in.

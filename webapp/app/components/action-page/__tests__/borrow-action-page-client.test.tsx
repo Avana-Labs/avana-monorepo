@@ -276,6 +276,32 @@ describe("Borrow in an Ask AI card with nothing pledged", () => {
   })
 })
 
+// An asset's page repays that asset: a debt in another token on the same pool is never its "Outstanding debt".
+describe("Repay on an asset's page", () => {
+  function debtAndOther() {
+    state.mode = "sandbox"
+    const borrowState = sandboxBorrowState()
+    const debt = borrowState.accounts[state.wallet]!.debtPositions[0]!
+    const owed = new Set(borrowState.accounts[state.wallet]!.debtPositions.map((position) => position.assetId))
+    const other = borrowState.markets[debt.marketId!]!.relations.supportedBorrowAssetIds.find((id) => !owed.has(id))!
+    state.session = sandboxSession(borrowState)
+    return { debt, other }
+  }
+
+  it("shows no debt for an asset the wallet does not owe", async () => {
+    const { debt, other } = debtAndOther()
+    render(<BorrowActionPageClient kind="repay" embedded sidebar initialMarketId={debt.marketId} initialAssetId={other} closeHref="/borrow" />)
+    await act(async () => undefined)
+    expect(screen.queryByText(/Outstanding debt/)).toBeNull()
+  })
+
+  it("shows the debt of the asset it owes", async () => {
+    const { debt } = debtAndOther()
+    render(<BorrowActionPageClient kind="repay" embedded sidebar initialMarketId={debt.marketId} initialAssetId={debt.assetId} closeHref="/borrow" />)
+    expect(await screen.findByText(/Outstanding debt/)).toBeInTheDocument()
+  })
+})
+
 /** The wallet's largest Borrow account, as Portfolio reads it. */
 function largestAccount(borrowState: BorrowSystemState) {
   const [largest] = [...buildPortfolioBorrowData(borrowState, state.wallet).collateralPositions]
