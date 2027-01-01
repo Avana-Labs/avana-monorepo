@@ -109,6 +109,14 @@ describe("an action request gets one or two everyday sentences, never a paragrap
     expect(MARKET_RATES_NOTE).toMatch(/small markdown table, one row a market/)
     expect(MARKET_RATES_NOTE).toMatch(/When the answer is one market .* no table/)
   })
+
+  // Asked "in a table", an answer gave bold names over label lines; headings came numbered ("4. Main risks").
+  it("asks for a real markdown table when one is asked for or things are compared, and plain headings", () => {
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/When the user asks for a table, or compares two or more things .* a real markdown table: a header row/)
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/Never stand in for a table with bold names over label lines/)
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/never numbered \("## Main risks", never "## 4\. Main risks"\)/)
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toContain("A table you write yourself is fine.")
+  })
 })
 
 describe("the best stablecoin loop is read over every loop, whatever token it borrows", () => {
