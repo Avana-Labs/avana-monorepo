@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { buildContentSecurityPolicy } from "@/lib/content-security-policy.mjs"
-import { isUnknownMarketPath, sepoliaAddressToLookUp } from "@/app/lib/market-address/unknown-market-path"
+import { isUnknownMarketPath, leveragePairPage, sepoliaAddressToLookUp } from "@/app/lib/market-address/unknown-market-path"
 
 /** A shared chat's address whose token no link has (app/share/[token]: 48 hex digits). */
 const isMalformedShareLink = (pathname: string) => /^\/share\/[^/]+\/?$/.test(pathname) && !/^\/share\/[0-9a-f]{48}\/?$/.test(pathname)
@@ -38,6 +38,9 @@ export async function proxy(request: NextRequest) {
 
   // An address that names no market or chat is served by the 404 page, with its 404 status.
   const { pathname, search } = request.nextUrl
+  // A Leverage pair's address without its debt opens the pair's page.
+  const pairPage = leveragePairPage(pathname, search)
+  if (pairPage) return NextResponse.redirect(new URL(pairPage, request.url))
   const unknown =
     isUnknownMarketPath(pathname, search) || isMalformedShareLink(pathname) || (await sepoliaListsNoMarketAt(request, pathname, search))
   const response = unknown

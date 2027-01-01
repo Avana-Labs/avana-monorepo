@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { NextRequest } from "next/server"
-import { isUnknownMarketPath, sepoliaAddressToLookUp } from "../unknown-market-path"
+import { isUnknownMarketPath, leveragePairPage, sepoliaAddressToLookUp } from "../unknown-market-path"
 import { SANDBOX_MARKET_ADDRESSES } from "../sandbox-addresses"
 import { SEPOLIA_MARKET_ADDRESSES } from "../sepolia-addresses"
 import { proxy } from "@/proxy"
@@ -90,5 +90,28 @@ describe("isUnknownMarketPath", () => {
       await proxy(new NextRequest(`https://app.example${SEPOLIA_MARKET_ADDRESSES[0]!.path}`))
       expect(fetch).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe("leveragePairPage", () => {
+  it("opens a Leverage pair's page from its address without a debt, or with a debt it is not lent in", () => {
+    expect(leveragePairPage("/leverage/sepolia/uniswap-v4-loop-stable/gho-usdc")).toBe("/leverage/sepolia/uniswap-v4-loop-stable/gho-usdc?borrow=gho")
+    expect(leveragePairPage("/leverage/sepolia/uniswap-v4-loop-stable/gho-usdc", "?borrow=usdc")).toBe(
+      "/leverage/sepolia/uniswap-v4-loop-stable/gho-usdc?borrow=gho",
+    )
+    expect(leveragePairPage("/leverage/sandbox/uniswap-v4-loop-stable/usdc-usdt")).toBe("/leverage/sandbox/uniswap-v4-loop-stable/usdc-usdt?borrow=usdt")
+  })
+
+  it("leaves a listed address, an action address and an unknown pair alone", () => {
+    expect(leveragePairPage("/leverage/sepolia/uniswap-v4-loop-stable/gho-usdc", "?borrow=GHO")).toBeNull()
+    expect(leveragePairPage("/leverage/sepolia/uniswap-v4-loop-stable/zzz-usdc")).toBeNull()
+    expect(leveragePairPage("/leverage/eth-usdt/open/2")).toBeNull()
+    expect(leveragePairPage("/leverage")).toBeNull()
+  })
+
+  it("is answered by the proxy with a redirect", async () => {
+    const response = await proxy(new NextRequest("https://app.example/leverage/sepolia/uniswap-v4-loop-stable/gho-usdc"))
+    expect(response.status).toBe(307)
+    expect(response.headers.get("location")).toBe("https://app.example/leverage/sepolia/uniswap-v4-loop-stable/gho-usdc?borrow=gho")
   })
 })
