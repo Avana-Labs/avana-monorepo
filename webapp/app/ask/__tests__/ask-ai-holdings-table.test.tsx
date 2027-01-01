@@ -127,6 +127,15 @@ describe("the holdings card on screen", () => {
     expect(within(rows[0]!).getByRole("link")).toHaveAttribute("href", actionPagePath("lend", "withdraw", { market: "GHO", ...RETURN }))
   })
 
+  it("on a phone, draws a pool as its two tokens one above the other, whole, with no grey line under them", () => {
+    mockPhone(true)
+    render(<AskAIFinancialResultCard result={card} />)
+    const pairs = screen.getAllByTestId("ask-ai-holding-pair")
+    expect(pairs.length).toBeGreaterThan(0)
+    for (const pair of pairs) expect(pair.children).toHaveLength(2)
+    expect(screen.queryByText("Collateral · Uniswap v3")).toBeNull()
+  })
+
   it("gives a wallet token Earn takes its Earn APY, and its row deposits it, as the Wallet tab", () => {
     mockPhone(false)
     lend.markets = { "usdt-core": { status: "active", asset: { symbol: "USDT" }, supplyApy: 0.0512, riskPremiumApy: null } }

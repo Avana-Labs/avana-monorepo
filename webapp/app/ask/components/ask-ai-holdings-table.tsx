@@ -36,6 +36,8 @@ type HoldingFacts = {
   id: string
   icons?: string[]
   title: string
+  /** A pool's two tokens, as the Portfolio names it ("AURA / WETH", never the pool's "80/20 AURA / WETH"). */
+  pair?: [string, string]
   subtitle: string
   apy: string
   premium?: number
@@ -55,12 +57,16 @@ function useHoldingFacts(rows: readonly AskAIResultRow[]): { facts: HoldingFacts
     const [head = "", ...rest] = type.split(" · ")
     // "Smart Leverage · WETH / wstETH" leads with its pair, its kind joining the grey line, as the Leverage tab's rows.
     const named = name.split(" · ")
-    const title = named.at(-1) ?? name
+    const pairName = named.at(-1) ?? name
+    const [first, second] = row.icons ?? []
+    const pair: [string, string] | undefined = first && second && pairName.includes("/") ? [first, second] : undefined
+    const title = pair ? `${pair[0]} / ${pair[1]}` : pairName
     const kind = named.length > 1 ? named.slice(0, -1).join(" · ") : t(head)
     const base: HoldingFacts = {
       id: row.id,
       icons: row.icons,
       title,
+      ...(pair ? { pair } : {}),
       subtitle: [kind, ...rest].join(" · "),
       apy,
       premium: row.premiums?.[2],
@@ -180,8 +186,18 @@ function PhoneHoldings({ facts }: { facts: readonly HoldingFacts[] }) {
           href={row.href}
           linkLabel={row.title}
           icon={<HoldingIcon symbols={row.icons} />}
-          title={<span title={row.title}>{row.title}</span>}
-          subtitle={row.subtitle}
+          // A pool on a phone: its two tokens one above the other, whole, with no grey line under them (the name column is too narrow for both).
+          title={
+            row.pair ? (
+              <span title={row.title} data-testid="ask-ai-holding-pair">
+                <span className="block truncate">{row.pair[0]}</span>
+                <span className="block truncate">{row.pair[1]}</span>
+              </span>
+            ) : (
+              <span title={row.title}>{row.title}</span>
+            )
+          }
+          subtitle={row.pair ? null : row.subtitle}
           cells={[
             <AccountFigure key="apy" value={row.apy} caption={row.apy !== DASH && row.premium !== undefined ? depositPremium(row.premium) : undefined} />,
             <AccountFigure key="balance" value={row.balance} />,
