@@ -42,29 +42,42 @@ export function Sources({ sources, open, onOpenChange, className }: SourcesProps
       </CollapsibleTrigger>
       <CollapsibleContent className={cn(collapsePanel, "outline-none")}>
         <div className="grid grid-cols-2 gap-2 pt-2.5">
-          {sources.map((source) => (
-            <a
-              key={`${source.domain}:${source.title}:${source.locator ?? ""}`}
-              href={source.url}
-              target={source.url ? "_blank" : undefined}
-              rel={source.url ? "noreferrer" : undefined}
-              className={cn(paper, "flex flex-col gap-1.5 rounded-2xl p-3 transition-transform hover:-translate-y-px")}
-            >
-              <div className="flex items-center gap-1.5">
-                <span className="bg-foreground/[0.06] text-foreground/45 flex size-4 shrink-0 items-center justify-center rounded text-[9px] font-medium">
-                  {source.n ?? source.domain.charAt(0).toUpperCase()}
+          {sources.map((source) => {
+            const key = `${source.domain}:${source.title}:${source.locator ?? ""}`
+            const body = (
+              <>
+                <div className="flex items-center gap-1.5">
+                  <span className="bg-foreground/[0.06] text-foreground/45 flex size-4 shrink-0 items-center justify-center rounded text-[9px] font-medium">
+                    {source.n ?? source.domain.charAt(0).toUpperCase()}
+                  </span>
+                  <span className={cn(mono, "text-foreground/40 truncate")}>{source.domain}</span>
+                </div>
+                <span className="text-foreground/90 line-clamp-2 text-[13px] leading-snug font-medium">
+                  {source.title}
                 </span>
-                <span className={cn(mono, "text-foreground/40 truncate")}>{source.domain}</span>
+                {source.locator ? <span className="text-foreground/50 text-xs">{source.locator}</span> : null}
+                {source.version ? (
+                  <span className={cn(mono, "text-foreground/35 text-[10px]")}>{source.version}</span>
+                ) : null}
+              </>
+            )
+            // A source with no address is a card, never a link that goes nowhere.
+            return source.url ? (
+              <a
+                key={key}
+                href={source.url}
+                target="_blank"
+                rel="noreferrer"
+                className={cn(paper, "flex flex-col gap-1.5 rounded-2xl p-3 transition-transform hover:-translate-y-px")}
+              >
+                {body}
+              </a>
+            ) : (
+              <div key={key} className={cn(paper, "flex flex-col gap-1.5 rounded-2xl p-3")} data-testid="source-card">
+                {body}
               </div>
-              <span className="text-foreground/90 line-clamp-2 text-[13px] leading-snug font-medium">
-                {source.title}
-              </span>
-              {source.locator ? <span className="text-foreground/50 text-xs">{source.locator}</span> : null}
-              {source.version ? (
-                <span className={cn(mono, "text-foreground/35 text-[10px]")}>{source.version}</span>
-              ) : null}
-            </a>
-          ))}
+            )
+          })}
         </div>
       </CollapsibleContent>
     </Collapsible>
