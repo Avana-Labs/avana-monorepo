@@ -307,7 +307,7 @@ export type VoiceInput = {
   finishing: boolean
   error: VoiceError | null
   wave: number[]
-  /** `quiet`: opened by the app to hear a yes or no, so silence is not an error. */
+  /** Opens the mic, from a press on the mic button only: one the app asks for by itself (`quiet`) is refused. */
   start: (options?: { quiet?: boolean }) => Promise<void>
   /**
    * Stops and keeps the words; resolves with the input's text once the last words are in: at most POLISH_TIMEOUT_MS,
@@ -399,9 +399,9 @@ export function useVoiceInput({
   }, [recording])
 
   const start = useCallback(async (options?: { quiet?: boolean }) => {
-    if (session.current || opening.current) return
+    // Nothing is heard unasked: the mic never opens by itself, as for the answer to a card.
+    if (options?.quiet || session.current || opening.current) return
     opening.current = true
-    const quiet = Boolean(options?.quiet)
     setError(null)
     let mic: MediaStream
     try {
@@ -513,8 +513,7 @@ export function useVoiceInput({
     let recognition: Recognition | null = null
     /** No words came from the browser or the server: silence, or the failure that stopped them. */
     const noWords = () => {
-      if (wroteAny || lastDictation.current !== draft || draft.sent) return
-      if (!quiet || (failed && failed !== "silent")) setError(failed ?? "silent")
+      if (!wroteAny && lastDictation.current === draft && !draft.sent) setError(failed ?? "silent")
     }
 
     const unwritten = () => wordsAfter(spoken, assigned)
@@ -684,7 +683,7 @@ export function useVoiceInput({
 
     // The browser's words go in at once, but it mishears names and drops words: each phrase of the recording is
     // rewritten by the server's speech model.
-    if (typeof MediaRecorder !== "undefined" && (!Speech || (!quiet && askAIBackendClient()))) {
+    if (typeof MediaRecorder !== "undefined" && (!Speech || askAIBackendClient())) {
       const dictation = dictationId()
       /** When each part ended: a yes in it acts only if nothing was said after it. */
       const cutAt = new Map<number, number>()
@@ -766,9 +765,8 @@ export function useVoiceInput({
         answerTimer = setTimeout(() => void session.current?.stop(), ANSWER_SETTLE_MS)
         return
       }
-      // A phrase ended: the server writes it while the next one is recorded. Opened for a yes, or with no server,
-      // the browser's own words go in.
-      if (final && !quiet) {
+      // A phrase ended: the server writes it while the next one is recorded. With no server the browser's own words go in.
+      if (final) {
         if (tape) tape.cut(MIN_PART_MS)
         else {
           const words = unwritten()
@@ -813,11 +811,6 @@ export function useVoiceInput({
     }
     engine.onend = () => {
       if (over) return
-      // Opened to hear a yes or no: one session, and silence is no answer.
-      if (quiet) {
-        over = "kept"
-        return void settle()
-      }
       // The browser closed its session in a pause, not the person: keep the words and keep listening.
       if (failed && failed !== "silent") return withoutEngine()
       earlier = spoken

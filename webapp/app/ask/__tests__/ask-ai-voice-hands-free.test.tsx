@@ -57,7 +57,7 @@ vi.mock("@/app/components/action-page/action-page-client", () => ({ ActionPageCl
 import { AskAIActionProposal, confirmThroughCard } from "../components/ask-ai-action-proposal"
 import { preloadAskAIActionForms } from "../components/ask-ai-lazy"
 import { Composer } from "../components/ask-ai-thread"
-import { ASK_AI_PENDING_PROPOSAL, answerPendingProposal, yesNoAnswer } from "../components/ask-ai-voice"
+import { ASK_AI_PENDING_PROPOSAL, ASK_AI_PROPOSAL_PENDING_EVENT, answerPendingProposal, yesNoAnswer } from "../components/ask-ai-voice"
 
 // Fetched ahead in the app; the tests draw the loaded parts.
 await preloadAskAIActionForms()
@@ -244,6 +244,24 @@ describe("the box after the stop", () => {
     expect(input().value).toBe("show my GHO rate")
     expect(input().parentElement!.className).not.toContain("mb-11")
     expect(input().parentElement!.className).not.toContain("hidden")
+  })
+})
+
+describe("the mic opens only from its button", () => {
+  it("a card after a spoken question does not open the mic by itself", async () => {
+    const getUserMedia = navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>
+    render(<Chat onSend={() => {}} />)
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+    act(() => FakeRecognition.last.hear("deposit 1 GHO"))
+    await act(async () => fireEvent.click(screen.getByLabelText("Send message")))
+    expect(getUserMedia).toHaveBeenCalledTimes(1)
+    // The answer's action card starts waiting for a yes or no.
+    await act(async () => void window.dispatchEvent(new Event(ASK_AI_PROPOSAL_PENDING_EVENT)))
+    await act(async () => void vi.advanceTimersByTime(1000))
+    expect(getUserMedia).toHaveBeenCalledTimes(1)
+    expect(FakeRecognition.all).toHaveLength(1)
+    expect(screen.queryByTestId("ask-ai-voice-stop")).toBeNull()
+    expect(screen.getByTestId("ask-ai-mic")).toBeTruthy()
   })
 })
 
