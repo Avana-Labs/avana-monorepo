@@ -148,6 +148,10 @@ export function searchAvanaKnowledge(query: string, limit: number = ASK_AI_CONFI
   return runAvanaKnowledgeSearch(async () => searchAvanaCorpus(query, limit))
 }
 
+/** The docs live on avana.cc: a passage's page path ("/faq") becomes the page's address, so its source links and the answer can cite it. */
+const DOCS_ORIGIN = "https://avana.cc"
+const docsUrl = (path: string | undefined) => (path?.startsWith("/") ? `${DOCS_ORIGIN}${path}` : path)
+
 export async function runAvanaKnowledgeSearch(search: () => Promise<AvanaSearchResult>) {
   try {
     const result = await search()
@@ -165,7 +169,7 @@ export async function runAvanaKnowledgeSearch(search: () => Promise<AvanaSearchR
         domain: "avana",
         title: entry.metadata?.sourceTitle ?? entry.title ?? "Avana documentation",
         locator: entry.text.split("\n", 1)[0],
-        url: entry.metadata?.sourceUrl,
+        url: docsUrl(entry.metadata?.sourceUrl),
         kind: entry.metadata?.sourceKind,
         version: entry.metadata?.version,
       })),

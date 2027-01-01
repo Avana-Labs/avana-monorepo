@@ -8,6 +8,7 @@ import { routeAskAITurn } from "../../convex/lib/askAI/domainGate"
 import { asksSafestLp } from "../../convex/lib/askAI/moneyWords"
 import { loopProposal } from "../../convex/lib/askAI/pledge"
 import { pageMarketsAnswer, type SandboxSnapshot } from "../../convex/lib/askAI/sandboxSnapshot"
+import { listedMarkets } from "../../convex/askAITools"
 
 type Rows = Parameters<typeof pageMarketsAnswer>[0]
 const lp = (collateral: string, spoke: string, maxLtvPct: number, liquidationThresholdPct: number, riskPremiumPct: number, borrowApyPct: number) => ({
@@ -80,5 +81,19 @@ describe("a card is one its network's form can run", () => {
     expect(sellsGasEth(ask, true)).toBe(false)
     expect(sellsGasEth({ type: "swap", from: "weth" }, false)).toBe(false)
     expect(forNetwork(proposeSwap({ from: "eth", to: "usdc", amount: "0.02" }), false)).toEqual({ proposed: false, message: ETH_SELL_REFUSED })
+  })
+})
+
+// On Sepolia it could not say whether a market exists: it only had the rows the question matched.
+describe("the markets a network lists", () => {
+  it("names every market by page, each once", () => {
+    const listed = listedMarkets([
+      { scope: "lend", name: "USDC", symbol: "USDC" },
+      { scope: "lend", name: "USDC", symbol: "USDC" },
+      { scope: "pool", name: "WETH/USDC", symbol: "WETH/USDC" },
+      { scope: "asset", name: "GHO", symbol: "GHO" },
+      { scope: "multiply", name: "USDT / WETH", symbol: "USDT / WETH" },
+    ])
+    expect(listed).toEqual({ earn: ["USDC"], borrowAgainstLps: ["WETH/USDC"], leverage: ["USDT / WETH"] })
   })
 })
