@@ -33,7 +33,7 @@ export function SharedChat({ title, sharedAt, messages }: { title: string; share
             const { quotes, body } = splitAskAIQuotes(message.text)
             return (
               <div key={index} className="flex flex-col items-end gap-2" data-testid="shared-question">
-                <div className="flex max-w-[85%] flex-col gap-2 whitespace-pre-wrap rounded-2xl bg-muted px-4 py-3 [overflow-wrap:anywhere] md:max-w-[75%]">
+                <div dir="auto" className="flex max-w-[85%] flex-col gap-2 whitespace-pre-wrap rounded-2xl bg-muted px-4 py-3 [overflow-wrap:anywhere] md:max-w-[75%]">
                   {quotes.map((quote, at) => (
                     <AskAIQuoteBlock key={at} text={quote} />
                   ))}

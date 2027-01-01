@@ -134,7 +134,7 @@ function OptionsBlock({ lines, inline }: { lines: string[]; inline: (text: strin
   const { t } = useTranslation()
   const { onPick } = useContext(AskAIAnswerContext)
   return (
-    <div role="group" aria-label={t("Which did you mean?")} className="my-3.5 flex flex-wrap gap-2" data-testid="ask-ai-options">
+    <div role="group" dir="auto" aria-label={t("Which did you mean?")} className="my-3.5 flex flex-wrap gap-2" data-testid="ask-ai-options">
       {lines.map((line) => {
         const plain = line.replace(/\*\*|__|`/g, "")
         return (
@@ -159,16 +159,17 @@ function OptionsBlock({ lines, inline }: { lines: string[]; inline: (text: strin
 /** A how-to: numbered steps in the quiet card frame. */
 function StepsBlock({ lines, inline }: { lines: string[]; inline: (text: string) => ReactNode }) {
   return (
-    <ol className="my-3.5 flex list-none flex-col gap-2.5 rounded-radius-xl border border-border bg-background px-4 py-3.5 !pl-4" data-testid="ask-ai-steps">
+    // dir="auto": an Arabic or Hebrew how-to reads right to left, its numbers on the right.
+    <ol dir="auto" className="my-3.5 flex list-none flex-col gap-2.5 rounded-radius-xl border border-border bg-background px-4 py-3.5 !ps-4" data-testid="ask-ai-steps">
       {lines.map((line, index) => (
-        <li key={`${index}-${line}`} className="!my-0 flex items-start gap-3 !pl-0 text-[15px] leading-6 md:text-[16px] md:leading-[26px]">
+        <li key={`${index}-${line}`} className="!my-0 flex items-start gap-3 !ps-0 text-[15px] leading-6 md:text-[16px] md:leading-[26px]">
           <span
             aria-hidden
             className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-border text-[11px] font-medium tabular-nums text-muted-foreground md:mt-[3px]"
           >
             {index + 1}
           </span>
-          <span className="min-w-0">{inline(line)}</span>
+          <span dir="auto" className="min-w-0">{inline(line)}</span>
         </li>
       ))}
     </ol>
@@ -179,9 +180,9 @@ function StepsBlock({ lines, inline }: { lines: string[]; inline: (text: string)
 function WarningBlock({ lines, inline }: { lines: string[]; inline: (text: string) => ReactNode }) {
   const { t } = useTranslation()
   return (
-    <div role="note" aria-label={t("Warning")} className="my-3.5 flex items-start gap-2.5 rounded-radius-xl border border-warning/40 bg-warning/10 px-3.5 py-3 text-[14px] leading-[22px]" data-testid="ask-ai-warning">
+    <div role="note" dir="auto" aria-label={t("Warning")} className="my-3.5 flex items-start gap-2.5 rounded-radius-xl border border-warning/40 bg-warning/10 px-3.5 py-3 text-[14px] leading-[22px]" data-testid="ask-ai-warning">
       <TriangleAlert className="mt-[3px] size-4 shrink-0 text-warning" aria-hidden />
-      <div className="min-w-0">{lines.map((line, index) => <p key={index} className="!my-0">{inline(line)}</p>)}</div>
+      <div className="min-w-0">{lines.map((line, index) => <p key={index} dir="auto" className="!my-0">{inline(line)}</p>)}</div>
     </div>
   )
 }

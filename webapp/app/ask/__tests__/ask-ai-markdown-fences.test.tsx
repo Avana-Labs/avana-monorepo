@@ -51,3 +51,15 @@ describe("a table the reply writes", () => {
     expect(screen.getAllByRole("cell")).toHaveLength(4)
   })
 })
+
+// Arabic was drawn left to right: the input, the bubble, the paragraphs and the steps.
+describe("an answer's direction", () => {
+  it("comes from each block's own words", () => {
+    const { container } = render(<AskAIMarkdown text={"مرحبا بك في Avana\n\n- أول\n- ثاني\n\n```steps\nافتح السوق\nأودع\n```"} />)
+    expect(container.querySelector(".aui-md")).toHaveAttribute("dir", "auto")
+    expect(container.querySelector("p")).toHaveAttribute("dir", "auto")
+    expect(container.querySelector("ul")).toHaveAttribute("dir", "auto")
+    expect(container.querySelector("li")).toHaveAttribute("dir", "auto")
+    expect(screen.getByTestId("ask-ai-steps")).toHaveAttribute("dir", "auto")
+  })
+})

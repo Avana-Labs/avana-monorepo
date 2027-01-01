@@ -267,6 +267,7 @@ function UserBubbleText({ text }: { text: string }) {
           folded && "overflow-hidden [mask-image:linear-gradient(to_bottom,black_55%,transparent)]",
         )}
         style={folded ? { maxHeight: USER_CLAMP_PX } : undefined}
+        dir="auto"
         data-testid="ask-ai-user-text"
       >
         {text}
@@ -1020,6 +1021,8 @@ export function Composer({
             }}
             aria-label={t("Ask Avana a question")}
             aria-autocomplete="list"
+            // An Arabic or Hebrew question is typed right to left, whatever the app's language.
+            dir="auto"
             onBlur={() => setMentionAt(null)}
             placeholder={
               disabled
