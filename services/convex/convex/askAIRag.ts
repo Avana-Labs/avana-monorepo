@@ -86,6 +86,12 @@ const TOPIC_WORDS: ReadonlyArray<{ english: string[]; words: string[]; inside?: 
     inside: ["thế chấp", "借款", "借贷", "借貸", "贷款", "貸款", "抵押", "担保", "擔保", "借入", "借り", "대출", "담보", "اقتراض", "قرض", "ضمان", "उधार", "ऋण", "जमानत", "กู้", "ค้ำประกัน"],
   },
   {
+    // The docs call it Leverage: "how does looping an LP work" found the pledge and fee passages before the Leverage one.
+    english: ["leverage"],
+    words: ["loop", "loops", "looping", "looped", "multiply", "releverage", "apalancamiento", "apalancar", "levier", "boucle", "boucler", "hebel", "hebelwirkung", "alavancagem", "alavancar", "kaldıraç", "плечо", "плеча", "leveraged", "leveraging", "hefboom", "dźwignia"],
+    inside: ["杠杆", "槓桿", "循环贷", "レバレッジ", "ループ", "레버리지", "루프", "الرافعة", "लीवरेज"],
+  },
+  {
     english: ["cooldown", "umbrella"],
     words: ["enfriamiento", "refroidissement", "abkühlung", "resfriamento", "raffreddamento", "охлаждения"],
     inside: ["冷却", "クールダウン", "쿨다운"],

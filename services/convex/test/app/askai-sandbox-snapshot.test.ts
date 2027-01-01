@@ -225,6 +225,25 @@ describe("Ask AI reads Sandbox positions from the turn's snapshot", () => {
     expect((activity as { rows: Array<{ id: string }> }).rows.map((row) => row.id)).toEqual(["sepolia-repay", "sepolia-borrow"])
   })
 
+  it("links the wallet's explorer page, and a hash's own, when they ask about one transaction", async () => {
+    const t = setup()
+    const wallet = "0x00000000000000000000000000000000000000bb"
+    const outside = `0x${"cd".repeat(32)}`
+    const turnId = await t.run(async (ctx) => {
+      await ctx.db.insert("deployments", { chainId: 11155111, chainSlug: "sepolia", hubs: [], lendSpokes: [], cdpSpokes: [], explorerUrl: "https://sepolia.etherscan.io", nativeUsdFeed: wallet, release: "test" })
+      return ctx.db.insert("askAITurns", {
+        threadId: "thread-outside", ownerSubject: `wallet:${wallet}`, wallet, clientRequestId: "outside",
+        promptMessageId: "outside-message", prompt: `what did ${outside} do?`, status: "running",
+        createdAt: Date.now(), updatedAt: Date.now(),
+      })
+    })
+    expect(await t.query(internal.askAITools.activityForTurn, { turnId, oneTransaction: { hash: outside } })).toMatchObject({
+      explorer: { walletPage: `https://sepolia.etherscan.io/address/${wallet}`, txPage: `https://sepolia.etherscan.io/tx/${outside}` },
+    })
+    const plain = await t.query(internal.askAITools.activityForTurn, { turnId })
+    expect("explorer" in plain).toBe(false)
+  })
+
   it("keeps answering 'not available yet' for a turn without a snapshot", async () => {
     const t = setup()
     const turnId = await runningTurn(t)

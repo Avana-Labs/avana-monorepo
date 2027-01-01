@@ -6,7 +6,7 @@ import { ASK_AI_CONFIG } from "./config"
 import { BORROW_WORDS, OWN_WORDS, RATE_WORDS, asksCostOrPay, asksBorrowPremium, asksSafestLp } from "./moneyWords"
 import { splitQuotedPrompt } from "./quotes"
 import { asksUtilizationChart, isPriceChartRequest } from "./priceChart"
-import { borrowAskOf, shocksFromPrompt } from "./sandboxSnapshot"
+import { asksLpVenues, borrowAskOf, shocksFromPrompt } from "./sandboxSnapshot"
 import { portfolioCardFor } from "./cardPolicy"
 import { ASK_AI_PRICE_SYMBOLS, namesAaveProtocol } from "./symbols"
 export const ASK_AI_DOMAIN_CATEGORIES = [
@@ -477,6 +477,18 @@ const ACTIVITY_PATTERN = new RegExp(
   ].join("|"),
   "i",
 )
+/** The asker's own past transaction, one they name by when or what ("I made a transaction at 2 a.m.", "the swap I did yesterday", a hash). */
+const ONE_TRANSACTION_PATTERN = new RegExp(
+  [
+    `\\b(?:i|we)\\s+(?:just\\s+)?(?:made|did|sent|signed|submitted|ran|executed|had)\\b.{0,30}\\b${ACTIVITY_NOUN}\\b`,
+    `\\b${ACTIVITY_NOUN}\\s+(?:that\\s+)?(?:i|we)\\s+(?:just\\s+)?(?:made|did|sent|signed|submitted|ran|executed|had)\\b`,
+    `\\b(?:this|that)\\s+(?:transaction|tx)\\b.{0,30}\\b(?:about|mean|do|did|for)\\b`,
+    `\\b(?:i|we)\\s+(?:just\\s+)?(?:swapped|borrowed|deposited|repaid|withdrew|staked|unstaked|pledged|looped|supplied|claimed)\\b.{0,40}\\b(?:at\\s+\\d|yesterday|last\\s+(?:night|week)|this\\s+morning|today|earlier|ago)\\b`,
+    `\\b0x[0-9a-f]{64}\\b`,
+  ].join("|"),
+  "i",
+)
+export const asksAboutOneTransaction = (message: string) => ONE_TRANSACTION_PATTERN.test(message)
 const HELD_ACTION_PATTERN = new RegExp(
   `^${REQUEST_OPENING}(?:close|unwind|exit|remove|unpledge|collect|claim|pay (?:back|off|down))\\s.{0,60}\\b(?:loops?|leverage|lps?|liquidity|collateral|position|fees|debts?|loans?|borrow)\\b`,
   "i",
@@ -598,6 +610,10 @@ const asksPremiumFigure = (message: string) =>
   !OWN_WORDS.test(message) &&
   message.toLowerCase().split(/[^a-z0-9.]+/).some((word) => ASK_AI_PRICE_SYMBOLS.has(word.replace(/\.$/, "")))
 
+/** A token by its ticker, or a pair ("USDC/USDT"): a question about that market's own figures. */
+const namesTokenOrPair = (message: string) =>
+  /[a-z0-9.]+\s*\/\s*[a-z0-9.]+/i.test(message) || message.toLowerCase().split(/[^a-z0-9.]+/).some((word) => ASK_AI_PRICE_SYMBOLS.has(word.replace(/\.$/, "")))
+
 function routeQuestion(message: string): AskAITurnRoute {
   const normalized = normalizeAskAIPrompt(message.trim())
   const { category, intent, confidence } = classifyAskAIDomain(normalized)
@@ -616,6 +632,8 @@ function routeQuestion(message: string): AskAITurnRoute {
   if (isAskAIGreeting(normalized) || isAskAIClarificationPrompt(normalized)) return plan([], 1, "fast")
   // The network is said on every turn: "which network am I on" is answered from it, never searched for.
   if (isNetworkQuestion(normalized) && !HOLDINGS_TOPIC_PATTERN.test(normalized)) return { ...plan([], 1, "fast"), category: "avana", intent: "education" }
+  // A transaction they already made ("I made a transaction at 2 a.m., what was it?") is read from their Activity, never taken as a new request.
+  if (ONE_TRANSACTION_PATTERN.test(normalized) && !namesAaveProtocol(normalized)) return { ...plan(["read_activity"], 2, "fast"), intent: "position" }
   // Requests to act or to watch: these tools only return intents and check-ins; the user still signs every action.
   if (UNSUPPORTED_ACTION_PATTERN.test(normalized) && !/\b(what is|what are|explain|how does|how do bridges)\b/i.test(normalized))
     return { ...plan([], 1, "fast"), intent: "unsupported" }
@@ -638,7 +656,7 @@ function routeQuestion(message: string): AskAITurnRoute {
   // "What is the USDC reserve?": the token's own market figures, never "I can't pull that".
   if (!namesAave && /\breserves?\b/i.test(normalized) && !EXPLAINS_PATTERN.test(normalized) && normalized.toLowerCase().split(/[^a-z0-9.]+/).some((word) => ASK_AI_PRICE_SYMBOLS.has(word)))
     return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
-  if (!namesAave && (asksMarketPage(normalized) || asksMarketList(normalized) || asksBorrowableTokens(normalized))) return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
+  if (!namesAave && (asksMarketPage(normalized) || asksMarketList(normalized) || asksBorrowableTokens(normalized) || (asksLpVenues(normalized) && !EXPLAINS_PATTERN.test(normalized)))) return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
   if (!namesAave && asksCheapestBorrow(normalized) && !MOVE_PATTERN.test(normalized))
     return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
   if (!namesAave && asksMarketTotals(normalized) && !EXPLAINS_PATTERN.test(normalized.replace(/^what(?:'s| is| are)\b/i, "")))
@@ -693,6 +711,8 @@ function routeQuestion(message: string): AskAITurnRoute {
 
   if ((intent === "pool" || intent === "comparison") && asksAvanaSpoke(normalized))
     return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
+  // "What is impermanent loss? Explain it with a worked example" asks how an idea works, not for a pool's figures: it was answered from pool rows.
+  if (intent === "pool" && explainsOnly && !namesTokenOrPair(normalized)) return { ...plan(["search_avana_knowledge"], 2, "fast"), intent: "education" }
 
   // "What should I do about my positions?": the read first, then the card for the step suggested, so the advice can be run.
   if ((intent === "position" || intent === "risk") && asksSuggestedActions(normalized)) {

@@ -883,6 +883,40 @@ export function lpVenueRows(rows: readonly SandboxMarketRow[]) {
     }))
 }
 
+/**
+ * "Show me the LP venues on Avana with how much is available and pledged in each": the market's venues, as the Borrow
+ * page groups them, never the asker's own Borrow positions (that answer listed their three positions).
+ */
+export const asksLpVenues = (prompt: string): boolean =>
+  /\b(?:lp|liquidity|collateral)\s+venues?\b|\bvenues?\b[^.?!]{0,60}\b(?:lps?|pledg\w*)\b|\blps?\b[^.?!]{0,60}\bvenues?\b/i.test(prompt) &&
+  !/\b(?:my|mine|our|ours)\b/i.test(prompt)
+
+/** Each LP venue once with what it has left to lend and the LP pledged there, for a question about the venues themselves. */
+export function lpVenuesAnswer(rows: readonly SandboxMarketRow[], borrowable: readonly string[] = []) {
+  const venues = rows.filter((row) => row.kind === "borrow" && row.collateral && row.spoke).slice(0, MARKET_ROWS_MAX)
+  return {
+    pageRows: true as const,
+    dataSource: "onchain" as const,
+    note: [
+      `Avana's LP venues on this network, as the Borrow page groups them: ${venues.length} rows, each one LP market on its venue (the Spoke). pledgedUsd is the LP pledged there (the page's "Total Pledged") and availableUsd what that venue still has to lend against it (the page's "Available"). These are the market's figures, never the user's own positions: do not list their positions.${borrowTotalsNote(rows)}`,
+      'Answer with one line, then one markdown table, one row a venue and LP: its first cell the venue then the LP ("Uniswap v4 Stable · USDC / USDT"), then Available and Total Pledged in dollars. List every row.',
+      ...(borrowable.length ? [`The tokens the Borrow markets lend: ${joinedNames(borrowable)}.`] : []),
+    ],
+    markets: venues.map((row) => ({
+      kind: row.kind,
+      scope: "pool" as const,
+      slug: row.slug,
+      name: row.name,
+      symbol: row.name,
+      venueLabel: `${row.spoke!} · ${row.collateral!}`,
+      collateral: row.collateral!,
+      ...(row.pledgedUsd !== undefined ? { pledgedUsd: cents(row.pledgedUsd) } : {}),
+      ...(row.availableUsd !== undefined ? { availableUsd: cents(row.availableUsd) } : {}),
+      ...(appMarketPath(row.path) ? { path: appMarketPath(row.path) } : {}),
+    })),
+  }
+}
+
 /** A markdown table as the app finds one in a reply: two or more lines in a row that start and end with "|". */
 const WRITTEN_TABLE = /(?:^[ \t]*\|.*\|[ \t]*(?:\r?\n|$)){2,}/gm
 /** A name as the app compares venue names: letters and digits only, lower case. */

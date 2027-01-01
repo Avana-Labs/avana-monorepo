@@ -6,6 +6,8 @@ import { ASK_AI_CONFIG, ASK_AI_WALLET_REQUIRED } from "./lib/askAI/config"
 import type { AskAIMarketSource } from "./lib/askAI/providers/contracts"
 import { internalMutation, internalQuery, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { getSessionWallet } from "./walletAuth"
+import { readExplorers } from "./deployments.ts"
+import { explorerLinks } from "./lib/explorer.ts"
 import { loadWorld, snapshotRows, spokeNameOf } from "./model.ts"
 import { readPriceSnapshot } from "./prices.ts"
 import type { Id } from "./_generated/dataModel"
@@ -15,8 +17,10 @@ import {
   sandboxActivity,
   asksOwnLoans,
   asksUmbrellaRates,
+  asksLpVenues,
   pageMarketsAnswer,
   lpVenueRows,
+  lpVenuesAnswer,
   sandboxMarkets,
   sandboxPledgeTargets,
   portfolioForQuestion,
@@ -132,17 +136,33 @@ const CHAIN_NOTE =
   "On-chain positions from Avana's indexer, as of asOf (ms). Totals are the Portfolio's last daily figures; current values may have moved since."
 const CHAIN_EMPTY = "No Avana positions found for this wallet yet."
 
+/**
+ * Where a transaction made outside Avana can be looked up: the wallet's page on the network's explorer, and a hash's
+ * own page when they gave one. Avana's Activity holds only what was done in Avana.
+ */
+async function explorerPagesFor(ctx: QueryCtx, wallet: string | undefined, hash: string | undefined) {
+  const links = (await readExplorers(ctx)).map((row) => explorerLinks(row.explorerUrl)).find((row) => row !== null)
+  if (!links) return undefined
+  const walletPage = wallet ? links.address(wallet) : undefined
+  const txPage = hash ? links.tx(hash) : undefined
+  return walletPage || txPage ? { ...(walletPage ? { walletPage } : {}), ...(txPage ? { txPage } : {}) } : undefined
+}
+
 export const activityForTurn = internalQuery({
-  args: { turnId: v.id("askAITurns"), limit: v.optional(v.number()) },
-  handler: async (ctx, { turnId, limit }) => {
+  // `oneTransaction`: they ask about one transaction they made, so the explorer pages come too (with its hash when they gave one).
+  args: { turnId: v.id("askAITurns"), limit: v.optional(v.number()), oneTransaction: v.optional(v.object({ hash: v.optional(v.string()) })) },
+  handler: async (ctx, { turnId, limit, oneTransaction }) => {
     const turn = await readRunningTurn(ctx, turnId)
     const shot = turn.sandboxSnapshot
     // A connected wallet's tab that has not read its Activity yet sends none: the indexed rows answer instead, unless the tab is still reading it (then an older indexed row is never given as the latest).
     const tabStillReading = shot ? positionsStillLoading(shot) || (shot.notReadYet ?? []).some((part) => /activity/i.test(part)) : false
-    if (shot && (tabStillReading || !(shot.source === "wallet" && !shot.activity?.length && turn.wallet))) return sandboxActivity(shot, limit)
+    const explorer = oneTransaction ? await explorerPagesFor(ctx, turn.wallet, oneTransaction.hash) : undefined
+    if (shot && (tabStillReading || !(shot.source === "wallet" && !shot.activity?.length && turn.wallet)))
+      return { ...sandboxActivity(shot, limit), ...(explorer ? { explorer } : {}) }
     if (!turn.wallet) return { walletRequired: true as const, message: ASK_AI_WALLET_REQUIRED }
     const rows = await chainActivity(ctx, turn.wallet, limit)
     return {
+      ...(explorer ? { explorer } : {}),
       dataSource: "onchain",
       timeNote: activityTimeNote(shot?.timeZone),
       rows: rows.map((row) => ({ ...row, at: localTimeLabel(row.at, shot?.timeZone) ?? row.at })),
@@ -468,6 +488,7 @@ export function marketRowScore(
 }
 
 type RankedMarket = {
+  scope?: unknown
   slug?: unknown
   name?: unknown
   symbol?: unknown
@@ -478,18 +499,24 @@ type RankedMarket = {
   tvlUsd?: unknown
 }
 
-const positiveRate = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null)
+const finiteRate = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null)
+const positiveRate = (value: unknown): number | null => (finiteRate(value) !== null && (value as number) > 0 ? (value as number) : null)
 
 export function marketsForQuestion<T extends RankedMarket>(
   markets: readonly T[],
   searchTerms: readonly string[],
-  wants: { borrow: boolean; yield: boolean; list?: boolean },
+  wants: { borrow: boolean; yield: boolean; list?: boolean; every?: boolean },
   limit: number,
 ): T[] {
-  const named = markets.filter((market) => {
-    const haystack = `${market.slug ?? ""} ${market.name ?? ""} ${market.symbol ?? ""} ${market.venueLabel ?? ""}`.toLowerCase()
-    return searchTerms.some((term) => haystack.includes(term))
-  })
+  const symbolNamed = markets.some((market) => typeof market.symbol === "string" && searchTerms.includes(market.symbol.toLowerCase()))
+  // "Every Earn market" names no token: its words ("earn", "chart") never pick rows by a slug that happens to hold them.
+  const wholeKind = wants.every === true && (wants.borrow || wants.yield) && !symbolNamed
+  const named = wholeKind
+    ? []
+    : markets.filter((market) => {
+        const haystack = `${market.slug ?? ""} ${market.name ?? ""} ${market.symbol ?? ""} ${market.venueLabel ?? ""}`.toLowerCase()
+        return searchTerms.some((term) => haystack.includes(term))
+      })
   if (named.length > 0) {
     return named
       .map((market, index) => ({ market, index, score: marketRowScore(market, searchTerms, wants.borrow) }))
@@ -500,12 +527,17 @@ export function marketsForQuestion<T extends RankedMarket>(
   }
   // "Show me Avana's market list" names none and asks no rate: every market, as the pages list them (a Sepolia guest's answer said there was no list).
   if (!wants.borrow && !wants.yield) return wants.list ? markets.slice(0, Math.max(limit, MARKET_ROWS_MAX)) : []
-  const rate = (market: T) => positiveRate(wants.borrow ? (market.borrowApyPct ?? market.borrowAprPct) : market.supplyApyPct)
+  const rateOf = (market: T) => (wants.borrow ? (market.borrowApyPct ?? market.borrowAprPct) : market.supplyApyPct)
+  // Every market of the kind is listed, one at 0% too; a pick of the best leaves out a row with no rate.
+  const rate = (market: T) => (wholeKind ? finiteRate(rateOf(market)) : positiveRate(rateOf(market)))
   const size = (market: T) => (typeof market.tvlUsd === "number" && Number.isFinite(market.tvlUsd) ? market.tvlUsd : 0)
+  // A deposit APY is an Earn row's: a Spoke row carries its Hub's supply rate too, and took an Earn row's place in the cut.
+  const earnOnly = !wants.borrow && markets.some((market) => market.scope === "lend")
   return markets
-    .filter((market) => rate(market) !== null)
+    .filter((market) => rate(market) !== null && (!earnOnly || market.scope === "lend"))
     .sort((a, b) => (wants.borrow ? rate(a)! - rate(b)! : rate(b)! - rate(a)!) || size(b) - size(a))
-    .slice(0, limit)
+    // "Every Earn market" is every one of them: a cut to the best 10 left out the six stablecoins.
+    .slice(0, wholeKind ? Math.max(limit, MARKET_ROWS_MAX) : limit)
 }
 
 export const searchMarkets = internalQuery({
@@ -567,6 +599,45 @@ export function chainBorrowRows(
   })
 }
 
+/** A Spoke's name as the Borrow list writes it (webapp `borrowSpokeName`): "Uniswap v4 Loop Stable LPs" is "Uniswap v4 Dynamic Stable". */
+const borrowListSpoke = (name: string | undefined) => name?.trim().replace(/\bLoop\b/, "Dynamic").replace(/\s+LPs?$/i, "").trim() || undefined
+
+/**
+ * Every LP market as the Borrow page's venue groups list it, from the backend's own markets: its venue (the Spoke), the
+ * pair, the LP pledged there (its "Total Pledged") and what the venue still lends against it ("Available"). The venues
+ * with the most pledged come first.
+ */
+export function chainLpVenueRows(
+  world: Parameters<typeof spokeNameOf>[0],
+  rows: ReadonlyArray<{ scope: string; slug: string; name?: string; symbol?: string; chainId?: number; spokeId?: string; spokeName?: string; tvlUsd?: number; availableUsd?: number; path?: string }>,
+): PageMarketRow[] {
+  const venues = rows.flatMap((row): PageMarketRow[] => {
+    const pair = (row.name || row.symbol || "").replace(/\s+LPs?$/i, "").trim()
+    if (row.scope !== "pool" || !row.slug || !pair) return []
+    const spoke = borrowListSpoke((row.spokeId && row.chainId !== undefined ? spokeNameOf(world, row.chainId, row.spokeId) : undefined) ?? row.spokeName)
+    if (!spoke) return []
+    const path = appMarketPath(row.path)
+    return [
+      {
+        kind: "borrow",
+        name: cutText(pair),
+        slug: cutText(row.slug),
+        spoke: cutText(spoke),
+        collateral: cutText(pair),
+        ...(path && path.length <= SANDBOX_SNAPSHOT_LIMITS.text ? { path } : {}),
+        ...Object.fromEntries(
+          Object.entries({ pledgedUsd: finiteOrUndefined(row.tvlUsd), availableUsd: finiteOrUndefined(row.availableUsd) }).filter(([, value]) => value !== undefined),
+        ),
+      },
+    ]
+  })
+  const pledgedBySpoke = new Map<string, number>()
+  for (const row of venues) pledgedBySpoke.set(row.spoke!, (pledgedBySpoke.get(row.spoke!) ?? 0) + (row.pledgedUsd ?? 0))
+  return venues.sort(
+    (a, b) => pledgedBySpoke.get(b.spoke!)! - pledgedBySpoke.get(a.spoke!)! || a.spoke!.localeCompare(b.spoke!) || (b.pledgedUsd ?? 0) - (a.pledgedUsd ?? 0),
+  )
+}
+
 /** "Is there a PEPE / WETH market?": whether a market is listed here is answered from every market the network lists. */
 const ASKS_LISTED = /\b(?:is there|are there|do you (?:have|list|support|offer)|does avana (?:have|list|support|offer)|exists?|listed|available on avana)\b/i
 
@@ -588,6 +659,14 @@ export const searchMarketsForTurn = internalQuery({
     if (sandbox) return sandbox
     if (!otherProtocol && asksUmbrellaRates(text)) return { ...pageMarketsAnswer(turn.pageMarkets ?? [], text, turn.sandboxSnapshot), providerData: [] }
     const inSandbox = turn.sandboxSnapshot && turn.sandboxSnapshot.source !== "wallet"
+    // "The LP venues on Avana, with what is available and pledged in each": every venue, from the backend's own markets, unless the page rows hold the venues of an LP the question names.
+    if (!inSandbox && !priceQuestion && !otherProtocol && asksLpVenues(text) && !turn.pageMarkets?.some((row) => row.collateral)) {
+      const world = await loadWorld(ctx)
+      const rows = await snapshotRows(ctx, world, Math.floor(Date.now() / 1000))
+      const venues = chainLpVenueRows(world, rows)
+      const borrowable = [...new Set(rows.flatMap((row) => (row.scope === "asset" && row.symbol ? [row.symbol] : [])))]
+      if (venues.length) return { ...lpVenuesAnswer(venues, borrowable), providerData: [] }
+    }
     // No page rows on a chain turn: the Borrow list's rows from the backend's own markets, as a tab with them answers.
     if (!inSandbox && !turn.pageMarkets?.length && !priceQuestion && !otherProtocol && asksBorrowRows(text)) {
       const world = await loadWorld(ctx)
@@ -805,6 +884,7 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
       /\b(?:on|from|at)\s+aave\b/.test(queryText) ||
       /\baave(?:\s+v[34])?\s+(?:lend|lending|market|markets|pool|pools|apy|apr|rate|rates)\b/.test(queryText)
     const wantsMarketList = MARKET_LIST_WORDS.test(queryText)
+    const wantsEvery = /\b(?:all|every|each)\b/.test(queryText)
     const wantsAvanaOnly = /\bavana\b/.test(queryText) && !/\b(aave|compare|versus|vs)\b/.test(queryText)
     const wantsAaveOnly = /\baave\b/.test(queryText) && !wantsPrice && !/\b(avana|compare|versus|vs)\b/.test(queryText)
     const minimumYieldMatch = queryText.match(
@@ -923,7 +1003,7 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
     const matchingMarkets =
       wantsAaveProtocol || wantsAaveOnly
         ? []
-        : marketsForQuestion(markets, searchTerms, { borrow: wantsBorrow, yield: wantsYield, list: wantsMarketList }, boundedLimit).map((row) =>
+        : marketsForQuestion(markets, searchTerms, { borrow: wantsBorrow, yield: wantsYield, list: wantsMarketList, every: wantsEvery }, boundedLimit).map((row) =>
             labelledMarketRow(marketRows.world, row),
           )
 

@@ -819,7 +819,7 @@ export type ActionCardFacts = {
   blockers: string[]
 }
 
-type CardLike = { type: "action" | "swap"; product?: string; kind?: string; assetId?: string; from?: string; amount?: string; marketId?: string; leverage?: string; label?: string }
+type CardLike = { type: "action" | "swap"; product?: string; kind?: string; assetId?: string; from?: string; to?: string; amount?: string; marketId?: string; leverage?: string; label?: string }
 
 const FEE_ACTIONS_BY_CARD: Readonly<Record<string, FeeAction>> = {
   swap: "swap",
@@ -944,6 +944,20 @@ function feeUsd(rules: FeeRules, action: FeeAction, amountUsd: number): { usd: n
   return { usd: Number(quote.feeAmount) / 1e6, bps: quote.feeBps }
 }
 
+/** The most a swap router takes as a front-end fee (AvanaRouterBase.sol's MAX_FEE_BPS). */
+const ROUTER_MAX_FEE_BPS = 25
+
+/**
+ * A swap's fee as the chain's swap routers take it, and so as its card shows it: whole basis points (a member's 9.8
+ * is 9) and none on a wrap or unwrap (ETH and WETH), rounded down.
+ */
+function routerSwapFee(rules: FeeRules, from: string | undefined, to: string | undefined, amountUsd: number): { usd: number; bps: number } {
+  const wrap = [from, to].sort().join("/") === "eth/weth"
+  const bps = wrap ? 0 : Math.max(0, Math.min(ROUTER_MAX_FEE_BPS, Math.floor(feeUsd(rules, "swap", 1).bps)))
+  const units = BigInt(Math.floor(amountUsd * 1e6))
+  return { usd: Number((units * BigInt(bps)) / 10_000n) / 1e6, bps }
+}
+
 const ratePct = (bps: number) => `${(bps / 100).toFixed(Number.isInteger(bps) ? 2 : 3)}%`
 
 export function actionCardFacts(
@@ -951,6 +965,8 @@ export function actionCardFacts(
   snapshot: SandboxSnapshot | null,
   rules: FeeRules = DEFAULT_FEE_RULES,
   lp?: { pair: string; valueUsd: number },
+  /** The turn runs on a chain, not the Sandbox, so a swap's fee is the router's. Left out, a wallet snapshot says so. */
+  options?: { chain?: boolean },
 ): ActionCardFacts {
   const facts: ActionCardFacts = { blockers: [] }
   const action = FEE_ACTIONS_BY_CARD[proposal.type === "swap" ? "swap" : `${proposal.product}:${proposal.kind}`]
@@ -963,9 +979,12 @@ export function actionCardFacts(
     if (proposal.product === "loop") facts.feeBase = proposal.kind === "loop" ? "debt it adds" : "debt it repays"
     const amountUsd =
       proposal.product === "loop" ? (effect?.basisUsd ?? null) : amount == null ? null : action === "pledge" ? amount : (priceOf(symbol, snapshot) ?? NaN) * amount
-    const charged = amountUsd != null && Number.isFinite(amountUsd) ? feeUsd(rules, action, amountUsd) : null
+    // On a chain a swap's fee is the router's; the Sandbox's swap takes the rate as it is.
+    const chainSwap = proposal.type === "swap" && (options?.chain ?? snapshot?.source === "wallet")
+    const feeOn = (usd: number) => (chainSwap ? routerSwapFee(rules, symbol, tokenOf(proposal.to), usd) : feeUsd(rules, action, usd))
+    const charged = amountUsd != null && Number.isFinite(amountUsd) ? feeOn(amountUsd) : null
     const pledge = lp && action === "borrow" && lp.valueUsd > 0 ? feeUsd(rules, "pledge", lp.valueUsd) : null
-    const bps = feeUsd(rules, action, 1).bps
+    const bps = feeOn(1).bps
     if (bps > 0) facts.avanaFeeRate = ratePct(bps)
     if (charged && charged.bps + (pledge?.bps ?? 0) > 0) {
       const fee = charged.usd + (pledge?.usd ?? 0)
