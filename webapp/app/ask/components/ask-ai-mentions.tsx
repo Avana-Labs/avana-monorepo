@@ -39,12 +39,27 @@ export function addAskAIMention(mention: AskAIMention) {
 export function removeAskAIMention(mention: AskAIMention) {
   changed(picked.filter((entry) => !same(entry, mention)))
 }
+// The references this tab has sent: their "@name" in a sent question reads as the input's chip did.
+const sentLabels = new Set<string>()
+
 /** The picked references for a message being sent: they go with it and leave the input. */
 export function takeAskAIMentions(): AskAIMention[] {
   const taken = picked
+  for (const mention of taken) sentLabels.add(mention.label)
   if (taken.length) changed([])
   return taken
 }
+
+/** A sent question cut into its words and the "@name" references it sent, longest name first. */
+export function mentionPieces(value: string): { text: string; mention: boolean }[] {
+  if (!value.includes("@") || sentLabels.size === 0) return [{ text: value, mention: false }]
+  const names = [...sentLabels].sort((a, b) => b.length - a.length).map((label) => label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+  return value
+    .split(new RegExp(`(@(?:${names.join("|")}))(?![\\p{L}\\p{N}])`, "u"))
+    .filter(Boolean)
+    .map((text) => ({ text, mention: text.startsWith("@") && sentLabels.has(text.slice(1)) }))
+}
+
 export function useAskAIMentions(): readonly AskAIMention[] {
   return useSyncExternalStore(subscribe, () => picked, () => picked)
 }
@@ -53,13 +68,16 @@ const asObject = (value: unknown): Record<string, unknown> => (value && typeof v
 const rows = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.map(asObject) : [])
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "")
 
-/** Everything "@" can name: the person's own positions, the network's markets and the tokens in both. */
+/** Everything "@" can name: everything the person holds (wallet tokens and LPs, Earn, Borrow, Leverage, Umbrella), the network's markets and the tokens in all of them. */
 export function mentionCandidates(positions: unknown, markets: readonly unknown[]): AskAIMention[] {
   const snapshot = asObject(positions)
   const found: AskAIMention[] = []
   const add = (mention: AskAIMention) => {
-    if (mention.label && !found.some((entry) => same(entry, mention))) found.push(mention)
+    if (mention.label && !/^\S+ $/.test(mention.label) && !found.some((entry) => same(entry, mention))) found.push(mention)
   }
+  // The wallet's own tokens and LPs, by their names as the Wallet tab shows them.
+  for (const row of rows(snapshot.wallet)) add({ kind: "position", label: text(row.symbol), id: `wallet:${text(row.symbol)}` })
+  for (const row of rows(snapshot.walletLps)) add({ kind: "position", label: text(row.pair), id: `lp:${text(row.marketId) || text(row.pair)}` })
   for (const row of rows(snapshot.lend)) add({ kind: "position", label: `Earn ${text(row.symbol)}`, id: `earn:${text(row.symbol)}` })
   for (const row of rows(snapshot.borrow)) add({ kind: "position", label: `Borrow ${text(row.pair)}`, id: `borrow:${text(row.marketId) || text(row.pair)}` })
   for (const row of rows(snapshot.loops)) add({ kind: "position", label: `Leverage ${text(row.pair)}`, id: `leverage:${text(row.marketId) || text(row.pair)}` })
@@ -74,11 +92,12 @@ export function mentionCandidates(positions: unknown, markets: readonly unknown[
   }
   const symbols = [
     ...rows(snapshot.wallet).map((row) => text(row.symbol)),
-    ...found.flatMap((mention) => mention.label.replace(/^(?:Earn|Borrow|Leverage|Umbrella) /, "").split("·")[0]!.split("/")),
+    ...found.flatMap((mention) => mention.label.replace(MENTION_PRODUCT, "").split("·")[0]!.split("/")),
   ]
     .map((symbol) => symbol.trim().split(/\s+/)[0] ?? "")
     .filter((symbol) => /^[A-Za-z][A-Za-z0-9.]{1,11}$/.test(symbol))
-  for (const symbol of symbols) add({ kind: "token", label: symbol, id: symbol })
+  // A token the wallet holds is listed once, as the holding.
+  for (const symbol of symbols) if (!found.some((mention) => mention.kind === "position" && mention.label === symbol)) add({ kind: "token", label: symbol, id: symbol })
   return found
 }
 
@@ -89,6 +108,24 @@ export function matchMentions(candidates: readonly AskAIMention[], query: string
   return candidates
     .filter((mention) => !wanted || mention.label.toLowerCase().replace(/\s*\/\s*/g, "/").includes(wanted.replace(/\s*\/\s*/g, "/")))
     .sort((a, b) => order[a.kind] - order[b.kind])
+}
+
+/** What the "@" list shows: every holding that matches, then the first markets and tokens. */
+export function shownMentions(matched: readonly AskAIMention[], others = 8): AskAIMention[] {
+  const held = matched.filter((mention) => mention.kind === "position")
+  return [...held, ...matched.filter((mention) => mention.kind !== "position").slice(0, Math.max(0, others - held.length))]
+}
+
+const MENTION_PRODUCT = /^(?:Earn|Borrow|Leverage|Umbrella) /
+
+/** A reference's token icons: its name's tokens, or those after its "·" ("Stable Loop · USDC / USDT"). */
+export function mentionIcons(mention: AskAIMention): string[] {
+  const name = mention.label.replace(MENTION_PRODUCT, "")
+  for (const part of name.split("·")) {
+    const icons = marketIcons(part)
+    if (icons.length) return icons
+  }
+  return []
 }
 
 /** The "@query" the caret stands at the end of, or null. */
@@ -158,7 +195,7 @@ export function AskAIMentionPicker({
               className={cn("flex w-full min-w-0 items-center gap-2 rounded-radius-md px-2.5 py-1.5 text-left text-[14px] leading-5", index === active && "bg-hover")}
             >
               <span className="flex shrink-0 scale-75 empty:hidden">
-                <AskCardIcons symbols={marketIcons(mention.label.replace(/^(?:Earn|Borrow|Leverage|Umbrella) /, ""))} />
+                <AskCardIcons symbols={mentionIcons(mention)} />
               </span>
               <span className="min-w-0 truncate">{mention.label}</span>
             </button>

@@ -14,7 +14,9 @@ import {
   AskAIMentionChips,
   AskAIMentionPicker,
   matchMentions,
+  mentionPieces,
   mentionQueryAt,
+  shownMentions,
   useMentionCandidates,
   type AskAIMention,
 } from "./ask-ai-mentions"
@@ -270,7 +272,15 @@ function UserBubbleText({ text }: { text: string }) {
         dir="auto"
         data-testid="ask-ai-user-text"
       >
-        {text}
+        {mentionPieces(text).map((piece, index) =>
+          piece.mention ? (
+            <span key={index} className="rounded-md bg-background/70 px-1 font-medium" data-testid="ask-ai-user-mention">
+              {piece.text}
+            </span>
+          ) : (
+            piece.text
+          ),
+        )}
       </div>
       {long ? (
         <button
@@ -879,7 +889,7 @@ export function Composer({
   const [mentionAt, setMentionAt] = useState<{ start: number; query: string } | null>(null)
   const [mentionActive, setMentionActive] = useState(0)
   const mentionCandidates = useMentionCandidates(mentionAt !== null)
-  const mentionOptions = mentionAt ? matchMentions(mentionCandidates, mentionAt.query).slice(0, 8) : []
+  const mentionOptions = mentionAt ? shownMentions(matchMentions(mentionCandidates, mentionAt.query)) : []
   const readMention = (el: HTMLTextAreaElement) => {
     const at = el.selectionStart === el.selectionEnd ? mentionQueryAt(el.value, el.selectionEnd) : null
     setMentionAt(at)
@@ -889,7 +899,8 @@ export function Composer({
     const el = textareaRef.current
     if (!mentionAt || !el) return
     const caret = el.selectionEnd
-    const words = `${mention.label} `
+    // Written as "@name", the way its chip under the input and the sent question show it.
+    const words = `@${mention.label} `
     onChange(value.slice(0, mentionAt.start) + words + value.slice(caret))
     addAskAIMention(mention)
     setMentionAt(null)
