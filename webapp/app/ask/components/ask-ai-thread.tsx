@@ -57,10 +57,10 @@ import {
   ComposerToolbar,
 } from "@/components/elements/composer"
 import { ThinkingIndicator } from "@/components/elements/thinking-indicator"
-import { KEYBOARD_FIELD_RING_CLASS, keyboardFieldRingProps } from "@/app/lib/ui/keyboard-field-ring"
 import { AskAIThreadSkeleton } from "./ask-ai-skeleton"
 import { readAskAIEarlyText, resumeAskAIEarlyInput, takenAskAIEarlyText } from "./ask-ai-early-text"
-import { ASK_AI_GREETING_CLASS, ASK_AI_WELCOME_CLASS } from "./ask-ai-frame"
+import { ASK_AI_COMPOSER_SURFACE, ASK_AI_GREETING_CLASS, ASK_AI_WELCOME_CLASS } from "./ask-ai-frame"
+import { AskAIRevealedWords, insertedRange, REVEAL_MS, type RevealedRange } from "./ask-ai-revealed-words"
 import { MessageQueue } from "@/components/elements/message-queue"
 import { RetrievalChunks, type RetrievalChunk } from "@/components/elements/retrieval-chunks"
 import { Sources, type Source } from "@/components/elements/sources"
@@ -910,6 +910,37 @@ export function Composer({
       el.setSelectionRange(at, at)
     })
   }
+  // Dictated words stay out of sight while the mic listens and come in at the stop, faint and purple, then black.
+  const valueNow = useRef(value)
+  valueNow.current = value
+  const dictatedFrom = useRef<string | null>(null)
+  const [reveal, setReveal] = useState<RevealedRange | null>(null)
+  useLayoutEffect(() => {
+    if (voice.recording) {
+      dictatedFrom.current ??= valueNow.current
+      return
+    }
+    const before = dictatedFrom.current
+    dictatedFrom.current = null
+    if (before === null) return
+    const after = valueNow.current
+    const range = insertedRange(before, after)
+    const el = textareaRef.current
+    // The box is back: the keyboard goes on after the words.
+    if (el && (document.activeElement === document.body || el.form?.contains(document.activeElement))) {
+      el.focus({ preventScroll: true })
+      const at = range ? range.to : after.length
+      el.setSelectionRange(at, at)
+    }
+    if (!range || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return
+    setReveal({ text: after, ...range })
+  }, [voice.recording])
+  useEffect(() => {
+    if (!reveal) return
+    const timer = window.setTimeout(() => setReveal(null), REVEAL_MS)
+    return () => window.clearTimeout(timer)
+  }, [reveal])
+  const shownReveal = reveal && reveal.text === value ? reveal : null
   const focusComposer = (event: ReactMouseEvent<HTMLElement>) => {
     const target = event.target as HTMLElement
     if (target.closest("button, a, textarea, input, [role='button']")) return
@@ -954,8 +985,7 @@ export function Composer({
         {/* While an answer is being written, a soft purple light runs round the box (globals.css `.beam-border`). */}
         {/* Images can be dropped anywhere on the box. */}
         <ComposerBar
-          className={`beam-border relative cursor-text bg-card focus-within:border-border ${KEYBOARD_FIELD_RING_CLASS} ${thin || line ? "py-1.5" : ""}`}
-          {...keyboardFieldRingProps}
+          className={`beam-border relative cursor-text ${ASK_AI_COMPOSER_SURFACE} ${thin || line ? "py-1.5" : ""}`}
           data-beam={running ? "on" : undefined}
           dragActive={dragging}
           onClick={focusComposer}
@@ -994,11 +1024,12 @@ export function Composer({
             </ul>
           ) : null}
           <AskAIImageTray attachments={attachments} />
+          {/* While the mic listens the box is the one row of ✕, wave and stop: its words come in at the stop. */}
+          <div className={cn("relative", voice.recording ? "hidden" : !thin && !line && "mb-11")}>
           <textarea
             ref={textareaRef}
             data-ask-ai-composer
             value={value}
-            // Typing, clicking or moving the caret while it listens is fine: the next words go where the caret is.
             onChange={(event) => {
               onChange(event.currentTarget.value)
               readMention(event.currentTarget)
@@ -1054,16 +1085,29 @@ export function Composer({
                 ? "h-9 min-h-9 w-full resize-none overflow-hidden whitespace-nowrap bg-transparent py-1.5 pl-11 pr-24 text-base rtl:pl-24 rtl:pr-11 leading-6 outline-none placeholder:text-muted-foreground/60"
                 : line
                   ? "max-h-48 min-h-9 w-full resize-none [field-sizing:content] bg-transparent py-1.5 pl-11 pr-24 text-base rtl:pl-24 rtl:pr-11 leading-6 outline-none placeholder:text-muted-foreground/60"
-                  : // The button row's room is below the box, not padding inside it: long text scrolls within and stops above the +, mic and send.
-                    "mb-11 max-h-[9.25rem] min-h-10 w-full resize-none [field-sizing:content] bg-transparent px-2.5 pt-1 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
+                  : // The button row's room is below the box (its wrapper's margin), not padding inside it: long text scrolls within and stops above the +, mic and send.
+                    cn(
+                      "max-h-[9.25rem] min-h-10 w-full resize-none [field-sizing:content] bg-transparent px-2.5 pt-1 text-base leading-6 outline-none placeholder:text-muted-foreground/60",
+                      shownReveal && "text-transparent [caret-color:hsl(var(--foreground))]",
+                    )
             }
           />
+          {shownReveal && !thin && !line ? (
+            <AskAIRevealedWords reveal={shownReveal} inputRef={textareaRef} onDone={() => setReveal(null)} className="px-2.5 pt-1 text-base leading-6" />
+          ) : null}
+          </div>
           <ComposerToolbar
-            className={`pointer-events-none absolute inset-x-2.5 ${thin ? "top-1/2 -translate-y-1/2" : line ? "bottom-1.5" : "bottom-2.5"}`}
+            className={
+              voice.recording
+                ? "relative"
+                : `pointer-events-none absolute inset-x-2.5 ${thin ? "top-1/2 -translate-y-1/2" : line ? "bottom-1.5" : "bottom-2.5"}`
+            }
           >
-            <div className="pointer-events-auto">
-              <AskAIAttachButton disabled={attachDisabled} onFiles={attachments.add} />
-            </div>
+            {voice.recording ? null : (
+              <div className="pointer-events-auto">
+                <AskAIAttachButton disabled={attachDisabled} onFiles={attachments.add} />
+              </div>
+            )}
             {voice.recording ? (
               <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-1.5" data-testid="ask-ai-voice-bar">
                 <AskAIVoiceBar voice={voice} />

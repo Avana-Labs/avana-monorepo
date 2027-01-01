@@ -1,7 +1,7 @@
 "use client"
 
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
-import { LoaderCircle, Mic, MicOff, Square } from "lucide-react"
+import { LoaderCircle, Mic, MicOff, Square, X } from "lucide-react"
 import { api } from "@/convex/_generated/api"
 import { yesNoAnyLanguage as readYesNo, type CardAction } from "@/convex/lib/askAI/yesNo"
 import { askAIBackendClient, askAIDetachedAction } from "../ask-ai-convex-boundary"
@@ -317,6 +317,8 @@ export type VoiceInput = {
   stop: (options?: { now?: boolean }) => Promise<string>
   /** Stops listening and leaves the input alone. */
   takeOver: () => void
+  /** Stops listening and puts the input back as it was before the mic opened: nothing said goes in. */
+  cancel: () => void
   /** The box's words were sent: words the server returns late for the last dictation are dropped, not put in the next message. */
   sent: () => void
 }
@@ -351,7 +353,7 @@ export function useVoiceInput({
   const inputRefRef = useRef(inputRef)
   inputRefRef.current = inputRef
   const caretAfterWrite = useRef<number | null>(null)
-  const session = useRef<{ stop: (now?: boolean) => Promise<string>; takeOver: () => void; back: () => void } | null>(null)
+  const session = useRef<{ stop: (now?: boolean) => Promise<string>; takeOver: () => void; cancel: () => void; back: () => void } | null>(null)
   /** The last dictation: once its words were sent, nothing it hears later goes in the box. */
   const lastDictation = useRef<{ sent: boolean } | null>(null)
   // The browser is asking for the mic: a second tap must not open another one.
@@ -419,6 +421,8 @@ export function useVoiceInput({
     }
     const draft = { sent: false }
     lastDictation.current = draft
+    /** The box as it was when the mic opened: a cancel puts it back. */
+    const before = valueRef.current
     /** Words written while the page was away: the next page picks them up (live.end). */
     let away = ""
     /** The browser's words not written yet, where they show in the box: each phrase's written words replace them. */
@@ -641,6 +645,22 @@ export function useVoiceInput({
         tape?.drop()
         release(valueRef.current)
       },
+      cancel: () => {
+        if (settled) return
+        // Late words from the server are dropped too (onPart checks `over`).
+        over = "dropped"
+        away = ""
+        const engine = recognition
+        recognition = null
+        if (engine) {
+          engine.onend = null
+          ;(engine.abort ?? engine.stop).call(engine)
+        }
+        tape?.drop()
+        inFlight.clear()
+        if (mounted.current) put(before, before.length)
+        release(before)
+      },
     }
     setWave([])
     setRecording(true)
@@ -795,10 +815,11 @@ export function useVoiceInput({
     [],
   )
   const takeOver = useCallback(() => session.current?.takeOver(), [])
+  const cancel = useCallback(() => session.current?.cancel(), [])
   const sent = useCallback(() => {
     if (lastDictation.current) lastDictation.current.sent = true
   }, [])
-  return { supported, recording, finishing, error, wave, start, stop, takeOver, sent }
+  return { supported, recording, finishing, error, wave, start, stop, takeOver, cancel, sent }
 }
 
 /**
@@ -855,8 +876,8 @@ export function AskAIVoiceButton({ voice, disabled, iconOnly = false }: { voice:
 }
 
 /**
- * While recording: a light wave from the + to the stop square, as wide as the row, under
- * the words, which stay in the input, so there is no cancel.
+ * While recording, the input's one row: ✕ where the + was, the wave, and the stop circle. The words are written in the
+ * box, which stays out of sight until the stop: they come in then (AskAIRevealedWords).
  */
 export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {
   const { t } = useTranslation()
@@ -869,17 +890,27 @@ export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {
   const bars = [...Array<number>(Math.max(0, WAVE_SAMPLES - voice.wave.length)).fill(0), ...voice.wave.slice(-WAVE_SAMPLES)]
   return (
     <>
-      {/* Only the bars and Stop: the words go straight in the box. */}
+      <button
+        type="button"
+        aria-label={t("Cancel")}
+        title={t("Cancel")}
+        data-testid="ask-ai-voice-cancel"
+        disabled={voice.finishing}
+        onClick={() => voice.cancel()}
+        className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-foreground transition hover:bg-muted disabled:opacity-40"
+      >
+        <X aria-hidden className="size-[18px]" strokeWidth={1.75} />
+      </button>
       <div
         aria-hidden
         data-testid="ask-ai-voice-wave"
-        className="flex h-8 min-w-0 flex-1 items-center justify-end gap-1 overflow-hidden px-1 text-muted-foreground"
+        className="flex h-9 min-w-0 flex-1 items-center justify-end gap-[2px] overflow-hidden px-2 text-foreground/25"
       >
         {bars.map((level, i) => (
           <span
             key={i}
             className="w-[2px] shrink-0 rounded-full bg-current"
-            style={{ height: `${waveBarHeight(level)}px`, opacity: level < SILENCE ? 0.5 : 1 }}
+            style={{ height: `${waveBarHeight(level)}px`, opacity: level < SILENCE ? 0.6 : 1 }}
           />
         ))}
       </div>
@@ -892,9 +923,9 @@ export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {
         aria-pressed
         data-testid="ask-ai-voice-stop"
         onClick={() => void voice.stop({ now: true })}
-        className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground transition hover:bg-muted-foreground/20"
+        className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-background text-foreground transition hover:bg-muted"
       >
-        {voice.finishing ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : <Square className="size-3 fill-current" />}
+        {voice.finishing ? <LoaderCircle aria-hidden className="size-4 animate-spin text-muted-foreground" /> : <Square className="size-3 fill-current" />}
       </button>
     </>
   )

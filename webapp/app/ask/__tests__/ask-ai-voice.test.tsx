@@ -144,6 +144,19 @@ describe("Ask AI voice", () => {
     expect(input().value).toBe("borrow 20 GHO please")
   })
 
+  it("the ✕ stops listening and puts the box back as it was before the mic opened", async () => {
+    render(<Harness initial="deposit" />)
+    input().setSelectionRange(7, 7)
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+    act(() => FakeRecognition.last.onresult?.({ results: [result("twenty USDC", true)] }))
+    expect(input().value).toBe("deposit twenty USDC")
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-voice-cancel")))
+    await flush()
+    expect(input().value).toBe("deposit")
+    expect(screen.queryByTestId("ask-ai-voice-stop")).toBeNull()
+    expect(screen.getByTestId("ask-ai-mic")).toBeTruthy()
+  })
+
   it("puts the words heard in the box at once, then the server's words for each phrase in their place", async () => {
     vi.useFakeTimers()
     try {

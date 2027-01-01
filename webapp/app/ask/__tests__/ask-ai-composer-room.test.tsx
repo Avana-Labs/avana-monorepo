@@ -17,7 +17,7 @@ describe("the question box", () => {
   it("keeps the button row's room below the words, not under them", () => {
     render(<Composer running={false} value={"A long question. ".repeat(40)} onChange={() => {}} onSend={() => {}} onCancel={() => {}} />)
     const box = screen.getByRole("textbox", { name: "Ask Avana a question" })
-    expect(box.className).toContain("mb-11")
+    expect(box.parentElement!.className).toContain("mb-11")
     expect(box.className).not.toContain("pb-11")
   })
 

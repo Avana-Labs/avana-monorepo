@@ -1776,6 +1776,32 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
   }
 }
 
+/* Dictated words come into Ask AI's input faint and purple, then take the text's own colour (ask-ai-revealed-words.tsx). */
+@keyframes ask-ai-word-in {
+  0% {
+    opacity: 0.2;
+    color: hsl(var(--brand));
+  }
+  35% {
+    opacity: 1;
+    color: hsl(var(--brand));
+  }
+  100% {
+    opacity: 1;
+    color: hsl(var(--foreground));
+  }
+}
+
+.ask-ai-word-in {
+  animation: ask-ai-word-in 750ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-ai-word-in {
+    animation: none;
+  }
+}
+
 /* A toast drops in from above with a soft overshoot (testnet-funding-toast.tsx). */
 .toast-in {
   animation: toast-in 420ms cubic-bezier(0.32, 1.25, 0.45, 1) both;
