@@ -45,6 +45,18 @@ export default async function LendMarketDetailPage({ params }: PageProps) {
   await connection()
   const market = await marketOfPage(params)
   if (!market.found) {
+    if (market.otherNetwork === "sandbox") {
+      // A Sandbox token Sepolia also lists (USDC): its Sepolia market is offered in place of the Sandbox one.
+      const twin = await marketOfRoute("earn", "sepolia", [(await params).token])
+      const twinDetail = twin.found ? await getLendMarketDetailFromConvex(twin.id) : null
+      return (
+        <NotFoundContent
+          otherNetwork="sandbox"
+          product="earn"
+          {...(twinDetail ? { twin: { href: twin.path, symbol: twinDetail.hero.symbol } } : {})}
+        />
+      )
+    }
     if (market.otherNetwork) return <NotFoundContent otherNetwork={market.otherNetwork} product="earn" />
     // Rendered, not thrown: the page runs after its loading frame has streamed, where a thrown notFound() fails that
     // boundary (React #419 in the console). The same 404 page shows.
