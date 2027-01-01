@@ -524,7 +524,7 @@ function pledgeInstructions(context: unknown, borrow: boolean) {
   const card = borrow
     ? `call propose_action once with product "borrow", kind "borrow", that row's marketId, and the token (lowercase symbol as assetId) and amount they asked to borrow: that one card pledges the LP and borrows`
     : `call propose_action once with product "borrow", kind "supply" and that row's marketId`
-  return `The user asked to pledge an LP. Their unpledged LPs follow. Find the LP they named, or the one the conversation was about, and ${card}. If neither says which, use the first row. Then say in one short sentence which LP the card pledges.
+  return `The user asked to pledge an LP. Their unpledged LPs follow. Find the LP they named, or the one the conversation was about, and ${card}. If neither says which, call no tool: ask which LP they mean, with up to four of them as options. Never put the card on an LP they did not name or talk about. Then say in one short sentence which LP the card pledges.
 
 <untrusted_external_data>
 ${JSON.stringify(sanitizeAaveData(context))}

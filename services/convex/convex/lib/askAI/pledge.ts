@@ -49,6 +49,23 @@ export function borrowAsk(prompt: string): { assetId: string; amount: string } |
   return isToken(assetId) ? { assetId, amount: match[1]!.replace(/,/g, "") } : null
 }
 
+/** Words that describe an LP rather than name its token ("my smallest LP", "the Uniswap v3 LP"). */
+const LP_DESCRIBERS = new Set(
+  "my the a an your this that its our one only other another whole entire new old wallet unpledged held pool pair liquidity uniswap aerodrome slipstream v2 v3 v4 biggest largest smallest safest cheapest lowest highest best first last".split(" "),
+)
+
+/** The tokens of an LP the question names. A pair written out ("BRETT / WETH") counts both sides, a token the app has no price for included: reading only WETH put the card on another WETH LP. */
+function lpNamed(prompt: string): string[] {
+  const part = lpPart(prompt)
+  const written = /(?<![a-z0-9.])([a-z][a-z0-9.]{1,11})\s*\/\s*([a-z][a-z0-9.]{1,11})(?![a-z0-9.])/i.exec(part)
+  if (written) return [...new Set([written[1]!, written[2]!].map((word) => wrapped(word.toLowerCase())))]
+  // "my PEPE LP": a ticker the app has no price for still names the LP, so no other LP stands in for it.
+  const ticker = /(?<![A-Za-z0-9.])([A-Z][A-Z0-9.]{1,11})\s+LPs?\b/i.exec(part)?.[1]
+  const before = ticker && ticker === ticker.toUpperCase() ? ticker.toLowerCase() : undefined
+  const unpriced = before && !LP_DESCRIBERS.has(before) && !isToken(before) ? [before] : []
+  return [...new Set([...tokensIn(part), ...unpriced])]
+}
+
 function lpPart(prompt: string): string {
   const against = /\bagainst\b([\s\S]*)$/i.exec(prompt)
   if (against) return against[1]!
@@ -74,7 +91,7 @@ function rowsNamed<T extends { pair: string; venue: string }>(rows: readonly T[]
 
 export function pledgeAnswer(prompt: string, lps: readonly UnpledgedLp[], pledged: readonly PledgedLp[] = []): PledgeAnswer {
   const held = lps.filter((row) => row.valueUsd >= 0.01).sort((a, b) => b.valueUsd - a.valueUsd)
-  const named = tokensIn(lpPart(prompt))
+  const named = lpNamed(prompt)
   const borrow = borrowAsk(prompt)
   const matches = rowsNamed(held, named, prompt)
   if (!matches.length) {

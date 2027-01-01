@@ -95,6 +95,28 @@ describe("borrowing against a named LP", () => {
     expect(pledgeAnswer("Borrow 100 GHO against my WBTC/USDT LP", lps).kind).toBe("none")
   })
 
+  // "Borrow 250 USDC against my BRETT / WETH LP" pledged the whole WETH / cbBTC LP: only WETH was read from the pair.
+  test("reads both sides of a written pair, so another LP with one of its tokens is never picked", () => {
+    const held: UnpledgedLp[] = [
+      { pair: "WETH / cbBTC", venue: "Uniswap v3", marketId: "m-weth-cbbtc", valueUsd: 10_211, canBorrowIfPledgedUsd: 7_000 },
+      { pair: "USDC / DAI", venue: "Uniswap v3", marketId: "m-usdc-dai", valueUsd: 2_000, canBorrowIfPledgedUsd: 1_500 },
+    ]
+    const pledged = [{ pair: "BRETT / WETH", venue: "Aerodrome", marketId: "m-brett-weth", valueUsd: 1_200, availableUsd: 400 }]
+    // Already pledged: the plain Borrow card on its own account.
+    expect(pledgeAnswer("Borrow 250 USDC against my BRETT / WETH LP", held, pledged)).toMatchObject({
+      kind: "card",
+      pledged: true,
+      proposal: { product: "borrow", kind: "borrow", marketId: "m-brett-weth", assetId: "usdc", amount: "250" },
+    })
+    // Neither held nor pledged: no card at all.
+    expect(pledgeAnswer("Borrow 250 USDC against my PEPE/WETH LP", held, pledged).kind).toBe("none")
+    expect(pledgeAnswer("Pledge my PEPE / WETH LP", held, pledged).kind).toBe("none")
+    expect(pledgeAnswer("Borrow 250 USDC against my PEPE LP", held, pledged).kind).toBe("none")
+    expect(pledgeAnswer("Pledge my LP", held, pledged)).toMatchObject({ kind: "card", lp: { marketId: "m-weth-cbbtc" } })
+    // "ETH" in a written pair is still WETH.
+    expect(pledgeAnswer("Borrow 100 GHO against my ETH/cbBTC LP", held, pledged)).toMatchObject({ kind: "card", lp: { marketId: "m-weth-cbbtc" } })
+  })
+
   test("still opens the plain Pledge card on a pledge request", () => {
     const answer = pledgeAnswer("pledge my USDC/DAI LP", lps)
     expect(answer.kind === "card" && answer.proposal).toMatchObject({ kind: "supply", marketId: "m-usdc-dai", amount: "2000.00" })
