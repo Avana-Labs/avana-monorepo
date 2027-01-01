@@ -91,7 +91,12 @@ export const metadata: Metadata = {
     description: "Unlock liquidity from your LP tokens on Aave v4",
   },
   icons: {
-    icon: [{ url: brandAsset("/favicon.svg"), type: "image/svg+xml", sizes: "any" }],
+    // Phone browsers skip an SVG icon and keep the one they saved before: PNGs give them the current icon to fetch.
+    icon: [
+      { url: brandAsset("/icon-32.png"), type: "image/png", sizes: "32x32" },
+      { url: brandAsset("/icon-192.png"), type: "image/png", sizes: "192x192" },
+      { url: brandAsset("/favicon.svg"), type: "image/svg+xml", sizes: "any" },
+    ],
     apple: [{ url: brandAsset("/icon-192.png"), sizes: "192x192" }],
   },
 }
