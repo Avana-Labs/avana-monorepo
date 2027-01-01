@@ -1,13 +1,17 @@
-import { cleanup, render, screen, within } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import {
   AskAIPriceChart,
   cleanPriceSeries,
+  loadPriceRange,
   rangeChangePct,
   type AskAIPriceChartData,
 } from "../components/ask-ai-price-chart"
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 const DAY = 86_400_000
 const START = Date.UTC(2026, 10, 22)
@@ -61,6 +65,62 @@ describe("Ask AI price chart", () => {
     expect(screen.getByRole("img", { name: "USDC utilization over 30D" })).toBeInTheDocument()
     expect(screen.queryByRole("link", { name: /Open in TradingView/ })).toBeNull()
     expect(within(screen.getByTestId("ask-ai-price-axis")).getAllByText(/%$/).length).toBeGreaterThan(0)
+  })
+})
+
+describe("Ask AI price chart range tabs", () => {
+  const answer = (body: unknown, ok = true) => Promise.resolve({ ok, json: () => Promise.resolve(body) } as Response)
+
+  it("show the app's range tabs, the answer's range chosen, and redraw at a tab's range with its own change", async () => {
+    const week = line(3200, 3360, 8).map((point, i) => ({ t: START + i * DAY, v: point.v }))
+    const read = vi.fn(() => answer({ range: "7D", series: [{ symbol: "ETH", points: week, source: "DefiLlama" }] }))
+    vi.stubGlobal("fetch", read)
+    render(<AskAIPriceChart widget={eth} />)
+    const tabs = screen.getAllByRole("tab")
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["1D", "1W", "1M", "3M", "1Y"])
+    expect(screen.getByRole("tab", { name: "1M" })).toHaveAttribute("aria-selected", "true")
+    fireEvent.click(screen.getByRole("tab", { name: "1W" }))
+    expect(read).toHaveBeenCalledWith("/api/ask-price-chart?symbols=ETH&range=7D")
+    await waitFor(() => expect(screen.getByTestId("ask-ai-price-chart")).toHaveAttribute("data-range", "7D"))
+    expect(screen.getByRole("tab", { name: "1W" })).toHaveAttribute("aria-selected", "true")
+    // 3200 → 3360 is +5%, and the footer names the new line's source.
+    expect(screen.getByTestId("ask-ai-price-change")).toHaveTextContent("+5.00%")
+    expect(screen.getByText("Data: DefiLlama")).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "ETH price over 7D" })).toBeInTheDocument()
+    // Back to the answer's own range: no read, its own line.
+    fireEvent.click(screen.getByRole("tab", { name: "1M" }))
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId("ask-ai-price-change")).toHaveTextContent("+10.00%")
+  })
+
+  it("take a range's tab away when its lines are not there, and keep the chart as it was", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => answer({ error: "no history" }, false)))
+    render(<AskAIPriceChart widget={eth} />)
+    await act(async () => {
+      fireEvent.click(screen.getByRole("tab", { name: "1Y" }))
+    })
+    await waitFor(() => expect(screen.queryByRole("tab", { name: "1Y" })).toBeNull())
+    expect(screen.getByTestId("ask-ai-price-chart")).toHaveAttribute("data-range", "30D")
+    expect(screen.getByTestId("ask-ai-price-change")).toHaveTextContent("+10.00%")
+  })
+
+  it("keeps a utilization line at its one range, with no tabs", () => {
+    const usdc: AskAIPriceChartData = { ...eth, metric: "utilization", series: [{ ...eth.series[0]!, symbol: "USDC", coingeckoId: "", source: "Avana" }] }
+    render(<AskAIPriceChart widget={usdc} />)
+    expect(screen.queryAllByRole("tab")).toHaveLength(0)
+    expect(screen.getByText("30D")).toBeInTheDocument()
+  })
+
+  it("reads a range once, and never keeps a line that is missing or short", async () => {
+    const read = vi.fn(() => answer({ series: [{ symbol: "BTC", points: [{ t: 1, v: 1 }] }] }))
+    const btc = [{ ...eth.series[0]!, symbol: "BTC" }]
+    expect(await loadPriceRange(btc, "90D", read)).toBeNull()
+    expect(await loadPriceRange(btc, "90D", read)).toBeNull()
+    expect(read).toHaveBeenCalledTimes(2)
+    const good = vi.fn(() => answer({ series: [{ symbol: "BTC", points: line(1, 2, 5) }] }))
+    expect(await loadPriceRange(btc, "1D", good)).toHaveLength(1)
+    await loadPriceRange(btc, "1D", good)
+    expect(good).toHaveBeenCalledTimes(1)
   })
 })
 
