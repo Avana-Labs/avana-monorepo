@@ -159,7 +159,11 @@ describe("share links", () => {
         threadId,
         messageId,
         parts: {
-          financialResults: [{ kind: "portfolio", payload: { wallet: WALLET, netValue: "$48,201" } }],
+          // The holdings read beside "Is it healthy?" never shows as a card; the action card does.
+          financialResults: [
+            { kind: "portfolio", payload: { wallet: WALLET, netValue: "$48,201" } },
+            { kind: "action", payload: { proposed: true, type: "action", product: "borrow", kind: "repay", marketId: "m-1", amount: "10" } },
+          ],
           widgets: [{ type: "price_chart", series: [] }, { type: "other", secret: true }],
         },
         createdAt: Date.now(),
@@ -174,6 +178,26 @@ describe("share links", () => {
       { role: "user", text: "Is 0x•••• healthy?", files: 0 },
       { role: "assistant", text: "0x•••• is fine, 0x•••• too.", cards: 1, charts: [{ type: "price_chart", series: [] }] },
     ])
+  })
+
+  // "Cards are not shown in a shared chat" under answers that showed none: every saved read was counted as a card.
+  test("counts only the cards the chat showed, an answer that used tools included", async () => {
+    const t = harness()
+    const owner = t.withIdentity({ subject: OWNER })
+    const first = await chat(t, owner, OWNER, "What is my P/L?", "You are down $12.")
+    const { threadId } = first
+    await owner.mutation(api.askAI.enqueueTurn, { threadId, prompt: "Show my portfolio", clientRequestId: `${threadId}-2` })
+    const toolCall = await say(t, OWNER, threadId, "assistant", "")
+    const words = await say(t, OWNER, threadId, "assistant", "Here it is.")
+    const portfolio = { kind: "portfolio", payload: { totals: { netValueUsd: 100 } } }
+    await t.run(async (ctx) => {
+      await ctx.db.insert("askAIMessageParts", { threadId, messageId: first.messageId, parts: { financialResults: [portfolio] }, createdAt: Date.now() })
+      await ctx.db.insert("askAIMessageParts", { threadId, messageId: toolCall, answerMessageId: words, parts: { financialResults: [portfolio] }, createdAt: Date.now() })
+    })
+    const { token } = await owner.mutation(api.askAIChats.share, { threadId })
+    const page = await t.query(api.askAIChats.shared, { token })
+    const cards = Object.fromEntries(page!.messages.flatMap((message) => ("cards" in message ? [[message.text, message.cards]] : [])))
+    expect(cards).toMatchObject({ "You are down $12.": 0, "Here it is.": 1 })
   })
 
   test("stop and delete end the link at once; a stopped link never opens again, and its row stays", async () => {

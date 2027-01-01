@@ -5,6 +5,7 @@ import { components } from "./_generated/api"
 import type { Doc } from "./_generated/dataModel"
 import { internalQuery, mutation, query } from "./_generated/server"
 import { askAINetworkValidator, ownerSubjectIfAny, requireWritableThread } from "./askAI"
+import { shownCardCount } from "./lib/askAI/cardPolicy"
 import { liveShareOf, newShareToken, stopSharesOf } from "./lib/askAI/chatShares"
 import { withoutOwnerAddress } from "./lib/askAI/shareText"
 
@@ -54,6 +55,8 @@ export const setPinned = mutation({
 
 /** Messages one read of a shared chat returns; the page reads on until there is no cursor. */
 const SHARED_PAGE = 100
+/** The saved parts read for a shared chat: the same newest rows the chat's own page reads (askAI.messageParts). */
+const SHARED_PARTS_LIMIT = 500
 
 export const share = mutation({
   args: { threadId: v.string() },
@@ -116,25 +119,34 @@ export const shared = query({
       .query("askAIImages")
       .withIndex("by_thread", (q) => q.eq("threadId", row.threadId))
       .collect()
+    // An answer that used tools keeps its saved parts under its first message, and its words in its last one (answerMessageId).
+    const partsOf = new Map<string, unknown>()
+    const savedParts = await ctx.db
+      .query("askAIMessageParts")
+      .withIndex("by_thread", (q) => q.eq("threadId", row.threadId))
+      .order("desc")
+      .take(SHARED_PARTS_LIMIT)
+    for (const part of savedParts) {
+      if (!partsOf.has(part.messageId)) partsOf.set(part.messageId, part.parts)
+      if (part.answerMessageId && !partsOf.has(part.answerMessageId)) partsOf.set(part.answerMessageId, part.parts)
+    }
     const messages = []
+    let question: string | undefined
     for (const message of saved) {
       const role = message.message?.role
       if (role !== "user" && role !== "assistant") continue
       const text = withoutOwnerAddress(message.text ?? "", thread.ownerSubject)
       if (role === "user") {
+        question = message.text ?? undefined
         messages.push({ role, text, files: files.filter((file) => file.promptMessageId === message._id).length })
         continue
       }
-      const parts = (
-        await ctx.db
-          .query("askAIMessageParts")
-          .withIndex("by_message", (q) => q.eq("messageId", message._id))
-          .first()
-      )?.parts as { financialResults?: unknown[]; modeRun?: unknown; widgets?: Array<{ type?: unknown }> } | undefined
+      const parts = partsOf.get(message._id) as { widgets?: Array<{ type?: unknown }> } | undefined
       messages.push({
         role,
         text,
-        cards: (parts?.financialResults?.length ?? 0) + (parts?.modeRun ? 1 : 0),
+        // Only the cards the chat showed: a read the page never draws is not a card the shared copy leaves out.
+        cards: shownCardCount(parts, question),
         charts: (parts?.widgets ?? []).filter((widget) => widget?.type === "price_chart"),
       })
     }
