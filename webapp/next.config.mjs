@@ -132,6 +132,10 @@ const nextConfig = {
     // insights would flag each `connection()` on a client navigation. Validate only segments that export `instant`.
     // Development only; the build is unaffected.
     instantInsights: { validationLevel: "manual-warning" },
+    // A dev server on a shared machine can set AVANA_DEV_LOW_MEMORY=1 to drop its compile cache from memory after each
+    // save to disk (reloaded from disk when needed), so many pages opened in one session don't hold gigabytes.
+    // Development only; the build is unaffected.
+    ...(process.env.AVANA_DEV_LOW_MEMORY === "1" ? { turbopackMemoryEviction: "full" } : {}),
     // Reuse a visited page for 5 minutes on a client navigation instead of a fresh server render (the default is 0s;
     // at 30s a page visited a minute ago waited ~250ms for the server again). Markets and positions stay live: the
     // page's Convex subscriptions update it right after. No server render reads the wallet session; the network
