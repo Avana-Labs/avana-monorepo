@@ -16,6 +16,7 @@ import {
 import { AssetHero, AssetHeroIdentity, AssetHeroLinks } from "@/app/borrow/_detail/asset-sections"
 import { QuickStatsGrid } from "@/app/borrow/_detail/pool-sections"
 import { withGovernanceParameterView } from "@/app/borrow/_detail/lib/governance-parameters"
+import { compactCapacityValue } from "@/app/lib/borrow-detail/risk-parameters"
 import { AboutNewsSection } from "@/app/borrow/_detail/ui"
 import { DetailMobileActions, DetailPageFrame } from "@/app/borrow/_detail/ui/DetailPageFrame"
 import { AssetTokenSidebar } from "@/app/borrow/_detail/sidebars"
@@ -107,7 +108,7 @@ export function AssetDetailClient({ detail: serverDetail }: Props) {
       .map((stat) => (stat.id === "borrowApy" ? borrowApyStat(stat, detail.risk, detail.interestRateModel?.borrowAprPct) : stat))
     const capacity = about.governanceParameters?.parameters.find((p) => p.id === "borrowCapacity")
     if (capacity?.value && capacity.value !== "—") {
-      stats.push({ id: "borrowCapacity", label: "Borrow capacity", value: capacity.value })
+      stats.push({ id: "borrowCapacity", label: "Borrow capacity", value: compactCapacityValue(capacity.value) })
     }
     return { ...detail, quickStats: stats }
   }, [about, detail])
