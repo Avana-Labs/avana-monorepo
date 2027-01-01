@@ -198,7 +198,6 @@ export function userImageUrls(parts: unknown): string[] {
 }
 
 // Lane B persists these; Lane C only reads them and never fabricates fields that are absent.
-const ASK_AI_PANELS_OPEN_QUERY = "(min-width: 1440px)"
 
 type PersistedRichParts = {
   tool?: { name: string; query: string; request: string; result: string }
@@ -1121,17 +1120,9 @@ export function AskAIPageClient({
   onActiveTitleChange?: (title: string | null) => void
   onReadyChange?: (ready: boolean) => void
 } = {}) {
-  // This component mounts only after hydration, so initialize the desktop sidebar from the real viewport immediately.
-  const [threadsOpen, setThreadsOpen] = useState(() =>
-    typeof window !== "undefined" && typeof window.matchMedia === "function"
-      ? window.matchMedia(ASK_AI_PANELS_OPEN_QUERY).matches
-      : false,
-  )
-  const [panelOpen, setPanelOpen] = useState(() =>
-    typeof window !== "undefined" && typeof window.matchMedia === "function"
-      ? window.matchMedia(ASK_AI_PANELS_OPEN_QUERY).matches
-      : false,
-  )
+  // Both side panels start closed on every screen: the person opens them.
+  const [threadsOpen, setThreadsOpen] = useState(false)
+  const [panelOpen, setPanelOpen] = useState(false)
   // This component is mounted client-only (gated on useHydrated in ask-page-client), so reading sessionStorage in the initializer is safe and restores the active thread on the first paint.
   const [urlChat, setUrlChat] = useState(() => (typeof window === "undefined" ? null : chatFromUrl(window.location.search)))
   const [activeThreadId, setActiveThreadId] = useState<string | null>(() => {
@@ -1306,17 +1297,6 @@ export function AskAIPageClient({
   const imagesByMessage = useMemo(() => messageImageUrls(messageImages), [messageImages])
   const filesByMessage = useMemo(() => messageFileChips(messageImages), [messageImages])
 
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return
-    const desktop = window.matchMedia(ASK_AI_PANELS_OPEN_QUERY)
-    const sync = () => {
-      setThreadsOpen(desktop.matches)
-      setPanelOpen(desktop.matches)
-    }
-    sync()
-    desktop.addEventListener("change", sync)
-    return () => desktop.removeEventListener("change", sync)
-  }, [])
   useEffect(() => {
     if (threadPageStatus === "LoadingFirstPage") return
     if (resolvedActiveThreadId) {

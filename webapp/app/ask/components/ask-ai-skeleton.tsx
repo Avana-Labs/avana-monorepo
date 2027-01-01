@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowUp, CalendarClock, Mic, Plus, Search } from "lucide-react"
+import { ArrowUp, Mic, Plus } from "lucide-react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Composer, ComposerBar } from "@/components/elements/composer"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -14,17 +14,13 @@ import {
   formatAskAIGreeting,
 } from "@/app/lib/ask-ai/greeting"
 import { cn } from "@/lib/utils"
-import { AskAIBetaNote } from "./ask-ai-quota-card"
-import { ASK_AI_GREETING_CLASS, ASK_AI_MAIN_CLASS, ASK_AI_WELCOME_CLASS } from "./ask-ai-frame"
+import { ASK_AI_COMPOSER_SURFACE, ASK_AI_GREETING_CLASS, ASK_AI_MAIN_CLASS, ASK_AI_WELCOME_CLASS } from "./ask-ai-frame"
 import { AskAIRail, AskAISidebarGlyph } from "./ask-ai-rail"
 import { AskAIStarterRows } from "./ask-ai-starter-rows"
 import { leaveAskAIEarlyInput, readAskAIEarlyText, resumeAskAIEarlyInput, writeAskAIEarlyText } from "./ask-ai-early-text"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 import { useCspNonce } from "@/app/lib/csp-nonce"
-
-const SKELETON_NAV_ROW = "flex h-9 items-center gap-3 rounded-lg px-2.5 text-left text-[14px] font-normal leading-5 text-foreground"
-const SKELETON_NAV_ICON = "size-[18px] shrink-0 text-foreground/70"
 
 // A click on the loading view's Search or Check-ins row is kept and opened by the live list when it mounts, so a click made before the page is ready is never lost ("the first click did nothing").
 type EarlyClick = "search" | "checkins"
@@ -134,41 +130,13 @@ export function AskAILoadingBody() {
   }, [])
   return (
     <main data-testid="ask-ai-loading-body" aria-label="Loading Ask AI" aria-busy className={ASK_AI_MAIN_CLASS}>
-      {/* From lg the chat list sits on the left, as the live page draws it: its rows, then the recent chats in grey. */}
-      <aside aria-hidden className="hidden w-[260px] shrink-0 flex-col gap-0.5 bg-muted/20 p-3 min-[1440px]:flex">
-        <div className={SKELETON_NAV_ROW}>
-          <Plus className={SKELETON_NAV_ICON} />
-          {t("New chat")}
-        </div>
-        <button type="button" tabIndex={-1} onClick={() => (earlyClick = "search")} className={SKELETON_NAV_ROW} data-testid="ask-ai-loading-search">
-          <Search className={SKELETON_NAV_ICON} />
-          {t("Search")}
-        </button>
-        <button type="button" tabIndex={-1} onClick={() => (earlyClick = "checkins")} className={SKELETON_NAV_ROW} data-testid="ask-ai-loading-checkins">
-          <CalendarClock className={SKELETON_NAV_ICON} />
-          {t("Check-ins")}
-        </button>
-        <div className="mt-7 space-y-3 px-2.5">
-          <Skeleton className="h-3 w-16" />
-          <Skeleton className="h-4 w-40" />
-          <Skeleton className="h-4 w-32" />
-          <Skeleton className="h-4 w-36" />
-        </div>
-        <div className="mt-auto">
-          <AskAIBetaNote className="" />
-        </div>
-      </aside>
-      {/* The live list's rail of icons (ask-ai-rail), where the list starts closed: 768 to 1439px. */}
-      <AskAIRail
-        className="min-[1440px]:hidden"
-        onSearch={() => (earlyClick = "search")}
-        onCheckins={() => (earlyClick = "checkins")}
-      />
+      {/* The live list starts closed on every screen: its rail of icons (ask-ai-rail) from 768px. */}
+      <AskAIRail onSearch={() => (earlyClick = "search")} onCheckins={() => (earlyClick = "checkins")} />
       <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
         {/* The live page's top row exactly (ask-ai-thread: h-12, px-3 sm:px-4), so nothing under it moves on the swap. */}
         <div className="flex h-12 shrink-0 items-center gap-2 px-3 sm:px-4">
-          {/* The list toggle: the rail's from 768px, the row's again from 1440px, where the list starts open. */}
-          <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center text-muted-foreground md:max-[1439px]:hidden">
+          {/* The list toggle on phones; from 768px the rail has it. */}
+          <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center text-muted-foreground md:hidden">
             <AskAISidebarGlyph />
           </span>
           {/* The right panel's toggle (ask-ai-thread), from 1024px. */}
@@ -187,7 +155,7 @@ export function AskAILoadingBody() {
               <>
                 <div aria-hidden className="hidden flex-1 md:block" />
                 <div data-testid="ask-ai-loading-welcome" className={ASK_AI_WELCOME_CLASS}>
-                  <h1 suppressHydrationWarning className={cn("min-h-[30px] md:min-h-[34px]", ASK_AI_GREETING_CLASS)}>
+                  <h1 suppressHydrationWarning className={cn("min-h-[30px]", ASK_AI_GREETING_CLASS)}>
                     {greeting}
                   </h1>
                   {/* Only in the server's HTML and the render that hydrates it: a script React creates on the client never
@@ -208,7 +176,7 @@ export function AskAILoadingBody() {
               <div className="relative">
                 <Composer className="max-w-none">
                   {/* One line either way: a reopened chat's thin input, or a new chat's (ask-ai-thread `thin`, `line`). */}
-                  <ComposerBar className="relative bg-card py-1.5">
+                  <ComposerBar className={cn("relative py-1.5", ASK_AI_COMPOSER_SURFACE)}>
                     <textarea
                       ref={inputRef}
                       data-ask-ai-composer
@@ -259,20 +227,6 @@ export function AskAILoadingBody() {
           </div>
         </div>
       </section>
-      {/* The right panel's place and sections (Environment, Settings, Your positions), in grey until they load. */}
-      <aside aria-hidden className="relative flex w-[320px] shrink-0 flex-col gap-5 border-l border-border/40 px-5 pt-6 max-[1439px]:hidden">
-        {[4, 3, 5].map((rows, section) => (
-          <div key={section} className="space-y-4">
-            <Skeleton className="h-3.5 w-24" />
-            {Array.from({ length: rows }, (_, row) => (
-              <div key={row} className="flex items-center gap-2.5">
-                <Skeleton className="size-4 shrink-0 rounded" />
-                <Skeleton className="h-3.5 flex-1" />
-              </div>
-            ))}
-          </div>
-        ))}
-      </aside>
     </main>
   )
 }

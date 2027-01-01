@@ -10,8 +10,11 @@ export const ASK_AI_MAIN_CLASS =
 
 export const ASK_AI_WELCOME_CLASS = "flex flex-1 items-center justify-center px-4 text-center md:mb-8 md:flex-none"
 
-export const ASK_AI_GREETING_CLASS =
-  "mb-0 text-balance text-[24px] font-normal leading-[30px] tracking-[-0.02em] md:text-[28px] md:leading-[34px]"
+export const ASK_AI_GREETING_CLASS = "mb-0 text-balance text-[24px] font-normal leading-[30px] tracking-[-0.01em]"
+
+/** The input's box: white with a soft shadow round it, no border or tint; in dark mode a raised surface. */
+export const ASK_AI_COMPOSER_SURFACE =
+  "rounded-[28px] border-transparent bg-background shadow-[0_0_0_1px_rgba(0,0,0,0.04),0_2px_8px_rgba(0,0,0,0.04),0_4px_80px_8px_rgba(0,0,0,0.024)] dark:border-border/60 dark:bg-card dark:shadow-none"
 
 export function AskAIMobileNotice() {
   return (
