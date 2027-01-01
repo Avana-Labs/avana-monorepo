@@ -199,10 +199,15 @@ function measureLoopColumns(root: HTMLElement, connected: boolean) {
     return { box: table.parentElement, widths }
   })
   delete root.dataset.ruler
-  for (const { box, widths } of measured) {
-    if (!box || widths.some((width) => width === 0)) continue
-    columns.forEach((column, index) => box.style.setProperty(`--loop-w-${column}`, `${widths[index]}px`))
-    box.style.setProperty("--loop-content", `${widths.reduce((sum, width) => sum + width, 0)}px`)
+  // Every group's table takes the widest of each column across the page, so the columns line up down the page
+  // (Borrowable sat at a different x in each group).
+  const drawn = measured.filter(({ box, widths }) => box && widths.every((width) => width > 0))
+  if (drawn.length === 0) return
+  const shared = columns.map((_, index) => Math.max(...drawn.map(({ widths }) => widths[index]!)))
+  const content = `${shared.reduce((sum, width) => sum + width, 0)}px`
+  for (const { box } of drawn) {
+    columns.forEach((column, index) => box!.style.setProperty(`--loop-w-${column}`, `${shared[index]}px`))
+    box!.style.setProperty("--loop-content", content)
   }
 }
 
