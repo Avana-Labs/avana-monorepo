@@ -60,6 +60,7 @@ import { ThinkingIndicator } from "@/components/elements/thinking-indicator"
 import { AskAIThreadSkeleton } from "./ask-ai-skeleton"
 import { readAskAIEarlyText, resumeAskAIEarlyInput, takenAskAIEarlyText } from "./ask-ai-early-text"
 import {
+  ASK_AI_COLUMN_CLASS,
   ASK_AI_COMPOSER_LINE_PAD,
   ASK_AI_COMPOSER_SURFACE,
   ASK_AI_GREETING_CLASS,
@@ -320,7 +321,7 @@ export function DirectUserMessage({ message }: { message: ThreadMessage }) {
   const [timeShown, setTimeShown] = useState(false)
   return (
     <div
-      className="group/msg relative mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col items-end gap-2 px-2 text-[15px] leading-[25px] tracking-normal"
+      className="group/msg relative mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col items-end gap-2 px-2 text-[15px] leading-[25px] tracking-normal md:px-0"
       data-time-shown={timeShown || undefined}
       onPointerUp={(event) => {
         if (event.pointerType === "touch") setTimeShown((shown) => !shown)
@@ -619,7 +620,7 @@ function DirectAssistantMessage({
   )
   const answerContext = useMemo(() => ({ sources: citedSources, ...(onFollowUp ? { onPick: onFollowUp } : {}) }), [citedSources, onFollowUp])
   return (
-    <div className="group/msg px-2 text-[15px] leading-[25px] tracking-normal text-foreground" {...{ [ASK_AI_ANSWER_ATTR]: "" }}>
+    <div className="group/msg px-2 text-[15px] leading-[25px] tracking-normal text-foreground md:px-0" {...{ [ASK_AI_ANSWER_ATTR]: "" }}>
       <AskAIAnswerContext.Provider value={answerContext}>
       <div className="flex flex-col gap-4" aria-live="polite" aria-atomic="false">
         {renderableContent.length === 0 && !failed ? (
@@ -1646,7 +1647,7 @@ export function AskAIThread({
         >
           <div
             ref={contentRef}
-            className={cn("mx-auto flex w-full max-w-[48rem] flex-1 flex-col px-4", welcome ? "md:pb-12" : "pt-4")}
+            className={cn(ASK_AI_COLUMN_CLASS, welcome ? "md:pb-12" : "pt-4")}
           >
             {opening ? (
               <AskAIThreadSkeleton />

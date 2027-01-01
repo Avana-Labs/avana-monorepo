@@ -15,6 +15,7 @@ vi.mock("../components/ask-ai-side-panel", () => ({
 }))
 import { formatAskAIQuotes, splitAskAIQuotes } from "../components/ask-ai-quote"
 import { DirectUserMessage } from "../components/ask-ai-thread"
+import { ASK_AI_COLUMN_CLASS } from "../components/ask-ai-frame"
 
 afterEach(cleanup)
 
@@ -31,6 +32,16 @@ describe("a question's time", () => {
     // A mouse click is not a tap: hover shows it.
     fireEvent.pointerUp(container.firstElementChild!, { pointerType: "mouse" })
     expect(time.className).not.toMatch(/(^|\s)opacity-100(\s|$)/)
+  })
+})
+
+describe("the column", () => {
+  // From 768 px the question and the input share one 768 px column: no inset of the message's own.
+  it("is 768 px inside its sides, and a message adds no inset of its own from 768 px up", () => {
+    expect(ASK_AI_COLUMN_CLASS.split(" ")).toEqual(expect.arrayContaining(["max-w-[50rem]", "px-4"]))
+    const message = { id: "u1", role: "user", content: [{ type: "text", text: "Borrow 20 GHO" }], createdAt: new Date(2026, 0, 2, 9, 30), attachments: [], metadata: { custom: {} } }
+    const { container } = render(<DirectUserMessage message={message as never} />)
+    expect(container.firstElementChild).toHaveClass("px-2", "md:px-0")
   })
 })
 

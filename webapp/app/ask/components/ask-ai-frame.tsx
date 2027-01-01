@@ -8,6 +8,9 @@ export const ASK_AI_ROOT_CLASS = "group/ask flex min-h-[calc(100dvh-3.5rem)] fle
 export const ASK_AI_MAIN_CLASS =
   "relative flex min-h-0 flex-1 w-full overflow-hidden lg:h-auto lg:min-h-0 lg:flex-1 [@media(min-height:684px)]:min-h-[620px] lg:[@media(min-height:684px)]:min-h-0 group-data-[ask-keyboard]/ask:min-h-0"
 
+/** The thread's column: 768 px inside its 16 px sides from 768 px up, where the words and the input line up. */
+export const ASK_AI_COLUMN_CLASS = "mx-auto flex w-full max-w-[50rem] flex-1 flex-col px-4"
+
 export const ASK_AI_WELCOME_CLASS = "flex flex-1 items-center justify-center px-4 text-center md:mb-8 md:flex-none"
 
 export const ASK_AI_GREETING_CLASS = "mb-0 text-balance text-[24px] font-normal leading-[30px] tracking-[-0.01em]"

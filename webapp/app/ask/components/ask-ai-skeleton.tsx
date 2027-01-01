@@ -15,6 +15,7 @@ import {
 } from "@/app/lib/ask-ai/greeting"
 import { cn } from "@/lib/utils"
 import {
+  ASK_AI_COLUMN_CLASS,
   ASK_AI_COMPOSER_LINE_PAD,
   ASK_AI_COMPOSER_SURFACE,
   ASK_AI_GREETING_CLASS,
@@ -155,7 +156,7 @@ export function AskAILoadingBody() {
         </div>
         <div className="flex min-h-0 flex-1 flex-col [--thread-max-width:48rem]">
           {/* The live page's new chat (ask-ai-thread `welcome`): the same blocks, so it takes over without a move. */}
-          <div className={cn("mx-auto flex w-full max-w-[48rem] flex-1 flex-col px-4", resuming ? "pt-4" : "md:pb-12")}>
+          <div className={cn(ASK_AI_COLUMN_CLASS, resuming ? "pt-4" : "md:pb-12")}>
             {resuming ? (
               <AskAIThreadSkeleton />
             ) : (
