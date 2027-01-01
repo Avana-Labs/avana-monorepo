@@ -8,6 +8,7 @@ import { preloadDetailQuickStats } from "@/app/lib/detail-page/quick-stats-prelo
 import { readPreloadedQuickStats } from "@/app/lib/detail-page/apply-preloaded-overlays"
 import { marketOfRoute } from "@/app/lib/market-address/route-segments"
 import { NotFoundContent } from "@/app/not-found-content"
+import { sepoliaEarnTwin } from "@/app/lib/lend-detail/sepolia-twin"
 import { LendMarketDetailClientShell } from "./page-client-shell"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
@@ -47,15 +48,8 @@ export default async function LendMarketDetailPage({ params }: PageProps) {
   if (!market.found) {
     if (market.otherNetwork === "sandbox") {
       // A Sandbox token Sepolia also lists (USDC): its Sepolia market is offered in place of the Sandbox one.
-      const twin = await marketOfRoute("earn", "sepolia", [(await params).token])
-      const twinDetail = twin.found ? await getLendMarketDetailFromConvex(twin.id) : null
-      return (
-        <NotFoundContent
-          otherNetwork="sandbox"
-          product="earn"
-          {...(twinDetail ? { twin: { href: twin.path, symbol: twinDetail.hero.symbol } } : {})}
-        />
-      )
+      const twin = await sepoliaEarnTwin((await params).token)
+      return <NotFoundContent otherNetwork="sandbox" product="earn" {...(twin ? { twin } : {})} />
     }
     if (market.otherNetwork) return <NotFoundContent otherNetwork={market.otherNetwork} product="earn" />
     // Rendered, not thrown: the page runs after its loading frame has streamed, where a thrown notFound() fails that

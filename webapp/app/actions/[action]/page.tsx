@@ -9,7 +9,9 @@ import { actionOfPageWord, readActionAddress } from "@/app/lib/action-system/act
 import { actionBandOfRange, actionMarketPage, actionSlugTarget, assetInPoolSpoke } from "@/app/lib/action-system/action-links"
 import { openedFromApp } from "@/app/lib/action-system/opened-from-app"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
-import { localizedTitle } from "@/app/lib/i18n/server-title"
+import { localizedTitle, missingMarketTitle } from "@/app/lib/i18n/server-title"
+import { sepoliaEarnTwin } from "@/app/lib/lend-detail/sepolia-twin"
+import { NotFoundContent } from "@/app/not-found-content"
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { fetchCollateralMarketDocs } from "@/app/lib/detail-page/collateral-bands-server"
@@ -94,13 +96,31 @@ function readableHref(word: string, query: Query): string {
   return `/${path}${search}`
 }
 
-/** The market page an action's address sits on, when it is one this network lists. */
-async function marketPageOf(query: Query) {
+/** The market an action's address sits on, as its market page looks it up. */
+async function marketLookupOf(query: Query) {
   const kind = readParam(query.__kind) as MarketAddressKind | undefined
   if (!kind || !MARKET_KINDS.has(kind)) return undefined
   const parts = [readParam(query.__a), readParam(query.__b)].filter((part): part is string => Boolean(part))
-  const found = await marketOfRoute(kind, readParam(query.__network) ?? "", parts, readParam(query.borrow))
-  return found.found ? actionMarketPage(kind, found.path) : null
+  return { kind, parts, found: await marketOfRoute(kind, readParam(query.__network) ?? "", parts, readParam(query.borrow)) }
+}
+
+type MarketLookup = Awaited<ReturnType<typeof marketLookupOf>>
+
+/** The market page an action's address sits on, when it is one this network lists. */
+function marketPageOf(lookup: MarketLookup) {
+  if (!lookup) return undefined
+  return lookup.found.found ? actionMarketPage(lookup.kind, lookup.found.path) : null
+}
+
+const PRODUCT_OF_KIND: Record<MarketAddressKind, "earn" | "borrow" | "loop"> = { earn: "earn", asset: "borrow", pool: "borrow", loop: "loop" }
+
+/** An action on the other network's market (a back step after a switch) shows what that market's page shows: the network it is on. */
+async function otherNetworkPage(lookup: MarketLookup) {
+  if (!lookup || lookup.found.found || !lookup.found.otherNetwork) return null
+  const { kind, parts } = lookup
+  const otherNetwork = lookup.found.otherNetwork
+  const twin = otherNetwork === "sandbox" && kind === "earn" && parts[0] ? await sepoliaEarnTwin(parts[0]) : undefined
+  return <NotFoundContent otherNetwork={otherNetwork} product={PRODUCT_OF_KIND[kind]} {...(twin ? { twin } : {})} />
 }
 
 /** The pool or asset a readable address names on this network, or null when the network does not list it. */
@@ -129,8 +149,11 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
   if (!openedFromApp(await headers())) return { title: await localizedTitle(title), robots: { index: false } }
   // A pool this network does not list opens the not-found page, under its title.
   const slug = readParam(query.__slug)?.toLowerCase()
-  const missing =
-    action.readable && ((slug && !(await slugTargetOf(action.product, slug))) || (await marketPageOf(query)) === null)
+  const lookup = action.readable ? await marketLookupOf(query) : undefined
+  // Another network's market is named as its page names it.
+  if (marketPageOf(lookup) === null && lookup?.found.found === false && lookup.found.otherNetwork)
+    return { title: await missingMarketTitle(lookup.found), robots: { index: false } }
+  const missing = action.readable && ((slug && !(await slugTargetOf(action.product, slug))) || marketPageOf(lookup) === null)
   if (missing) return { title: await localizedTitle("Page not found"), robots: { index: false } }
   return buildSeoMetadata({
     title: await localizedTitle(title),
@@ -159,8 +182,13 @@ export default async function ActionPage({ params, searchParams }: PageProps) {
     if (!(await slugTargetOf(product, slug))) notFound()
     return <ShortActionLinkRedirect href={href} />
   }
-  const target = await marketPageOf(query)
+  const lookup = await marketLookupOf(query)
+  const target = marketPageOf(lookup)
   const address = readActionAddress(href)
+  if (target === null) {
+    const other = await otherNetworkPage(lookup)
+    if (other) return other
+  }
   // A market page the network does not list is not found, as the page itself is; so is a band or position no address writes.
   if (target === null || !address) notFound()
 
