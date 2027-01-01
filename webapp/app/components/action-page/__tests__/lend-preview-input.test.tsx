@@ -41,6 +41,7 @@ vi.mock("@/app/lib/prices/token-prices-context", () => ({ useCanonicalPriceFor: 
 vi.mock("@/app/lib/action-system/adapters/lend-preview-mapper", () => ({
   mapLendDepositPreviewToActionUi: () => ({ allowed: true, metrics: [] }),
   mapLendWithdrawPreviewToActionUi: () => ({ allowed: true, metrics: [] }),
+  depositAmountToSend: (typed: number) => typed,
 }))
 vi.mock("@/app/components/action-page/action-page-shell", () => ({
   ActionPageShell: ({ children }: { children: ReactNode }) => <>{children}</>,

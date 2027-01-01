@@ -22,7 +22,7 @@ import { getActionDescriptor, actionPagePath } from "@/app/lib/action-system/con
 import { replaceActionAddress } from "@/app/lib/action-system/action-links"
 import {
   lendDepositMax,
-  sandboxDepositAmount,
+  depositAmountToSend,
   mapLendDepositPreviewToActionUi,
   mapLendWithdrawPreviewToActionUi,
   lendWithdrawCloses,
@@ -267,8 +267,8 @@ export function LendActionPageClient({
       return
     }
     const parsed =
-      isSandbox && kind === "deposit"
-        ? sandboxDepositAmount(typed, getWalletBalanceForLendMarket(session.state, walletId, market), assetPriceUsd)
+      kind === "deposit"
+        ? depositAmountToSend(typed, getWalletBalanceForLendMarket(session.state, walletId, market), assetPriceUsd)
         : typed
 
     if (kind === "withdraw" && !position) {
@@ -444,8 +444,8 @@ export function LendActionPageClient({
       const typed = parsePositiveActionAmount(amount)
       if (typed == null) throw new Error(t("Enter a valid amount"))
       const parsed =
-        isSandbox && kind === "deposit"
-          ? sandboxDepositAmount(typed, getWalletBalanceForLendMarket(session.state, walletId, market), assetPriceUsd)
+        kind === "deposit"
+          ? depositAmountToSend(typed, getWalletBalanceForLendMarket(session.state, walletId, market), assetPriceUsd)
           : typed
       const action =
         kind === "deposit"
