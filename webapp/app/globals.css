@@ -388,6 +388,15 @@
     --font-body: var(--font-diatype-variable), "Microsoft YaHei";
   }
 
+  /* Diatype has no Japanese either, and left to the browser kanji and kana may come from different fonts, the kanji
+     a step bolder. One Japanese family per system draws both at one weight; Latin letters stay Diatype. Set on the
+     page in Japanese and on any Japanese words elsewhere (Ask AI marks them lang="ja"). */
+  [lang|="ja"] {
+    --font-body: var(--font-diatype-variable), "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo UI",
+      "Meiryo", "Noto Sans CJK JP", "Noto Sans JP";
+    font-family: var(--font-body), sans-serif;
+  }
+
   * {
     @apply border-border;
     font-synthesis: none;

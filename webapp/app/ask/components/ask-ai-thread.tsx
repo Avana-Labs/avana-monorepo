@@ -68,6 +68,7 @@ import {
   ASK_AI_WELCOME_CLASS,
 } from "./ask-ai-frame"
 import { AskAIRevealedWords, insertedRange, REVEAL_MS, type RevealedRange } from "./ask-ai-revealed-words"
+import { askAITextLang } from "./ask-ai-text-lang"
 import { AskAIWorkingMark } from "./ask-ai-working-mark"
 import { MessageQueue } from "@/components/elements/message-queue"
 import { RetrievalChunks, type RetrievalChunk } from "@/components/elements/retrieval-chunks"
@@ -282,6 +283,7 @@ function UserBubbleText({ text }: { text: string }) {
         )}
         style={folded ? { maxHeight: USER_CLAMP_PX } : undefined}
         dir="auto"
+        lang={askAITextLang(text)}
         data-testid="ask-ai-user-text"
       >
         {mentionPieces(text).map((piece, index) =>
@@ -1028,7 +1030,7 @@ export function Composer({
           <AskAIImageTray attachments={attachments} />
           {/* While the mic listens the box is the one row of ✕, wave and stop: its words come in at the stop. */}
           {/* A flex column, so the input sits in it as a block: no line gap under it to push the buttons off its middle. */}
-          <div className={cn("relative flex flex-col", voice.recording ? "hidden" : !thin && !line && "mb-11")}>
+          <div className={cn("relative flex flex-col", voice.recording ? "hidden" : !thin && !line && "mb-11")} lang={askAITextLang(value)}>
           <textarea
             ref={textareaRef}
             data-ask-ai-composer
@@ -1661,7 +1663,8 @@ export function AskAIThread({
             ) : (
               <>
                 <AskAIQuoteButton />
-                <div ref={listRef} className="mb-14 flex flex-col gap-y-6 empty:hidden">
+                {/* Its own stacking layer: nothing in the chat (a token icon's raised overlap, a card's layer) draws over the input below. */}
+                <div ref={listRef} className="isolate mb-14 flex flex-col gap-y-6 empty:hidden" data-testid="ask-ai-message-list">
                   {canLoadMoreMessages ? (
                     <button
                       type="button"
