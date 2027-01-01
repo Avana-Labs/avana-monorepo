@@ -21,6 +21,7 @@ import { isPlaywrightTestMode, shouldUseOpenGateSession, TEST_MODE_WALLET_ADDRES
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { isNetworkModeDeployed } from "@/app/lib/network-mode/modes"
 import { CONVEX_CLIENT_OPTIONS } from "@/app/lib/convex/client-options"
+import { QuietQueryBoundary } from "@/app/lib/convex/quiet-query-boundary"
 
 const OFFLINE_CONVEX_URL = "http://127.0.0.1:0"
 let offlineOpenGateClient: ConvexReactClient | null = null
@@ -47,13 +48,30 @@ function SessionTree({ walletId, live, children }: { walletId: string; live: boo
   const scope = withAccountPanelScope(resolveProductRuntimeScope(pathname), useAccountPanelOpen())
   return (
     <AvanaSessionsProvider walletId={walletId}>
-      {live ? <ConvexMarketSnapshotHydrators scope={scope} /> : null}
-      {live ? <ChainBorrowPositionsHydrator walletId={walletId} /> : null}
-      {live ? <ChainLendPositionsHydrator walletId={walletId} /> : null}
+      {/* Each read on its own: one that fails waits and reads again instead of taking the page down. */}
+      {live ? (
+        <QuietQueryBoundary>
+          <ConvexMarketSnapshotHydrators scope={scope} />
+        </QuietQueryBoundary>
+      ) : null}
+      {live ? (
+        <QuietQueryBoundary>
+          <ChainBorrowPositionsHydrator walletId={walletId} />
+        </QuietQueryBoundary>
+      ) : null}
+      {live ? (
+        <QuietQueryBoundary>
+          <ChainLendPositionsHydrator walletId={walletId} />
+        </QuietQueryBoundary>
+      ) : null}
       {live && scope.loopMarkets ? <LoopMarketsHydrator /> : null}
       {/* Here, not beside the Sandbox's sessions: they bring the CoW and Uniswap code, and the Sandbox fills its own swaps. */}
-      <SwapContractsSync />
-      <RoutersSync />
+      <QuietQueryBoundary>
+        <SwapContractsSync />
+      </QuietQueryBoundary>
+      <QuietQueryBoundary>
+        <RoutersSync />
+      </QuietQueryBoundary>
       {children}
     </AvanaSessionsProvider>
   )
