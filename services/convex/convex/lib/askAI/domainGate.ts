@@ -508,8 +508,10 @@ export const asksRatesInAnyLanguage = (message: string) => RATE_WORDS.test(messa
 /** "What are the total deposits in Earn?", "how much is deposited on Avana": the markets' own totals, never the asker's position (a Sepolia guest was told "You don't have a position snapshot"). */
 function asksMarketTotals(text: string): boolean {
   if (/\b(?:my|mine|i|i've|me|we|our)\b/i.test(text)) return false
+  if (!/\b(?:total|overall|how (?:much|many)|tvl)\b/i.test(text)) return false
+  // "What is the total collateral pledged?": the Borrow page's own header figure, which names no product.
+  if (/\b(?:collateral|lps?)\s+(?:(?:is|are)\s+)?pledged\b|\bpledged\s+(?:collateral|lps?)\b/i.test(text)) return true
   return (
-    /\b(?:total|overall|how (?:much|many)|tvl)\b/i.test(text) &&
     /\b(?:deposits?|deposited|supplied|supply|borrowed|borrows|tvl|markets?)\b/i.test(text) &&
     /\b(?:earn|avana|(?:the|this) (?:app|protocol|platform))\b/i.test(text)
   )

@@ -6,7 +6,7 @@ import { lendMarketFromSnapshot } from "@/app/lib/lend-system/market-hydration"
 import { earnMarketApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { withPageRates } from "@/convex/lib/askAI/marketRates"
 import { pageMarketsAnswer } from "@/convex/lib/askAI/sandboxSnapshot"
-import { chainMarketRows } from "../sandbox-market-rows"
+import { borrowPledgedUsd, chainMarketRows } from "../sandbox-market-rows"
 
 /**
  * Ask AI quotes a chain's markets as its pages show them (a Sepolia answer said "4.90% APR" where
@@ -137,6 +137,20 @@ describe("the market rows a Sepolia tab sends Ask AI", () => {
     const rows = await chainMarketRows("what's the cheapest thing I can borrow here and what LP do I need?", read)
     expect(rows.find((row) => row.kind === "borrow")!.collaterals).toEqual(["USDC / USDT (Max LTV 81%)", "DAI / USDT (Max LTV 81%)"])
     expect((await chainMarketRows("Quel est le taux d'emprunt USDT ?", read)).some((row) => row.kind === "borrow")).toBe(true)
+  })
+
+  it("send the Borrow page's Collateral pledged on each Borrow row, its Leverage pools left out", async () => {
+    const pledged = (slugEnd: string, tvlUsd: number, spokeId = SPOKE) => ({ ...poolRow(BASE_CHAIN, ["USDC", slugEnd], 1_000), spokeId, tvlUsd, suppliedUsd: tvlUsd })
+    const list = [spokeRow(BASE_CHAIN, "USDT", 4.9), pledged("USDT", 30_000_000), pledged("DAI", 10_130_000), pledged("GHO", 5_000_000, "0x00000000000000000000000000000000000000bb")]
+    const question = "What's the weather, and what is the total collateral pledged?"
+    const rows = await chainMarketRows(question, { list: async () => list, loops: async () => [] })
+    const borrow = rows.filter((row) => row.kind === "borrow")
+    expect(borrow.length).toBeGreaterThan(0)
+    expect(borrow.every((row) => row.listSuppliedUsd === 45_130_000)).toBe(true)
+    expect(String(pageMarketsAnswer(rows, question).note)).toContain("$45,130,000 of collateral pledged")
+    // A Leverage pool is listed on the Leverage page, and the Borrow header leaves it out (`borrowOnlyTotals`).
+    expect(borrowPledgedUsd(list as never, new Set([`${BASE_CHAIN}-usdc-gho`]))).toBe(40_130_000)
+    expect(borrowPledgedUsd([spokeRow(BASE_CHAIN, "USDT", 4.9)] as never)).toBeUndefined()
   })
 
   it("reads nothing for a question about no market", async () => {

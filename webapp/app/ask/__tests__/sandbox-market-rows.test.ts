@@ -57,6 +57,19 @@ describe("the Sandbox markets Ask AI is sent", () => {
     expect(() => assertSandboxSnapshotBounds(shot)).not.toThrow()
   })
 
+  it("carries the Borrow page's Collateral pledged on each Borrow row, as its header adds it up", async () => {
+    const rows = await sandboxMarketRows("What's the weather, and what is the total collateral pledged?")
+    const { resolveSnapshotQuery } = await import("@sandbox/app/lib/sandbox-data/snapshot-resolver")
+    const { emptyBorrowSystemState, mergeConvexMarketSnapshots } = await import("@/app/lib/borrow-system/market-hydration")
+    const { buildBorrowPageData } = await import("@/app/lib/borrow-system/read-model")
+    const listed = (await resolveSnapshotQuery("markets:listBorrowMarketSnapshots")) as never[]
+    const header = buildBorrowPageData(mergeConvexMarketSnapshots(emptyBorrowSystemState("w", 0), listed), "w").heroMetrics.totalTvlUsd
+    const borrow = rows.filter((row) => row.kind === "borrow")
+    expect(header).toBeGreaterThan(0)
+    expect(borrow.length).toBeGreaterThan(0)
+    expect(borrow.every((row) => row.listSuppliedUsd !== undefined && Math.abs(row.listSuppliedUsd - header) < 0.01)).toBe(true)
+  })
+
   it("finds the LP a question names in either token order, ETH as WETH, ahead of other pairs of those tokens", async () => {
     for (const prompt of ["max USDC against my cbBTC/WETH LP", "max USDC against my ETH/cbBTC LP"]) {
       const rows = await sandboxMarketRows(prompt)

@@ -45,6 +45,7 @@ export const marketRowValidator = v.object({
   maxLtvPct: optionalNumber,
   liquidationThresholdPct: optionalNumber,
   listCount: optionalNumber,
+  /** Earn: the Earn list's deposits over every market. Borrow: the Borrow page's "Collateral pledged" over every LP market. */
   listSuppliedUsd: optionalNumber,
   listBorrowedUsd: optionalNumber,
   /** Borrow: the LPs that can be pledged on this row's Spoke ("WETH / cbBTC (Max LTV 77.5%)"), when the question asks. */
@@ -929,6 +930,13 @@ function earnTotalsNote(rows: readonly SandboxMarketRow[]): string {
   return ` Earn in all, as the Earn page counts it: ${row.listCount} markets, ${wholeUsd(row.listSuppliedUsd!)} deposited${row.listBorrowedUsd !== undefined ? ` and ${wholeUsd(row.listBorrowedUsd)} borrowed` : ""}. Quote these for any Earn total, and never add up the listed rows.`
 }
 
+/** The Borrow page's "Collateral pledged" header, over every LP market and never the rows listed: a Borrow row's `listSuppliedUsd`. */
+function borrowTotalsNote(rows: readonly SandboxMarketRow[]): string {
+  const row = rows.find((entry) => entry.kind === "borrow" && entry.listSuppliedUsd !== undefined)
+  if (!row) return ""
+  return ` Borrow in all, as the Borrow page's header shows it: ${wholeUsd(row.listSuppliedUsd!)} of collateral pledged. Quote it for the total collateral or LPs pledged, and never add up the rows' pledgedUsd.`
+}
+
 /** "Stablecoin loops", "the best stable loop": the Loop page's Stable Loops, never a pick among the loops of one token. */
 const STABLE_WORDS = /\bstable(?:coin)?s?\b|\bstable[- ]?loops?\b/
 const STABLECOINS = new Set(["usdc", "usdt", "dai", "gho", "eurc", "usds", "crvusd", "frax", "lusd", "pyusd", "usde", "tusd"])
@@ -1080,7 +1088,7 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
   return {
     // One entry a subject: each string the model reads is cut at 1,200 characters (`sanitizeAaveData`), and one long note lost its end.
     note: [
-      `${source} In all there are ${counts} rows here and ${ranked.length} are listed: never call the listed ones all there are, or their number the total.${earnTotalsNote(rows)}`,
+      `${source} In all there are ${counts} rows here and ${ranked.length} are listed: never call the listed ones all there are, or their number the total.${earnTotalsNote(rows)}${borrowTotalsNote(rows)}`,
       `drawCapUsd is a Spoke's draw cap: call it the draw cap. pledgedUsd is all the LP pledged in that row's collateral market. A Borrow row's borrowApyPct is the borrow APY the Borrow page shows (call it the borrow APY, never an APY) and riskPremiumPct the collateral risk premium it shows beside it as "+X%", or riskPremiumMinPct and riskPremiumMaxPct the range it shows when the premium depends on the collateral ("+0.51–2.54%"). An Earn row's supplyApyPct is its deposit APY (say "deposit APY", never "supply APY") and riskPremiumPct the part of it borrowers' risk premiums pay, shown beside it as "+X%".`,
       ...(safest.length ? [safestLpNote(safest)] : []),
       ...(premiumAsked ? premiumNotes(ranked.map(({ row }) => row), prompt) : []),
@@ -1636,6 +1644,7 @@ export function standingContext(snapshot: SandboxSnapshot): StandingContext {
           ),
         }
       : {}),
+    ...(borrowTotalsNote(snapshot.markets ?? []) ? { borrowTotals: borrowTotalsNote(snapshot.markets ?? []).trim() } : {}),
     ...(snapshot.earnMarkets?.length
       ? {
           ...(snapshot.earnMarkets[0]!.listSuppliedUsd !== undefined ? { earnTotals: earnTotalsNote(snapshot.earnMarkets).trim() } : {}),
