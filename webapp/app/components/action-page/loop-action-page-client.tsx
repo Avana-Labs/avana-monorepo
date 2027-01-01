@@ -1377,7 +1377,8 @@ export function LoopActionPageClient({
 
       {isConfigureVisibleStage(stage) ? (
         <ActionConfigureStage
-          networkCost={LOOP_NETWORK_COST[kind]}
+          // No position to deleverage or close sends nothing: no fee or gas line under its button.
+          networkCost={isExitKind && position == null && !reading ? undefined : LOOP_NETWORK_COST[kind]}
           stage={stage === "error" ? "configure" : stage}
           verb={primaryVerb}
           inputLabel={adding ? t("Add collateral") : t("Collateral")}
