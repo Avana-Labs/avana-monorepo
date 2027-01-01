@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { AskAIMarkdown } from "../components/ask-ai-markdown"
-import { AskAIAnswerContext, blockLines, citationNumbers, withCitationLinks } from "../components/ask-ai-answer-blocks"
+import { AskAIAnswerContext, blockLines, citationNumbers, citationSiteName, withCitationLinks } from "../components/ask-ai-answer-blocks"
 
 afterEach(cleanup)
 
@@ -11,6 +11,11 @@ const SOURCES = [
 ]
 
 describe("inline citations", () => {
+  it("name a site by its address, and Avana's own reads by the app's name", () => {
+    expect(citationSiteName("www.coinbureau.com")).toBe("coinbureau.com")
+    expect(["avana", "avana.cc", "app.avana.cc", "www.avana.cc"].map(citationSiteName)).toEqual(["Avana", "Avana", "Avana", "Avana"])
+  })
+
   it("turn [1], [1, 2] and [1][2] into one citation link each, and leave links, code and other brackets alone", () => {
     expect(withCitationLinks("Fees are low [1]. Both agree [1, 2].")).toBe("Fees are low [1](#cite-1). Both agree [1, 2](#cite-1-2).")
     expect(withCitationLinks("Side by side [1][2].")).toBe("Side by side [1, 2](#cite-1-2).")

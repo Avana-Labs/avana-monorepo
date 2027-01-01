@@ -51,8 +51,11 @@ export function citationNumbers(href: string | undefined): number[] | null {
   return match ? match[1]!.split("-").map(Number) : null
 }
 
-/** A source's site as a citation pill names it: its address without "www.". */
-export const citationSiteName = (domain: string): string => domain.trim().replace(/^www\./i, "")
+/** A source's site as a citation pill names it: its address without "www.", and Avana's own reads by the app's name. */
+export const citationSiteName = (domain: string): string => {
+  const site = domain.trim().replace(/^www\./i, "")
+  return /^(?:app\.)?avana(?:\.cc)?$/i.test(site) ? "Avana" : site
+}
 
 /**
  * A small pill inside a sentence naming the site behind the claim, "+1" when it rests on more than one: it opens the
