@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent, type ReactNode } from "react"
 import { CHART_DOT_GRID_CLASS } from "@/app/components/charts/dot-grid"
 import { monotoneLinePath } from "@/app/components/charts/hero-area-chart"
 import { HERO_CHART_FILL_OPACITY } from "@/app/components/charts/hero-chart-style"
@@ -20,6 +20,8 @@ const BOTTOM = 4
 const TOP = 28
 /** Stacked under the balance (phone and tablet), only the last point's pulse needs room over the lines. */
 const STACKED_TOP = 16
+/** The plot's least height on a phone or tablet, where it sits between the balance and the Overview. */
+const STACKED_HEIGHT = 160
 const STACKED_QUERY = "(max-width: 1023.98px)"
 
 function subscribeStacked(listener: () => void) {
@@ -151,9 +153,10 @@ export function PortfolioLineChart({
     return () => observer.disconnect()
   }, [])
 
-  // The plot is at least `height` tall and grows with its card (beside a taller Overview).
-  const plotHeight = Math.max(height, size.height)
-  const top = useStackedLayout() ? STACKED_TOP : TOP
+  // From lg the plot is `height` tall; stacked, it is as tall as its shorter box.
+  const stacked = useStackedLayout()
+  const plotHeight = stacked ? size.height : height
+  const top = stacked ? STACKED_TOP : TOP
   const { plotted, minTime, span, plotTop, plotBottom } = useMemo(
     () => plotPortfolioLines(shown, width, plotHeight, top),
     [shown, width, plotHeight, top],
@@ -199,11 +202,12 @@ export function PortfolioLineChart({
   const lead = plotted[0]?.line
 
   return (
-    <div className="flex flex-1 flex-col">
+    // From lg the plot and its legend sit at the card's foot, so the legend lines up with the Overview's last row.
+    <div className="flex flex-1 flex-col lg:justify-end">
       <div
         ref={shellRef}
-        className={cn("relative flex-1 touch-pan-y select-none", CHART_DOT_GRID_CLASS)}
-        style={{ minHeight: height }}
+        className={cn("relative min-h-[var(--plot-min-h)] flex-1 touch-pan-y select-none max-lg:min-h-[var(--plot-stacked-h)] lg:h-[var(--plot-min-h)] lg:flex-none", CHART_DOT_GRID_CLASS)}
+        style={{ "--plot-min-h": `${height}px`, "--plot-stacked-h": `${STACKED_HEIGHT}px` } as CSSProperties}
         onPointerMove={scrubAt}
         onPointerLeave={clear}
         data-testid="portfolio2-line-chart"

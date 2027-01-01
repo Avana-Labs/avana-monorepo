@@ -178,7 +178,7 @@ export function PortfolioOverview({
         {t("Overview")}
       </h2>
       {/* On a phone the page's own gap already sits over it, under the chart. */}
-      <dl className="mb-0 mt-5 space-y-2.5 border-t border-border pt-4 max-lg:mt-0">
+      <dl className="mb-0 mt-5 space-y-2.5 border-t border-border pt-4 max-lg:mt-0 max-lg:pt-3">
         <OverviewRow
           label={t("Unrealized P/L")}
           pending={pending || pnlPending}
