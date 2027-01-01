@@ -693,6 +693,7 @@ export function LendActionPageClient({
                 : null
           }
           assetSymbol={market.asset.symbol}
+          amountDecimals={market.asset.decimals}
           assetOptions={sidebar ? undefined : depositAssetOptions}
           selectedAssetId={market.marketId}
           onAssetSelect={(id) => {

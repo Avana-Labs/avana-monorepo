@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { ActionConfigureStage } from "@/app/components/action-page/action-configure-stage"
@@ -213,5 +214,32 @@ describe("ActionConfigureStage without a transacting wallet", () => {
     expect(cta).toBeDisabled()
     fireEvent.click(cta)
     expect(onPrimary).not.toHaveBeenCalled()
+  })
+})
+
+describe("ActionConfigureStage amount decimals", () => {
+  afterEach(() => cleanup())
+
+  const typed = `0.${"1".repeat(18)}`
+  function typeInto(props: Partial<ComponentProps<typeof ActionConfigureStage>>) {
+    cleanup()
+    const onAmountChange = vi.fn()
+    render(
+      <ActionConfigureStage stage="configure" verb="Deposit" amount="" onAmountChange={onAmountChange} preview={null} {...props} />,
+    )
+    fireEvent.change(screen.getByLabelText("Deposit amount"), { target: { value: typed } })
+    return onAmountChange.mock.calls.at(-1)?.[0]
+  }
+
+  it("stops a token's field at the places the token holds", () => {
+    expect(typeInto({ assetSymbol: "USDC" })).toBe("0.111111")
+    expect(typeInto({ assetSymbol: "WBTC" })).toBe("0.11111111")
+    expect(typeInto({ assetSymbol: "GHO" })).toBe(typed)
+  })
+
+  it("keeps the places a page states, and a pool's or a unit's figure as typed", () => {
+    expect(typeInto({ assetSymbol: "USDC", amountDecimals: 2 })).toBe("0.11")
+    expect(typeInto({ assetSymbol: "USDC", borrowSymbol: "USDe" })).toBe(typed)
+    expect(typeInto({ assetSymbol: "USDC", amountUnitLabel: "USD" })).toBe(typed)
   })
 })

@@ -9,6 +9,7 @@ import { ActionMainButton } from "@/app/components/action-page/action-main-butto
 import { actionVerbLabel, mainButtonState, MAIN_BUTTON_LABELS } from "@/app/lib/action-system/main-button"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { parsePositiveActionAmount } from "@/app/lib/action-system/amount-input"
+import { tokenDecimalsOf } from "@/app/lib/swap-system/token-decimals"
 import { ActionLeverageRuler } from "@/app/components/action-page/action-leverage-ruler"
 import { ActionOutcomeBanner, ActionWalletToast } from "@/app/components/action-page/action-banners"
 import {
@@ -192,13 +193,15 @@ export function ActionConfigureAmountSection({
 >) {
   const { exact } = useCurrency()
   const pillLabel = assetLabel ?? assetSymbol ?? preview?.amountLabel.split(" ").slice(-1)[0] ?? "Asset"
+  // A token's field stops at the places the token holds (USDC 6, WBTC 8); a pool's or a unit's figure keeps the default.
+  const fieldDecimals = amountDecimals ?? (borrowSymbol || amountUnitLabel ? undefined : tokenDecimalsOf(assetSymbol ?? pillLabel))
 
   return (
     <ActionAmountCard
       label={inputLabel ?? verb}
       amount={displayAmount ?? amount}
       onAmountChange={onAmountChange}
-      amountDecimals={amountDecimals}
+      amountDecimals={fieldDecimals}
       approxUsdLabel={amountUsdLabel ?? preview?.amountUsdLabel ?? exact(0)}
       usdLoading={amountUsdLoading}
       loading={amountLoading}
