@@ -814,12 +814,22 @@ export function waveBarHeight(level: number) {
 const ROUND = "inline-flex size-9 shrink-0 items-center justify-center rounded-full transition"
 const ICON = "size-[18px]"
 
-/** The idle mic button, on the right where Send goes while the input is empty; an error shows as its 2-word label. */
-export function AskAIVoiceButton({ voice, disabled }: { voice: VoiceInput; disabled?: boolean }) {
+type Translate = (text: string) => string
+
+/** A mic error's 2-word label. */
+export function voiceErrorLabel(t: Translate, error: VoiceError | null): string | null {
+  return error === "blocked" ? t("Mic blocked") : error === "silent" ? t("No speech") : error === "failed" ? t("Voice failed") : null
+}
+
+/**
+ * The idle mic button, on the right where Send goes while the input is empty; an error shows as its 2-word label. On the
+ * one-line input (`iconOnly`) the error is the crossed mic alone and its label goes in the empty input, so the box never grows for it.
+ */
+export function AskAIVoiceButton({ voice, disabled, iconOnly = false }: { voice: VoiceInput; disabled?: boolean; iconOnly?: boolean }) {
   const { t } = useTranslation()
   if (!voice.supported) return null
   const { error } = voice
-  const errorLabel = error === "blocked" ? t("Mic blocked") : error === "silent" ? t("No speech") : error === "failed" ? t("Voice failed") : null
+  const errorLabel = voiceErrorLabel(t, error)
   return (
     <>
     <span role="status" className="sr-only">{errorLabel}</span>
@@ -833,11 +843,12 @@ export function AskAIVoiceButton({ voice, disabled }: { voice: VoiceInput; disab
       className={cn(
         ROUND,
         "gap-1.5 disabled:opacity-40",
-        errorLabel ? "w-auto px-3 text-xs font-medium text-destructive hover:bg-muted" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+        errorLabel ? "text-xs font-medium text-danger hover:bg-muted" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+        errorLabel && !iconOnly && "w-auto px-3",
       )}
     >
       {error ? <MicOff className={ICON} /> : <Mic className={ICON} />}
-      {errorLabel ? <span>{errorLabel}</span> : null}
+      {errorLabel && !iconOnly ? <span>{errorLabel}</span> : null}
     </button>
     </>
   )

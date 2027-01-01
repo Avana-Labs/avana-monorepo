@@ -23,7 +23,7 @@ import {
 import { AskAIImageViewer, useImageViewer } from "./ask-ai-image-viewer"
 import { publishAskAIContextUsage } from "./ask-ai-environment-store"
 import { AskAIActionProposal, type AskAIProposal } from "./ask-ai-action-proposal"
-import { ASK_AI_PROPOSAL_PENDING_EVENT, AskAIVoiceBar, AskAIVoiceButton, useVoiceInput } from "./ask-ai-voice"
+import { ASK_AI_PROPOSAL_PENDING_EVENT, AskAIVoiceBar, AskAIVoiceButton, useVoiceInput, voiceErrorLabel } from "./ask-ai-voice"
 import { ASK_AI_COMPOSE_EVENT, AskAIPositionChip, AskAISettingsMenu } from "./ask-ai-side-panel"
 export { AskAISpeedSwitch } from "./ask-ai-speed-switch"
 import { type ThreadMessage, ThreadPrimitive } from "@assistant-ui/react"
@@ -868,12 +868,12 @@ export function Composer({
   }
   const attachDisabled = disabled
   const [focused, setFocused] = useState(false)
-  // The mic's error label is long in some languages: the box opens to its two rows, so it never covers the placeholder.
+  // A mic error never opens the box: on one line it is the crossed mic alone, its words in the empty input.
   const thin =
-    compact && !focused && !value && quotes.length === 0 && attachments.drafts.length === 0 && !voice.recording && !voice.error && !tooLong && !dragging
+    compact && !focused && !value && quotes.length === 0 && attachments.drafts.length === 0 && !voice.recording && !tooLong && !dragging
   const [opened, setOpened] = useState(false)
   const hadWordsRef = useRef(false)
-  const mustOpen = quotes.length > 0 || attachments.drafts.length > 0 || voice.recording || Boolean(voice.error)
+  const mustOpen = quotes.length > 0 || attachments.drafts.length > 0 || voice.recording
   // Focus alone never changes the box's height: a focused empty box in a chat stays one line, as on the welcome, and
   // opens to its two rows only once the words wrap.
   const line = (pill || compact) && !thin && !opened && !mustOpen && !dragging
@@ -1042,7 +1042,8 @@ export function Composer({
                   ? t("Ask about your file…")
                   : attachments.drafts.length
                   ? t("Ask about your image…")
-                  : t("Ask Avana")
+                  : // On the one-line box the mic's error label stands in the empty input, beside the crossed mic.
+                    ((thin || line) && voiceErrorLabel(t, voice.error)) || t("Ask Avana")
             }
             rows={1}
             disabled={disabled}
@@ -1088,7 +1089,7 @@ export function Composer({
                   </button>
                 ) : (
                   <>
-                  {voice.supported ? <AskAIVoiceButton disabled={disabled} voice={voice} /> : null}
+                  {voice.supported ? <AskAIVoiceButton disabled={disabled} voice={voice} iconOnly={thin || line} /> : null}
                   <button
                     type="submit"
                     aria-label={t("Send message")}
