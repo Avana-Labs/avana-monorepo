@@ -59,7 +59,13 @@ import {
 import { ThinkingIndicator } from "@/components/elements/thinking-indicator"
 import { AskAIThreadSkeleton } from "./ask-ai-skeleton"
 import { readAskAIEarlyText, resumeAskAIEarlyInput, takenAskAIEarlyText } from "./ask-ai-early-text"
-import { ASK_AI_COMPOSER_SURFACE, ASK_AI_GREETING_CLASS, ASK_AI_WELCOME_CLASS } from "./ask-ai-frame"
+import {
+  ASK_AI_COMPOSER_LINE_PAD,
+  ASK_AI_COMPOSER_SURFACE,
+  ASK_AI_GREETING_CLASS,
+  ASK_AI_PLACEHOLDER_CLASS,
+  ASK_AI_WELCOME_CLASS,
+} from "./ask-ai-frame"
 import { AskAIRevealedWords, insertedRange, REVEAL_MS, type RevealedRange } from "./ask-ai-revealed-words"
 import { AskAIWorkingMark } from "./ask-ai-working-mark"
 import { MessageQueue } from "@/components/elements/message-queue"
@@ -982,7 +988,7 @@ export function Composer({
         {/* While an answer is being written, a soft purple light runs round the box (globals.css `.beam-border`). */}
         {/* Images can be dropped anywhere on the box. */}
         <ComposerBar
-          className={`beam-border relative cursor-text ${ASK_AI_COMPOSER_SURFACE} ${thin || line ? "py-1.5" : ""}`}
+          className={`beam-border relative cursor-text ${ASK_AI_COMPOSER_SURFACE} ${thin || line ? ASK_AI_COMPOSER_LINE_PAD : ""}`}
           data-beam={running ? "on" : undefined}
           dragActive={dragging}
           onClick={focusComposer}
@@ -1080,15 +1086,20 @@ export function Composer({
             // The button room follows the page's direction, as the buttons do, not the box's own (an empty box is left to right).
             className={
               thin
-                ? "h-9 min-h-9 w-full resize-none overflow-hidden whitespace-nowrap bg-transparent py-1.5 pl-11 pr-24 text-base rtl:pl-24 rtl:pr-11 leading-6 outline-none placeholder:text-muted-foreground/60"
+                ? cn(
+                    "h-9 min-h-9 w-full resize-none overflow-hidden whitespace-nowrap bg-transparent py-1.5 pl-11 pr-24 text-base rtl:pl-24 rtl:pr-11 leading-6 outline-none",
+                    ASK_AI_PLACEHOLDER_CLASS,
+                  )
                 : line
                   ? cn(
-                      "max-h-48 min-h-9 w-full resize-none [field-sizing:content] bg-transparent py-1.5 pl-11 pr-24 text-base rtl:pl-24 rtl:pr-11 leading-6 outline-none placeholder:text-muted-foreground/60",
+                      "max-h-48 min-h-9 w-full resize-none [field-sizing:content] bg-transparent py-1.5 pl-11 pr-24 text-base rtl:pl-24 rtl:pr-11 leading-6 outline-none",
+                      ASK_AI_PLACEHOLDER_CLASS,
                       shownReveal && "text-transparent [caret-color:hsl(var(--foreground))]",
                     )
                   : // The button row's room is below the box (its wrapper's margin), not padding inside it: long text scrolls within and stops above the +, mic and send.
                     cn(
-                      "max-h-[9.25rem] min-h-10 w-full resize-none [field-sizing:content] bg-transparent px-2.5 pt-1 text-base leading-6 outline-none placeholder:text-muted-foreground/60",
+                      "max-h-[9.25rem] min-h-10 w-full resize-none [field-sizing:content] bg-transparent px-2.5 pt-1 text-base leading-6 outline-none",
+                      ASK_AI_PLACEHOLDER_CLASS,
                       shownReveal && "text-transparent [caret-color:hsl(var(--foreground))]",
                     )
             }
@@ -1106,7 +1117,7 @@ export function Composer({
             className={
               voice.recording
                 ? "relative"
-                : `pointer-events-none absolute inset-x-2.5 ${thin ? "top-1/2 -translate-y-1/2" : line ? "bottom-1.5" : "bottom-2.5"}`
+                : `pointer-events-none absolute inset-x-2.5 ${thin ? "top-1/2 -translate-y-1/2" : line ? "bottom-[7px]" : "bottom-2.5"}`
             }
           >
             {voice.recording ? null : (

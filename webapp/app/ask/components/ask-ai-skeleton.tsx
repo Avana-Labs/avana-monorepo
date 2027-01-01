@@ -14,7 +14,14 @@ import {
   formatAskAIGreeting,
 } from "@/app/lib/ask-ai/greeting"
 import { cn } from "@/lib/utils"
-import { ASK_AI_COMPOSER_SURFACE, ASK_AI_GREETING_CLASS, ASK_AI_MAIN_CLASS, ASK_AI_WELCOME_CLASS } from "./ask-ai-frame"
+import {
+  ASK_AI_COMPOSER_LINE_PAD,
+  ASK_AI_COMPOSER_SURFACE,
+  ASK_AI_GREETING_CLASS,
+  ASK_AI_MAIN_CLASS,
+  ASK_AI_PLACEHOLDER_CLASS,
+  ASK_AI_WELCOME_CLASS,
+} from "./ask-ai-frame"
 import { AskAIRail, AskAISidebarGlyph } from "./ask-ai-rail"
 import { AskAIStarterRows } from "./ask-ai-starter-rows"
 import { leaveAskAIEarlyInput, readAskAIEarlyText, resumeAskAIEarlyInput, writeAskAIEarlyText } from "./ask-ai-early-text"
@@ -176,7 +183,7 @@ export function AskAILoadingBody() {
               <div className="relative">
                 <Composer className="max-w-none">
                   {/* One line either way: a reopened chat's thin input, or a new chat's (ask-ai-thread `thin`, `line`). */}
-                  <ComposerBar className={cn("relative py-1.5", ASK_AI_COMPOSER_SURFACE)}>
+                  <ComposerBar className={cn("relative", ASK_AI_COMPOSER_LINE_PAD, ASK_AI_COMPOSER_SURFACE)}>
                     <textarea
                       ref={inputRef}
                       data-ask-ai-composer
@@ -195,13 +202,13 @@ export function AskAILoadingBody() {
                       data-testid="ask-ai-loading-input"
                       className={cn(
                         "h-9 min-h-9 w-full resize-none overflow-hidden whitespace-nowrap bg-transparent py-1.5 pl-11 pr-24 text-base leading-6 outline-none",
-                        slow ? "placeholder:text-transparent" : "placeholder:text-muted-foreground/60",
+                        slow ? "placeholder:text-transparent" : ASK_AI_PLACEHOLDER_CLASS,
                       )}
                     />
                     {slow && !typed ? (
                       <span
                         data-testid="ask-ai-loading-connecting"
-                        className="pointer-events-none absolute left-[3.4rem] top-1/2 -translate-y-1/2 text-base leading-6 text-muted-foreground/60"
+                        className="pointer-events-none absolute left-[3.4rem] top-1/2 -translate-y-1/2 text-base leading-6 text-[#8f8f8f] dark:text-[#8a8a8a]"
                       >
                         {t("Connecting…")}
                       </span>

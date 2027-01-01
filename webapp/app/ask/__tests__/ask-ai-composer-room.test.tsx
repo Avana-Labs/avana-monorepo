@@ -21,6 +21,16 @@ describe("the question box", () => {
     expect(box.className).not.toContain("pb-11")
   })
 
+  // One line: 7 px above and below the 36 px input inside a 1 px clear edge makes the box 52 px tall.
+  it("is a white box with 26 px corners, a soft shadow and no border, 52 px tall on one line", () => {
+    render(<Composer running={false} value="" pill onChange={() => {}} onSend={() => {}} onCancel={() => {}} />)
+    const box = screen.getByRole("textbox", { name: "Ask Avana a question" })
+    const bar = box.closest("[data-slot='composer-bar']")!
+    expect(bar).toHaveClass("rounded-[26px]", "bg-background", "border-transparent", "py-[7px]")
+    expect(bar.className).toContain("shadow-[0_0_0_1px_rgba(0,0,0,0.04),0_2px_8px_rgba(0,0,0,0.04),0_4px_80px_8px_rgba(0,0,0,0.024)]")
+    expect(box).toHaveClass("min-h-9", "placeholder:text-[#8f8f8f]")
+  })
+
   // Arabic was typed left to right.
   it("takes its direction from what is typed", () => {
     render(<Composer running={false} value="ما هو معامل الصحة؟" onChange={() => {}} onSend={() => {}} onCancel={() => {}} />)
