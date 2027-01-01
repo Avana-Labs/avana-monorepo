@@ -77,7 +77,7 @@ import { askAIGreetingPick, formatAskAIGreeting, nextAskAIGreetingPick } from "@
 import { cn } from "@/lib/utils"
 import { AskAIStarterRows } from "./ask-ai-starter-rows"
 import { ASK_AI_ANSWER_ATTR, ASK_AI_QUOTE_EVENT, AskAIQuoteBlock, AskAIQuoteButton, formatAskAIQuotes, splitAskAIQuotes } from "./ask-ai-quote"
-import { AskAISidebarGlyph } from "./ask-ai-rail"
+import { ASK_AI_CHAT_LIST_ID, AskAISidebarGlyph } from "./ask-ai-rail"
 import { WRITTEN_TABLE, cardMayTakeTable } from "./ask-ai-markdown-table"
 import { AskAIEnter, askAIPartKeys } from "./ask-ai-enter"
 import { AskCardIcons, marketIcons } from "./ask-ai-card"
@@ -1366,6 +1366,8 @@ export function AskAIThread({
           type="button"
           aria-label={threadsOpen ? t("Hide sidebar") : t("Open sidebar")}
           title={threadsOpen ? t("Hide sidebar") : t("Open sidebar")}
+          aria-expanded={threadsOpen}
+          aria-controls={ASK_AI_CHAT_LIST_ID}
           onClick={onToggleThreads}
           className={cn(
             "inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
@@ -1400,6 +1402,8 @@ export function AskAIThread({
             <button
               type="button"
               onClick={onToggleThreads}
+              aria-expanded={threadsOpen}
+              aria-controls={ASK_AI_CHAT_LIST_ID}
               title={title}
               className="min-w-0 truncate text-left text-[14px] leading-6 text-foreground hover:text-foreground/80"
             >
@@ -1426,7 +1430,8 @@ export function AskAIThread({
               <button
                 type="button"
                 aria-label={t("Chat options")}
-                className="tap-area relative inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                // 40 px to a finger on a phone, drawn the same: the margin takes the extra room back.
+                className="tap-area relative inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground max-md:-m-1.5 max-md:size-10"
                 data-testid="ask-ai-title-menu"
               >
                 <MoreHorizontal className="size-4" />
@@ -1443,7 +1448,7 @@ export function AskAIThread({
             type="button"
             aria-label={panelOpen ? t("Hide panel") : t("Show panel")}
             title={panelOpen ? t("Hide panel") : t("Show panel")}
-            aria-pressed={panelOpen}
+            aria-expanded={panelOpen}
             onClick={onTogglePanel}
             data-testid="ask-ai-panel-toggle"
             className="ml-auto inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground max-lg:hidden"

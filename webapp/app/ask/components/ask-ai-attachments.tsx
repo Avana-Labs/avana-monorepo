@@ -287,6 +287,7 @@ export function AskAIAttachButton({ onFiles, disabled }: { onFiles: (files: File
         multiple
         hidden
         tabIndex={-1}
+        aria-label={t("Attach file")}
         data-testid="ask-ai-attach-input"
         onChange={(event) => {
           onFiles(Array.from(event.currentTarget.files ?? []))

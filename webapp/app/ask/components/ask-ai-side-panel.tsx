@@ -297,7 +297,11 @@ function SessionPositionChip({ className }: { className?: string }) {
       >
         {hasDebt ? (
           <>
-            <span className="text-muted-foreground">{t("HF")}</span>
+            {/* "HF" reads as its whole name to a screen reader. */}
+            <span className="sr-only">{t("Health factor")}</span>
+            <span aria-hidden className="text-muted-foreground">
+              {t("HF")}
+            </span>
             <span className={cn("font-medium tabular-nums", tone.text)}>{hfText(figures.lowestHealthFactor)}</span>
             <span aria-hidden className="text-muted-foreground">
               ·
@@ -338,6 +342,8 @@ export function AskAISettingsMenu({ hiddenTrigger = false }: { hiddenTrigger?: b
             hiddenTrigger && "pointer-events-none size-0 overflow-hidden opacity-0",
           )}
           tabIndex={hiddenTrigger ? -1 : undefined}
+          // The hidden anchor is no control of its own: a screen reader never meets a 0×0 "Check-ins".
+          aria-hidden={hiddenTrigger || undefined}
           data-testid="ask-ai-settings"
         >
           <MoreHorizontal className="size-4" />

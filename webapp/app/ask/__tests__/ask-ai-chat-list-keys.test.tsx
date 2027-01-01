@@ -57,6 +57,7 @@ describe("the chat list", () => {
     expect(onClose).toHaveBeenCalledTimes(1)
     // Ask AI's own Escape (leave the page) sees it taken.
     expect(escape.defaultPrevented).toBe(true)
+    expect(screen.getByRole("button", { name: "Close sidebar" })).toHaveAttribute("aria-expanded", "true")
   })
 
   it("is no dialog beside the chat on a wide screen", () => {
@@ -65,6 +66,37 @@ describe("the chat list", () => {
     expect(screen.queryByRole("dialog")).toBeNull()
     act(() => void window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })))
     expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it("lists chats as links to them, the open one marked, and opens a chat here on a plain click", () => {
+    const { onSelectThread } = renderList()
+    const link = screen.getByRole("link", { name: "Loop fees" })
+    expect(link).toHaveAttribute("href", "/ask?chat=t-3")
+    expect(screen.getByRole("link", { name: "Umbrella" })).toHaveAttribute("aria-current", "page")
+    fireEvent.click(link)
+    expect(onSelectThread).toHaveBeenCalledWith("t-3")
+    onSelectThread.mockClear()
+    fireEvent.click(link, { ctrlKey: true })
+    expect(onSelectThread).not.toHaveBeenCalled()
+  })
+
+  it("is one Tab stop: the arrows go from chat to chat and to a chat's options", () => {
+    renderList()
+    const links = THREADS.map((thread) => screen.getByRole("link", { name: thread.title }))
+    const menus = screen.getAllByRole("button", { name: "Chat options" })
+    // The open chat is the stop; every "…" is reached with →.
+    expect(links.map((link) => link.tabIndex)).toEqual([-1, 0, -1])
+    expect(menus.every((menu) => menu.tabIndex === -1)).toBe(true)
+    links[1]!.focus()
+    fireEvent.keyDown(links[1]!, { key: "ArrowDown" })
+    expect(document.activeElement).toBe(links[2])
+    expect(links.map((link) => link.tabIndex)).toEqual([-1, -1, 0])
+    fireEvent.keyDown(links[2]!, { key: "Home" })
+    expect(document.activeElement).toBe(links[0])
+    fireEvent.keyDown(links[0]!, { key: "ArrowRight" })
+    expect(document.activeElement).toBe(menus[0])
+    fireEvent.keyDown(menus[0]!, { key: "ArrowLeft" })
+    expect(document.activeElement).toBe(links[0])
   })
 
   it("brings the archived chats into view when they open", () => {
