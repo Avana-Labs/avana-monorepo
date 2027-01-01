@@ -332,7 +332,8 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
   const [phoneFigure, setPhoneFigure] = React.useState<LoopPhoneFigure>("apy")
   const phoneFigures = [
     { id: "apy", label: t("Net APY") },
-    { id: "leverage", label: t("Max leverage") },
+    // The multiple the row's Net APY is quoted at, the highest before Risky; the form's slider runs on to Max LTV, so it is its target, not "Max".
+    { id: "leverage", label: t("Target leverage") },
     { id: "utilization", label: t("Utilization") },
   ] as const
   const query = search.trim().toLowerCase()
@@ -517,7 +518,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
           <th className={cn("px-3", BORROWABLE_GAP)} aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}>
             <SortHeaderButton label={t("Borrowable")} active={sortKey === "asset"} direction={sortDirection} onClick={() => toggleSort("asset")} />
           </th>
-          {figureHeader("leverage", t("Max leverage"))}
+          {figureHeader("leverage", t("Target leverage"))}
           <th
             className="px-3 text-end"
             aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}
