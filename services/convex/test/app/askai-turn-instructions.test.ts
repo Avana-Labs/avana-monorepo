@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest"
 import { ASK_AI_AGENT_INSTRUCTIONS, askAIAgentInstructions } from "../../convex/lib/askAI/agentInstructions"
 import { applyAskAITurnPreferences, routeAskAITurn } from "../../convex/lib/askAI/domainGate"
-import { FEE_FACT_NOTE, otherNetworkNote } from "../../convex/askAIAgent"
+import { FEE_FACT_NOTE, otherNetworkNote, priceCardNote, priceHistoryRow } from "../../convex/askAIAgent"
 
 const EVERY = { tools: true, aave: true, actions: true, stress: true }
 const PUBLIC = { tools: false, aave: false, actions: false, stress: false }
@@ -75,5 +75,23 @@ describe("one fact for a fee, one network for a figure", () => {
     expect(otherNetworkNote("sandbox", "What are my Sepolia positions?")).toContain("list none of the Sandbox's positions")
     expect(otherNetworkNote("sepolia", "Show my Sandbox portfolio")).toContain("list none of Ethereum Sepolia's positions")
     expect(otherNetworkNote("sandbox", "What are my positions?")).toBeUndefined()
+  })
+})
+
+// The reply said $1,595.82 and "I can't plot a 30-day ETH chart" over a card at $1,596.52.
+describe("one price read for the reply and its price card", () => {
+  const read = {
+    providerData: [
+      { kind: "token_price", key: "weth", data: { symbol: "weth", priceUsd: 1_596.52 }, history: [{ priceUsd: 1_580 }, { priceUsd: 1_596.52 }] },
+      { kind: "token_price", key: "eth", data: { symbol: "eth", priceUsd: 1_595.82 }, history: [{ priceUsd: 1_579 }, { priceUsd: 1_595.82 }] },
+    ],
+  }
+
+  it("draws the card from the token the question names, and tells the reply that price", () => {
+    expect(priceHistoryRow(read, "Show me the ETH price over 30 days")?.key).toBe("eth")
+    expect(priceHistoryRow(read, "price chart")?.key).toBe("weth")
+    const note = priceCardNote(read, "Show me the ETH price over 30 days")!
+    expect(note).toContain("$1595.82")
+    expect(note).toContain("never say you cannot chart ETH's price")
   })
 })

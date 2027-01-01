@@ -134,7 +134,8 @@ export function answerChartsFor(question: string | undefined, saved: Saved | und
     const visual = saved.visual
     if (series?.points && series.points.length >= 2)
       charts.push({ kind: "area", title: `${series.symbol ?? ""} price`.trim(), points: series.points.map((point) => ({ t: point.t, v: point.v })), unit: "usd", from: "price" })
-    else if (visual?.points && visual.points.length >= 2)
+    // A read's sparkline without dates is its own price card already: an area chart of it has no time to show.
+    else if (visual?.points && visual.points.length >= 2 && visual.timestamps?.length === visual.points.length)
       charts.push({
         kind: "area",
         title: visual.label ?? "",

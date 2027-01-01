@@ -293,6 +293,40 @@ export function otherNetworkNote(network: "sandbox" | "sepolia", prompt: string)
   return `The question is about ${other}, and this chat reads ${here}. For their positions or figures there, say in one sentence that they switch the network at the top of the app to see ${other}, and list none of ${here}'s positions for it. A general question about ${other} is answered as asked.`
 }
 
+const PRICE_VISUAL_WORDS =
+  /\b(price|prices|worth|cost|value|quote|chart|charts|graph|graphs|trend|trends|history|historical|over time|performance|movement|1d|24h|7d|30d)\b/i
+
+type PriceHistoryRow = { key?: unknown; data?: unknown; history?: Array<{ priceUsd?: unknown }> }
+
+/**
+ * The token price a market read's price card is drawn from: the token the question names ("ETH", never the first of
+ * ETH, WETH and stETH), else the first with a history. The reply is told the same row, so text and card give one price.
+ */
+export function priceHistoryRow(payload: unknown, prompt: string): PriceHistoryRow | undefined {
+  const rows = payload && typeof payload === "object" ? (payload as { providerData?: unknown }).providerData : undefined
+  if (!Array.isArray(rows)) return undefined
+  const priced = rows.filter((row): row is PriceHistoryRow & { kind: string } => {
+    if (!row || typeof row !== "object") return false
+    const history = (row as { history?: unknown }).history
+    return (row as { kind?: unknown }).kind === "token_price" && Array.isArray(history) && history.length > 1
+  })
+  const words = new Set(prompt.toLowerCase().split(/[^a-z0-9.]+/))
+  const symbolOf = (row: PriceHistoryRow) => {
+    const data = row.data && typeof row.data === "object" ? (row.data as { symbol?: unknown }).symbol : undefined
+    return String(data ?? row.key ?? "").toLowerCase()
+  }
+  return priced.find((row) => words.has(symbolOf(row))) ?? priced[0]
+}
+
+/** The price card under the reply, named to the reply before it is written: its price is the one to quote, and its chart is drawn. */
+export function priceCardNote(payload: unknown, prompt: string): string | undefined {
+  const row = priceHistoryRow(payload, prompt)
+  const data = row?.data && typeof row.data === "object" ? (row.data as { symbol?: unknown; priceUsd?: unknown }) : undefined
+  if (!row || typeof data?.priceUsd !== "number") return undefined
+  const symbol = String(data.symbol ?? row.key ?? "").toUpperCase()
+  return `The app shows a ${symbol} price card with its recent history under your reply, at $${data.priceUsd}. Quote that ${symbol} price, and never say you cannot chart ${symbol}'s price.`
+}
+
 export const NEWS_NOTE =
   "This is a news question: search the web once, then answer in two to four sentences from what the pages say, with the date of the news when it matters. Name the outlet for each fact (\"Reuters reports...\"); the pages also show in the Sources card. Never invent a cause, figure or date the pages do not give, and say plainly when the search finds nothing recent."
 
@@ -1630,6 +1664,11 @@ const turnRun = {
           standingInstructions(turn.network ?? (turn.sandbox ? "sandbox" : "sepolia"), standingRead),
           prefetched ? prefetchedInstructions(prefetched) : toolContext,
           route.intent === "news" && !prefetched ? NEWS_NOTE : undefined,
+          PRICE_VISUAL_WORDS.test(turn.prompt) && prefetched && prefetched.toolName !== "price_chart"
+            ? [...(prefetched.financialKind === "market" ? [prefetched.payload] : []), ...(prefetched.extraResults ?? []).filter((read) => read.kind === "market").map((read) => read.payload)]
+                .map((payload) => priceCardNote(payload, turn.prompt))
+                .find(Boolean)
+            : undefined,
           /\bfees?\b/i.test(topicText) ? FEE_FACT_NOTE : undefined,
           otherNetworkNote(turn.network ?? (turn.sandbox ? "sandbox" : "sepolia"), turn.prompt),
           modelProposes && asksSuggestedActions(turn.prompt) ? SUGGESTED_ACTION_NOTE : undefined,
@@ -1830,10 +1869,7 @@ const turnRun = {
         })
       })
       // Surface the price chart only for a price/value/trend question, never one that merely named a token.
-      const wantsPriceVisual =
-        /\b(price|prices|worth|cost|value|quote|chart|charts|graph|graphs|trend|trends|history|historical|over time|performance|movement|1d|24h|7d|30d)\b/i.test(
-          turn.prompt,
-        )
+      const wantsPriceVisual = PRICE_VISUAL_WORDS.test(turn.prompt)
       const aaveVisual =
         (prefetched?.toolName === "get_apy_history"
           ? (prefetched.payload as { visual?: import("./lib/askAI/aaveMcp").AaveApyVisual } | null)?.visual
@@ -1861,13 +1897,7 @@ const turnRun = {
         : aaveVisual ??
         (!wantsPriceVisual ? [] : financialResults).flatMap(({ kind, payload }) => {
           if (kind !== "market" || !payload || typeof payload !== "object") return []
-          const rows = (payload as { providerData?: unknown }).providerData
-          if (!Array.isArray(rows)) return []
-          const price = rows.find((row) => {
-            if (!row || typeof row !== "object") return false
-            const history = (row as { history?: unknown }).history
-            return (row as { kind?: unknown }).kind === "token_price" && Array.isArray(history) && history.length > 1
-          }) as { key?: unknown; data?: unknown; history?: Array<{ priceUsd?: unknown }> } | undefined
+          const price = priceHistoryRow(payload, turn.prompt)
           if (!price) return []
           const data = price.data && typeof price.data === "object" ? (price.data as Record<string, unknown>) : {}
           const points = (price.history ?? []).flatMap((point) =>
