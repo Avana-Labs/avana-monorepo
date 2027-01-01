@@ -1,11 +1,12 @@
 "use client"
 
-import { createElement, memo, useMemo, type ReactNode } from "react"
+import { createElement, memo, useMemo, type ComponentProps, type ReactNode } from "react"
 import Link from "next/link"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { safeAskAIUrl } from "@/convex/lib/askAI/sources"
-import { AskCardIcons, marketIcons } from "./ask-ai-card"
+import { AskCardIcons, isToken, marketIcons } from "./ask-ai-card"
+import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { AskAIFitTable } from "./ask-ai-fit-table"
 import { currentHref } from "@/app/lib/stored-links"
 import { readActionAddress } from "@/app/lib/action-system/action-words"
@@ -278,6 +279,63 @@ const inlineMarkdown = (text: string) => (
   </ReactMarkdown>
 )
 
+/** A word written as a token symbol: two capitals or more ("USDC", "wstETH", "cbBTC"), so "Earn" or "Open" never is. */
+const TOKEN_WORD = /(?<![\w./-])([A-Za-z][A-Za-z0-9]{1,11})(?![\w/-])/g
+
+/** The tokens a step names, marked so each is drawn with its icon; never inside code or a link. */
+export function tokenWords() {
+  const walk = (node: HastNode) => {
+    if (!node.children || node.tagName === "code" || node.tagName === "a") return
+    node.children = node.children.flatMap((child): HastNode[] => {
+      if (child.type !== "text" || !child.value) {
+        walk(child)
+        return [child]
+      }
+      const out: HastNode[] = []
+      let last = 0
+      for (const match of child.value.matchAll(TOKEN_WORD)) {
+        const word = match[1]!
+        if ((word.match(/[A-Z]/g)?.length ?? 0) < 2 || !isToken(word)) continue
+        if (match.index! > last) out.push({ type: "text", value: child.value.slice(last, match.index) })
+        out.push({ type: "element", tagName: "span", properties: { dataToken: word }, children: [{ type: "text", value: word }] })
+        last = match.index! + word.length
+      }
+      if (!out.length) return [child]
+      if (last < child.value.length) out.push({ type: "text", value: child.value.slice(last) })
+      return out
+    })
+  }
+  return walk
+}
+
+/** A token in a step: its icon just before its name, the two kept together on one line. */
+function TokenWord({ node: _node, children, ...props }: { node?: unknown; children?: ReactNode; "data-token"?: string } & ComponentProps<"span">) {
+  const symbol = props["data-token"]
+  if (!symbol) return <span {...props}>{children}</span>
+  return (
+    <span className="whitespace-nowrap" data-testid="ask-ai-token">
+      <ActionTokenIcon symbol={symbol} size="pill" className="me-1 inline-flex size-[1.1em] align-[-0.2em] text-[7px]" />
+      {children}
+    </span>
+  )
+}
+
+const STEP_COMPONENTS = { ...INLINE_COMPONENTS, span: TokenWord }
+const STEP_REHYPE = [tokenWords]
+
+/** A step's line: as any block line, with each token it names drawn with its icon. */
+const stepMarkdown = (text: string) => (
+  <ReactMarkdown
+    remarkPlugins={REMARK_PLUGINS}
+    rehypePlugins={STEP_REHYPE}
+    components={STEP_COMPONENTS}
+    allowedElements={["p", "strong", "em", "del", "code", "a", "span"]}
+    unwrapDisallowed
+  >
+    {text}
+  </ReactMarkdown>
+)
+
 const CHART_FENCES = new Set(["mermaid", "vega", "vega-lite", "vegalite", "plotly", "chart", "chartjs"])
 
 /** A fenced block written as a chart's code (a mermaid pie or radar, a vega-lite spec), not real code. */
@@ -294,7 +352,7 @@ function MarkdownPre({ node }: { node?: unknown }) {
   const code = (node as HastNode | undefined)?.children?.find((child) => child.tagName === "code")
   const classes = code?.properties?.className
   const name = (Array.isArray(classes) ? classes : []).map(String).find((value) => value.startsWith("language-"))?.slice("language-".length)
-  if (isAskAIBlock(name)) return <AskAIAnswerBlock kind={name} text={textOf(code)} inline={inlineMarkdown} />
+  if (isAskAIBlock(name)) return <AskAIAnswerBlock kind={name} text={textOf(code)} inline={name === "steps" ? stepMarkdown : inlineMarkdown} />
   if (isChartFence(name, textOf(code))) return null
   return <AskAICodeBlock code={textOf(code)} language={name} />
 }

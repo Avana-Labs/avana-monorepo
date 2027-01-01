@@ -81,15 +81,24 @@ describe("answer blocks", () => {
     expect(screen.getByRole("button", { name: /Borrow GHO/ })).toBeDisabled()
   })
 
-  it("draw steps as a plain numbered list, and a warning callout", () => {
-    render(<AskAIMarkdown text={"```steps\nOpen Borrow\nPick **GHO**\nPress Borrow\n```\n\n```warning\nBelow 1.0 you can be liquidated.\n```"} />)
+  it("draw steps as the answer's own numbered list, one line each, and a warning callout", () => {
+    render(<AskAIMarkdown text={"```steps\n**Open Borrow** and pick a pool.\nPick **GHO**\nPress Borrow\n```\n\n```warning\nBelow 1.0 you can be liquidated.\n```"} />)
     const steps = screen.getByTestId("ask-ai-steps")
-    // The list itself numbers the steps (and reads them out): no drawn numbers and no card around them.
+    // The list numbers the steps itself: no drawn dots, no card around them, no other type.
     expect(steps.tagName).toBe("OL")
-    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Open Borrow", "Pick GHO", "Press Borrow"])
-    expect(steps.className).not.toMatch(/border|rounded/)
-    expect(steps.querySelector("strong")).toHaveTextContent("GHO")
+    expect(steps.className).not.toMatch(/border|rounded|list-none/)
+    expect(steps.querySelector("[aria-hidden], .font-medium, .text-muted-foreground")).toBeNull()
+    expect(screen.getAllByTestId("ask-ai-step").map((item) => item.textContent)).toEqual(["Open Borrow and pick a pool.", "Pick GHO", "Press Borrow"])
+    expect(screen.getAllByTestId("ask-ai-step")[0]!.querySelector("strong")).toHaveTextContent("Open Borrow")
     expect(screen.getByRole("note", { name: "Warning" })).toHaveTextContent("Below 1.0 you can be liquidated.")
+  })
+
+  it("put each token's icon just before its name in a step, and never on a plain word, a link or code", () => {
+    render(<AskAIMarkdown text={"```steps\nOpen Earn and pick **USDC**.\nSwap wstETH for GHO in `USDT` mode\nRead [DAI](https://example.com) notes\n```"} />)
+    const tokens = screen.getAllByTestId("ask-ai-token")
+    expect(tokens.map((token) => token.textContent)).toEqual(["USDC", "wstETH", "GHO"])
+    for (const token of tokens) expect(token.firstElementChild?.tagName).toMatch(/IMG|SPAN/)
+    expect(screen.getAllByTestId("ask-ai-step")[0]).toHaveTextContent("Open Earn and pick USDC.")
   })
 
   it("keep any other fenced block as code", () => {

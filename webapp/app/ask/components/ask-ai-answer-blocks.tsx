@@ -169,13 +169,13 @@ function OptionsBlock({ lines, inline }: { lines: string[]; inline: (text: strin
   )
 }
 
-/** A how-to: a plain numbered list, drawn as the answer's other lists are. */
+/** A how-to: a numbered list, drawn as the answer's other lists are, one line a step with a little room between. */
 function StepsBlock({ lines, inline }: { lines: string[]; inline: (text: string) => ReactNode }) {
   return (
     // dir="auto": an Arabic or Hebrew how-to reads right to left, its numbers on the right.
-    <ol dir="auto" data-testid="ask-ai-steps">
+    <ol dir="auto" className="[&>li+li]:!mt-2" data-testid="ask-ai-steps">
       {lines.map((line, index) => (
-        <li key={`${index}-${line}`} dir="auto">
+        <li key={`${index}-${line}`} dir="auto" data-testid="ask-ai-step">
           {inline(line)}
         </li>
       ))}
