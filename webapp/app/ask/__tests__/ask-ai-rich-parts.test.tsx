@@ -94,9 +94,18 @@ describe("AskAIPageClient rich parts", () => {
       expect(timestamp).toHaveClass("px-2", "py-1.5")
       expect(timestamp).not.toHaveClass("pr-2", "mt-1.5")
     }
-    // The question's time takes no line of its own and shows on hover, as the answer's copy, rating and time do.
+    // The question's time takes no line of its own and shows on hover; the answer's copy, rating and time stay in view.
     expect(timestamps[0]).toHaveClass("absolute", "opacity-0", "group-hover/msg:opacity-100")
-    expect(screen.getByTestId("ask-ai-message-actions")).toHaveClass("opacity-0", "group-hover/msg:opacity-100", "group-focus-within/msg:opacity-100")
+    const actions = screen.getByTestId("ask-ai-message-actions")
+    expect(actions).not.toHaveClass("opacity-0")
+    expect(actions).toHaveClass("gap-0", "text-[#8f8f8f]")
+    // An answer read from history shows its row as it is; only one written on this page fades in.
+    expect(actions).not.toHaveClass("animate-in")
+    // 32 px round buttons with 20 px icons.
+    for (const button of Array.from(actions.querySelectorAll("button"))) {
+      expect(button).toHaveClass("size-8", "rounded-full", "hover:bg-black/5")
+      expect(button.querySelector("svg")).toHaveClass("size-5")
+    }
   })
 
   const portfolioPayload = {

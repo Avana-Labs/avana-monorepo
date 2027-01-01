@@ -8,7 +8,7 @@ import { AskAIReasoningRow, type AskAIReasoning } from "./ask-ai-reasoning"
 import { AskAIAnswerContext, type AskAICitedSource } from "./ask-ai-answer-blocks"
 import { AskAIAnswerChartCard } from "./ask-ai-answer-chart"
 import type { AskAIAnswerChart } from "../answer-charts"
-import { AskAIReadAloudButton } from "./ask-ai-read-aloud"
+import { ASK_AI_ACTION_BUTTON_CLASS, AskAIReadAloudButton } from "./ask-ai-read-aloud"
 import {
   addAskAIMention,
   AskAIMentionChips,
@@ -195,10 +195,6 @@ function ThinkingIndicatorLive({ label = "Thinking…", since }: { label?: strin
     />
   )
 }
-
-/** Message actions and times show on hover or keyboard focus with a mouse, and stay in view on touch screens. */
-const ON_HOVER_CLASS =
-  "opacity-0 transition-opacity duration-150 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100 [@media(hover:none)]:opacity-100"
 
 /** A question's time: on hover or focus with a mouse; on a touch screen when the question is tapped (`shown`). */
 const USER_TIME_CLASS = "opacity-0 transition-opacity duration-150 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100"
@@ -658,7 +654,14 @@ function DirectAssistantMessage({
         ) : null}
         {complete && persisted && !playing && responseText.trim() ? (
           <div className="-mt-2 flex flex-col items-start gap-2">
-            <div className={cn("-ms-1.5 flex items-center gap-0.5 text-muted-foreground", ON_HOVER_CLASS)} data-testid="ask-ai-message-actions">
+            {/* Always in view under every answer; one this page saw written fades in as it finishes. */}
+            <div
+              className={cn(
+                "-ms-1.5 flex items-center gap-0 text-[#8f8f8f] dark:text-[#a3a3a3]",
+                entering && "fade-in animate-in duration-300 motion-reduce:animate-none",
+              )}
+              data-testid="ask-ai-message-actions"
+            >
               {/* The icons stay while the report form is open: the thumb that opened it closes it again. */}
               <button
                 type="button"
@@ -674,9 +677,9 @@ function DirectAssistantMessage({
                     })
                     .catch(() => {})
                 }}
-                className="inline-flex size-7 items-center justify-center rounded-md hover:bg-muted hover:text-foreground"
+                className={ASK_AI_ACTION_BUTTON_CLASS}
               >
-                {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+                {copied ? <Check className="size-5" /> : <Copy className="size-5" />}
               </button>
               <AskAIReadAloudButton threadId={threadId} messageId={message.id} text={responseText} />
               <button
@@ -694,11 +697,12 @@ function DirectAssistantMessage({
                   })
                 }}
                 className={cn(
-                  "inline-flex size-7 items-center justify-center rounded-md hover:bg-muted hover:text-foreground disabled:opacity-50",
+                  ASK_AI_ACTION_BUTTON_CLASS,
+                  "disabled:opacity-50",
                   helpful && "text-foreground",
                 )}
               >
-                <ThumbsUp className={cn("size-4", helpful && "fill-current")} />
+                <ThumbsUp className={cn("size-5", helpful && "fill-current")} />
               </button>
               <button
                 type="button"
@@ -716,11 +720,12 @@ function DirectAssistantMessage({
                   })
                 }}
                 className={cn(
-                  "inline-flex size-7 items-center justify-center rounded-md hover:bg-muted hover:text-foreground disabled:opacity-50",
+                  ASK_AI_ACTION_BUTTON_CLASS,
+                  "disabled:opacity-50",
                   reported && "text-foreground",
                 )}
               >
-                <ThumbsDown className={cn("size-4", reported && "fill-current")} />
+                <ThumbsDown className={cn("size-5", reported && "fill-current")} />
               </button>
               <DirectMessageTimestamp createdAt={message.createdAt} align="inline" />
             </div>
