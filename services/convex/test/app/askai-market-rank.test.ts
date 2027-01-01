@@ -129,3 +129,22 @@ describe("routing a request for the market list", () => {
     expect(routeAskAITurn(question).tools).not.toEqual(["search_markets"])
   })
 })
+
+describe("routing a question about which tokens can be borrowed", () => {
+  test.each([
+    "Which tokens can I borrow on Avana, and which LP venues have the most available?",
+    "Which tokens can I borrow?",
+    "What can I borrow on Avana?",
+    "What assets are available to borrow?",
+    "¿Qué tokens puedo pedir prestados?",
+  ])("lists the Borrow markets, never the asker's own limit: %s", (question) => {
+    expect(routeAskAITurn(question)).toMatchObject({ intent: "market", tools: ["search_markets"] })
+  })
+
+  test.each(["What can I borrow against my LP?", "How much can I borrow?", "Can I borrow 500 GHO?"])(
+    "still reads the asker's own limit: %s",
+    (question) => {
+      expect(routeAskAITurn(question).tools).toContain("read_borrow_capacity")
+    },
+  )
+})

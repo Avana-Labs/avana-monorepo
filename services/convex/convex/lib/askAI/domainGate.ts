@@ -582,6 +582,15 @@ const asksMarketList = (message: string) =>
   !/^\W*what\s+are\s+markets\b/i.test(message) &&
   !EXPLAINS_PATTERN.test(message)
 
+/**
+ * "Which tokens can I borrow on Avana?", "¿Qué tokens puedo pedir prestados?": the tokens the Borrow markets lend, from
+ * the market list. Never the asker's own borrow limit: a guest has none, and the answer said it had no market data.
+ */
+const BORROWABLE_LIST_PATTERN =
+  /\b(?:which|what)\s+(?:(?:tokens?|assets?|coins?|stablecoins?|currencies)\s+)?(?:can|could|may)\s+(?:i|we|you|one|people)\s+borrow\b|\b(?:tokens?|assets?|coins?)\s+(?:are\s+)?(?:available\s+)?(?:to|for)\s+borrow(?:ing)?\b|\b(?:qu[eé]|cu[aá]les)\s+(?:tokens?|activos?|monedas?)\s+(?:puedo|podemos|se\s+pueden)\s+(?:pedir|tomar)\s+prestad\w*/i
+export const asksBorrowableTokens = (message: string) =>
+  BORROWABLE_LIST_PATTERN.test(message) && !/\b(?:my|mine|our)\b|\bmis?\b|\d/i.test(message) && !EXPLAINS_PATTERN.test(message)
+
 /** "What is the GHO borrow risk premium", in any language: a named token's figure. With no token it asks what a premium is. */
 const asksPremiumFigure = (message: string) =>
   asksBorrowPremium(message) &&
@@ -629,7 +638,7 @@ function routeQuestion(message: string): AskAITurnRoute {
   // "What is the USDC reserve?": the token's own market figures, never "I can't pull that".
   if (!namesAave && /\breserves?\b/i.test(normalized) && !EXPLAINS_PATTERN.test(normalized) && normalized.toLowerCase().split(/[^a-z0-9.]+/).some((word) => ASK_AI_PRICE_SYMBOLS.has(word)))
     return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
-  if (!namesAave && (asksMarketPage(normalized) || asksMarketList(normalized))) return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
+  if (!namesAave && (asksMarketPage(normalized) || asksMarketList(normalized) || asksBorrowableTokens(normalized))) return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
   if (!namesAave && asksCheapestBorrow(normalized) && !MOVE_PATTERN.test(normalized))
     return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
   if (!namesAave && asksMarketTotals(normalized) && !EXPLAINS_PATTERN.test(normalized.replace(/^what(?:'s| is| are)\b/i, "")))
