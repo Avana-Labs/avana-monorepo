@@ -8,6 +8,7 @@ import { safeAskAIUrl } from "@/convex/lib/askAI/sources"
 import { AskCardIcons, isToken, marketIcons } from "./ask-ai-card"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { AskAIFitTable } from "./ask-ai-fit-table"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { currentHref } from "@/app/lib/stored-links"
 import { readActionAddress } from "@/app/lib/action-system/action-words"
 import { ASK_AI_ENTER_CLASS } from "./ask-ai-enter"
@@ -158,6 +159,7 @@ function TableRowName({ name, href }: { name: string; href?: string }) {
  * and a menu on a narrow screen. Words in the cells: a plain table whose cells wrap, so it never runs off a phone.
  */
 function MarkdownTable({ node, live = false }: { node?: HastNode; live?: boolean }) {
+  const { t } = useTranslation()
   const { columns, rows, links } = markdownTableRows(node)
   if (columns.length < 2) return null
   const plainRows = rows.map((cells) => cells.map(withoutCitations))
@@ -168,6 +170,8 @@ function MarkdownTable({ node, live = false }: { node?: HastNode; live?: boolean
         variant="prose"
         className={cn(live && ASK_AI_ENTER_CLASS)}
         columns={columns}
+        // Its heading names the tokens with their icons in front, as the answer's words do ("USDC / USDT venue").
+        title={columns[0] ? <TableCellText text={t(columns[0])} /> : undefined}
         contentKey={rows.map((cells) => cells.join("|")).join("\n")}
         rightFigures={figures}
         rows={rows.map((cells, index) => ({
@@ -179,14 +183,14 @@ function MarkdownTable({ node, live = false }: { node?: HastNode; live?: boolean
       />
     )
   return (
-    // Cells wrap their words down to a readable width; a table wider than a phone then scrolls sideways in its own box.
+    // Cells wrap their words down to a readable width (wider on a phone, so a cell keeps to two lines); a table wider than a phone then scrolls sideways in its own box.
     <div className={cn("max-w-full overflow-x-auto", live && ASK_AI_ENTER_CLASS)} data-testid="ask-ai-text-table">
       <table dir="auto" className="w-full border-separate border-spacing-0 text-start text-[14px] leading-5">
         <thead>
           <tr className="[&>th]:border-b [&>th]:border-border [&>th]:py-2 [&>th]:pe-2 [&>th]:ps-0 [&>th]:text-start [&>th]:align-bottom [&>th]:font-medium [&>th]:text-foreground [&>th:last-child]:pe-0">
             {columns.map((column, index) => (
               <th key={index} scope="col" className={cn(figures.includes(index - 1) && "!text-end")}>
-                {column}
+                {index === 0 && column ? <TableCellText text={column} /> : column}
               </th>
             ))}
           </tr>
@@ -196,7 +200,7 @@ function MarkdownTable({ node, live = false }: { node?: HastNode; live?: boolean
             <tr
               key={`md-row-${index}`}
               data-testid="ask-ai-table-row"
-              className="[&>td]:min-w-24 [&>td]:border-t [&>td]:border-black/5 [&>td]:py-2 [&>td]:pe-2 [&>td]:ps-0 [&>td]:align-top [&>td]:[overflow-wrap:anywhere] dark:[&>td]:border-white/[0.06] [&>td:last-child]:pe-0 [&:first-child>td]:border-t-0"
+              className="[&>td]:min-w-24 max-sm:[&>td]:min-w-32 [&>td]:border-t [&>td]:border-black/5 [&>td]:py-2 [&>td]:pe-2 [&>td]:ps-0 [&>td]:align-top [&>td]:[overflow-wrap:anywhere] dark:[&>td]:border-white/[0.06] [&>td:last-child]:pe-0 [&:first-child>td]:border-t-0"
             >
               {columns.map((_, at) => (
                 <td key={at} className={cn("text-foreground", figures.includes(at - 1) && "whitespace-nowrap text-end tabular-nums")}>

@@ -78,8 +78,11 @@ export function AskAIFitTable({
   variant = "card",
   rightFigures,
   className,
+  title,
 }: {
   columns: string[]
+  /** The first column's heading as drawn, where it is more than its words (a written table's, its tokens' icons in front). */
+  title?: ReactNode
   rows: AskAIFitTableRow[]
   contentKey: string
   defaultFigure?: number
@@ -144,7 +147,7 @@ export function AskAIFitTable({
               </th>
             ) : null}
             <th ref={nameRef} scope="col" className="w-full max-w-0 truncate px-3">
-              {columns[0] ? t(columns[0]) : null}
+              {title ?? (columns[0] ? t(columns[0]) : null)}
             </th>
             {oneFigure ? (
               <th scope="col" className={cn("pl-1 pr-3 text-right", prose && "pr-0")}>
