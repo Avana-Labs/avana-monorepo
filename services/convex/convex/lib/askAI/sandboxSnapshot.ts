@@ -1598,6 +1598,7 @@ const roundPct = (value: number | undefined) => (value === undefined ? undefined
 /** The user's whole position snapshot, compact, for every turn ("Analyze my positions" read "Earn: No positions returned" beside 9 deposits, and a two-part question lost the health factor, because each route reads one product's tool). */
 export function standingContext(snapshot: SandboxSnapshot, pageMarkets: readonly SandboxMarketRow[] = []): StandingContext {
   if (positionsStillLoading(snapshot)) return { ...sandboxBase(snapshot), loading: true, message: POSITIONS_LOADING_MESSAGE }
+  const borrowable = borrowableTokens(snapshot, pageMarkets)
   const zone = snapshot.timeZone
   const when = (ms: number | undefined) => (ms === undefined ? undefined : localTimeLabel(ms, zone))
   const { borrowCollateralUsd, borrowDebtUsd, loopEquityUsd } = productSplit(snapshot)
@@ -1622,13 +1623,14 @@ export function standingContext(snapshot: SandboxSnapshot, pageMarkets: readonly
       venue: row.venue,
       pair: row.pair,
       collateralUsd: cents(row.collateralUsd),
-  const borrowable = borrowableTokens(snapshot, pageMarkets)
       debtUsd: cents(row.debtUsd),
       availableUsd: cents(row.availableUsd),
       healthFactor: row.healthFactor === undefined ? null : roundPct(row.healthFactor),
+      ...lendsOf(row),
       ...borrowableNote(snapshot, row),
       debts: row.debts.map((debt) => ({ symbol: debt.symbol, ...owedInToken(snapshot, debt.symbol, debt.usd), usd: cents(debt.usd), ...debtRate(row, debt) })),
     })),
+    ...(borrowable.length ? { borrowableTokens: borrowable } : {}),
     loops: snapshot.loops.map((row) => ({
       pair: row.pair,
       collateralUsd: cents(row.collateralUsd),
@@ -1650,11 +1652,9 @@ export function standingContext(snapshot: SandboxSnapshot, pageMarkets: readonly
       ...(row.rewardsUsd !== undefined ? { claimableRewardsUsd: cents(row.rewardsUsd) } : {}),
     })),
     ...(snapshot.umbrellaReserves?.length
-      ...lendsOf(row),
       ? { umbrellaReserves: snapshot.umbrellaReserves.map((row) => ({ ...row, ...(row.apyPct !== undefined ? { apyPct: roundPct(row.apyPct) } : {}) })) }
       : {}),
     ...(snapshot.rewards ? { rewards: { redeemableAva: snapshot.rewards.availablePoints, totalEarnedAva: snapshot.rewards.earnedPoints } } : {}),
-    ...(borrowable.length ? { borrowableTokens: borrowable } : {}),
     ...(snapshot.pnl
       ? {
           profitAndLoss: {
