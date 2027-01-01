@@ -162,7 +162,7 @@ function StepsBlock({ lines, inline }: { lines: string[]; inline: (text: string)
     // dir="auto": an Arabic or Hebrew how-to reads right to left, its numbers on the right.
     <ol dir="auto" className="my-3.5 flex list-none flex-col gap-2.5 rounded-radius-xl border border-border bg-background px-4 py-3.5 !ps-4" data-testid="ask-ai-steps">
       {lines.map((line, index) => (
-        <li key={`${index}-${line}`} className="!my-0 flex items-start gap-3 !ps-0 text-[15px] leading-6 md:text-[16px] md:leading-[26px]">
+        <li key={`${index}-${line}`} className="!my-0 flex items-start gap-3 !ps-0 text-[15px] leading-[25px]">
           <span
             aria-hidden
             className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-border text-[11px] font-medium tabular-nums text-muted-foreground md:mt-[3px]"
