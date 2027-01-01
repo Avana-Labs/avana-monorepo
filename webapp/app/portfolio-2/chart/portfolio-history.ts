@@ -39,14 +39,14 @@ export function snapshotHistory(
       const value = pick(row)
       return value == null || !Number.isFinite(value) ? [] : [{ time: row.day, value, label: label(row.day) }]
     })
-  const lastDebtDay = borrowed.reduce((latest, point) => Math.max(latest, point.time), -Infinity)
+  // The accounts' daily debt only reaches back before the wallet's own points: it stamps a day's debt at midnight, so
+  // past that it drew a debt hours before it was taken and kept a repaid one until the next day. From the first point
+  // on, Borrowed reads the same points as the net value and the health factor.
+  const firstPoint = past[0]?.day ?? Infinity
   return {
     netValue: line(past, (row) => row.netValueUsd),
     supplied: line(past, (row) => row.suppliedUsd),
-    borrowed:
-      borrowed.length > 0
-        ? [...borrowed, ...line(past.filter((row) => row.day > lastDebtDay), (row) => row.borrowedUsd)]
-        : line(past, (row) => row.borrowedUsd),
+    borrowed: [...borrowed.filter((point) => point.time < firstPoint), ...line(past, (row) => row.borrowedUsd)],
     healthFactor: line(past, (row) => row.lowestHealthFactor),
     pledged: line(past, (row) => row.pledgedUsd),
     staked: line(past, (row) => row.stakedUsd),
