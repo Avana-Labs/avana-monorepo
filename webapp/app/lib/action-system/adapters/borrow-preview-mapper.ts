@@ -118,7 +118,8 @@ function liquidationPriceRow(preview: TransactionPreview, healthBefore: number, 
       : "—"
   const before = at("before", healthBefore)
   const after = at("after", healthAfter)
-  return { id: "liq-price", label: "Liquidation price", value: `${before} → ${after}`, before, after }
+  // The collateral's value at a health factor of 1, not a token price: it reads "Liquidates at", as the app's other liquidation figures do.
+  return { id: "liq-price", label: "Liquidates at", value: `${before} → ${after}`, before, after }
 }
 
 function borrowingPowerRow(preview: TransactionPreview): ActionMetricRow {
