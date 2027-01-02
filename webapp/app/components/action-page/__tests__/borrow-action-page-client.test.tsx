@@ -340,6 +340,37 @@ describe("Borrow's asset list on a pool's page", () => {
     expect(state.router.push).not.toHaveBeenCalled()
     expect(replaceState).toHaveBeenCalled()
   })
+
+  // Back after a pick went to /borrow/borrow by a navigation that kept the form, amount and all; a second Back did nothing.
+  it("goes Back to the asset list in place, on the same collateral, with the amount cleared", async () => {
+    state.mode = "sandbox"
+    const borrowState = sandboxBorrowState()
+    const marketId = largestAccount(borrowState)
+    state.session = sandboxSession(borrowState)
+    const replaceState = vi.spyOn(window.history, "replaceState")
+    render(<BorrowActionPageClient kind="borrow" initialMarketId={marketId} closeHref="/portfolio?tab=borrow" />)
+
+    const [first] = within(await screen.findByTestId("action-select-stage")).getAllByRole("button")
+    await act(async () => fireEvent.click(first!))
+    await waitFor(() => expect(screen.queryByTestId("action-select-stage")).toBeNull())
+    fireEvent.change(screen.getAllByRole("textbox")[0]!, { target: { value: "12" } })
+    replaceState.mockClear()
+
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Back" })))
+    const list = await screen.findByTestId("action-select-stage")
+    expect(list).toBeTruthy()
+    expect(state.router.replace).not.toHaveBeenCalled()
+    const written = String(replaceState.mock.calls.at(-1)?.[2] ?? "")
+    expect(written).not.toBe("/borrow/borrow")
+    expect(written).toContain("action=borrow")
+    expect(written).not.toContain("asset=")
+
+    // A pick again opens the form empty.
+    const [again] = within(list).getAllByRole("button")
+    await act(async () => fireEvent.click(again!))
+    await waitFor(() => expect(screen.queryByTestId("action-select-stage")).toBeNull())
+    expect((screen.getAllByRole("textbox")[0] as HTMLInputElement).value).toBe("")
+  })
 })
 
 /** The wallet's largest Borrow account, as Portfolio reads it. */
