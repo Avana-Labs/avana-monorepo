@@ -218,4 +218,13 @@ describe("Umbrella's rates on a chain", () => {
     expect(String(answer.note)).toContain("GHO 5.13%")
     expect((await chainMarketRows("What does it cost to borrow USDT?", read)).some((row) => row.kind === "umbrella")).toBe(false)
   })
+
+  // "Best APY on GHO" ranked Earn alone and left out the Umbrella stake that pays more.
+  it("are read for a question on where a token earns most, and ranked beside Earn", async () => {
+    for (const question of ["Best APY on GHO", "Meilleur rendement pour le GHO ?"]) {
+      const rows = await chainMarketRows(question, read)
+      expect(rows.some((row) => row.kind === "umbrella" && row.name === "GHO"), question).toBe(true)
+      expect(String(pageMarketsAnswer(rows, question).note), question).toMatch(/Umbrella is another place to earn on a token: .*GHO 5\.13%/)
+    }
+  })
 })

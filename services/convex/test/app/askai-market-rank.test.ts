@@ -6,7 +6,7 @@ import { describe, expect, test } from "vitest"
 import { asksBorrowRows, chainBorrowRows, chainLpVenueRows, marketRowScore, marketsForQuestion, withPagePoolFigures } from "../../convex/askAITools"
 import { compactMarketContext } from "../../convex/askAIAgent"
 import { routeAskAITurn } from "../../convex/lib/askAI/domainGate"
-import { asksLpVenues, holdsLpVenues, lpVenuesAnswer, pageMarketsAnswer } from "../../convex/lib/askAI/sandboxSnapshot"
+import { asksLpVenues, asksWhereToEarn, holdsLpVenues, lpVenuesAnswer, pageMarketsAnswer } from "../../convex/lib/askAI/sandboxSnapshot"
 
 describe("marketRowScore", () => {
   test("puts a USDC row with a borrow APY ahead of supply-only USDC rows for a borrow question", () => {
@@ -267,5 +267,30 @@ describe("a question about the LP venues themselves", () => {
     expect(note).toMatch(/never the user's own positions/)
     expect(note).toMatch(/Total Pledged/)
     expect(note).toMatch(/The tokens the Borrow markets lend: GHO\./)
+  })
+})
+
+// "Best APY on USDC" gave Earn's 2.42% +0.55% and left out Umbrella USDC at 10.04%.
+describe("where a token earns most", () => {
+  const rows = [
+    { kind: "earn" as const, name: "USDC", slug: "usdc", supplyApyPct: 2.42, riskPremiumPct: 0.55 },
+    { kind: "earn" as const, name: "GHO", slug: "gho", supplyApyPct: 3.1 },
+    { kind: "umbrella" as const, name: "USDC", slug: "umbrella-usdc", supplyApyPct: 10.04 },
+    { kind: "umbrella" as const, name: "GHO", slug: "umbrella-gho", supplyApyPct: 7.5 },
+  ]
+
+  test("ranks Umbrella's APY beside the Earn rows, in any language", () => {
+    for (const question of ["Best APY on USDC", "Where does USDC earn the most?", "Meilleur rendement pour l'USDC ?"]) {
+      const note = pageMarketsAnswer(rows, question).note.join(" ")
+      expect(note, question).toMatch(/Umbrella is another place to earn/)
+      expect(note, question).toContain("USDC 10.04%")
+      expect(note, question).not.toContain("GHO 7.50%")
+    }
+  })
+
+  test("leaves Umbrella out of a borrow question", () => {
+    expect(asksWhereToEarn("What is the best APY to borrow USDC at?")).toBe(false)
+    expect(asksWhereToEarn("Best APY on USDC")).toBe(true)
+    expect(pageMarketsAnswer(rows, "cheapest place to borrow USDC").note.join(" ")).not.toMatch(/another place to earn/)
   })
 })

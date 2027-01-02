@@ -10,7 +10,7 @@ import { borrowOnlyTotals } from "@/app/lib/borrow-system/borrow-only-totals"
 import { loopMarketsFromRows, type ServerLoopMarketRow } from "@/app/lib/loop-system/data"
 import { withDebtReserveFixture, withLendFixture } from "@/app/lib/market-fixtures"
 import { BORROW_WORDS, DEPOSIT_WORDS, PREMIUM_WORDS, RATE_WORDS, asksSafestLp } from "@/convex/lib/askAI/moneyWords"
-import { SANDBOX_SNAPSHOT_LIMITS, asksDepositRate, asksUmbrellaRates, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
+import { SANDBOX_SNAPSHOT_LIMITS, asksDepositRate, asksUmbrellaRates, asksWhereToEarn, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
 import { LOOP_CATEGORIES } from "@/app/lib/loop-system/categories"
 import { knownMarketHref, type MarketAddressKind } from "@/app/lib/market-address/book"
 
@@ -593,7 +593,8 @@ export async function chainMarketRows(
   prompt: string,
   read: { list: () => Promise<unknown>; loops: () => Promise<unknown>; umbrella?: () => Promise<readonly UmbrellaStakeRate[]> },
 ): Promise<SandboxMarketRow[]> {
-  const stakes = /\bumbrella\b/i.test(prompt) && read.umbrella ? umbrellaRows(await read.umbrella().catch(() => [])) : []
+  // Where a token earns most is Earn's rate or Umbrella's: "the best APY on USDC" names Umbrella USDC too.
+  const stakes = (/\bumbrella\b/i.test(prompt) || asksWhereToEarn(prompt)) && read.umbrella ? umbrellaRows(await read.umbrella().catch(() => [])) : []
   if (asksUmbrellaRates(prompt)) return stakes
   return [...(await productMarketRows(prompt, read)), ...stakes]
 }

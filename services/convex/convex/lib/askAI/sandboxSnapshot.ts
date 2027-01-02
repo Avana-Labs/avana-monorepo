@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 import { v, type Infer } from "convex/values"
-import { BORROW_WORDS, DEPOSIT_WORDS, OWN_WORDS, asksBorrowPremium, asksSafestLp } from "./moneyWords.ts"
+import { BORROW_WORDS, DEPOSIT_WORDS, OWN_WORDS, RATE_WORDS, asksBorrowPremium, asksSafestLp } from "./moneyWords.ts"
 import { sanitizeAaveData } from "./aaveMcp"
 import { ASK_AI_PRICE_SYMBOLS } from "./symbols"
 import { withShownMaxLtv } from "./maxLtv"
@@ -882,9 +882,11 @@ function symbolScore(symbols: readonly string[], words: ReadonlySet<string>): nu
 export function sandboxMarkets(snapshot: SandboxSnapshot, prompt: string) {
   if (snapshot.source === "wallet" || !snapshot.markets?.length) return null
   if (asksUmbrellaRates(prompt)) return { ...sandboxBase(snapshot), ...umbrellaRatesAnswer(snapshot), providerData: [] }
+  const answer = marketRowsAnswer(snapshot.markets, prompt, "Sandbox markets, as the user's Sandbox shows them.")
   return {
     ...sandboxBase(snapshot),
-    ...marketRowsAnswer(snapshot.markets, prompt, "Sandbox markets, as the user's Sandbox shows them."),
+    ...answer,
+    note: [...answer.note, ...umbrellaEarnNote(snapshot.umbrellaReserves ?? snapshot.umbrella ?? [], prompt)],
     providerData: [],
   }
 }
@@ -896,11 +898,20 @@ export function pageMarketsAnswer(rows: readonly SandboxMarketRow[], prompt: str
   if (asksUmbrellaRates(prompt)) return { pageRows: true as const, dataSource: "onchain" as const, ...umbrella }
   const markets = stakes.length ? rows.filter((row) => row.kind !== "umbrella") : rows
   const answer = marketRowsAnswer(markets, prompt, "Avana's markets on this network, as its Borrow, Earn and Leverage pages show them.")
+  const earnsToo = umbrellaEarnNote(stakes.length ? stakes : (snapshot?.umbrellaReserves ?? snapshot?.umbrella ?? []), prompt)
   return {
     pageRows: true as const,
     dataSource: "onchain" as const,
     ...answer,
-    ...(stakes.length ? { note: [...answer.note, `Umbrella's reward APY for each token, as the Umbrella page shows it: ${umbrellaRatesLine(stakes)}.`] } : {}),
+    ...(stakes.length || earnsToo.length
+      ? {
+          note: [
+            ...answer.note,
+            ...(stakes.length && !earnsToo.length ? [`Umbrella's reward APY for each token, as the Umbrella page shows it: ${umbrellaRatesLine(stakes)}.`] : []),
+            ...earnsToo,
+          ],
+        }
+      : {}),
   }
 }
 
@@ -1003,6 +1014,28 @@ type UmbrellaRate = { symbol: string; apyPct?: number }
 
 const umbrellaRatesLine = (rows: readonly UmbrellaRate[]) =>
   rows.flatMap((row) => (row.apyPct === undefined ? [] : [`${row.symbol} ${row.apyPct.toFixed(2)}%`])).join(", ")
+
+const EARNING_WORDS = /\b(?:apys?|yields?|earn\w*|interest|returns?|deposit\w*|suppl\w*|lend\w*|sav(?:e|ing|ings)|stak\w*|passive income)\b/i
+
+/** "Best APY on USDC", "where does my USDC earn most": a question about where a token earns, in any language. */
+export const asksWhereToEarn = (prompt: string): boolean =>
+  (EARNING_WORDS.test(prompt) || DEPOSIT_WORDS.test(prompt) || RATE_WORDS.test(prompt)) &&
+  !/\b(?:borrow\w*|loans?|debts?|loops?|looping|leverage)\b/i.test(prompt) &&
+  !BORROW_WORDS.test(prompt)
+
+/**
+ * Umbrella beside Earn when a question asks where a token earns: staking it in Umbrella pays its Umbrella APY, so a
+ * ranking of where USDC earns most names Umbrella USDC too (it was left out for Earn's 2.42% +0.55% alone).
+ */
+export function umbrellaEarnNote(stakes: readonly UmbrellaRate[], prompt: string): string[] {
+  const known = stakes.filter((row) => row.apyPct !== undefined)
+  if (!known.length || !asksWhereToEarn(prompt) || asksUmbrellaRates(prompt)) return []
+  const words = new Set(prompt.toLowerCase().split(/[^\p{L}\p{N}.]+/u).filter(Boolean).map(plainSymbol))
+  const named = known.filter((row) => words.has(plainSymbol(row.symbol)))
+  return [
+    `Umbrella is another place to earn on a token: staking it in Umbrella pays its Umbrella APY (${umbrellaRatesLine(named.length ? named : known)}). When they ask where a token earns the most or for its best APY, rank its Umbrella APY with its Earn rows (an Earn row pays supplyApyPct plus riskPremiumPct) and name each place with its rate, the highest first, whatever language they ask in.`,
+  ]
+}
 
 function umbrellaRatesAnswer(
   snapshot?: SandboxSnapshot,
