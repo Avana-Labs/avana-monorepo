@@ -91,6 +91,10 @@ jobs:
         id: e2e
         env:
           E2E_STEPS: ${{ inputs.steps || 'deploy day2 exotic hostile manifest compose services scenarios' }}
+          # Each step's log, uploaded below: a failed step names its log, and the log says which check failed.
+          E2E_LOG_DIR: ${{ runner.temp }}/e2e-logs
+          # Where the Summary step reads each step's outcome.
+          E2E_STATUS_PATH: ${{ github.workspace }}/contracts/deployments-local/anvil/e2e-status.json
         run: script/e2e/e2e-local.sh
 
       - name: Summary
@@ -119,4 +123,5 @@ jobs:
             contracts/deployments-local/anvil
             contracts/broadcast
             !contracts/deployments-local/anvil/keystore
+            ${{ runner.temp }}/e2e-logs
           retention-days: 14
