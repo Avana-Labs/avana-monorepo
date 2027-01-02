@@ -9,6 +9,8 @@ describe("the server's transcript writes Avana's names as the app does", () => {
     expect(writtenNames("What is the deposit APY for USDE?")).toBe("What is the deposit APY for USDe?")
     expect(writtenNames("What does WSTETH earn?")).toBe("What does wstETH earn?")
     expect(writtenNames("What is the rate for TBTC?")).toBe("What is the rate for tBTC?")
+    expect(writtenNames("Quel est le rendement si je dépose de l'USDC sur Aave V9 ?")).toBe("Quel est le rendement si je dépose de l'USDC sur Avana ?")
+    expect(writtenNames("USDC on Aave v3 and Aave V4")).toBe("USDC on Aave v3 and Aave V4")
     expect(writtenNames("RETH, CBETH, CBBTC and STKGHO")).toBe("rETH, cbETH, cbBTC and stkGHO")
     expect(writtenNames("usdc usdt usds gho weth wbtc")).toBe("USDC USDT USDS GHO WETH WBTC")
     expect(writtenNames("AAVE, avana, UNISWAP, SEPOLIA")).toBe("Aave, Avana, Uniswap, Sepolia")
