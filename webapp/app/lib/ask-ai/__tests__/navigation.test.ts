@@ -7,7 +7,7 @@ describe("Ask AI navigation", () => {
     expect(resolveAskAICloseHref("/borrow?tab=positions")).toBe("/borrow?tab=positions")
   })
 
-  it.each([null, undefined, "", "https://evil.example", "//evil.example", "/ask", "/ask?thread=1"])(
+  it.each([null, undefined, "", "https://evil.example", "//evil.example", "/.//evil.example", "/..//evil.example", "/%2e//evil.example", "/ask", "/./ask", "/ask?thread=1"])(
     "falls back home for unsafe return value %s",
     (returnHref) => expect(resolveAskAICloseHref(returnHref)).toBe("/"),
   )

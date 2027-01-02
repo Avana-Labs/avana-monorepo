@@ -15,6 +15,11 @@ const OPEN_REDIRECTS = [
   "javascript:alert(1)",
   "evil.example",
   "/%E0%A4%A",
+  "/.//evil.example",
+  "/..//evil.example",
+  "/%2e//evil.example",
+  "/%2E%2E//evil.example",
+  "/a/..//evil.example",
 ]
 
 describe("safeInternalHref", () => {
@@ -25,6 +30,7 @@ describe("safeInternalHref", () => {
   it("keeps same-origin paths with query and hash", () => {
     expect(safeInternalHref("/borrow/collateral/eth-usdc?tab=risk#about")).toBe("/borrow/collateral/eth-usdc?tab=risk#about")
     expect(safeInternalHref("/")).toBe("/")
+    expect(safeInternalHref("/borrow/./positions/../collateral")).toBe("/borrow/collateral")
   })
 
   it("rejects empty values", () => {
