@@ -66,15 +66,15 @@ describe("loop markets from services/convex", () => {
     expect(market.pairLabel).toBe("USDC / USDT")
     expect(market.feeMode).toBe("stable")
     expect(market.collateralFactor).toBe(0.8)
-    // Max LTV, the borrow limit: 80% / 1.10 = 72.7%, so 1 / (1 − 0.727) = 3.66×, never the collateral factor's 5×.
-    expect(market.maxLeverage).toBe(3.66)
+    // Max LTV, the borrow limit: 80% / 1.10 = 72.7%, shown as 72%, so 1 / (1 − 0.72) = 3.57×, never the collateral factor's 5×.
+    expect(market.maxLeverage).toBe(3.57)
     expect(market.minHealthFactor).toBe(LOOP_PROTOCOL_MIN_HEALTH_FACTOR)
-    // Quoted at the Smart Loop's target health factor 1.10: L = 1 / (1 − 0.8 / 1.1) = 3.667, floored to the 3.66× the
-    // row and the action's slider show, so swap fees on 3.66x the equity minus interest on 2.66x:
-    // 0.08 × 3.66 − 0.05 × 2.66 = 0.1598, above the pool's own 8%.
-    expect(market.targetLeverage).toBe(3.66)
+    // Quoted at the Smart Loop's target health factor 1.10 (L = 1 / (1 − 0.8 / 1.1) = 3.667), within the 3.57× Max LTV the
+    // row and the action's slider stop at, so swap fees on 3.57x the equity minus interest on 2.57x:
+    // 0.08 × 3.57 − 0.05 × 2.57 = 0.1571, above the pool's own 8%.
+    expect(market.targetLeverage).toBe(3.57)
     // The pool's 8% fee APR earns as an APY (8.33%); the borrow rate is already an APY.
-    expect(market.netApyAtMax).toBeCloseTo(Math.expm1(0.08) * 3.66 - 0.05 * 2.66, 9)
+    expect(market.netApyAtMax).toBeCloseTo(Math.expm1(0.08) * 3.57 - 0.05 * 2.57, 9)
     expect(market.availableLiquidityUsd).toBeNull()
     expect(market.liquidationThreshold).toBeUndefined()
     expect(market.tickLower).toBe(-100)
