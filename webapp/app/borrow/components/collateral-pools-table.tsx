@@ -125,8 +125,8 @@ type CollateralPhoneFigure = "pledged" | "apr" | "ltv" | "utilization"
 type CollateralView = { sortKey: CollateralSortKey; sortDirection: "asc" | "desc"; phoneFigure: CollateralPhoneFigure }
 const DEFAULT_COLLATERAL_VIEW: CollateralView = { sortKey: "asset", sortDirection: "asc", phoneFigure: "pledged" }
 
-type SpokePicks = { tab: SectionTabId | null; view: CollateralView }
-const DEFAULT_SPOKE_PICKS: SpokePicks = { tab: null, view: DEFAULT_COLLATERAL_VIEW }
+type SpokePicks = { view: CollateralView }
+const DEFAULT_SPOKE_PICKS: SpokePicks = { view: DEFAULT_COLLATERAL_VIEW }
 
 function SectionTabs({
   activeTab,
@@ -603,6 +603,17 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
   const tier = useWindowTier()
   const [picks, setPicks] = useState<Readonly<Record<string, SpokePicks>>>({})
   const pick = useCallback((spokeId: string, next: SpokePicks) => setPicks((current) => ({ ...current, [spokeId]: next })), [])
+  // One switch for the page: the tabs on every Spoke's bar (and the phone's above them all) show the same table.
+  const addressTab = useSyncExternalStore(onAddressChange, readAddressTab, () => "collateral" as SectionTabId)
+  const [picked, setPicked] = useState<SectionTabId | null>(null)
+  const activeTab = picked ?? addressTab
+  const setActiveTab = useCallback((tab: SectionTabId) => {
+    setPicked(tab)
+    const url = new URL(window.location.href)
+    if (tab === "borrow") url.searchParams.set("tab", "borrowable")
+    else url.searchParams.delete("tab")
+    replaceAddress(url)
+  }, [])
   const sections = useFirstPaintParts(ids, {
     server: sectionsForRows(rowCounts, FIRST_PAINT_ROWS),
     onScreen: () => spokesOnFirstScreen(rowCounts),
@@ -611,18 +622,8 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
     measure: true,
     // One section a step: each step is a short task of its own, never one long one.
     step: 1,
-    keep: (id) => picks[id]?.tab === "borrow",
+    keep: () => activeTab === "borrow",
   })
-  const addressTab = useSyncExternalStore(onAddressChange, readAddressTab, () => "collateral" as SectionTabId)
-  const [picked, setPicked] = useState<SectionTabId | null>(null)
-  const activeTab = picked ?? addressTab
-  const setActiveTab = (tab: SectionTabId) => {
-    setPicked(tab)
-    const url = new URL(window.location.href)
-    if (tab === "borrow") url.searchParams.set("tab", "borrowable")
-    else url.searchParams.delete("tab")
-    replaceAddress(url)
-  }
 
   const parts: ReactNode[] = []
   for (let index = 0; index < spokes.length; index += 1) {
@@ -634,6 +635,7 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
           sectionRef={sections.watch(spoke.id)}
           gapAfter={index < spokes.length - 1}
           activeTab={activeTab}
+          onTabChange={setActiveTab}
           tier={tier}
           picks={picks[spoke.id] ?? DEFAULT_SPOKE_PICKS}
           onPick={pick}
@@ -681,15 +683,6 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
   )
 })
 
-const DESKTOP_QUERY = "(min-width: 768px)"
-const readDesktop = () => (typeof window.matchMedia === "function" ? window.matchMedia(DESKTOP_QUERY).matches : true)
-function onViewportChange(listener: () => void) {
-  if (typeof window.matchMedia !== "function") return () => undefined
-  const query = window.matchMedia(DESKTOP_QUERY)
-  query.addEventListener("change", listener)
-  return () => query.removeEventListener("change", listener)
-}
-
 const readAddressTab = (): SectionTabId =>
   new URLSearchParams(window.location.search).get("tab") === "borrowable" ? "borrow" : "collateral"
 
@@ -730,6 +723,7 @@ const SpokeDesktopSection = memo(function SpokeDesktopSection({
   sectionRef,
   gapAfter,
   activeTab,
+  onTabChange,
   tier,
   picks,
   onPick,
@@ -745,6 +739,7 @@ const SpokeDesktopSection = memo(function SpokeDesktopSection({
   /** Another part follows: the gap before it is inside this section's box, so its title bar stays until the next one pushes it. */
   gapAfter: boolean
   activeTab: SectionTabId
+  onTabChange: (tab: SectionTabId) => void
   tier: WindowTier | null
   picks: SpokePicks
   onPick: (spokeId: string, picks: SpokePicks) => void
@@ -757,11 +752,7 @@ const SpokeDesktopSection = memo(function SpokeDesktopSection({
   onBorrowAsset: (asset: BorrowableAsset) => void
 }) {
   // Every section renders its rows right away: the page reveal already limits how many rows mount, and a lazily mounted section left a tall blank placeholder (heading over empty space) until it was scrolled to.
-  const desktop = useSyncExternalStore(onViewportChange, readDesktop, () => true)
   const { compact } = useCurrency()
-  const ownTab = picks.tab
-  const setOwnTab = (tab: SectionTabId) => onPick(spoke.id, { ...picks, tab })
-  const shownTab = desktop ? (ownTab ?? activeTab) : activeTab
   return (
     // The gap to the next part (SPOKE_GAP_PX) is a spacer inside the sticky bar's box, so the bar is pushed out by the next
     // one as it arrives instead of leaving early over an empty gap. The negative margin keeps the section's own height
@@ -770,7 +761,7 @@ const SpokeDesktopSection = memo(function SpokeDesktopSection({
       <div className={cn("rounded-radius-xl bg-transparent max-md:overflow-clip md:shadow-none", gapAfter && "-mb-10")}>
         <div className={cn(SECTION_STICKY_BAR_CLASS, SPOKE_BAR_LAYOUT_CLASS, "max-md:px-3 max-md:pt-3")}>
           <div className="max-md:hidden">
-            <SectionTabs activeTab={ownTab ?? activeTab} onTabChange={setOwnTab} />
+            <SectionTabs activeTab={activeTab} onTabChange={onTabChange} />
           </div>
           {/* The DEX's logo before the Spoke's full name, as Portfolio's groups draw it.
               Desktop: tabs left, name right; phones: the page's one switch above every Spoke. */}
@@ -790,14 +781,14 @@ const SpokeDesktopSection = memo(function SpokeDesktopSection({
           </h3>
         </div>
         <div className="bg-transparent">
-          {shownTab === "collateral" ? (
+          {activeTab === "collateral" ? (
             <CollateralDesktopTable
               rows={rows}
               spokeAssets={borrowAssets}
               pending={pending}
               tier={tier}
               view={picks.view}
-              onViewChange={(view) => onPick(spoke.id, { ...picks, view })}
+              onViewChange={(view) => onPick(spoke.id, { view })}
               onViewMarket={onViewMarket}
               onUseAsCollateral={onUseAsCollateral}
               embedded
