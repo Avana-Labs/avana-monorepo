@@ -125,7 +125,7 @@ function collateralRowsFor(prompt: string, list: readonly ListRow[], words: Read
     const asked = assets.filter((asset) => words.has(asset.symbol.toLowerCase()) && !pairTokens.has(asset.symbol.toLowerCase()))
     const venue = pool.spokeId ? spokeNames.get(pool.spokeId) : undefined
     // The market page's Fee APY (a test network's listed fee rate included), Total Borrowed and Utilization.
-    const shown = state.markets[pool.slug]?.snapshot
+    const shown = pool.slug ? state.markets[pool.slug]?.snapshot : undefined
     const pledgedUsd = num(pool.tvlUsd)
     const borrowedUsd = shown ? num(Number(shown.totalBorrowedUsd6) / 1e6) : undefined
     const poolFigures = {
