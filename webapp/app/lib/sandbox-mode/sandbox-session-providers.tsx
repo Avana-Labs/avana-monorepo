@@ -1,7 +1,7 @@
 "use client"
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useMemo, type ReactNode } from "react"
+import { useDeferredValue, useMemo, type ReactNode } from "react"
 import { MarketLiquidityProvider } from "@sandbox/app/lib/convex/market-liquidity-provider"
 import { ConvexSessionProvider } from "@sandbox/app/lib/avana-session/convex-session-provider"
 import {
@@ -107,15 +107,17 @@ function SandboxContextBridge({ children }: { children: ReactNode }) {
   const identity = useMemo<AvanaIdentity>(() => ({ walletId: SANDBOX_WALLET, walletAddress: SANDBOX_WALLET }), [])
   // Before the pages under it write their action links: each link is the Sandbox wallet's.
   setActionLinkScope(`sandbox:${SANDBOX_WALLET}`)
+  // A new session state reaches the page in a background render: drawing every row that reads it never blocks a tap.
+  const shown = useDeferredValue(useMemo(() => ({ value, borrow, lend, swap, loop }), [value, borrow, lend, swap, loop]))
 
-  if (!value || !lend || !borrow || !swap) return null
+  if (!shown.value || !shown.lend || !shown.borrow || !shown.swap) return null
   return (
-    <AvanaSessionsContext.Provider value={value}>
+    <AvanaSessionsContext.Provider value={shown.value}>
       <AvanaIdentityContext.Provider value={identity}>
-        <BorrowSessionContext.Provider value={borrow}>
-          <LendSessionContext.Provider value={lend}>
-            <SwapSessionContext.Provider value={swap}>
-              <LoopSessionContext.Provider value={loop}>
+        <BorrowSessionContext.Provider value={shown.borrow}>
+          <LendSessionContext.Provider value={shown.lend}>
+            <SwapSessionContext.Provider value={shown.swap}>
+              <LoopSessionContext.Provider value={shown.loop}>
                 <SandboxLoopMarketsHydrator />
                 <SandboxNetValuePublisher walletId={SANDBOX_WALLET} />
                 {children}
