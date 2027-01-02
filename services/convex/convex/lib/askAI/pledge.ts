@@ -89,32 +89,60 @@ function rowsNamed<T extends { pair: string; venue: string }>(rows: readonly T[]
   return onVersion.length ? onVersion : matches
 }
 
+/** "Pledge my LP and borrow …", "my unpledged LP", "the LP in my wallet": an LP still to pledge. */
+const ASKS_UNPLEDGED = /\bpledg(?:e|es|ing)\b|\bunpledged\b|\bnot (?:yet )?pledged\b|\bin my wallet\b/i
+/** "my pledged LP", "the LP I pledged", "my collateral": an LP already pledged. */
+const ASKS_PLEDGED = /\bpledged\b|\bcollateral\b/i
+
+/**
+ * The pledged LP a borrow is meant for: the pair named ("against my USDC/USDT LP"), or with "pledged" and no pair the
+ * only one pledged. Borrowing on the account that already holds it is one step; pledging a second LP of the same pair
+ * to borrow would cost a pledge on top.
+ */
+function pledgedNamed(prompt: string, named: readonly string[], pledged: readonly PledgedLp[]): PledgedLp | undefined {
+  const version = /\bv([234])\b/i.exec(prompt)?.[1]
+  // A version written ("my Uniswap v2 LP") other than the one the pledged LP's venue names means another LP.
+  const otherVersion = (row: PledgedLp) => {
+    const own = /\bv([234])\b/i.exec(`${row.venue} ${row.pair}`)?.[1]
+    return Boolean(version && own && own !== version)
+  }
+  const rows = pledged.filter((row) => row.valueUsd >= 0.01 && !otherVersion(row))
+  if (named.length) return rowsNamed(rows, named, prompt).sort((a, b) => b.valueUsd - a.valueUsd)[0]
+  return ASKS_PLEDGED.test(prompt) && rows.length === 1 ? rows[0] : undefined
+}
+
+function pledgedBorrowCard(onPledged: PledgedLp, borrow: { assetId: string; amount: string }, others: number): PledgeAnswer {
+  return {
+    kind: "card",
+    lp: { pair: onPledged.pair, venue: onPledged.venue, marketId: onPledged.marketId, valueUsd: onPledged.valueUsd },
+    others,
+    pledged: true,
+    proposal: {
+      proposed: true,
+      type: "action",
+      product: "borrow",
+      kind: "borrow",
+      marketId: onPledged.marketId,
+      assetId: borrow.assetId,
+      amount: borrow.amount,
+      label: onPledged.pair,
+      confirm: "wallet",
+    },
+  }
+}
+
 export function pledgeAnswer(prompt: string, lps: readonly UnpledgedLp[], pledged: readonly PledgedLp[] = []): PledgeAnswer {
   const held = lps.filter((row) => row.valueUsd >= 0.01).sort((a, b) => b.valueUsd - a.valueUsd)
   const named = lpNamed(prompt)
   const borrow = borrowAsk(prompt)
+  // A borrow against an LP that is already pledged goes on that account first, unless the question asks to pledge one.
+  const onPledged = borrow && !ASKS_UNPLEDGED.test(prompt) ? pledgedNamed(prompt, named, pledged) : undefined
+  if (onPledged && borrow) return pledgedBorrowCard(onPledged, borrow, held.length)
   const matches = rowsNamed(held, named, prompt)
   if (!matches.length) {
-    // "Borrow 100 GHO against my EURC / USDC LP" with that LP already pledged: the Borrow card on its account. Only for a named LP, so an unnamed one never lands on whichever account comes first.
-    const onPledged = named.length && borrow ? rowsNamed(pledged, named, prompt).sort((a, b) => b.valueUsd - a.valueUsd)[0] : undefined
-    if (onPledged && borrow)
-      return {
-        kind: "card",
-        lp: { pair: onPledged.pair, venue: onPledged.venue, marketId: onPledged.marketId, valueUsd: onPledged.valueUsd },
-        others: held.length,
-        pledged: true,
-        proposal: {
-          proposed: true,
-          type: "action",
-          product: "borrow",
-          kind: "borrow",
-          marketId: onPledged.marketId,
-          assetId: borrow.assetId,
-          amount: borrow.amount,
-          label: onPledged.pair,
-          confirm: "wallet",
-        },
-      }
+    // "Pledge my EURC / USDC LP and borrow 100 GHO" with that LP already pledged: the Borrow card on its account. Only for a named LP, so an unnamed one never lands on whichever account comes first.
+    const alreadyPledged = named.length && borrow ? rowsNamed(pledged, named, prompt).sort((a, b) => b.valueUsd - a.valueUsd)[0] : undefined
+    if (alreadyPledged && borrow) return pledgedBorrowCard(alreadyPledged, borrow, held.length)
     return { kind: "none" }
   }
   if (matches.length > 1 && !named.length && POINTS_BACK.test(prompt.replace(DESCRIBES, " "))) return { kind: "choose" }
