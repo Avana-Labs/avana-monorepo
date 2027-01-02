@@ -26,7 +26,7 @@ import {
 import { canonicalPriceMap, subscribeCanonicalPrices } from "@/app/lib/prices/canonical"
 import { purgeLegacyLocalSessionCaches } from "@sandbox/app/lib/safe-local-storage"
 import { registryStockPriceIds } from "@sandbox/app/lib/tokens/registry"
-import { createIdleSaver, whenIdle } from "./idle"
+import { createIdleSaver, whenIdle, yieldToMain } from "./idle"
 
 export const SANDBOX_WALLET = "0x0000000000000000000000000000000000000a11"
 
@@ -215,6 +215,7 @@ export function getSandboxEngine(): Promise<SandboxEngine> {
       wallet: SANDBOX_WALLET,
       persisted,
       external: (path, args) => (isSnapshotPath(path) ? resolveSnapshotQuery(path, args) : undefined),
+      pause: yieldToMain,
       beforeClaim: (fresh) =>
         withTimeout(priceNewSession(fresh, stocks ?? stockPriceRows(Date.now())), BOOT_PRICE_WAIT_MS).then(() => undefined),
     })
@@ -247,6 +248,7 @@ export function getSandboxEngine(): Promise<SandboxEngine> {
     if (process.env.NODE_ENV !== "production") (window as any).__avanaSandbox = engine
     // The market figures follow the visitor's own actions: what a restored session already moved, then every
     // change. Set before the change's readers reload (they are subscribed after the engine resolves).
+    await yieldToMain()
     await syncLedgerDeltas(engine)
     engine.subscribe(() => void syncLedgerDeltas(engine))
     // A position pushed below a health factor of 1.00 by any change (an action, a repriced pool) is liquidated.

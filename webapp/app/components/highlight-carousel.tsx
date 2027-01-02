@@ -13,6 +13,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react"
+import { flushSync } from "react-dom"
 import { cn } from "@/lib/utils"
 import { useMediaQuery } from "@/app/lib/use-media-query"
 
@@ -226,8 +227,18 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
       setAllFit(sequence.children.length <= count)
       setFitWidth(Math.floor((width - (count - 1) * gap) / count))
     }
-    fit()
-    const observer = new ResizeObserver(fit)
+    // The observer's first callback sizes the cards, after the browser's own layout and before the frame paints:
+    // sizing them here forced a layout of the whole page while it hydrated.
+    if (typeof ResizeObserver === "undefined") {
+      fit()
+      return
+    }
+    let sized = false
+    const observer = new ResizeObserver(() => {
+      if (sized) return fit()
+      sized = true
+      flushSync(fit)
+    })
     observer.observe(parent)
     return () => observer.disconnect()
   }, [wholeCards])
