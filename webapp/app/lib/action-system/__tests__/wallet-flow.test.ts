@@ -43,3 +43,16 @@ describe("a discounted fee", () => {
     expect(flow.walletSends).toBe("852.25 USDC")
   })
 })
+
+// A stake at Max read "Stake 9,156.66 GHO", "Avana fee 8.97 GHO" and "You send 9,165.64 GHO": the exact total, rounded on its own.
+describe("what is sent with its fee", () => {
+  it("adds up to the amount and the fee as they read", () => {
+    const flow = walletFlowUi({
+      sends: [{ symbol: "GHO", amount: 9_156.664, usd: 9_156.664 }],
+      fees: [{ symbol: "GHO", amount: 8.974, usd: 8.974 }],
+    })
+    expect(flow.platformFeeTokens).toBe("8.97 GHO")
+    expect(flow.walletSends).toBe("9,165.63 GHO")
+    expect(walletFlowUi({ sends: [usdc(0.5)], fees: [usdc(0.0005)] }).walletSends).toBe("0.5005 USDC")
+  })
+})

@@ -61,12 +61,17 @@ function bySymbol(figures: readonly TokenFigure[]): TokenFigure[] {
  * A fee in its token: a dollar token to the cent ("0.85 USDC", not "0.8514 USDC ($0.85)"), unless the cent misstates
  * what is charged (a discounted 0.098 GHO read "0.10 GHO"); any other as it reads.
  */
-const feeFigure = (fee: TokenFigure) =>
+const feeInCents = (fee: TokenFigure) =>
   fee.amount >= 0.01 &&
   Math.abs(fee.amount - fee.usd) <= fee.usd * 0.02 &&
   Math.abs(Math.round(fee.amount * 100) / 100 - fee.amount) <= fee.amount * 0.005
-    ? tokenFigure(fee.amount, fee.symbol)
-    : smallTokenFigure(fee.amount, fee.symbol)
+const feeFigure = (fee: TokenFigure) => (feeInCents(fee) ? tokenFigure(fee.amount, fee.symbol) : smallTokenFigure(fee.amount, fee.symbol))
+
+const roundTo = (value: number, places: number) => Math.round(value * 10 ** places) / 10 ** places
+
+/** A fee's amount as its figure reads (`feeFigure`): to the cent, or cut to four significant digits under one token. */
+const feeShownAmount = (fee: TokenFigure) =>
+  feeInCents(fee) || fee.amount >= 1 ? roundTo(fee.amount, 2) : roundTo(cutToSignificant(fee.amount, 4), 6)
 
 /** The decimals a fee figure shows ("0.098 GHO" has 3), so the amount sent with it reads at the same precision. */
 const shownDecimals = (figure: string) => figure.split(" ")[0]?.split(/[.,]/)[1]?.length ?? 0
@@ -94,13 +99,22 @@ export function walletFlowUi(
   const sentSymbols = new Set((flow.sends ?? []).filter((figure) => figure.amount > 0).map((figure) => figure.symbol))
   // A fee shown past the cent: the amount sent with it, in the same token, at its precision (100.098 GHO, not 100.10).
   const feePlaces = new Map(fees.map((fee) => [fee.symbol, shownDecimals(feeFigure(fee))]))
+  const sent = bySymbol(flow.sends ?? [])
+  const received = new Set((flow.receives ?? []).filter((figure) => figure.amount > 0).map((figure) => figure.symbol))
+  // An amount sent with its fee in the same token reads as the sum of the two as they read, so the three figures add up: 9,156.66 + 8.97 is "9,165.63", never the exact total's "9,165.64".
+  const shownTotal = (figure: TokenFigure) => {
+    const fee = fees.find((item) => item.symbol === figure.symbol)
+    const amount = sent.find((item) => item.symbol === figure.symbol)?.amount ?? 0
+    return fee && amount >= 1 && !received.has(figure.symbol) ? roundTo(amount, 2) + feeShownAmount(fee) : -figure.amount
+  }
   const outgoing = net
     .filter((figure) => figure.amount < -NOTHING && sentSymbols.has(figure.symbol))
     .map((figure) => {
       const places = feePlaces.get(figure.symbol) ?? 0
-      return places > 2 && -figure.amount >= 1
-        ? `${formatNumber(-figure.amount, { minimumFractionDigits: 2, maximumFractionDigits: Math.min(places, 6) })} ${figure.symbol}`
-        : smallTokenFigure(-figure.amount, figure.symbol)
+      const total = shownTotal(figure)
+      return places > 2 && total >= 1
+        ? `${formatNumber(total, { minimumFractionDigits: 2, maximumFractionDigits: Math.min(places, 6) })} ${figure.symbol}`
+        : smallTokenFigure(total, figure.symbol)
     })
   const lp = (pair: string | null | undefined, usd?: number | null) => {
     if (!pair) return []
