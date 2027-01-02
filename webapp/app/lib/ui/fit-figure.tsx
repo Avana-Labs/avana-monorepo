@@ -48,6 +48,7 @@ let flushQueued = false
  */
 function measurePending() {
   flushQueued = false
+  watchFonts()
   const jobs = [...pending]
   pending.clear()
   const reads = jobs.map(([element, job]) => {
@@ -94,19 +95,23 @@ function queueMeasure(element: HTMLSpanElement, job: MeasureJob, now = false) {
   })
 }
 
+/** Every figure on the page, measured again once the fonts have loaded. */
+const liveFigures = new Set<() => void>()
+
 /**
- * Reading `document.fonts.ready` once the fonts have loaded lays the whole page out on the spot, and a list of figures
- * read it once per figure as each one mounted or changed. It is read once: every figure waits on that one promise, and
- * a figure mounted after the fonts loaded has nothing to wait for.
+ * Reading `document.fonts.ready` lays the whole page out on the spot (once the fonts have loaded), and every figure read
+ * it as it mounted or changed, inside the commit. It is read once, as the figures are first measured, where the
+ * page is laid out anyway; when the fonts load, every figure on the page is measured again.
  */
-let fontsReadyWait: Promise<void> | null = null
-function whenFontsReady(): Promise<void> | null {
-  if (fontsReady) return null
-  fontsReadyWait ??= (document.fonts?.ready ?? Promise.resolve()).then(() => {
+let fontsWatched = false
+function watchFonts() {
+  if (fontsWatched || fontsReady) return
+  fontsWatched = true
+  void (document.fonts?.ready ?? Promise.resolve()).then(() => {
     fontsReady = true
     widths.clear()
+    for (const measure of liveFigures) measure()
   })
-  return fontsReadyWait
 }
 
 /** One observer for every figure, in place of one each, kept while the figure is on the page (not made again each time its value changes). */
@@ -162,12 +167,10 @@ export function FitFigure({
     const measure = (now = false) => queueMeasure(element, { value, apply }, now)
     measure()
     measureNow.current = measure
-    let live = true
-    void whenFontsReady()?.then(() => {
-      if (live) measure()
-    })
+    const remeasure = () => measure()
+    liveFigures.add(remeasure)
     return () => {
-      live = false
+      liveFigures.delete(remeasure)
       if (measureNow.current === measure) measureNow.current = null
       pending.delete(element)
     }

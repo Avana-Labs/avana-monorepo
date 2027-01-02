@@ -609,6 +609,8 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
     estimate: (index) => SPOKE_HEAD_PX[windowLayout()] + (rowCounts[index] ?? 0) * ROW_PX,
     gap: SPOKE_GAP_PX,
     measure: true,
+    // One section a step: each step is a short task of its own, never one long one.
+    step: 1,
     keep: (id) => picks[id]?.tab === "borrow",
   })
   const addressTab = useSyncExternalStore(onAddressChange, readAddressTab, () => "collateral" as SectionTabId)

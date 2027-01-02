@@ -159,7 +159,8 @@ export function ScrollableTable({
     if (!scroller) return
     const measure = () => setScrollable(scroller.scrollWidth - scroller.clientWidth > 1)
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure)
-    measure()
+    // The observer's first report, made once the browser has laid the table out, measures it: reading the widths here laid the whole page out on the spot each time a table mounted.
+    if (!observer) measure()
     observer?.observe(scroller)
     // The table can change width while the scroller doesn't (fonts, columns settling): re-measure then too.
     if (scroller.firstElementChild) observer?.observe(scroller.firstElementChild)
