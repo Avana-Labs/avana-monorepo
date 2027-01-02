@@ -98,6 +98,14 @@ const sandbox: SandboxSnapshot = {
 }
 
 describe("standing context", () => {
+  test("answers how much more they can borrow with Available to borrow, as Portfolio shows it", () => {
+    const note = standingInstructions("sepolia", standingContext(sandbox))
+    expect(note).toMatch(/How much more they can borrow is a Borrow row's availableUsd \(its Available to borrow/)
+    expect(note).toMatch(/never the answer to how much more they can borrow/)
+    expect((standingContext(sandbox) as Record<string, any>).totals.availableToBorrowUsd).toBe(40_000)
+    expect((standingContext(sandbox) as Record<string, any>).borrow[0].availableUsd).toBe(20_000)
+  })
+
   test("carries every product, whatever the route: Earn, Borrow, Loop, Umbrella, Rewards, prices, Earn markets", () => {
     assertSandboxSnapshotBounds(sandbox)
     const standing = standingContext(sandbox) as Record<string, any>

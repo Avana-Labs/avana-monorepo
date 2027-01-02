@@ -16,7 +16,7 @@ import { wadToPercent } from "@/app/lib/borrow-system/model/units"
 import { pledgeBorrowUsd } from "@/app/portfolio-2/unpledged-pools"
 import type { WalletHolding } from "@/app/portfolio-2/use-depositable-tokens"
 import { SANDBOX_SNAPSHOT_LIMITS, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
-import { borrowSpokeName, formatBorrowPairLabel, marketBorrowApyFigures } from "@/app/lib/borrow-market-rows"
+import { formatBorrowPairLabel, marketBorrowApyFigures } from "@/app/lib/borrow-market-rows"
 import { depositApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
@@ -112,9 +112,12 @@ const optionalFigures = <T extends Record<string, number | undefined>>(fields: T
 
 const pairLabel = (name: string | undefined) => (name?.includes("/") ? formatBorrowPairLabel({ name }) : name)
 
+/**
+ * A Sandbox loop's Spoke. A wallet's loop is named by its kind in its pair, as the Leverage tab names it ("Smart Leverage ·
+ * GHO / USDC"), so its Spoke's chain name ("Uniswap v4 Loop Stable LPs", read "Uniswap v4 Dynamic Stable") is left out.
+ */
 function loopSpoke(market: DashboardLoopRow["market"], input: SandboxSnapshotInput): { spoke?: string } {
-  const chainName = input.borrowState?.markets[market.poolSlug]?.spokeName
-  const name = input.source === "wallet" ? chainName && borrowSpokeName(chainName) : market.category ? LOOP_SPOKES[market.category] : undefined
+  const name = input.source === "wallet" ? undefined : market.category ? LOOP_SPOKES[market.category] : undefined
   return name ? { spoke: label(name) } : {}
 }
 
