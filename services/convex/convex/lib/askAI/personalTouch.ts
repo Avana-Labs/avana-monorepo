@@ -365,7 +365,7 @@ export function personalPlan(prompt: string, state: PersonalState, now: number):
 export function offerNote(language: AppLanguage, shown: AppLanguage, currency?: string): string {
   const name = languageName(language)
   const also = currency ? ` with amounts in ${currency}` : ""
-  return `PERSONAL: They write in ${name}, and Avana is set to ${languageName(shown)}. After the answer, add one short, warm line in ${name}: you see they're writing in ${name}; would they like you to switch Avana to ${name}${also}, so its tables and cards show that way too? Then end the reply with one follow-up line, the only one: "→ " and a short yes in ${name} (as "Yes, switch to ${name}" reads in ${name}).`
+  return `PERSONAL: They use ${name}, and Avana is set to ${languageName(shown)}. After the answer, add one short, warm line in ${name}: you see they're using ${name} (typed or spoken: never say "writing" or "speaking"); would they like you to switch Avana to ${name}${also}, so its tables and cards show that way too? Then end the reply with one follow-up line, the only one: "→ " and a short yes in ${name} (as "Yes, switch to ${name}" reads in ${name}).`
 }
 
 export function switchNote(language: AppLanguage, currency?: string): string {
