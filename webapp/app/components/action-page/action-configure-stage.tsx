@@ -19,7 +19,13 @@ import {
   claimSummaryRows,
 } from "@/app/components/action-page/action-metrics"
 import { blockedCtaLabel } from "@/app/lib/action-system/blocked-ui"
-import { NETWORK_COST_UNAVAILABLE, useEthShortfall, useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
+import {
+  NETWORK_COST_UNAVAILABLE,
+  useEthShortfall,
+  useLiveGasUnits,
+  useNetworkCostLabel,
+  type NetworkCostAction,
+} from "@/app/lib/action-system/network-cost"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
@@ -298,7 +304,9 @@ export function ActionConfigureStage({
   networkCost,
 }: ActionConfigureStageProps) {
   const { t } = useTranslation()
-  const networkCostLabel = useNetworkCostLabel(networkCost, { gasUnits: preview?.gasUnits, walletSteps: preview?.walletSteps })
+  // The gas the review reads for this preview's calls, live and shared with it, so the form and the review show one estimate.
+  const liveGasUnits = useLiveGasUnits(networkCost ? preview?.liveGas : undefined)
+  const networkCostLabel = useNetworkCostLabel(networkCost, { gasUnits: preview?.gasUnits, walletSteps: preview?.walletSteps, liveGasUnits })
   const configureStage = stage === "error" ? "configure" : stage
   const amountEntered = parsePositiveActionAmount(amount) != null
   // Every block below (the USD line, the health factor, the summary, the button's label) reads the last preview until the new one lands, so a keystroke never unmounts and remounts them and the health-factor bar moves from its last value instead of jumping.
@@ -318,7 +326,7 @@ export function ActionConfigureStage({
       : shownPreview
   const isValid = Boolean(shownPreview?.allowed)
   // Too little ETH for the gas: the button reads as the Swap form's ("Insufficient ETH") and opens no wallet.
-  const gasShort = useEthShortfall(isValid ? networkCost : undefined, { gasUnits: shownPreview?.gasUnits, walletSteps: shownPreview?.walletSteps })
+  const gasShort = useEthShortfall(isValid ? networkCost : undefined, { gasUnits: shownPreview?.gasUnits, walletSteps: shownPreview?.walletSteps, liveGasUnits })
   const firstPreviewPending = amountEntered && !preview && !heldPreview && parsePositiveActionAmount(amount) != null
   const quotePending = (amountEntered && !preview && Boolean(heldPreview)) || (previewOutdated && Boolean(preview))
   // A new position or deposit under a cent skips the platform fee (it rounds to $0) and wastes gas (B1z8): those actions need at least $0.01.

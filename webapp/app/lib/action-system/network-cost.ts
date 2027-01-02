@@ -284,10 +284,13 @@ const liveGasReads = new WeakMap<LiveGasEstimate, Promise<number | null>>()
 export function readLiveGas(estimate: LiveGasEstimate): Promise<number | null> {
   let read = liveGasReads.get(estimate)
   if (!read) {
-    read = estimate().then(
-      (units) => (units !== null && Number.isFinite(units) && units > 0 ? units : null),
-      () => null,
-    )
+    // An estimate that throws before its promise (a session with no gas reader) reads as none, as a failed read does.
+    read = Promise.resolve()
+      .then(estimate)
+      .then(
+        (units) => (units !== null && Number.isFinite(units) && units > 0 ? units : null),
+        () => null,
+      )
     liveGasReads.set(estimate, read)
   }
   return read

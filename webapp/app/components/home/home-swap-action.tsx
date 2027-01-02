@@ -36,7 +36,7 @@ import { useSteadySwapDisplay } from "@/app/lib/swap-system/use-steady-swap-disp
 import { ACTION_INSET_CLASS } from "@/app/components/action-page/action-surface-tokens"
 import { shownPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
-import { sendsTransaction, useEthShortfall, useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
+import { sendsTransaction, useEthShortfall, useLiveGasUnits, useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
 import { useSwapWalletSteps } from "@/app/lib/swap-system/use-swap-wallet-steps"
 import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import { actionVerbLabel } from "@/app/lib/action-system/main-button"
@@ -234,10 +234,14 @@ export function HomeSwapAction({
   const quote = current?.quote ?? null
   const walletSteps = useSwapWalletSteps(swap ?? {}, quote)
   // The gas comes in en-US digits ("~ $0.24"); it takes the viewer's, as the fee beside it does ("$0,00 · ~ $0,24").
-  const gasCostLabelEn = useNetworkCostLabel("swap", { walletSteps })
+  // The gas the review reads for this quote's calls, live and shared with it, so the form and the review show one estimate.
+  const estimateNetworkGas = swap?.estimateNetworkGas
+  const liveGas = useMemo(() => (estimateNetworkGas && quote ? () => estimateNetworkGas(quote) : undefined), [estimateNetworkGas, quote])
+  const liveGasUnits = useLiveGasUnits(liveGas)
+  const gasCostLabelEn = useNetworkCostLabel("swap", { walletSteps, liveGasUnits })
   // Too little ETH for the swap's gas (plus the ETH it sells): the button reads "Insufficient ETH" and opens no wallet.
   const swapEthValue = inputAsset?.isNative && quoteAmount !== null ? quoteAmount : 0
-  const gasShort = useEthShortfall(quote && sendsTransaction(walletSteps) ? "swap" : undefined, { walletSteps, ethValue: swapEthValue })
+  const gasShort = useEthShortfall(quote && sendsTransaction(walletSteps) ? "swap" : undefined, { walletSteps, ethValue: swapEthValue, liveGasUnits })
   const gasCostLabel = gasCostLabelEn ? localizeFigureLabel(gasCostLabelEn) : gasCostLabelEn
   const quoteReviewable = Boolean(current && !current.indicative)
   const priceImpactPct = quote ? shownPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
@@ -317,9 +321,6 @@ export function HomeSwapAction({
     if (stage === "review" || stage === "error") setStage("configure")
   }, [amount, autoSlippage, inputAssetId, outputAssetId, slippageBps])
 
-  // The review reads the gas of the calls this quote sends, live (network-cost.ts), once it opens.
-  const estimateNetworkGas = swap?.estimateNetworkGas
-  const liveGas = useMemo(() => (estimateNetworkGas && quote ? () => estimateNetworkGas(quote) : undefined), [estimateNetworkGas, quote])
   const previewUi = useMemo<ActionPreviewUi | null>(() => {
     if (!swap || !quote || !validation.valid || !inputAsset || !outputAsset) return null
     const approvalRequired = swap.requiresApproval(inputAsset.id, validation.amount)

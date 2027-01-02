@@ -27,7 +27,7 @@ import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
 import { PercentChips, QuickPickIcons, fractionAmount } from "@/app/components/action-page/field-quick-chips"
 import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
-import { sendsTransaction, useEthShortfall, useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
+import { sendsTransaction, useEthShortfall, useLiveGasUnits, useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
 import { useSwapWalletSteps } from "@/app/lib/swap-system/use-swap-wallet-steps"
 import {
   NATIVE_GAS_RESERVE_ETH,
@@ -219,10 +219,14 @@ export function SwapPageClient({
       : null
   const quote = quoted && quoted.key === requestKey ? quoted.quote : null
   const walletSteps = useSwapWalletSteps(swap, quote)
-  const gasCostLabel = useNetworkCostLabel("swap", { walletSteps })
+  // The gas the review reads for this quote's calls, live and shared with it, so the form and the review show one estimate.
+  const estimateNetworkGas = swap.estimateNetworkGas
+  const liveGas = useMemo(() => (quote ? () => estimateNetworkGas(quote) : undefined), [estimateNetworkGas, quote])
+  const liveGasUnits = useLiveGasUnits(liveGas)
+  const gasCostLabel = useNetworkCostLabel("swap", { walletSteps, liveGasUnits })
   // Too little ETH for the swap's gas (plus the ETH it sells): the button reads "Insufficient ETH" and opens no wallet.
   const swapEthValue = inputAsset?.isNative && quoteAmount !== null ? quoteAmount : 0
-  const gasShort = useEthShortfall(quote && sendsTransaction(walletSteps) ? "swap" : undefined, { walletSteps, ethValue: swapEthValue })
+  const gasShort = useEthShortfall(quote && sendsTransaction(walletSteps) ? "swap" : undefined, { walletSteps, ethValue: swapEthValue, liveGasUnits })
   const priceImpactPct = quote ? shownPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
   const approvalRequired =
     validation.valid && inputAsset ? swap.requiresApproval(inputAsset.id, validation.amount) : false
@@ -272,9 +276,6 @@ export function SwapPageClient({
     setStage((current) => (current === "error" || current === "review" ? "configure" : current))
   }, [amount, autoSlippage, inputAssetId, outputAssetId, slippageBps])
 
-  // The review reads the gas of the calls this quote sends, live (network-cost.ts), once it opens.
-  const estimateNetworkGas = swap.estimateNetworkGas
-  const liveGas = useMemo(() => (quote ? () => estimateNetworkGas(quote) : undefined), [estimateNetworkGas, quote])
   const previewUi = useMemo<ActionPreviewUi | null>(() => {
     if (!quote || !validation.valid || !inputAsset || !outputAsset) return null
     return {
