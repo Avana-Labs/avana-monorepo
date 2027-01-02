@@ -433,7 +433,7 @@ export const TABLE_FIT_MIN_WIDTH_CLASS =
  */
 export const TABLE_SLIDE_BOX =
   // Positioned, so it clips a screen-reader-only label (absolute) too: one escaping it widened the page.
-  "max-lg:relative max-lg:overflow-x-auto max-lg:overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+  "slide-fade-edge max-lg:relative max-lg:overflow-x-auto max-lg:overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 
 /**
  * The locked first column's fill: the surface the table sits on (the page's, unless a card sets `--table-pin-bg` to

@@ -2039,3 +2039,41 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
     transform: none;
   }
 }
+
+/*
+ * A sliding table's right edge fades while more of the row lies past it, so a next column's first pixels read as a
+ * hint, not a stray figure; the fade is gone once the row is slid to its end, and a table that fits never fades.
+ * Browsers without scroll-driven animations show the edge as before.
+ */
+@property --slide-fade {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes slide-fade-out {
+  from {
+    --slide-fade: 28px;
+  }
+  to {
+    --slide-fade: 0px;
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  @media (max-width: 1023.98px) {
+    .slide-fade-edge {
+      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--slide-fade)), transparent);
+      mask-image: linear-gradient(to right, #000 calc(100% - var(--slide-fade)), transparent);
+      animation-name: slide-fade-out;
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: scroll(x self);
+    }
+    [dir="rtl"] .slide-fade-edge {
+      -webkit-mask-image: linear-gradient(to left, #000 calc(100% - var(--slide-fade)), transparent);
+      mask-image: linear-gradient(to left, #000 calc(100% - var(--slide-fade)), transparent);
+    }
+  }
+}

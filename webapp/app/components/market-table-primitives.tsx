@@ -176,7 +176,7 @@ export function ScrollableTable({
         ref={scrollerRef}
         // Focusable only while it slides, so a keyboard can slide it with the arrow keys.
         tabIndex={scrollable ? 0 : undefined}
-        className="overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="slide-fade-edge overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {/* Phones drop the desktop min width: the per-kind px columns set the scroll width there. A fitted table
             takes each breakpoint's own min width instead. */}
