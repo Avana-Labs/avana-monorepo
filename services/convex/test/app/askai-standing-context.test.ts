@@ -98,6 +98,22 @@ const sandbox: SandboxSnapshot = {
 }
 
 describe("standing context", () => {
+  // "Explain my positions" wrote "0.9983885425737578 ETH" and "0.1284383 tBTC" where the pages show 1.00 ETH and 0.13 tBTC.
+  test("gives each token amount as the pages write it, never its raw digits", () => {
+    const raw: SandboxSnapshot = {
+      ...sandbox,
+      wallet: [{ symbol: "tBTC", amount: 0.1284383, valueUsd: 12_000 }],
+      lend: [{ ...deposit("ETH", 3_300, 1.32, 0.3), amount: 0.9983885425737578 }],
+      umbrella: [{ symbol: "USDC", amount: 8_000.123456, valueUsd: 8_000.12 }, { symbol: "GHO", amount: 0.00123456, valueUsd: 0 }],
+    }
+    const standing = standingContext(raw) as Record<string, Array<{ amount: number }>>
+    expect(standing.earn![0]!.amount).toBe(1)
+    expect(standing.walletTokens![0]!.amount).toBe(0.13)
+    expect(standing.umbrella!.map((row) => row.amount)).toEqual([8_000.12, 0.001235])
+    // A debt's dollars and its token amount stay apart, as a Borrow row shows them.
+    expect(standingInstructions("sepolia", standingContext(raw))).toMatch(/write them with \$, never with a token's name/)
+  })
+
   test("answers how much more they can borrow with Available to borrow, as Portfolio shows it", () => {
     const note = standingInstructions("sepolia", standingContext(sandbox))
     expect(note).toMatch(/How much more they can borrow is a Borrow row's availableUsd \(its Available to borrow/)

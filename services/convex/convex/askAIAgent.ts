@@ -80,6 +80,7 @@ import {
   holdsLpVenues,
   lpVenuesNamedIn,
   tableRowNames,
+  shownTokenAmount,
   type AskAINetworkName,
 } from "./lib/askAI/sandboxSnapshot"
 import { THREAD_TITLE_INSTRUCTIONS, titleFromModel, UNNAMED_THREAD } from "./lib/askAI/threadTitle"
@@ -535,13 +536,7 @@ function exactPricePayload(payload: unknown, prompt: string) {
   return exactPrice ? { markets: [], providerData: [exactPrice] } : payload
 }
 
-/** A token amount as the pages write it (webapp `formatTokenAmount`): two decimals from 0.005 up, else four significant digits (at most six decimals), so the model quotes the figure the user sees. */
-export function shownTokenAmount(amount: number): number {
-  if (!Number.isFinite(amount) || amount === 0) return 0
-  const abs = Math.abs(amount)
-  if (abs >= 0.005) return Math.round(amount * 100) / 100
-  return Math.round(Number(amount.toPrecision(4)) * 1e6) / 1e6
-}
+export { shownTokenAmount }
 
 export function compactPortfolioContext(payload: unknown) {
   if (!payload || typeof payload !== "object") return payload

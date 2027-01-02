@@ -564,6 +564,14 @@ export function sandboxPledgeTargets(snapshot: SandboxSnapshot) {
   }
 }
 
+/** A token amount as the pages write it (webapp `formatTokenAmount`): two decimals from 0.005 up, else four significant digits (at most six decimals), so the model quotes the figure the user sees. */
+export function shownTokenAmount(amount: number): number {
+  if (!Number.isFinite(amount) || amount === 0) return 0
+  const abs = Math.abs(amount)
+  if (abs >= 0.005) return Math.round(amount * 100) / 100
+  return Math.round(Number(amount.toPrecision(4)) * 1e6) / 1e6
+}
+
 /** A token amount as Activity's table writes it: two decimals, and under a hundredth "<0.01". */
 export function activityTokenAmount(amount: number): string {
   const abs = Math.abs(amount)
@@ -1760,7 +1768,7 @@ export function standingContext(snapshot: SandboxSnapshot, pageMarkets: readonly
       lowestHealthFactor: snapshot.lowestHealthFactor === undefined ? null : roundPct(snapshot.lowestHealthFactor),
       ...(snapshot.lowestHealthWhere ? { lowestHealthWhere: snapshot.lowestHealthWhere } : {}),
     },
-    earn: snapshot.lend.map((row) => ({ symbol: row.symbol, amount: row.amount, valueUsd: cents(row.valueUsd), ...earnRate(row) })),
+    earn: snapshot.lend.map((row) => ({ symbol: row.symbol, amount: shownTokenAmount(row.amount), valueUsd: cents(row.valueUsd), ...earnRate(row) })),
     borrow: snapshot.borrow.map((row) => ({
       venue: row.venue,
       pair: row.pair,
@@ -1785,7 +1793,7 @@ export function standingContext(snapshot: SandboxSnapshot, pageMarkets: readonly
     })),
     umbrella: (snapshot.umbrella ?? []).map((row) => ({
       symbol: row.symbol,
-      amount: row.amount,
+      amount: shownTokenAmount(row.amount),
       valueUsd: cents(row.valueUsd),
       ...(row.apyPct !== undefined ? { apyPct: roundPct(row.apyPct) } : {}),
       state: row.inCooldown ? "staked, in cooldown" : "staked",
@@ -1806,7 +1814,7 @@ export function standingContext(snapshot: SandboxSnapshot, pageMarkets: readonly
           },
         }
       : {}),
-    walletTokens: snapshot.wallet.map((row) => ({ symbol: row.symbol, amount: row.amount, valueUsd: cents(row.valueUsd) })),
+    walletTokens: snapshot.wallet.map((row) => ({ symbol: row.symbol, amount: shownTokenAmount(row.amount), valueUsd: cents(row.valueUsd) })),
     ...(snapshot.walletLpTotals
       ? { unpledgedLps: { count: snapshot.walletLpTotals.count, valueUsd: cents(snapshot.walletLpTotals.valueUsd) } }
       : {}),
