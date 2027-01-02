@@ -278,7 +278,7 @@ const TokenHoldingRow = memo(function TokenHoldingRow({ row, unitBasis, depositM
     ? { href: umbrellaTabPath("unstake", row.symbol), label: t("Unstake") }
     : { href: swapHref({ from: row.assetId, return: RETURN_HREF }), label: t("Swap") }
   // The ticker flips to the unit price on hover, as in Earn's tables.
-  const subtitle = unitUsd === undefined ? ticker : <HoverFlip front={ticker} back={m(holdingPrice(unitUsd, ctx, exact))} />
+  const subtitle = unitUsd === undefined ? ticker : <HoverFlip front={ticker} back={m(holdingPrice(unitUsd, ctx))} />
   return (
     <HoldingsRow
       testId="portfolio2-wallet-token"

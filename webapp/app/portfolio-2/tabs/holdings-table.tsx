@@ -5,7 +5,7 @@ import { ActionSheetLink } from "@/app/components/action-page/action-sheet-link"
 import { ArrowRight } from "@/app/components/icons"
 import { withFigureCents } from "./figure-cents"
 import { pnlDirection } from "@/app/dashboard/dashboard-wallet-tab"
-import { formatNumber, type CurrencyContext } from "@/app/lib/currency/format"
+import { formatNumber, formatPriceCurrency, type CurrencyContext } from "@/app/lib/currency/format"
 import { fixedDigits, formatTokenAmount } from "@/app/lib/format"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { FitLine } from "@/app/lib/ui/fit-line"
@@ -358,12 +358,10 @@ export function holdingAmount(amount: number, symbol: string): string {
   return `${amount < 0 ? "-" : ""}${body} ${symbol}`
 }
 
-/** A unit price in the chosen currency: to the cent from 1 ("$1,647.03"), three significant digits under it ("$0.999"). */
-export function holdingPrice(usd: number, ctx: Pick<CurrencyContext, "rate" | "symbol">, exact: (usd: number) => string): string {
+/** A unit price in the chosen currency, as every price in the app reads (`formatPriceCurrency`): "$1,647.03", "$4.5338", "$0.9991". */
+export function holdingPrice(usd: number, ctx: CurrencyContext): string {
   if (!Number.isFinite(usd) || !(usd > 0)) return DASH
-  const value = usd * ctx.rate
-  if (value >= 1) return exact(usd)
-  return `${ctx.symbol}${formatNumber(value, { minimumSignificantDigits: 3, maximumSignificantDigits: 3 })}`
+  return formatPriceCurrency(usd, ctx)
 }
 
 /** A price's decimals in grey: its cents from 1, every decimal under it ("$0.999"). */
