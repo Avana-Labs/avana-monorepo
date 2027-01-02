@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest"
-import { mapLoopClosePreviewToActionUi, mapLoopDeleveragePreviewToActionUi, mapLoopPreviewToActionUi } from "@/app/lib/action-system/adapters/loop-preview-mapper"
+import {
+  mapLoopClosePreviewToActionUi,
+  mapLoopDeleveragePreviewToActionUi,
+  mapLoopPreviewToActionUi,
+  withLoopExistingPositionAmount,
+} from "@/app/lib/action-system/adapters/loop-preview-mapper"
 import type { LoopTransactionPreview } from "@/app/lib/loop-system/contracts"
 
 function loopPreviewFixture(overrides: Partial<LoopTransactionPreview> = {}): LoopTransactionPreview {
@@ -170,6 +175,22 @@ describe("loop preview mappers", () => {
     expect(ui.metrics.find((row) => row.id === "price-difference")?.tone).toBe("default")
     expect(ui.metrics.find((row) => row.id === "net-equity")?.value).toBe("$10,000.00 → $10,000.00")
     expect(ui.risk).toBeNull()
+  })
+
+  // The review showed only the health factor after the loop, and its Debt added cut to 851.53 under the form's 851.54.
+  it("shows the health factor before and after, and the debt added as the form rounds it", () => {
+    const ui = mapLoopPreviewToActionUi(preview, options)
+    const hf = ui.metrics.find((row) => row.id === "hf")
+    expect(hf).toMatchObject({ label: "Health factor", before: "∞", after: "1.50", rawAfter: 1.5 })
+    const held = loopPreviewFixture({
+      before: { ...preview.before, debtValueUsd: 0 },
+      after: { ...preview.after, debtValueUsd: 851.538 },
+    })
+    const headed = withLoopExistingPositionAmount(mapLoopPreviewToActionUi(held, options), held, null, identity, {
+      symbol: "GHO",
+      priceUsd: 1,
+    })
+    expect(headed.amountValue).toBe("851.54")
   })
 
   it("counts a routed debt's route cost in the execution cost", () => {
