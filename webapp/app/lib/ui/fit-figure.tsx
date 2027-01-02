@@ -81,6 +81,37 @@ function queueMeasure(element: HTMLSpanElement, job: MeasureJob) {
   queueMicrotask(measurePending)
 }
 
+/**
+ * Reading `document.fonts.ready` once the fonts have loaded lays the whole page out on the spot, and a list of figures
+ * read it once per figure as each one mounted or changed. It is read once: every figure waits on that one promise, and
+ * a figure mounted after the fonts loaded has nothing to wait for.
+ */
+let fontsReadyWait: Promise<void> | null = null
+function whenFontsReady(): Promise<void> | null {
+  if (fontsReady) return null
+  fontsReadyWait ??= (document.fonts?.ready ?? Promise.resolve()).then(() => {
+    fontsReady = true
+    widths.clear()
+  })
+  return fontsReadyWait
+}
+
+/** One observer for every figure, in place of one each, kept while the figure is on the page (not made again each time its value changes). */
+const observedMeasures = new WeakMap<Element, () => void>()
+let sharedObserver: ResizeObserver | null = null
+function observeSize(element: HTMLSpanElement, measure: () => void): () => void {
+  if (typeof ResizeObserver === "undefined") return () => undefined
+  sharedObserver ??= new ResizeObserver((entries) => {
+    for (const entry of entries) observedMeasures.get(entry.target)?.()
+  })
+  observedMeasures.set(element, measure)
+  sharedObserver.observe(element)
+  return () => {
+    sharedObserver?.unobserve(element)
+    observedMeasures.delete(element)
+  }
+}
+
 /** A figure that always fits its box, on one line, at its size: whole ("$1,234,567.89"), else compact ("$1.23M"). */
 export function FitFigure({
   value,
@@ -98,6 +129,13 @@ export function FitFigure({
 }) {
   const box = useRef<HTMLSpanElement>(null)
   const [fitted, setFitted] = useState<(FittedFigure & { of: string }) | null>(null)
+  const measureNow = useRef<(() => void) | null>(null)
+
+  useIsomorphicLayoutEffect(() => {
+    const element = box.current
+    if (!element) return
+    return observeSize(element, () => measureNow.current?.())
+  }, [])
 
   useIsomorphicLayoutEffect(() => {
     const element = box.current
@@ -110,20 +148,14 @@ export function FitFigure({
       })
     const measure = () => queueMeasure(element, { value, apply })
     measure()
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure)
-    observer?.observe(element)
+    measureNow.current = measure
     let live = true
-    void document.fonts?.ready.then(() => {
-      if (!live) return
-      if (!fontsReady) {
-        fontsReady = true
-        widths.clear()
-      }
-      measure()
+    void whenFontsReady()?.then(() => {
+      if (live) measure()
     })
     return () => {
       live = false
-      observer?.disconnect()
+      if (measureNow.current === measure) measureNow.current = null
       pending.delete(element)
     }
   }, [value])
