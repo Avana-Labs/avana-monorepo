@@ -20,6 +20,7 @@ import { formatBorrowPairLabel, marketBorrowApyFigures } from "@/app/lib/borrow-
 import { depositApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
+import { questsByTab } from "@/app/lib/data/rewards/quests"
 import { useRewardsWallet } from "@/app/lib/rewards/use-rewards-wallet"
 import { entryOf } from "@/app/lib/sandbox-mode/umbrella-entry"
 import { depositMarketId } from "@/app/portfolio-2/tabs/earn-tab"
@@ -83,7 +84,7 @@ export type SandboxSnapshotInput = {
     rewardsUsd?: number
   }>
   umbrellaReserves?: ReadonlyArray<{ symbol: string; apyPct?: number; cooldownDays?: number; unstakeWindowDays?: number }>
-  rewards?: { availablePoints: number; earnedPoints: number }
+  rewards?: { availablePoints: number; earnedPoints: number; quests?: ReadonlyArray<{ title: string; reward: string; done: boolean }> }
   /** The Portfolio's Unrealized P/L, each unpledged LP's P/L and Total earnings, read as its Overview reads them. */
   pnl?: { unrealizedPnlUsd?: number; totalEarningsUsd?: number; lps?: ReadonlyArray<{ pair: string; pnlUsd: number }> }
   prices?: ReadonlyArray<{ symbol: string; priceUsd: number }>
@@ -165,7 +166,13 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
         }
       : {}),
     ...(input.rewards && finite(input.rewards.availablePoints) != null && finite(input.rewards.earnedPoints) != null
-      ? { rewards: { availablePoints: input.rewards.availablePoints, earnedPoints: input.rewards.earnedPoints } }
+      ? {
+          rewards: {
+            availablePoints: input.rewards.availablePoints,
+            earnedPoints: input.rewards.earnedPoints,
+            ...(input.rewards.quests?.length ? { quests: rows(input.rewards.quests).map((quest) => ({ title: label(quest.title), reward: label(quest.reward), done: quest.done })) } : {}),
+          },
+        }
       : {}),
     ...(input.pnl
       ? {
@@ -413,10 +420,16 @@ function RewardsReader({ walletId, onRead }: { walletId: string | null | undefin
   const earnedPoints = rewards ? rewardsPageEarned(rewards, Boolean(wallet)) : undefined
   // A quest credited on sight adds to the points that can be redeemed as well.
   const availablePoints = rewards && earnedPoints !== undefined ? rewards.availablePoints + earnedPoints - rewards.earnedPoints : undefined
-  useEffect(
-    () => onRead(availablePoints === undefined || earnedPoints === undefined ? undefined : { availablePoints, earnedPoints }),
-    [availablePoints, earnedPoints, onRead],
-  )
+  // Each quest as the Rewards page lists it, done or open (a connected wallet's first quest is done on sight), so quest progress is this wallet's own.
+  const questsKey = rewards ? [...rewards.completedQuests, ...(wallet ? ["connect-wallet"] : [])].sort().join(",") : undefined
+  useEffect(() => {
+    if (availablePoints === undefined || earnedPoints === undefined) return onRead(undefined)
+    const completed = new Set(questsKey ? questsKey.split(",") : [])
+    const quests = Object.values(questsByTab({ earned: "" }, completed))
+      .flat()
+      .map((quest) => ({ title: quest.title, reward: quest.reward, done: quest.status === "claimed" }))
+    onRead({ availablePoints, earnedPoints, quests })
+  }, [availablePoints, earnedPoints, onRead, questsKey])
   return null
 }
 

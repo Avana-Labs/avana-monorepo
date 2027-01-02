@@ -83,7 +83,13 @@ export const sandboxSnapshotValidator = v.object({
   umbrellaReserves: v.optional(
     v.array(v.object({ symbol: v.string(), apyPct: optionalNumber, cooldownDays: optionalNumber, unstakeWindowDays: optionalNumber })),
   ),
-  rewards: v.optional(v.object({ availablePoints: v.number(), earnedPoints: v.number() })),
+  rewards: v.optional(
+    v.object({
+      availablePoints: v.number(),
+      earnedPoints: v.number(),
+      quests: v.optional(v.array(v.object({ title: v.string(), reward: v.string(), done: v.boolean() }))),
+    }),
+  ),
   /** The Portfolio's own P/L figures: Unrealized P/L (the wallet's tokens and unpledged LPs against their cost basis), each unpledged LP's P/L, and Total earnings (what Earn deposits have earned). */
   pnl: v.optional(
     v.object({
@@ -1815,7 +1821,21 @@ export function standingContext(snapshot: SandboxSnapshot, pageMarkets: readonly
     ...(snapshot.umbrellaReserves?.length
       ? { umbrellaReserves: snapshot.umbrellaReserves.map((row) => ({ ...row, ...(row.apyPct !== undefined ? { apyPct: roundPct(row.apyPct) } : {}) })) }
       : {}),
-    ...(snapshot.rewards ? { rewards: { redeemableAva: snapshot.rewards.availablePoints, totalEarnedAva: snapshot.rewards.earnedPoints } } : {}),
+    ...(snapshot.rewards
+      ? {
+          rewards: {
+            redeemableAva: snapshot.rewards.availablePoints,
+            totalEarnedAva: snapshot.rewards.earnedPoints,
+            // The Rewards page's quests for this wallet: the ones already earned, and the ones still open with what each pays.
+            ...(snapshot.rewards.quests?.length
+              ? {
+                  questsEarned: snapshot.rewards.quests.filter((quest) => quest.done).map((quest) => quest.title),
+                  questsOpen: snapshot.rewards.quests.filter((quest) => !quest.done).map((quest) => `${quest.title} (${quest.reward})`),
+                }
+              : {}),
+          },
+        }
+      : {}),
     ...(snapshot.pnl
       ? {
           profitAndLoss: {

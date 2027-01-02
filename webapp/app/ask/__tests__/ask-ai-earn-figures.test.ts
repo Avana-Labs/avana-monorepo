@@ -147,6 +147,10 @@ describe("Umbrella, Rewards and prices go with every question", () => {
       }),
     )
     expect(snapshot.rewards).toEqual({ availablePoints: 1_707, earnedPoints: 1_707 })
+    const withQuests = buildSandboxSnapshot(
+      input({ rewards: { availablePoints: 635, earnedPoints: 735, quests: [{ title: "Make your first swap", reward: "125 AVA", done: true }] } }),
+    )
+    expect(withQuests.rewards?.quests).toEqual([{ title: "Make your first swap", reward: "125 AVA", done: true }])
     expect(snapshot.prices).toEqual([
       { symbol: "ETH", priceUsd: 3_300 },
       { symbol: "BTC", priceUsd: 98_000 },
