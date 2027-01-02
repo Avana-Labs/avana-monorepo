@@ -127,8 +127,12 @@ async function main() {
   }
   for (const d of manifest.debtReserves as Json[]) {
     const sym = symbolOf.get(lower(d.asset)) ?? d.asset;
-    const row = rows.find((r) => r.scope === "asset" && lower(r.spokeId ?? "") === lower(d.spoke) && (r.symbol === sym || lower(r.symbol ?? "") === lower(d.asset))) ?? null;
-    report(`asset ${sym} on ${d.spoke} (reserve ${d.debtReserveId})`, !row ? "no page" : !(row.availableUsd >= 0) ? "no Hub liquidity read" : null, row);
+    // A token with no content row (the rehearsal seeds none) is named by its address's first characters.
+    const named = (r: Json) => r.symbol === sym || lower(r.symbol ?? "") === lower(d.asset) || lower(r.symbol ?? "") === `${lower(d.asset).slice(0, 6)}…`;
+    const onSpoke = rows.filter((r) => r.scope === "asset" && lower(r.spokeId ?? "") === lower(d.spoke));
+    const row = onSpoke.find(named) ?? null;
+    const none = `no page (asset pages on this Spoke: ${onSpoke.map((r) => r.symbol).join(", ") || "none"}; ${rows.filter((r) => r.scope === "asset").length} asset pages in all)`;
+    report(`asset ${sym} on ${d.spoke} (reserve ${d.debtReserveId})`, !row ? none : !(row.availableUsd >= 0) ? "no Hub liquidity read" : null, row);
   }
   for (const l of lines) process.stdout.write(`convex: ${l}
 `);

@@ -80,12 +80,14 @@ else
   echo "indexer: not ready after 180 s"; tail -30 "$WORK/indexer.log"
 fi
 
-# Bot runner: halted (no halt file, so it fails closed: it discovers and reports and sends nothing), the indexer's bot
+# Bot runner: halted (a halt file written before it starts: it discovers and reports and sends nothing), the indexer's bot
 # stream with the export key from a file, a throwaway mutual-TLS kill switch.
 # MSYS2_ARG_CONV_EXCL: Git Bash on Windows would rewrite the subject "/CN=localhost" as a Windows path and openssl would
 # reject it; the variable is ignored elsewhere.
 MSYS2_ARG_CONV_EXCL="/CN=" openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=localhost" -keyout "$WORK/key.pem"   -out "$WORK/cert.pem" > "$WORK/openssl.log" 2>&1 || { echo "keeper: openssl could not make the kill switch certificate"; tail -5 "$WORK/openssl.log"; }
 (umask 077 && printf '%s:%s' "$EXPORT_KEY_ID" "$EXPORT_SECRET" > "$WORK/indexer-key")
+# A missing halt file lets the bot runner send; the rehearsal's runner only discovers and reports.
+printf '{"halted":true}' > "$WORK/halt"
 up=0
 if [ -z "${E2E_DRILL_KEYSTORE:-}" ] || [ -z "${E2E_DRILL_KEYSTORE_PASSWORD_FILE:-}" ]; then
   echo "keeper: no keeper keystore (E2E_DRILL_KEYSTORE, made by e2e-local.sh)"
