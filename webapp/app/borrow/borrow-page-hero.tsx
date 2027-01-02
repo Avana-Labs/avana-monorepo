@@ -46,8 +46,8 @@ function buildHeroCards(
     ? pageData.poolCatalog.filter((pool) => borrowPoolFilterItem(pool).chains.includes(onlyChain))
     : pageData.poolCatalog
   const byTvl = [...catalog].sort((a, b) => b.tvlUsd - a.tvlUsd)
-  // A pair listed at more than one venue (WBTC / USDC on Uniswap v3 and v2) names its venue, so the two cards tell apart:
-  // the exchange alone ("Uniswap v3"), the full venue only where the exchange alone would read the same twice.
+  // Every card names its venue: the exchange alone ("Uniswap v3"), the full venue only where a pair listed at more than
+  // one venue would read the same exchange twice.
   const fullVenue = (pool: ExplorePool) => heroVenueLabel(pool.venue.split(" · ")[0], pool.spokeLabel, pool.dexLabel)
   const venuesOfPair = new Map<string, string[]>()
   for (const pool of catalog) {
@@ -57,7 +57,7 @@ function buildHeroCards(
   const venueOf = (pool: ExplorePool, pair: string) => {
     const venues = venuesOfPair.get(pair) ?? []
     const full = fullVenue(pool)
-    if (venues.length < 2 || !full) return undefined
+    if (!full) return undefined
     const short = exchangeOf(full)
     return venues.filter((venue) => exchangeOf(venue) === short).length > 1 ? full : short
   }

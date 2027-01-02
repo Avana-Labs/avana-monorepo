@@ -93,14 +93,14 @@ describe("BorrowPageHero", () => {
     expect(screen.queryByText(/pledged through Loop/)).not.toBeInTheDocument()
     // Each Trending pool reads on two lines: the pair, then "<LTV> LTV · <APY> APY" (no "Max", no
     // "Fee"; it is a liquidity pool), the fee APY's full name being the APY's tooltip. Max LTV is 78% / 1.10
-    // rounded down (70.9% → 70%).
+    // to one decimal (70.9%).
     const pair = screen.getByText("WETH / USDC")
     const secondLine = pair.nextElementSibling as HTMLElement
-    expect(Array.from(secondLine.children).map((part) => part.textContent)).toEqual(["70% LTV", "·", "5.30% APY"])
+    expect(Array.from(secondLine.children).map((part) => part.textContent)).toEqual(["70.9% LTV", "·", "5.30% APY"])
     expect(within(secondLine).getByText("5.30% APY")).toHaveAttribute("title", "Fee APY")
     expect(screen.queryByText(/Fee APY|Max LTV/)).not.toBeInTheDocument()
-    // A pair listed once does not name its venue.
-    expect(pair.textContent).toBe("WETH / USDC")
+    // Every card names its venue, a pair listed once too.
+    expect(pair.textContent).toBe("WETH / USDC · Uniswap v3")
   })
 
   it("names the venue of a pair listed at more than one", () => {
@@ -114,7 +114,7 @@ describe("BorrowPageHero", () => {
     } as unknown as BorrowPageData
     renderWithPrefs(<BorrowPageHero pageData={pageData} />)
     // The card shows one of the two; its venue says which.
-    expect(screen.getByText("· Uniswap v3")).toBeInTheDocument()
+    expect(screen.getAllByText("· Uniswap v3").length).toBeGreaterThan(0)
   })
 
   it("formats billion-scale hero metrics with compact suffix", () => {
