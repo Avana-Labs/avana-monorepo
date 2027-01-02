@@ -1,7 +1,7 @@
 "use client"
 
 import { replaceAddress } from "@/app/lib/navigation/replace-address"
-import { memo, useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
+import { isValidElement, memo, useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -665,12 +665,18 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
     }
   }
 
+  // Each part's 40px room above it is its own margin, as `space-y-10` gave it: that rule's sibling selector restyled the
+  // whole list each time a section was drawn in.
   return (
-    <div className="space-y-10">
+    <div>
       <div className="md:hidden">
         <SectionTabs activeTab={activeTab} onTabChange={setActiveTab} />
       </div>
-      {parts}
+      {parts.map((part, index) => (
+        <div key={isValidElement(part) && part.key !== null ? part.key : index} className="mt-10">
+          {part}
+        </div>
+      ))}
     </div>
   )
 })
