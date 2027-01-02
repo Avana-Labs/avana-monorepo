@@ -101,7 +101,8 @@ describe("Borrow's Spokes on desktop open on the link's tab", () => {
     window.history.replaceState(null, "", "/borrow")
     const { section, tab } = renderTable()
     expect(underlined(tab("Collateral"))).toBe(true)
-    expect(section.getByText("WETH / USDC")).toBeInTheDocument()
+    // The phone name and the wider screens' name are both in the row, each shown at its own width.
+    expect(section.getAllByText("WETH / USDC").length).toBeGreaterThan(0)
   })
 })
 
