@@ -8,6 +8,7 @@ import { api } from "@/convex/_generated/api"
 import { resolveSeriesChange, resolveSeriesTone } from "@/app/components/charts/chart-data"
 import { formatChartValue } from "@/app/components/charts/format"
 import { rememberAddressTotal } from "@/app/components/site-chrome/account-total-store"
+import { publishAccountFigures } from "@/app/components/site-chrome/account-figures-store"
 import { HotMarketTrend } from "@/app/components/hot-markets/hot-market-trend"
 import type { ChartPoint } from "@/app/components/charts/types"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
@@ -21,6 +22,9 @@ import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { usePortfolioNetValue } from "@/app/portfolio-2/use-net-value"
+import { usePortfolioBorrow } from "@/app/portfolio-2/use-portfolio-borrow"
+import { lpPoolLabel } from "@/app/lib/lend-system/market-labels"
+import { knownMarketHref } from "@/app/lib/market-address/book"
 import { portfolioChartFeed } from "@/app/portfolio-2/chart/portfolio-feed"
 import {
   seededSandboxHistory,
@@ -184,8 +188,36 @@ function usePanelTotal(walletId: string, walletAddress?: string | null): number 
   return settled ? netValueUsd : remembered
 }
 
-function AccountPanelTotalWarmer({ walletId, walletAddress }: { walletId: string; walletAddress?: string | null }) {
-  usePanelTotal(walletId, walletAddress)
+/** Hands the header's notifications the Portfolio's net value and each borrow position's pair and health factor, so the bell never states other figures than the page. */
+function AccountFiguresPublisher({ walletId, walletAddress }: { walletId: string; walletAddress?: string | null }) {
+  const total = usePanelTotal(walletId, walletAddress)
+  const { groups, loaded, session } = usePortfolioBorrow()
+  const markets = session.state.markets
+  const positions = useMemo(
+    () =>
+      loaded
+        ? groups.flatMap((group) =>
+            group.accounts.flatMap((block) => {
+              const pool = block.supply?.pool ?? block.debts[0]?.pool
+              const href = knownMarketHref("pool", block.accountId)
+              if (!pool || !href) return []
+              const name = markets[block.accountId]?.display?.name?.trim() || pool.name
+              const healthFactor = block.borrowedUsd > 0 && Number.isFinite(block.healthFactor) ? block.healthFactor : null
+              return [{ href, subject: lpPoolLabel({ name, venue: null }).pair, healthFactor }]
+            }),
+          )
+        : undefined,
+    [groups, loaded, markets],
+  )
+  useEffect(() => {
+    if (!walletAddress) return
+    publishAccountFigures({
+      wallet: walletAddress,
+      ...(total !== undefined ? { netValueUsd: total } : {}),
+      ...(positions ? { positions } : {}),
+    })
+  }, [positions, total, walletAddress])
+  useEffect(() => () => publishAccountFigures(null), [])
   return null
 }
 
@@ -271,10 +303,10 @@ function AccountPanelActivity() {
 export function AccountPanelData({ slots }: { slots: readonly AccountPanelSlot[] }) {
   const sessions = useOptionalAvanaSessions()
   if (!sessions) return null
-  const valueShown = slots.some((slot) => slot.kind === "value")
   return (
     <>
-      {valueShown ? null : <AccountPanelTotalWarmer walletId={sessions.walletId} walletAddress={sessions.walletAddress} />}
+      {/* It also settles the panel's total before the panel opens. */}
+      <AccountFiguresPublisher walletId={sessions.walletId} walletAddress={sessions.walletAddress} />
       {slots.map((slot) =>
         createPortal(
           slot.kind === "value" ? (

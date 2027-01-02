@@ -24,6 +24,7 @@ import {
   type DigestItem,
 } from "./notification-digest"
 import { usePublishedPortfolioBrief, withPortfolioBrief } from "@/app/portfolio-2/portfolio-brief"
+import { useAccountFigures, withAccountFigures } from "@/app/components/site-chrome/account-figures-store"
 import { usePushNotifications } from "./push-notifications"
 import { useNotificationDigest } from "./use-notification-digest"
 import { useAccountPanelSlotRef } from "./account-panel-slots"
@@ -264,8 +265,14 @@ function thingsToWatch(watch: readonly DigestItem[]): DigestItem[] {
 
 function useNotificationsState(onClose: () => void) {
   const { t } = useTranslation()
-  const { wallet, digest: readDigest, quota, setPositionAlert } = useNotificationDigest()
+  const { wallet, digest: servedDigest, quota, setPositionAlert } = useNotificationDigest()
   const portfolioBrief = usePublishedPortfolioBrief()
+  // The Portfolio's own net value, pair names and health factors over the backend's daily figures.
+  const accountFigures = useAccountFigures()
+  const readDigest = useMemo(
+    () => (servedDigest ? withAccountFigures(servedDigest, wallet, accountFigures) : servedDigest),
+    [accountFigures, servedDigest, wallet],
+  )
   const digest = useMemo(() => {
     if (!readDigest || portfolioBrief === null) return readDigest
     return portfolioBrief === "pending" ? undefined : withPortfolioBrief(readDigest, portfolioBrief)
