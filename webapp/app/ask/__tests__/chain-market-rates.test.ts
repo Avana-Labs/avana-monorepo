@@ -5,7 +5,7 @@ import { borrowApyFigures } from "@/app/lib/borrow-market-rows"
 import { lendMarketFromSnapshot } from "@/app/lib/lend-system/market-hydration"
 import { earnMarketApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { withPageRates } from "@/convex/lib/askAI/marketRates"
-import { pageMarketsAnswer } from "@/convex/lib/askAI/sandboxSnapshot"
+import { SANDBOX_SNAPSHOT_LIMITS, assertPageMarketsBounds, pageMarketsAnswer } from "@/convex/lib/askAI/sandboxSnapshot"
 import { borrowPledgedUsd, chainMarketRows } from "../sandbox-market-rows"
 
 /**
@@ -226,5 +226,14 @@ describe("Umbrella's rates on a chain", () => {
       expect(rows.some((row) => row.kind === "umbrella" && row.name === "GHO"), question).toBe(true)
       expect(String(pageMarketsAnswer(rows, question).note), question).toMatch(/Umbrella is another place to earn on a token: .*GHO 5\.13%/)
     }
+  })
+
+  // "List every Earn market with its deposit APY" filled the 40 rows and 2 stakes went past them: the backend refused the rows, and the answer read none of the page's.
+  it("take room within the row limit, so a full list and its stakes are still sent", async () => {
+    const many = Array.from({ length: 45 }, (_, index) => lendRow(BASE_CHAIN, `T${index}`))
+    const rows = await chainMarketRows("List every Earn market with its deposit APY", { list: async () => many, loops: async () => [], umbrella })
+    expect(rows).toHaveLength(SANDBOX_SNAPSHOT_LIMITS.rows)
+    expect(rows.at(-1)).toMatchObject({ kind: "umbrella", name: "GHO" })
+    expect(() => assertPageMarketsBounds(rows)).not.toThrow()
   })
 })

@@ -628,7 +628,8 @@ export async function chainMarketRows(
   // Where a token earns most is Earn's rate or Umbrella's: "the best APY on USDC" names Umbrella USDC too.
   const stakes = (/\bumbrella\b/i.test(prompt) || asksWhereToEarn(prompt)) && read.umbrella ? umbrellaRows(await read.umbrella().catch(() => [])) : []
   if (asksUmbrellaRates(prompt)) return stakes
-  return [...(await productMarketRows(prompt, read)), ...stakes]
+  // Umbrella's rows take room within the backend's row limit, never past it: 40 rows and 2 stakes were refused, and the question went with no page rows at all.
+  return [...(await productMarketRows(prompt, read)).slice(0, Math.max(0, SANDBOX_SNAPSHOT_LIMITS.rows - stakes.length)), ...stakes]
 }
 
 type UmbrellaStakeRate = { symbol: string; apyPct: number; active: boolean }
