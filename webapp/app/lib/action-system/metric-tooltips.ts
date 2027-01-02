@@ -23,6 +23,7 @@ const METRIC_TOOLTIPS_BY_LABEL: Record<string, string> = {
   "Estimated debt": METRIC_TOOLTIPS_BY_ID.debt!,
   "Net APY": METRIC_TOOLTIPS_BY_ID["net-apy"]!,
   "Liquidation price": METRIC_TOOLTIPS_BY_ID["liq-price"]!,
+  "Liquidates at": METRIC_TOOLTIPS_BY_ID["liq-price"]!,
   "Borrow APY": "Annualized cost to borrow this asset from the pool.",
   "Supply APY": "Annualized yield earned for depositing this asset in the pool.",
   "Deposit APY": "Annualized yield earned for depositing this asset in the pool.",

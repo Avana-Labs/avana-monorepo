@@ -17,6 +17,7 @@ import {
   STAT_LABEL_CLASS,
 } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
+import { ParameterLabel, SHORT_PARAMETER_LABELS } from "@/app/borrow/_detail/ui/parameter-label"
 
 export type KeyStat = {
   id: string
@@ -75,10 +76,13 @@ export function KeyStatsHeroRow({ stats }: { stats: readonly KeyStat[] }) {
         const value = stat.translateValue ? t(stat.value) : serverCompactUsd(stat.value, ctx)
         return (
           <article key={stat.id} className="min-w-0">
-            <div className={cn("flex items-center gap-1", HERO_LABEL_CLASS)}>
-              {t(stat.label)}
-              {tooltip ? <ActionMetricHelp text={tooltip} topic={stat.label} /> : null}
-            </div>
+            {/* Four across from 1024: a name too long for its column takes its short word ("Borrow cap"), as the parameters do. */}
+            <ParameterLabel
+              text={t(stat.label)}
+              short={t(SHORT_PARAMETER_LABELS[stat.label] ?? stat.label)}
+              help={tooltip ? <ActionMetricHelp text={tooltip} topic={stat.label} /> : null}
+              className={HERO_LABEL_CLASS}
+            />
             {/* Every figure at 20px: one too long for its column goes compact ("$14.19M"), never smaller. */}
             <div className={cn("mt-2 block min-w-0 text-[20px] text-foreground", STAT_VALUE_CLASS)}>
               <FitFigure value={value} />

@@ -1195,7 +1195,7 @@ const dict: TranslationDictionary = {
   "Target": "Maqsad",
   "Total coverage": "Jami qoplama",
   "Total user-staked capital available to absorb losses for this asset.": "Bu aktiv boʻyicha zararlarni qoplash uchun mavjud jami foydalanuvchi stake kapitali.",
-  "Unstake": "Unstake qilish",
+  "Unstake": "Unstake",
   "Unstake window": "Unstake oynasi",
   "Weighted APY": "Tortilgan APY",
   "Withdrawal ready": "Yechib olishga tayyor",

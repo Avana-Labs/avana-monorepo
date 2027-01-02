@@ -159,7 +159,8 @@ export function ScrollableTable({
     if (!scroller) return
     const measure = () => setScrollable(scroller.scrollWidth - scroller.clientWidth > 1)
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure)
-    measure()
+    // The observer's first report, made once the browser has laid the table out, measures it: reading the widths here laid the whole page out on the spot each time a table mounted.
+    if (!observer) measure()
     observer?.observe(scroller)
     // The table can change width while the scroller doesn't (fonts, columns settling): re-measure then too.
     if (scroller.firstElementChild) observer?.observe(scroller.firstElementChild)
@@ -175,7 +176,7 @@ export function ScrollableTable({
         ref={scrollerRef}
         // Focusable only while it slides, so a keyboard can slide it with the arrow keys.
         tabIndex={scrollable ? 0 : undefined}
-        className="overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="slide-fade-edge overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {/* Phones drop the desktop min width: the per-kind px columns set the scroll width there. A fitted table
             takes each breakpoint's own min width instead. */}

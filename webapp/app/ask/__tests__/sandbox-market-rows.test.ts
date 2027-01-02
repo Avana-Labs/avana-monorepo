@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest"
 import { earnApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { maxLtvPctFromCollateralFactor, shownMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { sandboxMarketRows, sandboxMarketRowsFor } from "../sandbox-market-rows"
+import { emptyBorrowSystemState, mergeConvexMarketSnapshots, type ConvexMarketSnapshot } from "@/app/lib/borrow-system/market-hydration"
+import { selectBorrowMarketSummaries } from "@/app/lib/borrow-system/selectors"
 import { buildFinancialCard } from "../ask-ai-page-client"
 import { marketIcons } from "../components/ask-ai-card"
 import { SANDBOX_SNAPSHOT_LIMITS, assertSandboxSnapshotBounds, pageMarketsAnswer, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
@@ -239,6 +241,28 @@ describe("the Sandbox markets Ask AI is sent", () => {
     // The answer's rows keep both figures.
     const answer = pageMarketsAnswer(rows, question)
     expect(answer.markets.every((row) => "availableUsd" in row && "pledgedUsd" in row)).toBe(true)
+  })
+
+  // Asked about GHO/USDC Uniswap v3, Ask AI had its Max LTV alone while the page showed Fee APY, Total Pledged, Total Borrowed and Utilization.
+  it("gives an LP market's row the Fee APY, Total Pledged, Total Borrowed and Utilization its page shows", () => {
+    const pool = { scope: "pool", slug: "gho-usdc-v3", symbol: "GHO/USDC", name: "GHO / USDC", chainId: 11155111, spokeId: "uni-v3-stable", venueLabel: "Uniswap v3", maxLtvPct: 68, liquidationThresholdPct: 75, tvlUsd: 1_040_000, borrowedUsd: 330_880, supplyApyPct: 8.11 }
+    const asset = { scope: "asset", slug: "uni-v3-stable:usdc", symbol: "USDC", spokeId: "uni-v3-stable", borrowAprPct: 3, availableUsd: 1_000 }
+    const rows = sandboxMarketRowsFor("What are the stats of GHO/USDC Uniswap v3 on Sepolia?", [pool, asset], [])
+    const state = mergeConvexMarketSnapshots(emptyBorrowSystemState("list", 0), [pool, asset] as unknown as ConvexMarketSnapshot[])
+    const page = selectBorrowMarketSummaries(state, "list").find((row) => row.id === "gho-usdc-v3")!
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows)
+      expect(row).toMatchObject({
+        collateral: "GHO / USDC",
+        // The list's and page's Fee APY, its Total Pledged and Utilization.
+        supplyApyPct: Math.round(page.aprMin * 100) / 100,
+        pledgedUsd: page.tvlUsd,
+        borrowedUsd: 330_880,
+        utilizationPct: Math.round(page.capacityFilledPct * 100) / 100,
+        maxLtvPct: expect.any(Number),
+      })
+    const answer = pageMarketsAnswer(rows, "What are the stats of GHO/USDC Uniswap v3 on Sepolia?")
+    expect(answer.markets[0]).toMatchObject({ lpFeeApyPct: rows[0]!.supplyApyPct, pledgedUsd: 1_040_000, borrowedUsd: 330_880, utilizationPct: rows[0]!.utilizationPct })
   })
 
   it("keeps each venue's assets whole, so what it has left to lend adds up", () => {

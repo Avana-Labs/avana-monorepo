@@ -57,6 +57,16 @@ describe("a question's bubble", () => {
   })
 })
 
+describe("a question in Japanese", () => {
+  it("is marked lang=ja, so its kanji and kana take one font; any other is left to the page's language", () => {
+    const message = (text: string) => ({ id: "u1", role: "user", content: [{ type: "text", text }], createdAt: new Date(2026, 0, 2, 9, 30), attachments: [], metadata: { custom: {} } })
+    const { getByTestId, rerender } = render(<DirectUserMessage message={message("GHOの金利を教えて") as never} />)
+    expect(getByTestId("ask-ai-user-text")).toHaveAttribute("lang", "ja")
+    rerender(<DirectUserMessage message={message("Borrow 20 GHO") as never} />)
+    expect(getByTestId("ask-ai-user-text")).not.toHaveAttribute("lang")
+  })
+})
+
 describe("a new chat's greeting", () => {
   it("is 24/28.8 in the body's weight, 36 px above the input from 768 px", () => {
     expect(ASK_AI_GREETING_CLASS.split(" ")).toEqual(expect.arrayContaining(["text-[24px]", "leading-[28.8px]", "font-normal"]))

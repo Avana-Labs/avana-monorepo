@@ -118,10 +118,12 @@ export function useQuery<Ref extends FunctionReference>(
     },
     [entry],
   )
+  // The server's read and the hydrating render's are this entry's unanswered state itself: the same object the browser
+  // reads next, so a page never draws again, in one blocking pass, just for having hydrated.
   const latest = useSyncExternalStore(
     entry ? subscribe : noopSubscribe,
     () => (entry ? entry.state : SKIP_STATE),
-    () => SKIP_STATE,
+    () => (entry && !entry.state.loaded ? entry.state : SKIP_STATE),
   )
   // A new answer draws in small steps, so a tap or a scroll never waits for the page to redraw around it.
   const drawn = useDeferredValue(latest)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { asSentence, isVoiceConfirm } from "../components/ask-ai-voice"
+import { asSentence, avanaWords, isVoiceConfirm, pauseMark } from "../components/ask-ai-voice"
 import { asProposal } from "../components/ask-ai-action-proposal"
 
 describe("Ask AI voice approval", () => {
@@ -47,5 +47,43 @@ describe("Ask AI dictation written as sentences", () => {
   it("capitalises each new sentence and leaves the server's own words as they are", () => {
     expect(asSentence("done. next one", "")).toBe("Done. Next one")
     expect(asSentence("Deposit 100 USDC in Earn.", "")).toBe("Deposit 100 USDC in Earn.")
+  })
+})
+
+describe("Ask AI dictation writes Avana's names as the app does", () => {
+  it("writes every ticker in the app's own case, whole or spelled out", () => {
+    expect(avanaWords("what does wsteth earn")).toBe("what does wstETH earn")
+    expect(avanaWords("deposit apy for usde")).toBe("deposit APY for USDe")
+    expect(avanaWords("rate for tbtc and cbbtc")).toBe("rate for tBTC and cbBTC")
+    expect(avanaWords("reth cbeth and stkgho")).toBe("rETH cbETH and stkGHO")
+    expect(avanaWords("w s t e t h")).toBe("wstETH")
+    expect(avanaWords("le gho dans ambrello", "fr-FR")).toBe("le GHO dans Umbrella")
+    expect(avanaWords("quel spoc a le taux le plus bas", "fr-FR")).toBe("quel Spoke a le taux le plus bas")
+  })
+  it("never changes ETH inside another word, or an everyday word", () => {
+    expect(avanaWords("eth and wsteth")).toBe("ETH and wstETH")
+    expect(avanaWords("the method on ethereum")).toBe("the method on ethereum")
+    expect(avanaWords("a ghost at the university")).toBe("a ghost at the university")
+    expect(avanaWords("link uni")).toBe("link uni")
+    // Italian "dai" ("from the") stays a word; in English it is the ticker.
+    expect(avanaWords("prendi dai tuoi depositi", "it-IT")).toBe("prendi dai tuoi depositi")
+    expect(avanaWords("deposit dai", "en-US")).toBe("deposit DAI")
+  })
+})
+
+describe("Ask AI dictation keeps one sentence across a pause", () => {
+  it("a phrase in lower case takes the mark the pause wrote", () => {
+    expect(pauseMark("What is the borrow rate for USDC? ", "right now?")).toEqual({ at: 32, length: 1 })
+    expect(pauseMark("Deposit 1 GHO in Aave.", "right now.")).toEqual({ at: 21, length: 1 })
+    expect(pauseMark("Really?! ", "and then")).toEqual({ at: 6, length: 2 })
+  })
+  it("a new sentence, a mark that is not an end, or words with no lower-case start keep it", () => {
+    expect(pauseMark("What is the borrow rate for USDC? ", "Right now?")).toBeNull()
+    expect(pauseMark("What is the borrow rate for USDC? ", "And for GHO?")).toBeNull()
+    expect(pauseMark("Wait... ", "right now")).toBeNull()
+    expect(pauseMark("Rates in the U.S. ", "today")).toBeNull()
+    expect(pauseMark("Borrow 5 GHO and ", "right now")).toBeNull()
+    expect(pauseMark("Borrow 5 GHO. ", "100")).toBeNull()
+    expect(pauseMark("借りたい。", "いくら")).toBeNull()
   })
 })

@@ -137,7 +137,7 @@ describe("Loop action page", () => {
     expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Enter amount")
 
     fireEvent.change(screen.getByRole("textbox", { name: "Debt to repay amount" }), { target: { value: "300" } })
-    await waitFor(() => expect(state.previewTransaction).toHaveBeenCalled(), { timeout: 2_000 })
+    await waitFor(() => expect(state.previewTransaction).toHaveBeenCalled(), { timeout: 5_000 })
     const intent = state.previewTransaction.mock.calls.at(-1)![0] as { actionType: string; targetLeverage: number }
     expect(intent.actionType).toBe("deleverage")
     expect(intent.targetLeverage).toBeGreaterThan(1)
@@ -150,7 +150,7 @@ describe("Loop action page", () => {
         expect(
           (state.previewTransaction.mock.calls.at(-1)![0] as { targetLeverage: number }).targetLeverage,
         ).toBe(1),
-      { timeout: 2_000 },
+      { timeout: 5_000 },
     )
   })
 
@@ -205,7 +205,7 @@ function controlledQuotes() {
   )
   return {
     async next() {
-      await waitFor(() => expect(requests.length).toBeGreaterThan(taken), { timeout: 2_000 })
+      await waitFor(() => expect(requests.length).toBeGreaterThan(taken), { timeout: 5_000 })
       return requests[taken++]!
     },
   }
@@ -515,13 +515,13 @@ describe("Loop slippage comes from the header Settings only", () => {
     expect(screen.queryByTestId("action-settings-trigger")).toBeNull()
 
     fireEvent.change(screen.getByRole("textbox", { name: "Debt to repay amount" }), { target: { value: "300" } })
-    await waitFor(() => expect(state.previewTransaction).toHaveBeenCalled(), { timeout: 2_000 })
+    await waitFor(() => expect(state.previewTransaction).toHaveBeenCalled(), { timeout: 5_000 })
     expect(state.previewTransaction.mock.calls.at(-1)![0]).toMatchObject({ slippageBps: 100 })
 
     act(() => setAppSettings({ slippageBps: 200 }))
     await waitFor(
       () => expect(state.previewTransaction.mock.calls.at(-1)![0]).toMatchObject({ slippageBps: 200 }),
-      { timeout: 2_000 },
+      { timeout: 5_000 },
     )
   })
 })

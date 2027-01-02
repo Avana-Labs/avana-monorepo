@@ -125,3 +125,25 @@ export function askAIAgentInstructions(needs: AskAIInstructionNeeds): string {
     CLOSING,
   ].join("")
 }
+
+/** "Explain it with a worked example", "step by step", "a guide": a question that asks to be taught, in the app's main languages. */
+const TEACHING_ASK =
+  /\bworked examples?\b|\bwith (?:an?|some|a few) (?:\w+ )?examples?\b|\bstep[- ]by[- ]step\b|\bwalk (?:me |us )?through\b|\bwalkthrough\b|\bguide\b|\btutorial\b|\bteach me\b|\bpaso a paso\b|\bcon (?:un )?ejemplo\b|\b[ée]tape par [ée]tape\b|\bavec (?:un )?exemple\b|\bschritt f[üu]r schritt\b|\bmit (?:einem )?beispiel\b|\bpasso a passo\b|\bcom (?:um )?exemplo\b/i
+
+export const asksTeaching = (prompt: string): boolean => TEACHING_ASK.test(prompt)
+
+/** How a teaching answer is shaped (plain paragraphs read as a wall): sent only with a question that asks to be taught. */
+export const TEACHING_NOTE =
+  `They asked to be taught (step by step, a worked example or a guide): give the answer a clear shape, not plain paragraphs. One line that answers, then two to four short "##" headings ("## How it works", "## Worked example", "## Risks"), the steps as a numbered list (1., 2., 3.) of one short line each, and, when the example compares figures (before and after, with and without, one choice against another), a compact markdown table of just those figures. Close with one plain takeaway line. Each line stays short and in plain words; the steps are a numbered list, never the steps block.`
+
+/** Avana's own flows and figures, said plainly: answers hedged that they had no "exact transaction sequence" or needed "that market's details". */
+export const AVANA_FLOWS_NOTE =
+  `When the docs passages describe one of Avana's flows (how Leverage builds or unwinds a position, how a pledge or a liquidation runs), walk through it in their terms, with the risk each step carries. Never say you do not have the exact steps, the transaction sequence or "that market's details" when the passages or the data give them. A liquidation point, a timing or a cost is worked out from the figures this turn holds (a market's Max LTV, liquidation threshold and borrow APY, a position's health factor, debt and prices): never say you need the rate or the market's parameters when the data has them. When a figure the math needs is not there, work it with a round example figure you name as an example ("at a 5% borrow APY, for example"). A general idea the docs do not cover (impermanent loss, APY, compounding) is explained from what you know.`
+
+/** The intents whose answers explain Avana or weigh a position's risk: they get the flows note. */
+const FLOW_INTENTS: ReadonlySet<string> = new Set(["education", "risk", "position", "borrow_simulation", "stress_test"])
+
+/** The notes a turn is sent beside the shared instructions on how to teach and explain, only when the question needs them. */
+export function teachingNotes(prompt: string, turn: { intent: string; readDocs: boolean }): string[] {
+  return [...(asksTeaching(prompt) ? [TEACHING_NOTE] : []), ...(turn.readDocs || FLOW_INTENTS.has(turn.intent) ? [AVANA_FLOWS_NOTE] : [])]
+}

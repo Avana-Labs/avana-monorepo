@@ -48,6 +48,10 @@ vi.mock("@/app/dashboard/recent-activity", () => ({
     return <ul data-testid="recent-activity" />
   },
 }))
+// The borrow positions the panel hands the notifications: none here.
+vi.mock("@/app/portfolio-2/use-portfolio-borrow", () => ({
+  usePortfolioBorrow: () => ({ groups: [], loaded: true, session: { state: { markets: {} } } }),
+}))
 vi.mock("@/app/portfolio-2/chart/use-portfolio-history", () => ({
   SANDBOX_ANCHOR_KEY: "avana.sandbox.portfolio-anchor.v1",
 }))

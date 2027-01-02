@@ -280,7 +280,7 @@ export function AskAIThreadList({
     else node.setAttribute("inert", "")
   }, [open])
 
-  // Under 1024px the open list is a drawer over the chat: a dialog, which Escape closes before it would leave Ask AI.
+  // Under 1024px the open list is a drawer over the chat: a dialog, which Escape closes.
   const phone = useMediaQuery("(max-width: 1023px)")
   const drawer = open && phone
   const onCloseRef = useRef(onClose)

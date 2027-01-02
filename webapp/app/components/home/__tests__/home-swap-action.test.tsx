@@ -97,10 +97,10 @@ it("previews a guest swap at oracle prices without loading a wallet session", as
   const picker = await screen.findByRole("dialog")
   fireEvent.click(within(picker).getByRole("option", { name: "USD Coin (USDC)" }))
   fireEvent.change(screen.getByRole("textbox", { name: "Sell" }), { target: { value: "0.5" } })
-  // $1,500 at oracle prices, less the 0.1% Avana fee a quote takes from the tokens bought; the fee line reads that $1.50.
+  // $1,500 at oracle prices, less the 0.1% Avana fee a quote takes from the tokens bought; the fee line reads that 1.50 USDC, in its token as every action.
   expect(screen.getByRole("textbox", { name: "Buy" })).toHaveValue("1,498.50")
   expect(screen.getByText("Estimate at oracle prices")).toBeInTheDocument()
-  expect((await screen.findAllByTestId("action-details-closed")).at(-1)).toHaveTextContent("Avana fee $1.50")
+  expect((await screen.findAllByTestId("action-details-closed")).at(-1)).toHaveTextContent("Avana fee 1.50 USDC")
 })
 
 it("pins the Swap button to a phone's or tablet's bottom on Trade, with room kept under the form, and only that one button", () => {

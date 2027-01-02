@@ -39,6 +39,8 @@ const OWN = /\b(?:my|mine|i (?:hold|have|own)|portfolio|holdings?|wallet)\b/i
 function barFigure(asked: string): [AskAIRadarAxis, keyof MarketPoint] {
   if (/utili[sz]ation|\butilized\b/i.test(asked)) return ["Utilization", "utilization"]
   if (/\bltv\b|loan[- ]to[- ]value/i.test(asked)) return ["Max LTV", "ltv"]
+  // A rate named outright wins over the word "deposit": "the deposit APY" is a rate, not a size.
+  if (/\b(?:apys?|aprs?|rates?|yields?|interest)\b/i.test(asked)) return ["APY", "apy"]
   if (/\b(?:size|tvl|deposits?|supplied|deep(?:est)?|biggest|largest)\b/i.test(asked)) return ["Size", "size"]
   return ["APY", "apy"]
 }

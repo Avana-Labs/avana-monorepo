@@ -48,7 +48,7 @@ describe("loop collateral limits", () => {
     expect(ui.blockedReason).toContain("2,000.00 USDC")
     expect(ui.validationErrors[0]).toBe(ui.blockedReason)
     expect(ui.metrics).toEqual([])
-    // The fee row stays: the front-end fee of a loop on its borrow.
-    expect(ui.platformFeeLabel).toMatch(/^~ /)
+    // The fee row stays: the front-end fee of a loop on its borrow, in the borrowed token as the loop review reads it (it read "~ $…").
+    expect(ui.platformFeeLabel).toMatch(/^[\d,]+\.\d{2} USDC$/)
   })
 })

@@ -15,6 +15,7 @@ vi.mock("@/app/lib/action-system/network-cost", async (original) => {
 
 import { ACTION_GAS_UNITS } from "@/app/lib/action-system/network-cost"
 import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
+import { ActionConfigureStage } from "@/app/components/action-page/action-configure-stage"
 
 const preview: ActionPreviewUi = {
   allowed: true,
@@ -84,5 +85,24 @@ describe("the review's network fee", () => {
     const liveGas = vi.fn(async () => 1)
     render(<ActionReviewStage title="Review" preview={{ ...preview, liveGas }} onPrimary={() => undefined} />)
     expect(liveGas).not.toHaveBeenCalled()
+  })
+})
+
+// The form read the action's usual gas ($1.20) while its review read the calls' own ($1.09).
+describe("the form's network fee", () => {
+  it("shows the review's live gas, from one shared read", async () => {
+    const read = deferred()
+    const liveGas = vi.fn(() => read.promise)
+    const shown = { ...preview, liveGas }
+    render(
+      <ActionConfigureStage stage="configure" verb="Borrow" amount="100" onAmountChange={() => undefined} preview={shown} assetSymbol="USDC" networkCost="borrow" onPrimary={() => undefined} />,
+    )
+    await act(async () => read.resolve(412_345))
+    expect(screen.getAllByText(/412345 gas/).length).toBeGreaterThan(0)
+    cleanup()
+    render(<ActionReviewStage title="Review" preview={shown} networkCost="borrow" onPrimary={() => undefined} />)
+    await act(async () => undefined)
+    expect(screen.getByText("412345 gas")).toBeInTheDocument()
+    expect(liveGas).toHaveBeenCalledTimes(1)
   })
 })

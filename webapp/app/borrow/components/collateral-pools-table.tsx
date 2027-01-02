@@ -1,7 +1,7 @@
 "use client"
 
 import { replaceAddress } from "@/app/lib/navigation/replace-address"
-import { memo, useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
+import { isValidElement, memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -37,7 +37,12 @@ import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { RowMoreMenu } from "@/app/components/row-more-menu"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { venuePoolsPageHref } from "@/app/lib/borrow-system/lp-source"
-import { TableWalletBalanceCell, useDetailWalletBalances, useWalletConnected } from "@/app/borrow/_detail/ui/detail-wallet-balances"
+import {
+  LpWalletBalanceCell,
+  useDetailWalletBalances,
+  useWalletConnected,
+  type DetailWalletBalances,
+} from "@/app/borrow/_detail/ui/detail-wallet-balances"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 
 import {
@@ -82,6 +87,49 @@ import { usePointerHold, useSteadyOrder } from "@/app/lib/ui/use-steady-order"
 
 const poolRowId = (pool: BorrowPoolRow) => pool.id
 
+/** What the wallet holds in one row's pool: read once for the whole list, so a session update redraws only the rows whose figures changed. */
+type PoolWallet = { lpUsd: number; lpMarket: string | null; pledged: string | null }
+type WalletView = { connected: boolean; lpLoading: boolean; pools: Readonly<Record<string, PoolWallet>> }
+
+function usePoolWallets(spokes: ReadonlyArray<{ rows: readonly BorrowPoolRow[] }>): WalletView {
+  const wallet = useDetailWalletBalances()
+  const kept = useRef<Readonly<Record<string, PoolWallet>>>({})
+  const pools = poolWallets(spokes, wallet, kept.current)
+  useEffect(() => {
+    kept.current = pools
+  }, [pools])
+  const { connected, lpLoading } = wallet
+  return useMemo(() => ({ connected, lpLoading, pools }), [connected, lpLoading, pools])
+}
+
+/** Each row's figures, reusing the last object where they are the same, and the last record where no row changed. */
+export function poolWallets(
+  spokes: ReadonlyArray<{ rows: readonly BorrowPoolRow[] }>,
+  wallet: Pick<DetailWalletBalances, "lpUsd" | "lpMarketIn" | "pledgedIn">,
+  last: Readonly<Record<string, PoolWallet>>,
+): Readonly<Record<string, PoolWallet>> {
+  const next: Record<string, PoolWallet> = {}
+  let same = true
+  let count = 0
+  for (const { rows } of spokes) {
+    for (const pool of rows) {
+      const bandIds = pool.bandIds ?? [pool.id]
+      const read = { lpUsd: wallet.lpUsd(bandIds), lpMarket: wallet.lpMarketIn(bandIds), pledged: wallet.pledgedIn(bandIds) }
+      const previous = last[pool.id]
+      const kept =
+        previous && previous.lpUsd === read.lpUsd && previous.lpMarket === read.lpMarket && previous.pledged === read.pledged
+          ? previous
+          : read
+      if (kept !== previous) same = false
+      if (!(pool.id in next)) count += 1
+      next[pool.id] = kept
+    }
+  }
+  return same && count === Object.keys(last).length ? last : next
+}
+
+const NO_POOL_WALLET: PoolWallet = { lpUsd: 0, lpMarket: null, pledged: null }
+
 type CollateralPoolsTableProps = {
   groups: ReadonlyArray<DexGroup>
   borrowAssetsBySpoke: Readonly<Record<string, BorrowableAsset[]>>
@@ -125,8 +173,8 @@ type CollateralPhoneFigure = "pledged" | "apr" | "ltv" | "utilization"
 type CollateralView = { sortKey: CollateralSortKey; sortDirection: "asc" | "desc"; phoneFigure: CollateralPhoneFigure }
 const DEFAULT_COLLATERAL_VIEW: CollateralView = { sortKey: "asset", sortDirection: "asc", phoneFigure: "pledged" }
 
-type SpokePicks = { tab: SectionTabId | null; view: CollateralView }
-const DEFAULT_SPOKE_PICKS: SpokePicks = { tab: null, view: DEFAULT_COLLATERAL_VIEW }
+type SpokePicks = { view: CollateralView }
+const DEFAULT_SPOKE_PICKS: SpokePicks = { view: DEFAULT_COLLATERAL_VIEW }
 
 function SectionTabs({
   activeTab,
@@ -257,6 +305,9 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
   spokeAssets,
   phoneFigure,
   tier,
+  wallet,
+  walletShown,
+  lpLoading,
   onViewMarket,
   onUseAsCollateral,
 }: {
@@ -264,14 +315,15 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
   spokeAssets: readonly BorrowableAsset[]
   phoneFigure: CollateralPhoneFigure
   tier: WindowTier | null
+  wallet: PoolWallet
+  walletShown: boolean
+  lpLoading: boolean
   onViewMarket: (pool: BorrowPoolRow) => void
   onUseAsCollateral?: (pool: BorrowPoolRow) => void
 }) {
   const { compact } = useCurrency()
   const { t } = useTranslation()
-  const wallet = useDetailWalletBalances()
-  const bandIds = pool.bandIds ?? [pool.id]
-  const pledgedMarket = wallet.pledgedIn(bandIds)
+  const pledgedMarket = wallet.pledged
   const venueHref = venuePoolsPageHref(pool.dexLabel ?? pool.venue)
   const morph = useMorphSource({
     href: borrowMarketDetailPath(pool.id),
@@ -302,9 +354,9 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
       </MarketDetailLink>
     </td>
     {/* The wallet's unpledged LP in this pool, by value (the Borrow session's LP read). */}
-    {wallet.connected && drawsColumn(tier, "wallet") ? (
+    {walletShown && drawsColumn(tier, "wallet") ? (
       <td className={cn(TABLE_CELL_PADDING, LIST_FIGURE_CELL, COLLATERAL_TABLE_LAYOUT.cell.wallet, TABLE_ROW_HOVER_BG)}>
-        <TableWalletBalanceCell wallet={wallet} lpMarketIds={bandIds} look="list" />
+        <LpWalletBalanceCell connected={walletShown} loading={lpLoading} usd={wallet.lpUsd} look="list" />
       </td>
     ) : null}
     {/* The fee APR; a phone shows the one figure its header's menu picks instead. */}
@@ -359,7 +411,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
           className={LIST_ACTION_BUTTON}
           onClick={(event) => {
             event.stopPropagation()
-            onUseAsCollateral({ ...pool, id: wallet.lpMarketIn(bandIds) ?? pool.id })
+            onUseAsCollateral({ ...pool, id: wallet.lpMarket ?? pool.id })
           }}
         >
           {t("Pledge")}
@@ -416,6 +468,7 @@ function CollateralDesktopTable({
   view,
   onViewChange,
   tier,
+  wallet,
   onViewMarket,
   onUseAsCollateral,
   embedded = false,
@@ -424,6 +477,7 @@ function CollateralDesktopTable({
   spokeAssets: readonly BorrowableAsset[]
   pending: ReadonlyArray<PendingMarketRow>
   tier: WindowTier | null
+  wallet: WalletView
   view: CollateralView
   onViewChange: (view: CollateralView) => void
   onViewMarket: (pool: BorrowPoolRow) => void
@@ -563,6 +617,9 @@ function CollateralDesktopTable({
             spokeAssets={spokeAssets}
             phoneFigure={phoneFigure}
             tier={tier}
+            wallet={wallet.pools[pool.id] ?? NO_POOL_WALLET}
+            walletShown={wallet.connected}
+            lpLoading={wallet.lpLoading}
             onViewMarket={onViewMarket}
             onUseAsCollateral={onUseAsCollateral}
           />
@@ -601,26 +658,30 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
   const ids = useMemo(() => spokes.map((entry) => entry.spoke.id), [spokes])
   const rowCounts = useMemo(() => spokes.map((entry) => entry.rows.length), [spokes])
   const tier = useWindowTier()
+  const wallet = usePoolWallets(spokes)
   const [picks, setPicks] = useState<Readonly<Record<string, SpokePicks>>>({})
   const pick = useCallback((spokeId: string, next: SpokePicks) => setPicks((current) => ({ ...current, [spokeId]: next })), [])
+  // One switch for the page: the tabs on every Spoke's bar (and the phone's above them all) show the same table.
+  const addressTab = useSyncExternalStore(onAddressChange, readAddressTab, () => "collateral" as SectionTabId)
+  const [picked, setPicked] = useState<SectionTabId | null>(null)
+  const activeTab = picked ?? addressTab
+  const setActiveTab = useCallback((tab: SectionTabId) => {
+    setPicked(tab)
+    const url = new URL(window.location.href)
+    if (tab === "borrow") url.searchParams.set("tab", "borrowable")
+    else url.searchParams.delete("tab")
+    replaceAddress(url)
+  }, [])
   const sections = useFirstPaintParts(ids, {
     server: sectionsForRows(rowCounts, FIRST_PAINT_ROWS),
     onScreen: () => spokesOnFirstScreen(rowCounts),
     estimate: (index) => SPOKE_HEAD_PX[windowLayout()] + (rowCounts[index] ?? 0) * ROW_PX,
     gap: SPOKE_GAP_PX,
     measure: true,
-    keep: (id) => picks[id]?.tab === "borrow",
+    // One section a step: each step is a short task of its own, never one long one.
+    step: 1,
+    keep: () => activeTab === "borrow",
   })
-  const addressTab = useSyncExternalStore(onAddressChange, readAddressTab, () => "collateral" as SectionTabId)
-  const [picked, setPicked] = useState<SectionTabId | null>(null)
-  const activeTab = picked ?? addressTab
-  const setActiveTab = (tab: SectionTabId) => {
-    setPicked(tab)
-    const url = new URL(window.location.href)
-    if (tab === "borrow") url.searchParams.set("tab", "borrowable")
-    else url.searchParams.delete("tab")
-    replaceAddress(url)
-  }
 
   const parts: ReactNode[] = []
   for (let index = 0; index < spokes.length; index += 1) {
@@ -632,7 +693,9 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
           sectionRef={sections.watch(spoke.id)}
           gapAfter={index < spokes.length - 1}
           activeTab={activeTab}
+          onTabChange={setActiveTab}
           tier={tier}
+          wallet={wallet}
           picks={picks[spoke.id] ?? DEFAULT_SPOKE_PICKS}
           onPick={pick}
           spoke={spoke}
@@ -663,24 +726,21 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
     }
   }
 
+  // Each part's 40px room above it is its own margin, as `space-y-10` gave it: that rule's sibling selector restyled the
+  // whole list each time a section was drawn in.
   return (
-    <div className="space-y-10">
+    <div>
       <div className="md:hidden">
         <SectionTabs activeTab={activeTab} onTabChange={setActiveTab} />
       </div>
-      {parts}
+      {parts.map((part, index) => (
+        <div key={isValidElement(part) && part.key !== null ? part.key : index} className="mt-10">
+          {part}
+        </div>
+      ))}
     </div>
   )
 })
-
-const DESKTOP_QUERY = "(min-width: 768px)"
-const readDesktop = () => (typeof window.matchMedia === "function" ? window.matchMedia(DESKTOP_QUERY).matches : true)
-function onViewportChange(listener: () => void) {
-  if (typeof window.matchMedia !== "function") return () => undefined
-  const query = window.matchMedia(DESKTOP_QUERY)
-  query.addEventListener("change", listener)
-  return () => query.removeEventListener("change", listener)
-}
 
 const readAddressTab = (): SectionTabId =>
   new URLSearchParams(window.location.search).get("tab") === "borrowable" ? "borrow" : "collateral"
@@ -722,7 +782,9 @@ const SpokeDesktopSection = memo(function SpokeDesktopSection({
   sectionRef,
   gapAfter,
   activeTab,
+  onTabChange,
   tier,
+  wallet,
   picks,
   onPick,
   spoke,
@@ -737,7 +799,9 @@ const SpokeDesktopSection = memo(function SpokeDesktopSection({
   /** Another part follows: the gap before it is inside this section's box, so its title bar stays until the next one pushes it. */
   gapAfter: boolean
   activeTab: SectionTabId
+  onTabChange: (tab: SectionTabId) => void
   tier: WindowTier | null
+  wallet: WalletView
   picks: SpokePicks
   onPick: (spokeId: string, picks: SpokePicks) => void
   spoke: BorrowSpoke
@@ -749,11 +813,7 @@ const SpokeDesktopSection = memo(function SpokeDesktopSection({
   onBorrowAsset: (asset: BorrowableAsset) => void
 }) {
   // Every section renders its rows right away: the page reveal already limits how many rows mount, and a lazily mounted section left a tall blank placeholder (heading over empty space) until it was scrolled to.
-  const desktop = useSyncExternalStore(onViewportChange, readDesktop, () => true)
   const { compact } = useCurrency()
-  const ownTab = picks.tab
-  const setOwnTab = (tab: SectionTabId) => onPick(spoke.id, { ...picks, tab })
-  const shownTab = desktop ? (ownTab ?? activeTab) : activeTab
   return (
     // The gap to the next part (SPOKE_GAP_PX) is a spacer inside the sticky bar's box, so the bar is pushed out by the next
     // one as it arrives instead of leaving early over an empty gap. The negative margin keeps the section's own height
@@ -762,7 +822,7 @@ const SpokeDesktopSection = memo(function SpokeDesktopSection({
       <div className={cn("rounded-radius-xl bg-transparent max-md:overflow-clip md:shadow-none", gapAfter && "-mb-10")}>
         <div className={cn(SECTION_STICKY_BAR_CLASS, SPOKE_BAR_LAYOUT_CLASS, "max-md:px-3 max-md:pt-3")}>
           <div className="max-md:hidden">
-            <SectionTabs activeTab={ownTab ?? activeTab} onTabChange={setOwnTab} />
+            <SectionTabs activeTab={activeTab} onTabChange={onTabChange} />
           </div>
           {/* The DEX's logo before the Spoke's full name, as Portfolio's groups draw it.
               Desktop: tabs left, name right; phones: the page's one switch above every Spoke. */}
@@ -782,14 +842,15 @@ const SpokeDesktopSection = memo(function SpokeDesktopSection({
           </h3>
         </div>
         <div className="bg-transparent">
-          {shownTab === "collateral" ? (
+          {activeTab === "collateral" ? (
             <CollateralDesktopTable
               rows={rows}
               spokeAssets={borrowAssets}
               pending={pending}
               tier={tier}
+              wallet={wallet}
               view={picks.view}
-              onViewChange={(view) => onPick(spoke.id, { ...picks, view })}
+              onViewChange={(view) => onPick(spoke.id, { view })}
               onViewMarket={onViewMarket}
               onUseAsCollateral={onUseAsCollateral}
               embedded

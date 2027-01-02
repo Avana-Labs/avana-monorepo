@@ -41,7 +41,7 @@ const WIDE_ONLY_CLASS = "lg:max-xl:hidden"
  * From md to lg the table slides inside its box (its row at least the full one, `LP_ROW_PX.full`), under its locked
  * pair column with a thin line after it; below md it is the stacked list and from lg it fits whole.
  */
-const LP_SLIDE_BOX = "md:max-lg:relative md:max-lg:overflow-x-auto md:max-lg:overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+const LP_SLIDE_BOX = "slide-fade-edge md:max-lg:relative md:max-lg:overflow-x-auto md:max-lg:overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 const LP_PIN_HEADER =
   "md:max-lg:sticky md:max-lg:start-0 md:max-lg:z-[2] md:max-lg:shadow-[inset_-1px_0_0_hsl(var(--border))] md:max-lg:rtl:shadow-[inset_1px_0_0_hsl(var(--border))]"
 const LP_PIN_BODY =

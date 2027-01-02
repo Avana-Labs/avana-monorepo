@@ -9,6 +9,8 @@ import { usePreloadActionStages } from "@/app/lib/action-system/preload-action-s
 import { cutDecimals, localizeDecimalInput, maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { useAmountInput } from "@/app/components/action-page/use-amount-input"
 import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
+import { actionVerbLabel } from "@/app/lib/action-system/main-button"
+import { formatActionAmount } from "@/app/lib/action-system/formatters"
 import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-settings"
 import { DEFAULT_SELL_ASSET_ID, defaultSellAssetId } from "@/app/lib/swap-system/default-sell-asset"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
@@ -25,9 +27,8 @@ import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
 import { PercentChips, QuickPickIcons, fractionAmount } from "@/app/components/action-page/field-quick-chips"
 import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
-import { sendsTransaction, useEthShortfall, useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
+import { sendsTransaction, useEthShortfall, useLiveGasUnits, useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
 import { useSwapWalletSteps } from "@/app/lib/swap-system/use-swap-wallet-steps"
-import { feeUsdLabel } from "@/app/lib/action-system/wallet-flow"
 import {
   NATIVE_GAS_RESERVE_ETH,
   SWAP_ASSETS,
@@ -58,6 +59,9 @@ import {
   slippageValueLabel,
   swapButtonState,
   pairSwapFeeBps,
+  swapBuyValueUsd,
+  swapFeeFigures,
+  swapFeeLabel,
   swapFeeUsd,
   swapNetworkCostLabel,
   swapRestrictionLabel,
@@ -215,10 +219,14 @@ export function SwapPageClient({
       : null
   const quote = quoted && quoted.key === requestKey ? quoted.quote : null
   const walletSteps = useSwapWalletSteps(swap, quote)
-  const gasCostLabel = useNetworkCostLabel("swap", { walletSteps })
+  // The gas the review reads for this quote's calls, live and shared with it, so the form and the review show one estimate.
+  const estimateNetworkGas = swap.estimateNetworkGas
+  const liveGas = useMemo(() => (quote ? () => estimateNetworkGas(quote) : undefined), [estimateNetworkGas, quote])
+  const liveGasUnits = useLiveGasUnits(liveGas)
+  const gasCostLabel = useNetworkCostLabel("swap", { walletSteps, liveGasUnits })
   // Too little ETH for the swap's gas (plus the ETH it sells): the button reads "Insufficient ETH" and opens no wallet.
   const swapEthValue = inputAsset?.isNative && quoteAmount !== null ? quoteAmount : 0
-  const gasShort = useEthShortfall(quote && sendsTransaction(walletSteps) ? "swap" : undefined, { walletSteps, ethValue: swapEthValue })
+  const gasShort = useEthShortfall(quote && sendsTransaction(walletSteps) ? "swap" : undefined, { walletSteps, ethValue: swapEthValue, liveGasUnits })
   const priceImpactPct = quote ? shownPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
   const approvalRequired =
     validation.valid && inputAsset ? swap.requiresApproval(inputAsset.id, validation.amount) : false
@@ -268,9 +276,6 @@ export function SwapPageClient({
     setStage((current) => (current === "error" || current === "review" ? "configure" : current))
   }, [amount, autoSlippage, inputAssetId, outputAssetId, slippageBps])
 
-  // The review reads the gas of the calls this quote sends, live (network-cost.ts), once it opens.
-  const estimateNetworkGas = swap.estimateNetworkGas
-  const liveGas = useMemo(() => (quote ? () => estimateNetworkGas(quote) : undefined), [estimateNetworkGas, quote])
   const previewUi = useMemo<ActionPreviewUi | null>(() => {
     if (!quote || !validation.valid || !inputAsset || !outputAsset) return null
     return {
@@ -312,7 +317,11 @@ export function SwapPageClient({
           priority: "detail",
         },
       ],
-      platformFeeLabel: feeUsdLabel(swapFeeUsd(quote, inputPriceUsd, outputPriceUsd)),
+      platformFeeLabel: swapFeeLabel(
+        quote,
+        { symbol: inputAsset.symbol, priceUsd: inputPriceUsd },
+        { symbol: outputAsset.symbol, priceUsd: outputPriceUsd },
+      ),
       networkCostLabel: (() => {
         // A quote that states no cost (Uniswap on Sepolia) shows the chain's gas for a swap, as every action does.
         const stated = swapNetworkCostLabel(quote, inputPriceUsd, exact)
@@ -355,7 +364,7 @@ export function SwapPageClient({
           label: t("Buy"),
           amount: formatQuoteAmount(quote.estimatedOutputAmount),
           assetSymbol: outputAsset.symbol,
-          approxUsdLabel: exact(quote.estimatedOutputAmount * outputPriceUsd),
+          approxUsdLabel: exact(swapBuyValueUsd(quote.estimatedOutputAmount, outputPriceUsd, quote.inputAmount, inputPriceUsd, quote.feeBps)),
         }
       : undefined
 
@@ -437,6 +446,11 @@ export function SwapPageClient({
           marketValue: executionQuote.provider,
           // Carry the real quote fee so the inline receipt matches the estimate and the permalink receipt instead of a hash-derived amount.
           platformFeeUsd: swapFeeUsd(executionQuote, inputPriceUsd, outputPriceUsd),
+          platformFeeTokens: swapFeeFigures(
+            executionQuote,
+            { symbol: inputAsset.symbol, priceUsd: inputPriceUsd },
+            { symbol: outputAsset.symbol, priceUsd: outputPriceUsd },
+          ).platformFeeTokens,
         },
       })
       setStage("success")
@@ -487,6 +501,7 @@ export function SwapPageClient({
   const unpricedForGuest =
     guest && Boolean(inputAssetId && outputAssetId) && Number(amount) > 0 && !(inputPriceUsd > 0 && outputPriceUsd > 0)
   const quoteFailed = quoteState === "error" || quoteState === "unsupported" || unpricedForGuest
+  const swapFeeBps = pairSwapFeeBps(inputAsset?.symbol, outputAsset?.symbol, frontendFeeBps("swap"))
   // Buy and the quote line hold steady while the next quote loads: never "0", never a vanishing row.
   const steady = useSteadySwapDisplay({
     pairKey: inputAssetId && outputAssetId ? `${inputAssetId}>${outputAssetId}` : null,
@@ -497,7 +512,7 @@ export function SwapPageClient({
     inputPriceUsd,
     outputPriceUsd,
     preview: previewUi,
-    feeBps: pairSwapFeeBps(inputAsset?.symbol, outputAsset?.symbol, frontendFeeBps("swap")),
+    feeBps: swapFeeBps,
   })
   const steadyOutput = steady.outputAmount
   const fallbackConversion =
@@ -526,7 +541,7 @@ export function SwapPageClient({
     quoteState,
     quoteReady: Boolean(quote && previewUi),
     priceImpactPct: quote ? priceImpactPct : 0,
-    actionLabel: t("Review"),
+    actionLabel: actionVerbLabel(t("Swap"), validation.valid && inputAsset ? formatActionAmount(validation.amount, inputAsset.symbol, 4) : null),
     onReview: () => {
       if (previewUi) setStage("review")
     },
@@ -645,7 +660,7 @@ export function SwapPageClient({
               onOpenAssetPicker={() => setPickerSide("output")}
               fiatLabel={
                 steady.outputAmount !== null
-                  ? exact(steady.outputAmount * outputPriceUsd)
+                  ? exact(swapBuyValueUsd(steady.outputAmount, outputPriceUsd, quoteAmount, inputPriceUsd, swapFeeBps))
                   : quoteFailed
                     ? ""
                     : exact(0)
@@ -697,7 +712,15 @@ export function SwapPageClient({
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
               <ActionCostLine
                 conversion={fallbackConversion}
-                fee={quote ? feeUsdLabel(swapFeeUsd(quote, inputPriceUsd, outputPriceUsd)) : null}
+                fee={
+                  quote && inputAsset && outputAsset
+                    ? swapFeeLabel(
+                        quote,
+                        { symbol: inputAsset.symbol, priceUsd: inputPriceUsd },
+                        { symbol: outputAsset.symbol, priceUsd: outputPriceUsd },
+                      )
+                    : null
+                }
                 cost={gasCostLabel}
               />
             </div>

@@ -47,9 +47,10 @@ function renderSwap(requests: Request[]) {
 }
 
 async function openReview() {
-  // The button turns into the swap itself ("Swap 1 ETH") once the quote is in.
+  // The button names the swap itself ("Swap 1.00 ETH") once the quote is in, as every action names its own.
   const review = screen.getByTestId("action-footer-primary")
   await waitFor(() => expect(review).toHaveAttribute("data-look", "ready"))
+  expect(review).toHaveTextContent(/^Swap 1\.00 ETH$/)
   fireEvent.click(review)
   const stage = await screen.findByTestId("action-review-stage")
   // Max slippage is one of the two longer rows, shown flat with no "Show more".

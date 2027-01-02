@@ -260,9 +260,84 @@ export const awardFee = internalMutation({
 });
 
 export const awardQuest = internalMutation({
-  args: { wallet: v.string(), kind: v.string() },
-  handler: async (ctx, { wallet, kind }) => awardQuestForIntent(ctx, wallet, kind, Date.now()),
+  args: { wallet: v.string(), kind: v.string(), at: v.optional(v.number()) },
+  handler: async (ctx, { wallet, kind, at }) => awardQuestForIntent(ctx, wallet, kind, at ?? Date.now()),
 });
+
+/** Intents read per page when closed intents are checked again for their quest. */
+const RECHECK_PAGE = 100;
+
+/**
+ * A page of a chain's closed, successful intents of a kind that earns a quest, whose wallet has not earned that quest:
+ * one tracked before a rule counted it (a swap or a stake in a batch the wallet sent to itself) stays unearned, as
+ * nothing reads a closed intent again.
+ */
+export const unearnedQuestIntents = internalQuery({
+  args: { chainId: v.number(), cursor: v.union(v.string(), v.null()) },
+  handler: async (ctx, { chainId, cursor }) => {
+    const page = await ctx.db
+      .query("intents")
+      .withIndex("by_open", (q) => q.eq("chainId", chainId).eq("open", false))
+      .paginate({ cursor, numItems: RECHECK_PAGE });
+    const rows: { wallet: string; kind: string; txHash: string; at: number }[] = [];
+    for (const i of page.page) {
+      if (!Object.hasOwn(QUEST_OF_INTENT_KIND, i.kind) || (i.status !== "confirmed" && i.status !== "indexed")) continue;
+      const key = `quest:${QUEST_OF_INTENT_KIND[i.kind]}`;
+      const earned = await ctx.db.query("rewardEvents").withIndex("by_wallet_key", (q) => q.eq("wallet", i.wallet).eq("key", key)).unique();
+      if (!earned) rows.push({ wallet: i.wallet, kind: i.kind, txHash: i.txHash, at: i.submittedAt });
+    }
+    return { rows, cursor: page.continueCursor, done: page.isDone };
+  },
+});
+
+/**
+ * Reads each closed intent `unearnedQuestIntents` finds again, by the rules the tracker applies today, and credits the
+ * quests they earn, page by page. Run once per chain after a change to those rules; awards are unique, so a second run
+ * credits nothing twice.
+ */
+export const recheckQuests = internalAction({
+  args: { chainId: v.number(), cursor: v.optional(v.union(v.string(), v.null())) },
+  handler: async (ctx, { chainId, cursor }): Promise<{ credited: number; done: boolean }> => {
+    const { deployment } = await ctx.runQuery(internal.ingest.apply.state, { chainId });
+    if (!deployment) return { credited: 0, done: true };
+    const page = await ctx.runQuery(internal.intents.unearnedQuestIntents, { chainId, cursor: cursor ?? null });
+    const client = rpcClient(chainId);
+    const earned = new Set<string>();
+    for (const i of page.rows) {
+      const quest = `${i.wallet}:${QUEST_OF_INTENT_KIND[i.kind]}`;
+      if (earned.has(quest)) continue;
+      try {
+        const receipt = await client.getTransactionReceipt({ hash: i.txHash as `0x${string}` });
+        if (receipt.status !== "success") continue;
+        if (await earnsQuest(client, deployment, i, receipt.from.toLowerCase(), receipt.logs)) {
+          await ctx.runMutation(internal.intents.awardQuest, { wallet: i.wallet, kind: i.kind, at: i.at });
+          earned.add(quest);
+        }
+      } catch (e) {
+        console.error(`quest recheck ${chainId} ${i.txHash}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    if (!page.done) await ctx.scheduler.runAfter(0, internal.intents.recheckQuests, { chainId, cursor: page.cursor });
+    return { credited: earned.size, done: page.done };
+  },
+});
+
+/**
+ * Whether a successful transaction earns the quest of its intent's kind: the router's fee names the wallet and the
+ * call, or the wallet's own transaction made that call (a swap in a batch it sent to itself included).
+ */
+async function earnsQuest(
+  client: ReturnType<typeof rpcClient>,
+  deployment: Parameters<typeof isQuestFee>[0],
+  i: { wallet: string; kind: string; txHash: string },
+  sender: string | undefined,
+  logs: readonly ReceiptLog[],
+): Promise<boolean> {
+  if (isQuestFee(deployment, i.kind, i.wallet, logs)) return true;
+  if (sender !== i.wallet) return false;
+  const call = await client.getTransaction({ hash: i.txHash as `0x${string}` });
+  return isQuestCall(deployment, i.kind, call, logs) || (i.kind === "swap" && isBatchedSwap(deployment, i.wallet, call, logs));
+}
 
 /** One tracker run for a chain: reads the receipt, the canonical hash of the stored block and finality per open intent. */
 export const track = internalAction({
@@ -362,10 +437,7 @@ async function trackOnce(ctx: ActionCtx, chainId: number, intents: readonly Open
     // through a bundler, and counts by the events of the contracts it called.
     if (credit && deployment && Object.hasOwn(QUEST_OF_INTENT_KIND, i.kind)) {
       try {
-        const stated = isQuestFee(deployment, i.kind, i.wallet, logs);
-        const call = !stated && sender === i.wallet ? await client.getTransaction({ hash: i.txHash as `0x${string}` }) : null;
-        const called = call !== null && (isQuestCall(deployment, i.kind, call, logs) || (i.kind === "swap" && isBatchedSwap(deployment, i.wallet, call, logs)));
-        if (stated || called) await ctx.runMutation(internal.intents.awardQuest, { wallet: i.wallet, kind: i.kind });
+        if (await earnsQuest(client, deployment, i, sender, logs)) await ctx.runMutation(internal.intents.awardQuest, { wallet: i.wallet, kind: i.kind });
       } catch (e) {
         console.error(`quest ${chainId} ${i.txHash}: ${e instanceof Error ? e.message : String(e)}`);
       }

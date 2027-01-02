@@ -319,6 +319,26 @@ describe("the wallet's LPs (Ask AI said there were none)", () => {
     expect(routeAskAITurn(prompt).tools).toEqual(["read_activity"])
   })
 
+  // One transaction named by when or what is read from the Activity, never taken as a new request.
+  it.each([
+    "hey, I made a transaction at 2 a.m. Can you show me what was that transaction about?",
+    "What was the swap I did yesterday?",
+    "I swapped 100 USDC to GHO last night, what was the fee?",
+    "I borrowed GHO this morning, how much was it?",
+    "what did this transaction do 0x5c504ed432cb51138bcf09aa5e8a410dd4a1e204ef84bfed1be16dfba1b22060",
+    "I sent a transaction earlier and it shows as done, what was it?",
+  ])("reads the Activity for one transaction: '%s'", (prompt) => {
+    expect(routeAskAITurn(prompt).tools).toEqual(["read_activity"])
+  })
+
+  it.each([
+    ["Swap 100 USDC to GHO", ["propose_swap"]],
+    ["I want to borrow 50 GHO", ["propose_action"]],
+    ["What is a transaction fee?", ["search_avana_knowledge"]],
+  ])("still sends '%s' to %j", (prompt, tools) => {
+    expect(routeAskAITurn(prompt).tools).toEqual(tools)
+  })
+
   it("gives the model the loop, the stake and the LPs, and never reads 'still loading' as none", () => {
     const context = compactPortfolioContext(sandboxPortfolio(holder)) as Record<string, unknown>
     expect(context.loops).toEqual([expect.objectContaining({ pair: "Stable Loop · USDC / USDT", debtUsd: 1_979 })])

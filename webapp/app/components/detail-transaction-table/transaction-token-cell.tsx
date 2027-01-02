@@ -16,6 +16,8 @@ import {
   type TransactionPriceContext,
 } from "@/app/lib/detail-page/transaction-display"
 import { plainFigure } from "@/app/lib/currency/locale-digits"
+import { formatTokenAmount } from "@/app/lib/format"
+import { useCompactNumbers } from "@/app/lib/settings/app-settings"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 
 const AMOUNT_CLASS = "min-w-0 font-data text-[14px] font-normal tabular-nums tracking-normal text-foreground"
@@ -32,6 +34,16 @@ function useTransactionPriceContext(context: Record<string, string> = {}): Trans
     }),
     [getLivePriceUsd, token0Weight, token1Weight],
   )
+}
+
+/**
+ * A token amount under the viewer's Compact numbers setting, as the row's value beside it is: from 1,000 it shortens
+ * ("1.00K"), below it stays whole. A label that is not one plain amount is left as it is.
+ */
+export function compactTokenLabel(amount: string, compactNumbers: boolean): string {
+  if (!compactNumbers) return amount
+  const quantity = Number(plainFigure(amount.trim()))
+  return Number.isFinite(quantity) && Math.abs(quantity) >= 1_000 ? formatTokenAmount(quantity, undefined, { compact: true }) : amount
 }
 
 /** A phone table's figure (the Activity History's value): right-aligned and in the foreground below sm. */
@@ -99,6 +111,7 @@ export function TransactionTokenCell({
   /** The page title's pair: a row's pair of the same two tokens is written in this order. */
   pairOrder?: readonly [string, string] | null
 }) {
+  const compactNumbers = useCompactNumbers()
   if (row.lpPair && row.tokenSymbol && row.tokenSymbolSecondary) {
     const [token0, token1] = orderPair([row.tokenSymbol, row.tokenSymbolSecondary], pairOrder)
     return <LpPairWithIcons token0={token0} token1={token1} />
@@ -112,7 +125,7 @@ export function TransactionTokenCell({
   if (!token || !token.amount || token.amount === "—" || token.symbol === "USD") return <EmptyAlign />
   if (compactAmount) return <CompactTokenAmountWithIcon symbol={token.symbol} amount={token.amount} />
 
-  return <TokenAmountWithIcon symbol={token.symbol} amount={`${token.amount} ${token.symbol}`} />
+  return <TokenAmountWithIcon symbol={token.symbol} amount={`${compactTokenLabel(token.amount, compactNumbers)} ${token.symbol}`} />
 }
 
 export function TransactionPoolTokenCell({
@@ -128,12 +141,13 @@ export function TransactionPoolTokenCell({
   token1Symbol: string
   priceContext?: TransactionPriceContext
 }) {
+  const compactNumbers = useCompactNumbers()
   const { token0Amount, token1Amount } = resolvePoolTokenAmounts(row, token0Symbol, token1Symbol, priceContext)
   const amount = leg === "token0" ? token0Amount : token1Amount
   const symbol = leg === "token0" ? token0Symbol : token1Symbol
 
   if (!amount || amount === "—") return <EmptyAlign />
-  return <TokenAmountWithIcon symbol={symbol} amount={amount} />
+  return <TokenAmountWithIcon symbol={symbol} amount={compactTokenLabel(amount, compactNumbers)} />
 }
 
 export function TransactionUsdCell({

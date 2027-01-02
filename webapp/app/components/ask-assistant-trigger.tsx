@@ -29,11 +29,6 @@ export function AskAssistantTrigger({
     }
     const query = searchParams.toString()
     const returnHref = `${pathname}${query ? `?${query}` : ""}`
-    try {
-      sessionStorage.setItem("avana:ask-ai-opened-from", returnHref)
-    } catch {
-      // private mode / blocked storage — close still falls back to router.push
-    }
     triggerPageLoading()
     router.push(askAIHref(returnHref))
   }

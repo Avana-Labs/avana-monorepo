@@ -85,8 +85,11 @@ function positionRows(preview: TransactionPreview, position: PositionYield | und
   if (!position) return [balance]
   const moved = (key: "collateralValueUsd6" | "totalBorrowedUsd6") =>
     fixedToNumber(preview.after[key] - preview.before[key], 6)
+  // The LP a pledge brings in already earns its fee APY in the wallet: "before" counts it there, so a first pledge
+  // starts from the LP's own rate, never from 0%.
+  const pledged = Math.max(0, moved("collateralValueUsd6"))
   const earns = {
-    before: position.earnsUsd - position.costsUsd,
+    before: position.earnsUsd + pledged * position.collateralApy - position.costsUsd,
     after:
       position.earnsUsd +
       moved("collateralValueUsd6") * position.collateralApy -
@@ -94,7 +97,7 @@ function positionRows(preview: TransactionPreview, position: PositionYield | und
   }
   // On the collateral, as Portfolio states the position's net: one base on both sides, so the next visit's "before" is this "after".
   const capital = {
-    before: fixedToNumber(preview.before.collateralValueUsd6, 6),
+    before: fixedToNumber(preview.before.collateralValueUsd6, 6) + pledged,
     after: fixedToNumber(preview.after.collateralValueUsd6, 6),
   }
   const apy = (side: "before" | "after") => (capital[side] > 0.005 ? (earns[side] / capital[side]) * 100 : 0)
@@ -118,7 +121,8 @@ function liquidationPriceRow(preview: TransactionPreview, healthBefore: number, 
       : "—"
   const before = at("before", healthBefore)
   const after = at("after", healthAfter)
-  return { id: "liq-price", label: "Liquidation price", value: `${before} → ${after}`, before, after }
+  // The collateral's value at a health factor of 1, not a token price: it reads "Liquidates at", as the app's other liquidation figures do.
+  return { id: "liq-price", label: "Liquidates at", value: `${before} → ${after}`, before, after }
 }
 
 function borrowingPowerRow(preview: TransactionPreview): ActionMetricRow {
@@ -146,6 +150,7 @@ function safeBorrowingPowerUsd(preview: TransactionPreview, side: "before" | "af
     debtUsd: fixedToNumber(snapshot.totalBorrowedUsd6, 6),
     borrowPowerUsd: borrowingPowerUsd(preview, side),
     liquidityUsd: null,
+    collateralUsd: fixedToNumber(snapshot.collateralValueUsd6, 6),
   }).safeUsd
 }
 
@@ -231,6 +236,7 @@ export function mapBorrowTransactionPreviewToActionUi(
     debtUsd: debtBefore,
     borrowPowerUsd: borrowPowerCapUsd,
     liquidityUsd,
+    collateralUsd: fixedToNumber((options.pledging ? preview.after : preview.before).collateralValueUsd6, 6),
   })
   const maxBorrowUsd = limits.safeUsd
   const zone = borrowRiskZone(options.amountUsd, limits)

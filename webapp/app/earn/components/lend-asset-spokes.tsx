@@ -13,6 +13,7 @@ import {
   repayDebtHref,
   swapFromHref,
   useDetailWalletBalances,
+  type DetailWalletBalances,
 } from "@/app/borrow/_detail/ui/detail-wallet-balances"
 import {
   DesktopTableSurface,
@@ -231,17 +232,19 @@ function AssetRowView({
   delay,
   onDeposit,
   phoneFigure,
+  wallet,
 }: {
   row: AssetRow
   index: number
   delay: number
   onDeposit?: (marketId: string) => void
   phoneFigure: EarnPhoneFigure
+  /** The wallet its list read once: rows never each read it again. */
+  wallet: DetailWalletBalances
 }) {
   const { t } = useTranslation()
   const { ctx } = useCurrency()
   const router = useRouter()
-  const wallet = useDetailWalletBalances()
   const marketId = "marketId" in row && typeof row.marketId === "string" ? row.marketId : row.symbol.toLowerCase()
   const detailHref = knownMarketHref("earn", marketId) ?? row.href ?? marketHref("earn", marketId)
   const amounts = useRowTokenAmounts(row)
@@ -626,6 +629,7 @@ const AssetSection = memo(function AssetSection({
                   delay={index * 40}
                   onDeposit={onDeposit}
                   phoneFigure={phoneFigure}
+                  wallet={wallet}
                 />
               ))
             ) : (

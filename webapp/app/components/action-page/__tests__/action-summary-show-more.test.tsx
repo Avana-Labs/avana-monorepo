@@ -105,7 +105,7 @@ describe("Borrow summaries", () => {
       { symbol: "USDC", priceUsd: 1, marketLabel: market, ratePct: 5, balanceLabel: "Available", balanceUsd: 74_243, maxBorrowUsd: 74_243, amountUsd: 10_000 },
     )
     expectSummary(actionSummaryRows(withNetwork(preview)), {
-      rows: ["Borrowing power", "Net balance", "Health factor", "Liquidation price", "Total debt", "You receive", "Borrow APY", "Market", "LTV", "Net collateral", "Avana fee", "Network Fee"],
+      rows: ["Borrowing power", "Net balance", "Health factor", "Liquidates at", "Total debt", "You receive", "Borrow APY", "Market", "LTV", "Net collateral", "Avana fee", "Network Fee"],
       more: ["Borrow APY", "Market", "LTV", "Net collateral"],
     })
   })

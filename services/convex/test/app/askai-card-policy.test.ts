@@ -23,6 +23,12 @@ describe("portfolioCardFor", () => {
     "What's in my portfolio?",
     "What do I hold?",
     "Analyze my positions",
+    // A rundown of every position written out took 22 s beside 2 to 5 s for the rest: the table holds them.
+    "Explain my positions",
+    "Summarize my portfolio",
+    "Walk me through my positions",
+    "Explique mes positions",
+    "Explica mis posiciones",
   ])("shows the table: %s", (question) => {
     expect(portfolioCardFor(question)).toEqual({ show: true })
   })

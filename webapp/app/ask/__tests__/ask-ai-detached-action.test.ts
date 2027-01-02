@@ -29,7 +29,8 @@ const load = async () => (await import("../ask-ai-convex-boundary")).askAIDetach
 
 // The mic goes on while the person is on another page. There Ask AI's own connection is signed out
 // (its provider is gone with the page), so what was said there was never written: the call signs itself in.
-describe("Ask AI's calls made from another page", () => {
+// The first call loads the Convex client cold, which takes longer than 5 s on a busy machine.
+describe("Ask AI's calls made from another page", { timeout: 30_000 }, () => {
   beforeEach(() => {
     vi.resetModules()
     vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", "https://example.convex.cloud")

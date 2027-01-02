@@ -8,6 +8,8 @@ type LendMarketMeta = {
 
 function lendCategoryLabel(symbol: string): string {
   const id = categorizeMarket(symbol)
+  // A dollar or euro token is a stablecoin, as Earn's rows name it: "Forex Based" read as a currency-trading market.
+  if (id === "forex") return "Stablecoin"
   return CATEGORY_CHIPS.lend.find((chip) => chip.id === id)?.label ?? id
 }
 

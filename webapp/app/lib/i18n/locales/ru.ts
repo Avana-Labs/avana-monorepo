@@ -1293,7 +1293,7 @@ const dict: TranslationDictionary = {
   "Total coverage": "Общее покрытие",
   "Total user-staked capital available to absorb losses for this asset.":
     "Общий капитал, застейканный пользователями и доступный для поглощения убытков этого актива.",
-  Unstake: "Вывести из стейкинга",
+  Unstake: "Вывести",
   "Unstake window": "Окно вывода",
   "Weighted APY": "Взвешенный APY",
   "Withdrawal ready": "Готово к выводу",
@@ -1911,7 +1911,7 @@ const dict: TranslationDictionary = {
   "Cooldown status": "Статус кулдауна",
   "Recorded deficit, all reserves": "Зафиксированный дефицит, все резервы",
   "{symbol} reserve deficit": "Дефицит резерва {symbol}",
-  "Ready to unstake": "Можно вывести из стейкинга",
+  "Ready to unstake": "Можно вывести",
   "Stake inside an open unstake window. You can unstake it now.": "Стейк в открытом окне вывода. Вы можете вывести его сейчас.",
   "Cooldown ends in": "Кулдаун закончится через",
   "Unstake in {time}": "Вывод через {time}",

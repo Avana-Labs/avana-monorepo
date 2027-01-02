@@ -139,9 +139,9 @@ class SandboxConvexClient {
     return sandboxAction(getFunctionName(action), args ?? {})
   }
 
-  /** The Sandbox wallet is always signed in: there is no token to fetch. */
+  /** The Sandbox wallet is always signed in: there is no token to fetch. Said in a background render, so the page under it never has to finish drawing at once. */
   setAuth(_fetchToken: unknown, onChange?: (isAuthenticated: boolean) => void) {
-    onChange?.(true)
+    startTransition(() => onChange?.(true))
   }
 
   clearAuth() {}

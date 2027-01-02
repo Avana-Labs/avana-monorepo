@@ -7,6 +7,7 @@ import { v } from "convex/values";
 import { storedPreferenceFields } from "./lib/preferences.ts";
 import { pageMarketsValidator, sandboxSnapshotValidator } from "./lib/askAI/sandboxSnapshot.ts";
 import { pageChartValidator } from "./lib/askAI/utilizationChart.ts";
+import { askerValidator } from "./lib/askAI/personalTouch.ts";
 
 const address = v.string();
 const hex = v.string();
@@ -1352,6 +1353,8 @@ export default defineSchema({
     memory: v.optional(v.boolean()),
     imageStorageIds: v.optional(v.array(v.id("_storage"))),
     timeZone: v.optional(v.string()),
+    /** The tab's language, currency, region and whether a name is set, for Ask AI's offer to switch and its name ask (lib/askAI/personalTouch.ts). */
+    asker: v.optional(askerValidator),
     failureCode: v.optional(v.literal("ASK_AI_NOT_CONFIGURED")),
     /** What the person picked with "@" in the input (lib/askAI/mentions.ts). */
     mentions: v.optional(
@@ -1389,6 +1392,12 @@ export default defineSchema({
     .index("by_owner_status_created", ["ownerSubject", "status", "createdAt"])
     .searchIndex("search_prompt", { searchField: "prompt", filterFields: ["ownerSubject"] })
     .index("by_wallet", ["wallet", "createdAt"]),
+
+  /** Who would rather not give Ask AI a name: it never asks them again. Keyed by the wallet, or the asker where none is signed in. */
+  askAIPersonal: defineTable({
+    who: v.string(),
+    nameDeclinedAt: v.number(),
+  }).index("by_who", ["who"]),
 
   askAITurnSnapshots: defineTable({
     turnId: v.id("askAITurns"),

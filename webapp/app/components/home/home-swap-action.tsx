@@ -36,10 +36,11 @@ import { useSteadySwapDisplay } from "@/app/lib/swap-system/use-steady-swap-disp
 import { ACTION_INSET_CLASS } from "@/app/components/action-page/action-surface-tokens"
 import { shownPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
-import { sendsTransaction, useEthShortfall, useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
+import { sendsTransaction, useEthShortfall, useLiveGasUnits, useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
 import { useSwapWalletSteps } from "@/app/lib/swap-system/use-swap-wallet-steps"
-import { feeUsdLabel } from "@/app/lib/action-system/wallet-flow"
 import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
+import { actionVerbLabel } from "@/app/lib/action-system/main-button"
+import { formatActionAmount } from "@/app/lib/action-system/formatters"
 import {
   estimatedSwapFeeUsd,
   pairSwapFeeBps,
@@ -48,6 +49,9 @@ import {
   quoteStateOf,
   slippageValueLabel,
   swapButtonState,
+  swapBuyValueUsd,
+  swapFeeFigures,
+  swapFeeLabel,
   swapFeeUsd,
   swapNetworkCostLabel,
   swapRestrictionLabel,
@@ -230,10 +234,14 @@ export function HomeSwapAction({
   const quote = current?.quote ?? null
   const walletSteps = useSwapWalletSteps(swap ?? {}, quote)
   // The gas comes in en-US digits ("~ $0.24"); it takes the viewer's, as the fee beside it does ("$0,00 · ~ $0,24").
-  const gasCostLabelEn = useNetworkCostLabel("swap", { walletSteps })
+  // The gas the review reads for this quote's calls, live and shared with it, so the form and the review show one estimate.
+  const estimateNetworkGas = swap?.estimateNetworkGas
+  const liveGas = useMemo(() => (estimateNetworkGas && quote ? () => estimateNetworkGas(quote) : undefined), [estimateNetworkGas, quote])
+  const liveGasUnits = useLiveGasUnits(liveGas)
+  const gasCostLabelEn = useNetworkCostLabel("swap", { walletSteps, liveGasUnits })
   // Too little ETH for the swap's gas (plus the ETH it sells): the button reads "Insufficient ETH" and opens no wallet.
   const swapEthValue = inputAsset?.isNative && quoteAmount !== null ? quoteAmount : 0
-  const gasShort = useEthShortfall(quote && sendsTransaction(walletSteps) ? "swap" : undefined, { walletSteps, ethValue: swapEthValue })
+  const gasShort = useEthShortfall(quote && sendsTransaction(walletSteps) ? "swap" : undefined, { walletSteps, ethValue: swapEthValue, liveGasUnits })
   const gasCostLabel = gasCostLabelEn ? localizeFigureLabel(gasCostLabelEn) : gasCostLabelEn
   const quoteReviewable = Boolean(current && !current.indicative)
   const priceImpactPct = quote ? shownPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
@@ -313,9 +321,6 @@ export function HomeSwapAction({
     if (stage === "review" || stage === "error") setStage("configure")
   }, [amount, autoSlippage, inputAssetId, outputAssetId, slippageBps])
 
-  // The review reads the gas of the calls this quote sends, live (network-cost.ts), once it opens.
-  const estimateNetworkGas = swap?.estimateNetworkGas
-  const liveGas = useMemo(() => (estimateNetworkGas && quote ? () => estimateNetworkGas(quote) : undefined), [estimateNetworkGas, quote])
   const previewUi = useMemo<ActionPreviewUi | null>(() => {
     if (!swap || !quote || !validation.valid || !inputAsset || !outputAsset) return null
     const approvalRequired = swap.requiresApproval(inputAsset.id, validation.amount)
@@ -359,7 +364,11 @@ export function HomeSwapAction({
           priority: "detail",
         },
       ],
-      platformFeeLabel: feeUsdLabel(swapFeeUsd(quote, inputPriceUsd, outputPriceUsd)),
+      platformFeeLabel: swapFeeLabel(
+        quote,
+        { symbol: inputAsset.symbol, priceUsd: inputPriceUsd },
+        { symbol: outputAsset.symbol, priceUsd: outputPriceUsd },
+      ),
       networkCostLabel: (() => {
         // A quote that states no cost (Uniswap on Sepolia) shows the chain's gas for a swap, as every action does.
         const stated = swapNetworkCostLabel(quote, inputPriceUsd, exact)
@@ -470,6 +479,11 @@ export function HomeSwapAction({
           marketValue: quote.provider,
           // Carry the real quote fee so the inline receipt matches the estimate and the permalink receipt instead of a hash-derived amount.
           platformFeeUsd: swapFeeUsd(quote, inputPriceUsd, outputPriceUsd),
+          platformFeeTokens: swapFeeFigures(
+            quote,
+            { symbol: inputAsset.symbol, priceUsd: inputPriceUsd },
+            { symbol: outputAsset.symbol, priceUsd: outputPriceUsd },
+          ).platformFeeTokens,
         },
       })
       setStage("success")
@@ -553,7 +567,15 @@ export function HomeSwapAction({
   const estimatedFeeUsd = quote
     ? swapFeeUsd(quote, inputPriceUsd, outputPriceUsd)
     : estimatedSwapFeeUsd((outputAmount ?? 0) / (1 - swapFeeBps / 10_000), outputPriceUsd, swapFeeBps)
-  const fallbackFeeLabel = Number.isFinite(estimatedFeeUsd) ? feeUsdLabel(estimatedFeeUsd) : null
+  // In the token it is taken in, as the quote's fee reads: the tokens bought before a quote lands.
+  const fallbackFeeLabel =
+    Number.isFinite(estimatedFeeUsd) && outputAsset
+      ? swapFeeLabel(
+          quote ?? { feeAmount: ((outputAmount ?? 0) / (1 - swapFeeBps / 10_000)) * (swapFeeBps / 10_000), feeInOutput: true },
+          { symbol: inputAsset?.symbol ?? "", priceUsd: inputPriceUsd },
+          { symbol: outputAsset.symbol, priceUsd: outputPriceUsd },
+        )
+      : null
 
   const restriction =
     !guest &&
@@ -577,7 +599,7 @@ export function HomeSwapAction({
     quoteState,
     quoteReady: quoteReviewable && validation.valid,
     priceImpactPct: quoteReviewable ? priceImpactPct : 0,
-    actionLabel: t("Review"),
+    actionLabel: actionVerbLabel(t("Swap"), validation.valid && inputAsset ? formatActionAmount(validation.amount, inputAsset.symbol, 4) : null),
     onReview: () => {
       if (previewUi) {
         setReviewPreviewUi(previewUi)
@@ -618,7 +640,7 @@ export function HomeSwapAction({
                   label: t("Buy"),
                   amount: formatQuoteAmount(quote.estimatedOutputAmount),
                   assetSymbol: outputAsset.symbol,
-                  approxUsdLabel: exact(quote.estimatedOutputAmount * outputPriceUsd),
+                  approxUsdLabel: exact(swapBuyValueUsd(quote.estimatedOutputAmount, outputPriceUsd, quote.inputAmount, inputPriceUsd, quote.feeBps)),
                 }
               : undefined
           }
@@ -699,7 +721,7 @@ export function HomeSwapAction({
                     ? quoteFailed
                       ? ""
                       : exact(0)
-                    : exact(outputAmount * outputPriceUsd)
+                    : exact(swapBuyValueUsd(outputAmount, outputPriceUsd, quoteAmount, inputPriceUsd, swapFeeBps))
                 }
                 readOnly
                 aside={

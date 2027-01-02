@@ -4,6 +4,7 @@ import { Check, CircleAlert } from "lucide-react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { PageCloseButton } from "@/app/components/page-close-button"
 import { canFocusTypingOnOpen } from "@/app/lib/ui/typing-focus"
 import { formatDate } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -57,16 +58,16 @@ function Failed({ children }: { children: ReactNode }) {
   )
 }
 
-function Title({ title, children }: { title: string; children: ReactNode }) {
+function Title({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
   return (
-    <DialogHeader>
+    <DialogHeader className={className}>
       <DialogTitle>{title}</DialogTitle>
       <DialogDescription className="text-[13px] leading-5">{children}</DialogDescription>
     </DialogHeader>
   )
 }
 
-function ShareBody({ chat, actions }: { chat: AskAIChatRef; actions: AskAIChatDialogActions }) {
+function ShareBody({ chat, actions, onClose }: { chat: AskAIChatRef; actions: AskAIChatDialogActions; onClose: () => void }) {
   const { t } = useTranslation()
   const { busy, failed, run } = useRun()
   const [made, setMade] = useState<AskAIShareLink | null>(null)
@@ -77,7 +78,11 @@ function ShareBody({ chat, actions }: { chat: AskAIChatRef; actions: AskAIChatDi
   const url = link ? askAIShareUrl(link.token) : ""
   return (
     <>
-      <Title title={t("Share chat")}>{t("Anyone with the link can read this chat up to now, amounts included.")}</Title>
+      <PageCloseButton onClick={onClose} className="absolute end-2 top-2 z-20 mr-0 md:end-3 md:top-3" />
+      {/* Room at the side for the close button. */}
+      <Title title={t("Share chat")} className="px-8 sm:ps-0">
+        {t("Anyone with the link can read this chat up to now, amounts included.")}
+      </Title>
       <p className="text-center text-[13px] leading-5 text-muted-foreground sm:text-left">
         {t("Your wallet address, files and cards are not shown. New messages stay out until you update the link.")}
       </p>
@@ -224,7 +229,7 @@ export function AskAIChatDialogs({
       }}
     >
       <DialogContent className="w-[calc(100vw-24px)] max-w-[420px]" data-testid="ask-ai-chat-dialog">
-        {shown?.kind === "share" ? <ShareBody key={shown.chat.threadId} chat={shown.chat} actions={actions} /> : null}
+        {shown?.kind === "share" ? <ShareBody key={shown.chat.threadId} chat={shown.chat} actions={actions} onClose={onClose} /> : null}
         {shown?.kind === "delete" ? <DeleteBody chat={shown.chat} actions={actions} onClose={onClose} /> : null}
         {shown?.kind === "project" ? <NewProjectBody chat={shown.chat} actions={actions} onClose={onClose} /> : null}
       </DialogContent>

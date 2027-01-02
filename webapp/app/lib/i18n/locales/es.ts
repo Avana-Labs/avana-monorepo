@@ -119,7 +119,7 @@ const dict: TranslationDictionary = {
   "Earning rewards": "Ganando recompensas",
   "Your stake keeps earning Aave's interest on the asset, and staking rewards come on top. Rewards rise as total stake nears the reserve's staking target and ease off above it, so the Reward APY changes with stake. Claim your rewards at any time.": "Tu stake sigue generando el interés de Aave sobre el activo, y las recompensas de staking se suman. Las recompensas suben a medida que el stake total se acerca al objetivo de staking de la reserva y bajan por encima de él, así que el APY de recompensas cambia con el stake. Reclama tus recompensas en cualquier momento.",
   "When the offset and the borrower's leftover don't cover a deficit, the reserve's stake is slashed for the rest. Every staker in that reserve loses the same percentage, including stake in cooldown, and other reserves are not touched. Any deficit the stake cannot cover stays recorded on Aave's Hub.": "Cuando el offset y lo que le queda al prestatario no cubren un déficit, el stake de la reserva sufre slashing por el resto. Cada staker de esa reserva pierde el mismo porcentaje, incluido el stake en cooldown, y las demás reservas no se tocan. Cualquier déficit que el stake no pueda cubrir queda registrado en el Hub de Aave.",
-  "Stake in umbrella": "Haz staking en Umbrella",
+  "Stake in umbrella": "Haz stake en Umbrella",
   "Stake, claim rewards, start cooldown, or unstake from the umbrella safety module.":
     "Haz stake, reclama recompensas, inicia el cooldown o retira del módulo de seguridad Umbrella.",
   "Umbrella cooldown": "Cooldown de Umbrella",
@@ -147,13 +147,13 @@ const dict: TranslationDictionary = {
   "No liquidity pools are listed yet.": "Todavía no hay fondos de liquidez listados.",
   "No rewards to claim": "No hay recompensas para reclamar",
   "Reward APY": "APY de recompensas",
-  "Staking target filled": "Objetivo de participación alcanzado",
+  "Staking target filled": "Objetivo de staking alcanzado",
   "Start a new cooldown when the current window has closed.":
     "Inicia otro cooldown cuando cierre la ventana actual.",
   "This coverage scope is inactive.": "Esta cobertura está inactiva.",
   "This stake protects the configured Hub asset and eligible borrowing Spokes. The offset pays before stakers absorb eligible losses.":
-    "Esta participación protege el activo del Hub configurado y los Spokes de préstamo elegibles. La reserva de compensación paga antes de que los participantes absorban pérdidas elegibles.",
-  "Total staked": "Total en participación",
+    "Este stake protege el activo del Hub configurado y los Spokes de préstamo elegibles. El offset paga antes de que los stakers absorban pérdidas elegibles.",
+  "Total staked": "Total en staking",
   "Umbrella portfolio summary": "Resumen del portafolio Umbrella",
   "Wallet data is unavailable. Retrying automatically.":
     "Los datos de la billetera no están disponibles. Se reintentará automáticamente.",
@@ -1377,7 +1377,7 @@ const dict: TranslationDictionary = {
     "Cantidad deseada de cobertura aportada por los usuarios para este activo.",
   "Estimated annual staking yield paid to stakers of this asset.":
     "Rendimiento anual estimado de staking pagado a los stakers de este activo.",
-  "In cooldown": "Enfriando",
+  "In cooldown": "En cooldown",
   "Isolated slashing": "Slashing aislado",
   "Module assets": "Activos del módulo",
   More: "Más",
@@ -1399,7 +1399,7 @@ const dict: TranslationDictionary = {
   "Total coverage": "Cobertura total",
   "Total user-staked capital available to absorb losses for this asset.":
     "Capital total en stake por los usuarios disponible para absorber pérdidas de este activo.",
-  Unstake: "Retirar stake",
+  Unstake: "Retirar",
   "Unstake window": "Ventana de retiro",
   "Weighted APY": "APY ponderado",
   "Withdrawal ready": "Listo para retirar",
@@ -2004,7 +2004,7 @@ const dict: TranslationDictionary = {
   "Cooldown status": "Estado del cooldown",
   "Recorded deficit, all reserves": "Déficit registrado, todas las reservas",
   "{symbol} reserve deficit": "Déficit de la reserva {symbol}",
-  "Ready to unstake": "Listo para retirar el stake",
+  "Ready to unstake": "Listo para retirar",
   "Stake inside an open unstake window. You can unstake it now.": "Stake dentro de una ventana de retiro abierta. Puedes retirarlo ahora.",
   "Cooldown ends in": "El cooldown termina en",
   "Unstake in {time}": "Retirar en {time}",
@@ -2873,7 +2873,7 @@ const dict: TranslationDictionary = {
   "Debt {percent} of collateral": "Deuda: {percent} del colateral",
   "Borrow limit {percent}": "Límite de préstamo {percent}",
   "Liquidation at {percent}": "Liquidación al {percent}",
-  "Fee APY": "APY de comisiones",
+  "Fee APY": "APY comisiones",
   "Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your collateral.": "Cada año ganas {earn} en comisiones y pagas {pay} en intereses: neto {net} sobre tu colateral.",
   "Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your deposit.": "Cada año ganas {earn} en comisiones y pagas {pay} en intereses: neto {net} sobre tu depósito.",
   "Each year you earn {earn} in fees, with no interest to pay.": "Cada año ganas {earn} en comisiones, sin intereses que pagar.",

@@ -268,6 +268,7 @@ function powerUsd(preview: LoopTransactionPreview, at: "before" | "after"): numb
     debtUsd: side.debtValueUsd,
     borrowPowerUsd: side.collateralValueUsd * preview.collateralFactor - side.debtValueUsd,
     liquidityUsd: null,
+    collateralUsd: side.collateralValueUsd,
   }).safeUsd
 }
 
@@ -307,8 +308,17 @@ export function mapLoopPreviewToActionUi(
       formatActionRatioPercent(preview.before.netApy),
       formatActionRatioPercent(preview.after.netApy),
     ),
-    // The number itself rides with the label: the bar never reads "3,15" (German) back as 315.
-    { ...metricValue("hf", t("Projected health factor"), formatActionHealthFactor(healthAfter), hfTone(healthAfter)), rawAfter: healthAfter },
+    // Before → after, as every action's health factor; the number itself rides with the label: the bar never reads "3,15" (German) back as 315.
+    {
+      ...metricBeforeAfter(
+        "hf",
+        t("Health factor"),
+        formatActionHealthFactor(hfNumber(preview.before.healthFactor)),
+        formatActionHealthFactor(healthAfter),
+        hfTone(healthAfter),
+      ),
+      rawAfter: healthAfter,
+    },
     ...loopSwapCostRows(preview, t),
     ...[
       metricBeforeAfter(
@@ -421,7 +431,8 @@ export function withLoopExistingPositionAmount(
       : {}),
     amountTitle: t(adding ? "Add collateral" : leadsWithDebt ? "Debt added" : "Total collateral"),
     amountLabel: exactUsd(amountUsd),
-    amountValue: debtTokens !== null ? fixedDigits(Math.floor(debtTokens * 100 + 1e-6) / 100, 2) : exactUsd(amountUsd),
+    // Rounded to the cent as the form's Debt box reads it (`formatTokenAmount`): a cut read 851.53 under a form's 851.54.
+    amountValue: debtTokens !== null ? fixedDigits(debtTokens, 2) : exactUsd(amountUsd),
     amountUsd,
     amountUsdLabel: formatActionApproxUsd(amountUsd),
   }

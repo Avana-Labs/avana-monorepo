@@ -39,6 +39,8 @@ const MAX_SERIES = 3
 const MAX_POINTS = 1_000
 const HEIGHT = 220
 const GUTTER = { right: 64, bottom: 26, top: 14 }
+/** Half a date label's width: a tick nearer an edge than this anchors its label at that edge. */
+const EDGE_LABEL_PX = 24
 
 const ASSET_COLORS: Record<string, string> = {
   ETH: "#627EEA",
@@ -166,6 +168,41 @@ export function loadPriceRange(
   return loading
 }
 
+/** The ranges whose axis reads days: their ticks fall on midnights, the same number of days apart. */
+const DAY_AXIS = new Set<AskAIPriceChartRange>(["7D", "30D", "90D"])
+const DAY_MS = 86_400_000
+
+/**
+ * Where the time axis is labelled: on a day axis, local midnights the same whole number of days apart, so the dates
+ * read evenly spaced; on any other, `count` times spread evenly from the first point to the last.
+ */
+export function timeTicks(min: number, max: number, count: number, byDay: boolean): number[] {
+  const even = () => Array.from({ length: count }, (_, i) => min + ((max - min) * i) / (count - 1))
+  if (!byDay || !(max > min)) return even()
+  const step = Math.max(1, Math.ceil((max - min) / DAY_MS / count))
+  const day = new Date(min)
+  day.setHours(0, 0, 0, 0)
+  if (day.getTime() < min) day.setDate(day.getDate() + 1)
+  const ticks: number[] = []
+  for (; day.getTime() <= max; day.setDate(day.getDate() + step)) ticks.push(day.getTime())
+  return ticks.length >= 2 ? ticks : even()
+}
+
+/**
+ * Each token's latest price among every range read for it: the readout shows the same price on every tab, whichever
+ * range's line happens to end a little earlier. The answer's own line goes first, so it keeps a tie.
+ */
+export function latestPrices(lines: ReadonlyArray<readonly AskAIPriceChartSeries[] | undefined>): Map<string, number> {
+  const latest = new Map<string, { t: number; v: number }>()
+  for (const series of lines)
+    for (const entry of series ?? []) {
+      const last = entry.points.at(-1)
+      const known = latest.get(entry.symbol)
+      if (last && (!known || last.t > known.t)) latest.set(entry.symbol, last)
+    }
+  return new Map([...latest].map(([symbol, point]) => [symbol, point.v]))
+}
+
 function signedPct(value: number | null): string {
   if (value == null || !Number.isFinite(value)) return "—"
   return `${value >= 0 ? "+" : "−"}${fixedDigits(Math.abs(value), 2)}%`
@@ -230,8 +267,7 @@ export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
   const yDomain = { min: rawMin - pad, max: rawMax + pad }
   const box: PlotBox = { left: 0, top: GUTTER.top, width: Math.max(1, width - GUTTER.right), height: HEIGHT - GUTTER.top - GUTTER.bottom }
   const yTicks = Array.from({ length: 4 }, (_, i) => yDomain.max - ((yDomain.max - yDomain.min) * (i + 0.5)) / 4)
-  const xTickCount = width < 480 ? 3 : 5
-  const xTicks = Array.from({ length: xTickCount }, (_, i) => time.min + ((time.max - time.min) * i) / (xTickCount - 1))
+  const xTicks = timeTicks(time.min, time.max, width < 480 ? 3 : 5, DAY_AXIS.has(range))
   // Whole dollars on the axis, except for assets under $10, which keep their cents.
   const formatY = (value: number) =>
     utilization
@@ -267,6 +303,11 @@ export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
     })
   }
 
+  // The latest price read at any range, for the readout while nothing is hovered.
+  const latest = latestPrices([
+    cleanPriceSeries(widget.series, utilization),
+    ...RANGE_TABS.map(([own]) => (own === widget.range || !read[own] ? undefined : cleanPriceSeries(read[own], utilization))),
+  ])
   const onMove = (event: PointerEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
     const x = ((event.clientX - rect.left) / Math.max(1, rect.width)) * width
@@ -277,7 +318,8 @@ export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
   const at = (index: number) => {
     const entry = series[index]!
     const points = entry.points.map((p) => ({ time: p.t, value: p.v, label: "" }))
-    const price = hoverTime == null ? entry.points.at(-1)!.v : (valueOnLine(points, hoverTime) ?? entry.points.at(-1)!.v)
+    const now = latest.get(entry.symbol) ?? entry.points.at(-1)!.v
+    const price = hoverTime == null ? now : (valueOnLine(points, hoverTime) ?? now)
     const first = entry.points[0]!.v
     return { price, changePct: ((price - first) / first) * 100, changePoints: price - first }
   }
@@ -463,17 +505,21 @@ export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
                   {formatY(value)}
                 </text>
               ))}
-              {xTicks.map((tick, index) => (
-                <text
-                  key={`x-${tick}`}
-                  x={scaleX(tick, time, box)}
-                  y={HEIGHT - 8}
-                  textAnchor={index === 0 ? "start" : index === xTicks.length - 1 ? "end" : "middle"}
-                  className="fill-muted-foreground font-data text-[12px] font-normal"
-                >
-                  {formatDate(new Date(tick), DATE_FORMAT[range] ?? DATE_FORMAT["30D"])}
-                </text>
-              ))}
+              {xTicks.map((tick) => {
+                const x = scaleX(tick, time, box)
+                return (
+                  <text
+                    key={`x-${tick}`}
+                    x={x}
+                    y={HEIGHT - 8}
+                    // A label at an edge keeps inside the chart.
+                    textAnchor={x < EDGE_LABEL_PX ? "start" : x > box.width - EDGE_LABEL_PX ? "end" : "middle"}
+                    className="fill-muted-foreground font-data text-[12px] font-normal"
+                  >
+                    {formatDate(new Date(tick), DATE_FORMAT[range] ?? DATE_FORMAT["30D"])}
+                  </text>
+                )
+              })}
             </g>
           </svg>
         </div>

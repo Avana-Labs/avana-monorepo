@@ -18,10 +18,11 @@ const state = vi.hoisted(() => ({
   session: null as unknown,
   mode: null as string | null,
   convex: undefined as unknown,
+  router: { push: vi.fn(), replace: vi.fn(), back: vi.fn() },
 }))
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  useRouter: () => state.router,
   usePathname: () => "/borrow/collateral/uni-v3-weth-usdc",
   useSearchParams: () => new URLSearchParams(),
 }))
@@ -141,6 +142,7 @@ beforeEach(() => {
   state.mode = null
   state.convex = { query: listing }
   listing.mockClear()
+  state.router = { push: vi.fn(), replace: vi.fn(), back: vi.fn() }
 })
 afterEach(() => {
   cleanup()
@@ -197,6 +199,21 @@ describe("Remove collateral", () => {
     await act(async () => undefined)
 
     expect(screen.getByTestId("action-leverage-thumb")).toHaveTextContent("0%")
+  })
+})
+
+// A pool page's Collect tab with nothing pledged offered "Pledge LP", as if pledging were what Collect does.
+describe("Collect with nothing pledged", () => {
+  it("says so on a disabled button, as Remove does", async () => {
+    state.session = sessionWith({ pledged: false })
+    render(<BorrowActionPageClient kind="claim" embedded sidebar initialMarketId={SLUG} closeHref={`/borrow/collateral/${SLUG}`} />)
+    await act(async () => undefined)
+
+    const button = screen.getByTestId("action-footer-primary")
+    expect(button).toHaveTextContent("No LP pledged")
+    expect(button).toBeDisabled()
+    expect(screen.queryByRole("link", { name: "Pledge LP" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Pledge LP" })).toBeNull()
   })
 })
 
@@ -299,6 +316,29 @@ describe("Repay on an asset's page", () => {
     const { debt } = debtAndOther()
     render(<BorrowActionPageClient kind="repay" embedded sidebar initialMarketId={debt.marketId} initialAssetId={debt.assetId} closeHref="/borrow" />)
     expect(await screen.findByText(/Outstanding debt/)).toBeInTheDocument()
+  })
+})
+
+// A pool's Borrow opened from Portfolio lists the assets first; a pick opens the form at once. The address changes in
+// place: a navigation to the page's own address could stay pending and hold the form back with it.
+describe("Borrow's asset list on a pool's page", () => {
+  it("opens the form on the picked asset without a navigation", async () => {
+    state.mode = "sandbox"
+    const borrowState = sandboxBorrowState()
+    const marketId = largestAccount(borrowState)
+    state.session = sandboxSession(borrowState)
+    const replaceState = vi.spyOn(window.history, "replaceState")
+    render(<BorrowActionPageClient kind="borrow" initialMarketId={marketId} closeHref="/portfolio?tab=borrow" />)
+
+    const list = await screen.findByTestId("action-select-stage")
+    const [first] = within(list).getAllByRole("button")
+    await act(async () => fireEvent.click(first!))
+
+    await waitFor(() => expect(screen.queryByTestId("action-select-stage")).toBeNull())
+    expect(screen.getAllByTestId("action-amount-card").length).toBeGreaterThan(0)
+    expect(state.router.replace).not.toHaveBeenCalled()
+    expect(state.router.push).not.toHaveBeenCalled()
+    expect(replaceState).toHaveBeenCalled()
   })
 })
 

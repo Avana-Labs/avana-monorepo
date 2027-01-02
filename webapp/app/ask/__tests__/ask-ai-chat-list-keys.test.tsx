@@ -48,14 +48,14 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe("the chat list", () => {
-  it("is a dialog on a phone, closed by Escape before Escape can leave Ask AI", () => {
+  it("is a dialog on a phone, closed by Escape", () => {
     const { onClose } = renderList()
     const drawer = screen.getByRole("dialog", { name: "Ask AI thread history" })
     expect(drawer).toHaveAttribute("aria-modal", "true")
     const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
     act(() => void window.dispatchEvent(escape))
     expect(onClose).toHaveBeenCalledTimes(1)
-    // Ask AI's own Escape (leave the page) sees it taken.
+    // Other Escape handlers see it taken.
     expect(escape.defaultPrevented).toBe(true)
     expect(screen.getByRole("button", { name: "Close sidebar" })).toHaveAttribute("aria-expanded", "true")
   })
@@ -76,7 +76,11 @@ describe("the chat list", () => {
     fireEvent.click(link)
     expect(onSelectThread).toHaveBeenCalledWith("t-3")
     onSelectThread.mockClear()
+    // The browser would open the chat in a new tab; the test page stays where it is.
+    const stay = (event: Event) => event.preventDefault()
+    document.addEventListener("click", stay)
     fireEvent.click(link, { ctrlKey: true })
+    document.removeEventListener("click", stay)
     expect(onSelectThread).not.toHaveBeenCalled()
   })
 

@@ -76,7 +76,25 @@ describe("Position APY on borrow reviews", () => {
       borrowableAssetsLabel: "GHO",
       borrowableAssetSymbols: ["GHO"],
     })
+    // The LP earned its 15% fee APY in the wallet before the pledge: the review starts there, never at 0.00%.
+    expect(apy(ui)?.before).toBe("15.00%")
     expect(apy(ui)?.after).toBe("15.00%")
+  })
+
+  it("starts a pledge and borrow from the LP's fee APY, then takes the new debt's interest off it", () => {
+    const ui = mapBorrowTransactionPreviewToActionUi(preview(snapshot(0, 0), snapshot(1000, 300)), {
+      position: { earnsUsd: 0, costsUsd: 0, collateralApy: 0.15, debtRate: 0.06 },
+      symbol: "GHO",
+      amountUsd: 300,
+      priceUsd: 1,
+      marketLabel: "GHO / USDC",
+      ratePct: 6,
+      balanceLabel: "Available to borrow",
+      balanceUsd: 10_000,
+    })
+    expect(apy(ui)?.before).toBe("15.00%")
+    // $150 of fees less $18 of interest on the $1,000 pledged.
+    expect(apy(ui)?.after).toBe("13.20%")
   })
 
   it("has no annual projected earnings row", () => {

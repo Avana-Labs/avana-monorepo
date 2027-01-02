@@ -1,9 +1,9 @@
 import { localAssetIconOrUndefined } from "@/app/lib/local-asset-icons"
 
-/** A pair's phone name: no spaces round "/" ("USDC/DAI/USDT"), a weighted pool's "80/20" moved to the caption. */
+/** A pair's phone name: spaced round "/" as everywhere else ("USDC / DAI / USDT"), a weighted pool's "80/20" moved to the caption. */
 export function phonePairLabel(label: string): { name: string; weights: string | null } {
   const weighted = /^(\d+\/\d+)\s+(.+)$/.exec(label)
-  const name = (weighted ? weighted[2] : label).replace(/\s*\/\s*/g, "/")
+  const name = (weighted ? weighted[2] : label).replace(/\s*\/\s*/g, " / ")
   return { name, weights: weighted ? weighted[1] : null }
 }
 

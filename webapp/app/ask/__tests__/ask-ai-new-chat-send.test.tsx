@@ -89,6 +89,24 @@ describe("the first message of a new chat", () => {
     expect(sent()[1]).toMatchObject({ threadId: "new", network: expect.stringMatching(/^(sandbox|sepolia)$/) })
   })
 
+  it("sends the tab's language, currency and name state to a backend that takes them", async () => {
+    calls.quota = { ...QUOTA, sendShape: 7 }
+    calls.run.mockImplementation(async (name: string) => (name === "askAI:enqueueTurn" ? { turnId: "t", promptMessageId: "m", threadId: "new", duplicate: false } : null))
+    render(<AskAIPageClient />)
+    send("ステーブルコインの金利は？")
+    await waitFor(() => expect(sent()).toHaveLength(1))
+    expect(sent()[0]).toMatchObject({ asker: { region: navigator.language, named: false } })
+  })
+
+  it("an older backend is never sent them", async () => {
+    calls.quota = { ...QUOTA, sendShape: 6 }
+    calls.run.mockImplementation(async (name: string) => (name === "askAI:enqueueTurn" ? { turnId: "t", promptMessageId: "m", threadId: "new", duplicate: false } : null))
+    render(<AskAIPageClient />)
+    send("ステーブルコインの金利は？")
+    await waitFor(() => expect(sent()).toHaveLength(1))
+    expect(sent()[0]).not.toHaveProperty("asker")
+  })
+
   it("stops a question whose Stop came before the server had it", async () => {
     calls.quota = { ...QUOTA, sendShape: 2 }
     let open = (_: unknown) => undefined as void

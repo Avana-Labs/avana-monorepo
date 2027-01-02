@@ -5,7 +5,7 @@ const POSITION_ROWS: ReadonlyArray<readonly [label: string, ids: readonly string
   ["Borrowing power", ["borrowing-power", "available-to-borrow"]],
   ["Net balance", ["net-balance", "supplied-value", "supplied-remaining"]],
   ["Health factor", ["hf", "health-factor"]],
-  ["Liquidation price", ["liq-price"]],
+  ["Liquidates at", ["liq-price"]],
   ["Leverage", ["review-leverage", "position-leverage", "leverage"]],
 ]
 const COST_ROWS: ReadonlyArray<readonly [label: string | null, ids: readonly string[]]> = [

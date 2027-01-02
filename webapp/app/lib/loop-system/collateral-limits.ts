@@ -1,7 +1,9 @@
 // A loop is capped by two things: what the position can carry (its health factor, enforced by the quote) and what the market can lend (the debt reserve's available liquidity).
 
 import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
-import { formatActionAmount, formatActionApproxUsd, formatActionFeeSummary } from "@/app/lib/action-system/formatters"
+import { formatActionAmount, formatActionApproxUsd } from "@/app/lib/action-system/formatters"
+import { walletFlowUi } from "@/app/lib/action-system/wallet-flow"
+import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 
 /** Maximum amount (in token units) the market can absorb, capped by the smaller of the market's available liquidity and an optional wallet-side budget. */
 export function maxLoopCollateralAmount(
@@ -53,6 +55,7 @@ export function buildLoopOverCapPreviewUi(options: {
   t?: (key: string) => string
 }): ActionPreviewUi {
   const reason = loopOverCapReason(options.borrowSymbol, options.maxBorrowAmount, options.t)
+  const feeUsd = frontendFeeUsd("loop", options.borrowAmount * options.borrowPriceUsd)
   return {
     allowed: false,
     amountTitle: "Collateral",
@@ -69,7 +72,10 @@ export function buildLoopOverCapPreviewUi(options: {
     balanceValue: formatActionAmount(options.maxBorrowAmount, options.borrowSymbol, 6),
     maxAmount: options.maxBorrowAmount,
     metrics: [],
-    platformFeeLabel: formatActionFeeSummary("loop", options.borrowAmount * options.borrowPriceUsd),
+    // In the borrowed token it is taken in, as the loop review reads it.
+    platformFeeLabel: walletFlowUi({
+      fees: [{ symbol: options.borrowSymbol, amount: options.borrowPriceUsd > 0 ? feeUsd / options.borrowPriceUsd : 0, usd: feeUsd }],
+    }).platformFeeLabel,
     risk: null,
     blockedReason: reason,
     validationErrors: [reason],

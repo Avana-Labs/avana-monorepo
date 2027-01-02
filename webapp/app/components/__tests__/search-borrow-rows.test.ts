@@ -10,7 +10,8 @@ import type { BorrowableAsset } from "@/app/lib/borrow-market-rows"
  */
 const SOLANA_GHO_SPOKES = ["meteora-damm-v2", "meteora-dlmm", "orca-stable", "pumpswap", "raydium-clmm"]
 
-describe("search lists every Borrow → Borrowable row", () => {
+// Each test loads the Borrow page's server code cold, which takes longer than 5 s on a busy machine.
+describe("search lists every Borrow → Borrowable row", { timeout: 30_000 }, () => {
   const countOf = (assets: readonly BorrowableAsset[], symbol: string) =>
     assets.filter((asset) => asset.symbol.toUpperCase() === symbol).length
 

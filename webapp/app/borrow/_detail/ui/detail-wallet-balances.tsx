@@ -272,16 +272,7 @@ export function TableWalletBalanceCell({
     )
   }
   if (!wallet.connected) return <div className={style.dash}>—</div>
-  if (lpMarketIds !== undefined) {
-    const usd = wallet.lpUsd(lpMarketIds)
-    return usd > 0 ? (
-      <div className={style.figure}>
-        <FitFigure value={showDollarAmounts ? compact(usd) : HIDDEN_BALANCE} render={showDollarAmounts ? style.cents : undefined} />
-      </div>
-    ) : (
-      <div className={style.dash}>—</div>
-    )
-  }
+  if (lpMarketIds !== undefined) return <LpUsdFigure usd={wallet.lpUsd(lpMarketIds)} look={look} />
   const held = symbol ? wallet.token(symbol) : { amount: 0, usd: undefined }
   if (!symbol) return <div className={style.dash}>—</div>
   if (!showDollarAmounts) return <div className={style.figure}>{HIDDEN_BALANCE}</div>
@@ -300,6 +291,45 @@ export function TableWalletBalanceCell({
       ) : null}
     </>
   )
+}
+
+function LpUsdFigure({ usd, look }: { usd: number; look: keyof typeof WALLET_CELL_LOOK }) {
+  const { compact } = useCurrency()
+  const showDollarAmounts = useShowDollarAmounts()
+  const style = WALLET_CELL_LOOK[look]
+  return usd > 0 ? (
+    <div className={style.figure}>
+      <FitFigure value={showDollarAmounts ? compact(usd) : HIDDEN_BALANCE} render={showDollarAmounts ? style.cents : undefined} />
+    </div>
+  ) : (
+    <div className={style.dash}>—</div>
+  )
+}
+
+/** A row's LP balance cell from the figures its table read once, as `TableWalletBalanceCell` draws it from the wallet. */
+export function LpWalletBalanceCell({
+  connected,
+  loading,
+  usd,
+  look = "table",
+}: {
+  connected: boolean
+  loading: boolean
+  usd: number
+  look?: keyof typeof WALLET_CELL_LOOK
+}) {
+  const style = WALLET_CELL_LOOK[look]
+  if (loading) {
+    return (
+      <div aria-hidden>
+        <div className={style.figure}>
+          <Skeleton className="inline-block h-3.5 w-16 align-middle" />
+        </div>
+      </div>
+    )
+  }
+  if (!connected) return <div className={style.dash}>—</div>
+  return <LpUsdFigure usd={usd} look={look} />
 }
 
 /** The list a menu's action returns to: a market list, or a Portfolio tab. */

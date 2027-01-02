@@ -433,7 +433,7 @@ export const TABLE_FIT_MIN_WIDTH_CLASS =
  */
 export const TABLE_SLIDE_BOX =
   // Positioned, so it clips a screen-reader-only label (absolute) too: one escaping it widened the page.
-  "max-lg:relative max-lg:overflow-x-auto max-lg:overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+  "slide-fade-edge max-lg:relative max-lg:overflow-x-auto max-lg:overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 
 /**
  * The locked first column's fill: the surface the table sits on (the page's, unless a card sets `--table-pin-bg` to
@@ -455,8 +455,8 @@ export const TABLE_PIN_BODY =
 export const TABLE_PIN_HEADER =
   "max-lg:sticky max-lg:start-0 max-lg:z-[2] max-lg:bg-table-header max-lg:shadow-[inset_-1px_0_0_hsl(var(--border))] max-lg:rtl:shadow-[inset_1px_0_0_hsl(var(--border))]"
 
-/** Width of the locked identity column on a phone: the icons and a pair's whole name ("wstETH/WETH"), the rest of the row slides beside it. */
-export const PHONE_PIN_PX = 188
+/** Width of the locked identity column on a phone: the icons and a pair's whole name ("USDC / DAI / USDT"), the rest of the row slides beside it. */
+export const PHONE_PIN_PX = 210
 
 /** Whether a fitted column shows at a tier: below lg every figure column shows (the table slides instead). */
 function showsAtTier(spec: TableColumnSpec, tier: TableFitTier): boolean {

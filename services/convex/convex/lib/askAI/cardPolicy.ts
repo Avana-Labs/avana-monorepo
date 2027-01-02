@@ -7,13 +7,13 @@ const BREAKDOWN = /\b(?:breakdown|break\s+(?:it\s+)?down|overview|table|itemi[sz
 const WHATS_IN =
   /\bwhat(?:'s|\s+is|\s+are)?\s+(?:in\s+my\s+(?:portfolio|wallet|account)|my\s+(?:positions|holdings))\b/i
 const WHAT_DO_I_HOLD = /\bwhat\s+do\s+i\s+(?:hold|own|have)\b/i
-const ANALYZE = /\b(?:analy[sz]e|review|assess|go\s+(?:over|through))\b[^.?!]{0,30}\bmy\s+(?:positions?|portfolio|holdings?)\b/i
+const ANALYZE = /\b(?:analy[sz]e|review|assess|explain|summari[sz]e|go\s+(?:over|through)|walk\s+(?:me\s+)?through)\b[^.?!]{0,30}\bmy\s+(?:positions?|portfolio|holdings?)\b/i
 const ALL_POSITIONS = /\ball\s+(?:of\s+)?my\s+(?:positions|holdings|assets|balances)\b/i
 
 // The same requests in the app's other languages: a verb asking to see beside the holdings, or "what do I hold".
 const HOLDINGS_IN_OTHER_LANGUAGES = [
-  /(?<!\p{L})(?:mu[eé]str\p{L}*|mostrar|enseña\p{L}*|lista\p{L}*|ver|analiz\p{L}*|desglos\p{L}*)(?!\p{L}).{0,40}(?:cartera|portafolio|posiciones|tenencias|saldos|activos)|(?<!\p{L})qu[eé] tengo(?!\p{L})/iu,
-  /(?<!\p{L})(?:montr\p{L}*|affich\p{L}*|liste\p{L}*|voir|analys\p{L}*|détaill\p{L}*).{0,40}(?:portefeuille|positions|avoirs|soldes|actifs)|qu['’]est-ce que (?:je détiens|j['’]ai)|qu['’]y a-t-il dans mon portefeuille/iu,
+  /(?<!\p{L})(?:mu[eé]str\p{L}*|mostrar|enseña\p{L}*|lista\p{L}*|ver|analiz\p{L}*|explica\p{L}*|desglos\p{L}*)(?!\p{L}).{0,40}(?:cartera|portafolio|posiciones|tenencias|saldos|activos)|(?<!\p{L})qu[eé] tengo(?!\p{L})/iu,
+  /(?<!\p{L})(?:montr\p{L}*|affich\p{L}*|liste\p{L}*|voir|analys\p{L}*|expliqu\p{L}*|détaill\p{L}*).{0,40}(?:portefeuille|positions|avoirs|soldes|actifs)|qu['’]est-ce que (?:je détiens|j['’]ai)|qu['’]y a-t-il dans mon portefeuille/iu,
   /(?<!\p{L})(?:mostr[ae]\p{L}*|list[ae]\p{L}*|ver|analis\p{L}*|detalh\p{L}*).{0,40}(?:carteira|portf[óo]lio|posições|saldos|ativos)|(?<!\p{L})o que (?:eu )?tenho(?!\p{L})/iu,
   /(?<!\p{L})(?:zeig\p{L}*|liste\p{L}*|analysier\p{L}*)(?!\p{L}).{0,40}(?:portfolio|positionen|bestände|guthaben)|(?:portfolio|positionen|bestände).{0,30}(?:anzeigen|aufschlüsseln)|was (?:halte|besitze|habe) ich|was ist in meine[mr] (?:portfolio|wallet)/iu,
   /(?<!\p{L})(?:toon|laat|bekijk|analyseer|overzicht).{0,40}(?:portefeuille|portfolio|posities|saldi|tegoeden)|wat (?:heb|bezit) ik/iu,

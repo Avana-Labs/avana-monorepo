@@ -2,9 +2,7 @@ import { render } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 import { withFigureCents } from "../tabs/figure-cents"
 import { holdingAmount, holdingPrice, withMutedDecimals } from "../tabs/holdings-table"
-
-const usd = { rate: 1, symbol: "$" }
-const exact = (value: number) => `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+import { currencyContext, formatPriceCurrency } from "@/app/lib/currency/format"
 
 describe("holdings figures", () => {
   it("reads a balance with its symbol: two decimals from 1, three significant digits under it", () => {
@@ -16,10 +14,14 @@ describe("holdings figures", () => {
     expect(holdingAmount(0, "GHO")).toBe("0.00 GHO")
   })
 
-  it("reads a price to the cent from 1, and three significant digits under it", () => {
-    expect(holdingPrice(1_647.034, usd, exact)).toBe("$1,647.03")
-    expect(holdingPrice(0.99912, usd, exact)).toBe("$0.999")
-    expect(holdingPrice(0, usd, exact)).toBe("—")
+  // Portfolio read UNI at "$4.64" while Earn's tables read "$4.6395": a unit price reads as every price does.
+  it("reads a price as Earn's tables do", () => {
+    const ctx = currencyContext("USD")
+    expect(holdingPrice(1_647.034, ctx)).toBe("$1,647.03")
+    expect(holdingPrice(4.6395, ctx)).toBe("$4.6395")
+    expect(holdingPrice(4.6395, ctx)).toBe(formatPriceCurrency(4.6395, ctx))
+    expect(holdingPrice(0.99912, ctx)).toBe("$0.9991")
+    expect(holdingPrice(0, ctx)).toBe("—")
   })
 
   it("greys a price's cents, and every decimal of one under 1", () => {

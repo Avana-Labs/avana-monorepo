@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 import { v, type Infer } from "convex/values"
-import { BORROW_WORDS, DEPOSIT_WORDS, OWN_WORDS, asksBorrowPremium, asksSafestLp } from "./moneyWords.ts"
+import { BORROW_WORDS, DEPOSIT_WORDS, OWN_WORDS, RATE_WORDS, asksBorrowPremium, asksSafestLp } from "./moneyWords.ts"
 import { sanitizeAaveData } from "./aaveMcp"
 import { ASK_AI_PRICE_SYMBOLS } from "./symbols"
 import { withShownMaxLtv } from "./maxLtv"
@@ -564,16 +564,63 @@ export function sandboxPledgeTargets(snapshot: SandboxSnapshot) {
   }
 }
 
+/** A token amount as the pages write it (webapp `formatTokenAmount`): two decimals from 0.005 up, else four significant digits (at most six decimals), so the model quotes the figure the user sees. */
+export function shownTokenAmount(amount: number): number {
+  if (!Number.isFinite(amount) || amount === 0) return 0
+  const abs = Math.abs(amount)
+  if (abs >= 0.005) return Math.round(amount * 100) / 100
+  return Math.round(Number(amount.toPrecision(4)) * 1e6) / 1e6
+}
+
+/** A token amount as Activity's table writes it: two decimals, and under a hundredth "<0.01". */
+export function activityTokenAmount(amount: number): string {
+  const abs = Math.abs(amount)
+  if (abs > 0 && abs < 0.01) return "<0.01"
+  return abs.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+type ActivityAmountRow = { amountUsd?: number; amount?: string; label?: string; tokenSymbol?: string }
+
+/**
+ * The two figures Portfolio › Activity shows for a row: its value to the cent, and its token amount. A valued row's token
+ * amount is its value at the app's price of the token, as Activity's table works it out ("$309.97" reads 309.97 USDC);
+ * an unvalued (older) row's is the token amount it carries, at two decimals, valued at that price.
+ */
+export function activityAmounts(row: ActivityAmountRow, priceOf: (symbol: string) => number | undefined): { amountUsd?: number; amount?: string } {
+  const symbol = row.tokenSymbol ?? row.amount?.trim().split(/\s+/).slice(1).join(" ") ?? row.label
+  const price = symbol ? priceOf(symbol) : undefined
+  if (typeof row.amountUsd === "number" && Number.isFinite(row.amountUsd)) {
+    const usd = Math.abs(row.amountUsd)
+    return { amountUsd: cents(usd), ...(symbol && price && price > 0 ? { amount: `${activityTokenAmount(usd / price)} ${symbol}` } : {}) }
+  }
+  const held = row.amount?.trim().split(/\s+/)
+  const units = held?.[0] ? Number(held[0].replace(/,/g, "")) : Number.NaN
+  if (!Number.isFinite(units) || !symbol) return row.amount ? { amount: row.amount } : {}
+  return { amount: `${activityTokenAmount(units)} ${symbol}`, ...(price && price > 0 ? { amountUsd: cents(Math.abs(units) * price) } : {}) }
+}
+
+export const ACTIVITY_AMOUNTS_NOTE =
+  "Each row's amount (token) and amountUsd (dollars; AVA points on a Rewards row) are the figures Portfolio › Activity shows for it. Give those figures as written, never rounded further or worked out again: \"Repaid 309.97 USDC ($309.97)\"."
+
 /** The activity tool's answer in Sandbox: the tab's own Activity rows, as the Portfolio shows them. */
 export function sandboxActivity(snapshot: SandboxSnapshot, limit = 10) {
   // Still reading Activity: say so, never an older row as the latest ("a $2,500.00 USDC swap" beside a Deposit GHO made a minute before).
   if (positionsStillLoading(snapshot) || (snapshot.notReadYet ?? []).some((part) => /activity/i.test(part)))
     return { ...sandboxBase(snapshot), loading: true as const, notReadYet: ["activity"], rows: [], message: ACTIVITY_LOADING_MESSAGE }
   const rows = (snapshot.activity ?? []).slice(0, Math.max(1, Math.min(limit, SANDBOX_SNAPSHOT_LIMITS.rows)))
+  const priceOf = (symbol: string) => snapshotPriceUsd(snapshot, symbol)
   return {
     ...sandboxBase(snapshot),
     timeNote: activityTimeNote(snapshot.timeZone),
-    rows: rows.map((row) => ({ ...row, at: localTimeLabel(row.at, snapshot.timeZone) ?? row.at })),
+    amountsNote: ACTIVITY_AMOUNTS_NOTE,
+    rows: rows.map(({ amountUsd, amount, ...row }) => ({
+      ...row,
+      at: localTimeLabel(row.at, snapshot.timeZone) ?? row.at,
+      // A Rewards row's figure is points, as Activity shows it.
+      ...(row.product === "rewards" || row.kind === "redeem"
+        ? { ...(amountUsd !== undefined ? { amountUsd } : {}), ...(amount ? { amount } : {}) }
+        : activityAmounts({ amountUsd, amount, label: row.label }, priceOf)),
+    })),
   }
 }
 
@@ -843,9 +890,11 @@ function symbolScore(symbols: readonly string[], words: ReadonlySet<string>): nu
 export function sandboxMarkets(snapshot: SandboxSnapshot, prompt: string) {
   if (snapshot.source === "wallet" || !snapshot.markets?.length) return null
   if (asksUmbrellaRates(prompt)) return { ...sandboxBase(snapshot), ...umbrellaRatesAnswer(snapshot), providerData: [] }
+  const answer = marketRowsAnswer(snapshot.markets, prompt, "Sandbox markets, as the user's Sandbox shows them.")
   return {
     ...sandboxBase(snapshot),
-    ...marketRowsAnswer(snapshot.markets, prompt, "Sandbox markets, as the user's Sandbox shows them."),
+    ...answer,
+    note: [...answer.note, ...umbrellaEarnNote(snapshot.umbrellaReserves ?? snapshot.umbrella ?? [], prompt)],
     providerData: [],
   }
 }
@@ -857,11 +906,20 @@ export function pageMarketsAnswer(rows: readonly SandboxMarketRow[], prompt: str
   if (asksUmbrellaRates(prompt)) return { pageRows: true as const, dataSource: "onchain" as const, ...umbrella }
   const markets = stakes.length ? rows.filter((row) => row.kind !== "umbrella") : rows
   const answer = marketRowsAnswer(markets, prompt, "Avana's markets on this network, as its Borrow, Earn and Leverage pages show them.")
+  const earnsToo = umbrellaEarnNote(stakes.length ? stakes : (snapshot?.umbrellaReserves ?? snapshot?.umbrella ?? []), prompt)
   return {
     pageRows: true as const,
     dataSource: "onchain" as const,
     ...answer,
-    ...(stakes.length ? { note: [...answer.note, `Umbrella's reward APY for each token, as the Umbrella page shows it: ${umbrellaRatesLine(stakes)}.`] } : {}),
+    ...(stakes.length || earnsToo.length
+      ? {
+          note: [
+            ...answer.note,
+            ...(stakes.length && !earnsToo.length ? [`Umbrella's reward APY for each token, as the Umbrella page shows it: ${umbrellaRatesLine(stakes)}.`] : []),
+            ...earnsToo,
+          ],
+        }
+      : {}),
   }
 }
 
@@ -881,6 +939,40 @@ export function lpVenueRows(rows: readonly SandboxMarketRow[]) {
       ...(row.pledgedUsd !== undefined ? { pledgedUsd: cents(row.pledgedUsd) } : {}),
       ...(row.availableUsd !== undefined ? { availableUsd: cents(row.availableUsd) } : {}),
     }))
+}
+
+/**
+ * "Show me the LP venues on Avana with how much is available and pledged in each": the market's venues, as the Borrow
+ * page groups them, never the asker's own Borrow positions (that answer listed their three positions).
+ */
+export const asksLpVenues = (prompt: string): boolean =>
+  /\b(?:lp|liquidity|collateral)\s+venues?\b|\bvenues?\b[^.?!]{0,60}\b(?:lps?|pledg\w*)\b|\blps?\b[^.?!]{0,60}\bvenues?\b/i.test(prompt) &&
+  !/\b(?:my|mine|our|ours)\b/i.test(prompt)
+
+/** Each LP venue once with what it has left to lend and the LP pledged there, for a question about the venues themselves. */
+export function lpVenuesAnswer(rows: readonly SandboxMarketRow[], borrowable: readonly string[] = []) {
+  const venues = rows.filter((row) => row.kind === "borrow" && row.collateral && row.spoke).slice(0, MARKET_ROWS_MAX)
+  return {
+    pageRows: true as const,
+    dataSource: "onchain" as const,
+    note: [
+      `Avana's LP venues on this network, as the Borrow page groups them: ${venues.length} rows, each one LP market on its venue (the Spoke). pledgedUsd is the LP pledged there (the page's "Total Pledged") and availableUsd what that venue still has to lend against it (the page's "Available"). These are the market's figures, never the user's own positions: do not list their positions.${borrowTotalsNote(rows)}`,
+      'Answer with one line, then one markdown table, one row a venue and LP: its first cell the venue then the LP ("Uniswap v4 Stable · USDC / USDT"), then Available and Total Pledged in dollars. List every row.',
+      ...(borrowable.length ? [`The tokens the Borrow markets lend: ${joinedNames(borrowable)}.`] : []),
+    ],
+    markets: venues.map((row) => ({
+      kind: row.kind,
+      scope: "pool" as const,
+      slug: row.slug,
+      name: row.name,
+      symbol: row.name,
+      venueLabel: `${row.spoke!} · ${row.collateral!}`,
+      collateral: row.collateral!,
+      ...(row.pledgedUsd !== undefined ? { pledgedUsd: cents(row.pledgedUsd) } : {}),
+      ...(row.availableUsd !== undefined ? { availableUsd: cents(row.availableUsd) } : {}),
+      ...(appMarketPath(row.path) ? { path: appMarketPath(row.path) } : {}),
+    })),
+  }
 }
 
 /** A markdown table as the app finds one in a reply: two or more lines in a row that start and end with "|". */
@@ -930,6 +1022,28 @@ type UmbrellaRate = { symbol: string; apyPct?: number }
 
 const umbrellaRatesLine = (rows: readonly UmbrellaRate[]) =>
   rows.flatMap((row) => (row.apyPct === undefined ? [] : [`${row.symbol} ${row.apyPct.toFixed(2)}%`])).join(", ")
+
+const EARNING_WORDS = /\b(?:apys?|yields?|earn\w*|interest|returns?|deposit\w*|suppl\w*|lend\w*|sav(?:e|ing|ings)|stak\w*|passive income)\b/i
+
+/** "Best APY on USDC", "where does my USDC earn most": a question about where a token earns, in any language. */
+export const asksWhereToEarn = (prompt: string): boolean =>
+  (EARNING_WORDS.test(prompt) || DEPOSIT_WORDS.test(prompt) || RATE_WORDS.test(prompt)) &&
+  !/\b(?:borrow\w*|loans?|debts?|loops?|looping|leverage)\b/i.test(prompt) &&
+  !BORROW_WORDS.test(prompt)
+
+/**
+ * Umbrella beside Earn when a question asks where a token earns: staking it in Umbrella pays its Umbrella APY, so a
+ * ranking of where USDC earns most names Umbrella USDC too (it was left out for Earn's 2.42% +0.55% alone).
+ */
+export function umbrellaEarnNote(stakes: readonly UmbrellaRate[], prompt: string): string[] {
+  const known = stakes.filter((row) => row.apyPct !== undefined)
+  if (!known.length || !asksWhereToEarn(prompt) || asksUmbrellaRates(prompt)) return []
+  const words = new Set(prompt.toLowerCase().split(/[^\p{L}\p{N}.]+/u).filter(Boolean).map(plainSymbol))
+  const named = known.filter((row) => words.has(plainSymbol(row.symbol)))
+  return [
+    `Umbrella is another place to earn on a token: staking it in Umbrella pays its Umbrella APY (${umbrellaRatesLine(named.length ? named : known)}). When they ask where a token earns the most or for its best APY, rank its Umbrella APY with its Earn rows (an Earn row pays supplyApyPct plus riskPremiumPct) and name each place with its rate, the highest first, whatever language they ask in.`,
+  ]
+}
 
 function umbrellaRatesAnswer(
   snapshot?: SandboxSnapshot,
@@ -1166,7 +1280,7 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
     // One entry a subject: each string the model reads is cut at 1,200 characters (`sanitizeAaveData`), and one long note lost its end.
     note: [
       `${source} In all there are ${counts} rows here and ${ranked.length} are listed: never call the listed ones all there are, or their number the total.${earnTotalsNote(rows)}${borrowTotalsNote(rows)}`,
-      `drawCapUsd is a Spoke's draw cap: call it the draw cap. pledgedUsd is all the LP pledged in that row's collateral market. A Borrow row's borrowApyPct is the borrow APY the Borrow page shows (call it the borrow APY, never an APY) and riskPremiumPct the collateral risk premium it shows beside it as "+X%", or riskPremiumMinPct and riskPremiumMaxPct the range it shows when the premium depends on the collateral ("+0.51–2.54%"). An Earn row's supplyApyPct is its deposit APY (say "deposit APY", never "supply APY") and riskPremiumPct the part of it borrowers' risk premiums pay, shown beside it as "+X%".`,
+      `drawCapUsd is a Spoke's draw cap: call it the draw cap. pledgedUsd is all the LP pledged in that row's collateral market (its Total Pledged); on a row with a collateral, lpFeeApyPct is that LP market's Fee APY, borrowedUsd its Total Borrowed and utilizationPct its Utilization, as its market page shows them. A Borrow row's borrowApyPct is the borrow APY the Borrow page shows (call it the borrow APY, never an APY) and riskPremiumPct the collateral risk premium it shows beside it as "+X%", or riskPremiumMinPct and riskPremiumMaxPct the range it shows when the premium depends on the collateral ("+0.51–2.54%"). An Earn row's supplyApyPct is its deposit APY (say "deposit APY", never "supply APY") and riskPremiumPct the part of it borrowers' risk premiums pay, shown beside it as "+X%".`,
       ...(safest.length ? [safestLpNote(safest)] : []),
       ...(premiumAsked ? premiumNotes(ranked.map(({ row }) => row), prompt) : []),
       ...(loops
@@ -1201,6 +1315,8 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
       // The pool on every collateral row ("Uniswap v3 Stable · GHO / USDC"), so two rows never read alike.
       ...(row.spoke || row.collateral ? { venueLabel: [row.spoke, row.collateral].filter(Boolean).join(" · ") } : {}),
       ...(row.collateral ? { collateral: row.collateral } : {}),
+      // A collateral row's supplyApyPct is its LP market's Fee APY, as that market's page shows it.
+      ...(row.collateral && row.kind === "borrow" && row.supplyApyPct !== undefined ? { lpFeeApyPct: row.supplyApyPct } : {}),
       // Max LTV as the pages show it (never the raw collateral factor), and "Liquidation at".
       ...withShownMaxLtv({
         ...(row.maxLtvPct !== undefined ? { maxLtvPct: row.maxLtvPct } : {}),
@@ -1623,7 +1739,7 @@ export function networkNote(network: AskAINetworkName): string {
 
 /** How the model reads the standing context. Rates are APY only, in every language, as the app shows them; the liquidation rules come from Avana's docs and the figures here, never a refusal. */
 export const STANDING_CONTEXT_NOTE =
-  "standing holds the user's whole position snapshot as their app shows it right now: Earn deposits, Borrow accounts with their health factors, Leverage positions, Umbrella stakes and reserves, Rewards AVA points, wallet tokens, token prices and every Earn market. It comes with every question, in every language and however long: answer any question about their positions, rates, health factor, Umbrella, Rewards or prices from it (with the turn's other data, which is newer when both give a figure), in the user's language. Never say you cannot see their positions, a rate, a health factor, the Earn markets, Umbrella or their points when standing has them; when a list is empty, they hold none of it. Rates are APY in every language, never APR (never \"APR\", \"TAEG\", \"TAE\" or \"effektiver Jahreszins\"): give a deposit's apyPct with its riskPremiumPct as the premium on top (\"4.06% APY (+0.99% risk premium)\"), a debt's borrowApyPct the same way, an Earn market's apyPct with its riskPremiumPct. Umbrella apyPct is the reserve's APY. profitAndLoss holds the Portfolio's Unrealized P/L (unrealizedPnlUsd: the wallet's tokens and unpledged LPs against their cost basis), each unpledged LP's P/L and Total earnings (totalEarningsUsd: what Earn deposits have earned, in dollars): quote them for P/L and earnings, never say there is no cost basis. Total earnings is dollars; AVA points are Rewards, a separate figure. A Borrow row's borrowableAtHealthFactor1_5 (borrowableAtHealthFactor1_5Usd in dollars) is how much more it can borrow while its health factor stays at or above 1.5: give it when they ask how much more they can borrow, and never say it cannot be told. A Borrow row's lends lists the tokens that account can borrow against its pledged LP, and borrowableTokens every token the Borrow markets lend (the accounts' own first): when they ask which tokens they can or could borrow, in any language, name them from these, never say you cannot tell or verify which. lpBorrowRates is what borrowing against the LP they named costs (its pair may be written in either order, ETH as WETH). earnTotals is the whole Earn list's: never sum rows for a total. A debt's owed is its amount in its own token; debtUsd, usd and valueUsd are dollars: write them with $, never with a token's name. prices are the app's token prices: use them for liquidation math (a position is liquidated when its health factor falls below 1; the health factor moves with the collateral's value over the debt's). For how liquidation works, say what Avana's docs and these figures say; never refuse."
+  "standing holds the user's whole position snapshot as their app shows it right now: Earn deposits, Borrow accounts with their health factors, Leverage positions, Umbrella stakes and reserves, Rewards AVA points, wallet tokens, token prices and every Earn market. It comes with every question, in every language and however long: answer any question about their positions, rates, health factor, Umbrella, Rewards or prices from it (with the turn's other data, which is newer when both give a figure), in the user's language. Never say you cannot see their positions, a rate, a health factor, the Earn markets, Umbrella or their points when standing has them; when a list is empty, they hold none of it. Rates are APY in every language, never APR (never \"APR\", \"TAEG\", \"TAE\" or \"effektiver Jahreszins\"): give a deposit's apyPct with its riskPremiumPct as the premium on top (\"4.06% APY (+0.99% risk premium)\"), a debt's borrowApyPct the same way, an Earn market's apyPct with its riskPremiumPct. Umbrella apyPct is the reserve's APY. profitAndLoss holds the Portfolio's Unrealized P/L (unrealizedPnlUsd: the wallet's tokens and unpledged LPs against their cost basis), each unpledged LP's P/L and Total earnings (totalEarningsUsd: what Earn deposits have earned, in dollars): quote them for P/L and earnings, never say there is no cost basis. Total earnings is dollars; AVA points are Rewards, a separate figure. How much more they can borrow is a Borrow row's availableUsd (its Available to borrow, as Portfolio and Borrow show it) and totals.availableToBorrowUsd for all their accounts: give these when they ask, in any language, and never say it cannot be told. A Borrow row's borrowableAtHealthFactor1_5 is only what a Borrow card with no amount fills in (the most that keeps the health factor at 1.5), never the answer to how much more they can borrow. A Borrow row's lends lists the tokens that account can borrow against its pledged LP, and borrowableTokens every token the Borrow markets lend (the accounts' own first): when they ask which tokens they can or could borrow, in any language, name them from these, never say you cannot tell or verify which. lpBorrowRates is what borrowing against the LP they named costs (its pair may be written in either order, ETH as WETH). earnTotals is the whole Earn list's: never sum rows for a total. A debt's owed is its amount in its own token; debtUsd, usd and valueUsd are dollars: write them with $, never with a token's name. prices are the app's token prices: use them for liquidation math (a position is liquidated when its health factor falls below 1; the health factor moves with the collateral's value over the debt's). For how liquidation works, say what Avana's docs and these figures say; never refuse."
 
 type StandingContext = Record<string, unknown>
 
@@ -1652,7 +1768,7 @@ export function standingContext(snapshot: SandboxSnapshot, pageMarkets: readonly
       lowestHealthFactor: snapshot.lowestHealthFactor === undefined ? null : roundPct(snapshot.lowestHealthFactor),
       ...(snapshot.lowestHealthWhere ? { lowestHealthWhere: snapshot.lowestHealthWhere } : {}),
     },
-    earn: snapshot.lend.map((row) => ({ symbol: row.symbol, amount: row.amount, valueUsd: cents(row.valueUsd), ...earnRate(row) })),
+    earn: snapshot.lend.map((row) => ({ symbol: row.symbol, amount: shownTokenAmount(row.amount), valueUsd: cents(row.valueUsd), ...earnRate(row) })),
     borrow: snapshot.borrow.map((row) => ({
       venue: row.venue,
       pair: row.pair,
@@ -1677,7 +1793,7 @@ export function standingContext(snapshot: SandboxSnapshot, pageMarkets: readonly
     })),
     umbrella: (snapshot.umbrella ?? []).map((row) => ({
       symbol: row.symbol,
-      amount: row.amount,
+      amount: shownTokenAmount(row.amount),
       valueUsd: cents(row.valueUsd),
       ...(row.apyPct !== undefined ? { apyPct: roundPct(row.apyPct) } : {}),
       state: row.inCooldown ? "staked, in cooldown" : "staked",
@@ -1698,7 +1814,7 @@ export function standingContext(snapshot: SandboxSnapshot, pageMarkets: readonly
           },
         }
       : {}),
-    walletTokens: snapshot.wallet.map((row) => ({ symbol: row.symbol, amount: row.amount, valueUsd: cents(row.valueUsd) })),
+    walletTokens: snapshot.wallet.map((row) => ({ symbol: row.symbol, amount: shownTokenAmount(row.amount), valueUsd: cents(row.valueUsd) })),
     ...(snapshot.walletLpTotals
       ? { unpledgedLps: { count: snapshot.walletLpTotals.count, valueUsd: cents(snapshot.walletLpTotals.valueUsd) } }
       : {}),

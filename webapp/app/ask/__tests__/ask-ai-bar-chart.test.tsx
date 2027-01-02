@@ -52,6 +52,18 @@ describe("bar charts in answers", () => {
     expect(answerChartsFor("Chart utilization across markets", { financialResults: [markets] })[0]).toMatchObject({ title: "Utilization" })
   })
 
+  it("draw the rate a question names even beside the word deposit", () => {
+    const read = { financialResults: [markets] }
+    for (const asked of [
+      "Show a bar chart of the deposit APY for every Earn market",
+      "Chart the deposit rates of each market",
+      "Bar chart of the yield on deposits",
+    ])
+      expect(answerChartsFor(asked, read)[0], asked).toMatchObject({ kind: "bar", title: "APY", unit: "pct" })
+    for (const asked of ["Bar chart of the biggest deposits", "Graph the TVL of each market", "Chart the size of every Earn market"])
+      expect(answerChartsFor(asked, read)[0], asked).toMatchObject({ kind: "bar", title: "Size", unit: "usd" })
+  })
+
   it("are asked for in the app's other languages too", () => {
     for (const asked of ["Muéstrame un gráfico de los APY", "Zeig mir ein Diagramm der APYs", "APY 图表", "APYのグラフ", "график APY"])
       expect(answerChartsFor(asked, { financialResults: [markets] })[0], asked).toMatchObject({ kind: "bar", title: "APY" })

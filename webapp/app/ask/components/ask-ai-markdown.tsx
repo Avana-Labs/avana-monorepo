@@ -16,6 +16,7 @@ import { ASK_AI_ENTER_CLASS } from "./ask-ai-enter"
 import { cn } from "@/lib/utils"
 import { AskAIAnswerBlock, AskAICitationChip, citationNumbers, isAskAIBlock, withCitationLinks } from "./ask-ai-answer-blocks"
 import { AskAICodeBlock } from "./ask-ai-code-block"
+import { askAITextLang } from "./ask-ai-text-lang"
 import styles from "./ask-ai-markdown.module.css"
 
 const REMARK_PLUGINS = [remarkGfm]
@@ -351,7 +352,8 @@ function TokenWord({ node: _node, children, ...props }: { node?: unknown; childr
   if (!symbol) return <span {...props}>{children}</span>
   return (
     <span className="whitespace-nowrap" data-testid="ask-ai-token">
-      <span className="me-1 inline-flex align-[-3px]" aria-hidden>
+      {/* isolate: the first icon's raise over the second stays inside the pair. */}
+      <span className="isolate me-1 inline-flex align-[-3px]" aria-hidden>
         <ActionTokenIcon symbol={symbol} size="pill" className={cn(TOKEN_ICON, "relative z-10")} />
         {pair ? <ActionTokenIcon symbol={pair} size="pill" className={cn(TOKEN_ICON, "-ms-1.5")} /> : null}
       </span>
@@ -481,6 +483,7 @@ export const AskAIMarkdown = memo(function AskAIMarkdown({ text, fade = false }:
   return (
     <div
       dir="auto"
+      lang={askAITextLang(text)}
       className={cn(
         "aui-md break-words [&_strong]:font-normal [&_blockquote]:border-s-2 [&_blockquote]:border-foreground/15 [&_blockquote]:ps-3 [&_blockquote]:text-muted-foreground [&_hr]:border-border/60 [&_:not(pre)>code]:rounded-md [&_:not(pre)>code]:bg-muted [&_:not(pre)>code]:px-1.5 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-[0.85em]",
         styles.prose,

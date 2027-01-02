@@ -3,6 +3,7 @@ import { mainButtonState, MAIN_BUTTON_LABELS, type MainButtonState, type MainBut
 import type { SwapRestrictionReason } from "@/app/lib/swap-system/contracts"
 import { formatNumber } from "@/app/lib/currency/format"
 import { formatPercent } from "@/app/lib/format"
+import { walletFlowUi } from "@/app/lib/action-system/wallet-flow"
 
 /** The first match wins: no swap on this chain, a token to pick, an empty wallet, no amount, an amount the swap rules refuse, a pair no venue quotes, a quote that failed for now ("Try again"), a quote loading, then the swap itself, amber past 3 % impact. */
 export function swapButtonState(o: {
@@ -106,6 +107,26 @@ export function swapFeeUsd(
   return quote.feeAmount * (quote.feeInOutput ? outputPriceUsd : inputPriceUsd)
 }
 
+/** Avana's fee in the token it is taken in, as every action's fee reads ("0.10 USDC", "0.00006 WETH ($0.09)"), and its tokens for the receipt. */
+export function swapFeeFigures(
+  quote: { feeAmount: number; feeInOutput?: boolean },
+  input: { symbol: string; priceUsd: number },
+  output: { symbol: string; priceUsd: number },
+): { platformFeeLabel: string; platformFeeTokens?: string } {
+  const token = quote.feeInOutput ? output : input
+  const usd = swapFeeUsd(quote, input.priceUsd, output.priceUsd)
+  const { platformFeeLabel, platformFeeTokens } = walletFlowUi({ fees: [{ symbol: token.symbol, amount: quote.feeAmount, usd }] })
+  return { platformFeeLabel, ...(platformFeeTokens ? { platformFeeTokens } : {}) }
+}
+
+export function swapFeeLabel(
+  quote: { feeAmount: number; feeInOutput?: boolean },
+  input: { symbol: string; priceUsd: number },
+  output: { symbol: string; priceUsd: number },
+): string {
+  return swapFeeFigures(quote, input, output).platformFeeLabel
+}
+
 /**
  * The fee rate a quote charges a pair: none on a wrap or unwrap (ETH and WETH), the front-end rate on any other swap,
  * in whole bps as the swap routers take it (a member's 9.8 is 9), so an estimate before the quote matches the quote.
@@ -114,6 +135,24 @@ export function pairSwapFeeBps(inputSymbol: string | undefined, outputSymbol: st
   const pair = [inputSymbol?.toUpperCase(), outputSymbol?.toUpperCase()].sort().join("/")
   if (pair === "ETH/WETH" || !Number.isFinite(feeBps)) return 0
   return Math.max(0, Math.floor(feeBps))
+}
+
+/**
+ * The dollar value of the tokens a swap buys. The oracle price of the token bought can sit above the pool the quote
+ * trades in, which would show more bought than sold: the value is then capped at what the quote pays for them, the
+ * amount sold less Avana's fee. A worse quote (price impact) still shows its loss at the oracle price.
+ */
+export function swapBuyValueUsd(
+  outputAmount: number,
+  outputPriceUsd: number,
+  inputAmount: number | null,
+  inputPriceUsd: number,
+  feeBps: number,
+): number {
+  const atOracle = outputAmount * outputPriceUsd
+  if (inputAmount === null || !(inputAmount > 0) || !Number.isFinite(inputPriceUsd) || !(inputPriceUsd > 0)) return atOracle
+  const atQuote = inputAmount * inputPriceUsd * (1 - Math.max(0, feeBps) / 10_000)
+  return Number.isFinite(atOracle) ? Math.min(atOracle, atQuote) : atOracle
 }
 
 /** A fee estimated before any quote: the front-end rate on the tokens bought, at their price, as a live quote takes it. */

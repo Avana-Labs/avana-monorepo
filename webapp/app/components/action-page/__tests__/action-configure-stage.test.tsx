@@ -290,6 +290,26 @@ describe("the line under an action's button", () => {
     expect(screen.queryByText(/Avana fee/)).toBeNull()
   })
 
+  // Collect on a pool page with nothing pledged read "Avana fee $0.00 · ~$0.40" under its disabled button.
+  it("is empty when the button states why nothing can be sent", () => {
+    render(
+      <ActionConfigureStage
+        stage="configure"
+        verb="Collect"
+        amount=""
+        onAmountChange={() => undefined}
+        preview={{ ...preview, platformFeeLabel: "$0.00" }}
+        nextStep={{ reason: "No LP pledged" }}
+        networkCost="borrow-claim"
+        hideAmountInput
+        amountRequired={false}
+        onPrimary={() => undefined}
+      />,
+    )
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("No LP pledged")
+    expect(screen.queryByText(/Avana fee/)).toBeNull()
+  })
+
   it("states the fee once the amount is quoted", () => {
     stage("100", { ...preview, platformFeeLabel: "$0.10" })
     expect(screen.getByTestId("action-details-line")).toHaveTextContent("Avana fee")

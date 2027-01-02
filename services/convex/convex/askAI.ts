@@ -24,6 +24,7 @@ import { priceChartWidgetValidator } from "./lib/askAI/widgets"
 import { assertPageChartBounds, pageChartValidator } from "./lib/askAI/utilizationChart"
 import { askAIMentionsValidator, cleanMentions } from "./lib/askAI/mentions"
 import { answerPlanValidator } from "./lib/askAI/answerPlan"
+import { askerValidator, cleanAsker, personalPartsValidator, type PersonalParts, type PersonalState } from "./lib/askAI/personalTouch"
 import { titleFromPrompt, UNNAMED_THREAD } from "./lib/askAI/threadTitle"
 import { nextProposalOutcome, type ProposalOutcome } from "./lib/askAI/cardPolicy"
 import { getAuthedWallet, getSessionIdentity, getSessionWallet } from "./walletAuth"
@@ -489,6 +490,25 @@ export const list = query({
   },
 })
 
+/** How many messages one search reads: a person's best matches, never all they wrote. */
+const SEARCHED_MESSAGES = 40
+
+/** The line of a message a search result shows: from a little before the first word searched for, in plain text. */
+export function searchSnippet(text: string, needle: string, length = 140): string {
+  const plain = text.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`#>|]+/g, " ").replace(/\s+/g, " ").trim()
+  const lower = plain.toLowerCase()
+  const at = needle
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => lower.indexOf(word))
+    .filter((index) => index >= 0)
+    .sort((a, b) => a - b)[0]
+  if (at === undefined || at < 30) return plain.slice(0, length)
+  const start = plain.lastIndexOf(" ", at - 20) + 1
+  return `…${plain.slice(start, start + length - 1)}`
+}
+
 export const searchThreads = query({
   /** `network` is taken from pages built before the one chat list, and not used. */
   args: { query: v.string(), network: v.optional(askAINetworkValidator) },
@@ -496,7 +516,7 @@ export const searchThreads = query({
     const needle = text.trim().slice(0, 200)
     if (!needle) return []
     const ownerSubject = await requireOwnerSubject(ctx)
-    const [titled, turns] = await Promise.all([
+    const [titled, turns, said] = await Promise.all([
       ctx.db
         .query("askAIThreads")
         .withSearchIndex("search_title", (q) => q.search("title", needle).eq("ownerSubject", ownerSubject).eq("status", "active"))
@@ -505,6 +525,10 @@ export const searchThreads = query({
         .query("askAITurns")
         .withSearchIndex("search_prompt", (q) => q.search("prompt", needle).eq("ownerSubject", ownerSubject))
         .take(50),
+      // The words of every message, the answers' too ("health" finds a chat whose answers say "health factor"), through the messages' own search index.
+      ctx
+        .runQuery(components.agent.messages.textSearch, { searchAllMessagesForUserId: ownerSubject, text: needle, limit: SEARCHED_MESSAGES })
+        .catch(() => []),
     ])
     const seen = new Set<string>()
     const hits: { threadId: string; title: string; updatedAt: number; snippet?: string }[] = []
@@ -520,6 +544,16 @@ export const searchThreads = query({
         .withIndex("by_thread", (q) => q.eq("threadId", turn.threadId))
         .first()
       if (thread) add(thread, turn.prompt.slice(0, 140))
+    }
+    for (const message of said) {
+      if (seen.has(message.threadId) || message.status !== "success" || !message.text?.trim()) continue
+      seen.add(message.threadId)
+      const thread = await ctx.db
+        .query("askAIThreads")
+        .withIndex("by_thread", (q) => q.eq("threadId", message.threadId))
+        .first()
+      // Only the caller's own chat: a message's user is who wrote in it, the chat's owner is who holds it now.
+      if (thread && thread.ownerSubject === ownerSubject) add(thread, searchSnippet(message.text, needle))
     }
     for (const thread of titled) if (!seen.has(thread.threadId)) add(thread)
     return hits.slice(0, 20)
@@ -673,11 +707,16 @@ export const reportedAnswerText = internalQuery({
 
 /** Counts a recording of the caller's for the bot guard (lib/askAI/botGuard.ts recordAskAIVoice); false once paused. */
 export const recordVoice = internalMutation({
-  args: { seconds: v.optional(v.number()), session: v.optional(v.string()), estimate: v.optional(v.object({ id: v.string(), seconds: v.number() })) },
-  handler: async (ctx, { seconds, session, estimate }): Promise<{ ok: boolean }> => {
+  args: {
+    seconds: v.optional(v.number()),
+    session: v.optional(v.string()),
+    estimate: v.optional(v.object({ id: v.string(), seconds: v.number() })),
+    whole: v.optional(v.boolean()),
+  },
+  handler: async (ctx, { seconds, session, estimate, whole }): Promise<{ ok: boolean }> => {
     const identity = await getSessionIdentity(ctx).catch(() => null)
     if (!identity?.subject) return { ok: false }
-    return { ok: await recordAskAIVoice(ctx, identity.subject, seconds, Date.now(), session, estimate) }
+    return { ok: await recordAskAIVoice(ctx, identity.subject, seconds, Date.now(), session, estimate, whole) }
   },
 })
 
@@ -724,10 +763,12 @@ export const enqueueTurn = mutation({
     timeZone: v.optional(v.string()),
     /** What the person picked with "@" in the input: markets, tokens or their positions, as exact references. */
     mentions: v.optional(askAIMentionsValidator),
+    /** The tab's language, currency and region, and whether a name is set: Ask AI offers to switch, or asks a name (lib/askAI/personalTouch.ts). */
+    asker: v.optional(askerValidator),
   },
   handler: async (
     ctx,
-    { threadId: openThreadId, newThread, network, prompt, clientRequestId, model, aaveData, sandboxSnapshot, pageMarkets, pageChart, memory, imageStorageIds, imageNames, timeZone, mentions },
+    { threadId: openThreadId, newThread, network, prompt, clientRequestId, model, aaveData, sandboxSnapshot, pageMarkets, pageChart, memory, imageStorageIds, imageNames, timeZone, mentions, asker },
   ) => {
     if ((openThreadId === undefined) === (newThread === undefined))
       throw askAIError("ASK_AI_GENERATION_FAILED", "A message goes to one chat, an open one or a new one")
@@ -807,6 +848,7 @@ export const enqueueTurn = mutation({
       ...(images.length ? { imageStorageIds: images.map((image) => image.storageId) } : {}),
       ...(knownTimeZone(timeZone?.slice(0, 64)) ? { timeZone: timeZone!.slice(0, 64) } : {}),
       ...(cleanMentions(mentions).length ? { mentions: cleanMentions(mentions) } : {}),
+      ...(cleanAsker(asker) ? { asker: cleanAsker(asker) } : {}),
       status: "queued",
       timeoutOutcome: "pending",
       createdAt: now,
@@ -963,6 +1005,7 @@ async function startQueuedTurn(ctx: MutationCtx, turn: Doc<"askAITurns">) {
     ...(turn.mentions?.length ? { mentions: turn.mentions } : {}),
     ...(pageChart ? { pageChart } : {}),
     ...(resume ? { resume } : {}),
+    ...(turn.asker ? { asker: turn.asker } : {}),
   }
 }
 
@@ -986,8 +1029,8 @@ async function settleResumedAnswer(ctx: MutationCtx, turn: Doc<"askAITurns">) {
     await ctx.runMutation(components.agent.messages.updateMessage, { messageId, patch: { status: "success" } })
 }
 
-/** What a message may carry, for the page to send only what this backend takes: 2, the current snapshot; 3, market rows with a Loop's section, borrowed token and page address; 4, the network an open chat is asked from; 5, a market's chart line (`pageChart`); 6, Resume under a stopped answer (`resumeStoppedTurn`). */
-export const ASK_AI_SEND_SHAPE = 6
+/** What a message may carry, for the page to send only what this backend takes: 2, the current snapshot; 3, market rows with a Loop's section, borrowed token and page address; 4, the network an open chat is asked from; 5, a market's chart line (`pageChart`); 6, Resume under a stopped answer (`resumeStoppedTurn`); 7, the tab's language, currency and name (`asker`). */
+export const ASK_AI_SEND_SHAPE = 7
 
 export const ANSWER_RESTARTS = 1
 
@@ -1022,7 +1065,7 @@ export const waitForProvider = internalMutation({
       lastProgressAt: undefined,
       updatedAt: now,
     })
-    await discardStrayAssistantMessage(ctx, turn.threadId, Boolean(turn.resuming))
+    await discardStrayAssistantMessage(ctx, turn, Boolean(turn.resuming))
     await ctx.scheduler.runAfter(delay, internal.askAIAgent.generateTurn, { turnId })
     return true
   },
@@ -1044,7 +1087,7 @@ export const timeoutRunningTurn = internalMutation({
     await releaseReservedTokens(ctx, turn.budgetReservationId)
     await releaseGenerationSlot(ctx, turnId)
     await ctx.db.patch(turnId, { status: "failed", timeoutOutcome: "timed_out", refundedAttempt: turn.attempt, updatedAt: Date.now() })
-    await discardStrayAssistantMessage(ctx, turn.threadId, Boolean(turn.resuming))
+    await discardStrayAssistantMessage(ctx, turn, Boolean(turn.resuming))
     // A message that got no reply never counts against the day's allowance (2 of 7 used quota unanswered).
     await refundAskAIMessage(ctx, turn.ownerSubject)
     await scheduleNextQueuedTurn(ctx, turn.threadId)
@@ -1286,7 +1329,7 @@ async function requeueTurn(ctx: MutationCtx, turn: Doc<"askAITurns">, { resuming
       .query("askAITurns")
       .withIndex("by_thread_status_created", (q) => q.eq("threadId", turn.threadId).eq("status", "running"))
       .first())
-  if (turn.status === "cancelled" && !resuming && !writing) await discardStrayAssistantMessage(ctx, turn.threadId)
+  if (turn.status === "cancelled" && !resuming && !writing) await discardStrayAssistantMessage(ctx, turn)
   await ctx.scheduler.runAfter(0, internal.askAIAgent.generateTurn, { turnId: turn._id })
 }
 
@@ -1430,6 +1473,8 @@ export const completeGeneratedTurn = internalMutation({
         ),
         widgets: v.optional(v.array(priceChartWidgetValidator)),
         modeRun: v.optional(v.any()),
+        /** What the answer offered or settled: a language switch, a name (lib/askAI/personalTouch.ts). */
+        personal: v.optional(personalPartsValidator),
       }),
     ),
   },
@@ -1477,6 +1522,7 @@ export const completeGeneratedTurn = internalMutation({
       })
       await adjustAskAICostBucket(ctx, turn.ownerSubject, Date.now(), usage.totalTokens, 0)
     }
+    if (richParts?.personal?.nameDeclined) await keepNameDeclined(ctx, turn)
     await settleResumedAnswer(ctx, turn)
     const now = Date.now()
     await recordTurnOutcome(ctx, turn, "completed")
@@ -1487,19 +1533,64 @@ export const completeGeneratedTurn = internalMutation({
   },
 })
 
-// Remove any assistant message that never settled or has no visible text. A resumed answer's words (`keepWritten`) stay.
-async function discardStrayAssistantMessage(ctx: MutationCtx, threadId: string, keepWritten = false) {
-  const { page } = await listMessages(ctx, components.agent, {
-    threadId,
-    excludeToolMessages: true,
-    paginationOpts: { cursor: null, numItems: 20 },
-  })
+/** Whose "no" to a name ask this is: the wallet's, or the asker's where none is signed in. */
+const personalKey = (turn: Pick<Doc<"askAITurns">, "wallet" | "ownerSubject">) => turn.wallet ?? turn.ownerSubject
+
+async function keepNameDeclined(ctx: MutationCtx, turn: Doc<"askAITurns">) {
+  const who = personalKey(turn)
+  const row = await ctx.db.query("askAIPersonal").withIndex("by_who", (q) => q.eq("who", who)).unique()
+  if (row) await ctx.db.patch(row._id, { nameDeclinedAt: Date.now() })
+  else await ctx.db.insert("askAIPersonal", { who, nameDeclinedAt: Date.now() })
+}
+
+/** The chat's offers and asks so far, for this message's own (lib/askAI/personalTouch.ts `personalPlan`). */
+export const personalStateForTurn = internalQuery({
+  args: { turnId: v.id("askAITurns") },
+  handler: async (ctx, { turnId }): Promise<Omit<PersonalState, "canSaveName" | "named"> & { profileName: boolean }> => {
+    const turn = await ctx.db.get(turnId)
+    if (!turn) return { offered: [], languageDeclined: false, nameAsked: false, nameDeclined: false, messages: 1, profileName: false }
+    const [rows, turns, declined, profile] = await Promise.all([
+      ctx.db.query("askAIMessageParts").withIndex("by_thread", (q) => q.eq("threadId", turn.threadId)).order("desc").take(MESSAGE_PARTS_READ_LIMIT),
+      ctx.db.query("askAITurns").withIndex("by_thread_status_created", (q) => q.eq("threadId", turn.threadId)).take(MESSAGE_PARTS_READ_LIMIT),
+      ctx.db.query("askAIPersonal").withIndex("by_who", (q) => q.eq("who", personalKey(turn))).unique(),
+      turn.wallet ? ctx.db.query("walletProfiles").withIndex("by_wallet", (q) => q.eq("wallet", turn.wallet!)).unique() : null,
+    ])
+    const earlier = turns.filter((other) => other._id !== turn._id && other.createdAt <= turn.createdAt).sort((a, b) => b.createdAt - a.createdAt)
+    const personal = rows.flatMap((row) => ((row.parts as { personal?: PersonalParts } | null)?.personal ? [{ at: row.createdAt, parts: (row.parts as { personal: PersonalParts }).personal }] : []))
+    // The last answer's own offer or ask: one written before the question it answers, or none.
+    const newest = rows[0]
+    const lastPersonal = newest && (!earlier[0] || newest.createdAt >= earlier[0].createdAt) ? (newest.parts as { personal?: PersonalParts } | null)?.personal : undefined
+    return {
+      offered: [...new Set(personal.flatMap(({ parts }) => (parts.languageOffer ? [parts.languageOffer.language] : [])))],
+      languageDeclined: personal.some(({ parts }) => parts.languageDeclined),
+      nameAsked: personal.some(({ parts }) => parts.nameAsk),
+      nameDeclined: Boolean(declined),
+      ...(lastPersonal ? { last: lastPersonal } : {}),
+      messages: earlier.filter((other) => other.status !== "cancelled").length + 1,
+      profileName: Boolean((profile?.preferences as { name?: unknown } | undefined)?.name),
+    }
+  },
+})
+
+// Remove any assistant message that never settled or has no visible text. A resumed answer's words (`keepWritten`) stay,
+// and so do the words of another question's answer: an answer stopped earlier in the chat keeps what it wrote.
+async function discardStrayAssistantMessage(ctx: MutationCtx, turn: Doc<"askAITurns">, keepWritten = false) {
+  const [[prompt], { page }] = await Promise.all([
+    // A question whose message cannot be read (gone, or an id from elsewhere) has no answer of its own here: only empty messages go.
+    ctx.runQuery(components.agent.messages.getMessagesByIds, { messageIds: [turn.promptMessageId] }).catch(() => []),
+    listMessages(ctx, components.agent, {
+      threadId: turn.threadId,
+      excludeToolMessages: true,
+      paginationOpts: { cursor: null, numItems: 20 },
+    }),
+  ])
   const stale: GenericId<"messages">[] = []
   for (const message of page) {
     if (message.message?.role !== "assistant") continue
     const written = (message.text ?? "").trim().length > 0
     const settled = message.status === "success" && written
-    if (!settled && !(keepWritten && written)) stale.push(message._id as GenericId<"messages">)
+    const own = prompt != null && message.order === prompt.order
+    if (!settled && !(keepWritten && written) && (own || !written)) stale.push(message._id as GenericId<"messages">)
   }
   if (stale.length > 0) await ctx.runMutation(components.agent.messages.deleteByIds, { messageIds: stale })
 }
@@ -1525,7 +1616,7 @@ export const failTurn = internalMutation({
       updatedAt: Date.now(),
       ...(failureCode ? { failureCode } : {}),
     })
-    await discardStrayAssistantMessage(ctx, turn.threadId, Boolean(turn.resuming))
+    await discardStrayAssistantMessage(ctx, turn, Boolean(turn.resuming))
     await refundAskAIMessage(ctx, turn.ownerSubject)
     await scheduleNextQueuedTurn(ctx, turn.threadId)
   },

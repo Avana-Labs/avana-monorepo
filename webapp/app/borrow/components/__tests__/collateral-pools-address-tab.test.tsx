@@ -1,4 +1,4 @@
-import { cleanup, render, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (text: string) => text }) }))
@@ -45,7 +45,7 @@ const groups = [
   { dex: { id: "uniswap", label: "Uniswap" }, spokes: [{ spoke: { id: SPOKE, label: "Uniswap v3 Blue-Chip LPs" }, rows: [pool] }] },
 ] as unknown as DexGroup[]
 
-/** A desktop window (md and up), where each Spoke has its own Collateral / Borrowable tabs. */
+/** A desktop window (md and up), where each Spoke's bar carries the Collateral / Borrowable tabs. */
 function desktopWindow() {
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
@@ -86,7 +86,7 @@ afterEach(() => {
 })
 
 // /borrow?tab=borrowable opened every desktop Spoke on Collateral, whatever the link said; the phone switch
-// followed the address. Until a Spoke's own tabs are used, it opens on the address's tab.
+// followed the address. Every Spoke opens on the address's tab.
 describe("Borrow's Spokes on desktop open on the link's tab", () => {
   it("opens /borrow?tab=borrowable on Borrowable on the first load", () => {
     window.history.replaceState(null, "", "/borrow?tab=borrowable")
@@ -101,7 +101,39 @@ describe("Borrow's Spokes on desktop open on the link's tab", () => {
     window.history.replaceState(null, "", "/borrow")
     const { section, tab } = renderTable()
     expect(underlined(tab("Collateral"))).toBe(true)
-    expect(section.getByText("WETH / USDC")).toBeInTheDocument()
+    // The phone name and the wider screens' name are both in the row, each shown at its own width.
+    expect(section.getAllByText("WETH / USDC").length).toBeGreaterThan(0)
+  })
+})
+
+// A Spoke's Collateral / Borrowable tabs switched only that Spoke: they are the page's one switch.
+describe("Borrow's Collateral / Borrowable tabs switch the whole page", () => {
+  it("shows Borrowable on every Spoke once one Spoke's tab is picked, and puts it in the address", () => {
+    window.history.replaceState(null, "", "/borrow")
+    const other = "0xabcdef0000000000000000000000000000000002"
+    const twoSpokes = [
+      {
+        ...groups[0]!,
+        spokes: [
+          groups[0]!.spokes[0]!,
+          { spoke: { id: other, label: "Uniswap v3 Stable LPs" }, rows: [{ ...pool, id: "dai-usdc-uniswap-v3-ethereum", name: "DAI / USDC", spoke: other }] },
+        ],
+      },
+    ] as unknown as DexGroup[]
+    const view = render(
+      asViewer(
+        <CollateralPoolsTable groups={twoSpokes} borrowAssetsBySpoke={{}} onViewMarket={vi.fn()} onUseAsCollateral={vi.fn()} onBorrowAsset={vi.fn()} />,
+        true,
+      ),
+    )
+    const [first, second] = view.getAllByTestId("borrow-spoke-section").map((section) => within(section))
+    fireEvent.click(first!.getByRole("tab", { name: "Borrowable" }))
+    for (const section of [first!, second!]) {
+      expect(underlined(section.getByRole("tab", { name: "Borrowable" }))).toBe(true)
+      expect(section.getByText("No assets match your filter.")).toBeInTheDocument()
+    }
+    expect(second!.queryByText("DAI / USDC")).toBeNull()
+    expect(window.location.search).toBe("?tab=borrowable")
   })
 })
 

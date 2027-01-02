@@ -7,6 +7,7 @@ import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
 import { expect, test } from "vitest"
 import { convexTest } from "convex-test"
 import { api } from "../../convex/_generated/api"
+import { ASK_AI_SEND_SHAPE } from "../../convex/askAI"
 import { ASK_AI_CONFIG } from "../../convex/lib/askAI/config"
 import { UNNAMED_THREAD } from "../../convex/lib/askAI/threadTitle"
 import schema from "../../convex/schema"
@@ -69,7 +70,7 @@ test("a message names one chat, and an open page's older way still works", async
   await expect(owner.mutation(api.askAI.enqueueTurn, { prompt: "Hello", clientRequestId: "none" })).rejects.toThrow()
   await expect(owner.mutation(api.askAI.enqueueTurn, { threadId, newThread: {}, prompt: "Hello", clientRequestId: "both" })).rejects.toThrow()
   await expect(t.withIdentity({ subject: "ask-guest:other" }).mutation(api.askAI.enqueueTurn, { threadId, prompt: "Hello", clientRequestId: "theirs" })).rejects.toThrow()
-  expect(await owner.query(api.askAI.quota, {})).toMatchObject({ sendShape: 6 })
+  expect(await owner.query(api.askAI.quota, {})).toMatchObject({ sendShape: ASK_AI_SEND_SHAPE })
 })
 
 test("a message in an open chat keeps the network it was asked from", async () => {

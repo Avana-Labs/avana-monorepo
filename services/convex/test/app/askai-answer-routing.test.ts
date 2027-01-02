@@ -118,6 +118,32 @@ describe("borrowing against a named LP", () => {
     expect(pledgeAnswer("Borrow 100 GHO against my ETH/cbBTC LP", held, pledged)).toMatchObject({ kind: "card", lp: { marketId: "m-weth-cbbtc" } })
   })
 
+  // The wallet holds a USDC / USDT LP twice: one pledged on Uniswap v3, one unpledged on Uniswap v2.
+  test("borrows on the pledged LP of the pair named before pledging another one", () => {
+    const held: UnpledgedLp[] = [
+      { pair: "USDC / USDT", venue: "Uniswap v2", marketId: "m-usdc-usdt-v2", valueUsd: 989.89, canBorrowIfPledgedUsd: 850 },
+      { pair: "WETH / USDC", venue: "Uniswap v3", marketId: "m-weth-usdc", valueUsd: 500, canBorrowIfPledgedUsd: 300 },
+    ]
+    const pledged = [{ pair: "USDC / USDT", venue: "Uniswap v3", marketId: "m-usdc-usdt-v3", valueUsd: 996.09, availableUsd: 814.99 }]
+    for (const question of [
+      "Borrow 100 USDC against my pledged USDC/USDT LP",
+      "Borrow 100 USDC against my USDC/USDT LP",
+      "Borrow 100 USDC against my USDC / USDT Uniswap v3 LP",
+      "Borrow 100 USDC against my pledged LP",
+    ])
+      expect(pledgeAnswer(question, held, pledged), question).toMatchObject({
+        kind: "card",
+        pledged: true,
+        proposal: { kind: "borrow", marketId: "m-usdc-usdt-v3", assetId: "usdc", amount: "100" },
+      })
+    // Asking to pledge, or naming the unpledged one, still pledges it.
+    expect(pledgeAnswer("Pledge my USDC/USDT LP and borrow 100 USDC", held, pledged)).toMatchObject({ proposal: { marketId: "m-usdc-usdt-v2" } })
+    expect(pledgeAnswer("Borrow 100 USDC against my unpledged USDC/USDT LP", held, pledged)).toMatchObject({ proposal: { marketId: "m-usdc-usdt-v2" } })
+    expect(pledgeAnswer("Borrow 100 USDC against my USDC/USDT Uniswap v2 LP", held, pledged)).toMatchObject({ proposal: { marketId: "m-usdc-usdt-v2" } })
+    // Another pair named: its own LP.
+    expect(pledgeAnswer("Borrow 100 USDC against my WETH/USDC LP", held, pledged)).toMatchObject({ proposal: { marketId: "m-weth-usdc" } })
+  })
+
   test("still opens the plain Pledge card on a pledge request", () => {
     const answer = pledgeAnswer("pledge my USDC/DAI LP", lps)
     expect(answer.kind === "card" && answer.proposal).toMatchObject({ kind: "supply", marketId: "m-usdc-dai", amount: "2000.00" })

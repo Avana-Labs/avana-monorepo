@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import { asksRates, oneCardPerRead } from "../../convex/askAIAgent"
 import { routeAaveTool } from "../../convex/lib/askAI/aaveRouting"
 import { withChainNames } from "../../convex/lib/askAI/aaveTools"
-import { actionCardFacts, withLoopLeverage } from "../../convex/lib/askAI/actionIntent"
+import { actionCardFacts, actionCardGuidance, withLoopLeverage } from "../../convex/lib/askAI/actionIntent"
 import { asksSuggestedActions, routeAskAITurn } from "../../convex/lib/askAI/domainGate"
 import { DEFAULT_FEE_RULES } from "../../convex/lib/fees"
 import { PRICE_CHART_MAX_POINTS, withLivePrice } from "../../convex/lib/askAI/priceChart"
@@ -122,5 +122,31 @@ describe("the reply's fee is the card's fee", () => {
     const discounted = actionCardFacts(card, SNAPSHOT, { ...DEFAULT_FEE_RULES, memberDiscountBps: 1 }).avanaFeeUsd!
     expect(discounted).toBeLessThan(full)
     expect(discounted).toBeCloseTo(full * 0.9, 2)
+  })
+
+  const swap = (from: string, to: string) => ({ type: "swap" as const, from, to, amount: "100" })
+  const member = { ...DEFAULT_FEE_RULES, memberDiscountBps: 0.2 }
+  const priced = { ...SNAPSHOT, prices: [{ symbol: "USDC", priceUsd: 0.9999 }, { symbol: "ETH", priceUsd: 1_500 }] }
+
+  it("a swap on a chain takes the router's whole basis points, as the card's fee line does", () => {
+    const facts = actionCardFacts(swap("USDC", "GHO"), { ...priced, source: "wallet" }, member)
+    expect(facts).toMatchObject({ avanaFeeUsd: 0.09, avanaFeeRate: "0.09%" })
+    expect(actionCardGuidance(facts, false)).toContain("Avana fee: $0.09 (0.09%)")
+  })
+
+  it("a swap in the Sandbox keeps the rate as it is", () => {
+    const facts = actionCardFacts(swap("USDC", "GHO"), priced, member)
+    expect(facts).toMatchObject({ avanaFeeUsd: 0.1, avanaFeeRate: "0.098%" })
+  })
+
+  it("a chain turn whose snapshot the server built takes the router's fee too", () => {
+    expect(actionCardFacts(swap("USDC", "GHO"), priced, member, undefined, { chain: true })).toMatchObject({ avanaFeeUsd: 0.09, avanaFeeRate: "0.09%" })
+    expect(actionCardFacts(swap("USDC", "GHO"), { ...priced, source: "wallet" }, member, undefined, { chain: false })).toMatchObject({ avanaFeeUsd: 0.1, avanaFeeRate: "0.098%" })
+  })
+
+  it("a wrap on a chain pays no fee", () => {
+    const facts = actionCardFacts(swap("ETH", "WETH"), { ...priced, source: "wallet" }, member)
+    expect(facts.avanaFeeUsd).toBeUndefined()
+    expect(facts.avanaFeeRate).toBeUndefined()
   })
 })

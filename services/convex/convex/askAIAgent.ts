@@ -17,11 +17,12 @@ import { withStoppedAnswer, type StoppedAnswer } from "./lib/askAI/resume"
 import { ConvexError, v } from "convex/values"
 import { ASK_AI_CONFIG, isAskAIImageType } from "./lib/askAI/config"
 import { attachmentParts, keepAttachmentUrls, type AskAITurnAttachment } from "./lib/askAI/attachments"
-import { ASK_AI_AGENT_INSTRUCTIONS, askAIAgentInstructions } from "./lib/askAI/agentInstructions"
+import { ASK_AI_AGENT_INSTRUCTIONS, askAIAgentInstructions, teachingNotes } from "./lib/askAI/agentInstructions"
 import {
   applyAskAITurnPreferences,
   asksOffTopicMix,
   asksHoldingsOverview,
+  asksAboutOneTransaction,
   asksHoldingsToo,
   isLoopRequest,
   asksRatesInAnyLanguage,
@@ -79,6 +80,7 @@ import {
   holdsLpVenues,
   lpVenuesNamedIn,
   tableRowNames,
+  shownTokenAmount,
   type AskAINetworkName,
 } from "./lib/askAI/sandboxSnapshot"
 import { THREAD_TITLE_INSTRUCTIONS, titleFromModel, UNNAMED_THREAD } from "./lib/askAI/threadTitle"
@@ -106,7 +108,12 @@ import {
 } from "./askAIAgentTools"
 import { asksSomething, cardAsRun, cardInWords, cardOutcomesNote, CARD_REPLY_MS, confirmedAgain, portfolioCardFor, withCardNetwork, sellsGasEth } from "./lib/askAI/cardPolicy"
 import { cardActionOf, yesNoAnyLanguage } from "./lib/askAI/yesNo"
+import { personalPlan, savedPersonalParts, type Asker, type PersonalPlan } from "./lib/askAI/personalTouch"
 import { withShownMaxLtv } from "./lib/askAI/maxLtv"
+
+/** A question about one transaction they made: which Activity row to explain, and what to say when none matches. */
+const ONE_TRANSACTION_NOTE =
+  "They ask about one transaction they made, named by its time, action, token or hash. Find that row by its at (their own time zone) or its txHash and explain it plainly: what it did, the amounts and tokens, and when. When no row matches, say plainly that you can only see what they did in Avana, give the nearest Avana rows with their times when there are any, and link their wallet's page (explorer.walletPage), where every transaction of theirs is listed; for a hash they gave that is not in Avana, link its own page (explorer.txPage). Never guess what an unseen transaction did, and never offer to decode one."
 
 // Re-exported for existing importers (tests); the source of truth now lives in agent-instructions.ts.
 export { ASK_AI_AGENT_INSTRUCTIONS }
@@ -247,6 +254,8 @@ type PreparedTurn = {
   pageChart?: import("./lib/askAI/utilizationChart").PageChart
   /** Resume under a stopped answer: its words so far, which this run goes on from (lib/askAI/resume.ts). */
   resume?: StoppedAnswer
+  /** The tab's language, currency and region, and whether a name is set (lib/askAI/personalTouch.ts). */
+  asker?: Asker
 }
 
 /** How-and-who words about Avana inside a position question (liquidation, cooldown, fees, Umbrella, how it works). */
@@ -429,7 +438,7 @@ export const SANDBOX_REFERENCE_NOTE =
 
 /** How a market answer quotes Avana's rates, on Sandbox and on a chain alike: each figure and unit as its page shows it. */
 export const MARKET_RATES_NOTE =
-  "Quote every rate exactly as given, with two decimals and the unit named here. Borrow rows are one Spoke each: name the Spoke, give its borrowApyPct as the borrow APY (never an APY) and, when riskPremiumPct is there, the risk premium beside it (\"5.02% APY + 0.51% risk premium\"); riskPremiumMinPct and riskPremiumMaxPct are the premium's range when it depends on the collateral pledged (\"5.02% APY plus a risk premium of 0.51% to 2.54%, depending on the collateral\"); borrowedUsd is how much is borrowed and drawCapUsd its draw cap (say \"draw cap\"). For the cheapest place to borrow, give the row with the lowest borrow APY. Earn rows give supplyApyPct as the deposit APY (say \"deposit APY\", never \"supply APY\"), with riskPremiumPct, when there, as the risk premium added on top of it (\"2.37% deposit APY plus a +0.55% risk premium\"). Always open the reply with one short sentence that answers the question, even when a card or table is shown. When the answer is one market (\"what's the best…\"), say it in one or two everyday sentences, with its rate and what borrowing costs, and no table. For a list or comparison of several markets, follow the first line with a small markdown table, one row a market, and never string the figures through a sentence. When a row has a path, its name in the table and in the sentence links to it as [name](path). Loop rows give netApyPct, the Net APY at targetLeverage (state both, as \"83.10% at 2.55×\"), and borrowApyPct, the base borrow APY, with riskPremiumPct as the risk premium beside it: call it the borrow APY, never an APY. A collateral row (an LP market, or a Borrow row with a collateral field) is borrowing against that LP: maxLtvPct is its Max LTV (the most a borrow takes, as the Borrow page shows it), liquidationThresholdPct where liquidation starts (the page's \"Liquidation at\"), lpFeeApyPct the LP's fee APY, and each borrowRates entry (or the row itself) is what borrowing that asset against it costs, borrowApyPct with riskPremiumPct beside it. Never say a premium or rate is missing when its field is there."
+  "Quote every rate exactly as given, with two decimals and the unit named here. Borrow rows are one Spoke each: name the Spoke, give its borrowApyPct as the borrow APY (never an APY) and, when riskPremiumPct is there, the risk premium beside it (\"5.02% APY + 0.51% risk premium\"); riskPremiumMinPct and riskPremiumMaxPct are the premium's range when it depends on the collateral pledged (\"5.02% APY plus a risk premium of 0.51% to 2.54%, depending on the collateral\"); borrowedUsd is how much is borrowed and drawCapUsd its draw cap (say \"draw cap\"). For the cheapest place to borrow, give the row with the lowest borrow APY. Earn rows give supplyApyPct as the deposit APY (say \"deposit APY\", never \"supply APY\"), with riskPremiumPct, when there, as the risk premium added on top of it (\"2.37% deposit APY plus a +0.55% risk premium\"). Always open the reply with one short sentence that answers the question, even when a card or table is shown. When the answer is one market (\"what's the best…\"), say it in one or two everyday sentences, with its rate and what borrowing costs, and no table. For a list or comparison of several markets, follow the first line with a small markdown table, one row a market, and never string the figures through a sentence. When a row has a path, its name in the table and in the sentence links to it as [name](path). Loop rows give netApyPct, the Net APY at targetLeverage (state both, as \"83.10% at 2.55×\"), and borrowApyPct, the base borrow APY, with riskPremiumPct as the risk premium beside it: call it the borrow APY, never an APY. A collateral row (an LP market, or a Borrow row with a collateral field) is borrowing against that LP: maxLtvPct is its Max LTV (the most a borrow takes, as the Borrow page shows it), liquidationThresholdPct where liquidation starts (the page's \"Liquidation at\"), lpFeeApyPct the LP's Fee APY, pledgedUsd its Total Pledged, borrowedUsd its Total Borrowed and utilizationPct its Utilization (as its market page shows them: quote each one asked about, never say it is not there), and each borrowRates entry (or the row itself) is what borrowing that asset against it costs, borrowApyPct with riskPremiumPct beside it. Never say a premium or rate is missing when its field is there."
 
 export const AAVE_CHAINS_NOTE =
   "data.chains is Aave's own chain list, the chains its data covers. Answer from it: a chain in data.asked with served false, or one the user names that is not in data.chains, is not covered. No testnet is covered: Aave's data does not serve Ethereum Sepolia (chain id 11155111), so Avana's Sepolia markets are read from Avana itself. Name the versions (v3, v4) of each covered chain the user asks about; for a list, give the chain names."
@@ -480,7 +489,7 @@ export function compactMarketContext(payload: unknown) {
           entry as Record<string, unknown>
         // A collateral row's Max LTV and liquidation threshold, its premium and each asset it borrows at its own rate.
         const { liquidationThresholdPct, borrowRates, collateral, lpFeeApyPct } = entry as Record<string, unknown>
-        const { kind, borrowedUsd, drawCapUsd, availableUsd, suppliedUsd, maxLeverage } = entry as Record<string, unknown>
+        const { kind, borrowedUsd, drawCapUsd, availableUsd, suppliedUsd, pledgedUsd, maxLeverage } = entry as Record<string, unknown>
         const { netApyPct, targetLeverage, borrowApyPct, riskPremiumPct, riskPremiumMinPct, riskPremiumMaxPct } = entry as Record<string, unknown>
         // A Loop's section and the token it borrows, and the market's page for a link.
         const { category, debt, path } = entry as Record<string, unknown>
@@ -495,12 +504,15 @@ export function compactMarketContext(payload: unknown) {
           riskPremiumMinPct,
           riskPremiumMaxPct,
           ...(sandbox
-            ? { kind, suppliedUsd, borrowedUsd, drawCapUsd, availableUsd, maxLeverage, netApyPct, targetLeverage, category, debt, path }
-            : { tvlUsd }),
+            ? { kind, suppliedUsd, borrowedUsd, drawCapUsd, pledgedUsd, availableUsd, maxLeverage, netApyPct, targetLeverage, category, debt, path }
+            : (entry as { scope?: unknown }).scope === "pool"
+              ? // An LP market's page figures: its Total Pledged (the LP pledged there) and Total Borrowed against it.
+                { pledgedUsd: tvlUsd, borrowedUsd, path }
+              : { tvlUsd }),
           utilizationPct,
           // Max LTV as the pages show it, never the raw collateral factor; liquidationThresholdPct is "Liquidation at".
           ...withShownMaxLtv({ maxLtvPct, liquidationThresholdPct }),
-          ...(sandbox ? { collateral } : { borrowRates, lpFeeApyPct }),
+          ...(sandbox ? { collateral, lpFeeApyPct } : { borrowRates, lpFeeApyPct }),
         }
       })
     : []
@@ -527,13 +539,7 @@ function exactPricePayload(payload: unknown, prompt: string) {
   return exactPrice ? { markets: [], providerData: [exactPrice] } : payload
 }
 
-/** A token amount as the pages write it (webapp `formatTokenAmount`): two decimals from 0.005 up, else four significant digits (at most six decimals), so the model quotes the figure the user sees. */
-export function shownTokenAmount(amount: number): number {
-  if (!Number.isFinite(amount) || amount === 0) return 0
-  const abs = Math.abs(amount)
-  if (abs >= 0.005) return Math.round(amount * 100) / 100
-  return Math.round(Number(amount.toPrecision(4)) * 1e6) / 1e6
-}
+export { shownTokenAmount }
 
 export function compactPortfolioContext(payload: unknown) {
   if (!payload || typeof payload !== "object") return payload
@@ -889,6 +895,23 @@ export const generateTurn = internalAction({
   },
 })
 
+const NO_PERSONAL: PersonalPlan = { reply: false, parts: {} }
+
+/** This message's offer, ask or reply to one: none for a tab that says nothing of itself, a resumed answer or files. */
+async function personalPlanFor(ctx: ActionCtx, turn: PreparedTurn, ownWords: string): Promise<PersonalPlan> {
+  if (!turn.asker || turn.resume || turn.attachments?.length) return NO_PERSONAL
+  const read = await ctx.runQuery(internal.askAI.personalStateForTurn, { turnId: turn.turnId }).catch(() => null)
+  if (!read) return NO_PERSONAL
+  // A Sandbox tab keeps a name in its own profile, whoever asks; on Sepolia only a signed-in wallet has one.
+  const sandbox = turn.network === "sandbox" || Boolean(turn.sandbox)
+  const { profileName, ...state } = read
+  return personalPlan(
+    ownWords,
+    { ...state, asker: turn.asker, canSaveName: sandbox || Boolean(turn.wallet), named: Boolean(turn.asker.named) || (!sandbox && profileName) },
+    Date.now(),
+  )
+}
+
 const turnRun = {
   answer: async (ctx: ActionCtx, turn: PreparedTurn, beside = false): Promise<GeneratedTurn | null> => {
     const startedAt = Date.now()
@@ -903,9 +926,13 @@ const turnRun = {
     let pickedAsk: ActionAsk | null = null
     let pickedFrom: string | null = null
     const ownWords = questionWords(turn.prompt)
+    // A reply to Ask AI's own offer to switch languages or ask for a name, or the offer or ask this answer adds (lib/askAI/personalTouch.ts).
+    const personal = await personalPlanFor(ctx, turn, ownWords)
+    // Such a reply is answered on its own: it never runs, amends or drops a card.
+    const ownReply = personal.reply
     // An alert request is never a reply to a card: "Tell me when my health factor drops below 5" once became Borrow 5 GHO.
     const watchAsked = isCheckinRequest(ownWords)
-    if (!watchAsked && isChoiceReply(ownWords) && !actionAskFromPrompt(normalizeAskAIPrompt(ownWords))) {
+    if (!ownReply && !watchAsked && isChoiceReply(ownWords) && !actionAskFromPrompt(normalizeAskAIPrompt(ownWords))) {
       const previous = await ctx.runQuery(internal.askAITools.previousPromptForTurn, { turnId: turn.turnId })
       const previousAsk = previous ? actionAskFromPrompt(normalizeAskAIPrompt(previous)) : null
       if (previous && previousAsk) {
@@ -934,7 +961,7 @@ const turnRun = {
     const lastReply = lastAnswer?.text ?? ""
     const cardWaits = Boolean(lastCard && lastCard.ageMs < CARD_REPLY_MS && lastCard.status === "waiting" && lastCard.messageId === lastAnswer?.id)
     let offeredWords: string | null = null
-    if (!pickedAsk && yesNoAnyLanguage(ownWords) === "confirm" && (!cardWaits || asksSomething(lastReply))) {
+    if (!ownReply && !pickedAsk && yesNoAnyLanguage(ownWords) === "confirm" && (!cardWaits || asksSomething(lastReply))) {
       const offered = offeredRequest(lastReply)
       if (offered) {
         pickedAsk = offered.ask
@@ -944,12 +971,12 @@ const turnRun = {
     }
     const newRequest = actionAskFromPrompt(normalizeAskAIPrompt(ownWords))
     const amendedTo =
-      !pickedAsk && !newRequest && !watchAsked && lastCard && lastCard.ageMs < CARD_REPLY_MS && (lastCard.status === "waiting" || lastCard.status === "cancelled") ? amendedAsk(lastCard.payload, ownWords) : null
+      !ownReply && !pickedAsk && !newRequest && !watchAsked && lastCard && lastCard.ageMs < CARD_REPLY_MS && (lastCard.status === "waiting" || lastCard.status === "cancelled") ? amendedAsk(lastCard.payload, ownWords) : null
     if (amendedTo) {
       pickedAsk = amendedTo
       pickedFrom = askInWords(amendedTo)
     }
-    if (!pickedAsk && !newRequest && !watchAsked) {
+    if (!ownReply && !pickedAsk && !newRequest && !watchAsked) {
       const referred = referredAsk(normalizeAskAIPrompt(ownWords), [])
       const named = referred || /\b(?:it|that|this|them|those|same)\b/i.test(ownWords) ? lastMessages : []
       const found = named.length ? referredAsk(normalizeAskAIPrompt(ownWords), named.filter((message) => message.id !== turn.promptMessageId).map((message) => message.text)) : referred
@@ -960,20 +987,21 @@ const turnRun = {
     }
     let followUpOf: string | null = null
     const followUp = /^(?:and|what about|how about|et|y|und|e|en|а|ve|dan|و|और|那)?\s*(?:for|about|with|pour|para|für|voor|для|untuk|का|呢)?\s*(?:the\s+)?([a-z][a-z0-9.]{2,9})\s*(?:呢|은|는|は|için|का)?\s*[?？؟]+$/iu.exec(ownWords.trim())
-    if (!pickedAsk && followUp && ASK_AI_PRICE_SYMBOLS.has(followUp[1]!.toLowerCase())) {
+    if (!ownReply && !pickedAsk && followUp && ASK_AI_PRICE_SYMBOLS.has(followUp[1]!.toLowerCase())) {
       const previous = await ctx.runQuery(internal.askAITools.previousPromptForTurn, { turnId: turn.turnId })
       const earlier = previous?.split(/[^A-Za-z0-9.]+/).find((word) => ASK_AI_PRICE_SYMBOLS.has(word.toLowerCase()))
       if (previous && earlier && !actionAskFromPrompt(normalizeAskAIPrompt(previous)) && routeAskAITurn(previous).tools.includes("search_markets"))
         followUpOf = previous.replaceAll(earlier, followUp[1]!.toUpperCase())
     }
-    if (!pickedAsk && !followUpOf && !watchAsked && !newRequest) followUpOf = pickerAnswerOf(lastReply, ownWords)
+    if (!ownReply && !pickedAsk && !followUpOf && !watchAsked && !newRequest) followUpOf = pickerAnswerOf(lastReply, ownWords)
     // A short answer to a check-in's own question ("the lowest one", "3 then") stays with the check-in tools.
     let watchReplyOf: string | null = null
-    if (!pickedAsk && !followUpOf && !watchAsked && !newRequest && asksSomething(lastReply) && ownWords.trim().split(/\s+/).length <= 8) {
+    if (!ownReply && !pickedAsk && !followUpOf && !watchAsked && !newRequest && asksSomething(lastReply) && ownWords.trim().split(/\s+/).length <= 8) {
       const previous = await ctx.runQuery(internal.askAITools.previousPromptForTurn, { turnId: turn.turnId })
       if (previous && isCheckinRequest(questionWords(previous))) watchReplyOf = previous
     }
-    const route = applyAskAITurnPreferences(routeAskAITurn(pickedFrom ?? followUpOf ?? watchReplyOf ?? turn.prompt), { model: turn.model, aaveData: turn.aaveData })
+    const routed = routeAskAITurn(pickedFrom ?? followUpOf ?? watchReplyOf ?? turn.prompt)
+    const route = applyAskAITurnPreferences(ownReply ? { ...routed, tools: [], toolChoice: "none", maxSteps: 1 } : routed, { model: turn.model, aaveData: turn.aaveData })
     const { model: turnModel } = ASK_AI_AGENTS[route.modelTier]
     // A multi-step ask shows its planned steps while it runs, ticked off as they finish (lib/askAI/answerPlan.ts).
     const plan = answerPlan(route)
@@ -1090,10 +1118,10 @@ const turnRun = {
     // A chain card with no wallet signed in reads "Connect a wallet first.", and so does the reply.
     const connected = Boolean(turn.wallet)
     const cardReply =
-      lastCard && !watchAsked && lastCard.ageMs < CARD_REPLY_MS && !pickedAsk && !turn.attachments?.length ? yesNoAnyLanguage(ownWords, undefined, cardActionOf(lastCard.payload)) : null
+      !ownReply && lastCard && !watchAsked && lastCard.ageMs < CARD_REPLY_MS && !pickedAsk && !turn.attachments?.length ? yesNoAnyLanguage(ownWords, undefined, cardActionOf(lastCard.payload)) : null
     const answersCard = cardReply !== null && !asksSomething(lastReply)
     const amendedAsWritten =
-      lastCard && !watchAsked && cardReply === null && lastCard.ageMs < CARD_REPLY_MS && (lastCard.status === "waiting" || lastCard.status === "cancelled") && !pickedAsk && !actionAskFromPrompt(normalizeAskAIPrompt(ownWords))
+      !ownReply && lastCard && !watchAsked && cardReply === null && lastCard.ageMs < CARD_REPLY_MS && (lastCard.status === "waiting" || lastCard.status === "cancelled") && !pickedAsk && !actionAskFromPrompt(normalizeAskAIPrompt(ownWords))
         ? amendedCard(
             lastCard.payload,
             ownWords,
@@ -1113,7 +1141,7 @@ const turnRun = {
         if (lastCard.messageId !== undefined && lastCard.index !== undefined)
           await ctx.runMutation(internal.askAITools.settleCardForTurn, { turnId: turn.turnId, messageId: lastCard.messageId, index: lastCard.index, status: "replaced" })
         const targets = await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId })
-        const facts = actionCardFacts(amended as Parameters<typeof actionCardFacts>[0], targets.snapshot, await feeRules())
+        const facts = actionCardFacts(amended as Parameters<typeof actionCardFacts>[0], targets.snapshot, await feeRules(), undefined, { chain: !sandboxTurn })
         const amountWaits = cardNeedsAmount(amended as Parameters<typeof cardNeedsAmount>[0]) && { unclear: false }
         prefetched = {
           toolName: lastCard.kind === "swap" ? "propose_swap" : "propose_action",
@@ -1126,7 +1154,7 @@ const turnRun = {
         const wantsAgain = cardReply === "confirm" && (lastCard.status === "waiting" || lastCard.status === "cancelled")
         const targets = wantsAgain ? await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId }) : null
         const shownFacts = wantsAgain
-          ? actionCardFacts(lastCard.payload as Parameters<typeof actionCardFacts>[0], targets?.snapshot ?? null, await feeRules())
+          ? actionCardFacts(lastCard.payload as Parameters<typeof actionCardFacts>[0], targets?.snapshot ?? null, await feeRules(), undefined, { chain: !sandboxTurn })
           : null
         const settled =
           cardReply === "cancel"
@@ -1241,7 +1269,7 @@ const turnRun = {
       ) {
         const searched =
           route.intent === "pool"
-            ? await ctx.runQuery(internal.askAITools.searchMarkets, { query: turn.prompt, limit: 5 })
+            ? await ctx.runQuery(internal.askAITools.searchPoolsForTurn, { turnId: turn.turnId, query: turn.prompt, limit: 5 })
             : await ctx.runQuery(internal.askAITools.searchMarketsForTurn, { turnId: turn.turnId, query: turn.prompt, limit: 5 })
         const sandboxRows = (searched as { simulated?: unknown }).simulated === true
         // A chain tab's own page rows answer a rate question as a Sandbox tab's do: never cut to a token price.
@@ -1289,7 +1317,7 @@ const turnRun = {
         else if (answer?.kind === "card" && borrow && !borrows) toolContext = pledgeInstructions({ unpledgedLps: [answer.lp] }, true)
         else if (answer?.kind === "card" && answer.pledged && borrows) {
           const targets = await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId })
-          const facts = actionCardFacts(borrows, targets.snapshot, await feeRules())
+          const facts = actionCardFacts(borrows, targets.snapshot, await feeRules(), undefined, { chain: !sandboxTurn })
           prefetched = {
             toolName: "propose_action",
             financialKind: "action",
@@ -1311,7 +1339,7 @@ const turnRun = {
           }
         } else if (answer?.kind === "card") {
           const targets = await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId })
-          const facts = actionCardFacts(answer.proposal, targets.snapshot, await feeRules(), { pair: answer.lp.pair, valueUsd: answer.lp.valueUsd })
+          const facts = actionCardFacts(answer.proposal, targets.snapshot, await feeRules(), { pair: answer.lp.pair, valueUsd: answer.lp.valueUsd }, { chain: !sandboxTurn })
           prefetched = {
             toolName: "propose_action",
             financialKind: "action",
@@ -1363,7 +1391,7 @@ const turnRun = {
           const targets = await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId })
           const proposal = withLoopLeverage(loopCardOn(pick.proposal, false), targets.snapshot)
           const looped = targets.snapshot?.loops.some((row) => row.marketId === proposal.marketId && row.debtUsd > 0) ?? false
-          const facts = actionCardFacts(proposal, targets.snapshot, await feeRules())
+          const facts = actionCardFacts(proposal, targets.snapshot, await feeRules(), undefined, { chain: !sandboxTurn })
           // A running loop's form waits for its slider; any other opens at the market's own multiple.
           const needsMultiple = connected && looped && !proposal.leverage
           prefetched = {
@@ -1396,7 +1424,7 @@ const turnRun = {
           const held = markets.some((row) => row.held && row.marketId === pick.proposal.marketId)
           const found = { ...pick, proposal: withLoopLeverage(named, targets.snapshot) }
           const waits = !found.proposal.amount && (unread || !held || !found.proposal.leverage) && { unclear: withPlainAmounts(asked).unclear }
-          const facts = actionCardFacts(found.proposal, targets.snapshot, await feeRules())
+          const facts = actionCardFacts(found.proposal, targets.snapshot, await feeRules(), undefined, { chain: !sandboxTurn })
           prefetched = {
             toolName: "propose_action",
             financialKind: "action",
@@ -1455,6 +1483,7 @@ const turnRun = {
             targets.snapshot,
             await feeRules(),
             pledgesLp ? { pair: resolved.shown.pledgesLp as string, valueUsd: resolved.shown.lpValueUsd as number } : undefined,
+            { chain: !sandboxTurn },
           )
           prefetched = {
             toolName: resolved.proposal.type === "swap" ? "propose_swap" : "propose_action",
@@ -1489,7 +1518,15 @@ const turnRun = {
       } else if (route.tools.some((tool) => ACTION_TOOL_NAMES.has(tool))) {
         // Action and check-in turns call their own tool; a portfolio prefetch would switch tools off.
       } else if (route.tools.includes("read_activity")) {
-        const payload = await ctx.runQuery(internal.askAITools.activityForTurn, { turnId: turn.turnId, limit: 10 })
+        // One transaction they name by when or what: every row there is to read, and which one to explain.
+        const oneTransaction = asksAboutOneTransaction(turn.prompt)
+        const hash = oneTransaction ? turn.prompt.match(/\b0x[0-9a-f]{64}\b/i)?.[0] : undefined
+        const read = await ctx.runQuery(internal.askAITools.activityForTurn, {
+          turnId: turn.turnId,
+          limit: oneTransaction ? 25 : 10,
+          ...(oneTransaction && !turn.sandbox ? { oneTransaction: hash ? { hash } : {} } : {}),
+        })
+        const payload = oneTransaction && "rows" in read ? { ...read, findNote: ONE_TRANSACTION_NOTE } : read
         const holdings = asksHoldingsToo(turn.prompt) ? await ctx.runQuery(internal.askAITools.portfolioForTurn, { turnId: turn.turnId }) : null
         prefetched =
           holdings && !holdings.walletRequired
@@ -1659,14 +1696,14 @@ const turnRun = {
           const resolved = resolveActionAsk(ask, targets.snapshot)
           if (resolved.kind === "card") {
             mixedCard = { kind: resolved.proposal.type === "swap" ? "swap" : "action", payload: resolved.proposal }
-            mixedNote = `The user also asked ${clause}: the action card below does it, prefilled (${JSON.stringify(sanitizeAaveData(withoutUndefined(resolved.shown)))}). Answer the rest of the question first, then say in one short sentence what the card does (the action, the amount and token when given, the market). ${actionCardGuidance(actionCardFacts(resolved.proposal, targets.snapshot, await feeRules()), sandboxTurn, cardNeedsAmount(resolved.proposal) && { unclear: withPlainAmounts(mixed.clause).unclear }, connected)} Never say it cannot be prepared here.`
+            mixedNote = `The user also asked ${clause}: the action card below does it, prefilled (${JSON.stringify(sanitizeAaveData(withoutUndefined(resolved.shown)))}). Answer the rest of the question first, then say in one short sentence what the card does (the action, the amount and token when given, the market). ${actionCardGuidance(actionCardFacts(resolved.proposal, targets.snapshot, await feeRules(), undefined, { chain: !sandboxTurn }), sandboxTurn, cardNeedsAmount(resolved.proposal) && { unclear: withPlainAmounts(mixed.clause).unclear }, connected)} Never say it cannot be prepared here.`
           } else if (resolved.kind === "none")
             mixedNote = `The user also asked ${clause}, but the wallet has no ${resolved.missing.replace(/^an? /, "")} here, so no card is shown for it: say so in one sentence.`
         }
       }
       // A market question in another language is answered from the market rows alone: the holdings beside them pulled answers off the rates.
       const marketsOnly = prefetched?.toolName === "search_markets" && !OWN_WORDS.test(turn.prompt)
-      if (isNonEnglishPrompt(turn.prompt) && !readsPositions(prefetched) && !marketsOnly) {
+      if (!ownReply && isNonEnglishPrompt(turn.prompt) && !readsPositions(prefetched) && !marketsOnly) {
         const portfolio = await ctx.runQuery(internal.askAITools.portfolioForTurn, { turnId: turn.turnId })
         const usable = !portfolio.walletRequired && !portfolio.unavailable && !(portfolio as { empty?: unknown }).empty
         if (usable && prefetched)
@@ -1714,6 +1751,8 @@ const turnRun = {
                 .find(Boolean)
             : undefined,
           /\bfees?\b/i.test(topicText) ? FEE_FACT_NOTE : undefined,
+          // A worked example or a walk through one of Avana's flows: its shape, and its figures worked out, never hedged.
+          ...teachingNotes(turn.prompt, { intent: route.intent, readDocs: prefetched?.toolName === "search_avana_knowledge" || Boolean(explainDocs) }),
           otherNetworkNote(turn.network ?? (turn.sandbox ? "sandbox" : "sepolia"), turn.prompt),
           modelProposes && asksSuggestedActions(turn.prompt) ? SUGGESTED_ACTION_NOTE : undefined,
           ...attachmentNotes(turn.attachments),
@@ -1723,7 +1762,8 @@ const turnRun = {
           // A check-in is set, not proposed: beside "never say it is ready" the reply denied the alert it had just set.
           !prefetched && route.tools.includes("create_checkin") ? CHECKIN_NOTE : !mixedCard && answersWithoutCard(prefetched, route.tools) ? NO_CARD_NOTE : undefined,
           cardShown ? CARD_SHOWN_NOTE : undefined,
-          cardReply ? undefined : languageNote(ownWords),
+          cardReply || personal.parts.languageSwitch ? undefined : languageNote(ownWords),
+          personal.note,
         ]
           .filter(Boolean)
           .join("\n\n") || undefined,
@@ -2005,6 +2045,8 @@ const turnRun = {
       const savedResults = financialResults.flatMap((entry) =>
         entry !== venueSlot ? [entry] : venueRows.length ? [{ ...venueSlot, payload: { ...venueSlot.payload, lpVenues: venueRows } }] : [],
       )
+      // An offer or ask is never kept under an action card: a yes there runs the card.
+      const personalSaved = savedPersonalParts(personal, answer, cardShown || Boolean(mixedCard) || acted)
       await ctx.runMutation(internal.askAI.completeGeneratedTurn, {
         turnId: turn.turnId,
         assistantMessageId: answerMessageId,
@@ -2026,6 +2068,7 @@ const turnRun = {
           ...(visual ? { visual } : {}),
           ...(widgets.length > 0 ? { widgets } : {}),
           ...(modeRun ? { modeRun } : {}),
+          ...(personalSaved ? { personal: personalSaved } : {}),
           ...(thinking.ms() !== null ? { thoughtMs: thinking.ms()! } : {}),
           ...(finishedPlan(plan, { readAhead: Boolean(prefetched), called: tools }).length ? { plan: finishedPlan(plan, { readAhead: Boolean(prefetched), called: tools }) } : {}),
         },

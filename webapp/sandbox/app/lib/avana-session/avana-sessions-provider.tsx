@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useCallback, type ReactNode } from "react"
+import { useDeferredValue, useEffect, useMemo, useRef, useCallback, type ReactNode } from "react"
 import { useMarketLiquidity } from "@sandbox/app/lib/convex/market-liquidity-provider"
 import { useQuery } from "@sandbox/app/lib/sandbox-runtime/react"
 import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
@@ -372,16 +372,23 @@ export function AvanaSessionsProvider({
     }),
     [avana.walletId, avana.walletAddress, avana.sandboxMode],
   )
+  // A new session state reaches the page in a background render: drawing every row that reads it never blocks a tap.
+  const shown = useDeferredValue(
+    useMemo(
+      () => ({ value, identity, visibleBorrow, visibleMultiply, visibleLend, visibleRewards, visibleSwap, visibleUmbrella }),
+      [value, identity, visibleBorrow, visibleMultiply, visibleLend, visibleRewards, visibleSwap, visibleUmbrella],
+    ),
+  )
 
   return (
-    <AvanaSessionsContext.Provider value={value}>
-      <AvanaIdentityContext.Provider value={identity}>
-        <BorrowSessionContext.Provider value={visibleBorrow}>
-          <MultiplySessionContext.Provider value={visibleMultiply}>
-            <LendSessionContext.Provider value={visibleLend}>
-              <RewardsSessionContext.Provider value={visibleRewards}>
-                <SwapSessionContext.Provider value={visibleSwap}>
-                  <UmbrellaSessionContext.Provider value={visibleUmbrella}>{children}</UmbrellaSessionContext.Provider>
+    <AvanaSessionsContext.Provider value={shown.value}>
+      <AvanaIdentityContext.Provider value={shown.identity}>
+        <BorrowSessionContext.Provider value={shown.visibleBorrow}>
+          <MultiplySessionContext.Provider value={shown.visibleMultiply}>
+            <LendSessionContext.Provider value={shown.visibleLend}>
+              <RewardsSessionContext.Provider value={shown.visibleRewards}>
+                <SwapSessionContext.Provider value={shown.visibleSwap}>
+                  <UmbrellaSessionContext.Provider value={shown.visibleUmbrella}>{children}</UmbrellaSessionContext.Provider>
                 </SwapSessionContext.Provider>
               </RewardsSessionContext.Provider>
             </LendSessionContext.Provider>

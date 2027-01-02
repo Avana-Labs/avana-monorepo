@@ -7,6 +7,7 @@ import { internal } from "./_generated/api"
 import { action } from "./_generated/server"
 import { ASK_AI_PAUSED_MESSAGE } from "./lib/askAI/botGuard"
 import { speechParts, spokenAnswer } from "./lib/askAI/speech"
+import { heardText, precedingText } from "./lib/askAI/voiceWords"
 
 /** Compressed speech. The browser shows its own words live; this writes the final ones, or all where it has none. */
 export const MAX_VOICE_BASE64 = 1_400_000
@@ -28,10 +29,23 @@ export function estimatedSeconds(base64Length: number): number {
   return Math.floor(bytes / 16_000)
 }
 
+/** The prompt for one phrase: the vocabulary, then the dictation's text so far, so the model goes on its sentence. */
+export function voicePrompt(preceding: string): string {
+  return preceding ? `${VOICE_VOCABULARY}\n\n${preceding}` : VOICE_VOCABULARY
+}
+
+/** The model's reply as it goes in the box: nothing when it wrote the prompt back, else without the earlier text and with Avana's names in the app's case. */
+export function voiceReply(reply: string, preceding: string): string {
+  const text = reply.trim()
+  return text.includes("Words that may come up") ? "" : heardText(text, preceding)
+}
+
 export const transcribe = action({
   // `session`: one dictation's id, the same for each of its phrases (they count as one recording).
-  args: { audioBase64: v.string(), mimeType: v.string(), session: v.optional(v.string()) },
-  handler: async (ctx, { audioBase64, mimeType, session }): Promise<{ text: string } | { error: string }> => {
+  // `before`: the end of the text this dictation already wrote (only its last MAX_VOICE_BEFORE characters are used).
+  // `whole`: the whole dictation `session` sent again at its stop, so no pause splits a sentence; its parts' speech is not counted twice.
+  args: { audioBase64: v.string(), mimeType: v.string(), session: v.optional(v.string()), before: v.optional(v.string()), whole: v.optional(v.boolean()) },
+  handler: async (ctx, { audioBase64, mimeType, session, before, whole }): Promise<{ text: string } | { error: string }> => {
     // The session a message needs (askAI.voiceSession): signed in, or Ask AI's guest session (Sandbox and visitors without a wallet); a signed-out wallet's token or a paused session is refused, so it is never free transcription.
     const identity = await ctx.auth.getUserIdentity()
     if (!identity || !(await ctx.runQuery(internal.askAI.voiceSession, {})).ok) return { error: "Sign in to use voice." }
@@ -42,12 +56,13 @@ export const transcribe = action({
     if (!key) return { error: "Voice is not set up on this server." }
     // Bot-speed recordings pause Ask AI (lib/askAI/botGuard.ts), as bot-speed messages do. Its speech counts now, from its size, and is corrected once heard.
     const estimate = { id: crypto.randomUUID().replace(/-/g, ""), seconds: estimatedSeconds(audioBase64.length) }
-    if (!(await ctx.runMutation(internal.askAI.recordVoice, { ...(session ? { session } : {}), estimate })).ok) return { error: ASK_AI_PAUSED_MESSAGE }
+    if (!(await ctx.runMutation(internal.askAI.recordVoice, { ...(session ? { session } : {}), estimate, ...(session && whole ? { whole } : {}) })).ok) return { error: ASK_AI_PAUSED_MESSAGE }
     const form = new FormData()
     const ext = mimeType.includes("mp4") ? "mp4" : mimeType.includes("ogg") ? "ogg" : "webm"
     form.append("file", new Blob([Buffer.from(audioBase64, "base64")], { type: mimeType }), `speech.${ext}`)
     form.append("model", "gpt-transcribe")
-    form.append("prompt", VOICE_VOCABULARY)
+    const preceding = precedingText(before)
+    form.append("prompt", voicePrompt(preceding))
     const response = await fetch("https://api.openai.com/v1/audio/transcriptions", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}` },
@@ -57,8 +72,7 @@ export const transcribe = action({
     const body = (await response.json()) as { text?: unknown; usage?: unknown }
     const seconds = spokenSeconds(body.usage)
     if (seconds) await ctx.runMutation(internal.askAI.recordVoice, { seconds, estimate })
-    const text = typeof body.text === "string" ? body.text.trim() : ""
-    return { text: text.includes("Words that may come up") ? "" : text }
+    return { text: typeof body.text === "string" ? voiceReply(body.text, preceding) : "" }
   },
 })
 

@@ -10,7 +10,7 @@ import { borrowOnlyTotals } from "@/app/lib/borrow-system/borrow-only-totals"
 import { loopMarketsFromRows, type ServerLoopMarketRow } from "@/app/lib/loop-system/data"
 import { withDebtReserveFixture, withLendFixture } from "@/app/lib/market-fixtures"
 import { BORROW_WORDS, DEPOSIT_WORDS, PREMIUM_WORDS, RATE_WORDS, asksSafestLp } from "@/convex/lib/askAI/moneyWords"
-import { SANDBOX_SNAPSHOT_LIMITS, asksDepositRate, asksUmbrellaRates, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
+import { SANDBOX_SNAPSHOT_LIMITS, asksDepositRate, asksUmbrellaRates, asksWhereToEarn, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
 import { LOOP_CATEGORIES } from "@/app/lib/loop-system/categories"
 import { knownMarketHref, type MarketAddressKind } from "@/app/lib/market-address/book"
 
@@ -124,6 +124,15 @@ function collateralRowsFor(prompt: string, list: readonly ListRow[], words: Read
     const assets = selectBorrowableAssets(state, LIST_WALLET, pool.slug)
     const asked = assets.filter((asset) => words.has(asset.symbol.toLowerCase()) && !pairTokens.has(asset.symbol.toLowerCase()))
     const venue = pool.spokeId ? spokeNames.get(pool.spokeId) : undefined
+    // The market page's Fee APY (a test network's listed fee rate included), Total Borrowed and Utilization.
+    const shown = pool.slug ? state.markets[pool.slug]?.snapshot : undefined
+    const pledgedUsd = num(pool.tvlUsd)
+    const borrowedUsd = shown ? num(Number(shown.totalBorrowedUsd6) / 1e6) : undefined
+    const poolFigures = {
+      supplyApyPct: shown ? num(Math.round((Number(shown.feeApyWad) / 1e16) * 100) / 100) : undefined,
+      borrowedUsd,
+      utilizationPct: borrowedUsd !== undefined && pledgedUsd !== undefined && pledgedUsd > 0 ? Math.round((borrowedUsd / pledgedUsd) * 10_000) / 100 : undefined,
+    }
     const lent = asked.length ? asked : assets
     // A market's assets go whole or not at all, so what its venue has left to lend adds up.
     if (rows.length > 0 && rows.length + lent.length > COLLATERAL_ROWS_MAX) continue
@@ -141,7 +150,8 @@ function collateralRowsFor(prompt: string, list: readonly ListRow[], words: Read
           riskPremiumPct: premium >= 0.005 ? premium : undefined,
           maxLtvPct: pageMaxLtvPct(pool.maxLtvPct, pool.liquidationThresholdPct),
           liquidationThresholdPct: num(pool.liquidationThresholdPct ?? pool.maxLtvPct),
-          pledgedUsd: num(pool.tvlUsd),
+          pledgedUsd,
+          ...poolFigures,
           // What is left to borrow of this asset on this Spoke, the Borrowable list's "Available".
           availableUsd: num(asset.availableUsd),
         }),
@@ -566,6 +576,9 @@ export async function sandboxEarnMarkets(own: readonly OwnEarnDeposit[] = []): P
   return earnMarketRows(await sandboxMarketList(own))
 }
 
+/** A pair written out ("GHO/USDC Uniswap v3"): a question about that LP's market, whatever else it says. */
+const WRITTEN_PAIR = /(?<![a-z0-9])[a-z][a-z0-9.]{1,10}\s*\/\s*[a-z][a-z0-9.]{1,10}(?![a-z0-9])/i
+
 const MARKET_QUESTION =
   /\b(?:rates?|apy|apr|borrow\w*|earn\w*|deposit\w*|suppl\w*|lend\w*|loops?|looping|leverage|yields?|costs?|cheapest|premium|markets?|spokes?|pays?|interest|ltv|liquidation|draw cap|utili[sz]ation)\b/i
 
@@ -580,7 +593,8 @@ export async function chainMarketRows(
   prompt: string,
   read: { list: () => Promise<unknown>; loops: () => Promise<unknown>; umbrella?: () => Promise<readonly UmbrellaStakeRate[]> },
 ): Promise<SandboxMarketRow[]> {
-  const stakes = /\bumbrella\b/i.test(prompt) && read.umbrella ? umbrellaRows(await read.umbrella().catch(() => [])) : []
+  // Where a token earns most is Earn's rate or Umbrella's: "the best APY on USDC" names Umbrella USDC too.
+  const stakes = (/\bumbrella\b/i.test(prompt) || asksWhereToEarn(prompt)) && read.umbrella ? umbrellaRows(await read.umbrella().catch(() => [])) : []
   if (asksUmbrellaRates(prompt)) return stakes
   return [...(await productMarketRows(prompt, read)), ...stakes]
 }
@@ -598,7 +612,7 @@ async function productMarketRows(
   prompt: string,
   read: { list: () => Promise<unknown>; loops: () => Promise<unknown> },
 ): Promise<SandboxMarketRow[]> {
-  if (!asksSafestLp(prompt) && ![MARKET_QUESTION, BORROW_WORDS, DEPOSIT_WORDS, RATE_WORDS, PREMIUM_WORDS, COLLATERAL_WORDS].some((words) => words.test(prompt))) return []
+  if (!asksSafestLp(prompt) && ![MARKET_QUESTION, BORROW_WORDS, DEPOSIT_WORDS, RATE_WORDS, PREMIUM_WORDS, COLLATERAL_WORDS, WRITTEN_PAIR].some((words) => words.test(prompt))) return []
   const [listed, loopRows] = await Promise.all([read.list(), read.loops().catch(() => [])])
   const list = Array.isArray(listed) ? (listed as ListRow[]) : []
   if (!list.length) return []

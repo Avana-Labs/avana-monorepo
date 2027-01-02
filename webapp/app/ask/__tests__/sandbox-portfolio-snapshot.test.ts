@@ -124,6 +124,21 @@ describe("buildSandboxSnapshot", () => {
       for (const key of ["spoke", "borrowApyPct", "riskPremiumPct"]) expect(older.loops[0]).not.toHaveProperty(key)
   })
 
+  // A wallet's loops were named "Uniswap v4 Dynamic Stable" and "Dynamic Blue-chip" where the Leverage tab reads "Smart Leverage".
+  it("names a wallet's loop as the Leverage tab does, never by its Spoke's chain name", () => {
+    const loops = [
+      {
+        position: { collateralValueUsd: 4_000, debtValueUsd: 1_000, leverage: 1.33, healthFactor: 1.4 },
+        market: { id: "l1", poolSlug: "gho-usdc-v4", category: "smart", pairLabel: "GHO / USDC", debt: { symbol: "GHO", borrowApy: 0.0545 } },
+      },
+    ] as unknown as SandboxSnapshotInput["loops"]
+    const borrowState = { markets: { "gho-usdc-v4": { spokeName: "Uniswap v4 Loop Stable LPs", relations: { supportedBorrowAssetIds: [] } } }, assets: {} } as unknown as SandboxSnapshotInput["borrowState"]
+    const snapshot = buildSandboxSnapshot(input({ loops, borrowState, source: "wallet" }))
+    expect(snapshot.loops[0]).toMatchObject({ pair: "Smart Leverage · GHO / USDC" })
+    expect(snapshot.loops[0]).not.toHaveProperty("spoke")
+    expect(JSON.stringify(snapshot)).not.toMatch(/Dynamic|Loop Stable/)
+  })
+
   it("writes a pair as the pages do, ETH as WETH", () => {
     const groups = structuredClone(input().groups) as unknown as Array<{ accounts: Array<{ supply: { pool: { name: string } } }> }>
     groups[0]!.accounts[0]!.supply.pool.name = "weETH / ETH"

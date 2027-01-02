@@ -204,3 +204,41 @@ test("a batched swap mined before its quest could be credited earns it when the 
   await t.action(internal.intents.track, { chainId: 1 });
   expect((await totals())?.questIds).toContain("first-swap");
 });
+
+// A swap and a stake the wallet batched to itself closed as confirmed before a batch counted: the quest never came.
+test("closed intents read again earn the quests they earn today, once, and at the time they were sent", async () => {
+  const stakeFee = {
+    address: ACTION,
+    topics: [FEE_PAID_TOPIC, pad(WALLET), `${callOf(avanaActionRouterAbi as Abi, "stake").slice(0, 10)}${"0".repeat(56)}`, pad(fixtureHubAsset.underlying)],
+    data: `0x${"0".repeat(128)}`,
+  };
+  const SWAP_HASH = `0x${"4".repeat(64)}`;
+  const STAKE_HASH = `0x${"5".repeat(64)}`;
+  const NOTHING_HASH = `0x${"6".repeat(64)}`;
+  const receipts: Record<string, unknown[]> = { [SWAP_HASH]: [swapLog(SWAP)], [STAKE_HASH]: [stakeFee], [NOTHING_HASH]: [] };
+  rpc.getTransactionReceipt.mockImplementation(async ({ hash }: { hash: string }) => ({ status: "success", from: WALLET, to: WALLET, blockNumber: 10n, blockHash: BLOCK, logs: receipts[hash] ?? [] }));
+  rpc.getTransaction.mockResolvedValue({ to: WALLET, input: "0x99e1d016" });
+  const { t, totals } = await submitted("swap");
+  const sentAt = Date.UTC(2026, 11, 30, 14, 19);
+  await t.run(async (ctx) => {
+    for (const row of await ctx.db.query("intents").collect()) await ctx.db.delete(row._id);
+    const closed = { wallet: WALLET, chainId: 1, status: "confirmed" as const, submittedAt: sentAt, open: false, checkedAt: sentAt, updatedAt: sentAt };
+    await ctx.db.insert("intents", { ...closed, txHash: SWAP_HASH, kind: "swap" });
+    await ctx.db.insert("intents", { ...closed, txHash: STAKE_HASH, kind: "stake" });
+    await ctx.db.insert("intents", { ...closed, txHash: NOTHING_HASH, kind: "loop" });
+  });
+  expect(await totals()).toBeNull();
+
+  expect(await t.action(internal.intents.recheckQuests, { chainId: 1 })).toEqual({ credited: 2, done: true });
+  expect(await totals()).toMatchObject({ questPoints: 25 + 125 + 200 });
+  expect((await totals())?.questIds).toEqual(expect.arrayContaining(["first-swap", "stake-umbrella"]));
+  expect((await totals())?.questIds).not.toContain("first-loop");
+  const swapAward = await t.run((ctx) => ctx.db.query("rewardEvents").withIndex("by_wallet_key", (q) => q.eq("wallet", WALLET).eq("key", "quest:first-swap")).unique());
+  expect(swapAward?.at).toBe(sentAt);
+
+  // A second run reads only the loop again, which still earns nothing.
+  rpc.getTransactionReceipt.mockClear();
+  expect(await t.action(internal.intents.recheckQuests, { chainId: 1 })).toEqual({ credited: 0, done: true });
+  expect(rpc.getTransactionReceipt).toHaveBeenCalledTimes(1);
+  expect((await totals())?.questPoints).toBe(25 + 125 + 200);
+});

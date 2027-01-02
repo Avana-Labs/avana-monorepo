@@ -5,6 +5,7 @@ import {
   cleanPriceSeries,
   loadPriceRange,
   rangeChangePct,
+  timeTicks,
   type AskAIPriceChartData,
 } from "../components/ask-ai-price-chart"
 
@@ -72,7 +73,8 @@ describe("Ask AI price chart range tabs", () => {
   const answer = (body: unknown, ok = true) => Promise.resolve({ ok, json: () => Promise.resolve(body) } as Response)
 
   it("show the app's range tabs, the answer's range chosen, and redraw at a tab's range with its own change", async () => {
-    const week = line(3200, 3360, 8).map((point, i) => ({ t: START + i * DAY, v: point.v }))
+    // The week's line ends where the month's does, at $3,300.
+    const week = line(3300 / 1.05, 3300, 8).map((point, i) => ({ t: START + (23 + i) * DAY, v: point.v }))
     const read = vi.fn(() => answer({ range: "7D", series: [{ symbol: "ETH", points: week, source: "DefiLlama" }] }))
     vi.stubGlobal("fetch", read)
     render(<AskAIPriceChart widget={eth} />)
@@ -83,7 +85,7 @@ describe("Ask AI price chart range tabs", () => {
     expect(read).toHaveBeenCalledWith("/api/ask-price-chart?symbols=ETH&range=7D")
     await waitFor(() => expect(screen.getByTestId("ask-ai-price-chart")).toHaveAttribute("data-range", "7D"))
     expect(screen.getByRole("tab", { name: "1W" })).toHaveAttribute("aria-selected", "true")
-    // 3200 → 3360 is +5%, and the footer names the new line's source.
+    // $3,300 is +5% on the week, and the footer names the new line's source.
     expect(screen.getByTestId("ask-ai-price-change")).toHaveTextContent("+5.00%")
     expect(screen.getByText("Data: DefiLlama")).toBeInTheDocument()
     expect(screen.getByRole("img", { name: "ETH price over 1W" })).toBeInTheDocument()
@@ -91,6 +93,27 @@ describe("Ask AI price chart range tabs", () => {
     fireEvent.click(screen.getByRole("tab", { name: "1M" }))
     expect(read).toHaveBeenCalledTimes(1)
     expect(screen.getByTestId("ask-ai-price-change")).toHaveTextContent("+10.00%")
+  })
+
+  it("show the same latest price on every tab, each with its own change", async () => {
+    const HOUR = DAY / 24
+    // Its own token, so no range another test read is reused.
+    const month = { ...eth, series: [{ ...eth.series[0]!, symbol: "WETH", coingeckoId: "weth", points: line(3000, 3300) }] }
+    // The week's line ends an hour later, at $3,310: that is the latest price, on both tabs.
+    const week = Array.from({ length: 8 }, (_, i) => ({ t: START + (23 + i) * DAY + HOUR, v: 3100 + (210 * i) / 7 }))
+    vi.stubGlobal("fetch", vi.fn(() => answer({ range: "7D", series: [{ symbol: "WETH", points: week }] })))
+    render(<AskAIPriceChart widget={month} />)
+    const chart = () => screen.getByTestId("ask-ai-price-chart")
+    expect(within(chart()).getByText("$3,300.00")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("tab", { name: "1W" }))
+    await waitFor(() => expect(chart()).toHaveAttribute("data-range", "7D"))
+    expect(within(chart()).getByText("$3,310.00")).toBeInTheDocument()
+    // 3100 → 3310 on the week.
+    expect(screen.getByTestId("ask-ai-price-change")).toHaveTextContent("+6.77%")
+    fireEvent.click(screen.getByRole("tab", { name: "1M" }))
+    expect(within(chart()).getByText("$3,310.00")).toBeInTheDocument()
+    // 3000 → 3310 on the month.
+    expect(screen.getByTestId("ask-ai-price-change")).toHaveTextContent("+10.33%")
   })
 
   it("take a range's tab away when its lines are not there, and keep the chart as it was", async () => {
@@ -136,6 +159,22 @@ describe("price chart helpers", () => {
     expect(clean).toHaveLength(3)
     expect(clean[0]!.points.map((p) => p.v)).toEqual([1, 2])
     expect(clean.map((s) => s.symbol)).not.toContain("ONE")
+  })
+
+  it("labels a day axis on midnights the same number of days apart", () => {
+    // A week from mid-afternoon to mid-afternoon: split evenly in time its dates skipped one day, then two.
+    const from = new Date(2026, 11, 25, 15, 30).getTime()
+    const to = from + 7 * DAY
+    for (const count of [3, 5]) {
+      const ticks = timeTicks(from, to, count, true)
+      expect(ticks.length).toBeGreaterThanOrEqual(2)
+      expect(ticks.every((tick) => tick >= from && tick <= to)).toBe(true)
+      expect(ticks.every((tick) => new Date(tick).getHours() === 0 && new Date(tick).getMinutes() === 0)).toBe(true)
+      const gaps = ticks.slice(1).map((tick, i) => Math.round((tick - ticks[i]!) / DAY))
+      expect(new Set(gaps).size).toBe(1)
+    }
+    // Any other axis keeps its times spread evenly, first to last.
+    expect(timeTicks(0, 100, 5, false)).toEqual([0, 25, 50, 75, 100])
   })
 
   it("measures the change first to last", () => {
