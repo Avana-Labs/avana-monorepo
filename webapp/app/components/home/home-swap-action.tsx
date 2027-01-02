@@ -48,6 +48,7 @@ import {
   quoteStateOf,
   slippageValueLabel,
   swapButtonState,
+  swapBuyValueUsd,
   swapFeeUsd,
   swapNetworkCostLabel,
   swapRestrictionLabel,
@@ -618,7 +619,7 @@ export function HomeSwapAction({
                   label: t("Buy"),
                   amount: formatQuoteAmount(quote.estimatedOutputAmount),
                   assetSymbol: outputAsset.symbol,
-                  approxUsdLabel: exact(quote.estimatedOutputAmount * outputPriceUsd),
+                  approxUsdLabel: exact(swapBuyValueUsd(quote.estimatedOutputAmount, outputPriceUsd, quote.inputAmount, inputPriceUsd, quote.feeBps)),
                 }
               : undefined
           }
@@ -699,7 +700,7 @@ export function HomeSwapAction({
                     ? quoteFailed
                       ? ""
                       : exact(0)
-                    : exact(outputAmount * outputPriceUsd)
+                    : exact(swapBuyValueUsd(outputAmount, outputPriceUsd, quoteAmount, inputPriceUsd, swapFeeBps))
                 }
                 readOnly
                 aside={

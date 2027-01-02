@@ -116,6 +116,24 @@ export function pairSwapFeeBps(inputSymbol: string | undefined, outputSymbol: st
   return Math.max(0, Math.floor(feeBps))
 }
 
+/**
+ * The dollar value of the tokens a swap buys. The oracle price of the token bought can sit above the pool the quote
+ * trades in, which would show more bought than sold: the value is then capped at what the quote pays for them, the
+ * amount sold less Avana's fee. A worse quote (price impact) still shows its loss at the oracle price.
+ */
+export function swapBuyValueUsd(
+  outputAmount: number,
+  outputPriceUsd: number,
+  inputAmount: number | null,
+  inputPriceUsd: number,
+  feeBps: number,
+): number {
+  const atOracle = outputAmount * outputPriceUsd
+  if (inputAmount === null || !(inputAmount > 0) || !Number.isFinite(inputPriceUsd) || !(inputPriceUsd > 0)) return atOracle
+  const atQuote = inputAmount * inputPriceUsd * (1 - Math.max(0, feeBps) / 10_000)
+  return Number.isFinite(atOracle) ? Math.min(atOracle, atQuote) : atOracle
+}
+
 /** A fee estimated before any quote: the front-end rate on the tokens bought, at their price, as a live quote takes it. */
 export function estimatedSwapFeeUsd(outputAmount: number, outputPriceUsd: number, feeBps: number): number {
   return outputAmount > 0 && outputPriceUsd > 0 ? (outputAmount * outputPriceUsd * feeBps) / 10_000 : 0

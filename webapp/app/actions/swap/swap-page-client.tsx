@@ -58,6 +58,7 @@ import {
   slippageValueLabel,
   swapButtonState,
   pairSwapFeeBps,
+  swapBuyValueUsd,
   swapFeeUsd,
   swapNetworkCostLabel,
   swapRestrictionLabel,
@@ -355,7 +356,7 @@ export function SwapPageClient({
           label: t("Buy"),
           amount: formatQuoteAmount(quote.estimatedOutputAmount),
           assetSymbol: outputAsset.symbol,
-          approxUsdLabel: exact(quote.estimatedOutputAmount * outputPriceUsd),
+          approxUsdLabel: exact(swapBuyValueUsd(quote.estimatedOutputAmount, outputPriceUsd, quote.inputAmount, inputPriceUsd, quote.feeBps)),
         }
       : undefined
 
@@ -487,6 +488,7 @@ export function SwapPageClient({
   const unpricedForGuest =
     guest && Boolean(inputAssetId && outputAssetId) && Number(amount) > 0 && !(inputPriceUsd > 0 && outputPriceUsd > 0)
   const quoteFailed = quoteState === "error" || quoteState === "unsupported" || unpricedForGuest
+  const swapFeeBps = pairSwapFeeBps(inputAsset?.symbol, outputAsset?.symbol, frontendFeeBps("swap"))
   // Buy and the quote line hold steady while the next quote loads: never "0", never a vanishing row.
   const steady = useSteadySwapDisplay({
     pairKey: inputAssetId && outputAssetId ? `${inputAssetId}>${outputAssetId}` : null,
@@ -497,7 +499,7 @@ export function SwapPageClient({
     inputPriceUsd,
     outputPriceUsd,
     preview: previewUi,
-    feeBps: pairSwapFeeBps(inputAsset?.symbol, outputAsset?.symbol, frontendFeeBps("swap")),
+    feeBps: swapFeeBps,
   })
   const steadyOutput = steady.outputAmount
   const fallbackConversion =
@@ -645,7 +647,7 @@ export function SwapPageClient({
               onOpenAssetPicker={() => setPickerSide("output")}
               fiatLabel={
                 steady.outputAmount !== null
-                  ? exact(steady.outputAmount * outputPriceUsd)
+                  ? exact(swapBuyValueUsd(steady.outputAmount, outputPriceUsd, quoteAmount, inputPriceUsd, swapFeeBps))
                   : quoteFailed
                     ? ""
                     : exact(0)
