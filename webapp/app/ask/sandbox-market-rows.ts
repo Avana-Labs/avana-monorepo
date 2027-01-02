@@ -127,7 +127,10 @@ function collateralRowsFor(prompt: string, list: readonly ListRow[], words: Read
   const rows: SandboxMarketRow[] = []
   for (const pool of pools) {
     const assets = selectBorrowableAssets(state, LIST_WALLET, pool.slug)
-    const asked = assets.filter((asset) => words.has(asset.symbol.toLowerCase()) && !pairTokens.has(asset.symbol.toLowerCase()))
+    // A token of the LP counts as asked only where the question names the pair and the token outside it ("borrow USDC against USDC / WETH" dropped USDC).
+    const asked = assets.filter(
+      (asset) => words.has(asset.symbol.toLowerCase()) && (!pairTokens.has(asset.symbol.toLowerCase()) || (namesPair(prompt.toLowerCase(), collateralName(pool)) && namedOutsidePair(prompt.toLowerCase(), collateralName(pool), asset.symbol))),
+    )
     const venue = pool.spokeId ? spokeNames.get(pool.spokeId) : undefined
     // The market page's Fee APY (a test network's listed fee rate included), Total Borrowed and Utilization.
     const shown = pool.slug ? state.markets[pool.slug]?.snapshot : undefined
@@ -301,6 +304,8 @@ export function sandboxMarketRowsFor(
   loops: readonly LoopMarket[],
   loopSpokes?: ReadonlyMap<string, LoopSpokeLine>,
   sandboxLoopSpokes = true,
+  /** Every Leverage pool the chain lists (`loop.markets`), the ones no Leverage category takes included. */
+  listedLeveragePools?: ReadonlySet<string>,
 ): SandboxMarketRow[] {
   const spokeNames = new Map<string, string>()
   for (const row of list) {
@@ -309,7 +314,8 @@ export function sandboxMarketRowsFor(
       spokeNames.set(row.spokeId, name.replace(/\s+LPs?$/i, "").trim())
   }
   // A chain's Leverage Spokes, every pool of which is a Leverage market's: the Borrow page leaves their pools to Leverage and lists no group for them ("Uniswap v4 Dynamic Stable" stood in the GHO borrow card).
-  const leveragePools = new Set(loops.map((market) => market.poolSlug))
+  // The Borrow page leaves out every pool `loop.markets` lists; the opened markets alone missed the "Dynamic" Spokes' pools.
+  const leveragePools = new Set([...loops.map((market) => market.poolSlug), ...(listedLeveragePools ?? [])])
   const leverageSpokes = sandboxLoopSpokes ? new Set<string>() : leverageOnlySpokes(list, leveragePools)
   let rows: SandboxMarketRow[] = []
   const lpsBySpoke = COLLATERAL_WORDS.test(prompt) ? collateralsBySpoke(list) : null
@@ -504,6 +510,14 @@ function namesPair(prompt: string, pair: string): boolean {
   return new RegExp(`(?:^|[^a-z0-9])(?:${a}\\s*[/\\-–]\\s*${b}|${b}\\s*[/\\-–]\\s*${a})(?:$|[^a-z0-9])`).test(prompt.replace(/\bw(eth|btc)\b/g, "$1"))
 }
 
+/** Whether the question names a token besides in the written pair itself ("GHO vs USDC against a USDC / WETH LP"). */
+function namedOutsidePair(prompt: string, pair: string, symbol: string): boolean {
+  const [a, b] = symbolsOf(pair).map((token) => escapeRegExp(plainToken(token)))
+  const plain = prompt.replace(/\bw(eth|btc)\b/g, "$1")
+  const rest = a && b ? plain.replace(new RegExp(`${a}\\s*[/\\-–]\\s*${b}|${b}\\s*[/\\-–]\\s*${a}`, "g"), " ") : plain
+  return new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(plainToken(symbol))}(?:$|[^a-z0-9])`).test(rest)
+}
+
 function samePair(loop: string, collateral: string): boolean {
   const a = symbolsOf(loop).map(plainToken).sort()
   const b = symbolsOf(collateral).map(plainToken).sort()
@@ -628,7 +642,8 @@ export async function chainMarketRows(
   // Where a token earns most is Earn's rate or Umbrella's: "the best APY on USDC" names Umbrella USDC too.
   const stakes = (/\bumbrella\b/i.test(prompt) || asksWhereToEarn(prompt)) && read.umbrella ? umbrellaRows(await read.umbrella().catch(() => [])) : []
   if (asksUmbrellaRates(prompt)) return stakes
-  return [...(await productMarketRows(prompt, read)), ...stakes]
+  // Umbrella's rows take room within the backend's row limit, never past it: 40 rows and 2 stakes were refused, and the question went with no page rows at all.
+  return [...(await productMarketRows(prompt, read)).slice(0, Math.max(0, SANDBOX_SNAPSHOT_LIMITS.rows - stakes.length)), ...stakes]
 }
 
 type UmbrellaStakeRate = { symbol: string; apyPct: number; active: boolean }
@@ -654,5 +669,5 @@ async function productMarketRows(
     ? loopMarketsFromRows(loopRows as ServerLoopMarketRow[], (slug) => ({ assets: selectBorrowableAssets(state, LIST_WALLET, slug) }))
     : []
   const loopPoolSlugs = new Set(Array.isArray(loopRows) ? (loopRows as ServerLoopMarketRow[]).map((row) => row.slug) : [])
-  return withPledgedTotal(sandboxMarketRowsFor(prompt, list, loops, undefined, false), borrowPledgedUsd(list, loopPoolSlugs))
+  return withPledgedTotal(sandboxMarketRowsFor(prompt, list, loops, undefined, false, loopPoolSlugs), borrowPledgedUsd(list, loopPoolSlugs))
 }

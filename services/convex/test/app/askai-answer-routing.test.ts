@@ -183,3 +183,18 @@ describe("the borrow picker's last step", () => {
     expect(pickerAnswerOf("What is your favourite token?", "250 USDC")).toBeNull()
   })
 })
+
+// "Can I deposit PEPE or SOL?" and "the max leverage on USDC / USDT" were answered from the guide: "I can't confirm whether PEPE deposits are supported".
+describe("a question about a token's listing or a market's own figure", () => {
+  test("reads the markets, while a question about the idea reads the guide", () => {
+    for (const question of [
+      "Can I deposit PEPE or SOL on Avana?",
+      "Is SOL listed?",
+      "What is the max leverage on USDC / USDT Smart Leverage?",
+      "What is the liquidation bonus on USDC / USDT Smart Leverage?",
+    ])
+      expect(routeAskAITurn(question).intent, question).toBe("market")
+    expect(routeAskAITurn("What is a liquidation bonus?").intent).toBe("education")
+    expect(routeAskAITurn("How does leverage work on Avana?").intent).toBe("education")
+  })
+})

@@ -225,6 +225,31 @@ describe("Ask AI reads Sandbox positions from the turn's snapshot", () => {
     expect((activity as { rows: Array<{ id: string }> }).rows.map((row) => row.id)).toEqual(["sepolia-repay", "sepolia-borrow"])
   })
 
+  // "Repaid 310.00 USDC" came twice: the Spoke's copy of the action, stored before it was left out, and a Leverage close's repay step.
+  it("lists each action once, as Portfolio › Activity does", async () => {
+    const t = setup()
+    const wallet = "0x00000000000000000000000000000000000000bb"
+    const [repay, close] = [`0x${"cd".repeat(32)}`, `0x${"ef".repeat(32)}`]
+    const turnId = await t.run(async (ctx) => {
+      const row = (key: string, txHash: string, kind: string, scope: "pool" | "asset", at: number) =>
+        ctx.db.insert("walletActivity", {
+          wallet, chainId: 11155111, key, txHash, at, kind, page: { scope, slug: "m" },
+          amountLabel: "$310.00", walletLabel: "0x0000…00bb", txHashShort: "0xcdcd…cdcd",
+        })
+      await row("repay-market", repay, "repay", "pool", 2)
+      await row("repay-spoke", repay, "repay", "asset", 2)
+      await row("close", close, "close", "pool", 1)
+      await row("close-repay", close, "repay", "asset", 1)
+      return ctx.db.insert("askAITurns", {
+        threadId: "thread-once", ownerSubject: `wallet:${wallet}`, wallet, clientRequestId: "once",
+        promptMessageId: "once-message", prompt: "My last activity?", status: "running",
+        createdAt: Date.now(), updatedAt: Date.now(),
+      })
+    })
+    const activity = (await t.query(internal.askAITools.activityForTurn, { turnId })) as { rows: Array<{ id: string }> }
+    expect(activity.rows.map((row) => row.id)).toEqual(["repay-market", "close"])
+  })
+
   // "Repaid 310.00 USDC, borrowed 110.00 USDC, withdrew 50.00 GHO" beside Activity's 309.97, 109.99 and 50.01.
   it("gives each indexed row the amounts Portfolio › Activity shows, not the raw token label", async () => {
     const t = setup()

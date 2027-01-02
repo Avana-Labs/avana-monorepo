@@ -91,12 +91,27 @@ export async function chainSnapshot(ctx: Pick<QueryCtx, "db">, wallet: string): 
   }
 }
 
-/** The wallet's latest indexed Activity rows, newest first. */
+/** A Leverage transaction's own row kinds: its borrow, repay and swap rows are steps of it. */
+const LOOP_ROW_KINDS = new Set(["loop", "deleverage", "close"])
+
+/**
+ * The wallet's latest indexed Activity rows, newest first, as the Activity tab lists them (wallet-activity.ts
+ * `mapWalletActivityRows`): a Spoke's copy of an action (an asset page's row, stored before it was left out) and a
+ * Leverage transaction's steps are not rows of their own ("Repaid 310.00 USDC" was listed twice).
+ */
 export async function chainActivity(ctx: Pick<QueryCtx, "db">, wallet: string, limit = 10) {
-  const rows = await ctx.db
+  const wanted = Math.min(Math.max(limit, 1), 25)
+  const docs = await ctx.db
     .query("walletActivity")
     .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet.toLowerCase()))
     .order("desc")
-    .take(Math.min(Math.max(limit, 1), 25))
-  return rows.map(activityRowOf)
+    .take(wanted * 3)
+  const marketRow = (d: (typeof docs)[number]) => d.page?.scope === "pool" || d.page?.scope === "lend"
+  const loopTxs = new Set(docs.flatMap((d) => (d.page?.scope === "pool" && LOOP_ROW_KINDS.has(d.kind) ? [d.txHash] : [])))
+  const actions = new Set(docs.flatMap((d) => (marketRow(d) ? [`${d.txHash}:${d.kind}`] : [])))
+  return docs
+    .filter((d) => !(d.page?.scope === "asset" && actions.has(`${d.txHash}:${d.kind}`)))
+    .filter((d) => !loopTxs.has(d.txHash) || LOOP_ROW_KINDS.has(d.kind))
+    .slice(0, wanted)
+    .map(activityRowOf)
 }

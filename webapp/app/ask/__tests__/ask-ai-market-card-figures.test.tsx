@@ -46,6 +46,18 @@ describe("a chain's Borrow rows", () => {
     const rows = sandboxMarketRowsFor("What is the GHO borrow APY?", list, [loopOn("v4-loop-usdc-usdt")], undefined, false)
     expect(rows.filter((row) => row.kind === "borrow").map((row) => row.spoke)).toEqual(["Uniswap v3 Stable"])
   })
+
+  // Live, the "Dynamic" Spokes' pools are listed by loop.markets but open no Leverage market, so they stayed in the card.
+  it("leave out a Spoke whose pools the chain lists for Leverage, even with no market opened on them", () => {
+    const list = [
+      pool("v3-stable-usdc-usdt", "s-v3", "Uniswap v3 Stable LPs", "USDC / USDT"),
+      pool("v4-dynamic-usdc-usdt", "s-dyn", "Uniswap v4 Dynamic Stable LPs", "USDC / USDT"),
+      asset("s-v3", "GHO", 1_790_000),
+      asset("s-dyn", "GHO", 191_000),
+    ]
+    const rows = sandboxMarketRowsFor("What is the GHO borrow APY?", list, [], undefined, false, new Set(["v4-dynamic-usdc-usdt"]))
+    expect(rows.filter((row) => row.kind === "borrow").map((row) => row.spoke)).toEqual(["Uniswap v3 Stable"])
+  })
 })
 
 describe("an LP market's Market results card", () => {
@@ -95,6 +107,16 @@ describe("an LP market's Market results card", () => {
     )
     const row = screen.getByTestId("ask-ai-result-row")
     expect(row.textContent).toMatch(/GHO.*Uniswap v3 Blue-chip · WBTC \/ WETH \/ Borrowed \$9\.00K/)
+  })
+})
+
+describe("a token of the LP asked as the one to borrow", () => {
+  // "Compare borrowing GHO vs USDC against a USDC / WETH LP" was told no USDC market is listed: USDC is one of the pair's tokens.
+  it("is kept where the question names it outside the pair", () => {
+    const list = [pool("v4-usdc-weth", "s-v4", "Uniswap v4 Blue-chip LPs", "USDC / WETH"), asset("s-v4", "GHO", 9_000), asset("s-v4", "USDC", 14_000)]
+    const names = (question: string) => sandboxMarketRowsFor(question, list, [], undefined, false).filter((row) => row.collateral).map((row) => row.name)
+    expect(names("Compare borrowing GHO vs USDC against a USDC / WETH Uniswap v4 LP")).toEqual(["GHO", "USDC"])
+    expect(names("What does borrowing GHO against my USDC / WETH LP cost?")).toEqual(["GHO"])
   })
 })
 
