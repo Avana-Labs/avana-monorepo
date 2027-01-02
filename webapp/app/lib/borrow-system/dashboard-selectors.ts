@@ -53,6 +53,7 @@ export function availableToBorrowUsd(
     debtUsd: fixedToNumber(metrics.totalBorrowedUsd6, 6),
     borrowPowerUsd: fixedToNumber(metrics.availableCreditUsd6 + (pledgeUsd6 * collateralFactorWad) / wad, 6),
     liquidityUsd: null,
+    collateralUsd: fixedToNumber(metrics.poolCollateralValueUsd6 + pledgeUsd6, 6),
   }).safeUsd
 }
 

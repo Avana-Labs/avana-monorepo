@@ -39,20 +39,34 @@ export function liquidationValueUsd(
   return before.borrowCapacityUsd6 != null ? usd6(before.borrowCapacityUsd6) : null
 }
 
-/** The limits of a borrow from the account as it is now: its liquidation value (null: unknown, so only the borrowing power and the liquidity limit it), its debt, the borrowing power it has left and the asset's available liquidity (null: unknown). */
+/**
+ * The limits of a borrow from the account as it is now: its liquidation value (null: unknown, so only the borrowing
+ * power and the liquidity limit it), its debt, the borrowing power it has left and the asset's available liquidity
+ * (null: unknown). With its collateral's value, Max stops at the Max LTV the tables show (rounded down, as
+ * `shownMaxLtvPct`): 81% of the collateral, never the 81.82% a health factor of 1.10 would reach past "Max LTV 81%".
+ */
 export function borrowLimits(input: {
   liquidationValueUsd: number | null
   debtUsd: number
   borrowPowerUsd: number
   liquidityUsd: number | null
+  collateralUsd?: number
 }): BorrowLimits {
   const power = Math.max(0, input.borrowPowerUsd)
   const liquidity = input.liquidityUsd == null ? Number.POSITIVE_INFINITY : Math.max(0, input.liquidityUsd)
   const maxUsd = Math.min(power, liquidity)
-  const health =
+  const collateral = input.collateralUsd
+  const exactHealth =
     input.liquidationValueUsd == null
       ? Number.POSITIVE_INFINITY
       : Math.max(0, input.liquidationValueUsd / SAFE_BORROW_HEALTH_FACTOR - input.debtUsd)
+  const shownLtvPct =
+    input.liquidationValueUsd != null && collateral != null && Number.isFinite(collateral) && collateral > 0
+      ? Math.floor(
+          (Math.min(input.liquidationValueUsd / SAFE_BORROW_HEALTH_FACTOR, input.borrowPowerUsd + input.debtUsd) / collateral) * 100 + 1e-6,
+        )
+      : null
+  const health = shownLtvPct == null ? exactHealth : Math.min(exactHealth, Math.max(0, (collateral! * shownLtvPct) / 100 - input.debtUsd))
   const limitedBy = health < maxUsd ? "health" : liquidity < power ? "liquidity" : "borrowPower"
   return { safeUsd: Math.min(maxUsd, health), maxUsd, limitedBy }
 }

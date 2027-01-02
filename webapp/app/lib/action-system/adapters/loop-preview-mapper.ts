@@ -268,6 +268,7 @@ function powerUsd(preview: LoopTransactionPreview, at: "before" | "after"): numb
     debtUsd: side.debtValueUsd,
     borrowPowerUsd: side.collateralValueUsd * preview.collateralFactor - side.debtValueUsd,
     liquidityUsd: null,
+    collateralUsd: side.collateralValueUsd,
   }).safeUsd
 }
 

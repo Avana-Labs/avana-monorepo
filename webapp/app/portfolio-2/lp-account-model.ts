@@ -50,7 +50,7 @@ export function lpAccountFigures({
     availableUsd:
       borrowLimitUsd == null || cf == null
         ? null
-        : borrowLimits({ liquidationValueUsd: (collateralUsd * (lt ?? cf)) / 100, debtUsd: debt, borrowPowerUsd: (collateralUsd * cf) / 100 - debt, liquidityUsd: null }).safeUsd,
+        : borrowLimits({ liquidationValueUsd: (collateralUsd * (lt ?? cf)) / 100, debtUsd: debt, borrowPowerUsd: (collateralUsd * cf) / 100 - debt, liquidityUsd: null, collateralUsd }).safeUsd,
     usedPct: borrowLimitUsd ? (debt / borrowLimitUsd) * 100 : null,
     debtPctOfCollateral,
     barFillPct: lt != null && debtPctOfCollateral != null ? clampPct((debtPctOfCollateral / lt) * 100) : null,

@@ -161,9 +161,9 @@ describe("loop preview mappers", () => {
     expect(ui.balanceValue).toBe("2.50×")
     expect(ui.metrics.find((row) => row.id === "liquidity-added")?.value).toBe("$14,998.00")
     // What can still be borrowed safely, as Borrow's Max and Portfolio count it (`borrowLimits`), not the whole ceiling:
-    // both sides keep the 1.10 margin, a side with no debt too ($10,000 × 0.9 / 1.10).
+    // both sides keep the 1.10 margin, a side with no debt too, and stop at the Max LTV shown ($10,000 × 81%, not 81.82%).
     const power = ui.metrics.find((row) => row.id === "borrowing-power")
-    expect(power?.value).toBe("$8,181.82 → $5,454.55")
+    expect(power?.value).toBe("$8,100.00 → $5,250.00")
     // Less left to borrow is never green.
     expect(power?.tone).toBe("default")
     expect(ui.metrics.find((row) => row.id === "position-leverage")?.value).toBe("1.00× → 2.50×")

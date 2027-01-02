@@ -51,6 +51,7 @@ export function selectPortfolioSupplyRows(state: BorrowSystemState, walletId: st
       debtUsd: fixedToNumber(metrics.totalBorrowedUsd6, 6),
       borrowPowerUsd: fixedToNumber(metrics.availableCreditUsd6, 6),
       liquidityUsd: null,
+      collateralUsd: fixedToNumber(metrics.poolCollateralValueUsd6, 6),
     }).safeUsd
 
     return {

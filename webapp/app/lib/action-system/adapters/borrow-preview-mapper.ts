@@ -147,6 +147,7 @@ function safeBorrowingPowerUsd(preview: TransactionPreview, side: "before" | "af
     debtUsd: fixedToNumber(snapshot.totalBorrowedUsd6, 6),
     borrowPowerUsd: borrowingPowerUsd(preview, side),
     liquidityUsd: null,
+    collateralUsd: fixedToNumber(snapshot.collateralValueUsd6, 6),
   }).safeUsd
 }
 
@@ -232,6 +233,7 @@ export function mapBorrowTransactionPreviewToActionUi(
     debtUsd: debtBefore,
     borrowPowerUsd: borrowPowerCapUsd,
     liquidityUsd,
+    collateralUsd: fixedToNumber((options.pledging ? preview.after : preview.before).collateralValueUsd6, 6),
   })
   const maxBorrowUsd = limits.safeUsd
   const zone = borrowRiskZone(options.amountUsd, limits)
