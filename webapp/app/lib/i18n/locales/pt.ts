@@ -1338,7 +1338,7 @@ const dict: TranslationDictionary = {
   "Total coverage": "Cobertura total",
   "Total user-staked capital available to absorb losses for this asset.":
     "Capital total em stake pelos usuários disponível para absorver perdas deste ativo.",
-  Unstake: "Retirar stake",
+  Unstake: "Retirar",
   "Unstake window": "Janela de retirada",
   "Weighted APY": "APY ponderado",
   "Withdrawal ready": "Pronto para saque",
@@ -1957,7 +1957,7 @@ const dict: TranslationDictionary = {
   "Cooldown status": "Status do cooldown",
   "Recorded deficit, all reserves": "Déficit registrado, todas as reservas",
   "{symbol} reserve deficit": "Déficit da reserva {symbol}",
-  "Ready to unstake": "Pronto para retirar o stake",
+  "Ready to unstake": "Retirável",
   "Stake inside an open unstake window. You can unstake it now.": "Stake dentro de uma janela de retirada aberta. Você pode retirá-lo agora.",
   "Cooldown ends in": "O cooldown termina em",
   "Unstake in {time}": "Retirar em {time}",
