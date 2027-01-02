@@ -58,20 +58,26 @@ export async function bootEngine(options: {
   wallet?: string
   /** Runs after reference data is seeded and before the starter claim (e.g. load live prices). */
   beforeClaim?: (engine: SandboxEngine) => Promise<void>
+  /** Runs between the boot's steps: the browser passes a yield to its main thread, so each step is a task of its own. */
+  pause?: () => Promise<void>
 }): Promise<SandboxEngine> {
   const wallet = (options.wallet ?? SANDBOX_WALLET).toLowerCase()
   const db = new MemoryDatabase(indexes)
   const engine = new SandboxEngine(db, wallet, options.external)
+  const pause = options.pause ?? (() => Promise.resolve())
 
   if (options.persisted?.version === PERSIST_VERSION) {
     db.restoreTables(options.persisted)
+    await pause()
     await healRestoredSession(engine, wallet)
     db.startTracking()
     return engine
   }
 
   await engine.runMutation("seed:upsertMarkets", { rows: options.seed.markets })
+  await pause()
   await engine.runMutation("prices:upsertPrices", { rows: freshPriceRows(options.seed, Date.now()) })
+  await pause()
 
   // Size the grant at the prices the screens will show, so a new wallet opens at exactly $1M.
   if (options.beforeClaim) await options.beforeClaim(engine)
@@ -79,10 +85,14 @@ export async function bootEngine(options: {
   // The hosted onboarding flow, minus the screens: create the profile, then claim the grant.
   await engine.runMutation("sandbox/onboarding:startAnalysis", { wallet })
   await engine.runMutation("sandbox/onboarding:beginClaim", { wallet })
+  await pause()
   const claim = await engine.runMutation("sandbox/onboarding:claim", { wallet })
   if (claim?.status !== "done") throw new Error(`Sandbox starter claim did not complete: ${JSON.stringify(claim)}`)
+  await pause()
   await engine.runMutation("sandbox/umbrella:ensureTestWalletFixtures", { wallet })
+  await pause()
   await engine.runMutation("sandbox/transactions:ensurePortfolioSnapshot", { wallet })
+  await pause()
 
   db.startTracking()
   return engine

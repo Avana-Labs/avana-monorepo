@@ -17,6 +17,18 @@ export function whenIdle(timeoutMs: number, win: IdleWindow = window): Promise<v
   })
 }
 
+type YieldingScheduler = { yield?: () => Promise<void> }
+
+/**
+ * Resolves in a later task, so the browser can paint and handle input in between: the engine's boot is a chain of
+ * mutations that otherwise ran as one long task on a phone.
+ */
+export function yieldToMain(): Promise<void> {
+  const scheduler = (globalThis as { scheduler?: YieldingScheduler }).scheduler
+  if (typeof scheduler?.yield === "function") return scheduler.yield()
+  return new Promise((resolve) => setTimeout(resolve, 0))
+}
+
 /**
  * Runs `save` once changes settle: `debounceMs` after the last one, then at the next idle moment (at most
  * `idleTimeoutMs` later). `flush` saves at once, for a tab that is being hidden or closed.
