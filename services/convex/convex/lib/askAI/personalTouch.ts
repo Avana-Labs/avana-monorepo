@@ -183,11 +183,19 @@ export function offerReply(text: string, chip?: string): "confirm" | "cancel" | 
   if (read) return read
   if (OFFER_REPLIES.yes.includes(said)) return "confirm"
   if (OFFER_REPLIES.no.includes(said)) return "cancel"
-  const first = said.split(/[\s,，、]+/u)[0] ?? ""
-  if (said.split(/\s+/).length <= 4) {
+  const tokens = said.split(/[\s,，、]+/u).filter(Boolean)
+  const first = tokens[0] ?? ""
+  const words = said.split(/\s+/).length
+  if (words <= 4) {
     if (OFFER_REPLIES.yes.includes(first)) return "confirm"
     if (OFFER_REPLIES.no.includes(first)) return "cancel"
   }
+  const opens = OFFER_REPLIES.yes.includes(first) || OFFER_REPLIES.no.includes(first) ? (OFFER_REPLIES.yes.includes(first) ? "confirm" : "cancel") : yesNoAnyLanguage(first)
+  // A longer yes that names the offered language, as spoken replies are: "Oui, passe l'application en français".
+  const language = chip ? bareReply(chip).split(/[\s,，、]+/u).filter(Boolean).at(-1) : undefined
+  if (opens === "confirm" && language && tokens.length > 1 && words <= 10 && tokens.includes(language)) return "confirm"
+  // A short no that asks nothing else: "Non merci, je préfère garder l'anglais".
+  if (opens === "cancel" && chip && words <= 8 && !/[?？؟]/u.test(said)) return "cancel"
   return null
 }
 
