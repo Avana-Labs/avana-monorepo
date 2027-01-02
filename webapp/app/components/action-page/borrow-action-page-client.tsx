@@ -2049,6 +2049,8 @@ export function BorrowActionPageClient({
                     ? STATUS_LINES.getLpFirst
                     : STATUS_LINES.tryAnotherPool
           }
+          // The form holds the pick itself, so the address changes in place: a navigation to the page's own address
+          // could stay pending after an in-app arrival and hold the step change back with it.
           onSelect={(id) => {
             if (kind === "claim") {
               const claimItem = session.state.accounts[walletId]?.rewardPositions.find((entry) => entry.id === id)
@@ -2056,7 +2058,7 @@ export function BorrowActionPageClient({
               setClaimPositionId(id)
               setMarketId(resolveClaimMarketId(claimItem.marketId))
               setStage("configure")
-              router.replace(
+              replaceActionAddress(
                 actionPagePath("borrow", "claim", {
                   position: id,
                   market: resolveClaimMarketId(claimItem.marketId),
@@ -2068,7 +2070,7 @@ export function BorrowActionPageClient({
             if (kind === "supply") {
               setMarketId(id)
               setStage("configure")
-              router.replace(actionPagePath("borrow", "supply", { market: id, ...actionReturnParams() }))
+              replaceActionAddress(actionPagePath("borrow", "supply", { market: id, ...actionReturnParams() }))
               return
             }
             if (kind === "remove") {
@@ -2079,7 +2081,7 @@ export function BorrowActionPageClient({
               // A picked position starts at 0%, never at all of it.
               setPercent("")
               setStage("configure")
-              router.replace(
+              replaceActionAddress(
                 actionPagePath("borrow", "remove", {
                   market: selectedMarket,
                   ...(position ? { position: position.id } : {}),
@@ -2089,18 +2091,14 @@ export function BorrowActionPageClient({
               return
             }
             const selection = resolveBorrowTokenSelection(session, id, selectMarketId)
-            if (selection) {
-              chooseAsset(selection.assetId)
-              setMarketId(selection.marketId)
-              setStage("configure")
+            if (!selection) {
+              router.replace(actionPagePath("borrow", "borrow", { asset: id, ...actionReturnParams() }))
+              return
             }
-            router.replace(
-              actionPagePath("borrow", "borrow", {
-                asset: selection?.assetId ?? id,
-                ...(selection?.marketId ? { market: selection.marketId } : {}),
-                ...actionReturnParams(),
-              }),
-            )
+            chooseAsset(selection.assetId)
+            setMarketId(selection.marketId)
+            setStage("configure")
+            replaceBorrowUrl(selection.marketId, selection.assetId)
           }}
         />
       ) : null}

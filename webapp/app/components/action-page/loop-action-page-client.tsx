@@ -10,6 +10,7 @@ import { rememberLoopShellShape } from "@/app/borrow/_detail/sidebars/SidebarShe
 import { useLoopSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
 import type { ActionMetricRow, ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { actionPagePath, getActionDescriptor } from "@/app/lib/action-system/contracts"
+import { replaceActionAddress } from "@/app/lib/action-system/action-links"
 import {
   mapLoopClosePreviewToActionUi,
   mapLoopDeleveragePreviewToActionUi,
@@ -974,15 +975,17 @@ export function LoopActionPageClient({
       setOpenAmount("")
       setLeverage(kind === "close" ? "1" : "")
       setStage("configure")
-      router.replace(
-        actionPagePath("loop", kind, {
-          market: picked.id,
-          ...(kind === "loop" ? {} : { position: id }),
-          ...actionReturnParams(),
-        }),
-      )
+      const href = actionPagePath("loop", kind, {
+        market: picked.id,
+        ...(kind === "loop" ? {} : { position: id }),
+        ...actionReturnParams(),
+      })
+      // The form holds the pick, so the page's address changes in place: a navigation to its own address could stay
+      // pending after an in-app arrival and hold the step change back with it.
+      if (embedded) router.replace(href)
+      else replaceActionAddress(href)
     },
-    [kind, marketsById, router, session.markets, walletPositions],
+    [embedded, kind, marketsById, router, session.markets, walletPositions],
   )
 
   const openMarketOptions = useMemo(() => {
