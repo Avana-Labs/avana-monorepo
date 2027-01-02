@@ -71,7 +71,7 @@ export function useOverflowCarousel({ dragToScroll = false }: { dragToScroll?: b
   useEffect(() => {
     const scroller = scrollerRef.current
     if (!scroller) return
-    updateScrollState()
+    // The observer's first report, once the browser has laid the row out, reads it: reading it here laid the page out on the spot.
     scroller.addEventListener("scroll", updateScrollState, { passive: true })
     const observer = new ResizeObserver(updateScrollState)
     observer.observe(scroller)
