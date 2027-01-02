@@ -38,7 +38,6 @@ import { shownPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
 import { sendsTransaction, useEthShortfall, useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
 import { useSwapWalletSteps } from "@/app/lib/swap-system/use-swap-wallet-steps"
-import { feeUsdLabel } from "@/app/lib/action-system/wallet-flow"
 import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import { actionVerbLabel } from "@/app/lib/action-system/main-button"
 import { formatActionAmount } from "@/app/lib/action-system/formatters"
@@ -51,6 +50,8 @@ import {
   slippageValueLabel,
   swapButtonState,
   swapBuyValueUsd,
+  swapFeeFigures,
+  swapFeeLabel,
   swapFeeUsd,
   swapNetworkCostLabel,
   swapRestrictionLabel,
@@ -362,7 +363,11 @@ export function HomeSwapAction({
           priority: "detail",
         },
       ],
-      platformFeeLabel: feeUsdLabel(swapFeeUsd(quote, inputPriceUsd, outputPriceUsd)),
+      platformFeeLabel: swapFeeLabel(
+        quote,
+        { symbol: inputAsset.symbol, priceUsd: inputPriceUsd },
+        { symbol: outputAsset.symbol, priceUsd: outputPriceUsd },
+      ),
       networkCostLabel: (() => {
         // A quote that states no cost (Uniswap on Sepolia) shows the chain's gas for a swap, as every action does.
         const stated = swapNetworkCostLabel(quote, inputPriceUsd, exact)
@@ -473,6 +478,11 @@ export function HomeSwapAction({
           marketValue: quote.provider,
           // Carry the real quote fee so the inline receipt matches the estimate and the permalink receipt instead of a hash-derived amount.
           platformFeeUsd: swapFeeUsd(quote, inputPriceUsd, outputPriceUsd),
+          platformFeeTokens: swapFeeFigures(
+            quote,
+            { symbol: inputAsset.symbol, priceUsd: inputPriceUsd },
+            { symbol: outputAsset.symbol, priceUsd: outputPriceUsd },
+          ).platformFeeTokens,
         },
       })
       setStage("success")
@@ -556,7 +566,15 @@ export function HomeSwapAction({
   const estimatedFeeUsd = quote
     ? swapFeeUsd(quote, inputPriceUsd, outputPriceUsd)
     : estimatedSwapFeeUsd((outputAmount ?? 0) / (1 - swapFeeBps / 10_000), outputPriceUsd, swapFeeBps)
-  const fallbackFeeLabel = Number.isFinite(estimatedFeeUsd) ? feeUsdLabel(estimatedFeeUsd) : null
+  // In the token it is taken in, as the quote's fee reads: the tokens bought before a quote lands.
+  const fallbackFeeLabel =
+    Number.isFinite(estimatedFeeUsd) && outputAsset
+      ? swapFeeLabel(
+          quote ?? { feeAmount: ((outputAmount ?? 0) / (1 - swapFeeBps / 10_000)) * (swapFeeBps / 10_000), feeInOutput: true },
+          { symbol: inputAsset?.symbol ?? "", priceUsd: inputPriceUsd },
+          { symbol: outputAsset.symbol, priceUsd: outputPriceUsd },
+        )
+      : null
 
   const restriction =
     !guest &&

@@ -29,7 +29,6 @@ import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
 import { sendsTransaction, useEthShortfall, useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
 import { useSwapWalletSteps } from "@/app/lib/swap-system/use-swap-wallet-steps"
-import { feeUsdLabel } from "@/app/lib/action-system/wallet-flow"
 import {
   NATIVE_GAS_RESERVE_ETH,
   SWAP_ASSETS,
@@ -61,6 +60,8 @@ import {
   swapButtonState,
   pairSwapFeeBps,
   swapBuyValueUsd,
+  swapFeeFigures,
+  swapFeeLabel,
   swapFeeUsd,
   swapNetworkCostLabel,
   swapRestrictionLabel,
@@ -315,7 +316,11 @@ export function SwapPageClient({
           priority: "detail",
         },
       ],
-      platformFeeLabel: feeUsdLabel(swapFeeUsd(quote, inputPriceUsd, outputPriceUsd)),
+      platformFeeLabel: swapFeeLabel(
+        quote,
+        { symbol: inputAsset.symbol, priceUsd: inputPriceUsd },
+        { symbol: outputAsset.symbol, priceUsd: outputPriceUsd },
+      ),
       networkCostLabel: (() => {
         // A quote that states no cost (Uniswap on Sepolia) shows the chain's gas for a swap, as every action does.
         const stated = swapNetworkCostLabel(quote, inputPriceUsd, exact)
@@ -440,6 +445,11 @@ export function SwapPageClient({
           marketValue: executionQuote.provider,
           // Carry the real quote fee so the inline receipt matches the estimate and the permalink receipt instead of a hash-derived amount.
           platformFeeUsd: swapFeeUsd(executionQuote, inputPriceUsd, outputPriceUsd),
+          platformFeeTokens: swapFeeFigures(
+            executionQuote,
+            { symbol: inputAsset.symbol, priceUsd: inputPriceUsd },
+            { symbol: outputAsset.symbol, priceUsd: outputPriceUsd },
+          ).platformFeeTokens,
         },
       })
       setStage("success")
@@ -701,7 +711,15 @@ export function SwapPageClient({
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
               <ActionCostLine
                 conversion={fallbackConversion}
-                fee={quote ? feeUsdLabel(swapFeeUsd(quote, inputPriceUsd, outputPriceUsd)) : null}
+                fee={
+                  quote && inputAsset && outputAsset
+                    ? swapFeeLabel(
+                        quote,
+                        { symbol: inputAsset.symbol, priceUsd: inputPriceUsd },
+                        { symbol: outputAsset.symbol, priceUsd: outputPriceUsd },
+                      )
+                    : null
+                }
                 cost={gasCostLabel}
               />
             </div>

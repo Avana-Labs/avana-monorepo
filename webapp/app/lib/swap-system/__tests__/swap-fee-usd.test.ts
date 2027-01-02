@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { estimatedSwapFeeUsd, swapBuyValueUsd, swapFeeUsd } from "@/app/lib/swap-system/swap-labels"
+import { estimatedSwapFeeUsd, swapBuyValueUsd, swapFeeLabel, swapFeeUsd } from "@/app/lib/swap-system/swap-labels"
 
 describe("swapFeeUsd", () => {
   // 0.5 WETH sold for 752.82 USDC: the router took 0.752824 USDC ($0.75), while 0.1 % of the WETH at the feed read $0.80.
@@ -34,5 +34,15 @@ describe("swapBuyValueUsd", () => {
 
   it("uses the feed price alone before an amount is sold", () => {
     expect(swapBuyValueUsd(0.06677, 1528.43, null, 0.9999, 9)).toBeCloseTo(102.05, 2)
+  })
+})
+
+// Swap read its fee in dollars ("$0.75") where every other action names the token ("0.94 USDC").
+describe("swapFeeLabel", () => {
+  it("names the fee in the token it is taken in, as every action does", () => {
+    const usdc = { symbol: "USDC", priceUsd: 1 }
+    const weth = { symbol: "WETH", priceUsd: 1592 }
+    expect(swapFeeLabel({ feeAmount: 0.752824, feeInOutput: true }, weth, usdc)).toBe("0.75 USDC")
+    expect(swapFeeLabel({ feeAmount: 0.1 }, usdc, weth)).toBe("0.10 USDC")
   })
 })

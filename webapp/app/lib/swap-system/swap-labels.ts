@@ -3,6 +3,7 @@ import { mainButtonState, MAIN_BUTTON_LABELS, type MainButtonState, type MainBut
 import type { SwapRestrictionReason } from "@/app/lib/swap-system/contracts"
 import { formatNumber } from "@/app/lib/currency/format"
 import { formatPercent } from "@/app/lib/format"
+import { walletFlowUi } from "@/app/lib/action-system/wallet-flow"
 
 /** The first match wins: no swap on this chain, a token to pick, an empty wallet, no amount, an amount the swap rules refuse, a pair no venue quotes, a quote that failed for now ("Try again"), a quote loading, then the swap itself, amber past 3 % impact. */
 export function swapButtonState(o: {
@@ -104,6 +105,26 @@ export function swapFeeUsd(
   outputPriceUsd: number,
 ): number {
   return quote.feeAmount * (quote.feeInOutput ? outputPriceUsd : inputPriceUsd)
+}
+
+/** Avana's fee in the token it is taken in, as every action's fee reads ("0.10 USDC", "0.00006 WETH ($0.09)"), and its tokens for the receipt. */
+export function swapFeeFigures(
+  quote: { feeAmount: number; feeInOutput?: boolean },
+  input: { symbol: string; priceUsd: number },
+  output: { symbol: string; priceUsd: number },
+): { platformFeeLabel: string; platformFeeTokens?: string } {
+  const token = quote.feeInOutput ? output : input
+  const usd = swapFeeUsd(quote, input.priceUsd, output.priceUsd)
+  const { platformFeeLabel, platformFeeTokens } = walletFlowUi({ fees: [{ symbol: token.symbol, amount: quote.feeAmount, usd }] })
+  return { platformFeeLabel, ...(platformFeeTokens ? { platformFeeTokens } : {}) }
+}
+
+export function swapFeeLabel(
+  quote: { feeAmount: number; feeInOutput?: boolean },
+  input: { symbol: string; priceUsd: number },
+  output: { symbol: string; priceUsd: number },
+): string {
+  return swapFeeFigures(quote, input, output).platformFeeLabel
 }
 
 /**
