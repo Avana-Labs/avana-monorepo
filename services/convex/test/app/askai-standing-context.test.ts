@@ -114,6 +114,14 @@ describe("standing context", () => {
     expect(standingInstructions("sepolia", standingContext(raw))).toMatch(/write them with \$, never with a token's name/)
   })
 
+  // "My position APY" read "no Leverage position, so no position APY" beside Portfolio's Position APY of 6.37%.
+  test("gives the Portfolio's Position APY, with or without a Leverage position", () => {
+    const shot: SandboxSnapshot = { ...sandbox, loops: [], netApyPct: 6.374187987229203 }
+    expect((standingContext(shot) as Record<string, any>).totals.positionApyPct).toBe(6.37)
+    expect((sandboxPortfolio(shot) as Record<string, any>).positionApyPct).toBe(6.37)
+    expect(standingInstructions("sepolia", standingContext(shot))).toMatch(/positionApyPct is the Portfolio's Position APY.*whether or not they hold a Leverage position/)
+  })
+
   test("answers how much more they can borrow with Available to borrow, as Portfolio shows it", () => {
     const note = standingInstructions("sepolia", standingContext(sandbox))
     expect(note).toMatch(/How much more they can borrow is a Borrow row's availableUsd \(its Available to borrow/)
