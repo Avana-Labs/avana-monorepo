@@ -564,16 +564,55 @@ export function sandboxPledgeTargets(snapshot: SandboxSnapshot) {
   }
 }
 
+/** A token amount as Activity's table writes it: two decimals, and under a hundredth "<0.01". */
+export function activityTokenAmount(amount: number): string {
+  const abs = Math.abs(amount)
+  if (abs > 0 && abs < 0.01) return "<0.01"
+  return abs.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+type ActivityAmountRow = { amountUsd?: number; amount?: string; label?: string; tokenSymbol?: string }
+
+/**
+ * The two figures Portfolio › Activity shows for a row: its value to the cent, and its token amount. A valued row's token
+ * amount is its value at the app's price of the token, as Activity's table works it out ("$309.97" reads 309.97 USDC);
+ * an unvalued (older) row's is the token amount it carries, at two decimals, valued at that price.
+ */
+export function activityAmounts(row: ActivityAmountRow, priceOf: (symbol: string) => number | undefined): { amountUsd?: number; amount?: string } {
+  const symbol = row.tokenSymbol ?? row.amount?.trim().split(/\s+/).slice(1).join(" ") ?? row.label
+  const price = symbol ? priceOf(symbol) : undefined
+  if (typeof row.amountUsd === "number" && Number.isFinite(row.amountUsd)) {
+    const usd = Math.abs(row.amountUsd)
+    return { amountUsd: cents(usd), ...(symbol && price && price > 0 ? { amount: `${activityTokenAmount(usd / price)} ${symbol}` } : {}) }
+  }
+  const held = row.amount?.trim().split(/\s+/)
+  const units = held?.[0] ? Number(held[0].replace(/,/g, "")) : Number.NaN
+  if (!Number.isFinite(units) || !symbol) return row.amount ? { amount: row.amount } : {}
+  return { amount: `${activityTokenAmount(units)} ${symbol}`, ...(price && price > 0 ? { amountUsd: cents(Math.abs(units) * price) } : {}) }
+}
+
+export const ACTIVITY_AMOUNTS_NOTE =
+  "Each row's amount (token) and amountUsd (dollars; AVA points on a Rewards row) are the figures Portfolio › Activity shows for it. Give those figures as written, never rounded further or worked out again: \"Repaid 309.97 USDC ($309.97)\"."
+
 /** The activity tool's answer in Sandbox: the tab's own Activity rows, as the Portfolio shows them. */
 export function sandboxActivity(snapshot: SandboxSnapshot, limit = 10) {
   // Still reading Activity: say so, never an older row as the latest ("a $2,500.00 USDC swap" beside a Deposit GHO made a minute before).
   if (positionsStillLoading(snapshot) || (snapshot.notReadYet ?? []).some((part) => /activity/i.test(part)))
     return { ...sandboxBase(snapshot), loading: true as const, notReadYet: ["activity"], rows: [], message: ACTIVITY_LOADING_MESSAGE }
   const rows = (snapshot.activity ?? []).slice(0, Math.max(1, Math.min(limit, SANDBOX_SNAPSHOT_LIMITS.rows)))
+  const priceOf = (symbol: string) => snapshotPriceUsd(snapshot, symbol)
   return {
     ...sandboxBase(snapshot),
     timeNote: activityTimeNote(snapshot.timeZone),
-    rows: rows.map((row) => ({ ...row, at: localTimeLabel(row.at, snapshot.timeZone) ?? row.at })),
+    amountsNote: ACTIVITY_AMOUNTS_NOTE,
+    rows: rows.map(({ amountUsd, amount, ...row }) => ({
+      ...row,
+      at: localTimeLabel(row.at, snapshot.timeZone) ?? row.at,
+      // A Rewards row's figure is points, as Activity shows it.
+      ...(row.product === "rewards" || row.kind === "redeem"
+        ? { ...(amountUsd !== undefined ? { amountUsd } : {}), ...(amount ? { amount } : {}) }
+        : activityAmounts({ amountUsd, amount, label: row.label }, priceOf)),
+    })),
   }
 }
 

@@ -225,6 +225,54 @@ describe("Ask AI reads Sandbox positions from the turn's snapshot", () => {
     expect((activity as { rows: Array<{ id: string }> }).rows.map((row) => row.id)).toEqual(["sepolia-repay", "sepolia-borrow"])
   })
 
+  // "Repaid 310.00 USDC, borrowed 110.00 USDC, withdrew 50.00 GHO" beside Activity's 309.97, 109.99 and 50.01.
+  it("gives each indexed row the amounts Portfolio › Activity shows, not the raw token label", async () => {
+    const t = setup()
+    const wallet = "0x109e00000000000000000000000000000000de1"
+    const rows = [
+      { kind: "repay", amountUsd: 309.9712, tokenAmountLabel: "310 USDC", tokenSymbol: "USDC" },
+      { kind: "borrow", amountUsd: 109.9934, tokenAmountLabel: "110 USDC", tokenSymbol: "USDC" },
+      { kind: "withdraw", amountUsd: 50.0061, tokenAmountLabel: "50 GHO", tokenSymbol: "GHO" },
+      // An older row carries its token amount and no value.
+      { kind: "supply", tokenAmountLabel: "0.123456 WETH", tokenSymbol: "WETH" },
+    ] as const
+    const turnId = await t.run(async (ctx) => {
+      for (const [i, row] of rows.entries())
+        await ctx.db.insert("walletActivity", {
+          wallet, chainId: 11155111, key: `row-${i}`, txHash: `0x${"ab".repeat(32)}`, at: 1_765_000_000_000 - i, ...row,
+          amountLabel: "amountUsd" in row ? `$${row.amountUsd.toFixed(2)}` : "—", walletLabel: "0x109e…0de1", txHashShort: "0xabab…abab",
+        })
+      const turn = await ctx.db.insert("askAITurns", {
+        threadId: "thread-amounts", ownerSubject: `wallet:${wallet}`, wallet, clientRequestId: "amounts",
+        promptMessageId: "amounts-message", prompt: "What were my last 3 transactions?", status: "running",
+        createdAt: Date.now(), updatedAt: Date.now(),
+      })
+      // A Sepolia tab that has not read Activity itself sends none, with the app's prices.
+      const shot: SandboxSnapshot = { ...SNAPSHOT, source: "wallet", activity: [], prices: [{ symbol: "USDC", priceUsd: 1 }, { symbol: "GHO", priceUsd: 1 }, { symbol: "ETH", priceUsd: 3_000 }] }
+      await ctx.db.insert("askAITurnSnapshots", { turnId: turn, sandboxSnapshot: shot })
+      return turn
+    })
+    const activity = (await t.query(internal.askAITools.activityForTurn, { turnId })) as { rows: Array<Record<string, unknown>>; amountsNote?: string }
+    expect(activity.rows.map((row) => [row.kind, row.amount, row.amountUsd])).toEqual([
+      ["repay", "309.97 USDC", 309.97],
+      ["borrow", "109.99 USDC", 109.99],
+      ["withdraw", "50.01 GHO", 50.01],
+      ["supply", "0.12 WETH", 370.37],
+    ])
+    for (const row of activity.rows) {
+      expect(row).not.toHaveProperty("tokenAmountLabel")
+      expect(row).not.toHaveProperty("amountLabel")
+    }
+    expect(activity.amountsNote).toMatch(/as written/)
+  })
+
+  it("gives the tab's own Activity rows their token amount as Activity shows it", async () => {
+    const t = setup()
+    const row = { at: "2026-12-30T09:00:00.000Z", product: "borrow", kind: "borrow", status: "confirmed", label: "USDC", detail: "via USDC / USDT", amountUsd: -109.9934 }
+    const turnId = await runningTurn(t, { ...SNAPSHOT, prices: [{ symbol: "USDC", priceUsd: 1 }], activity: [row] })
+    expect(await t.query(internal.askAITools.activityForTurn, { turnId })).toMatchObject({ rows: [{ label: "USDC", amount: "109.99 USDC", amountUsd: 109.99 }] })
+  })
+
   it("links the wallet's explorer page, and a hash's own, when they ask about one transaction", async () => {
     const t = setup()
     const wallet = "0x00000000000000000000000000000000000000bb"

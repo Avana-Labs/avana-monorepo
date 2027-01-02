@@ -34,6 +34,9 @@ import {
   positionsStillLoading,
   localTimeLabel,
   activityTimeNote,
+  activityAmounts,
+  ACTIVITY_AMOUNTS_NOTE,
+  snapshotPriceUsd,
   MARKET_ROWS_MAX,
   standingContext,
   type SandboxSnapshot,
@@ -161,11 +164,22 @@ export const activityForTurn = internalQuery({
       return { ...sandboxActivity(shot, limit), ...(explorer ? { explorer } : {}) }
     if (!turn.wallet) return { walletRequired: true as const, message: ASK_AI_WALLET_REQUIRED }
     const rows = await chainActivity(ctx, turn.wallet, limit)
+    // The token prices the asker's app values rows at: the tab's own, else the app's live ones.
+    const appPrices = shot?.prices?.length
+      ? null
+      : new Map((await readPriceSnapshot(ctx)).prices.flatMap((row) => (row.status !== "invalid" && row.priceUsd > 0 ? [[row.symbol.toLowerCase(), row.priceUsd] as const] : [])))
+    const priceOf = (symbol: string) => (shot && !appPrices ? snapshotPriceUsd(shot, symbol) : appPrices?.get(symbol.toLowerCase()))
     return {
       ...(explorer ? { explorer } : {}),
       dataSource: "onchain",
       timeNote: activityTimeNote(shot?.timeZone),
-      rows: rows.map((row) => ({ ...row, at: localTimeLabel(row.at, shot?.timeZone) ?? row.at })),
+      amountsNote: ACTIVITY_AMOUNTS_NOTE,
+      rows: rows.map(({ amountLabel: _label, tokenAmountLabel, tokenSymbol, amountUsd, walletLabel: _wallet, txHashShort: _short, source: _source, ...row }) => ({
+        ...row,
+        at: localTimeLabel(row.at, shot?.timeZone) ?? row.at,
+        ...(tokenSymbol ? { tokenSymbol } : {}),
+        ...activityAmounts({ amountUsd, amount: tokenAmountLabel, tokenSymbol }, priceOf),
+      })),
     }
   },
 })
