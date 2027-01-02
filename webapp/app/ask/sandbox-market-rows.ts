@@ -127,9 +127,9 @@ function collateralRowsFor(prompt: string, list: readonly ListRow[], words: Read
   const rows: SandboxMarketRow[] = []
   for (const pool of pools) {
     const assets = selectBorrowableAssets(state, LIST_WALLET, pool.slug)
-    // A token of the LP counts as asked only where the question names it outside the pair ("borrow USDC against USDC / WETH" dropped USDC).
+    // A token of the LP counts as asked only where the question names the pair and the token outside it ("borrow USDC against USDC / WETH" dropped USDC).
     const asked = assets.filter(
-      (asset) => words.has(asset.symbol.toLowerCase()) && (!pairTokens.has(asset.symbol.toLowerCase()) || namedOutsidePair(prompt.toLowerCase(), collateralName(pool), asset.symbol)),
+      (asset) => words.has(asset.symbol.toLowerCase()) && (!pairTokens.has(asset.symbol.toLowerCase()) || (namesPair(prompt.toLowerCase(), collateralName(pool)) && namedOutsidePair(prompt.toLowerCase(), collateralName(pool), asset.symbol))),
     )
     const venue = pool.spokeId ? spokeNames.get(pool.spokeId) : undefined
     // The market page's Fee APY (a test network's listed fee rate included), Total Borrowed and Utilization.
