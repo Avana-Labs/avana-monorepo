@@ -24,6 +24,7 @@ import { priceChartWidgetValidator } from "./lib/askAI/widgets"
 import { assertPageChartBounds, pageChartValidator } from "./lib/askAI/utilizationChart"
 import { askAIMentionsValidator, cleanMentions } from "./lib/askAI/mentions"
 import { answerPlanValidator } from "./lib/askAI/answerPlan"
+import { askerValidator, cleanAsker, personalPartsValidator, type PersonalParts, type PersonalState } from "./lib/askAI/personalTouch"
 import { titleFromPrompt, UNNAMED_THREAD } from "./lib/askAI/threadTitle"
 import { nextProposalOutcome, type ProposalOutcome } from "./lib/askAI/cardPolicy"
 import { getAuthedWallet, getSessionIdentity, getSessionWallet } from "./walletAuth"
@@ -762,10 +763,12 @@ export const enqueueTurn = mutation({
     timeZone: v.optional(v.string()),
     /** What the person picked with "@" in the input: markets, tokens or their positions, as exact references. */
     mentions: v.optional(askAIMentionsValidator),
+    /** The tab's language, currency and region, and whether a name is set: Ask AI offers to switch, or asks a name (lib/askAI/personalTouch.ts). */
+    asker: v.optional(askerValidator),
   },
   handler: async (
     ctx,
-    { threadId: openThreadId, newThread, network, prompt, clientRequestId, model, aaveData, sandboxSnapshot, pageMarkets, pageChart, memory, imageStorageIds, imageNames, timeZone, mentions },
+    { threadId: openThreadId, newThread, network, prompt, clientRequestId, model, aaveData, sandboxSnapshot, pageMarkets, pageChart, memory, imageStorageIds, imageNames, timeZone, mentions, asker },
   ) => {
     if ((openThreadId === undefined) === (newThread === undefined))
       throw askAIError("ASK_AI_GENERATION_FAILED", "A message goes to one chat, an open one or a new one")
@@ -845,6 +848,7 @@ export const enqueueTurn = mutation({
       ...(images.length ? { imageStorageIds: images.map((image) => image.storageId) } : {}),
       ...(knownTimeZone(timeZone?.slice(0, 64)) ? { timeZone: timeZone!.slice(0, 64) } : {}),
       ...(cleanMentions(mentions).length ? { mentions: cleanMentions(mentions) } : {}),
+      ...(cleanAsker(asker) ? { asker: cleanAsker(asker) } : {}),
       status: "queued",
       timeoutOutcome: "pending",
       createdAt: now,
@@ -1001,6 +1005,7 @@ async function startQueuedTurn(ctx: MutationCtx, turn: Doc<"askAITurns">) {
     ...(turn.mentions?.length ? { mentions: turn.mentions } : {}),
     ...(pageChart ? { pageChart } : {}),
     ...(resume ? { resume } : {}),
+    ...(turn.asker ? { asker: turn.asker } : {}),
   }
 }
 
@@ -1024,8 +1029,8 @@ async function settleResumedAnswer(ctx: MutationCtx, turn: Doc<"askAITurns">) {
     await ctx.runMutation(components.agent.messages.updateMessage, { messageId, patch: { status: "success" } })
 }
 
-/** What a message may carry, for the page to send only what this backend takes: 2, the current snapshot; 3, market rows with a Loop's section, borrowed token and page address; 4, the network an open chat is asked from; 5, a market's chart line (`pageChart`); 6, Resume under a stopped answer (`resumeStoppedTurn`). */
-export const ASK_AI_SEND_SHAPE = 6
+/** What a message may carry, for the page to send only what this backend takes: 2, the current snapshot; 3, market rows with a Loop's section, borrowed token and page address; 4, the network an open chat is asked from; 5, a market's chart line (`pageChart`); 6, Resume under a stopped answer (`resumeStoppedTurn`); 7, the tab's language, currency and name (`asker`). */
+export const ASK_AI_SEND_SHAPE = 7
 
 export const ANSWER_RESTARTS = 1
 
@@ -1468,6 +1473,8 @@ export const completeGeneratedTurn = internalMutation({
         ),
         widgets: v.optional(v.array(priceChartWidgetValidator)),
         modeRun: v.optional(v.any()),
+        /** What the answer offered or settled: a language switch, a name (lib/askAI/personalTouch.ts). */
+        personal: v.optional(personalPartsValidator),
       }),
     ),
   },
@@ -1515,6 +1522,7 @@ export const completeGeneratedTurn = internalMutation({
       })
       await adjustAskAICostBucket(ctx, turn.ownerSubject, Date.now(), usage.totalTokens, 0)
     }
+    if (richParts?.personal?.nameDeclined) await keepNameDeclined(ctx, turn)
     await settleResumedAnswer(ctx, turn)
     const now = Date.now()
     await recordTurnOutcome(ctx, turn, "completed")
@@ -1522,6 +1530,45 @@ export const completeGeneratedTurn = internalMutation({
     await ctx.db.patch(turn._id, { status: "complete", timeoutOutcome: "completed", resuming: undefined, updatedAt: now })
     await ctx.db.patch(thread._id, { updatedAt: now })
     await scheduleNextQueuedTurn(ctx, turn.threadId)
+  },
+})
+
+/** Whose "no" to a name ask this is: the wallet's, or the asker's where none is signed in. */
+const personalKey = (turn: Pick<Doc<"askAITurns">, "wallet" | "ownerSubject">) => turn.wallet ?? turn.ownerSubject
+
+async function keepNameDeclined(ctx: MutationCtx, turn: Doc<"askAITurns">) {
+  const who = personalKey(turn)
+  const row = await ctx.db.query("askAIPersonal").withIndex("by_who", (q) => q.eq("who", who)).unique()
+  if (row) await ctx.db.patch(row._id, { nameDeclinedAt: Date.now() })
+  else await ctx.db.insert("askAIPersonal", { who, nameDeclinedAt: Date.now() })
+}
+
+/** The chat's offers and asks so far, for this message's own (lib/askAI/personalTouch.ts `personalPlan`). */
+export const personalStateForTurn = internalQuery({
+  args: { turnId: v.id("askAITurns") },
+  handler: async (ctx, { turnId }): Promise<Omit<PersonalState, "canSaveName" | "named"> & { profileName: boolean }> => {
+    const turn = await ctx.db.get(turnId)
+    if (!turn) return { offered: [], languageDeclined: false, nameAsked: false, nameDeclined: false, messages: 1, profileName: false }
+    const [rows, turns, declined, profile] = await Promise.all([
+      ctx.db.query("askAIMessageParts").withIndex("by_thread", (q) => q.eq("threadId", turn.threadId)).order("desc").take(MESSAGE_PARTS_READ_LIMIT),
+      ctx.db.query("askAITurns").withIndex("by_thread_status_created", (q) => q.eq("threadId", turn.threadId)).take(MESSAGE_PARTS_READ_LIMIT),
+      ctx.db.query("askAIPersonal").withIndex("by_who", (q) => q.eq("who", personalKey(turn))).unique(),
+      turn.wallet ? ctx.db.query("walletProfiles").withIndex("by_wallet", (q) => q.eq("wallet", turn.wallet!)).unique() : null,
+    ])
+    const earlier = turns.filter((other) => other._id !== turn._id && other.createdAt <= turn.createdAt).sort((a, b) => b.createdAt - a.createdAt)
+    const personal = rows.flatMap((row) => ((row.parts as { personal?: PersonalParts } | null)?.personal ? [{ at: row.createdAt, parts: (row.parts as { personal: PersonalParts }).personal }] : []))
+    // The last answer's own offer or ask: one written before the question it answers, or none.
+    const newest = rows[0]
+    const lastPersonal = newest && (!earlier[0] || newest.createdAt >= earlier[0].createdAt) ? (newest.parts as { personal?: PersonalParts } | null)?.personal : undefined
+    return {
+      offered: [...new Set(personal.flatMap(({ parts }) => (parts.languageOffer ? [parts.languageOffer.language] : [])))],
+      languageDeclined: personal.some(({ parts }) => parts.languageDeclined),
+      nameAsked: personal.some(({ parts }) => parts.nameAsk),
+      nameDeclined: Boolean(declined),
+      ...(lastPersonal ? { last: lastPersonal } : {}),
+      messages: earlier.filter((other) => other.status !== "cancelled").length + 1,
+      profileName: Boolean((profile?.preferences as { name?: unknown } | undefined)?.name),
+    }
   },
 })
 

@@ -108,6 +108,7 @@ import {
 } from "./askAIAgentTools"
 import { asksSomething, cardAsRun, cardInWords, cardOutcomesNote, CARD_REPLY_MS, confirmedAgain, portfolioCardFor, withCardNetwork, sellsGasEth } from "./lib/askAI/cardPolicy"
 import { cardActionOf, yesNoAnyLanguage } from "./lib/askAI/yesNo"
+import { personalPlan, savedPersonalParts, type Asker, type PersonalPlan } from "./lib/askAI/personalTouch"
 import { withShownMaxLtv } from "./lib/askAI/maxLtv"
 
 /** A question about one transaction they made: which Activity row to explain, and what to say when none matches. */
@@ -253,6 +254,8 @@ type PreparedTurn = {
   pageChart?: import("./lib/askAI/utilizationChart").PageChart
   /** Resume under a stopped answer: its words so far, which this run goes on from (lib/askAI/resume.ts). */
   resume?: StoppedAnswer
+  /** The tab's language, currency and region, and whether a name is set (lib/askAI/personalTouch.ts). */
+  asker?: Asker
 }
 
 /** How-and-who words about Avana inside a position question (liquidation, cooldown, fees, Umbrella, how it works). */
@@ -892,6 +895,23 @@ export const generateTurn = internalAction({
   },
 })
 
+const NO_PERSONAL: PersonalPlan = { reply: false, parts: {} }
+
+/** This message's offer, ask or reply to one: none for a tab that says nothing of itself, a resumed answer or files. */
+async function personalPlanFor(ctx: ActionCtx, turn: PreparedTurn, ownWords: string): Promise<PersonalPlan> {
+  if (!turn.asker || turn.resume || turn.attachments?.length) return NO_PERSONAL
+  const read = await ctx.runQuery(internal.askAI.personalStateForTurn, { turnId: turn.turnId }).catch(() => null)
+  if (!read) return NO_PERSONAL
+  // A Sandbox tab keeps a name in its own profile, whoever asks; on Sepolia only a signed-in wallet has one.
+  const sandbox = turn.network === "sandbox" || Boolean(turn.sandbox)
+  const { profileName, ...state } = read
+  return personalPlan(
+    ownWords,
+    { ...state, asker: turn.asker, canSaveName: sandbox || Boolean(turn.wallet), named: Boolean(turn.asker.named) || (!sandbox && profileName) },
+    Date.now(),
+  )
+}
+
 const turnRun = {
   answer: async (ctx: ActionCtx, turn: PreparedTurn, beside = false): Promise<GeneratedTurn | null> => {
     const startedAt = Date.now()
@@ -906,9 +926,13 @@ const turnRun = {
     let pickedAsk: ActionAsk | null = null
     let pickedFrom: string | null = null
     const ownWords = questionWords(turn.prompt)
+    // A reply to Ask AI's own offer to switch languages or ask for a name, or the offer or ask this answer adds (lib/askAI/personalTouch.ts).
+    const personal = await personalPlanFor(ctx, turn, ownWords)
+    // Such a reply is answered on its own: it never runs, amends or drops a card.
+    const ownReply = personal.reply
     // An alert request is never a reply to a card: "Tell me when my health factor drops below 5" once became Borrow 5 GHO.
     const watchAsked = isCheckinRequest(ownWords)
-    if (!watchAsked && isChoiceReply(ownWords) && !actionAskFromPrompt(normalizeAskAIPrompt(ownWords))) {
+    if (!ownReply && !watchAsked && isChoiceReply(ownWords) && !actionAskFromPrompt(normalizeAskAIPrompt(ownWords))) {
       const previous = await ctx.runQuery(internal.askAITools.previousPromptForTurn, { turnId: turn.turnId })
       const previousAsk = previous ? actionAskFromPrompt(normalizeAskAIPrompt(previous)) : null
       if (previous && previousAsk) {
@@ -937,7 +961,7 @@ const turnRun = {
     const lastReply = lastAnswer?.text ?? ""
     const cardWaits = Boolean(lastCard && lastCard.ageMs < CARD_REPLY_MS && lastCard.status === "waiting" && lastCard.messageId === lastAnswer?.id)
     let offeredWords: string | null = null
-    if (!pickedAsk && yesNoAnyLanguage(ownWords) === "confirm" && (!cardWaits || asksSomething(lastReply))) {
+    if (!ownReply && !pickedAsk && yesNoAnyLanguage(ownWords) === "confirm" && (!cardWaits || asksSomething(lastReply))) {
       const offered = offeredRequest(lastReply)
       if (offered) {
         pickedAsk = offered.ask
@@ -947,12 +971,12 @@ const turnRun = {
     }
     const newRequest = actionAskFromPrompt(normalizeAskAIPrompt(ownWords))
     const amendedTo =
-      !pickedAsk && !newRequest && !watchAsked && lastCard && lastCard.ageMs < CARD_REPLY_MS && (lastCard.status === "waiting" || lastCard.status === "cancelled") ? amendedAsk(lastCard.payload, ownWords) : null
+      !ownReply && !pickedAsk && !newRequest && !watchAsked && lastCard && lastCard.ageMs < CARD_REPLY_MS && (lastCard.status === "waiting" || lastCard.status === "cancelled") ? amendedAsk(lastCard.payload, ownWords) : null
     if (amendedTo) {
       pickedAsk = amendedTo
       pickedFrom = askInWords(amendedTo)
     }
-    if (!pickedAsk && !newRequest && !watchAsked) {
+    if (!ownReply && !pickedAsk && !newRequest && !watchAsked) {
       const referred = referredAsk(normalizeAskAIPrompt(ownWords), [])
       const named = referred || /\b(?:it|that|this|them|those|same)\b/i.test(ownWords) ? lastMessages : []
       const found = named.length ? referredAsk(normalizeAskAIPrompt(ownWords), named.filter((message) => message.id !== turn.promptMessageId).map((message) => message.text)) : referred
@@ -963,20 +987,21 @@ const turnRun = {
     }
     let followUpOf: string | null = null
     const followUp = /^(?:and|what about|how about|et|y|und|e|en|а|ve|dan|و|और|那)?\s*(?:for|about|with|pour|para|für|voor|для|untuk|का|呢)?\s*(?:the\s+)?([a-z][a-z0-9.]{2,9})\s*(?:呢|은|는|は|için|का)?\s*[?？؟]+$/iu.exec(ownWords.trim())
-    if (!pickedAsk && followUp && ASK_AI_PRICE_SYMBOLS.has(followUp[1]!.toLowerCase())) {
+    if (!ownReply && !pickedAsk && followUp && ASK_AI_PRICE_SYMBOLS.has(followUp[1]!.toLowerCase())) {
       const previous = await ctx.runQuery(internal.askAITools.previousPromptForTurn, { turnId: turn.turnId })
       const earlier = previous?.split(/[^A-Za-z0-9.]+/).find((word) => ASK_AI_PRICE_SYMBOLS.has(word.toLowerCase()))
       if (previous && earlier && !actionAskFromPrompt(normalizeAskAIPrompt(previous)) && routeAskAITurn(previous).tools.includes("search_markets"))
         followUpOf = previous.replaceAll(earlier, followUp[1]!.toUpperCase())
     }
-    if (!pickedAsk && !followUpOf && !watchAsked && !newRequest) followUpOf = pickerAnswerOf(lastReply, ownWords)
+    if (!ownReply && !pickedAsk && !followUpOf && !watchAsked && !newRequest) followUpOf = pickerAnswerOf(lastReply, ownWords)
     // A short answer to a check-in's own question ("the lowest one", "3 then") stays with the check-in tools.
     let watchReplyOf: string | null = null
-    if (!pickedAsk && !followUpOf && !watchAsked && !newRequest && asksSomething(lastReply) && ownWords.trim().split(/\s+/).length <= 8) {
+    if (!ownReply && !pickedAsk && !followUpOf && !watchAsked && !newRequest && asksSomething(lastReply) && ownWords.trim().split(/\s+/).length <= 8) {
       const previous = await ctx.runQuery(internal.askAITools.previousPromptForTurn, { turnId: turn.turnId })
       if (previous && isCheckinRequest(questionWords(previous))) watchReplyOf = previous
     }
-    const route = applyAskAITurnPreferences(routeAskAITurn(pickedFrom ?? followUpOf ?? watchReplyOf ?? turn.prompt), { model: turn.model, aaveData: turn.aaveData })
+    const routed = routeAskAITurn(pickedFrom ?? followUpOf ?? watchReplyOf ?? turn.prompt)
+    const route = applyAskAITurnPreferences(ownReply ? { ...routed, tools: [], toolChoice: "none", maxSteps: 1 } : routed, { model: turn.model, aaveData: turn.aaveData })
     const { model: turnModel } = ASK_AI_AGENTS[route.modelTier]
     // A multi-step ask shows its planned steps while it runs, ticked off as they finish (lib/askAI/answerPlan.ts).
     const plan = answerPlan(route)
@@ -1093,10 +1118,10 @@ const turnRun = {
     // A chain card with no wallet signed in reads "Connect a wallet first.", and so does the reply.
     const connected = Boolean(turn.wallet)
     const cardReply =
-      lastCard && !watchAsked && lastCard.ageMs < CARD_REPLY_MS && !pickedAsk && !turn.attachments?.length ? yesNoAnyLanguage(ownWords, undefined, cardActionOf(lastCard.payload)) : null
+      !ownReply && lastCard && !watchAsked && lastCard.ageMs < CARD_REPLY_MS && !pickedAsk && !turn.attachments?.length ? yesNoAnyLanguage(ownWords, undefined, cardActionOf(lastCard.payload)) : null
     const answersCard = cardReply !== null && !asksSomething(lastReply)
     const amendedAsWritten =
-      lastCard && !watchAsked && cardReply === null && lastCard.ageMs < CARD_REPLY_MS && (lastCard.status === "waiting" || lastCard.status === "cancelled") && !pickedAsk && !actionAskFromPrompt(normalizeAskAIPrompt(ownWords))
+      !ownReply && lastCard && !watchAsked && cardReply === null && lastCard.ageMs < CARD_REPLY_MS && (lastCard.status === "waiting" || lastCard.status === "cancelled") && !pickedAsk && !actionAskFromPrompt(normalizeAskAIPrompt(ownWords))
         ? amendedCard(
             lastCard.payload,
             ownWords,
@@ -1678,7 +1703,7 @@ const turnRun = {
       }
       // A market question in another language is answered from the market rows alone: the holdings beside them pulled answers off the rates.
       const marketsOnly = prefetched?.toolName === "search_markets" && !OWN_WORDS.test(turn.prompt)
-      if (isNonEnglishPrompt(turn.prompt) && !readsPositions(prefetched) && !marketsOnly) {
+      if (!ownReply && isNonEnglishPrompt(turn.prompt) && !readsPositions(prefetched) && !marketsOnly) {
         const portfolio = await ctx.runQuery(internal.askAITools.portfolioForTurn, { turnId: turn.turnId })
         const usable = !portfolio.walletRequired && !portfolio.unavailable && !(portfolio as { empty?: unknown }).empty
         if (usable && prefetched)
@@ -1737,7 +1762,8 @@ const turnRun = {
           // A check-in is set, not proposed: beside "never say it is ready" the reply denied the alert it had just set.
           !prefetched && route.tools.includes("create_checkin") ? CHECKIN_NOTE : !mixedCard && answersWithoutCard(prefetched, route.tools) ? NO_CARD_NOTE : undefined,
           cardShown ? CARD_SHOWN_NOTE : undefined,
-          cardReply ? undefined : languageNote(ownWords),
+          cardReply || personal.parts.languageSwitch ? undefined : languageNote(ownWords),
+          personal.note,
         ]
           .filter(Boolean)
           .join("\n\n") || undefined,
@@ -2019,6 +2045,8 @@ const turnRun = {
       const savedResults = financialResults.flatMap((entry) =>
         entry !== venueSlot ? [entry] : venueRows.length ? [{ ...venueSlot, payload: { ...venueSlot.payload, lpVenues: venueRows } }] : [],
       )
+      // An offer or ask is never kept under an action card: a yes there runs the card.
+      const personalSaved = savedPersonalParts(personal, answer, cardShown || Boolean(mixedCard) || acted)
       await ctx.runMutation(internal.askAI.completeGeneratedTurn, {
         turnId: turn.turnId,
         assistantMessageId: answerMessageId,
@@ -2040,6 +2068,7 @@ const turnRun = {
           ...(visual ? { visual } : {}),
           ...(widgets.length > 0 ? { widgets } : {}),
           ...(modeRun ? { modeRun } : {}),
+          ...(personalSaved ? { personal: personalSaved } : {}),
           ...(thinking.ms() !== null ? { thoughtMs: thinking.ms()! } : {}),
           ...(finishedPlan(plan, { readAhead: Boolean(prefetched), called: tools }).length ? { plan: finishedPlan(plan, { readAhead: Boolean(prefetched), called: tools }) } : {}),
         },
