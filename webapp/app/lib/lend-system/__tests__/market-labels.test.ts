@@ -10,4 +10,11 @@ describe("Earn market labels", () => {
       expect(formatLendMarketValueLabel(symbol)).toBe(`${symbol} · ${sublabel}`)
     }
   })
+
+  // The borrow and deposit pickers read "Forex Based" under GHO and USD Coin.
+  it("name a dollar token a stablecoin, as Earn's rows do", () => {
+    expect(formatLendMarketDropdownSublabel("GHO")).toBe("Stablecoin")
+    expect(formatLendMarketDropdownSublabel("USDC")).toBe("Stablecoin")
+    expect(formatLendMarketDropdownSublabel("WETH")).toBe("ETH Based")
+  })
 })
