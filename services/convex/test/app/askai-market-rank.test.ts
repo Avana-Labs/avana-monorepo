@@ -3,7 +3,8 @@
 // Ask AI's market search ranks rows before it cuts them to the limit.
 
 import { describe, expect, test } from "vitest"
-import { asksBorrowRows, chainBorrowRows, chainLpVenueRows, marketRowScore, marketsForQuestion } from "../../convex/askAITools"
+import { asksBorrowRows, chainBorrowRows, chainLpVenueRows, marketRowScore, marketsForQuestion, withPagePoolFigures } from "../../convex/askAITools"
+import { compactMarketContext } from "../../convex/askAIAgent"
 import { routeAskAITurn } from "../../convex/lib/askAI/domainGate"
 import { asksLpVenues, holdsLpVenues, lpVenuesAnswer, pageMarketsAnswer } from "../../convex/lib/askAI/sandboxSnapshot"
 
@@ -16,6 +17,36 @@ describe("marketRowScore", () => {
     expect(marketRowScore(withBorrow, terms, true)).toBeGreaterThan(marketRowScore(supplyOnly, terms, true))
     expect(marketRowScore(supplyOnly, terms, true)).toBeGreaterThan(marketRowScore(pool, terms, true))
     expect(marketRowScore(withBorrow, terms, false)).toBe(marketRowScore(supplyOnly, terms, false))
+  })
+})
+
+// Asked about GHO/USDC Uniswap v3, the answer had its Max LTV alone: the pool row sat behind every GHO and USDC row.
+describe("an LP market question", () => {
+  const rows = [
+    { scope: "asset", slug: "gho-a", symbol: "GHO", borrowAprPct: 5 },
+    { scope: "asset", slug: "usdc-a", symbol: "USDC", borrowAprPct: 4 },
+    { scope: "lend", slug: "usdc", symbol: "USDC", supplyApyPct: 2.4 },
+    { scope: "pool", slug: "gho-usdc-bal", symbol: "GHO / USDC", venueLabel: "Balancer", spokeName: "Balancer Stable LPs" },
+    { scope: "pool", slug: "gho-usdc-v3", symbol: "GHO / USDC", venueLabel: "Uniswap v3", spokeName: "Uniswap v3 Stable LPs", tvlUsd: 1_040_000, borrowedUsd: 330_880, utilizationPct: 31.82 },
+  ]
+
+  test("puts the pool of the pair written first, on the venue named", () => {
+    const picked = marketsForQuestion(rows, ["stats", "gho", "usdc", "uniswap", "sepolia"], { borrow: false, yield: false }, 5)
+    expect(picked.map((row) => row.slug).slice(0, 2)).toEqual(["gho-usdc-v3", "gho-usdc-bal"])
+  })
+
+  test("takes the Fee APY, Total Pledged, Total Borrowed and Utilization from the page row the tab sent", () => {
+    const page = [
+      { kind: "borrow" as const, name: "USDC", slug: "usdc-a", spoke: "Uniswap v3 Stable", collateral: "GHO / USDC", supplyApyPct: 8.45, pledgedUsd: 1_040_000, borrowedUsd: 330_880, utilizationPct: 31.76, maxLtvPct: 68 },
+      { kind: "borrow" as const, name: "USDC", slug: "usdc-b", spoke: "Balancer Stable", collateral: "GHO / USDC", supplyApyPct: 3.1, pledgedUsd: 50_000 },
+    ]
+    const shown = withPagePoolFigures(rows, page)
+    expect(shown.find((row) => row.slug === "gho-usdc-v3")).toMatchObject({ lpFeeApyPct: 8.45, tvlUsd: 1_040_000, borrowedUsd: 330_880, utilizationPct: 31.76 })
+    expect(shown.find((row) => row.slug === "gho-usdc-bal")).toMatchObject({ lpFeeApyPct: 3.1, tvlUsd: 50_000 })
+    expect(shown.find((row) => row.slug === "gho-a")).toEqual(rows[0])
+    // The answer's context keeps them, named as the page names them.
+    const context = compactMarketContext({ markets: shown, providerData: [] }) as { markets: Array<Record<string, unknown>> }
+    expect(context.markets.find((row) => row.slug === "gho-usdc-v3")).toMatchObject({ lpFeeApyPct: 8.45, pledgedUsd: 1_040_000, borrowedUsd: 330_880, utilizationPct: 31.76 })
   })
 })
 

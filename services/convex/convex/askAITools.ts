@@ -489,8 +489,10 @@ function compactMarketData(kind: "token_price" | "dex_pool" | "lending_market", 
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined))
 }
 
+const plainToken = (token: string) => token.replace(/^w(eth|btc)$/, "$1")
+
 export function marketRowScore(
-  market: { symbol?: unknown; borrowAprPct?: unknown; borrowApyPct?: unknown },
+  market: { symbol?: unknown; borrowAprPct?: unknown; borrowApyPct?: unknown; venueLabel?: unknown; spokeName?: unknown },
   searchTerms: readonly string[],
   wantsBorrow: boolean,
 ): number {
@@ -498,7 +500,13 @@ export function marketRowScore(
   const exact = symbol.length > 0 && searchTerms.includes(symbol) ? 2 : 0
   const borrowRate = market.borrowApyPct ?? market.borrowAprPct
   const borrow = wantsBorrow && typeof borrowRate === "number" && Number.isFinite(borrowRate) ? 3 : 0
-  return exact + borrow
+  // An LP market whose whole pair the question writes ("GHO/USDC Uniswap v3"): that market first, and its venue's before another venue's.
+  const pair = symbol.includes("/") ? symbol.split("/").map((token) => plainToken(token.trim())).filter(Boolean) : []
+  const terms = new Set(searchTerms.map(plainToken))
+  const pairNamed = pair.length >= 2 && pair.every((token) => terms.has(token)) ? 3 : 0
+  const venue = `${typeof market.venueLabel === "string" ? market.venueLabel : ""} ${typeof market.spokeName === "string" ? market.spokeName : ""}`.toLowerCase()
+  const venueNamed = pairNamed && searchTerms.some((term) => !pair.includes(plainToken(term)) && new RegExp(`\\b${term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(venue)) ? 1 : 0
+  return exact + borrow + pairNamed + venueNamed
 }
 
 type RankedMarket = {
@@ -554,9 +562,58 @@ export function marketsForQuestion<T extends RankedMarket>(
     .slice(0, wholeKind ? Math.max(limit, MARKET_ROWS_MAX) : limit)
 }
 
+const pairKey = (pair: string) =>
+  pair
+    .toLowerCase()
+    .replace(/\s+lps?$/i, "")
+    .split("/")
+    .map((token) => plainToken(token.trim()))
+    .filter(Boolean)
+    .sort()
+    .join("/")
+
+/**
+ * An LP market's figures as its page shows them, where the asker's tab sent that market's row: its Fee APY (a test
+ * network's pages show their own listed fee rate), Total Pledged, Total Borrowed and Utilization. The backend's row
+ * keeps its own figure for any the tab did not send.
+ */
+export function withPagePoolFigures<R extends { scope?: unknown; symbol?: unknown; name?: unknown; spokeName?: unknown; venueLabel?: unknown }>(
+  markets: readonly R[],
+  pageRows: readonly PageMarketRow[],
+): R[] {
+  const shown = pageRows.filter((row) => row.kind === "borrow" && row.collateral)
+  if (!shown.length) return [...markets]
+  return markets.map((market) => {
+    if (market.scope !== "pool") return market
+    const pair = pairKey(String(market.symbol ?? market.name ?? ""))
+    const sameLp = shown.filter((row) => pairKey(row.collateral!) === pair)
+    const spoke = borrowListSpoke(typeof market.spokeName === "string" ? market.spokeName : undefined)?.toLowerCase()
+    const page = sameLp.find((row) => spoke && row.spoke?.toLowerCase() === spoke) ?? (sameLp.length === 1 ? sameLp[0] : undefined)
+    if (!page) return market
+    return {
+      ...market,
+      ...(page.supplyApyPct !== undefined ? { lpFeeApyPct: page.supplyApyPct } : {}),
+      ...(page.pledgedUsd !== undefined ? { tvlUsd: page.pledgedUsd } : {}),
+      ...(page.borrowedUsd !== undefined ? { borrowedUsd: page.borrowedUsd } : {}),
+      ...(page.utilizationPct !== undefined ? { utilizationPct: page.utilizationPct } : {}),
+    }
+  })
+}
+
 export const searchMarkets = internalQuery({
   args: { query: v.string(), limit: v.optional(v.number()) },
   handler: (ctx, args) => searchMarketsFor(ctx, args),
+})
+
+/** An LP market question: the markets search, each LP market with the figures its page shows the asker. */
+export const searchPoolsForTurn = internalQuery({
+  args: { turnId: v.id("askAITurns"), query: v.string(), limit: v.optional(v.number()) },
+  handler: async (ctx, { turnId, query: text, limit }) => {
+    const turn = await readRunningTurn(ctx, turnId)
+    const found = await searchMarketsFor(ctx, { query: text, limit })
+    const inSandbox = turn.sandboxSnapshot && turn.sandboxSnapshot.source !== "wallet"
+    return inSandbox ? found : { ...found, markets: withPagePoolFigures(found.markets, turn.pageMarkets ?? []) }
+  },
 })
 
 export function asksOtherProtocol(text: string): boolean {

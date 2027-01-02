@@ -434,7 +434,7 @@ export const SANDBOX_REFERENCE_NOTE =
 
 /** How a market answer quotes Avana's rates, on Sandbox and on a chain alike: each figure and unit as its page shows it. */
 export const MARKET_RATES_NOTE =
-  "Quote every rate exactly as given, with two decimals and the unit named here. Borrow rows are one Spoke each: name the Spoke, give its borrowApyPct as the borrow APY (never an APY) and, when riskPremiumPct is there, the risk premium beside it (\"5.02% APY + 0.51% risk premium\"); riskPremiumMinPct and riskPremiumMaxPct are the premium's range when it depends on the collateral pledged (\"5.02% APY plus a risk premium of 0.51% to 2.54%, depending on the collateral\"); borrowedUsd is how much is borrowed and drawCapUsd its draw cap (say \"draw cap\"). For the cheapest place to borrow, give the row with the lowest borrow APY. Earn rows give supplyApyPct as the deposit APY (say \"deposit APY\", never \"supply APY\"), with riskPremiumPct, when there, as the risk premium added on top of it (\"2.37% deposit APY plus a +0.55% risk premium\"). Always open the reply with one short sentence that answers the question, even when a card or table is shown. When the answer is one market (\"what's the best…\"), say it in one or two everyday sentences, with its rate and what borrowing costs, and no table. For a list or comparison of several markets, follow the first line with a small markdown table, one row a market, and never string the figures through a sentence. When a row has a path, its name in the table and in the sentence links to it as [name](path). Loop rows give netApyPct, the Net APY at targetLeverage (state both, as \"83.10% at 2.55×\"), and borrowApyPct, the base borrow APY, with riskPremiumPct as the risk premium beside it: call it the borrow APY, never an APY. A collateral row (an LP market, or a Borrow row with a collateral field) is borrowing against that LP: maxLtvPct is its Max LTV (the most a borrow takes, as the Borrow page shows it), liquidationThresholdPct where liquidation starts (the page's \"Liquidation at\"), lpFeeApyPct the LP's fee APY, and each borrowRates entry (or the row itself) is what borrowing that asset against it costs, borrowApyPct with riskPremiumPct beside it. Never say a premium or rate is missing when its field is there."
+  "Quote every rate exactly as given, with two decimals and the unit named here. Borrow rows are one Spoke each: name the Spoke, give its borrowApyPct as the borrow APY (never an APY) and, when riskPremiumPct is there, the risk premium beside it (\"5.02% APY + 0.51% risk premium\"); riskPremiumMinPct and riskPremiumMaxPct are the premium's range when it depends on the collateral pledged (\"5.02% APY plus a risk premium of 0.51% to 2.54%, depending on the collateral\"); borrowedUsd is how much is borrowed and drawCapUsd its draw cap (say \"draw cap\"). For the cheapest place to borrow, give the row with the lowest borrow APY. Earn rows give supplyApyPct as the deposit APY (say \"deposit APY\", never \"supply APY\"), with riskPremiumPct, when there, as the risk premium added on top of it (\"2.37% deposit APY plus a +0.55% risk premium\"). Always open the reply with one short sentence that answers the question, even when a card or table is shown. When the answer is one market (\"what's the best…\"), say it in one or two everyday sentences, with its rate and what borrowing costs, and no table. For a list or comparison of several markets, follow the first line with a small markdown table, one row a market, and never string the figures through a sentence. When a row has a path, its name in the table and in the sentence links to it as [name](path). Loop rows give netApyPct, the Net APY at targetLeverage (state both, as \"83.10% at 2.55×\"), and borrowApyPct, the base borrow APY, with riskPremiumPct as the risk premium beside it: call it the borrow APY, never an APY. A collateral row (an LP market, or a Borrow row with a collateral field) is borrowing against that LP: maxLtvPct is its Max LTV (the most a borrow takes, as the Borrow page shows it), liquidationThresholdPct where liquidation starts (the page's \"Liquidation at\"), lpFeeApyPct the LP's Fee APY, pledgedUsd its Total Pledged, borrowedUsd its Total Borrowed and utilizationPct its Utilization (as its market page shows them: quote each one asked about, never say it is not there), and each borrowRates entry (or the row itself) is what borrowing that asset against it costs, borrowApyPct with riskPremiumPct beside it. Never say a premium or rate is missing when its field is there."
 
 export const AAVE_CHAINS_NOTE =
   "data.chains is Aave's own chain list, the chains its data covers. Answer from it: a chain in data.asked with served false, or one the user names that is not in data.chains, is not covered. No testnet is covered: Aave's data does not serve Ethereum Sepolia (chain id 11155111), so Avana's Sepolia markets are read from Avana itself. Name the versions (v3, v4) of each covered chain the user asks about; for a list, give the chain names."
@@ -501,11 +501,14 @@ export function compactMarketContext(payload: unknown) {
           riskPremiumMaxPct,
           ...(sandbox
             ? { kind, suppliedUsd, borrowedUsd, drawCapUsd, pledgedUsd, availableUsd, maxLeverage, netApyPct, targetLeverage, category, debt, path }
-            : { tvlUsd }),
+            : (entry as { scope?: unknown }).scope === "pool"
+              ? // An LP market's page figures: its Total Pledged (the LP pledged there) and Total Borrowed against it.
+                { pledgedUsd: tvlUsd, borrowedUsd, path }
+              : { tvlUsd }),
           utilizationPct,
           // Max LTV as the pages show it, never the raw collateral factor; liquidationThresholdPct is "Liquidation at".
           ...withShownMaxLtv({ maxLtvPct, liquidationThresholdPct }),
-          ...(sandbox ? { collateral } : { borrowRates, lpFeeApyPct }),
+          ...(sandbox ? { collateral, lpFeeApyPct } : { borrowRates, lpFeeApyPct }),
         }
       })
     : []
@@ -1246,7 +1249,7 @@ const turnRun = {
       ) {
         const searched =
           route.intent === "pool"
-            ? await ctx.runQuery(internal.askAITools.searchMarkets, { query: turn.prompt, limit: 5 })
+            ? await ctx.runQuery(internal.askAITools.searchPoolsForTurn, { turnId: turn.turnId, query: turn.prompt, limit: 5 })
             : await ctx.runQuery(internal.askAITools.searchMarketsForTurn, { turnId: turn.turnId, query: turn.prompt, limit: 5 })
         const sandboxRows = (searched as { simulated?: unknown }).simulated === true
         // A chain tab's own page rows answer a rate question as a Sandbox tab's do: never cut to a token price.

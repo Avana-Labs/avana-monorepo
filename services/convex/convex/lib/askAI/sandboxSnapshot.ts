@@ -1239,7 +1239,7 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
     // One entry a subject: each string the model reads is cut at 1,200 characters (`sanitizeAaveData`), and one long note lost its end.
     note: [
       `${source} In all there are ${counts} rows here and ${ranked.length} are listed: never call the listed ones all there are, or their number the total.${earnTotalsNote(rows)}${borrowTotalsNote(rows)}`,
-      `drawCapUsd is a Spoke's draw cap: call it the draw cap. pledgedUsd is all the LP pledged in that row's collateral market. A Borrow row's borrowApyPct is the borrow APY the Borrow page shows (call it the borrow APY, never an APY) and riskPremiumPct the collateral risk premium it shows beside it as "+X%", or riskPremiumMinPct and riskPremiumMaxPct the range it shows when the premium depends on the collateral ("+0.51–2.54%"). An Earn row's supplyApyPct is its deposit APY (say "deposit APY", never "supply APY") and riskPremiumPct the part of it borrowers' risk premiums pay, shown beside it as "+X%".`,
+      `drawCapUsd is a Spoke's draw cap: call it the draw cap. pledgedUsd is all the LP pledged in that row's collateral market (its Total Pledged); on a row with a collateral, lpFeeApyPct is that LP market's Fee APY, borrowedUsd its Total Borrowed and utilizationPct its Utilization, as its market page shows them. A Borrow row's borrowApyPct is the borrow APY the Borrow page shows (call it the borrow APY, never an APY) and riskPremiumPct the collateral risk premium it shows beside it as "+X%", or riskPremiumMinPct and riskPremiumMaxPct the range it shows when the premium depends on the collateral ("+0.51–2.54%"). An Earn row's supplyApyPct is its deposit APY (say "deposit APY", never "supply APY") and riskPremiumPct the part of it borrowers' risk premiums pay, shown beside it as "+X%".`,
       ...(safest.length ? [safestLpNote(safest)] : []),
       ...(premiumAsked ? premiumNotes(ranked.map(({ row }) => row), prompt) : []),
       ...(loops
@@ -1274,6 +1274,8 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
       // The pool on every collateral row ("Uniswap v3 Stable · GHO / USDC"), so two rows never read alike.
       ...(row.spoke || row.collateral ? { venueLabel: [row.spoke, row.collateral].filter(Boolean).join(" · ") } : {}),
       ...(row.collateral ? { collateral: row.collateral } : {}),
+      // A collateral row's supplyApyPct is its LP market's Fee APY, as that market's page shows it.
+      ...(row.collateral && row.kind === "borrow" && row.supplyApyPct !== undefined ? { lpFeeApyPct: row.supplyApyPct } : {}),
       // Max LTV as the pages show it (never the raw collateral factor), and "Liquidation at".
       ...withShownMaxLtv({
         ...(row.maxLtvPct !== undefined ? { maxLtvPct: row.maxLtvPct } : {}),
