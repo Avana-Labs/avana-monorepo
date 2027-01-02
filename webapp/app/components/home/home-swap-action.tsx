@@ -40,6 +40,8 @@ import { sendsTransaction, useEthShortfall, useNetworkCostLabel } from "@/app/li
 import { useSwapWalletSteps } from "@/app/lib/swap-system/use-swap-wallet-steps"
 import { feeUsdLabel } from "@/app/lib/action-system/wallet-flow"
 import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
+import { actionVerbLabel } from "@/app/lib/action-system/main-button"
+import { formatActionAmount } from "@/app/lib/action-system/formatters"
 import {
   estimatedSwapFeeUsd,
   pairSwapFeeBps,
@@ -578,7 +580,7 @@ export function HomeSwapAction({
     quoteState,
     quoteReady: quoteReviewable && validation.valid,
     priceImpactPct: quoteReviewable ? priceImpactPct : 0,
-    actionLabel: t("Review"),
+    actionLabel: actionVerbLabel(t("Swap"), validation.valid && inputAsset ? formatActionAmount(validation.amount, inputAsset.symbol, 4) : null),
     onReview: () => {
       if (previewUi) {
         setReviewPreviewUi(previewUi)

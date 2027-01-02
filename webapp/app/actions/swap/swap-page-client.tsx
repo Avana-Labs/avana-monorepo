@@ -9,6 +9,8 @@ import { usePreloadActionStages } from "@/app/lib/action-system/preload-action-s
 import { cutDecimals, localizeDecimalInput, maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { useAmountInput } from "@/app/components/action-page/use-amount-input"
 import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
+import { actionVerbLabel } from "@/app/lib/action-system/main-button"
+import { formatActionAmount } from "@/app/lib/action-system/formatters"
 import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-settings"
 import { DEFAULT_SELL_ASSET_ID, defaultSellAssetId } from "@/app/lib/swap-system/default-sell-asset"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
@@ -528,7 +530,7 @@ export function SwapPageClient({
     quoteState,
     quoteReady: Boolean(quote && previewUi),
     priceImpactPct: quote ? priceImpactPct : 0,
-    actionLabel: t("Review"),
+    actionLabel: actionVerbLabel(t("Swap"), validation.valid && inputAsset ? formatActionAmount(validation.amount, inputAsset.symbol, 4) : null),
     onReview: () => {
       if (previewUi) setStage("review")
     },
