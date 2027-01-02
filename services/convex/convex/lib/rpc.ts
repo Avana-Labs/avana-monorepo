@@ -24,10 +24,16 @@ export function rpcSuffix(chainId: number, env: Readonly<Record<string, string |
   return suffix;
 }
 
-export function rpcClient(chainId: number): PublicClient {
+/**
+ * `history`: reads of old blocks (a receipt from days ago). The free and public nodes keep only recent history and
+ * answer such a read with "not found" rather than an error, so viem's fallback never asks the next node: those reads
+ * skip them.
+ */
+export function rpcClient(chainId: number, { history = false }: { history?: boolean } = {}): PublicClient {
   const suffix = rpcSuffix(chainId);
   // Tried in order (viem's fallback): each variable may list several URLs, comma-separated, so a free endpoint can go first and the paid one last, serving only what the free one refuses or fails.
-  const urls = [optionalEnv(process.env, `RPC_${suffix}_FREE`) ?? PUBLIC_NODES[chainId], requireEnv(process.env, `RPC_${suffix}`), optionalEnv(process.env, `RPC_${suffix}_FALLBACK`)]
+  const free = history ? undefined : (optionalEnv(process.env, `RPC_${suffix}_FREE`) ?? PUBLIC_NODES[chainId]);
+  const urls = [free, requireEnv(process.env, `RPC_${suffix}`), optionalEnv(process.env, `RPC_${suffix}_FALLBACK`)]
     .filter((u): u is string => u !== undefined)
     .flatMap((u) => u.split(",").map((x) => x.trim()).filter(Boolean));
   // Reads issued together leave as one Multicall3 eth_call on the public chains (an RPC plan bills each eth_call).

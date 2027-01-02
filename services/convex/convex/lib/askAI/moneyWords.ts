@@ -38,5 +38,12 @@ export const asksSafestLp = (text: string) =>
   !OWN_WORDS.test(text) &&
   !/\b(?:my|our|mine|(?:i|we) (?:have|hold|own)|earn\w*|deposit\w*|lend\w*|loop\w*|umbrella|stak\w*)\b/i.test(text)
 
+/** A question for a rate, a deposit, a borrow or the markets, in the app's languages: a price word beside one never cuts the answer down to the price ("compare the GHO and USDC borrow APY, and the WETH price"). */
+export const asksMarketFigures = (text: string) =>
+  /\b(?:apy|apr|rates?|yields?|borrow\w*|deposit\w*|earn\w*|supply\w*|lend\w*|loans?|debts?|markets?|leverage\w*|loops?)\b/i.test(text) ||
+  BORROW_WORDS.test(text) ||
+  DEPOSIT_WORDS.test(text) ||
+  RATE_WORDS.test(text)
+
 export const asksCostOrPay = (text: string) =>
   !OWN_WORDS.test(text) && ((BORROW_WORDS.test(text) && COST_WORDS.test(text)) || (DEPOSIT_WORDS.test(text) && PAYS_WORDS.test(text)))

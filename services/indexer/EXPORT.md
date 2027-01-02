@@ -4,19 +4,20 @@ The indexer hands chain data to Convex only through this export. Ponder handlers
 
 ## Endpoint
 
-`GET /export/v1/pages?chainId=<id>&after=<throughBlock>&limit=<n>`
+`GET /export/v1/pages?chainId=<id>&after=<throughBlock>&afterLogIndex=<i>&limit=<n>&split=1`
 
 | Response | Meaning |
 |---|---|
-| 200 + `ExportPage` | The next page after block `after` (or from the start when `after` is absent) |
+| 200 + `ExportPage` | The next page after block `after` (or from the start when `after` is absent), or after log `afterLogIndex` of block `after` inside a split block |
 | 204 | No block after `after` is both finalized and fully indexed yet |
 | 503 | The indexer has not handled a block at the chain head since it started (a fresh or reindexing store is still backfilling); Convex's client throws `ExportUnavailable` and the pull retries |
-| 400 | A parameter is not a decimal integer, or `limit` is outside 1 to 500 |
+| 400 | A parameter is not a decimal integer, `limit` is outside 1 to 500, `afterLogIndex` comes without `after`, or `split` is not `1` |
 | 401 | Authentication failed |
 
 ## Pages
 
-- **Order and range.** Records are `event_log` rows in `(blockNumber, logIndex)` order. A page covers whole blocks `fromBlock..toBlock`: every indexed log of those blocks is in the page. `next.throughBlock = toBlock`, so the cursor is a block number and a block is never split. A block with more than `limit` records is served whole in one page.
+- **Order and range.** Records are `event_log` rows in `(blockNumber, logIndex)` order. A page covers whole blocks `fromBlock..toBlock`: every indexed log of those blocks is in the page. `next.throughBlock = toBlock`, so the cursor is a block number.
+- **Split blocks.** A block with more than `limit` records does not fit one page. With `split=1` (Convex's client always sends it) such a block comes in parts: a page that holds only that block's logs ends at its `limit`-th record, with `next = { throughBlock: toBlock, throughLogIndex }` naming the last log served. The next request sends `after=toBlock&afterLogIndex=<i>`; that page starts at the same block (`fromBlock = after`) with its next log, and may finish the block and go on to later ones. Without `split=1` the block is served whole in one page, as before. Convex applies each part in its own mutation and moves its checkpoint only with the part that ends the block.
 - **Depth.** `toBlock ≤ min(finalized, indexed − 1)`, where `finalized` is the chain's `finalized` block read over the indexer's RPC when the page is built, and `indexed` is the last block of the `chain_progress` row. Rows at the head stay in Ponder, which can still roll them back; the export only serves blocks no reorg can remove.
 - **Bound.** At most 500 records per page (`EXPORT_MAX_RECORDS`), so Convex applies a page in one mutation within its transaction limits.
 - **Block hashes.** `blocks` lists the number, hash and timestamp of every block that holds a record, plus `toBlock`; `toBlockHash` is the hash of `toBlock` read when the page was built.
@@ -24,7 +25,7 @@ The indexer hands chain data to Convex only through this export. Ponder handlers
 - **Version.** `schemaVersion` changes whenever a record kind gains, loses or renames a field. Convex refuses a page whose version it does not know, and a new version starts a rebuild from block 0 on the Convex side ([Convex import](../convex/README.md#rebuild)).
 - **Records.** `kind` is `<Contract>.<Event>` from [EVENTS.md](EVENTS.md); `args` are the decoded arguments with integers as decimal strings and addresses in lower case; `key = chainId:txHash:logIndex`.
 
-Example: Convex holds `throughBlock = 21,400,000` for chain 1 and requests `after=21400000&limit=500`. Ethereum's finalized block is 21,400,180 and the indexer has handled 21,400,240. 620 records lie in 21,400,001..21,400,180, the 500th inside block 21,400,151. The page drops the records of block 21,400,151 that fit, so it serves 21,400,001..21,400,150 (say 488 records) with `next.throughBlock = 21400150`; the next request starts at 21,400,151.
+Example: Convex holds `throughBlock = 21,400,000` for chain 1 and requests `after=21400000&limit=500&split=1`. Ethereum's finalized block is 21,400,180 and the indexer has handled 21,400,240. 620 records lie in 21,400,001..21,400,180, the 500th inside block 21,400,151. The page drops the records of block 21,400,151 that fit, so it serves 21,400,001..21,400,150 (say 488 records) with `next.throughBlock = 21400150`; the next request starts at 21,400,151. If block 21,400,151 alone held 1,200 records, that page would be its first 500 with `next = { throughBlock: "21400151", throughLogIndex: 499 }`, then `after=21400151&afterLogIndex=499` serves the next 500, and the third page ends the block.
 
 ## Series
 

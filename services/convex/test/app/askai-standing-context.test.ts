@@ -139,6 +139,27 @@ describe("standing context", () => {
     expect(standing.totals).toMatchObject({ netValueUsd: 1_059_356.11, earnDepositedUsd: 299_931, lowestHealthFactor: 1.8 })
   })
 
+  test("gives the wallet's quests as the Rewards page lists them, earned and open", () => {
+    const withQuests = {
+      ...sandbox,
+      rewards: {
+        availablePoints: 635,
+        earnedPoints: 735,
+        quests: [
+          { title: "Make your first swap", reward: "125 AVA", done: true },
+          { title: "Deposit $500", reward: "40 AVA", done: false },
+        ],
+      },
+    }
+    assertSandboxSnapshotBounds(withQuests)
+    expect((standingContext(withQuests) as Record<string, any>).rewards).toEqual({
+      redeemableAva: 635,
+      totalEarnedAva: 735,
+      questsEarned: ["Make your first swap"],
+      questsOpen: ["Deposit $500 (40 AVA)"],
+    })
+  })
+
   // "I can't calculate unrealized P/L: no cost basis" beside a Portfolio showing Unrealized P/L and Total earnings.
   test("carries the Portfolio's P/L and Total earnings, and says to quote them", () => {
     const withPnl: SandboxSnapshot = { ...sandbox, pnl: { unrealizedPnlUsd: -1_618.123, totalEarningsUsd: 108.956, lps: [{ pair: "TRUMP / USDC", pnlUsd: -230.14 }] } }

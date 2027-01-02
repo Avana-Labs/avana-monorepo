@@ -76,19 +76,30 @@ describe("loopSafeOpeningLeverage", () => {
 // The ruler reached a health factor of 1.00 (6.67× at an 85% collateral factor) while the tables showed Max LTV 77%.
 describe("the Loop maximum stops at Max LTV", () => {
   it("is 1 / (1 − Max LTV), Max LTV the collateral factor or the liquidation threshold over 1.10", () => {
-    expect(loopMaxLeverage(0.85)).toBe(4.4)
-    expect(loopMaxLeverage(0.85, 0.85)).toBe(4.4)
+    expect(loopMaxLeverage(0.85)).toBe(4.34)
+    expect(loopMaxLeverage(0.85, 0.85)).toBe(4.34)
     expect(loopMaxLeverage(0.75, 0.9)).toBe(4)
     expect(loopMaxLeverage(0)).toBe(1)
-    // At that leverage the health factor is 1.10, where every borrow's Max stops.
-    expect((0.85 * 4.4) / 3.4).toBeCloseTo(1.1, 6)
+    // At that leverage the health factor stays over 1.10, where every borrow's Max stops.
+    expect((0.85 * 4.34) / 3.34).toBeGreaterThanOrEqual(1.1)
+  })
+
+  // A 90% collateral factor reads "Max LTV 81%" (81.82% rounded down) while the ruler reached 5.50×, an LTV of 81.82%.
+  it("stops at the Max LTV as shown, rounded down like Borrow's Max", () => {
+    expect(loopMaxLeverage(0.9, 0.9)).toBe(5.26)
+    expect(loopRulerMax({ maxLeverage: 10, collateralFactor: 0.9, liquidationThreshold: 0.9, minHealthFactor: 1 })).toBe(5.26)
+    for (const [factor, threshold, shownPct] of [[0.9, 0.9, 81], [0.85, 0.85, 77], [0.8, 0.85, 77], [0.75, 0.9, 75]] as const) {
+      const leverage = loopMaxLeverage(factor, threshold)
+      expect(((leverage - 1) / leverage) * 100).toBeLessThanOrEqual(shownPct)
+      expect(((leverage + 0.01 - 1) / (leverage + 0.01)) * 100).toBeGreaterThan(shownPct)
+    }
   })
 
   it("the ruler and its cap never pass it", () => {
     const sepolia = { maxLeverage: 6.67, collateralFactor: 0.85, minHealthFactor: 1 }
-    expect(loopLeverageCap(sepolia)).toBe(4.4)
-    expect(loopRulerMax(sepolia)).toBe(4.4)
-    expect(loopRulerMax({ ...sepolia, maxLeverage: 4.4 })).toBe(4.4)
+    expect(loopLeverageCap(sepolia)).toBe(4.34)
+    expect(loopRulerMax(sepolia)).toBe(4.34)
+    expect(loopRulerMax({ ...sepolia, maxLeverage: 4.34 })).toBe(4.34)
     // A lower public maximum or minimum health factor still binds first.
     expect(loopRulerMax({ maxLeverage: 3, collateralFactor: 0.85, minHealthFactor: 1 })).toBe(3)
     expect(loopRulerMax({ maxLeverage: 10, collateralFactor: 0.88, liquidationThreshold: 0.92, minHealthFactor: 1.12 })).toBe(5.59)

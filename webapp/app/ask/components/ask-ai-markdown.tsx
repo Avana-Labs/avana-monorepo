@@ -1,6 +1,6 @@
 "use client"
 
-import { createElement, memo, useMemo, type ComponentProps, type ReactNode } from "react"
+import { createElement, memo, useContext, useMemo, type ComponentProps, type ReactNode } from "react"
 import Link from "next/link"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
@@ -12,10 +12,12 @@ import { AskAIMoney, moneyWords } from "./ask-ai-money"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { currentHref } from "@/app/lib/stored-links"
 import { readActionAddress } from "@/app/lib/action-system/action-words"
+import { safeInternalHref } from "@/app/lib/safe-links"
 import { ASK_AI_ENTER_CLASS } from "./ask-ai-enter"
 import { cn } from "@/lib/utils"
 import { AskAIAnswerBlock, AskAICitationChip, citationNumbers, isAskAIBlock, withCitationLinks } from "./ask-ai-answer-blocks"
 import { AskAICodeBlock } from "./ask-ai-code-block"
+import { AskAIListedTokensContext } from "../listed-tokens"
 import { askAITextLang } from "./ask-ai-text-lang"
 import styles from "./ask-ai-markdown.module.css"
 
@@ -96,9 +98,10 @@ export function appMarketLink(href: unknown): string | undefined {
   // An answer sometimes writes a host in front of the path it was given: the page is the app's own either way.
   const path = href.replace(/^https?:\/\/(?:[a-z0-9-]+\.)*avana\.[a-z]{2,10}(?=\/)/i, "")
   if (!/^\/(?:earn|borrow|leverage|loop)\/[A-Za-z0-9.\-/]+(?:\?borrow=[A-Za-z0-9.-]+)?$/.test(path) || path.includes("..")) return undefined
-  // An action's address opens only from the app's own buttons, never from an answer.
-  if (readActionAddress(path.toLowerCase())) return undefined
-  return currentHref(path)
+  // An action's address opens only from the app's own buttons, never from an answer: checked at the address the link opens, after an old page's move.
+  const today = currentHref(path)
+  if (readActionAddress(path.toLowerCase()) || readActionAddress(today.toLowerCase())) return undefined
+  return safeInternalHref(today) ?? undefined
 }
 
 export function markdownTableRows(node: HastNode | undefined): { columns: string[]; rows: string[][]; links: (string | undefined)[] } {
@@ -252,7 +255,8 @@ function withTodaysAddress(href: string | undefined): string | undefined {
   if (url.hostname !== "avana.cc" && url.hostname !== "www.avana.cc") return href
   const path = `${url.pathname}${url.search}${url.hash}`
   const today = currentHref(path)
-  return today === path ? href : `${url.origin}${today}`
+  // Only a path on the same site: one that reads as "//host" keeps the link as written.
+  return today === path || !safeInternalHref(today) ? href : `${url.origin}${today}`
 }
 
 function MarkdownLink({ href, children }: { href?: string; children?: ReactNode }) {
@@ -346,16 +350,19 @@ const TOKEN_ICON = "inline-flex size-4 text-[7px]"
 
 /** A token an answer names: its icon just before its name (a pair's two icons, overlapping), kept on one line. */
 function TokenWord({ node: _node, children, ...props }: { node?: unknown; children?: ReactNode; "data-token"?: string; "data-pair"?: string; "data-money"?: string } & ComponentProps<"span">) {
-  const symbol = props["data-token"]
-  const pair = props["data-pair"]
+  const listed = useContext(AskAIListedTokensContext)
+  // A token this network does not list gets no icon: "SOL isn't listed on Avana" drew the Solana icon.
+  const shown = (token: string | undefined) => (token && (!listed || listed.has(token.toUpperCase())) ? token : undefined)
+  const symbol = shown(props["data-token"])
+  const pair = shown(props["data-pair"])
   if (props["data-money"] !== undefined) return <AskAIMoney>{children}</AskAIMoney>
-  if (!symbol) return <span {...props}>{children}</span>
+  if (!symbol && !pair) return <span>{children}</span>
   return (
     <span className="whitespace-nowrap" data-testid="ask-ai-token">
       {/* isolate: the first icon's raise over the second stays inside the pair. */}
       <span className="isolate me-1 inline-flex align-[-3px]" aria-hidden>
-        <ActionTokenIcon symbol={symbol} size="pill" className={cn(TOKEN_ICON, "relative z-10")} />
-        {pair ? <ActionTokenIcon symbol={pair} size="pill" className={cn(TOKEN_ICON, "-ms-1.5")} /> : null}
+        {symbol ? <ActionTokenIcon symbol={symbol} size="pill" className={cn(TOKEN_ICON, "relative z-10")} /> : null}
+        {pair ? <ActionTokenIcon symbol={pair} size="pill" className={cn(TOKEN_ICON, symbol && "-ms-1.5")} /> : null}
       </span>
       {children}
     </span>

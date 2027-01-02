@@ -13,7 +13,7 @@ const USDC = "0x00000000000000000000000000000000000000c1"
 const USDT = "0x00000000000000000000000000000000000000c2"
 const LIST = [{ scope: "pool", slug: "p1", symbol: "WETH/USDC", spokeId: "uni-v3-bluechip", venueLabel: "Uniswap v3 Blue-Chip LPs" }]
 
-// A chain market at an 85% factor: Aave V4 liquidates at the same 85%, so Max LTV is 77.27% (4.40x).
+// A chain market at an 85% factor: Aave V4 liquidates at the same 85%, so Max LTV is 77.27%, shown as 77% (4.34x).
 const CHAIN_ROW: ServerLoopMarketRow = {
   chainId: 11155111,
   integrationId: 4,
@@ -62,11 +62,11 @@ function expectPageFigures(row: Record<string, unknown>, market: LoopMarket) {
 }
 
 describe("Ask AI's Loop figures", () => {
-  it("on a chain network: an 85% market opens at 2.17x and stops at 4.40x, with the Net APY at 2.17x", () => {
+  it("on a chain network: an 85% market opens at 2.17x and stops at 4.34x, with the Net APY at 2.17x", () => {
     const market = loopMarketsFromRows([CHAIN_ROW]).find((entry) => entry.debt.symbol === "USDC")!
     const row = sandboxMarketRowsFor("Which loop pays the most?", LIST, [market], undefined, false).find((entry) => entry.kind === "loop")!
     expect(row.openingLeverage).toBe(2.17)
-    expect(row.maxLeverage).toBe(4.4)
+    expect(row.maxLeverage).toBe(4.34)
     expectPageFigures(row, market)
 
     const snapshot = snapshotWith([row])
@@ -74,7 +74,7 @@ describe("Ask AI's Loop figures", () => {
     expect(card).toMatchObject({ leverage: "2.17" })
     // A multiple past Max LTV comes back as the market's highest.
     const capped = actionCardFacts({ type: "action", product: "loop", kind: "loop", marketId: row.slug, amount: "1000", leverage: "6" }, snapshot)
-    expect(capped?.loop).toMatchObject({ leverage: 4.4, cappedAtMax: true })
+    expect(capped?.loop).toMatchObject({ leverage: 4.34, cappedAtMax: true })
   })
 
   it("on the Sandbox: every Loop row matches the Loop page's opening, Net APY and highest multiple", async () => {

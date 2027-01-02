@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { createIdleSaver } from "../idle"
+import { createIdleSaver, yieldToMain } from "../idle"
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.unstubAllGlobals()
 })
 
 function idleWindow() {
@@ -53,5 +54,23 @@ describe("Sandbox engine idle scheduling", () => {
     expect(save).toHaveBeenCalledTimes(1)
     saver.flush()
     expect(save).toHaveBeenCalledTimes(1)
+  })
+
+  it("yields to a later task, never in the same one", async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal("scheduler", undefined)
+    let resumed = false
+    void yieldToMain().then(() => (resumed = true))
+    await Promise.resolve()
+    expect(resumed).toBe(false)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(resumed).toBe(true)
+  })
+
+  it("yields through the browser's scheduler where it has one", async () => {
+    const yieldNow = vi.fn(() => Promise.resolve())
+    vi.stubGlobal("scheduler", { yield: yieldNow })
+    await yieldToMain()
+    expect(yieldNow).toHaveBeenCalledTimes(1)
   })
 })

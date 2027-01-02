@@ -65,7 +65,10 @@ export function Header({ desktopOnly = false }: { desktopOnly?: boolean } = {}) 
     if (!mounted) return
 
     const header = headerRef.current
-    let threshold = header?.offsetHeight ?? 56
+    const observed = typeof ResizeObserver !== "undefined" ? header : null
+    // With a ResizeObserver its first callback reads the height and the scroll offset, after the browser's own layout:
+    // reading them here forced a layout of the whole page right after hydration.
+    let threshold = observed ? 56 : (header?.offsetHeight ?? 56)
     let pendingOffset = 0
     let frame: number | null = null
 
@@ -87,15 +90,14 @@ export function Header({ desktopOnly = false }: { desktopOnly?: boolean } = {}) 
       if (frame === null) frame = window.requestAnimationFrame(commitDivider)
     }
 
-    updateDivider()
-    const resizeObserver =
-      header && typeof ResizeObserver !== "undefined"
-        ? new ResizeObserver(() => {
-            threshold = header.offsetHeight
-            updateDivider()
-          })
-        : null
-    if (resizeObserver && header) resizeObserver.observe(header)
+    if (!observed) updateDivider()
+    const resizeObserver = observed
+      ? new ResizeObserver(() => {
+          threshold = observed.offsetHeight
+          updateDivider()
+        })
+      : null
+    if (resizeObserver && observed) resizeObserver.observe(observed)
     window.addEventListener("scroll", updateDivider, { passive: true })
     document.addEventListener("scroll", updateDivider, { capture: true, passive: true })
 

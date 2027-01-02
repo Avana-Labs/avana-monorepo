@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // Builds one export page (EXPORT.md): records strictly after the cursor, up to the chain's finalized block and
-// the indexer's own progress, closed at a block boundary, with the hash of every block it covers.
+// the indexer's own progress, closed at a block boundary, with the hash of every block it covers. A block with more
+// records than the page limit is served in parts to a client that asks for them, so no block outgrows one page.
 
 import { db, publicClients } from "ponder:api";
 import schema from "ponder:schema";
-import { and, asc, eq, gte, lte } from "ponder";
+import { and, asc, eq, gt, gte, lte, or } from "ponder";
 import { keccak256, toBytes } from "viem";
 import {
   EXPORT_MAX_RECORDS,
@@ -49,23 +50,43 @@ export async function servableThrough(chainId: number): Promise<{ through: bigin
   return { through: finalized < indexed ? finalized : indexed, finalized };
 }
 
-async function rowsIn(chainId: number, fromBlock: bigint, toBlock: bigint, limit: number): Promise<Row[]> {
+/** Where a page starts: the block after a complete cursor, or the split block itself after its last served log. */
+interface Start {
+  readonly block: bigint;
+  readonly afterLogIndex: number | null;
+}
+
+function startOf(after: ExportCursor | null): Start {
+  if (!after) return { block: 0n, afterLogIndex: null };
+  const block = BigInt(after.throughBlock);
+  return after.throughLogIndex === undefined ? { block: block + 1n, afterLogIndex: null } : { block, afterLogIndex: after.throughLogIndex };
+}
+
+async function rowsIn(chainId: number, from: Start, toBlock: bigint, limit: number): Promise<Row[]> {
   const t = schema.eventLog;
+  const lower =
+    from.afterLogIndex === null
+      ? gte(t.blockNumber, from.block)
+      : or(gt(t.blockNumber, from.block), and(eq(t.blockNumber, from.block), gt(t.logIndex, from.afterLogIndex)));
   return db
     .select()
     .from(t)
-    .where(and(eq(t.chainId, chainId), gte(t.blockNumber, fromBlock), lte(t.blockNumber, toBlock)))
+    .where(and(eq(t.chainId, chainId), lower, lte(t.blockNumber, toBlock)))
     .orderBy(asc(t.blockNumber), asc(t.logIndex))
     .limit(limit);
 }
 
-/** A page never splits a block: a full page drops its last block unless that block is the whole page. */
-async function closeAtBlock(chainId: number, rows: Row[], through: bigint, limit: number) {
-  if (rows.length < limit) return { rows, toBlock: through };
-  const last = rows[rows.length - 1]!.blockNumber;
-  const complete = rows.filter((r) => r.blockNumber < last);
-  if (complete.length > 0) return { rows: complete, toBlock: last - 1n };
-  return { rows: await rowsIn(chainId, last, last, Number.MAX_SAFE_INTEGER), toBlock: last };
+/**
+ * A full page drops its last block, which may be cut, unless that block is the whole page: then a client that reads
+ * parts gets the page as it is, ending inside the block at its last log, and any other client gets the whole block.
+ */
+async function closeAtBlock(chainId: number, from: Start, rows: Row[], through: bigint, limit: number, split: boolean) {
+  if (rows.length < limit) return { rows, toBlock: through, throughLogIndex: null };
+  const last = rows[rows.length - 1]!;
+  const complete = rows.filter((r) => r.blockNumber < last.blockNumber);
+  if (complete.length > 0) return { rows: complete, toBlock: last.blockNumber - 1n, throughLogIndex: null };
+  if (split) return { rows, toBlock: last.blockNumber, throughLogIndex: last.logIndex };
+  return { rows: await rowsIn(chainId, from, last.blockNumber, Number.MAX_SAFE_INTEGER), toBlock: last.blockNumber, throughLogIndex: null };
 }
 
 export function toRecord(r: Row): ExportRecord {
@@ -81,13 +102,16 @@ export function toRecord(r: Row): ExportRecord {
   };
 }
 
-/** Returns null when no block after the cursor is final and indexed yet (the endpoint answers 204). */
-export async function buildExportPage(chainId: number, after: ExportCursor | null, limit = EXPORT_MAX_RECORDS): Promise<ExportPage | null> {
+/**
+ * Returns null when no block after the cursor is final and indexed yet (the endpoint answers 204). `split` is the
+ * client's `split=1`: it continues a block across pages, so a block with more than `limit` records comes in parts.
+ */
+export async function buildExportPage(chainId: number, after: ExportCursor | null, limit = EXPORT_MAX_RECORDS, split = false): Promise<ExportPage | null> {
   const { through, finalized } = await servableThrough(chainId);
-  const fromBlock = after ? BigInt(after.throughBlock) + 1n : 0n;
-  if (through < fromBlock) return null;
-  const raw = await rowsIn(chainId, fromBlock, through, limit);
-  const { rows, toBlock } = await closeAtBlock(chainId, raw, through, limit);
+  const from = startOf(after);
+  if (through < from.block) return null;
+  const raw = await rowsIn(chainId, from, through, limit);
+  const { rows, toBlock, throughLogIndex } = await closeAtBlock(chainId, from, raw, through, limit, split || after?.throughLogIndex !== undefined);
   const client = clientFor(chainId);
   const tip = await client.getBlock({ blockNumber: toBlock });
   const blocks = new Map<string, ExportBlock>();
@@ -99,8 +123,9 @@ export async function buildExportPage(chainId: number, after: ExportCursor | nul
     schemaVersion: EXPORT_SCHEMA_VERSION,
     chainId,
     after,
-    next: { throughBlock: toBlock.toString(10) },
-    fromBlock: fromBlock.toString(10),
+    // A whole-block cursor keeps its one field, so a page that ends at a block boundary is the same bytes as before.
+    next: throughLogIndex === null ? { throughBlock: toBlock.toString(10) } : { throughBlock: toBlock.toString(10), throughLogIndex },
+    fromBlock: from.block.toString(10),
     toBlock: toBlock.toString(10),
     toBlockHash: tip.hash as HexString,
     blocks: [...blocks.values()],

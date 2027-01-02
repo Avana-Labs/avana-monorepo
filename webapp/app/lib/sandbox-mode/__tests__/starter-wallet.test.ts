@@ -62,4 +62,21 @@ describe("Sandbox starter wallet", () => {
     expect(umbrella.length).toBeGreaterThan(0)
     for (const row of umbrella) expect(["gho", "usdc", "usdt"]).toContain(row.marketSlug)
   })
+
+  it("opens the same wallet when the boot pauses between its steps", async () => {
+    let pauses = 0
+    const paused = await bootEngine({
+      seed: seed as never,
+      wallet: SANDBOX_WALLET,
+      pause: async () => {
+        pauses += 1
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      },
+    })
+    expect(pauses).toBeGreaterThanOrEqual(5)
+    const read = (at: SandboxEngine) => at.runQuery("wallet/productBalances:listForWallet", { wallet: SANDBOX_WALLET })
+    const values = (buckets: any) =>
+      Object.fromEntries(Object.entries(buckets).map(([key, rows]) => [key, Array.isArray(rows) ? rows.length : rows]))
+    expect(values(await read(paused))).toEqual(values(await read(engine)))
+  }, 60_000)
 })

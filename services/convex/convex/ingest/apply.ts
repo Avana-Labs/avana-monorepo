@@ -284,15 +284,31 @@ export function resolver(ctx: QueryCtx, dep: Doc<"deployments">, lendSpokes: Rea
   };
 }
 
-/** A record already stored is skipped; the same key with another block hash aborts the mutation, which stops the import for the rebuild (README, "Reorg rebuild"). */
+/**
+ * A record already stored is skipped; the same key with another block hash aborts the mutation, which stops the import for the rebuild (README, "Reorg rebuild").
+ * A block with more records than one page comes in parts (services/indexer/EXPORT.md, "Pages"), each applied here on its own: the checkpoint stays at the last
+ * complete block until the part that ends the block, so a reorg check and a rewind work as for whole pages, and logs above the checkpoint are that block's parts.
+ * `checkpoint` is the checkpoint the pull read before the block's first part; a page inside a split block needs it.
+ */
 export const applyPage = internalMutation({
-  args: { chainId: v.number(), page: v.any() },
-  handler: async (ctx, { chainId, page: raw }) => {
+  args: { chainId: v.number(), page: v.any(), checkpoint: v.optional(v.union(v.string(), v.null())) },
+  handler: async (ctx, { chainId, page: raw, checkpoint }): Promise<{ applied: boolean; stale?: true }> => {
     const page = raw as ExportPage;
     const dep = await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", chainId)).unique();
     if (!dep) throw new Error(`no deployment for chain ${chainId}`);
     const cp = await ctx.db.query("ingestCheckpoints").withIndex("by_chain", (q) => q.eq("chainId", chainId)).unique();
-    if ((cp?.throughBlock ?? null) !== (page.after?.throughBlock ?? null)) return { applied: false };
+    const inBlock = page.after?.throughLogIndex !== undefined;
+    const start = inBlock ? checkpoint : (page.after?.throughBlock ?? null);
+    if (start === undefined) throw new Error(`ingest ${chainId}: a page inside a split block needs the checkpoint it continues`);
+    if ((cp?.throughBlock ?? null) !== start) return { applied: false };
+    if (inBlock && BigInt(page.after!.throughBlock) <= BigInt(start ?? -1)) return { applied: false };
+    if (!inBlock) {
+      // Logs above the checkpoint are parts of a split block an earlier pull left unfinished, and the chain's newest log is one of them (block times never fall,
+      // and they were stored last). Another hash for their block means that block changed since: the pull drops them first.
+      const newest = await ctx.db.query("ingestedLogs").withIndex("by_chain_at", (q) => q.eq("chainId", chainId)).order("desc").first();
+      const left = newest && BigInt(newest.blockNumber) > BigInt(cp?.throughBlock ?? -1) ? newest : null;
+      if (left && page.blocks.find((b) => b.number === left.blockNumber)?.hash !== left.blockHash) return { applied: false, stale: true };
+    }
     const times = blockTimes(page);
     const res = resolver(ctx, dep, await lendSpokesOf(ctx, dep));
     let listingChanged = false;
@@ -335,6 +351,8 @@ export const applyPage = internalMutation({
     }
     await recordWalletActivity(ctx, stored);
     if (listingChanged) await ctx.scheduler.runAfter(0, internal.listing.load.revalidate, {});
+    // A part that ends inside its block leaves the checkpoint at the last complete block; the part that ends the block moves it.
+    if (page.next?.throughLogIndex !== undefined) return { applied: true };
     const row = {
       chainId,
       throughBlock: page.toBlock,
@@ -347,7 +365,7 @@ export const applyPage = internalMutation({
     };
     if (cp) await ctx.db.replace(cp._id, row);
     else await ctx.db.insert("ingestCheckpoints", row);
-    const from = BigInt(page.fromBlock);
+    const from = start === null ? 0n : BigInt(start) + 1n;
     const to = BigInt(page.toBlock);
     if (to / HISTORY_EVERY > (from - 1n) / HISTORY_EVERY || from === 0n) {
       await ctx.db.insert("ingestCheckpointHistory", { chainId, throughBlock: page.toBlock, throughBlockHash: page.toBlockHash });

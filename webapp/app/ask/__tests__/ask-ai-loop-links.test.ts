@@ -64,6 +64,8 @@ describe("a Loop table in an answer", () => {
     for (const host of ["https://avana.finance", "https://app.avana.cc"]) expect(appMarketLink(`${host}/leverage/sandbox/uniswap-v4-loop-stable/usdc-gho?borrow=gho`)).toBe("/leverage/sandbox/uniswap-v4-loop-stable/usdc-gho?borrow=gho")
     for (const href of ["https://avana.evil.example/loop/sandbox/x/y", "https://evil-avana.example/loop/sandbox/x/y", "https://avana.finance/settings"]) expect(appMarketLink(href)).toBeUndefined()
     for (const href of ["/settings", "//evil.example/loop", "/leverage/../api/x", "javascript:alert(1)"]) expect(appMarketLink(href)).toBeUndefined()
+    // An old page's address that moves to an action's address is an action link too.
+    for (const href of ["/loop/usdc-usdt/open", "/leverage/usdc-usdt/open", "https://app.avana.cc/loop/usdc-usdt/open"]) expect(appMarketLink(href)).toBeUndefined()
     const cell = (children: unknown[]) => ({ type: "element", tagName: "td", children })
     const table = {
       type: "element",

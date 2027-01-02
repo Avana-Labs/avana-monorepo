@@ -126,18 +126,21 @@ export function cowSwapQuote(
   }
 }
 
-export function usdPriceImpactPct(quote: Pick<SwapQuote, "inputAmount" | "estimatedOutputAmount">, inputPriceUsd: number, outputPriceUsd: number): number {
+/** The impact of a quote against the two tokens' USD prices; null while either price is missing, which is no impact of zero. */
+export function usdPriceImpactPct(quote: Pick<SwapQuote, "inputAmount" | "estimatedOutputAmount">, inputPriceUsd: number, outputPriceUsd: number): number | null {
+  if (!(inputPriceUsd > 0) || !(outputPriceUsd > 0) || !Number.isFinite(inputPriceUsd) || !Number.isFinite(outputPriceUsd)) return null
   const valueIn = quote.inputAmount * inputPriceUsd
   const valueOut = quote.estimatedOutputAmount * outputPriceUsd
-  if (!Number.isFinite(valueIn) || !Number.isFinite(valueOut) || valueIn <= 0) return 0
+  if (!Number.isFinite(valueIn) || !Number.isFinite(valueOut) || valueIn <= 0) return null
   return Math.max(0, (1 - valueOut / valueIn) * 100)
 }
 
+/** The impact a swap shows: the quote's own (0 when its provider states none), else the one measured against USD prices; null when neither is known. */
 export function shownPriceImpactPct(
   quote: Pick<SwapQuote, "inputAmount" | "estimatedOutputAmount" | "priceImpactPct">,
   inputPriceUsd: number,
   outputPriceUsd: number,
-): number {
+): number | null {
   return quote.priceImpactPct > 0 ? quote.priceImpactPct : usdPriceImpactPct(quote, inputPriceUsd, outputPriceUsd)
 }
 

@@ -113,11 +113,15 @@ function ResultRows({ columns, rows }: { columns: string[]; rows: AskAIResultRow
       {rows.map((row) => {
         // "WETH / USDT · Uniswap v2": the pair names the row and the rest joins its second line.
         const [name = "", ...rest] = (row.cells[0] ?? "").split(" · ")
-        const quiet = columns.flatMap((column, index) => {
-          const cell = row.cells[index]
-          if (index === 0 || index === lead || !cell || cell === "—") return []
-          return [index === venue ? cell : `${t(column)} ${figureText(cell)}`]
-        })
+        // The venue first: a phone keeps only the first fact, and rows of one token read "GHO / Borrowed $X" with no market.
+        const quiet = columns
+          .flatMap((column, index) => {
+            const cell = row.cells[index]
+            if (index === 0 || index === lead || !cell || cell === "—") return []
+            return [{ venue: index === venue, text: index === venue ? cell : `${t(column)} ${figureText(cell)}` }]
+          })
+          .sort((a, b) => Number(b.venue) - Number(a.venue))
+          .map((fact) => fact.text)
         // A rate written with its risk premium ("7.02% APY +0.73–0.88%") puts the premium under the rate.
         const [, figure = "", inline] = /^(.*?)(?: (\+[\d.]+(?:–[\d.]+)?%))?$/.exec(figureText(row.cells[lead] ?? "")) ?? []
         const premium = riskPremiumLabel(row.premiums?.[lead]) ?? inline

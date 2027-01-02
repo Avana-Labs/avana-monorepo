@@ -32,7 +32,15 @@ export function safeInternalHref(value: string | null | undefined): string | nul
     return null
   }
   if (url.origin !== INTERNAL_BASE) return null
-  return `${url.pathname}${url.search}${url.hash}`
+  // The URL parser resolves dot segments, so "/.//host" and "/%2e//host" come out as the off-site "//host": check what is returned too.
+  const href = `${url.pathname}${url.search}${url.hash}`
+  let decodedHref: string
+  try {
+    decodedHref = decodeURIComponent(href)
+  } catch {
+    return null
+  }
+  return isRootRelative(href) && isRootRelative(decodedHref) ? href : null
 }
 
 /** Those open only from inside the app (lib/opened-from-app.ts), so a `return` in an outside link must not name one: Close would open it from inside. The plain Swap form (/actions/swap, /?action=swap) is a page like any other. */

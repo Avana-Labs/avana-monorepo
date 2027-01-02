@@ -22,6 +22,7 @@ import { withVenueFigures } from "./ask-ai-venue-figures"
 import { AskAISidePanel } from "./components/ask-ai-side-panel"
 import { chatContextUsage } from "./components/ask-ai-environment-store"
 import { writeChatAddress } from "./chat-history"
+import { safeInternalHref } from "@/app/lib/safe-links"
 import { answerPendingProposal, proposalAnswerTaken, proposalAnswerWaits, runWhenShown, setKnownPendingCard } from "./components/ask-ai-voice"
 import { AskAIKeepChatsCard } from "./components/ask-ai-keep-chats-card"
 import { getAppSettings } from "@/app/lib/settings/app-settings"
@@ -112,7 +113,7 @@ import {
   snapshotForOlderBackend,
   snapshotWhenRead,
 } from "./sandbox-portfolio-snapshot"
-import { chainMarketRows, sandboxEarnMarkets, sandboxMarketRows, withoutRowLinks, type SandboxMarketRow } from "./sandbox-market-rows"
+import { chainMarketRows, sandboxEarnMarkets, sandboxMarketRows, withoutAssetBorrowed, withoutRowLinks, type SandboxMarketRow } from "./sandbox-market-rows"
 import { applySandboxCheckinChanges, sandboxCheckinRows } from "./ask-ai-sandbox-checkins"
 import { borrowApyPct, riskPremiumRangeLabel, shownMaxLtvPct } from "@/app/lib/borrow-market-rows"
 import { marketHref as marketPageHref } from "@/app/lib/market-address/book"
@@ -293,7 +294,8 @@ export function withChatInUrl(href: string, threadId: string | null): string {
   const url = new URL(href)
   if (threadId) url.searchParams.set(ASK_AI_CHAT_PARAM, threadId)
   else url.searchParams.delete(ASK_AI_CHAT_PARAM)
-  return `${url.pathname}${url.search}${url.hash}`
+  // Written to the address bar: a path the parser turns into "//host" (from "/.//host") stays on this page's own.
+  return safeInternalHref(`${url.pathname}${url.search}${url.hash}`) ?? `/ask${url.search}${url.hash}`
 }
 
 export function resetAskLandingForTests(): void {
@@ -907,8 +909,11 @@ export function buildFinancialCard(
           (typeof m.borrowAprPct === "number" && Number.isFinite(m.borrowAprPct)
             ? pctApy(borrowApyPct(m.borrowAprPct), borrowSuffix)
             : null)
+        // A Borrow row against a collateral costs its borrow APY and that collateral's premium: the LP market's fee APY beside it is the market's, never the token's ("GHO 7.02% fee APY").
+        const borrowRate = m.kind === "borrow" ? withPremium(borrowApy, m.riskPremiumPct, { min: m.riskPremiumMinPct, max: m.riskPremiumMaxPct }) : null
         const rate =
           loopRate ??
+          borrowRate ??
           // A collateral market's yield is its LP fee APR, never a deposit APY.
           pctApy(m.lpFeeApyPct ?? (typeof m.lpFeeAprPct === "number" ? aprToApyPct(m.lpFeeAprPct) : undefined), "fee APY") ??
           withPremium(pctApy(m.supplyApyPct, "APY"), m.riskPremiumPct) ??
@@ -928,7 +933,8 @@ export function buildFinancialCard(
             ? [
                 label,
                 rate,
-                spokeUsd(m.borrowedUsd),
+                // A token against a collateral: what it has borrowed on its Spoke, never the LP market's Total Borrowed on every token's row.
+                spokeUsd(m.collateral && m.kind === "borrow" ? m.assetBorrowedUsd : m.borrowedUsd),
                 venue,
               ]
             : // A Loop has no TVL of its own on a chain: its cell is not applicable, never "No data".
@@ -1281,6 +1287,9 @@ export function AskAIPageClient({
   // A market row's Loop section, borrowed token and page address go only to a backend that takes them (send shape 3).
   const rowLinksRef = useRef(false)
   rowLinksRef.current = (liveQuota?.sendShape ?? 0) >= 3
+  // A collateral row's own asset figures go only to a backend that takes them (send shape 8).
+  const assetFiguresRef = useRef(false)
+  assetFiguresRef.current = (liveQuota?.sendShape ?? 0) >= 8
   // A message in an open chat names the network it is asked from (send shape 4): a chat started on the other network is answered for this one.
   const askedFromRef = useRef(false)
   askedFromRef.current = (liveQuota?.sendShape ?? 0) >= 4
@@ -1676,7 +1685,8 @@ export function AskAIPageClient({
           sandbox && positions && positions.source !== "wallet"
             ? (await sandboxCheckinRows().catch(() => [])).map(({ id, description, paused }) => ({ id, description, paused }))
             : []
-        const shaped = (rows: SandboxMarketRow[]) => (rowLinksRef.current ? rows : rows.map(withoutRowLinks))
+        const shaped = (rows: SandboxMarketRow[]) =>
+          !rowLinksRef.current ? rows.map(withoutRowLinks) : assetFiguresRef.current ? rows : rows.map(withoutAssetBorrowed)
         const withMarkets = positions && markets.length ? { ...positions, markets: shaped(markets) } : positions
         const withCheckins = withMarkets && checkins.length ? { ...withMarkets, checkins } : withMarkets
         const standingSnapshot = withCheckins && earnMarkets.length && !positionsStillLoading(withCheckins) ? { ...withCheckins, earnMarkets } : withCheckins

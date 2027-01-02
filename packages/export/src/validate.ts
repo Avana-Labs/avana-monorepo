@@ -28,21 +28,33 @@ function decimal(value: string, what: string): bigint {
   return BigInt(value);
 }
 
-export function validatePage(page: ExportPage, chainId: number, throughBlock: bigint | null): void {
+function logIndexOf(value: unknown, what: string): number | undefined {
+  if (value === undefined) return undefined;
+  if (!Number.isSafeInteger(value) || (value as number) < 0) throw new PageRejected(`${what} is not a log index`);
+  return value as number;
+}
+
+/** `throughLogIndex` names the last log served of block `throughBlock` when the cursor is inside a split block. */
+export function validatePage(page: ExportPage, chainId: number, throughBlock: bigint | null, throughLogIndex?: number): void {
   if (page.schemaVersion !== EXPORT_SCHEMA_VERSION) throw new PageRejected(`schema version ${page.schemaVersion} is not ${EXPORT_SCHEMA_VERSION}`);
   if (page.chainId !== chainId) throw new PageRejected(`page is for chain ${page.chainId}`);
   const after = page.after === null ? null : decimal(page.after.throughBlock, "after");
-  if (after !== throughBlock) throw new PageRejected(`page continues ${after ?? "the start"}, the checkpoint is ${throughBlock ?? "the start"}`);
+  const afterLog = page.after === null ? undefined : logIndexOf(page.after.throughLogIndex, "after log");
+  if (after !== throughBlock || afterLog !== throughLogIndex) {
+    throw new PageRejected(`page continues ${after ?? "the start"}${afterLog === undefined ? "" : `:${afterLog}`}, the checkpoint is ${throughBlock ?? "the start"}${throughLogIndex === undefined ? "" : `:${throughLogIndex}`}`);
+  }
   const from = decimal(page.fromBlock, "fromBlock");
   const to = decimal(page.toBlock, "toBlock");
-  const expectedFrom = throughBlock === null ? 0n : throughBlock + 1n;
+  // Inside a split block the page continues that block; otherwise it starts after the last block served.
+  const expectedFrom = throughBlock === null ? 0n : throughLogIndex === undefined ? throughBlock + 1n : throughBlock;
   if (from !== expectedFrom) throw new PageRejected(`page starts at ${from}, the checkpoint expects ${expectedFrom}`);
   if (to < from) throw new PageRejected("page ends before it starts");
   if (to > decimal(page.finalizedBlock, "finalizedBlock")) throw new PageRejected("page passes the finalized block");
   if (decimal(page.next.throughBlock, "next") !== to) throw new PageRejected("cursor does not end at toBlock");
+  const nextLog = logIndexOf(page.next.throughLogIndex, "next log");
   const hashes = new Map(page.blocks.map((b) => [b.number, b.hash]));
   if (hashes.get(page.toBlock) !== page.toBlockHash) throw new PageRejected("toBlock hash differs from its block entry");
-  let prev: [bigint, number] | null = null;
+  let prev: [bigint, number] | null = throughLogIndex === undefined || throughBlock === null ? null : [throughBlock, throughLogIndex];
   for (const r of page.records) {
     const n = decimal(r.blockNumber, `record ${r.key} block`);
     if (n < from || n > to) throw new PageRejected(`record ${r.key} outside the page`);
@@ -51,6 +63,8 @@ export function validatePage(page: ExportPage, chainId: number, throughBlock: bi
     if (r.key !== `${chainId}:${r.txHash}:${r.logIndex}`) throw new PageRejected(`record key ${r.key} is malformed`);
     prev = [n, r.logIndex];
   }
+  // A page that ends inside its last block ends at a record of that block, the one its cursor names.
+  if (nextLog !== undefined && (prev === null || prev[0] !== to || prev[1] !== nextLog)) throw new PageRejected("cursor does not end at the last record");
   if (pageHashOf(page) !== page.pageHash) throw new PageRejected("page hash does not match its content");
 }
 

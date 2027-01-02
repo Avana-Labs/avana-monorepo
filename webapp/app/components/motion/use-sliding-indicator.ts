@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react"
+import { flushSync } from "react-dom"
 
 type Box = { x: number; y: number; w: number; h: number }
 
@@ -34,13 +35,24 @@ export function useSlidingIndicator<T extends HTMLElement>(activeKey: unknown) {
     )
   }, [])
 
+  // The container its ResizeObserver has measured once. Until then the observer's first callback, which comes after the
+  // browser's own layout and before the frame paints, places the indicator: measuring in a layout effect instead forced
+  // a layout of the whole page in the middle of hydration.
+  const observed = useRef<T | null>(null)
+
   useLayoutEffect(() => {
+    const node = containerRef.current
+    if (node && observed.current !== node && typeof ResizeObserver !== "undefined") return
     measure(false)
   }, [activeKey, container, measure])
 
   useLayoutEffect(() => {
     if (!container || typeof ResizeObserver === "undefined") return
-    const observer = new ResizeObserver(() => measure(true))
+    const observer = new ResizeObserver(() => {
+      if (observed.current === container) return measure(true)
+      observed.current = container
+      flushSync(() => measure(true))
+    })
     observer.observe(container)
     for (const child of Array.from(container.children)) observer.observe(child)
     const flips = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => measure(true))

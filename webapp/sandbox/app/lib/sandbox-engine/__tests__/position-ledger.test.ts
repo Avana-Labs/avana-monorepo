@@ -193,14 +193,14 @@ describe("Sandbox ledger: a Loop's equity returns to the wallet", () => {
     expect(after.parked).toBe(0)
   })
 
-  // ETH / USDT: a 73% factor, liquidated at 80%; its Max LTV (72.7%) is 3.66x, where the Loop quote stops.
+  // ETH / USDT: a 73% factor, liquidated at 80%; its Max LTV (72.7%, shown as 72%) is 3.57x, where the Loop quote stops.
   it("opens a loop up to the leverage of its Max LTV and refuses one past it", async () => {
     vi.spyOn(Date, "now").mockReturnValue(NOW)
     await expect(
-      ethWallet().runMutation("sandbox/transactions:recordTransaction", loopArgs("open-max", "multiply", 10_000, 3.66)),
+      ethWallet().runMutation("sandbox/transactions:recordTransaction", loopArgs("open-max", "multiply", 10_000, 3.57)),
     ).resolves.toBeTruthy()
     await expect(
-      ethWallet().runMutation("sandbox/transactions:recordTransaction", loopArgs("open-past", "multiply", 10_000, 3.9)),
+      ethWallet().runMutation("sandbox/transactions:recordTransaction", loopArgs("open-past", "multiply", 10_000, 3.6)),
     ).rejects.toThrow(/cannot exceed the market's maximum/)
   })
 
@@ -210,9 +210,9 @@ describe("Sandbox ledger: a Loop's equity returns to the wallet", () => {
     const opened = await engine.runMutation("sandbox/transactions:recordTransaction", loopArgs("open-3", "multiply", 10_000, 2))
     const heldAfterOpen = (await ethHeld(engine)).eth
 
-    // 2x → 3.6x on its own equity: fees and swap prices leave $9,820 of the $10,000. That $180 is a cost, not cash out.
+    // 2x → 3.5x on its own equity: fees and swap prices leave $9,820 of the $10,000. That $180 is a cost, not cash out.
     const raised = await engine.runMutation("sandbox/transactions:recordTransaction", {
-      ...loopArgs("raise-3", "multiply", 9_820, 3.6),
+      ...loopArgs("raise-3", "multiply", 9_820, 3.5),
       expectedRevision: opened.revision,
     })
     expect((await ethHeld(engine)).eth).toBeCloseTo(heldAfterOpen, 9)

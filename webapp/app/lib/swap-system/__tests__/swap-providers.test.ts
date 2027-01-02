@@ -10,6 +10,8 @@ import {
   type CowSwapConfig,
   type CowToken,
 } from "@/app/lib/swap-system/providers"
+import { shownPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
+import { needsImpactConsent } from "@/app/lib/swap-system/swap-labels"
 import { cowSwapConfig } from "@/app/lib/swap-system/use-swap-session"
 import { SWAP_ASSETS } from "@/app/lib/swap-system/catalog"
 
@@ -120,7 +122,19 @@ describe("CoW swap provider", () => {
   it("measures price impact against USD prices, net of costs and fees", () => {
     expect(usdPriceImpactPct({ inputAmount: 1, estimatedOutputAmount: 2_940 }, 3_000, 1)).toBeCloseTo(2, 9)
     expect(usdPriceImpactPct({ inputAmount: 1, estimatedOutputAmount: 3_100 }, 3_000, 1)).toBe(0)
-    expect(usdPriceImpactPct({ inputAmount: 1, estimatedOutputAmount: 3_000 }, Number.NaN, 1)).toBe(0)
+  })
+
+  // A token with no price read "Price impact 0.00%", and the 3% warning never showed.
+  it("reads a missing price as an unknown impact, never as none, and asks to accept it", () => {
+    expect(usdPriceImpactPct({ inputAmount: 1, estimatedOutputAmount: 3_000 }, Number.NaN, 1)).toBeNull()
+    expect(usdPriceImpactPct({ inputAmount: 1, estimatedOutputAmount: 10 }, 3_000, Number.NaN)).toBeNull()
+    expect(usdPriceImpactPct({ inputAmount: 1, estimatedOutputAmount: 10 }, 3_000, 0)).toBeNull()
+    const quote = { inputAmount: 1, estimatedOutputAmount: 10, priceImpactPct: 0 }
+    expect(shownPriceImpactPct(quote, 3_000, Number.NaN)).toBeNull()
+    expect(shownPriceImpactPct({ ...quote, priceImpactPct: 4 }, 3_000, Number.NaN)).toBe(4)
+    expect(needsImpactConsent(shownPriceImpactPct(quote, 3_000, Number.NaN))).toBe(true)
+    expect(needsImpactConsent(shownPriceImpactPct({ ...quote, estimatedOutputAmount: 2_990 }, 3_000, 1))).toBe(false)
+    expect(needsImpactConsent(3)).toBe(true)
   })
 })
 

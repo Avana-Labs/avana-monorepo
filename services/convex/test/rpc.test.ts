@@ -3,8 +3,8 @@
 // Convex's own RPC variables: each chain a deployment serves has its own pair (lib/rpc.ts), and a development node is
 // read under the names of the chain whose CHAIN_ID_<CHAIN> points at it.
 
-import { describe, expect, it } from "vitest";
-import { rpcSuffix } from "../convex/lib/rpc.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { rpcClient, rpcSuffix } from "../convex/lib/rpc.ts";
 
 describe("Convex RPC variables", () => {
   it("names each supported chain's variables by its chain ID", () => {
@@ -21,5 +21,27 @@ describe("Convex RPC variables", () => {
 
   it("refuses a chain the services do not support", () => {
     expect(() => rpcSuffix(10, {})).toThrow(/unsupported chain 10/);
+  });
+});
+
+describe("RPC nodes per read", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const urlsOf = (c: ReturnType<typeof rpcClient>) =>
+    ((c.transport as unknown as { transports: { value?: { url?: string } }[] }).transports ?? []).map((t) => t.value?.url);
+
+  it("tries the free node first, then the paid one and its fallback", () => {
+    vi.stubEnv("RPC_SEPOLIA_FREE", "https://free.example");
+    vi.stubEnv("RPC_SEPOLIA", "https://paid.example");
+    vi.stubEnv("RPC_SEPOLIA_FALLBACK", "https://spare.example");
+    expect(urlsOf(rpcClient(11155111))).toEqual(["https://free.example", "https://paid.example", "https://spare.example"]);
+  });
+
+  // A free or public node keeps only recent blocks and answers an old receipt with "not found", not an error, so the
+  // fallback never reaches the paid node: reads of old blocks leave the free node out.
+  it("reads old blocks from the paid node and its fallback only", () => {
+    vi.stubEnv("RPC_SEPOLIA_FREE", "https://free.example");
+    vi.stubEnv("RPC_SEPOLIA", "https://paid.example");
+    vi.stubEnv("RPC_SEPOLIA_FALLBACK", "https://spare.example");
+    expect(urlsOf(rpcClient(11155111, { history: true }))).toEqual(["https://paid.example", "https://spare.example"]);
   });
 });

@@ -1435,11 +1435,18 @@ export function BorrowActionPageClient({
       return
     }
     if (stage === "configure" && canGoBackToSelect) {
-      router.replace(actionPagePath("borrow", kind, actionReturnParams()))
+      // Back to the pick in place, as the pick itself came: a navigation to the address without it kept this form on
+      // screen, amount and all, and a second Back had nowhere to go. A borrow keeps its collateral; the others pick it again.
+      setStage("select")
+      setAmount("")
+      setOutcome(null)
+      replaceActionAddress(
+        actionPagePath("borrow", kind, { ...(kind === "borrow" && marketId ? { market: marketId } : {}), ...actionReturnParams() }),
+      )
       return
     }
     closeAction()
-  }, [canGoBackToSelect, closeAction, kind, router, stage])
+  }, [canGoBackToSelect, closeAction, kind, marketId, setAmount, setOutcome, setStage, stage])
 
   const handlePrimary = useCallback(async () => {
     const submittedPreviewUi = reviewPreviewUi ?? previewUi

@@ -101,9 +101,9 @@ export function maxLeverageAtHealthFactor(collateralFactor: number, minHealthFac
   return ratio >= 1 ? LOOP_ACTION_MAX_LEVERAGE : Math.min(LOOP_ACTION_MAX_LEVERAGE, 1 / (1 - ratio))
 }
 
-/** The leverage of the borrow limit, Max LTV (`maxBorrowLtv`): 1 / (1 − Max LTV), floored to the ruler's step, within the action ceiling. 4.40× at an 85% collateral factor (Max LTV 77%). */
+/** The leverage of the borrow limit, Max LTV as every table shows it (`maxBorrowLtv`, rounded down to a whole percent as `shownMaxLtvPct`, where Borrow's Max also stops): 1 / (1 − Max LTV), floored to the ruler's step, within the action ceiling. 4.34× at an 85% collateral factor (Max LTV 77%). */
 export function loopMaxLeverage(collateralFactor: number, liquidationThreshold?: number) {
-  const ltv = maxBorrowLtv(collateralFactor, liquidationThreshold)
+  const ltv = Math.floor(maxBorrowLtv(collateralFactor, liquidationThreshold) * 100 + 1e-9) / 100
   if (!(ltv > 0)) return LOOP_ACTION_MIN_LEVERAGE
   if (ltv >= 1) return LOOP_ACTION_MAX_LEVERAGE
   const exact = Math.min(LOOP_ACTION_MAX_LEVERAGE, 1 / (1 - ltv))

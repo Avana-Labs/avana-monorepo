@@ -47,6 +47,7 @@ export type SwapQuote = {
   feeAmount: number
   feeInOutput?: boolean
   feeBps: number
+  /** The provider's own figure; 0 when it states none (`shownPriceImpactPct` then measures it against USD prices). */
   priceImpactPct: number
   slippageBps: number
   networkFeeUsd: number

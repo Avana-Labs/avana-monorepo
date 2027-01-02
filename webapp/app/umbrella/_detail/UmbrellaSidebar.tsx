@@ -165,8 +165,8 @@ export function UmbrellaSidebar({
   const [tab, setTab] = useState<UmbrellaActionKind>(initialTab)
   const [input, setInput] = useState(initialAmount ?? "")
   const [cooldownTyped, setCooldownTyped] = useState(false)
-  // The text a Max click filled in: while the field still reads it, the action uses the exact limit, so the rounded display never leaves dust behind.
-  const [maxFilled, setMaxFilled] = useState<{ text: string; amount: bigint } | null>(null)
+  // The text a Max click filled in, on its market and tab: while the field still reads it there, the action uses the exact limit, so the rounded display never leaves dust behind.
+  const [maxFilled, setMaxFilled] = useState<{ key: string; text: string; amount: bigint } | null>(null)
   const [review, setReview] = useState(false)
   const [reviewedRows, setReviewedRows] = useState<{ tab: string; rows: ReturnType<typeof reviewReceiptRows> } | null>(null)
   const [claimedSummary, setClaimedSummary] = useState<{
@@ -180,7 +180,8 @@ export function UmbrellaSidebar({
   const currentTransaction = session.transaction?.marketId === entry?.id ? session.transaction : undefined
   const title = titles[tab]
   const activeTitle = titles[currentTransaction?.action ?? tab]
-  const maxedAmount = maxFilled && input === maxFilled.text ? maxFilled.amount : null
+  const maxKey = `${entry?.id ?? ""}:${tab}`
+  const maxedAmount = maxFilled && maxFilled.key === maxKey && input === maxFilled.text ? maxFilled.amount : null
   const walletSteps = useUmbrellaWalletSteps(review ? entry : undefined, session.account, tab, input, maxedAmount)
   const liveGas = useUmbrellaLiveGas(review ? entry : undefined, session.account, tab, input, maxedAmount)
 
@@ -605,7 +606,7 @@ export function UmbrellaSidebar({
         onMax={() => {
           const filled = maxFillAmount(formatUnits(limit, decimals), tokenInputDecimals(price, decimals))
           setInput(filled)
-          setMaxFilled({ text: filled, amount: limit })
+          setMaxFilled({ key: maxKey, text: filled, amount: limit })
           if (tab === "cooldown") setCooldownTyped(true)
         }}
         networkCost={UMBRELLA_NETWORK_COST[tab]}

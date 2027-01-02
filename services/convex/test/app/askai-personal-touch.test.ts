@@ -113,6 +113,16 @@ describe("a reply to Ask AI's own offer", () => {
   it("a new question is no reply", () => {
     expect(offerReply("What is the GHO rate?")).toBeNull()
   })
+
+  // Spoken replies run longer than a chip: a yes that names the offered language, or a no that asks nothing else.
+  it("reads a longer spoken yes or no to the offer", () => {
+    const chip = "Oui, passe en français"
+    expect(offerReply("Oui, passe l'application en français.", chip)).toBe("confirm")
+    expect(offerReply("Sí, cambia la aplicación a español por favor", "Sí, cambia a español")).toBe("confirm")
+    expect(offerReply("Non merci, je préfère garder l'anglais.", chip)).toBe("cancel")
+    expect(offerReply("Non, quel est le taux du GHO aujourd'hui ?", chip)).toBeNull()
+    expect(offerReply("Oui, et combien coûte un emprunt de GHO sur Avana aujourd'hui ?", chip)).toBeNull()
+  })
 })
 
 describe("a name in a reply", () => {

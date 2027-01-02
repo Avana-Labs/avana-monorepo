@@ -32,7 +32,8 @@ const WORD = /(?<![\p{L}\p{N}_])[\p{L}\p{N}]+(?![\p{L}\p{N}_])/gu
 
 /** The transcript with Avana's tickers and names in the app's own case, and its known mishearings ("Ambrello", "SPOC") fixed. */
 export function writtenNames(text: string): string {
-  return text.replace(WORD, (word) => {
+  // "Avana" heard as a version of Aave that does not exist ("Aave V9"): Aave's own versions (v3, v4) stay.
+  return text.replace(/(?<![\p{L}\p{N}])aave\s*v\s*9(?![\p{L}\p{N}])/giu, "Avana").replace(WORD, (word) => {
     const written = WRITTEN.get(word.toLowerCase())
     if (written) return written
     for (const [heard, name] of MISHEARD) if (heard.test(word)) return name

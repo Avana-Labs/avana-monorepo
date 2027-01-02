@@ -301,7 +301,8 @@ export const recheckQuests = internalAction({
     const { deployment } = await ctx.runQuery(internal.ingest.apply.state, { chainId });
     if (!deployment) return { credited: 0, done: true };
     const page = await ctx.runQuery(internal.intents.unearnedQuestIntents, { chainId, cursor: cursor ?? null });
-    const client = rpcClient(chainId);
+    // Closed intents are days old: their receipts come from a node that keeps that history.
+    const client = rpcClient(chainId, { history: true });
     const earned = new Set<string>();
     for (const i of page.rows) {
       const quest = `${i.wallet}:${QUEST_OF_INTENT_KIND[i.kind]}`;

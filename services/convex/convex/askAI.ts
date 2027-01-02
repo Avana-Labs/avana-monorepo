@@ -1029,8 +1029,8 @@ async function settleResumedAnswer(ctx: MutationCtx, turn: Doc<"askAITurns">) {
     await ctx.runMutation(components.agent.messages.updateMessage, { messageId, patch: { status: "success" } })
 }
 
-/** What a message may carry, for the page to send only what this backend takes: 2, the current snapshot; 3, market rows with a Loop's section, borrowed token and page address; 4, the network an open chat is asked from; 5, a market's chart line (`pageChart`); 6, Resume under a stopped answer (`resumeStoppedTurn`); 7, the tab's language, currency and name (`asker`). */
-export const ASK_AI_SEND_SHAPE = 7
+/** What a message may carry, for the page to send only what this backend takes: 2, the current snapshot; 3, market rows with a Loop's section, borrowed token and page address; 4, the network an open chat is asked from; 5, a market's chart line (`pageChart`); 6, Resume under a stopped answer (`resumeStoppedTurn`); 7, the tab's language, currency and name (`asker`); 8, a collateral market row's own asset figures (`assetBorrowedUsd`). */
+export const ASK_AI_SEND_SHAPE = 8
 
 export const ANSWER_RESTARTS = 1
 

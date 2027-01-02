@@ -14,7 +14,8 @@ import { internal } from "../../convex/_generated/api";
 import schema from "../../convex/schema";
 
 const rpc = vi.hoisted(() => ({ getTransactionReceipt: vi.fn(), getTransaction: vi.fn(), getBlock: vi.fn() }));
-vi.mock("../../convex/lib/rpc.ts", () => ({ rpcClient: () => rpc }));
+const rpcClient = vi.hoisted(() => vi.fn((_chainId: number, _opts?: { history?: boolean }) => rpc));
+vi.mock("../../convex/lib/rpc.ts", () => ({ rpcClient }));
 const modules = import.meta.glob("../../convex/**/*.*s");
 
 const WALLET = `0x${"1".repeat(40)}`;
@@ -229,7 +230,10 @@ test("closed intents read again earn the quests they earn today, once, and at th
   });
   expect(await totals()).toBeNull();
 
+  rpcClient.mockClear();
   expect(await t.action(internal.intents.recheckQuests, { chainId: 1 })).toEqual({ credited: 2, done: true });
+  // Days-old receipts: read past the free nodes, which keep only recent blocks and answer "not found".
+  expect(rpcClient).toHaveBeenCalledWith(1, { history: true });
   expect(await totals()).toMatchObject({ questPoints: 25 + 125 + 200 });
   expect((await totals())?.questIds).toEqual(expect.arrayContaining(["first-swap", "stake-umbrella"]));
   expect((await totals())?.questIds).not.toContain("first-loop");
