@@ -466,6 +466,11 @@ const LIVE_RATE_PATTERN =
 const BEST_MARKET_PATTERN =
   /\b(?:best|top|highest|lowest|cheapest)\s+(?!way\b|practice\b|time\b)(?:[a-z0-9./-]{2,12}\s+){0,2}(?:loops?|earn(?:\s+markets?)?|borrow\s+markets?|lend(?:ing)?\s+markets?|markets?|spokes?)\b/i
 /** "What is an LP", "how does pledging work": answered from the docs, never from the wallet. */
+/** A question whether a token is on Avana at all. */
+const ASKS_LISTING =
+  /\b(?:can i (?:deposit|supply|lend|stake) (?!more\b|it\b|them\b|my\b)[a-z][a-z0-9.]*(?: (?:and|or) [a-z][a-z0-9.]*)? (?:on|in|to|into) avana|does avana (?:have|list|support|accept|take)|(?:is|are) [a-z0-9.]+(?: (?:and|or) [a-z0-9.]+)? (?:listed|supported|accepted)(?: on avana)?)\b/i
+/** A market's own figure, asked for a named token or pair. */
+const MARKET_FIGURE_WORDS = /\b(?:max(?:imum)? leverage|liquidation (?:bonus|penalty|threshold|point)|max(?:imum)? ltv|borrow cap|supply cap|pledge cap)\b/i
 const EXPLAINS_PATTERN = /\b(?:what does|how does|how do(?:es)? \w+ work|explain|what(?:'s| is) an?|what are (?:lps?|liquidity))\b/i
 const ACTIVITY_NOUN = "(?:transactions?|txs?|actions?|trades?|swaps?|activit(?:y|ies)|moves?)"
 const ACTIVITY_PATTERN = new RegExp(
@@ -660,6 +665,9 @@ function routeQuestion(message: string): AskAITurnRoute {
   if (!namesAave && asksCheapestBorrow(normalized) && !MOVE_PATTERN.test(normalized))
     return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
   if (!namesAave && asksMarketTotals(normalized) && !EXPLAINS_PATTERN.test(normalized.replace(/^what(?:'s| is| are)\b/i, "")))
+    return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
+  // "Can I deposit PEPE or SOL on Avana?", "the max leverage on USDC / USDT Smart Leverage": the markets' own figures and listing, never the guide ("I can't confirm whether PEPE deposits are supported").
+  if (!namesAave && (ASKS_LISTING.test(normalized) || (MARKET_FIGURE_WORDS.test(normalized) && namesTokenOrPair(normalized))))
     return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
   if (!namesAave && asksHowItWorks(normalized)) return { ...plan(["search_avana_knowledge"], 2, "fast"), category: "avana", intent: "education" }
   if (!namesAave && !MOVE_PATTERN.test(normalized) && !EXPLAINS_PATTERN.test(normalized)) {
