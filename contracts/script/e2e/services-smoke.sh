@@ -90,7 +90,10 @@ up=0
 if [ -z "${E2E_DRILL_KEYSTORE:-}" ] || [ -z "${E2E_DRILL_KEYSTORE_PASSWORD_FILE:-}" ]; then
   echo "keeper: no keeper keystore (E2E_DRILL_KEYSTORE, made by e2e-local.sh)"
 else
-  (cd "$REPO/services/keeper" && LIQUIDATION_BOT_RPC_URL="$RPC" LIQUIDATION_BOT_CHAIN_ID=31337 \
+  # The manifest names a FlashLiquidator, which sells through a Universal Router: the rehearsal's stand-in (loop-hook.json).
+  ROUTER="$(node -e 'const j=require(process.argv[1]);process.stdout.write(j.universalRouter||"")' "$(dirname "$MANIFEST")/loop-hook.json" 2>/dev/null)"
+  (cd "$REPO/services/keeper" && { [ -z "$ROUTER" ] || export LIQUIDATION_BOT_UNIVERSAL_ROUTER="$ROUTER" LIQUIDATION_BOT_V4_EXACT_INPUT=periphery-1.0; } \
+    && LIQUIDATION_BOT_RPC_URL="$RPC" LIQUIDATION_BOT_CHAIN_ID=31337 \
     LIQUIDATION_BOT_KEYSTORE="$E2E_DRILL_KEYSTORE" LIQUIDATION_BOT_PASSWORD_FILE="$E2E_DRILL_KEYSTORE_PASSWORD_FILE" \
     KEEPER_KILL_SWITCH_PORT="$KILL_PORT" KEEPER_KILL_SWITCH_TLS_CERT="$WORK/cert.pem" \
     KEEPER_KILL_SWITCH_TLS_KEY="$WORK/key.pem" KEEPER_KILL_SWITCH_CLIENT_CA="$WORK/cert.pem" \

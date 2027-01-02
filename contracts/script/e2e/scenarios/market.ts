@@ -770,14 +770,18 @@ export class Env {
     const debtAfter = await this.debt(m, a);
     const d = this.dec(m.debtAsset);
     const res = r.result ?? {};
+    // The debt token can also be a pool token: its share of the payout lands in the same transaction.
+    const paidBack = r.ok ? (m.token0.toLowerCase() === m.debtAsset.toLowerCase() ? (res.amount0 as bigint) : 0n) + (m.token1.toLowerCase() === m.debtAsset.toLowerCase() ? (res.amount1 as bigint) : 0n) : 0n;
+    const taken = spent + paidBack;
     this.numbers[`${label}.liquidate`] = r.ok
-      ? `debt ${fmt(debtBefore, d)} -> ${fmt(debtAfter, d)}; repaid ${fmt(res.debtRepaid, d)} (spent ${fmt(spent, d)}); seized ${res.seized} units (fee ${res.feeUnits}); credit unwound ${res.creditUnwound}; paid ${fmt(res.amount0, this.dec(m.token0))} ${this.sym(m.token0)} + ${fmt(res.amount1, this.dec(m.token1))} ${this.sym(m.token1)}; fee ${res.fee0}/${res.fee1} (gas ${r.gas})`
+      ? `debt ${fmt(debtBefore, d)} -> ${fmt(debtAfter, d)}; repaid ${fmt(res.debtRepaid, d)} (taken ${fmt(taken, d)}, spent ${fmt(spent, d)}); seized ${res.seized} units (fee ${res.feeUnits}); credit unwound ${res.creditUnwound}; paid ${fmt(res.amount0, this.dec(m.token0))} ${this.sym(m.token0)} + ${fmt(res.amount1, this.dec(m.token1))} ${this.sym(m.token1)}; fee ${res.fee0}/${res.fee1} (gas ${r.gas})`
       : `reverted: ${r.error}`;
     return {
       ok: r.ok,
       debtBefore,
       debtAfter,
       spent,
+      taken,
       debtRepaid: r.ok ? (res.debtRepaid as bigint) : 0n,
       amount0: r.ok ? (res.amount0 as bigint) : 0n,
       amount1: r.ok ? (res.amount1 as bigint) : 0n,
@@ -1099,6 +1103,9 @@ async function pricePaths(e: Env) {
 
 // ─── 5. Keeper liquidations through the LiquidationModule ───
 
+/** The liquidator paid what the module reports as repaid, to the wei the debt maths rounds by. */
+export const takenAsRepaid = (r: { taken: bigint; debtRepaid: bigint }) => (r.taken > r.debtRepaid ? r.taken - r.debtRepaid : r.debtRepaid - r.taken) <= 1n
+
 const keeperOf = (e: Env) => ((e.ctx.manifest.roles?.keepers as Address[] | undefined)?.[0] ?? (e.ctx.config.keepers as Address[])[0]!) as Address;
 
 async function keeperLiquidations(e: Env) {
@@ -1141,7 +1148,7 @@ async function keeperLiquidations(e: Env) {
       continue;
     }
     const r = await e.liquidate(x.m, x.a, keeper, x.label);
-    if (!r.ok || r.debtAfter >= r.debtBefore || r.amount0 + r.amount1 === 0n || r.spent !== r.debtRepaid) {
+    if (!r.ok || r.debtAfter >= r.debtBefore || r.amount0 + r.amount1 === 0n || !takenAsRepaid(r)) {
       ok = false;
       detail.push(`${x.label}: ${r.ok ? "debt not reduced, no pool tokens paid, or more taken than repaid" : r.error}`);
     }

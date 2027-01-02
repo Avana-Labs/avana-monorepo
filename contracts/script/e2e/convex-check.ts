@@ -42,6 +42,21 @@ function convex(args: string[]): string {
     throw new Error(`convex ${args.slice(0, 2).join(" ")} exited ${r.status ?? r.signal}: ${r.stderr.trim()}`);
   return r.stdout;
 }
+/**
+ * One function call posted to the local deployment with its admin key, for arguments too long for one command-line
+ * argument (Linux caps each at 128 KiB): the manifest of a whole rehearsal world is longer.
+ */
+async function post<T>(fn: string, args: Json): Promise<T> {
+  const local = JSON.parse(readFileSync(join(CONVEX_DIR, ".convex/local/default/config.json"), "utf8")) as { ports: { cloud: number }; adminKey: string };
+  const r = await fetch(`http://127.0.0.1:${local.ports.cloud}/api/function`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Convex ${local.adminKey}` },
+    body: JSON.stringify({ path: fn, format: "json", args }),
+  });
+  const body = (await r.json().catch(() => null)) as { status?: string; value?: T; errorMessage?: string } | null;
+  if (body?.status !== "success") throw new Error(`convex ${fn}: ${body?.errorMessage ?? `HTTP ${r.status}`}`);
+  return body.value as T;
+}
 function run<T>(fn: string, args: Json = {}): T {
   const out = convex(["run", fn, JSON.stringify(args)]).trim();
   return (out === "" || out === "null" ? null : JSON.parse(out)) as T;
@@ -61,7 +76,7 @@ async function main() {
     convex(["env", "set", k, v]);
 
   const world = JSON.parse(readFileSync(join(OUT, "world.json"), "utf8")) as Json;
-  run("deployments:setFromManifest", { manifest, explorerUrl: "http://127.0.0.1:8545", nativeUsdFeed: world.feeds.WETH.primary });
+  await post("deployments:setFromManifest", { manifest, explorerUrl: "http://127.0.0.1:8545", nativeUsdFeed: world.feeds.WETH.primary });
 
   // The export serves up to the finalized block: import until the checkpoint stops moving.
   let through = -1;

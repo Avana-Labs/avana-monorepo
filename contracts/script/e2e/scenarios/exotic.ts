@@ -6,7 +6,7 @@
 
 import type { Address } from "viem";
 import type { Scenario, ScenarioContext } from "./context.ts";
-import { type Account, Env, type Market, StepError, WAD, fmt, pct, runWith, usd8 } from "./market.ts";
+import { type Account, Env, type Market, StepError, WAD, fmt, pct, runWith, takenAsRepaid, usd8 } from "./market.ts";
 
 const WALLETS = {
   exoticBorrower: "0x1000000000000000000000000000000000000c08",
@@ -81,7 +81,7 @@ async function memeCrash(e: Env) {
   }
   const r = await e.liquidate(m, a, keeper, "liquidation");
   n.restored = await e.settle(true);
-  const ok = r.ok && r.debtAfter < r.debtBefore && r.amount0 + r.amount1 > 0n && r.spent === r.debtRepaid;
+  const ok = r.ok && r.debtAfter < r.debtBefore && r.amount0 + r.amount1 > 0n && takenAsRepaid(r);
   return {
     ok,
     detail: ok
