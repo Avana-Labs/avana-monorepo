@@ -42,6 +42,8 @@ export const marketRowValidator = v.object({
   riskPremiumMaxPct: optionalNumber,
   /** Borrow: the LP market this row borrows against ("cbBTC/WETH"), when the question named one. Its rate is that collateral's own, and maxLtvPct and liquidationThresholdPct are that market's. */
   collateral: v.optional(v.string()),
+  /** Borrow, on a row with a collateral: what this row's token has borrowed on its Spoke (the Borrowable list's "Borrowed"); `borrowedUsd` is the LP market's Total Borrowed. */
+  assetBorrowedUsd: optionalNumber,
   maxLtvPct: optionalNumber,
   liquidationThresholdPct: optionalNumber,
   listCount: optionalNumber,
@@ -1041,7 +1043,7 @@ export function umbrellaEarnNote(stakes: readonly UmbrellaRate[], prompt: string
   const words = new Set(prompt.toLowerCase().split(/[^\p{L}\p{N}.]+/u).filter(Boolean).map(plainSymbol))
   const named = known.filter((row) => words.has(plainSymbol(row.symbol)))
   return [
-    `Umbrella is another place to earn on a token: staking it in Umbrella pays its Umbrella APY (${umbrellaRatesLine(named.length ? named : known)}). When they ask where a token earns the most or for its best APY, rank its Umbrella APY with its Earn rows (an Earn row pays supplyApyPct plus riskPremiumPct) and name each place with its rate, the highest first, whatever language they ask in.`,
+    `Umbrella is another place to earn on a token: staking it in Umbrella pays its Umbrella APY (${umbrellaRatesLine(named.length ? named : known)}). When they ask where a token earns the most or for its best APY, rank its Umbrella APY with its Earn rows (an Earn row pays supplyApyPct and riskPremiumPct together) and name each place with its rate, the highest first, whatever language they ask in. ${EARN_RATE_WORDS}`,
   ]
 }
 
@@ -1109,6 +1111,14 @@ export function asksDepositRate(text: string): boolean {
 }
 
 const earnInAll = (row: SandboxMarketRow) => (row.supplyApyPct ?? 0) + (row.riskPremiumPct ?? 0)
+
+/** How every answer states a deposit APY: as the Earn page shows it, the base APY with its risk premium beside it. One answer said 2.42% and another 2.97% (the two added) for the same market. */
+export const EARN_RATE_WORDS =
+  'State a deposit APY as the Earn page shows it: supplyApyPct as the deposit APY with riskPremiumPct beside it as "+X%" ("2.42% +0.55%"), never the two added into one figure, in every answer.'
+
+/** An Earn row's rate as the Earn page writes it ("USDC 2.42% +0.55%"). */
+const earnRateWords = (row: SandboxMarketRow) =>
+  `${row.name} ${(row.supplyApyPct ?? 0).toFixed(2)}%${row.riskPremiumPct !== undefined && row.riskPremiumPct >= 0.005 ? ` +${row.riskPremiumPct.toFixed(2)}%` : ""}`
 
 /** Dollars to the cent: an amount of $1,000 or more with no cents drops its ".00", or the reply repeats it. */
 const wholeUsd = (usd: number) =>
@@ -1273,14 +1283,14 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
   const pledgeable = [
     ...new Map(ranked.flatMap(({ row }) => (row.spoke && row.collaterals?.length ? [[row.spoke, `${row.spoke}: ${row.collaterals.join(", ")}`] as const] : []))).values(),
   ]
-  const earnRates = ranked.flatMap(({ row }) => (row.kind === "earn" && row.supplyApyPct !== undefined ? [`${row.name} ${earnInAll(row).toFixed(2)}%`] : []))
+  const earnRates = ranked.flatMap(({ row }) => (row.kind === "earn" && row.supplyApyPct !== undefined ? [earnRateWords(row)] : []))
   const kindName = { earn: "Earn", borrow: "Borrow", loop: "Leverage" } as const
   const counts = (["earn", "borrow", "loop"] as const).map((kind) => `${rows.find((row) => row.kind === kind && row.listCount !== undefined)?.listCount ?? rows.filter((row) => row.kind === kind).length} ${kindName[kind]}`).join(", ")
   return {
     // One entry a subject: each string the model reads is cut at 1,200 characters (`sanitizeAaveData`), and one long note lost its end.
     note: [
       `${source} In all there are ${counts} rows here and ${ranked.length} are listed: never call the listed ones all there are, or their number the total.${earnTotalsNote(rows)}${borrowTotalsNote(rows)}`,
-      `drawCapUsd is a Spoke's draw cap: call it the draw cap. pledgedUsd is all the LP pledged in that row's collateral market (its Total Pledged); on a row with a collateral, lpFeeApyPct is that LP market's Fee APY, borrowedUsd its Total Borrowed and utilizationPct its Utilization, as its market page shows them. A Borrow row's borrowApyPct is the borrow APY the Borrow page shows (call it the borrow APY, never an APY) and riskPremiumPct the collateral risk premium it shows beside it as "+X%", or riskPremiumMinPct and riskPremiumMaxPct the range it shows when the premium depends on the collateral ("+0.51–2.54%"). An Earn row's supplyApyPct is its deposit APY (say "deposit APY", never "supply APY") and riskPremiumPct the part of it borrowers' risk premiums pay, shown beside it as "+X%".`,
+      `drawCapUsd is a Spoke's draw cap: call it the draw cap. pledgedUsd is all the LP pledged in that row's collateral market (its Total Pledged); on a row with a collateral, lpFeeApyPct is that LP market's Fee APY, borrowedUsd its Total Borrowed and utilizationPct its Utilization, as its market page shows them, and assetBorrowedUsd what that row's token has borrowed on its Spoke. A Borrow row's borrowApyPct is the borrow APY the Borrow page shows (call it the borrow APY, never an APY) and riskPremiumPct the collateral risk premium it shows beside it as "+X%", or riskPremiumMinPct and riskPremiumMaxPct the range it shows when the premium depends on the collateral ("+0.51–2.54%"). An Earn row's supplyApyPct is its deposit APY (say "deposit APY", never "supply APY") and riskPremiumPct the part of it borrowers' risk premiums pay, shown beside it as "+X%".`,
       ...(safest.length ? [safestLpNote(safest)] : []),
       ...(premiumAsked ? premiumNotes(ranked.map(({ row }) => row), prompt) : []),
       ...(loops
@@ -1302,7 +1312,7 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
             ]
           : []),
       ...(earnRates.length
-        ? [`An Earn row pays supplyApyPct plus riskPremiumPct in all, and Earn is ranked by that total: ${earnRates.join(", ")}. For the best rate, give the total with its two parts.`]
+        ? [`${EARN_RATE_WORDS} Earn is ranked by what a row pays in all, supplyApyPct and riskPremiumPct together, best first: ${earnRates.join(", ")}.`]
         : []),
       ...(pledgeable.length ? ["The LPs that can be pledged to borrow on each Spoke follow; name these when asked which LP is needed.", ...pledgeable] : []),
     ],
@@ -1348,6 +1358,7 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
       ...usd("tvlUsd", row.kind === "earn" ? row.suppliedUsd : row.drawCapUsd),
       ...usd("suppliedUsd", row.suppliedUsd),
       ...usd("borrowedUsd", row.borrowedUsd),
+      ...usd("assetBorrowedUsd", row.assetBorrowedUsd),
       ...usd("drawCapUsd", row.drawCapUsd),
       ...usd("pledgedUsd", row.pledgedUsd),
       ...usd("availableUsd", row.availableUsd),

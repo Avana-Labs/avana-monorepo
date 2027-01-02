@@ -73,10 +73,11 @@ describe("the Borrow page's Collateral pledged", () => {
 })
 
 describe("the best Earn rate", () => {
-  it("ranks by the base APY and the premium together, and states the total", () => {
+  it("ranks by the base APY and the premium together, and states each as the Earn page does", () => {
     const answer = pageMarketsAnswer([earn("USDC", 2.42, 0.55), earn("AAVE", 2.41, 0.98)], "best deposit APY")
     expect(answer.markets.map((row) => row.name)).toEqual(["AAVE", "USDC"])
-    expect(String(answer.note)).toContain("AAVE 3.39%, USDC 2.97%")
+    expect(String(answer.note)).toContain("AAVE 2.41% +0.98%, USDC 2.42% +0.55%")
+    expect(String(answer.note)).not.toContain("3.39%")
   })
 })
 

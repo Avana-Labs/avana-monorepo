@@ -35,7 +35,7 @@ import {
   type AskAIModelTier,
 } from "./lib/askAI/domainGate"
 import { withPlainAmounts } from "./lib/askAI/amounts"
-import { OWN_WORDS } from "./lib/askAI/moneyWords"
+import { asksMarketFigures, OWN_WORDS } from "./lib/askAI/moneyWords"
 import { ASK_AI_PRICE_SYMBOLS } from "./lib/askAI/symbols"
 import { loopAmountUnread, loopProposal, pledgeAnswer, type PledgedLp, type UnpledgedLp } from "./lib/askAI/pledge"
 import {
@@ -123,9 +123,10 @@ const AVANA_PRODUCT_WORDS = /\b(?:avana|umbrella|leverage|earn|borrow\w*|pledg\w
 const ACTION_TOOL_NAMES = new Set<string>(["propose_action", "propose_swap", "create_checkin", "list_checkins", "update_checkin"])
 /** Questions about markets, docs and the world: nothing in them is the asker's own to act on. */
 const PUBLIC_QUESTION_INTENTS = new Set<string>(["market", "pool", "comparison", "education", "chart", "news", "unsupported"])
+// An action that cannot run charges nothing: its fee is left out ("the Avana fee is $4.90" for a borrow over the limit).
 const cardFacts = (facts: ReturnType<typeof actionCardFacts>) => ({
-  ...(facts.avanaFeeUsd != null ? { avanaFeeUsd: facts.avanaFeeUsd } : {}),
-  ...(facts.avanaFeeRate ? { avanaFeeRate: facts.avanaFeeRate } : {}),
+  ...(facts.avanaFeeUsd != null && !facts.blockers.length ? { avanaFeeUsd: facts.avanaFeeUsd } : {}),
+  ...(facts.avanaFeeRate && !facts.blockers.length ? { avanaFeeRate: facts.avanaFeeRate } : {}),
   ...(facts.pledgesWholeLp ? { pledgesWholeLp: facts.pledgesWholeLp } : {}),
   ...(facts.loop ? { afterThisCard: facts.loop } : {}),
   ...(facts.blockers.length ? { blockers: facts.blockers } : {}),
@@ -438,7 +439,7 @@ export const SANDBOX_REFERENCE_NOTE =
 
 /** How a market answer quotes Avana's rates, on Sandbox and on a chain alike: each figure and unit as its page shows it. */
 export const MARKET_RATES_NOTE =
-  "Quote every rate exactly as given, with two decimals and the unit named here. Borrow rows are one Spoke each: name the Spoke, give its borrowApyPct as the borrow APY (never an APY) and, when riskPremiumPct is there, the risk premium beside it (\"5.02% APY + 0.51% risk premium\"); riskPremiumMinPct and riskPremiumMaxPct are the premium's range when it depends on the collateral pledged (\"5.02% APY plus a risk premium of 0.51% to 2.54%, depending on the collateral\"); borrowedUsd is how much is borrowed and drawCapUsd its draw cap (say \"draw cap\"). For the cheapest place to borrow, give the row with the lowest borrow APY. Earn rows give supplyApyPct as the deposit APY (say \"deposit APY\", never \"supply APY\"), with riskPremiumPct, when there, as the risk premium added on top of it (\"2.37% deposit APY plus a +0.55% risk premium\"). Always open the reply with one short sentence that answers the question, even when a card or table is shown. When the answer is one market (\"what's the best…\"), say it in one or two everyday sentences, with its rate and what borrowing costs, and no table. For a list or comparison of several markets, follow the first line with a small markdown table, one row a market, and never string the figures through a sentence. When a row has a path, its name in the table and in the sentence links to it as [name](path). Loop rows give netApyPct, the Net APY at targetLeverage (state both, as \"83.10% at 2.55×\"), and borrowApyPct, the base borrow APY, with riskPremiumPct as the risk premium beside it: call it the borrow APY, never an APY. A collateral row (an LP market, or a Borrow row with a collateral field) is borrowing against that LP: maxLtvPct is its Max LTV (the most a borrow takes, as the Borrow page shows it), liquidationThresholdPct where liquidation starts (the page's \"Liquidation at\"), lpFeeApyPct the LP's Fee APY, pledgedUsd its Total Pledged, borrowedUsd its Total Borrowed and utilizationPct its Utilization (as its market page shows them: quote each one asked about, never say it is not there), and each borrowRates entry (or the row itself) is what borrowing that asset against it costs, borrowApyPct with riskPremiumPct beside it. Never say a premium or rate is missing when its field is there."
+  "Quote every rate exactly as given, with two decimals and the unit named here. Borrow rows are one Spoke each: name the Spoke, give its borrowApyPct as the borrow APY (never an APY) and, when riskPremiumPct is there, the risk premium beside it (\"5.02% APY + 0.51% risk premium\"); riskPremiumMinPct and riskPremiumMaxPct are the premium's range when it depends on the collateral pledged (\"5.02% APY plus a risk premium of 0.51% to 2.54%, depending on the collateral\"); borrowedUsd is how much is borrowed and drawCapUsd its draw cap (say \"draw cap\"). For the cheapest place to borrow, give the row with the lowest borrow APY. Earn rows give supplyApyPct as the deposit APY (say \"deposit APY\", never \"supply APY\"), with riskPremiumPct, when there, beside it as the Earn page shows it (\"2.42% deposit APY +0.55%\"), never the two added into one figure. Always open the reply with one short sentence that answers the question, even when a card or table is shown. When the answer is one market (\"what's the best…\"), say it in one or two everyday sentences, with its rate and what borrowing costs, and no table. For a list or comparison of several markets, follow the first line with a small markdown table, one row a market, and never string the figures through a sentence. When a row has a path, its name in the table and in the sentence links to it as [name](path). Loop rows give netApyPct, the Net APY at targetLeverage (state both, as \"83.10% at 2.55×\"), and borrowApyPct, the base borrow APY, with riskPremiumPct as the risk premium beside it: call it the borrow APY, never an APY. A collateral row (an LP market, or a Borrow row with a collateral field) is borrowing against that LP: maxLtvPct is its Max LTV (the most a borrow takes, as the Borrow page shows it), liquidationThresholdPct where liquidation starts (the page's \"Liquidation at\"), lpFeeApyPct the LP's Fee APY, pledgedUsd its Total Pledged, borrowedUsd its Total Borrowed and utilizationPct its Utilization (as its market page shows them: quote each one asked about, never say it is not there), and each borrowRates entry (or the row itself) is what borrowing that asset against it costs, borrowApyPct with riskPremiumPct beside it. Never say a premium or rate is missing when its field is there."
 
 export const AAVE_CHAINS_NOTE =
   "data.chains is Aave's own chain list, the chains its data covers. Answer from it: a chain in data.asked with served false, or one the user names that is not in data.chains, is not covered. No testnet is covered: Aave's data does not serve Ethereum Sepolia (chain id 11155111), so Avana's Sepolia markets are read from Avana itself. Name the versions (v3, v4) of each covered chain the user asks about; for a list, give the chain names."
@@ -479,7 +480,7 @@ export function scopeMarketReference<T>(payload: T, prompt: string): T {
 
 export function compactMarketContext(payload: unknown) {
   if (!payload || typeof payload !== "object") return payload
-  const record = payload as { markets?: unknown; providerData?: unknown; simulated?: unknown; note?: unknown; pageRows?: unknown }
+  const record = payload as { markets?: unknown; providerData?: unknown; simulated?: unknown; note?: unknown; pageRows?: unknown; listedOnThisNetwork?: unknown }
   const pageRows = record.pageRows === true
   const sandbox = record.simulated === true || pageRows
   const markets = Array.isArray(record.markets)
@@ -489,7 +490,7 @@ export function compactMarketContext(payload: unknown) {
           entry as Record<string, unknown>
         // A collateral row's Max LTV and liquidation threshold, its premium and each asset it borrows at its own rate.
         const { liquidationThresholdPct, borrowRates, collateral, lpFeeApyPct } = entry as Record<string, unknown>
-        const { kind, borrowedUsd, drawCapUsd, availableUsd, suppliedUsd, pledgedUsd, maxLeverage } = entry as Record<string, unknown>
+        const { kind, borrowedUsd, assetBorrowedUsd, drawCapUsd, availableUsd, suppliedUsd, pledgedUsd, maxLeverage } = entry as Record<string, unknown>
         const { netApyPct, targetLeverage, borrowApyPct, riskPremiumPct, riskPremiumMinPct, riskPremiumMaxPct } = entry as Record<string, unknown>
         // A Loop's section and the token it borrows, and the market's page for a link.
         const { category, debt, path } = entry as Record<string, unknown>
@@ -504,7 +505,7 @@ export function compactMarketContext(payload: unknown) {
           riskPremiumMinPct,
           riskPremiumMaxPct,
           ...(sandbox
-            ? { kind, suppliedUsd, borrowedUsd, drawCapUsd, pledgedUsd, availableUsd, maxLeverage, netApyPct, targetLeverage, category, debt, path }
+            ? { kind, suppliedUsd, borrowedUsd, assetBorrowedUsd, drawCapUsd, pledgedUsd, availableUsd, maxLeverage, netApyPct, targetLeverage, category, debt, path }
             : (entry as { scope?: unknown }).scope === "pool"
               ? // An LP market's page figures: its Total Pledged (the LP pledged there) and Total Borrowed against it.
                 { pledgedUsd: tvlUsd, borrowedUsd, path }
@@ -523,12 +524,16 @@ export function compactMarketContext(payload: unknown) {
         return compact
       })
     : []
-  if (pageRows) return { note: record.note, markets, providerData }
-  return sandbox ? { simulated: true, note: record.note, markets, providerData } : { markets, providerData }
+  // Every market this network lists, for whether a token is listed at all: it was read, then dropped here.
+  const listed = record.listedOnThisNetwork ? { listedOnThisNetwork: record.listedOnThisNetwork } : {}
+  if (pageRows) return { note: record.note, markets, providerData, ...listed }
+  return sandbox
+    ? { simulated: true, note: record.note, markets, providerData, ...listed }
+    : { ...(record.note ? { note: record.note } : {}), markets, providerData, ...listed }
 }
 
 function exactPricePayload(payload: unknown, prompt: string) {
-  if (!/\b(price|prices|worth|cost|value|quote)\b/i.test(prompt) || !payload || typeof payload !== "object")
+  if (!/\b(price|prices|worth|cost|value|quote)\b/i.test(prompt) || asksMarketFigures(prompt) || !payload || typeof payload !== "object")
     return payload
   const record = payload as { providerData?: unknown }
   const exactPrice = Array.isArray(record.providerData)

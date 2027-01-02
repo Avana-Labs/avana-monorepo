@@ -1065,7 +1065,10 @@ export function actionCardGuidance(facts: ActionCardFacts, sandbox: boolean, wai
               : "",
         ]
       : []),
-    facts.avanaFeeUsd != null
+    // An action that cannot run charges nothing: no fee line.
+    facts.blockers.length
+      ? ""
+      : facts.avanaFeeUsd != null
       ? `Avana fee: ${facts.avanaFeeUsd > 0 && facts.avanaFeeUsd < 0.01 ? "under $0.01" : `${loop ? "about " : ""}${usd(facts.avanaFeeUsd)}`}${facts.avanaFeeRate ? ` (${facts.avanaFeeRate}${feeBase ? ` of the ${feeBase}` : ""})` : ""}`
       : facts.avanaFeeRate
         ? `Avana fee: ${facts.avanaFeeRate} of the ${feeBase || "amount"}, which the card shows in dollars`
@@ -1086,7 +1089,7 @@ export function actionCardGuidance(facts: ActionCardFacts, sandbox: boolean, wai
     health,
     figures,
     facts.blockers.length
-      ? `It cannot run yet (${facts.blockers.join("; ")}): say so plainly, with these figures, and what fixes it. Never say that a yes runs it.`
+      ? `It cannot run yet (${facts.blockers.join("; ")}): say so plainly, with these figures, and what fixes it. Give no fee for it. Never say that a yes runs it.`
       : `The button below says what runs it: never tell them to tap it, to say yes or to confirm.${sandbox ? " Never mention a wallet, and never call any of it simulated." : ""}`,
     "Add no follow-up line.",
   ]

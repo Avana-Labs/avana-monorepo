@@ -44,7 +44,7 @@ import {
   appMarketPath,
   SANDBOX_SNAPSHOT_LIMITS,
 } from "./lib/askAI/sandboxSnapshot"
-import { asksBorrowPremium, BORROW_WORDS, DEPOSIT_WORDS } from "./lib/askAI/moneyWords"
+import { asksBorrowPremium, asksMarketFigures, BORROW_WORDS, DEPOSIT_WORDS, RATE_WORDS } from "./lib/askAI/moneyWords"
 import { chainActivity, chainSnapshot } from "./lib/askAI/chainSnapshot"
 import { turnSnapshot } from "./lib/askAI/turnSnapshot"
 import { ASK_AI_PRICE_SYMBOLS } from "./lib/askAI/symbols"
@@ -646,6 +646,8 @@ export function chainBorrowRows(
   return withPageRates(rows, rows).flatMap((row): PageMarketRow[] => {
     if (row.scope !== "asset" || !row.slug || !row.symbol) return []
     const named = row.spokeId && row.chainId !== undefined ? spokeNameOf(world, row.chainId, row.spokeId) : undefined
+    // A Leverage Spoke's pools are all Leverage markets': the Borrow page lists no group for it ("Uniswap v4 Dynamic Stable" stood in the GHO borrow card).
+    if (named && /\bLoop\b/.test(named)) return []
     // As the Borrow list names a Spoke (webapp `borrowSpokeName`).
     const spoke = named?.trim().replace(/\bLoop\b/, "Dynamic").replace(/\s+LPs?$/i, "").trim()
     const path = appMarketPath(row.path)
@@ -710,7 +712,12 @@ export function chainLpVenueRows(
 }
 
 /** "Is there a PEPE / WETH market?": whether a market is listed here is answered from every market the network lists. */
-const ASKS_LISTED = /\b(?:is there|are there|do you (?:have|list|support|offer)|does avana (?:have|list|support|offer)|exists?|listed|available on avana)\b/i
+const ASKS_LISTED =
+  /\b(?:is there|are there|do you (?:have|list|support|offer|accept|take)|does avana (?:have|list|support|offer|accept|take)|can i (?:use|deposit|borrow|pledge|supply|lend|swap)|accepts?|accepted|supports?|supported|exists?|listed|available on avana)\b/i
+
+/** How the model reads `listedOnThisNetwork`: a token in none of the lists is not on Avana, said plainly ("can't confirm whether Avana accepts PEPE"). */
+const LISTED_NOTE =
+  "listedOnThisNetwork names every market this network lists, by page: a token or market in none of them is not listed on Avana here. Say so plainly (\"PEPE isn't listed on Avana\"), never that you can't confirm or verify it."
 
 /** Every market this network lists, by page, as their lists name them. */
 export function listedMarkets(rows: ReadonlyArray<{ scope: string; name?: string; symbol?: string }>) {
@@ -723,7 +730,8 @@ export const searchMarketsForTurn = internalQuery({
   handler: async (ctx, { turnId, query: text, limit }) => {
     const turn = await readRunningTurn(ctx, turnId)
     if (turn.sandboxSnapshot && asksOwnLoans(text)) return { pageRows: true as const, note: "The user's own loans hold their rates; no market is listed.", markets: [], providerData: [] }
-    const priceQuestion = /\b(?:price|prices|priced|worth|quote|trading at)\b/i.test(text)
+    // Only a price: a question that also asks a rate or a market keeps its market rows beside the price.
+    const priceQuestion = /\b(?:price|prices|priced|worth|quote|trading at)\b/i.test(text) && !asksMarketFigures(text)
     // A question about another protocol's markets reads that protocol's data, never the Sandbox's: "What are Aave's USDC supply and borrow rates on Ethereum?" was answered with Sandbox Spokes.
     const otherProtocol = asksOtherProtocol(text)
     const sandbox = turn.sandboxSnapshot && !priceQuestion && !otherProtocol ? sandboxMarkets(turn.sandboxSnapshot, text) : null
@@ -750,15 +758,16 @@ export const searchMarketsForTurn = internalQuery({
       if (!ASKS_LISTED.test(text)) return { ...answer, providerData: chain.providerData }
       const world = await loadWorld(ctx)
       const listed = listedMarkets(await snapshotRows(ctx, world, Math.floor(Date.now() / 1000)))
-      return {
-        ...answer,
-        listedOnThisNetwork: listed,
-        note: [...answer.note, "listedOnThisNetwork names every market this network lists, by page: a market in none of them is not listed here, and you say so."],
-        providerData: chain.providerData,
-      }
+      return { ...answer, listedOnThisNetwork: listed, note: [...answer.note, LISTED_NOTE], providerData: chain.providerData }
     }
     // In Sandbox the chain's Avana markets are Sepolia's, never the Sandbox's: only prices and reference rows stay.
-    return turn.sandboxSnapshot && turn.sandboxSnapshot.source !== "wallet" ? withoutChainMarkets(chain) : chain
+    if (turn.sandboxSnapshot && turn.sandboxSnapshot.source !== "wallet") return withoutChainMarkets(chain)
+    // A turn with no page rows (a guest's) is told what is listed too.
+    if (!otherProtocol && ASKS_LISTED.test(text)) {
+      const world = await loadWorld(ctx)
+      return { ...chain, listedOnThisNetwork: listedMarkets(await snapshotRows(ctx, world, Math.floor(Date.now() / 1000))), note: [LISTED_NOTE] }
+    }
+    return chain
   },
 })
 
@@ -947,8 +956,13 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
     )
     // Bias the ranking by question kind, so a "pools" question surfaces pools and a "price" question token prices even when both match the same asset term.
     const wantsPools = /\b(pool|pools|liquidity|tvl|lp)\b/.test(queryText)
-    const wantsYield = /\b(yield|yields|apr|apy|rate|rates|lend|lending|supply|borrow|pay|pays|earn)\b/.test(queryText)
-    const wantsBorrow = /\b(borrow|borrowing|debt|loan)\b/.test(queryText)
+    // In every language the app speaks: "le meilleur rendement de dépôt" read no market at all.
+    const wantsBorrow = /\b(borrow|borrowing|debt|loan)\b/.test(queryText) || BORROW_WORDS.test(queryText)
+    const wantsYield =
+      /\b(yield|yields|apr|apy|rate|rates|lend|lending|supply|borrow|pay|pays|earn|deposit|deposits)\b/.test(queryText) ||
+      wantsBorrow ||
+      DEPOSIT_WORDS.test(queryText) ||
+      RATE_WORDS.test(queryText)
     const wantsPrice =
       /\b(price|prices|worth|value|quote)\b/.test(queryText) || (/\bcosts?\b/.test(queryText) && !wantsBorrow && !wantsYield)
     const wantsAaveProtocol =
@@ -1045,7 +1059,7 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
       })
       .filter((entry) => entry.matched > 0)
 
-    if (wantsPrice && scoredPrices.length > 0) {
+    if (wantsPrice && scoredPrices.length > 0 && !wantsYield) {
       return {
         markets: [],
         providerData: scoredPrices
@@ -1114,7 +1128,9 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
           (!wantsYield || entry.row.kind === "lending_market" || entry.row.kind === "dex_pool"),
       )
 
-    const providerData = [...scoredPrices, ...scoredSnapshots]
+    // A price the question names comes first, so the other rows never crowd it out.
+    const named = wantsPrice ? scoredPrices.slice(0, boundedLimit) : []
+    const providerData = [...named.map((entry) => entry.row), ...[...(wantsPrice ? [] : scoredPrices), ...scoredSnapshots]
       .sort((a, b) => {
         if (minimumYieldPct !== null && "yieldPct" in a && "yieldPct" in b) {
           const aMeets = a.yieldPct >= minimumYieldPct
@@ -1124,8 +1140,7 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
         }
         return b.matched - a.matched || b.boost - a.boost || b.exact - a.exact || b.size - a.size
       })
-      .slice(0, boundedLimit)
-      .map((entry) => entry.row)
+      .map((entry) => entry.row)].slice(0, boundedLimit)
 
     return { markets: matchingMarkets, providerData }
   }

@@ -131,7 +131,9 @@ describe("the reply's fee is the card's fee", () => {
   it("a swap on a chain takes the router's whole basis points, as the card's fee line does", () => {
     const facts = actionCardFacts(swap("USDC", "GHO"), { ...priced, source: "wallet" }, member)
     expect(facts).toMatchObject({ avanaFeeUsd: 0.09, avanaFeeRate: "0.09%" })
-    expect(actionCardGuidance(facts, false)).toContain("Avana fee: $0.09 (0.09%)")
+    // The test wallet holds no USDC, so the card is blocked: a swap that can run gives the same fee line.
+    expect(actionCardGuidance({ ...facts, blockers: [] }, false)).toContain("Avana fee: $0.09 (0.09%)")
+    expect(actionCardGuidance(facts, false)).not.toContain("Avana fee")
   })
 
   it("a swap in the Sandbox keeps the rate as it is", () => {

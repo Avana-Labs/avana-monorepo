@@ -146,7 +146,7 @@ describe("a chain turn's Borrow rows with no page rows", () => {
     { scope: "lend", slug: "lend-gho", symbol: "GHO", chainId, supplyApyPct: 2.93 },
   ]
 
-  test("are the Borrow list's Spoke rows: APY, the premium beside it, named by Spoke", () => {
+  test("are the Borrow list's Spoke rows: APY, the premium beside it, named by Spoke, never a Leverage Spoke's", () => {
     expect(chainBorrowRows(world, rows)).toEqual([
       {
         kind: "borrow",
@@ -159,17 +159,13 @@ describe("a chain turn's Borrow rows with no page rows", () => {
         riskPremiumMaxPct: expect.any(Number),
         borrowedUsd: 198322,
       },
-      { kind: "borrow", name: "GHO", slug: "gho-b", spoke: "Uniswap v4 Dynamic Stable", borrowApyPct: 5.45, riskPremiumPct: expect.any(Number), borrowedUsd: 191137 },
     ])
   })
 
   test("answer as page rows do, every Spoke a row with its premium", () => {
     const answer = pageMarketsAnswer(chainBorrowRows(world, rows), "What is the risk premium to borrow GHO?")
     expect(answer).toMatchObject({ pageRows: true, dataSource: "onchain" })
-    expect(answer.markets.map((row) => [row.kind, row.venueLabel])).toEqual([
-      ["borrow", "Uniswap v3 Correlated ETH"],
-      ["borrow", "Uniswap v4 Dynamic Stable"],
-    ])
+    expect(answer.markets.map((row) => [row.kind, row.venueLabel])).toEqual([["borrow", "Uniswap v3 Correlated ETH"]])
     expect(answer.note.join(" ")).toMatch(/They ask for the borrow risk premium, and it is here: GHO on Uniswap v3 Correlated ETH \+\d/)
   })
 
