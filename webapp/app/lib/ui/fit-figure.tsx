@@ -43,7 +43,8 @@ let flushQueued = false
 /**
  * Every figure waiting to be measured, measured together: all the reads first, so a list of hundreds of figures lays
  * the page out once, not once per figure (each read after a write lays out the whole page again, most of a phone's
- * time on a long list). It runs just after the figures mount, before the page is painted.
+ * time on a long list). It runs in the next frame before the page is painted, where the browser lays the page out
+ * anyway, so a commit never lays the page out on the spot; a box that changed size is measured as the browser reports it.
  */
 function measurePending() {
   flushQueued = false
@@ -74,11 +75,23 @@ function measurePending() {
   }
 }
 
-function queueMeasure(element: HTMLSpanElement, job: MeasureJob) {
+let frameQueued = false
+
+/** `now`: at once (a size change the browser has just laid out); otherwise in the next frame, before it is painted. */
+function queueMeasure(element: HTMLSpanElement, job: MeasureJob, now = false) {
   pending.set(element, job)
-  if (flushQueued) return
-  flushQueued = true
-  queueMicrotask(measurePending)
+  if (now || typeof requestAnimationFrame !== "function") {
+    if (flushQueued) return
+    flushQueued = true
+    queueMicrotask(measurePending)
+    return
+  }
+  if (frameQueued) return
+  frameQueued = true
+  requestAnimationFrame(() => {
+    frameQueued = false
+    if (pending.size > 0) measurePending()
+  })
 }
 
 /**
@@ -129,12 +142,12 @@ export function FitFigure({
 }) {
   const box = useRef<HTMLSpanElement>(null)
   const [fitted, setFitted] = useState<(FittedFigure & { of: string }) | null>(null)
-  const measureNow = useRef<(() => void) | null>(null)
+  const measureNow = useRef<((now?: boolean) => void) | null>(null)
 
   useIsomorphicLayoutEffect(() => {
     const element = box.current
     if (!element) return
-    return observeSize(element, () => measureNow.current?.())
+    return observeSize(element, () => measureNow.current?.(true))
   }, [])
 
   useIsomorphicLayoutEffect(() => {
@@ -146,7 +159,7 @@ export function FitFigure({
         const same = shown ? shown.text === next.text && shown.scale === next.scale : next.text === value && next.scale === 1
         return same ? current : { ...next, of: value }
       })
-    const measure = () => queueMeasure(element, { value, apply })
+    const measure = (now = false) => queueMeasure(element, { value, apply }, now)
     measure()
     measureNow.current = measure
     let live = true
