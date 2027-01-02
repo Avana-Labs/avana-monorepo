@@ -569,9 +569,10 @@ export function PledgedLiquidityIncrease({
           amountRequired={false}
           singlePrimaryCta
           networkCost="borrow-increase"
+          // With nothing pledged, the button says so as Remove's does: "Pledge LP" there read as the tab's own action.
           nextStep={
             !position && onPledge
-              ? { action: { label: t("Pledge LP"), onSelect: onPledge } }
+              ? { reason: STATUS_LINES.noLpPledged }
               : !position
                 ? { reason: STATUS_LINES.nothingToPledge }
                 : !symbols

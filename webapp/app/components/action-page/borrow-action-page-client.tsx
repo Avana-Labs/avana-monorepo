@@ -1936,10 +1936,8 @@ export function BorrowActionPageClient({
         : borrowWithoutCollateral
           ? { action: pledgeStep(activePool?.id ?? "") }
           : (kind === "remove" || kind === "claim") && shownMarketId && isAddress(walletId) && session.positionsLoaded && !pledgedHere
-            ? // Remove with nothing pledged says so on a disabled button; "Pledge LP" there read as the tab's own action.
-              kind === "remove"
-              ? { reason: t(STATUS_LINES.noLpPledged), action: null }
-              : { action: pledgeStep(shownMarketId) }
+            ? // Remove and Collect with nothing pledged say so on a disabled button; "Pledge LP" there read as the tab's own action.
+              { reason: t(STATUS_LINES.noLpPledged), action: null }
             : // Several pledged LPs in this market and none picked (the sidebar has no picker): the percentage would
               kind === "remove" && embedded && !removePosition && removeChoices > 1
               ? {

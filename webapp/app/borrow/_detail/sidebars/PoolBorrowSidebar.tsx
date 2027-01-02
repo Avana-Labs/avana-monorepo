@@ -179,8 +179,8 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
           )
         ) : null}
 
-        {/* With nothing pledged, Remove, Increase and Collect still show their card (spec decision 3): Increase's and
-            Collect's button pledges, Remove's reads "No LP pledged", disabled. */}
+        {/* With nothing pledged, Remove, Increase and Collect still show their card (spec decision 3): each button
+            reads "No LP pledged", disabled, with no fee line. */}
         {tab === "remove" ? (
           embedActions ? (
             <ResponsiveBorrowAction key={pool.id} kind="remove" market={pool.id} closeHref={closeHref} sidebar lpPairSymbols={lpPairSymbols} />

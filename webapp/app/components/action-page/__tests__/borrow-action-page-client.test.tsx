@@ -202,6 +202,21 @@ describe("Remove collateral", () => {
   })
 })
 
+// A pool page's Collect tab with nothing pledged offered "Pledge LP", as if pledging were what Collect does.
+describe("Collect with nothing pledged", () => {
+  it("says so on a disabled button, as Remove does", async () => {
+    state.session = sessionWith({ pledged: false })
+    render(<BorrowActionPageClient kind="claim" embedded sidebar initialMarketId={SLUG} closeHref={`/borrow/collateral/${SLUG}`} />)
+    await act(async () => undefined)
+
+    const button = screen.getByTestId("action-footer-primary")
+    expect(button).toHaveTextContent("No LP pledged")
+    expect(button).toBeDisabled()
+    expect(screen.queryByRole("link", { name: "Pledge LP" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Pledge LP" })).toBeNull()
+  })
+})
+
 /** A Sandbox wallet's Borrow session as the app's screens get it, quoting on the Sandbox's own engine. */
 function sandboxSession(borrowState: BorrowSystemState, { hydrated = true }: { hydrated?: boolean } = {}) {
   const engine = new SandboxTransactionAdapter({ readState: () => borrowState as never, writeState: () => undefined })

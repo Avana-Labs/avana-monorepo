@@ -394,7 +394,7 @@ export function ActionConfigureStage({
   // Before an amount (a form that takes one, even one quoted at rest), or with nothing to send ("No fees yet", "Adjust
   // leverage"), there is no fee or gas line: it lands with the amount's quote, in the slot held below.
   const awaitingAmount = !amountEntered && (amountRequired ?? (!hideAmountInput && !amountReadOnly))
-  const detailRows = firstPreviewPending || amountPending || !summaryPreview || emptyReason || awaitingAmount
+  const detailRows = firstPreviewPending || amountPending || !summaryPreview || emptyReason || nextStep?.reason || awaitingAmount
     ? []
     : claimSummary
       ? claimSummaryRows(summaryPreview)
