@@ -92,6 +92,7 @@ import {
   type AskAIHoldingLinks,
 } from "./ask-ai-holding-links"
 import { useOptionalDisplayPreferences } from "@/app/components/display-preferences"
+import { askerFor, personalChanges, useSandboxProfileName, type Asker } from "./ask-ai-personal"
 import {
   AskAIMessageImagesSubscriber,
   AskAIMessagePartsSubscriber,
@@ -132,7 +133,7 @@ const CHAIN_MARKET_READS = {
   },
 }
 
-const OLDER_BACKEND = /sandboxSnapshot|activity|memory|source|umbrella|walletLps|walletLpTotals|markets|notReadYet|timeZone|mentions|marketId|assetId|ArgumentValidationError|Server Error/
+const OLDER_BACKEND = /sandboxSnapshot|activity|memory|source|umbrella|walletLps|walletLpTotals|markets|notReadYet|timeZone|mentions|asker|marketId|assetId|ArgumentValidationError|Server Error/
 
 /** Whether a refused send is asked again with an older, plainer shape. */
 export function retriesWithOlderShape(error: unknown, backend: "older" | "current" | "unknown" = "older"): boolean {
@@ -1297,6 +1298,8 @@ export function AskAIPageClient({
   const displayName = walletProfile ? (walletProfile.preferences?.name ?? null) : (keptName?.name ?? null)
   // Sandbox always has its simulated wallet; elsewhere a viewer without a signed-in wallet is a guest.
   const sandbox = useIsSandbox()
+  // Sandbox keeps its own name, as its Portfolio greeting reads it; a name Ask AI is given there is saved to it.
+  const sandboxName = useSandboxProfileName(sandbox)
   const identity = useContext(AvanaIdentityContext)
   const hasSession = identity !== null
   // The chat list this tab last read for this wallet: coming back to Ask AI draws it at once while the live list loads.
@@ -1478,7 +1481,19 @@ export function AskAIPageClient({
   const hideAmounts = displayPreferences?.showDollarAmounts === false
   // The app's own figures in an answer (a card's values, a venue table's added columns) are written in the picked
   // currency, so they are written again when it or its rate changes.
-  const shownCurrency = `${displayPreferences?.currency ?? "USD"}:${displayPreferences?.ratesVersion ?? 0}`
+  const shownCurrency = `${displayPreferences?.language ?? "EN"}:${displayPreferences?.currency ?? "USD"}:${displayPreferences?.ratesVersion ?? 0}`
+  // The app's language and currency, and whether a name is set, go with each message to a backend that takes them
+  // (send shape 7): Ask AI then offers to switch to the language written in, or asks a name (lib/askAI/personalTouch.ts).
+  const askerRef = useRef<Asker | null>(null)
+  askerRef.current =
+    (liveQuota?.sendShape ?? 0) >= 7
+      ? askerFor(
+          displayPreferences?.language,
+          displayPreferences?.currency,
+          // A name still being read counts as set: it is never asked for while it loads.
+          sandbox ? !sandboxName.loaded || Boolean(sandboxName.name || displayName) : walletProfile === undefined || Boolean(walletProfile?.preferences?.name),
+        )
+      : null
   const persistedMessages = useMemo<ThreadMessage[]>(() => {
     let lastQuestion: string | undefined
     return messageResults.flatMap((message): ThreadMessage[] => {
@@ -1553,6 +1568,22 @@ export function AskAIPageClient({
   const [heldAnswer, setHeldAnswer] = useState<{ id: string; text: string; at: number } | null>(null)
   /** The questions sent from this page: only their answers run a card the server confirmed. */
   const sentHereRef = useRef(new Set<string>())
+  // A yes to Ask AI's offer switches the app's language and currency as the globe panel does; a name given is saved to
+  // the profile the greetings read (Sandbox: its own). Once each, for questions sent from this page.
+  const personalOpenedAtRef = useRef(Date.now() - 10 * 60_000)
+  const personalAppliedRef = useRef(new Set<string>())
+  const setAppLanguage = displayPreferences?.setLanguage
+  const setAppCurrency = displayPreferences?.setCurrency
+  const saveSandboxName = sandboxName.save
+  useEffect(() => {
+    const changes = personalChanges(messageResults, (id) => richPartsByMessage.get(id), sentHereRef.current, personalOpenedAtRef.current, personalAppliedRef.current)
+    for (const change of changes) {
+      personalAppliedRef.current.add(change.key)
+      if (change.language) setAppLanguage?.(change.language)
+      if (change.currency) setAppCurrency?.(change.currency)
+      if (change.name) void (sandbox ? saveSandboxName(change.name) : savePreferences({ preferences: { name: change.name } })).catch(() => undefined)
+    }
+  }, [messageResults, richPartsByMessage, sandbox, saveSandboxName, savePreferences, setAppCurrency, setAppLanguage])
 
   const sendPrompt = useCallback(
     async (prompt: string, images: readonly AskAISentImage[] = []) => {
@@ -1690,6 +1721,7 @@ export function AskAIPageClient({
         const timeZone = askerTimeZone()
         if (timeZone) attempts.unshift({ ...attempts[0]!, timeZone })
         if (mentions.length) attempts.unshift({ ...attempts[0]!, mentions: [...mentions] })
+        if (askerRef.current) attempts.unshift({ ...attempts[0]!, asker: askerRef.current })
         let queued: Awaited<ReturnType<typeof enqueueTurn>> | undefined
         for (const [index, args] of attempts.entries()) {
           try {
@@ -2128,7 +2160,7 @@ export function AskAIPageClient({
           onNewProject={(chat) => setChatDialog({ kind: "project", chat })}
           threadId={resolvedActiveThreadId}
           title={activeThreadTitle && activeThreadTitle !== "New Chat" ? activeThreadTitle : null}
-          displayName={displayName}
+          displayName={sandbox ? (sandboxName.name ?? displayName) : displayName}
           guest={guest}
           returning={returning || threads.length > 0 || archivedThreads.length > 0}
           messagesRemaining={quota ? Math.max(0, quota.limit - quota.used) : null}
