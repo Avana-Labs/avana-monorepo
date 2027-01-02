@@ -304,6 +304,8 @@ export function sandboxMarketRowsFor(
   loops: readonly LoopMarket[],
   loopSpokes?: ReadonlyMap<string, LoopSpokeLine>,
   sandboxLoopSpokes = true,
+  /** Every Leverage pool the chain lists (`loop.markets`), the ones no Leverage category takes included. */
+  listedLeveragePools?: ReadonlySet<string>,
 ): SandboxMarketRow[] {
   const spokeNames = new Map<string, string>()
   for (const row of list) {
@@ -312,7 +314,8 @@ export function sandboxMarketRowsFor(
       spokeNames.set(row.spokeId, name.replace(/\s+LPs?$/i, "").trim())
   }
   // A chain's Leverage Spokes, every pool of which is a Leverage market's: the Borrow page leaves their pools to Leverage and lists no group for them ("Uniswap v4 Dynamic Stable" stood in the GHO borrow card).
-  const leveragePools = new Set(loops.map((market) => market.poolSlug))
+  // The Borrow page leaves out every pool `loop.markets` lists; the opened markets alone missed the "Dynamic" Spokes' pools.
+  const leveragePools = new Set([...loops.map((market) => market.poolSlug), ...(listedLeveragePools ?? [])])
   const leverageSpokes = sandboxLoopSpokes ? new Set<string>() : leverageOnlySpokes(list, leveragePools)
   let rows: SandboxMarketRow[] = []
   const lpsBySpoke = COLLATERAL_WORDS.test(prompt) ? collateralsBySpoke(list) : null
@@ -666,5 +669,5 @@ async function productMarketRows(
     ? loopMarketsFromRows(loopRows as ServerLoopMarketRow[], (slug) => ({ assets: selectBorrowableAssets(state, LIST_WALLET, slug) }))
     : []
   const loopPoolSlugs = new Set(Array.isArray(loopRows) ? (loopRows as ServerLoopMarketRow[]).map((row) => row.slug) : [])
-  return withPledgedTotal(sandboxMarketRowsFor(prompt, list, loops, undefined, false), borrowPledgedUsd(list, loopPoolSlugs))
+  return withPledgedTotal(sandboxMarketRowsFor(prompt, list, loops, undefined, false, loopPoolSlugs), borrowPledgedUsd(list, loopPoolSlugs))
 }

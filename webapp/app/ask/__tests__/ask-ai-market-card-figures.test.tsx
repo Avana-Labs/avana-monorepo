@@ -46,6 +46,18 @@ describe("a chain's Borrow rows", () => {
     const rows = sandboxMarketRowsFor("What is the GHO borrow APY?", list, [loopOn("v4-loop-usdc-usdt")], undefined, false)
     expect(rows.filter((row) => row.kind === "borrow").map((row) => row.spoke)).toEqual(["Uniswap v3 Stable"])
   })
+
+  // Live, the "Dynamic" Spokes' pools are listed by loop.markets but open no Leverage market, so they stayed in the card.
+  it("leave out a Spoke whose pools the chain lists for Leverage, even with no market opened on them", () => {
+    const list = [
+      pool("v3-stable-usdc-usdt", "s-v3", "Uniswap v3 Stable LPs", "USDC / USDT"),
+      pool("v4-dynamic-usdc-usdt", "s-dyn", "Uniswap v4 Dynamic Stable LPs", "USDC / USDT"),
+      asset("s-v3", "GHO", 1_790_000),
+      asset("s-dyn", "GHO", 191_000),
+    ]
+    const rows = sandboxMarketRowsFor("What is the GHO borrow APY?", list, [], undefined, false, new Set(["v4-dynamic-usdc-usdt"]))
+    expect(rows.filter((row) => row.kind === "borrow").map((row) => row.spoke)).toEqual(["Uniswap v3 Stable"])
+  })
 })
 
 describe("an LP market's Market results card", () => {
