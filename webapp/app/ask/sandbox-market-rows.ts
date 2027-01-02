@@ -115,7 +115,12 @@ function collateralRowsFor(prompt: string, list: readonly ListRow[], words: Read
   const written = matching.filter((row) => namesPair(prompt.toLowerCase(), collateralName(row)))
   const plainWords = new Set([...words].map(plainToken))
   const exact = matching.filter((row) => symbolsOf(collateralName(row)).every((token) => plainWords.has(plainToken(token))))
-  const pools = (written.length ? written : exact.length ? exact : matching).slice(0, COLLATERAL_POOLS_MAX)
+  const named = written.length ? written : exact.length ? exact : matching
+  // "WBTC / WETH v3": that version's markets only (the v2 market was listed beside the v3 one asked for).
+  const version = /\bv[234]\b/.exec(prompt.toLowerCase())?.[0]
+  const venueOf = (row: ListRow) => ((row.spokeId ? spokeNames.get(row.spokeId) : undefined) ?? row.venueLabel ?? "").toLowerCase()
+  const ofVersion = version ? named.filter((row) => new RegExp(`\\b${version}\\b`).test(venueOf(row))) : []
+  const pools = (ofVersion.length ? ofVersion : named).slice(0, COLLATERAL_POOLS_MAX)
   if (!pools.length) return []
   const state = mergeConvexMarketSnapshots(emptyBorrowSystemState(LIST_WALLET, 0), list as unknown as ConvexMarketSnapshot[])
   const pairTokens = new Set(pools.flatMap((pool) => symbolsOf(collateralName(pool))))
@@ -154,6 +159,8 @@ function collateralRowsFor(prompt: string, list: readonly ListRow[], words: Read
           ...poolFigures,
           // What is left to borrow of this asset on this Spoke, the Borrowable list's "Available".
           availableUsd: num(asset.availableUsd),
+          // What this asset has borrowed on this Spoke, the Borrowable list's "Borrowed": every asset of a market showed that market's one Total Borrowed.
+          assetBorrowedUsd: num(asset.totalBorrowedUsd),
         }),
       })
     }
@@ -301,6 +308,9 @@ export function sandboxMarketRowsFor(
     if (row.scope === "pool" && row.spokeId && name && !spokeNames.has(row.spokeId))
       spokeNames.set(row.spokeId, name.replace(/\s+LPs?$/i, "").trim())
   }
+  // A chain's Leverage Spokes, every pool of which is a Leverage market's: the Borrow page leaves their pools to Leverage and lists no group for them ("Uniswap v4 Dynamic Stable" stood in the GHO borrow card).
+  const leveragePools = new Set(loops.map((market) => market.poolSlug))
+  const leverageSpokes = sandboxLoopSpokes ? new Set<string>() : leverageOnlySpokes(list, leveragePools)
   let rows: SandboxMarketRow[] = []
   const lpsBySpoke = COLLATERAL_WORDS.test(prompt) ? collateralsBySpoke(list) : null
   const rates = list.some((row) => row.scope === "asset") ? borrowListRates(list) : new Map<string, never>()
@@ -308,6 +318,7 @@ export function sandboxMarketRowsFor(
     if (!row.slug || !row.symbol) continue
     const { slug, symbol } = row
     if (row.scope === "asset") {
+      if (row.spokeId && leverageSpokes.has(row.spokeId)) continue
       row = { ...row, ...shownDebtFigures(row) }
       const spoke = row.spokeId ? spokeNames.get(row.spokeId) : undefined
       // The Borrow list's APY and premium, never the Hub's bare APR (a row it has not built: the APR as an APY).
@@ -389,8 +400,11 @@ export function sandboxMarketRowsFor(
         : null
   const lead = (row: SandboxMarketRow) => (wanted && row.kind === wanted ? 1 : 0)
   // "The best Loop", "the top Earn rate": ranked over every market of that kind, never only the ones holding a token the question also names ("best Loop" said USDC / WETH 17.85% while the Loop page's top was USDT / WETH 20.12%).
+  // "Every Earn market", "list all the Leverage markets": every row of that kind, whatever token the question also names ("list every Earn market" sent 2 of the 16).
   const everyOfKind =
-    wanted && SUPERLATIVE.test(asked) && ranksWholeKind(wanted, rows, words) ? rows.filter((row) => row.kind === wanted).sort(best) : []
+    wanted && ((SUPERLATIVE.test(asked) && ranksWholeKind(wanted, rows, words)) || (EVERY_WORDS.test(asked) && (wanted !== "borrow" || ranksWholeKind(wanted, rows, words))))
+      ? rows.filter((row) => row.kind === wanted).sort(best)
+      : []
   if (collateral.length && !everyOfKind.length && namesPairAsMarket(asked, collateral[0]!.collateral!)) {
     const loopsOfPair = wanted === "loop" ? rows.filter((row) => row.kind === "loop" && samePair(row.name, collateral[0]!.collateral!)) : []
     const earnOfNamed = asksDepositRate(asked) ? rows.filter((row) => row.kind === "earn" && score([row.name.toLowerCase()], words) >= 2) : []
@@ -468,6 +482,8 @@ export function withEarnPageTotals(list: readonly ListRow[], captured: readonly 
 }
 
 const SUPERLATIVE = /\b(?:best|top|highest|lowest|cheapest|biggest|largest|most|least|rank\w*)\b/
+/** A question for every market of a kind: "every", "all", "each", "list them". */
+const EVERY_WORDS = /\b(?:all|every|each|list)\b/
 
 /** Whether a "best" question is ranked over every market of its kind: always for Loops (a token named elsewhere in the question never narrows them), and for Borrow or Earn when it names no token of that kind ("the best Earn rate"; "the cheapest place to borrow WBTC" stays WBTC's). */
 function ranksWholeKind(kind: SandboxMarketRow["kind"], rows: readonly SandboxMarketRow[], words: ReadonlySet<string>): boolean {
@@ -535,8 +551,24 @@ export function marketRowsForOlderBackend(rows: readonly SandboxMarketRow[]): Sa
 
 /** A market row as a backend from before a row's Loop section, borrowed token and page address takes it. */
 export function withoutRowLinks(row: SandboxMarketRow): SandboxMarketRow {
-  const { category: _category, debt: _debt, path: _path, ...older } = row
+  const { category: _category, debt: _debt, path: _path, ...older } = withoutAssetBorrowed(row)
   return older
+}
+
+/** A row as a backend from before a collateral row's own asset figures takes it (send shape 8). */
+export function withoutAssetBorrowed(row: SandboxMarketRow): SandboxMarketRow {
+  const { assetBorrowedUsd: _assetBorrowedUsd, ...older } = row
+  return older
+}
+
+/** The Spokes every pool of which is a Leverage market's pool. */
+function leverageOnlySpokes(list: readonly ListRow[], leveragePools: ReadonlySet<string>): Set<string> {
+  const pools = new Map<string, boolean>()
+  for (const row of list) {
+    if (row.scope !== "pool" || !row.spokeId || !row.slug) continue
+    pools.set(row.spokeId, (pools.get(row.spokeId) ?? true) && leveragePools.has(row.slug))
+  }
+  return new Set([...pools].flatMap(([spoke, leverageOnly]) => (leverageOnly ? [spoke] : [])))
 }
 
 /** Only the figures that are there: an absent one is left out, never sent as zero. */

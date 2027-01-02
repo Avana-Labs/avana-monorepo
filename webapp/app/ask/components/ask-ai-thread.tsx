@@ -32,6 +32,7 @@ import Link from "next/link"
 import { ArrowDown, ArrowUp, Check, Copy, FileText, MoreHorizontal, Square, ThumbsDown, ThumbsUp, X } from "lucide-react"
 import { AskAIChatMenu, type AskAIChatActions, type AskAIChatRef } from "./ask-ai-chat-menu"
 import { splitAskAIFollowUp } from "../follow-up"
+import { AskAIListedTokensContext, useListedTokens } from "../listed-tokens"
 import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react"
 import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
@@ -625,12 +626,14 @@ function DirectAssistantMessage({
     [content],
   )
   const answerContext = useMemo(() => ({ sources: citedSources, ...(onFollowUp ? { onPick: onFollowUp } : {}) }), [citedSources, onFollowUp])
+  const listedTokens = useListedTokens()
   return (
     <div
       className={cn("group/msg px-2 text-[14.5px] leading-6 tracking-normal text-foreground md:px-0", afterQuestion && "mt-7")}
       {...{ [ASK_AI_ANSWER_ATTR]: "" }}
     >
       <AskAIAnswerContext.Provider value={answerContext}>
+      <AskAIListedTokensContext.Provider value={listedTokens}>
       <div className="flex flex-col gap-4" aria-live="polite" aria-atomic="false">
         {renderableContent.length === 0 && !failed ? (
           // Keep the live indicator for all of them so the chat never shows a blank turn.
@@ -763,6 +766,7 @@ function DirectAssistantMessage({
           </div>
         ) : null}
       </div>
+      </AskAIListedTokensContext.Provider>
       </AskAIAnswerContext.Provider>
     </div>
   )
