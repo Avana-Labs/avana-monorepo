@@ -142,3 +142,37 @@ describe("Umbrella summaries", () => {
     expect(screen.queryByTestId("metric-network-cost")).toBeNull()
   })
 })
+
+// Max on one asset, then the same text typed on another, sent that other asset's whole balance: the Max was kept across assets.
+describe("Umbrella Max", () => {
+  it("fills the exact limit only on the asset and tab it was pressed on", () => {
+    const other = { ...entry({ balance: units(10) }), id: "umbrella-usdc", market: { ...market, symbol: "USDC" } } as unknown as UmbrellaEntry
+    const act = vi.fn(async () => true)
+    const session = {
+      account: WALLET,
+      loaded: true,
+      act,
+      refresh: vi.fn(async () => undefined),
+      connect: vi.fn(),
+      clearTransaction: vi.fn(),
+      entries: [entry({ balance: units(1_000) }), other],
+      transaction: undefined,
+      busy: false,
+      live: true,
+    } as unknown as UmbrellaSession
+    const tree = (marketId: string) => (
+      <UmbrellaContext.Provider value={session}>
+        <UmbrellaSidebar marketId={marketId} onMarketChange={() => undefined} initialTab="stake" />
+      </UmbrellaContext.Provider>
+    )
+    const { rerender } = render(tree("umbrella-gho"))
+    fireEvent.click(screen.getByRole("button", { name: "Max" }))
+    const filled = (screen.getAllByRole("textbox")[0] as HTMLInputElement).value
+    expect(Number(filled)).toBeGreaterThan(10)
+
+    rerender(tree("umbrella-usdc"))
+    fireEvent.change(screen.getAllByRole("textbox")[0]!, { target: { value: filled } })
+    // The typed amount is more than this wallet holds of it: refused, never its whole balance in its place.
+    expect(screen.getByTestId("action-footer-primary")).toBeDisabled()
+  })
+})
