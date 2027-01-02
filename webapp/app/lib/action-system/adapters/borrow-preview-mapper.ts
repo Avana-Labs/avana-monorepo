@@ -85,8 +85,11 @@ function positionRows(preview: TransactionPreview, position: PositionYield | und
   if (!position) return [balance]
   const moved = (key: "collateralValueUsd6" | "totalBorrowedUsd6") =>
     fixedToNumber(preview.after[key] - preview.before[key], 6)
+  // The LP a pledge brings in already earns its fee APY in the wallet: "before" counts it there, so a first pledge
+  // starts from the LP's own rate, never from 0%.
+  const pledged = Math.max(0, moved("collateralValueUsd6"))
   const earns = {
-    before: position.earnsUsd - position.costsUsd,
+    before: position.earnsUsd + pledged * position.collateralApy - position.costsUsd,
     after:
       position.earnsUsd +
       moved("collateralValueUsd6") * position.collateralApy -
@@ -94,7 +97,7 @@ function positionRows(preview: TransactionPreview, position: PositionYield | und
   }
   // On the collateral, as Portfolio states the position's net: one base on both sides, so the next visit's "before" is this "after".
   const capital = {
-    before: fixedToNumber(preview.before.collateralValueUsd6, 6),
+    before: fixedToNumber(preview.before.collateralValueUsd6, 6) + pledged,
     after: fixedToNumber(preview.after.collateralValueUsd6, 6),
   }
   const apy = (side: "before" | "after") => (capital[side] > 0.005 ? (earns[side] / capital[side]) * 100 : 0)
