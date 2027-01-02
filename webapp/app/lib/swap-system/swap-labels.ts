@@ -56,6 +56,11 @@ export const SELECT_A_TOKEN = "Select token"
 
 export const HIGH_PRICE_IMPACT_PCT = 3
 
+/** Whether a swap asks to accept its price impact before it is sent: past 3 %, or unknown (a token with no price), which may be any size. */
+export function needsImpactConsent(pct: number | null): boolean {
+  return pct === null || pct >= HIGH_PRICE_IMPACT_PCT
+}
+
 /** The impact the amber button names, rounded for a 2–3 word label ("6% impact", "3.4% impact"). */
 export function impactPctLabel(pct: number): string {
   return formatNumber(pct, { maximumFractionDigits: pct >= 10 ? 0 : 1 })

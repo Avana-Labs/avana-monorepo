@@ -45,6 +45,7 @@ import {
   estimatedSwapFeeUsd,
   pairSwapFeeBps,
   HIGH_PRICE_IMPACT_PCT,
+  needsImpactConsent,
   impactPctLabel,
   quoteStateOf,
   slippageValueLabel,
@@ -352,8 +353,9 @@ export function HomeSwapAction({
         {
           id: "price-impact",
           label: t("Price impact"),
-          value: `${fixedDigits(priceImpactPct, 2)}%`,
-          tone: priceImpactPct >= HIGH_PRICE_IMPACT_PCT ? "danger" : "default",
+          // No price for a token: the impact is unknown, never "0.00%".
+          value: priceImpactPct === null ? "—" : `${fixedDigits(priceImpactPct, 2)}%`,
+          tone: priceImpactPct !== null && priceImpactPct >= HIGH_PRICE_IMPACT_PCT ? "danger" : "default",
         },
         { id: "provider", label: t("Provider"), value: quote.provider },
         // The slippage this quote's minimum uses: the Settings value, or on Auto the one the provider applied.
@@ -423,7 +425,7 @@ export function HomeSwapAction({
     }
     // Safety parity with /actions/swap: never submit on the wrong network, and require an explicit acknowledgement for a high price-impact swap.
     if (networkGuard.isWrongNetwork && !(await networkGuard.switchToTarget())) return
-    if (priceImpactPct >= HIGH_PRICE_IMPACT_PCT && !acceptedPriceImpact) return
+    if (needsImpactConsent(priceImpactPct) && !acceptedPriceImpact) return
     setIsPending(true)
     setOutcome(null)
 
@@ -598,7 +600,7 @@ export function HomeSwapAction({
     restriction,
     quoteState,
     quoteReady: quoteReviewable && validation.valid,
-    priceImpactPct: quoteReviewable ? priceImpactPct : 0,
+    priceImpactPct: quoteReviewable ? (priceImpactPct ?? 0) : 0,
     actionLabel: actionVerbLabel(t("Swap"), validation.valid && inputAsset ? formatActionAmount(validation.amount, inputAsset.symbol, 4) : null),
     onReview: () => {
       if (previewUi) {
@@ -653,7 +655,7 @@ export function HomeSwapAction({
           ethValue={swapEthValue}
           amountVariant="raised"
           confirmationGate={
-            quote && priceImpactPct >= HIGH_PRICE_IMPACT_PCT
+            quote && needsImpactConsent(priceImpactPct)
               ? {
                   checked: acceptedPriceImpact,
                   onCheckedChange: setAcceptedPriceImpact,
@@ -750,7 +752,7 @@ export function HomeSwapAction({
           <PhonePinnedButtonContext.Provider value>
             <ActionMainButton
               state={buttonState}
-              vars={{ symbol: inputAsset?.symbol, pct: impactPctLabel(priceImpactPct) }}
+              vars={{ symbol: inputAsset?.symbol, pct: impactPctLabel(priceImpactPct ?? 0) }}
             />
           </PhonePinnedButtonContext.Provider>
 

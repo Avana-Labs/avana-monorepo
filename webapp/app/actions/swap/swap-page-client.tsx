@@ -54,6 +54,7 @@ import type { SwapQuote } from "@/app/lib/swap-system"
 import { swapQuoteKey } from "@/app/lib/swap-system/quote-types"
 import {
   HIGH_PRICE_IMPACT_PCT,
+  needsImpactConsent,
   impactPctLabel,
   quoteStateOf,
   slippageValueLabel,
@@ -305,8 +306,9 @@ export function SwapPageClient({
         {
           id: "price-impact",
           label: t("Price impact"),
-          value: `${fixedDigits(priceImpactPct, 2)}%`,
-          tone: priceImpactPct >= HIGH_PRICE_IMPACT_PCT ? "danger" : "default",
+          // No price for a token: the impact is unknown, never "0.00%".
+          value: priceImpactPct === null ? "—" : `${fixedDigits(priceImpactPct, 2)}%`,
+          tone: priceImpactPct !== null && priceImpactPct >= HIGH_PRICE_IMPACT_PCT ? "danger" : "default",
         },
         { id: "provider", label: t("Provider"), value: quote.provider },
         // The slippage this quote's minimum uses: the Settings value, or on Auto the one the provider applied.
@@ -371,7 +373,7 @@ export function SwapPageClient({
   const submitSwap = useCallback(async () => {
     if (!quote || !previewUi || !validation.valid || !inputAsset || !outputAsset || isPending) return
     if (networkGuard.isWrongNetwork && !(await networkGuard.switchToTarget())) return
-    if (priceImpactPct >= HIGH_PRICE_IMPACT_PCT && !acceptedPriceImpact) return
+    if (needsImpactConsent(priceImpactPct) && !acceptedPriceImpact) return
     setIsPending(true)
     setOutcome(null)
     try {
@@ -540,7 +542,7 @@ export function SwapPageClient({
     restriction,
     quoteState,
     quoteReady: Boolean(quote && previewUi),
-    priceImpactPct: quote ? priceImpactPct : 0,
+    priceImpactPct: quote ? (priceImpactPct ?? 0) : 0,
     actionLabel: actionVerbLabel(t("Swap"), validation.valid && inputAsset ? formatActionAmount(validation.amount, inputAsset.symbol, 4) : null),
     onReview: () => {
       if (previewUi) setStage("review")
@@ -591,7 +593,7 @@ export function SwapPageClient({
           liveGas={liveGas}
           ethValue={swapEthValue}
           confirmationGate={
-            quote && priceImpactPct >= HIGH_PRICE_IMPACT_PCT
+            quote && needsImpactConsent(priceImpactPct)
               ? {
                   checked: acceptedPriceImpact,
                   onCheckedChange: setAcceptedPriceImpact,
@@ -691,7 +693,7 @@ export function SwapPageClient({
           {/* One action button only: the page's close (x) leaves it (decision 11). */}
           <ActionMainButton
             state={buttonState}
-            vars={{ symbol: inputAsset?.symbol, pct: impactPctLabel(priceImpactPct) }}
+            vars={{ symbol: inputAsset?.symbol, pct: impactPctLabel(priceImpactPct ?? 0) }}
             sticky={!embedded}
           />
           {/* Below the button, so the quote landing never moves it (as on Uniswap): rate and network cost on one line. */}
