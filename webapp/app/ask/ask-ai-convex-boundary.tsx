@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
+import { startTransition, useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
 import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react"
 import type { FunctionReference, FunctionReturnType } from "convex/server"
 import { fetchSiweAccessToken, getSiweSession, siweSessionLapsed, subscribeSiwe } from "@/app/lib/siwe/auth-store"
@@ -135,7 +135,8 @@ export function AskAIConvexBoundary({ children }: { children: ReactNode }) {
       })
       .finally(() => {
         window.clearTimeout(timer)
-        if (!controller.signal.aborted || timedOut) setLoading(false)
+        // A transition: the whole of Ask AI mounts here, and as an urgent update it rendered as one long task on a phone.
+        if (!controller.signal.aborted || timedOut) startTransition(() => setLoading(false))
       })
     return () => {
       window.clearTimeout(timer)
