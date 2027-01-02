@@ -65,10 +65,16 @@ export function createExportClient(options: ExportClientOptions) {
   }
 
   return {
-    async pages(chainId: number, throughBlock: bigint | null, limit = EXPORT_MAX_RECORDS): Promise<ExportPage | null> {
+    /**
+     * The page after a cursor: the last block served, and inside a split block the last log served of it. Always asks
+     * for parts (`split=1`), so a block with more records than `limit` comes over several pages.
+     */
+    async pages(chainId: number, throughBlock: bigint | null, limit = EXPORT_MAX_RECORDS, throughLogIndex?: number): Promise<ExportPage | null> {
+      if (throughLogIndex !== undefined && (throughBlock === null || !Number.isSafeInteger(throughLogIndex) || throughLogIndex < 0)) throw new RangeError("a log index goes with a block and is a non-negative integer");
       const after = throughBlock === null ? "" : `&after=${throughBlock}`;
-      const page = await get<ExportPage>(`/export/v1/pages?chainId=${chainId}${after}&limit=${limitIn(limit, EXPORT_MAX_RECORDS)}`);
-      if (page) validatePage(page, chainId, throughBlock);
+      const log = throughLogIndex === undefined ? "" : `&afterLogIndex=${throughLogIndex}`;
+      const page = await get<ExportPage>(`/export/v1/pages?chainId=${chainId}${after}${log}&limit=${limitIn(limit, EXPORT_MAX_RECORDS)}&split=1`);
+      if (page) validatePage(page, chainId, throughBlock, throughLogIndex);
       return page;
     },
 

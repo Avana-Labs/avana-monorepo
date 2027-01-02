@@ -40,21 +40,28 @@ app.get("/keeper/v1/events", async (c) => {
 });
 
 /**
- * GET /export/v1/pages?chainId=1&after=<throughBlock>&limit=<n>
+ * GET /export/v1/pages?chainId=1&after=<throughBlock>&afterLogIndex=<i>&limit=<n>&split=1
  * 200 with an ExportPage; 204 when no new block is final and indexed; 400 on a malformed parameter; 503 before the
  * indexer has handled a block at the chain head (a fresh or reindexing store), so an early pull fails visibly.
+ * `split=1` serves a block with more than `limit` records in parts; `afterLogIndex` continues block `after` after it.
  */
 app.get("/export/v1/pages", async (c) => {
   const chainId = c.req.query("chainId") ?? "";
   const after = c.req.query("after");
+  const afterLogIndex = c.req.query("afterLogIndex");
+  const split = c.req.query("split");
   const limit = c.req.query("limit") ?? String(EXPORT_MAX_RECORDS);
   if (!/^\d+$/.test(chainId) || (after !== undefined && !/^\d+$/.test(after)) || !/^\d+$/.test(limit)) {
     return c.json({ error: "chainId, after and limit are decimal integers" }, 400);
   }
+  if ((afterLogIndex !== undefined && (after === undefined || !/^\d{1,9}$/.test(afterLogIndex))) || (split !== undefined && split !== "1")) {
+    return c.json({ error: "afterLogIndex is a decimal integer with after; split is 1" }, 400);
+  }
   const n = Number(limit);
   if (n < 1 || n > EXPORT_MAX_RECORDS) return c.json({ error: `limit must be 1..${EXPORT_MAX_RECORDS}` }, 400);
   if (!(await headReached(Number(chainId)))) return c.json({ error: "indexing; pages are served once the indexer reaches the chain head" }, 503);
-  const page = await buildExportPage(Number(chainId), after === undefined ? null : { throughBlock: after }, n);
+  const cursor = after === undefined ? null : afterLogIndex === undefined ? { throughBlock: after } : { throughBlock: after, throughLogIndex: Number(afterLogIndex) };
+  const page = await buildExportPage(Number(chainId), cursor, n, split === "1");
   if (page === null) return c.body(null, 204);
   return c.json(page);
 });

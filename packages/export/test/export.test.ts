@@ -117,6 +117,31 @@ describe("event pages", () => {
     expect(() => validatePage(page({ toBlockHash: H(1) }), 1, 100n)).toThrow(/toBlock hash/);
     expect(() => validatePage({ ...p, records: [{ ...r0, args: { amount: "1" } }, r1] }, 1, 100n)).toThrow(/page hash/);
   });
+
+  it("accepts the parts of a split block, each continuing after the last log served", () => {
+    const rec = (logIndex: number) => ({ key: `1:${H(1)}:${logIndex}`, kind: "VaultToken.Approval", blockNumber: "105", blockHash: H(105), txHash: H(1), logIndex, address: A(2), args: {} });
+    const blocks = [{ number: "105", hash: H(105), timestamp: "1767225600" }];
+    const first = page({ next: { throughBlock: "105", throughLogIndex: 1 }, toBlock: "105", toBlockHash: H(105), blocks, records: [rec(0), rec(1)] });
+    expect(() => validatePage(first, 1, 100n)).not.toThrow();
+    const middle = page({ after: { throughBlock: "105", throughLogIndex: 1 }, next: { throughBlock: "105", throughLogIndex: 3 }, fromBlock: "105", toBlock: "105", toBlockHash: H(105), blocks, records: [rec(2), rec(3)] });
+    expect(() => validatePage(middle, 1, 105n, 1)).not.toThrow();
+    const last = page({ after: { throughBlock: "105", throughLogIndex: 3 }, fromBlock: "105", blocks: [...blocks, { number: "110", hash: H(110), timestamp: "1767225660" }], records: [rec(4)] });
+    expect(() => validatePage(last, 1, 105n, 3)).not.toThrow();
+  });
+
+  it("refuses a part that repeats a served log, continues another cursor or ends its cursor off its last record", () => {
+    const rec = (logIndex: number) => ({ key: `1:${H(1)}:${logIndex}`, kind: "VaultToken.Approval", blockNumber: "105", blockHash: H(105), txHash: H(1), logIndex, address: A(2), args: {} });
+    const blocks = [{ number: "105", hash: H(105), timestamp: "1767225600" }];
+    const part = (over: Partial<Omit<ExportPage, "pageHash">>) =>
+      page({ after: { throughBlock: "105", throughLogIndex: 1 }, next: { throughBlock: "105", throughLogIndex: 3 }, fromBlock: "105", toBlock: "105", toBlockHash: H(105), blocks, records: [rec(2), rec(3)], ...over });
+    expect(() => validatePage(part({ records: [rec(1), rec(3)] }), 1, 105n, 1)).toThrow(/order/);
+    expect(() => validatePage(part({}), 1, 105n, 0)).toThrow(/continues/);
+    expect(() => validatePage(part({}), 1, 105n)).toThrow(/continues/);
+    expect(() => validatePage(part({ after: { throughBlock: "105" } }), 1, 105n)).toThrow(/starts at/);
+    expect(() => validatePage(part({ next: { throughBlock: "105", throughLogIndex: 2 } }), 1, 105n, 1)).toThrow(/last record/);
+    expect(() => validatePage(part({ next: { throughBlock: "105", throughLogIndex: -1 } }), 1, 105n, 1)).toThrow(/log index/);
+    expect(() => validatePage(part({ records: [] }), 1, 105n, 1)).toThrow(/last record/);
+  });
 });
 
 describe("series, history and premium-refresh responses", () => {
@@ -178,9 +203,18 @@ describe("client", () => {
     const { f, seen } = fakeIndexer(() => Response.json(page()));
     const client = createExportClient({ baseUrl: "http://indexer.internal:42069/", keyId: "k1", secretBase64: s.toString("base64"), fetch: f, now: () => NOW });
     expect(await client.pages(1, 100n)).toEqual(page());
-    expect(seen[0]!.url).toBe("http://indexer.internal:42069/export/v1/pages?chainId=1&after=100&limit=500");
+    expect(seen[0]!.url).toBe("http://indexer.internal:42069/export/v1/pages?chainId=1&after=100&limit=500&split=1");
     const keys = parseKeys(`k1:${s.toString("base64")}`);
-    expect(await verifyRequest(keys, (n) => seen[0]!.headers[n], "GET", "/export/v1/pages?chainId=1&after=100&limit=500", NOW)).toEqual({ ok: true, keyId: "k1" });
+    expect(await verifyRequest(keys, (n) => seen[0]!.headers[n], "GET", "/export/v1/pages?chainId=1&after=100&limit=500&split=1", NOW)).toEqual({ ok: true, keyId: "k1" });
+  });
+
+  it("continues a split block after its last log served", async () => {
+    const part = page({ after: { throughBlock: "105", throughLogIndex: 7 }, fromBlock: "105", records: [] });
+    const { f, seen } = fakeIndexer(() => Response.json(part));
+    const client = createExportClient({ baseUrl: "http://i", keyId: "k", secretBase64: secret().toString("base64"), fetch: f, now: () => NOW });
+    expect(await client.pages(1, 105n, 500, 7)).toEqual(part);
+    expect(seen[0]!.url).toBe("http://i/export/v1/pages?chainId=1&after=105&afterLogIndex=7&limit=500&split=1");
+    await expect(client.pages(1, null, 500, 7)).rejects.toThrow(RangeError);
   });
 
   it("returns null on 204, throws ExportUnavailable on 503 and ExportHttpError otherwise", async () => {
