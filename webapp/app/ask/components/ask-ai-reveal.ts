@@ -22,6 +22,8 @@ const ARRIVAL_SECONDS = 1
 const EASE_SECONDS = 0.35
 /** Once the reply is whole, the rest keeps the pace it had and speeds up only as far as it must to end within this long. */
 const FINISH_SECONDS = 3
+/** A page that is shown but draws no frames for this long (its window covered, its panel out of view) shows the words that have arrived at once. */
+const STALL_MS = 500
 /** A run this long with no space (a language written without them, a long address) is shown as it comes. */
 const LONGEST_WORD = 24
 
@@ -144,10 +146,18 @@ export function useRevealedText(text: string, streaming: boolean, revealKey?: st
       frame = requestAnimationFrame(step)
     }
     const showAll = () => document.hidden && setShown(latest.current.length)
+    // The frames above are the only steps: a browser that draws none leaves the reply cut mid-sentence until a reload.
+    const stalled = window.setInterval(() => {
+      if (performance.now() - last < STALL_MS) return
+      cursor.current = latest.current.length
+      pace.current = { ...pace.current, cursor: cursor.current }
+      setShown(latest.current.length)
+    }, STALL_MS)
     frame = requestAnimationFrame(step)
     document.addEventListener("visibilitychange", showAll)
     return () => {
       cancelAnimationFrame(frame)
+      window.clearInterval(stalled)
       document.removeEventListener("visibilitychange", showAll)
     }
   }, [playing])

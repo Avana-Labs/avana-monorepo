@@ -63,6 +63,25 @@ describe("a reply's words on screen", () => {
     expect(result.current).toEqual([REPLY, false])
   })
 
+  it("show whole, as they arrive, on a page that draws no frames: never cut mid-sentence until a reload", () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"] })
+    try {
+      const { result, rerender } = renderHook(({ text, streaming }) => useRevealedText(text, streaming), {
+        initialProps: { text: REPLY.slice(0, 40), streaming: true },
+      })
+      runFrames(3)
+      const cut = result.current[0]
+      expect(cut.length).toBeLessThan(40)
+      // The frames stop (a covered window, a panel out of view) while the rest of the reply arrives.
+      rerender({ text: REPLY, streaming: false })
+      clock += 600
+      act(() => void vi.advanceTimersByTime(600))
+      expect(result.current).toEqual([REPLY, false])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("show words a finished reply gains later at once, never writing it again", () => {
     const table = "| Venue | Rate |\n|---|---:|\n| Curve | 5% |"
     const grown = "| Venue | Rate | Available |\n|---|---:|---:|\n| Curve | 5% | $344.14K |"
