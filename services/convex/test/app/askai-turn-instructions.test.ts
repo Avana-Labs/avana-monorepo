@@ -126,4 +126,16 @@ describe("one price read for the reply and its price card", () => {
     expect(note).toContain("$1595.82")
     expect(note).toContain("never say you cannot chart ETH's price")
   })
+
+  // "Compare borrowing GHO vs USDC … and tell me the WETH price" drew GHO's card: GHO was named first.
+  it("draws the token named by the price word when the question names several", () => {
+    const both = {
+      providerData: [
+        { kind: "token_price", key: "gho", data: { symbol: "gho", priceUsd: 0.9986 }, history: [{ priceUsd: 1 }, { priceUsd: 0.9986 }] },
+        read.providerData[0],
+      ],
+    }
+    expect(priceHistoryRow(both, "Compare borrowing GHO vs USDC against a USDC / WETH LP, and tell me the WETH price.")?.key).toBe("weth")
+    expect(priceHistoryRow(both, "What is the GHO price, and can I borrow it against WETH?")?.key).toBe("gho")
+  })
 })

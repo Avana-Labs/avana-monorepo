@@ -336,8 +336,22 @@ export function priceHistoryRow(payload: unknown, prompt: string): PriceHistoryR
     const data = row.data && typeof row.data === "object" ? (row.data as { symbol?: unknown }).symbol : undefined
     return String(data ?? row.key ?? "").toLowerCase()
   }
-  return priced.find((row) => words.has(symbolOf(row))) ?? priced[0]
+  const named = priced.filter((row) => words.has(symbolOf(row)))
+  // "…the USDC deposit APY and the WETH price" named GHO first and drew GHO's card: the token named nearest the price word is the one asked.
+  const text = prompt.toLowerCase()
+  const priceAt = [...text.matchAll(PRICE_WORD)].map((match) => match.index!)
+  if (named.length > 1 && priceAt.length) {
+    const distance = (row: PriceHistoryRow) => {
+      const at = [...text.matchAll(new RegExp(`(?<![a-z0-9])${symbolOf(row).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9])`, "g"))].map((match) => match.index!)
+      return Math.min(...at.flatMap((index) => priceAt.map((word) => Math.abs(word - index))))
+    }
+    return [...named].sort((a, b) => distance(a) - distance(b))[0]
+  }
+  return named[0] ?? priced[0]
 }
+
+/** A word asking for a price, in the languages the app speaks. */
+const PRICE_WORD = /price|prix|precio|preço|preco|preis|prezzo|prijs|fiyat|harga|giá|cena|ціна|цена|سعر|मूल्य|कीमत|価格|价格|價格|가격/gu
 
 /** The price card under the reply, named to the reply before it is written: its price is the one to quote, and its chart is drawn. */
 export function priceCardNote(payload: unknown, prompt: string): string | undefined {
