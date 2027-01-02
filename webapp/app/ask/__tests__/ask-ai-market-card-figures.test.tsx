@@ -98,6 +98,16 @@ describe("an LP market's Market results card", () => {
   })
 })
 
+describe("a token of the LP asked as the one to borrow", () => {
+  // "Compare borrowing GHO vs USDC against a USDC / WETH LP" was told no USDC market is listed: USDC is one of the pair's tokens.
+  it("is kept where the question names it outside the pair", () => {
+    const list = [pool("v4-usdc-weth", "s-v4", "Uniswap v4 Blue-chip LPs", "USDC / WETH"), asset("s-v4", "GHO", 9_000), asset("s-v4", "USDC", 14_000)]
+    const names = (question: string) => sandboxMarketRowsFor(question, list, [], undefined, false).filter((row) => row.collateral).map((row) => row.name)
+    expect(names("Compare borrowing GHO vs USDC against a USDC / WETH Uniswap v4 LP")).toEqual(["GHO", "USDC"])
+    expect(names("What does borrowing GHO against my USDC / WETH LP cost?")).toEqual(["GHO"])
+  })
+})
+
 describe("a token this network does not list", () => {
   const list = [
     { scope: "lend", chainId: CHAIN, symbol: "USDC" },

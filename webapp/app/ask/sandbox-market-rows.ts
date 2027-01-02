@@ -127,7 +127,10 @@ function collateralRowsFor(prompt: string, list: readonly ListRow[], words: Read
   const rows: SandboxMarketRow[] = []
   for (const pool of pools) {
     const assets = selectBorrowableAssets(state, LIST_WALLET, pool.slug)
-    const asked = assets.filter((asset) => words.has(asset.symbol.toLowerCase()) && !pairTokens.has(asset.symbol.toLowerCase()))
+    // A token of the LP counts as asked only where the question names it outside the pair ("borrow USDC against USDC / WETH" dropped USDC).
+    const asked = assets.filter(
+      (asset) => words.has(asset.symbol.toLowerCase()) && (!pairTokens.has(asset.symbol.toLowerCase()) || namedOutsidePair(prompt.toLowerCase(), collateralName(pool), asset.symbol)),
+    )
     const venue = pool.spokeId ? spokeNames.get(pool.spokeId) : undefined
     // The market page's Fee APY (a test network's listed fee rate included), Total Borrowed and Utilization.
     const shown = pool.slug ? state.markets[pool.slug]?.snapshot : undefined
@@ -502,6 +505,14 @@ function namesPair(prompt: string, pair: string): boolean {
   const [a, b] = symbolsOf(pair).map((token) => escapeRegExp(plainToken(token)))
   if (!a || !b) return false
   return new RegExp(`(?:^|[^a-z0-9])(?:${a}\\s*[/\\-–]\\s*${b}|${b}\\s*[/\\-–]\\s*${a})(?:$|[^a-z0-9])`).test(prompt.replace(/\bw(eth|btc)\b/g, "$1"))
+}
+
+/** Whether the question names a token besides in the written pair itself ("GHO vs USDC against a USDC / WETH LP"). */
+function namedOutsidePair(prompt: string, pair: string, symbol: string): boolean {
+  const [a, b] = symbolsOf(pair).map((token) => escapeRegExp(plainToken(token)))
+  const plain = prompt.replace(/\bw(eth|btc)\b/g, "$1")
+  const rest = a && b ? plain.replace(new RegExp(`${a}\\s*[/\\-–]\\s*${b}|${b}\\s*[/\\-–]\\s*${a}`, "g"), " ") : plain
+  return new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(plainToken(symbol))}(?:$|[^a-z0-9])`).test(rest)
 }
 
 function samePair(loop: string, collateral: string): boolean {
