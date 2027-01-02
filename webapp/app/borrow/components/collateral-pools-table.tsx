@@ -1,7 +1,7 @@
 "use client"
 
 import { replaceAddress } from "@/app/lib/navigation/replace-address"
-import { isValidElement, memo, useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
+import { isValidElement, memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -37,7 +37,12 @@ import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { RowMoreMenu } from "@/app/components/row-more-menu"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { venuePoolsPageHref } from "@/app/lib/borrow-system/lp-source"
-import { TableWalletBalanceCell, useDetailWalletBalances, useWalletConnected } from "@/app/borrow/_detail/ui/detail-wallet-balances"
+import {
+  LpWalletBalanceCell,
+  useDetailWalletBalances,
+  useWalletConnected,
+  type DetailWalletBalances,
+} from "@/app/borrow/_detail/ui/detail-wallet-balances"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 
 import {
@@ -81,6 +86,49 @@ import { WindowFigureCell } from "@/app/lib/ui/window-figure-cell"
 import { usePointerHold, useSteadyOrder } from "@/app/lib/ui/use-steady-order"
 
 const poolRowId = (pool: BorrowPoolRow) => pool.id
+
+/** What the wallet holds in one row's pool: read once for the whole list, so a session update redraws only the rows whose figures changed. */
+type PoolWallet = { lpUsd: number; lpMarket: string | null; pledged: string | null }
+type WalletView = { connected: boolean; lpLoading: boolean; pools: Readonly<Record<string, PoolWallet>> }
+
+function usePoolWallets(spokes: ReadonlyArray<{ rows: readonly BorrowPoolRow[] }>): WalletView {
+  const wallet = useDetailWalletBalances()
+  const kept = useRef<Readonly<Record<string, PoolWallet>>>({})
+  const pools = poolWallets(spokes, wallet, kept.current)
+  useEffect(() => {
+    kept.current = pools
+  }, [pools])
+  const { connected, lpLoading } = wallet
+  return useMemo(() => ({ connected, lpLoading, pools }), [connected, lpLoading, pools])
+}
+
+/** Each row's figures, reusing the last object where they are the same, and the last record where no row changed. */
+export function poolWallets(
+  spokes: ReadonlyArray<{ rows: readonly BorrowPoolRow[] }>,
+  wallet: Pick<DetailWalletBalances, "lpUsd" | "lpMarketIn" | "pledgedIn">,
+  last: Readonly<Record<string, PoolWallet>>,
+): Readonly<Record<string, PoolWallet>> {
+  const next: Record<string, PoolWallet> = {}
+  let same = true
+  let count = 0
+  for (const { rows } of spokes) {
+    for (const pool of rows) {
+      const bandIds = pool.bandIds ?? [pool.id]
+      const read = { lpUsd: wallet.lpUsd(bandIds), lpMarket: wallet.lpMarketIn(bandIds), pledged: wallet.pledgedIn(bandIds) }
+      const previous = last[pool.id]
+      const kept =
+        previous && previous.lpUsd === read.lpUsd && previous.lpMarket === read.lpMarket && previous.pledged === read.pledged
+          ? previous
+          : read
+      if (kept !== previous) same = false
+      if (!(pool.id in next)) count += 1
+      next[pool.id] = kept
+    }
+  }
+  return same && count === Object.keys(last).length ? last : next
+}
+
+const NO_POOL_WALLET: PoolWallet = { lpUsd: 0, lpMarket: null, pledged: null }
 
 type CollateralPoolsTableProps = {
   groups: ReadonlyArray<DexGroup>
@@ -257,6 +305,9 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
   spokeAssets,
   phoneFigure,
   tier,
+  wallet,
+  walletShown,
+  lpLoading,
   onViewMarket,
   onUseAsCollateral,
 }: {
@@ -264,14 +315,15 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
   spokeAssets: readonly BorrowableAsset[]
   phoneFigure: CollateralPhoneFigure
   tier: WindowTier | null
+  wallet: PoolWallet
+  walletShown: boolean
+  lpLoading: boolean
   onViewMarket: (pool: BorrowPoolRow) => void
   onUseAsCollateral?: (pool: BorrowPoolRow) => void
 }) {
   const { compact } = useCurrency()
   const { t } = useTranslation()
-  const wallet = useDetailWalletBalances()
-  const bandIds = pool.bandIds ?? [pool.id]
-  const pledgedMarket = wallet.pledgedIn(bandIds)
+  const pledgedMarket = wallet.pledged
   const venueHref = venuePoolsPageHref(pool.dexLabel ?? pool.venue)
   const morph = useMorphSource({
     href: borrowMarketDetailPath(pool.id),
@@ -302,9 +354,9 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
       </MarketDetailLink>
     </td>
     {/* The wallet's unpledged LP in this pool, by value (the Borrow session's LP read). */}
-    {wallet.connected && drawsColumn(tier, "wallet") ? (
+    {walletShown && drawsColumn(tier, "wallet") ? (
       <td className={cn(TABLE_CELL_PADDING, LIST_FIGURE_CELL, COLLATERAL_TABLE_LAYOUT.cell.wallet, TABLE_ROW_HOVER_BG)}>
-        <TableWalletBalanceCell wallet={wallet} lpMarketIds={bandIds} look="list" />
+        <LpWalletBalanceCell connected={walletShown} loading={lpLoading} usd={wallet.lpUsd} look="list" />
       </td>
     ) : null}
     {/* The fee APR; a phone shows the one figure its header's menu picks instead. */}
@@ -359,7 +411,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
           className={LIST_ACTION_BUTTON}
           onClick={(event) => {
             event.stopPropagation()
-            onUseAsCollateral({ ...pool, id: wallet.lpMarketIn(bandIds) ?? pool.id })
+            onUseAsCollateral({ ...pool, id: wallet.lpMarket ?? pool.id })
           }}
         >
           {t("Pledge")}
@@ -416,6 +468,7 @@ function CollateralDesktopTable({
   view,
   onViewChange,
   tier,
+  wallet,
   onViewMarket,
   onUseAsCollateral,
   embedded = false,
@@ -424,6 +477,7 @@ function CollateralDesktopTable({
   spokeAssets: readonly BorrowableAsset[]
   pending: ReadonlyArray<PendingMarketRow>
   tier: WindowTier | null
+  wallet: WalletView
   view: CollateralView
   onViewChange: (view: CollateralView) => void
   onViewMarket: (pool: BorrowPoolRow) => void
@@ -563,6 +617,9 @@ function CollateralDesktopTable({
             spokeAssets={spokeAssets}
             phoneFigure={phoneFigure}
             tier={tier}
+            wallet={wallet.pools[pool.id] ?? NO_POOL_WALLET}
+            walletShown={wallet.connected}
+            lpLoading={wallet.lpLoading}
             onViewMarket={onViewMarket}
             onUseAsCollateral={onUseAsCollateral}
           />
@@ -601,6 +658,7 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
   const ids = useMemo(() => spokes.map((entry) => entry.spoke.id), [spokes])
   const rowCounts = useMemo(() => spokes.map((entry) => entry.rows.length), [spokes])
   const tier = useWindowTier()
+  const wallet = usePoolWallets(spokes)
   const [picks, setPicks] = useState<Readonly<Record<string, SpokePicks>>>({})
   const pick = useCallback((spokeId: string, next: SpokePicks) => setPicks((current) => ({ ...current, [spokeId]: next })), [])
   // One switch for the page: the tabs on every Spoke's bar (and the phone's above them all) show the same table.
@@ -637,6 +695,7 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
           activeTab={activeTab}
           onTabChange={setActiveTab}
           tier={tier}
+          wallet={wallet}
           picks={picks[spoke.id] ?? DEFAULT_SPOKE_PICKS}
           onPick={pick}
           spoke={spoke}
@@ -725,6 +784,7 @@ const SpokeDesktopSection = memo(function SpokeDesktopSection({
   activeTab,
   onTabChange,
   tier,
+  wallet,
   picks,
   onPick,
   spoke,
@@ -741,6 +801,7 @@ const SpokeDesktopSection = memo(function SpokeDesktopSection({
   activeTab: SectionTabId
   onTabChange: (tab: SectionTabId) => void
   tier: WindowTier | null
+  wallet: WalletView
   picks: SpokePicks
   onPick: (spokeId: string, picks: SpokePicks) => void
   spoke: BorrowSpoke
@@ -787,6 +848,7 @@ const SpokeDesktopSection = memo(function SpokeDesktopSection({
               spokeAssets={borrowAssets}
               pending={pending}
               tier={tier}
+              wallet={wallet}
               view={picks.view}
               onViewChange={(view) => onPick(spoke.id, { view })}
               onViewMarket={onViewMarket}
