@@ -2,6 +2,7 @@
 
 import type * as React from "react"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { ParameterLabel, SHORT_PARAMETER_LABELS } from "./parameter-label"
 import { PhoneFigureColumnCell, PhoneFigureColumnHeader } from "@/app/components/market-table-primitives"
 import { cn } from "@/lib/utils"
 import { FitText } from "@/app/lib/ui/fit-text"
@@ -95,55 +96,6 @@ type Props = {
   /** The Risk Module's premium (percent): Governance Activity's "Collateral risk" changes read on its scale. */
   collateralRiskPct?: number | null
   className?: string
-}
-
-/** A parameter's one short word, for a tile too narrow for its whole name. */
-const SHORT_PARAMETER_LABELS: Record<string, string> = {
-  "Liquidation threshold": "LT",
-  "Liquidation at": "Liquidation",
-  "Liquidation bonus": "Bonus",
-  "Target health factor": "Health",
-  "Borrow capacity": "Borrow cap",
-  "Deposit capacity": "Deposit cap",
-  "Pledge capacity": "Pledge",
-  "Max leverage": "Leverage",
-}
-
-/** A parameter's name on one line: whole where the row has room for it beside its help icon, else its short word. */
-function ParameterLabel({ text, short, help }: { text: string; short: string; help: React.ReactNode }) {
-  const row = useRef<HTMLDivElement>(null)
-  const ruler = useRef<HTMLSpanElement>(null)
-  const helpBox = useRef<HTMLSpanElement>(null)
-  const [fits, setFits] = useState(true)
-  useIsomorphicLayoutEffect(() => {
-    const element = row.current
-    if (!element || !ruler.current) return
-    const measure = () => {
-      const room = element.getBoundingClientRect().width - (helpBox.current?.getBoundingClientRect().width ?? 0) - 4
-      if (room > 0 && ruler.current) setFits(ruler.current.getBoundingClientRect().width <= room)
-    }
-    measure()
-    if (typeof ResizeObserver === "undefined") return
-    const observer = new ResizeObserver(measure)
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [text])
-  return (
-    <div ref={row} className="relative flex min-w-0 items-center gap-1 text-[14px] font-normal leading-snug text-muted-foreground">
-      <span className="min-w-0 truncate">{fits ? text : short}</span>
-      {help ? (
-        <span ref={helpBox} className="inline-flex shrink-0">
-          {help}
-        </span>
-      ) : null}
-      <span
-        ref={ruler}
-        aria-hidden
-        data-text={text}
-        className="invisible absolute start-0 top-0 whitespace-nowrap before:content-[attr(data-text)]"
-      />
-    </div>
-  )
 }
 
 const SUFFIX_MULTIPLIER = { K: 1e3, M: 1e6, B: 1e9 } as const
