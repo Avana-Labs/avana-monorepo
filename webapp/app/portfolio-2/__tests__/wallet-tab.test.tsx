@@ -318,7 +318,7 @@ describe("Portfolio 2 WalletTab", () => {
     for (const header of headers.slice(1, -1)) expect(header.className).toContain("text-end")
     const wethRow = rowWith("Wrapped Ether")
     // Its price (under the ticker, on hover), its balance with its symbol, and its value with the cents in grey.
-    expect(wethRow.textContent).toContain("$2000.00")
+    expect(wethRow.textContent).toContain("$2,000.00")
     expect(wethRow.textContent).toContain("2.00 WETH")
     const cents = within(wethRow).getAllByText(".00").map((node) => node.className)
     expect(cents.some((name) => name.includes("text-muted-foreground"))).toBe(true)

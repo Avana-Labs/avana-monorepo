@@ -93,10 +93,10 @@ describe("BorrowPageHero", () => {
     expect(screen.queryByText(/pledged through Loop/)).not.toBeInTheDocument()
     // Each Trending pool reads on two lines: the pair, then "<LTV> LTV · <APY> APY" (no "Max", no
     // "Fee"; it is a liquidity pool), the fee APY's full name being the APY's tooltip. Max LTV is 78% / 1.10
-    // to one decimal (70.9%).
+    // (70.9%), shown whole and rounded down as every table shows it.
     const pair = screen.getByText("WETH / USDC")
     const secondLine = pair.nextElementSibling as HTMLElement
-    expect(Array.from(secondLine.children).map((part) => part.textContent)).toEqual(["70.9% LTV", "·", "5.30% APY"])
+    expect(Array.from(secondLine.children).map((part) => part.textContent)).toEqual(["70% LTV", "·", "5.30% APY"])
     expect(within(secondLine).getByText("5.30% APY")).toHaveAttribute("title", "Fee APY")
     expect(screen.queryByText(/Fee APY|Max LTV/)).not.toBeInTheDocument()
     // Every card names its venue, a pair listed once too.
